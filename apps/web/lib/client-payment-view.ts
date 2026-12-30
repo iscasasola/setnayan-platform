@@ -60,7 +60,7 @@ export type ClientPaymentView = {
    * line and the row under it can never disagree about whether it is overdue (owner, 17 Nov: "Next … Nov 13" read as
    * upcoming while the row said "Was due Nov 13").
    */
-  next: { amountPhp: number; name: string; dueDate: string | null; check: boolean; late: boolean; dueText: string | null; estimated?: true } | null;
+  next: { amountPhp: number; name: string; dueDate: string | null; check: boolean; late: boolean; dueText: string | null; estimated?: true; asked?: true } | null;
   /** All of what waits for this shop's answer; 0 = nothing does, or the list was not handed in. */
   waitingPhp: number;
 };
@@ -108,8 +108,9 @@ function grossPaymentView(input: ClientPaymentInput): Omit<ClientPaymentView, 'w
             late: first.badge.tone === 'late',
             // A due row's badge IS its due words. A waiting row (Check ›) keeps the bare day, as shipped.
             // An estimate says it is one, with or without a day, and is never late.
-            dueText: first.state === 'due' && (first.dueDate || first.waits || first.estimated) ? first.badge.text : null,
+            dueText: first.state === 'due' && (first.dueDate || first.waits || first.estimated || first.asked) ? first.badge.text : null,
             ...(first.estimated ? { estimated: true as const } : {}),
+            ...(first.asked ? { asked: true as const } : {}),
           }
         : null,
     };

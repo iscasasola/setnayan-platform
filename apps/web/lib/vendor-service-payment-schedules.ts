@@ -403,6 +403,8 @@ export type StepperInstallment = PlanInstance & {
   pending_php?: number;
   /** The plan is Setnayan's own 50/50 split (`is_default_seeded`): nobody agreed to this amount or this day. */
   estimated?: boolean;
+  /** Was an estimate until the shop asked for it (`lib/asked-estimates.ts`): a real payment, due on the day asked for. */
+  asked?: true;
 };
 
 /** The steps of a plan nobody agreed to say so, each of them; any other plan's steps are handed back as they are. */
@@ -449,6 +451,8 @@ export type PaymentSeqState = {
   refused?: boolean;
   /** How much it was. Absent (a hand-made row) = the whole of the instalment it names. */
   amount_php?: number | string | null;
+  /** When it was logged: a payment answers the asks sent before it (`lib/asked-estimates.ts`). */
+  logged_at?: string;
 };
 
 const planCentavos = (php: number | string | null | undefined): number | null => {

@@ -226,7 +226,7 @@ export type SuggestInputs = {
   /** A meeting is set and still to come. `null` = unread. */
   hasMeetingAhead: boolean | null;
   /** Booked: the next payment still to come that is not waiting on the supplier to confirm. `undefined` = unread. */
-  nextDue: { amountPhp: number; estimated?: true } | null | undefined;
+  nextDue: { amountPhp: number; estimated?: true; asked?: true } | null | undefined;
 };
 
 /**
@@ -236,7 +236,8 @@ export type SuggestInputs = {
 export function suggestedStep(i: SuggestInputs): { label: string; card: 'quote' | 'meeting' | 'payment' } | null {
   if (!i.hasThread) return null;
   if (i.isBooked) {
-    if (!i.nextDue) return null;
+    // Asked already: the shop waits for the hosts, so the button doesn't ask twice.
+    if (!i.nextDue || i.nextDue.asked) return null;
     // Nobody agreed to an estimate, so the button names no amount: the card asks which.
     if (i.nextDue.estimated) return { label: 'Ask for a payment', card: 'payment' };
     return { label: `Ask for ${i.peso(i.nextDue.amountPhp)}`, card: 'payment' };

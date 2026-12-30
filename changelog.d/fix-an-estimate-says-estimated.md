@@ -13,6 +13,8 @@ showed that guide as if it were agreed: an amount due on a day, then "Was due", 
 - A payment that came in partly says what is left of it.
 - The chat's payment card offers the two estimated amounts, marked "estimated", beside "Another amount".
 - Nobody is said to be waiting for a payment nobody asked for, and an estimate is never the hosts' next step.
+- Once the shop asks for one of those amounts it is a real payment on both sides: "Asked · due Dec 31", with the day the
+  shop asked for. The other amount stays an estimate, and the button does not ask for the same amount twice.
 
 Example: agreed for ₱30,000, no plan. The shop reads "Estimated · ₱15,000 · Dec 30" and "Ask for a payment". The hosts read
 "No amount set yet" and who will ask for it, and "Estimated · Dec 30" beside the ₱15,000 in the plan.

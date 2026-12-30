@@ -12,7 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { settleInstallments, type PaymentSeqState } from './vendor-service-payment-schedules';
 
 export const PLAN_PAYMENT_COLUMNS =
-  'schedule_instance_seq, amount_php, is_deposit_record, vendor_confirmed_at, payment_refused_at';
+  'schedule_instance_seq, amount_php, is_deposit_record, vendor_confirmed_at, payment_refused_at, created_at';
 
 export type PlanPaymentRow = {
   schedule_instance_seq: number | null;
@@ -20,6 +20,7 @@ export type PlanPaymentRow = {
   is_deposit_record: boolean | null;
   vendor_confirmed_at: string | null;
   payment_refused_at: string | null;
+  created_at?: string | null;
 };
 
 export function planPaymentOf(p: PlanPaymentRow, depositDeclinedAt: string | null | undefined): PaymentSeqState {
@@ -29,6 +30,7 @@ export function planPaymentOf(p: PlanPaymentRow, depositDeclinedAt: string | nul
     // A row whose amount could not be read as a number pays for nothing: 0, never "the whole instalment".
     amount_php: Number(p.amount_php) || 0,
     vendor_confirmed: confirmed,
+    ...(p.created_at ? { logged_at: p.created_at } : {}),
     refused: p.payment_refused_at != null || (p.is_deposit_record === true && !confirmed && depositDeclinedAt != null),
   };
 }

@@ -49,6 +49,8 @@ export type PriceSummaryRow = {
   waits?: boolean;
   /** Still open, and nobody agreed to its amount or its day. */
   estimated?: true;
+  /** Was an estimate, and the shop has asked for it. */
+  asked?: true;
   state: StepperInstallment['state'];
   badge: { text: string; tone: PriceBadgeTone };
 };
@@ -141,13 +143,18 @@ export function priceSummaryOf(
         dueDate: s.due_date,
         waits: waitingDueWords(s) !== null,
         ...(s.estimated && s.state !== 'paid' ? { estimated: true as const } : {}),
+        ...(s.asked ? { asked: true as const } : {}),
         state: s.state,
         badge:
           s.state === 'due' && s.estimated
             ? { text: estimatedText(s.due_date, opts.today), tone: 'soft' }
             : s.state === 'due'
             ? {
-                text: s.due_date ? `${late ? 'Was due' : 'Due'} ${priceDueText(s.due_date, opts.today)}` : (sentenceCase(waitingDueWords(s)) ?? words),
+                text: s.due_date
+                  ? `${late ? 'Was due' : s.asked ? 'Asked · due' : 'Due'} ${priceDueText(s.due_date, opts.today)}`
+                  : s.asked
+                    ? 'Asked'
+                    : (sentenceCase(waitingDueWords(s)) ?? words),
                 tone: late ? 'late' : 'soft',
               }
             : { text: words, tone: s.state === 'paid' ? 'ok' : 'warn' },

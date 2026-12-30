@@ -21,6 +21,7 @@ import { moneyPicture } from './vendor-money';
 import { computePlanRollup, computeStepper, estimatedAsks, markEstimated, type PlanInstance } from './vendor-service-payment-schedules';
 import { paydayRowsSettled } from './vendor-payday-read';
 import { yourBookingView } from './your-booking';
+import { withAsks, type OpenAsk } from './asked-estimates';
 
 const TODAY = '2027-01-10';
 const plan = [
@@ -112,7 +113,7 @@ test('a plan with no amount and no day keeps nobody waiting; the host’s next s
   assert.deepEqual(pins({}), []);
   assert.equal(pins({ amountCentavos: 100000 }).length, 1);
   const page = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx'), 'utf8');
-  assert.match(page, /nextDueStep && !planProgress\.isDefaultSeeded \? \{ amountPhp/);
+  assert.match(page, /nextDueStep && !nextDueStep\.estimated \? \{ amountPhp/);
 });
 
 test('the payment card offers each estimate still open, with what is left of it; an agreed plan has none to offer', () => {
@@ -126,4 +127,50 @@ test('the payment card offers each estimate still open, with what is left of it;
   const card = readFileSync(join(process.cwd(), 'app/_components/chat/cards/payment-step-card.tsx'), 'utf8');
   assert.match(card, /· estimated`/);
   assert.match(card, /const guesses = ledger \? \[\] : estimates;/);
+});
+
+const ask = (php: number, due: string | null, at = '2027-01-02T02:00:00Z'): OpenAsk => ({ event_vendor_id: 'guess', amount_php: String(php), due_date: due, created_at: at });
+const paidAt = (at: string) => [{ schedule_instance_seq: null, vendor_confirmed: true, amount_php: 15000, logged_at: at }];
+
+test('an amount the shop has asked for is a real one: its day, no "Estimated", and the button does not ask twice', () => {
+  const steps = withAsks(guess, [ask(15000, '2027-01-20')], []);
+  assert.deepEqual(steps.map((s) => [s.label, s.due_date, Boolean(s.estimated)]), [
+    ['First payment', '2027-01-20', false],
+    ['Balance (estimated)', '2027-06-01', true],
+  ], 'one ask makes one payment real, never both');
+  const next = view(steps).next!;
+  assert.deepEqual([next.dueText, next.estimated, next.asked], ['Asked · due Jan 20', undefined, true]);
+  assert.equal(suggestedStep({ hasThread: true, isBooked: true, peso: formatPhp, hasQuote: true, hasMeetingAhead: true, nextDue: { amountPhp: 15000, asked: true } }), null);
+  assert.equal(view(withAsks(guess, [ask(15000, '2027-01-05')], [])).next!.dueText, 'Was due Jan 5', 'what was asked for can be late');
+  assert.equal(view(withAsks(guess, [ask(15000, null)], [])).next!.dueText, 'Asked');
+  assert.deepEqual(estimatedAsks(steps).map((s) => s.label), ['Balance'], 'the card does not offer it a second time');
+  assert.equal(withAsks(guess, [ask(999, null)], [])[0]!.estimated, true, 'an ask for another amount changes no payment');
+  assert.deepEqual(withAsks(agreed, [ask(15000, null)], []), agreed, 'an agreed plan reads as it did');
+});
+
+test('an ask that was paid does not make the next payment look asked for', () => {
+  const after = markEstimated(computeStepper(plan, paidAt('2027-01-03T02:00:00Z')), true);
+  assert.deepEqual(after.map((s) => s.state), ['paid', 'due']);
+  assert.equal(withAsks(after, [ask(15000, '2027-01-20')], paidAt('2027-01-03T02:00:00Z'))[1]!.estimated, true);
+  const again = withAsks(after, [ask(15000, '2027-05-01', '2027-02-01T00:00:00Z')], paidAt('2027-01-03T02:00:00Z'))[1]!;
+  assert.deepEqual([again.estimated, again.due_date], [false, '2027-05-01'], 'asked for after that payment, it is');
+});
+
+test('the shop’s money list reads an ask the same way, and it can be overdue', () => {
+  const rows = paydayRowsSettled([row('guess', 1, 15000, '2026-12-30'), row('guess', 2, 15000, '2027-06-01')], {
+    planned: new Set(['guess']), estimated: new Set(['guess']), asks: new Map([['guess', [ask(15000, '2027-01-05')]]]), payments: [], declinedAt: new Map(),
+  });
+  assert.deepEqual(rows.map((r) => [r.due_date, r.estimated]), [['2027-01-05', undefined], ['2027-06-01', true]]);
+  assert.equal(buildPaydayTimeline(rows, TODAY).overdue.length, 1);
+});
+
+test('a first payment without an amount keeps nobody waiting', () => {
+  const pins = (amount: number | null) =>
+    buildPinFacts({
+      side: 'couple', themName: 'Lumina', supplierName: 'Lumina', nowMs: Date.parse('2026-12-30T02:00:00Z'), mayReadMoney: true,
+      money: { step: { kind: 'first_payment_due', label: 'First payment', amountCentavos: amount, minimumCentavos: null } as never, schedule: [] }, callTime: null,
+      eventDay: null, accessAsks: null, feeBills: null, coordinatorAgree: null, quote: null, decisions: null, todayPh: '2026-12-30',
+    }).filter((p) => p.kind === 'payment_due');
+  assert.deepEqual(pins(null), []);
+  assert.equal(pins(1500000)[0]!.title, 'First payment · ₱15,000');
 });

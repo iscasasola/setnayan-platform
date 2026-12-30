@@ -3389,7 +3389,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     eventDate: deliverEventDate,
     isBooked: stage !== null,
     quoteToDecide: moneyHidden || paymentsNotTracked ? false : quoteToDecide,
-    nextDue: moneyHidden || paymentsNotTracked ? null : planProgressUnread ? undefined : nextDueStep && !planProgress.isDefaultSeeded ? { amountPhp: nextDueStep.amount_php, dueDate: nextDueStep.due_date } : null,
+    nextDue: moneyHidden || paymentsNotTracked ? null : planProgressUnread ? undefined : nextDueStep && !nextDueStep.estimated ? { amountPhp: nextDueStep.amount_php, dueDate: nextDueStep.due_date } : null,
     handoverWaiting: handoverRowsError ? undefined : handovers.some((h) => h.status === 'delivered' && !h.couple_acknowledged_at),
   });
 

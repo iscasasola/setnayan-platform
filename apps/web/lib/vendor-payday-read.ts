@@ -24,7 +24,8 @@ import { readAllPages, readInChunks } from '@/lib/read-all-pages';
 import type { PaydayInstallmentRow } from '@/lib/vendor-cashflow';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from '@/lib/package-money';
-import { settleInstallments } from '@/lib/vendor-service-payment-schedules';
+import { readAsks, withAsks, type OpenAsk } from '@/lib/asked-estimates';
+import { settleInstallments, type PaymentSeqState, type StepperInstallment } from '@/lib/vendor-service-payment-schedules';
 
 export type PaydayRead = {
   rows: PaydayInstallmentRow[];
@@ -82,6 +83,8 @@ export function paydayRowsSettled(
     mainLines?: ReadonlyMap<string, string | null>;
     /** The bookings whose plan is Setnayan's own split: its unpaid rows are marked. */
     estimated?: ReadonlySet<string>;
+    /** What the shop has asked for on those bookings: that payment is an estimate no more (`withAsks`). */
+    asks?: ReadonlyMap<string, readonly OpenAsk[]>;
   },
 ): PaydayInstallmentRow[] {
   const mainLines = ledger.mainLines ?? new Map<string, string | null>();
@@ -92,11 +95,13 @@ export function paydayRowsSettled(
   for (const p of countedOnMainLine(ledger.payments, mainLines, ledger.declinedAt)) paid.set(p.vendor_id, [...(paid.get(p.vendor_id) ?? []), p]);
   return [...byBooking].flatMap(([id, mine]) => {
     if (!ledger.planned.has(id)) return mine;
-    const settled = settleInstallments(mine, (paid.get(id) ?? []).map((p) => planPaymentOf(p, ledger.declinedAt.get(id))));
-    const guess = ledger.estimated?.has(id) ? { estimated: true as const } : {};
+    const money = (paid.get(id) ?? []).map((p) => planPaymentOf(p, ledger.declinedAt.get(id)));
+    const settled = settleInstallments(mine, money);
+    const guesses = ledger.estimated?.has(id) ? askedRows(mine, settled, ledger.asks?.get(id) ?? [], money) : null;
     return mine.flatMap((r): PaydayInstallmentRow[] => {
       const s = settled.get(r.seq)!;
       const total = Number(r.amount_php) || 0;
+      const guess = guesses?.get(r.seq) ?? {};
       if (s.state === 'paid' || s.receivedPhp <= 0) return [{ ...r, ...(s.state === 'paid' ? {} : guess), confirmed: s.state === 'paid' }];
       return [
         // Half a step before its rest: (booking, seq) stays unique.
@@ -105,6 +110,20 @@ export function paydayRowsSettled(
       ];
     });
   });
+}
+
+/** On an estimated plan, what each unpaid row says: an estimate still, or the day the shop has asked for it. */
+function askedRows(
+  rows: readonly PaydayInstallmentRow[],
+  settled: ReturnType<typeof settleInstallments>,
+  asks: readonly OpenAsk[],
+  money: readonly PaymentSeqState[],
+): Map<number, Partial<PaydayInstallmentRow>> {
+  const steps = rows.map((r) => {
+    const s = settled.get(r.seq)!;
+    return { ...r, amount_php: Number(r.amount_php) || 0, state: s.state, received_php: s.receivedPhp, pending_php: s.pendingPhp, estimated: true } as unknown as StepperInstallment;
+  });
+  return new Map(withAsks(steps, asks, money).map((s) => [s.seq, s.asked ? { label: s.label, due_date: s.due_date } : { estimated: true as const }]));
 }
 
 const BALANCE_SEQ = 9999;
@@ -176,6 +195,7 @@ async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentR
       payments: payments.rows,
       declinedAt: new Map(bookings.rows.map((b) => [b.vendor_id, b.deposit_declined_at])),
       mainLines: mainLinesOf(bookings.rows),
+      asks: await readAsks(ledger, plans.rows.filter((p) => p.is_default_seeded).map((p) => p.event_vendor_id)),
       estimated: new Set(plans.rows.filter((p) => p.is_default_seeded).map((p) => p.event_vendor_id)),
     }),
     error: null,

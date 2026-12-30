@@ -117,18 +117,20 @@ export function pickedPageNamed(raw: string): PickedClientPage | null {
   return pickedPageOf(t);
 }
 
-/** The menu a client of this stage sees. */
-export function pickedMenuFor(isBooked: boolean): PickedClientMenuEntry[] {
-  return PICKED_CLIENT_PAGES.filter((p) => isBooked || !p.bookedOnly);
+/** The menu a client of this stage sees. `money` = the reader's role sees what a client pays (`client_money`). */
+export function pickedMenuFor(isBooked: boolean, money = true): PickedClientMenuEntry[] {
+  return PICKED_CLIENT_PAGES.filter((p) => (isBooked || !p.bookedOnly) && (money || p.id !== 'quote'));
 }
 
 /**
  * The page actually drawn: the asked page if this client's menu has it. Payment and Forms are parts of Book & Budget
- * and Details now (`pickedPageOf` already folds them); asked for Hub before booking, the default page (Chat).
+ * and Details now (`pickedPageOf` already folds them); asked for Hub before booking, the default page (Chat). A reader
+ * whose role has no Book & Budget lands on Details.
  */
-export function visiblePickedPage(rawTab: string | null | undefined, isBooked: boolean): PickedClientPage {
+export function visiblePickedPage(rawTab: string | null | undefined, isBooked: boolean, money = true): PickedClientPage {
   const p = pickedPageOf(rawTab);
-  if (pickedMenuFor(isBooked).some((e) => e.id === p)) return p;
+  if (pickedMenuFor(isBooked, money).some((e) => e.id === p)) return p;
+  if (p === 'quote') return 'details';
   return DEFAULT_PICKED_PAGE;
 }
 

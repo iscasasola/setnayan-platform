@@ -64,14 +64,14 @@ export const SUPPLIER_OFFLINE_KINDS = {
   /** a message written offline, sent through the shipped chat core (`sendChatMessageCore`) */
   'message.send': { rule: 'plain', capability: 'clients' },
   /* ── bookings and payment records (the server decides every amount) ── */
-  'payment.ask': { rule: 'money', capability: 'clients', door: 'supClients.vendorAskForPayment' },
-  'payment.ask_withdraw': { rule: 'plain', capability: 'clients', door: 'supClients.vendorWithdrawPaymentAsk' },
+  'payment.ask': { rule: 'money', capability: 'client_money', door: 'supClients.vendorAskForPayment' },
+  'payment.ask_withdraw': { rule: 'plain', capability: 'client_money', door: 'supClients.vendorWithdrawPaymentAsk' },
   /** confirm a payment the couple recorded (`confirmVendorPayment`) */
-  'payment.confirm': { rule: 'money', capability: 'clients' },
+  'payment.confirm': { rule: 'money', capability: 'client_money' },
   /** acknowledge the reservation fee (`vendorAcknowledgeDeposit`) */
-  'deposit.ack': { rule: 'money', capability: 'clients' },
+  'deposit.ack': { rule: 'money', capability: 'client_money' },
   /** the yes (`vendorAgreeToLock`) */
-  'booking.accept': { rule: 'money', capability: 'clients' },
+  'booking.accept': { rule: 'money', capability: 'client_money' },
 } as const satisfies Record<string, KindRule>;
 
 /**

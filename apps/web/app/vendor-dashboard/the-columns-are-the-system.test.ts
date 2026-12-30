@@ -113,7 +113,7 @@ test('the secondary pages read (48 rem); the seat plan, the production sheet and
 
 test('a client’s "Your next move" is the right column from 701 and stays in the list on a phone — never desk-only', () => {
   const src = read('clients/[eventId]/page.tsx');
-  const d = src.slice(src.indexOf('const detailsShipped = ('), src.indexOf('const bodies = pickedPageBodies('));
+  const d = src.slice(src.indexOf('const detailsList = ('), src.indexOf('const bodies = pickedPageBodies('));
   assert.match(d, /<SupplierColumns\s+name="client-details"/, 'Details lost its two columns');
   assert.match(d, /pane=\{<div className="tab:pl-4">\{nextMoveCard\}<\/div>\}/, 'the next move is not the right column');
   assert.match(d, /<div className="tab:hidden" data-next-move-phone="">\s*\{nextMoveCard\}/, 'the phone lost its copy of the next move');

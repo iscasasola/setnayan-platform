@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { seesClientMoney } from '@/lib/vendor-role';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { readCoupleWorkspaceRowId } from '@/lib/couple-chat-door.server';
@@ -88,6 +89,8 @@ export async function offerServiceCore(
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) {
     return { status: 'not_owner' };
   }
+  // A role that only reads a client's chat puts nothing in it.
+  if (!(await seesClientMoney(supabase, user.id, profile.vendor_profile_id))) return { status: 'not_owner' };
   if (notice === 'shared' && !isShareableThread({ inquiry_status: thread.inquiry_status, archived_at: thread.archived_at ?? null })) {
     return { status: 'error', message: SHARE_CHAT_CLOSED };
   }

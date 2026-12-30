@@ -87,7 +87,7 @@ test('BOTH renders mount it — the ask must not depend on an environment flag',
   const src = code(CLIENT_CARD);
   // THE ONE BUILD (8 Nov 2026): the flag-ON render is the picked client; its Details body (`detailsShipped`) is
   // composed after the flag-OFF return and handed to `PickedClientShell` as the `details` page.
-  const split = src.indexOf('const detailsShipped =');
+  const split = src.indexOf('const detailsList =');
   assert.ok(split > 0, 'the flag-ON render moved — re-derive this split before trusting it');
   assert.ok(src.indexOf('if (!relationshipShellEnabled)') < split, 'the flag-OFF render must come first');
   assert.match(src, /details: detailsShipped,/, 'the Details page must be the body that carries the ask');

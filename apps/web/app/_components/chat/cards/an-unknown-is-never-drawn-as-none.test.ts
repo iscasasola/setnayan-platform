@@ -99,7 +99,7 @@ test('2 · a failed quotes read is said as unknown on the inquiry card', async (
   assert.match(await render(el(false)), /data-inquiry-reply=""/, 'no quote, read fine: the reply is offered');
   // The picked client page passes the failure through, the way its strip already does.
   const page = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/clients/[eventId]/page.tsx'), 'utf8'));
-  assert.equal((page.match(/hasQuote: proposalRowsError \? null : Boolean\(sentQuote\)/g) ?? []).length, 2, 'the strip and the inquiry facts both');
+  assert.equal((page.match(/hasQuote: proposalRowsError (?:\|\| !money )?\? null : Boolean\(sentQuote\)/g) ?? []).length, 2, 'the strip and the inquiry facts both');
 });
 
 test('3 · amounts withheld from the reader are said as withheld — never "no quote", "no floor" or "the quote changed"', async () => {

@@ -1353,6 +1353,67 @@ test('one whole event, both sides', async ({ browser }) => {
     check('told that there is a problem, and nothing more');
   });
 
+  const answer = `The studio prints the album again and brings it to you. ${run}`;
+  await walk.step(PROBLEM, 'Setnayan’s team settles it with a note', () => team, async (check) => {
+    await open(team, '/admin/force-majeure');
+    const flag = lookUp(`SELECT flag_id FROM public.force_majeure_flags WHERE event_id = '${E.eventId}' AND description = '${wrong}'`).trim();
+    await team.locator(`a[href*="/admin/force-majeure/${flag}"]:visible`).first().click();
+    await expect(team.getByText(wrong).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the team reads what was written');
+    await awake(team);
+    const how = team.locator('details', { has: team.getByRole('button', { name: 'Apply Resolved', exact: true, includeHidden: true }) }).first();
+    await how.locator('summary').click();
+    await how.locator('textarea[name="resolution_notes"]').fill(answer);
+    await how.getByRole('button', { name: 'Apply Resolved', exact: true }).click();
+    await expect
+      .poll(() => lookUp(`SELECT status FROM public.force_majeure_flags WHERE flag_id = '${flag}'`).trim(), LONG)
+      .toBe('resolved');
+    check('settled');
+  });
+  await walk.step(PROBLEM, 'The couple and the supplier read the same answer', () => couple, async (check) => {
+    await open(couple, `${event}/disputes`);
+    await expect(couple.getByText(answer).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the couple reads it on their list');
+    await open(supplier, '/vendor-dashboard/notifications');
+    await expect(supplier.getByText(new RegExp(answer.replace(/[.]/g, '\\.'))).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the supplier reads the same note');
+    await open(supplier, '/vendor-dashboard');
+    await expect(supplier.getByText('They reported a problem').filter({ visible: true })).toHaveCount(0);
+    check('and it no longer waits on their Today page');
+  });
+
+  // ── L5 · THE SPONSORS ───────────────────────────────────────────────────
+  const SPONSOR = 'L5 · The sponsors';
+  const ninang = `Corazon Reyes${run}`;
+  const sponsorCard = () => couple.locator('[data-principal-walk="1"]').first();
+  await walk.step(SPONSOR, 'The couple adds a principal sponsor, and they are on the guest list', () => couple, async (check) => {
+    await open(couple, `${event}/sponsors`);
+    await sponsorCard().getByRole('button', { name: 'Add sponsor' }).last().click();
+    const form = couple.locator('form:visible', { has: couple.locator('input[name="full_name"]') }).first();
+    await form.locator('input[name="full_name"]').fill(ninang);
+    await form.locator('button[type="submit"]').click();
+    await expect(sponsorCard()).toContainText(ninang, LONG);
+    check('they stand in walk 1');
+    await open(couple, `${event}/guests`);
+    await expect(couple.getByText(new RegExp(ninang)).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('and on the guest list, before they answer');
+  });
+  await walk.step(SPONSOR, 'The invitation is sent, and their yes is saved', () => couple, async (check) => {
+    await open(couple, `${event}/sponsors`);
+    await sponsorCard().getByRole('button', { name: ninang, exact: true }).click();
+    const message = couple.locator('textarea:visible').first();
+    await expect(message).toHaveValue(new RegExp('Corazon'), LONG);
+    check('the invitation is written to them by name');
+    await couple.getByRole('button', { name: 'Mark invitation sent' }).filter({ visible: true }).click();
+    await sponsorCard().getByRole('button', { name: 'Marked yes' }).click(LONG);
+    await expect
+      .poll(() => lookUp(`SELECT rsvp_status FROM public.guests WHERE event_id = '${E.eventId}' AND last_name = 'Reyes${run}' AND deleted_at IS NULL`).trim(), LONG)
+      .toBe('attending');
+    await again(couple);
+    await expect(sponsorCard()).toContainText(ninang, LONG);
+    check('they are marked attending');
+  });
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

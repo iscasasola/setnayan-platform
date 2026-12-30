@@ -11,7 +11,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { ActionButton } from '@/components/action-button';
 import { actionButtonClass } from '@/components/action-button-class';
 import { VENDOR_DUTY_FOR_YOU } from '@/lib/vendor-duties';
-import { maskedEmail, teamInvitePath, whatTheRoleOpens } from '@/lib/team-invites';
+import { hasNoName, maskedEmail, teamInvitePath, whatTheRoleOpens } from '@/lib/team-invites';
 import { inviteEndsOn, readTeamInvite } from '@/lib/team-invites.server';
 import { inviteVendorTeamMember } from '@/app/vendor-dashboard/team/actions';
 
@@ -25,11 +25,6 @@ import { inviteVendorTeamMember } from '@/app/vendor-dashboard/team/actions';
 export const metadata: Metadata = { title: 'Team invite', robots: { index: false, follow: false } };
 
 type Props = { params: Promise<{ inviteId: string }>; searchParams: Promise<{ said?: string }> };
-
-async function hasNoName(userId: string): Promise<boolean> {
-  const { data, error } = await (await createClient()).from('users').select('display_name').eq('user_id', userId).maybeSingle();
-  return !error && !!data && !(data.display_name as string | null)?.trim();
-}
 
 export default async function TeamInvitePage({ params, searchParams }: Props) {
   const [{ inviteId }, { said }] = await Promise.all([params, searchParams]);
@@ -83,7 +78,7 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
 
   const masked = maskedEmail(invite.email);
   // Somebody without a name would stand on the team, and before the clients, as an email address. A failed read asks nothing.
-  const nameless = mine && user ? await hasNoName(user.id) : false;
+  const nameless = mine && user ? await hasNoName(await createClient(), user.id) : false;
   const facts: Array<[string, string]> = [
     ['For', masked],
     ['Shop', invite.shopName],
@@ -100,7 +95,9 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
           ? 'Confirm your email first. Open the email we sent you when you signed up, then come back here.'
           : said === 'failed'
             ? 'Your answer did not go through. Please try again.'
-            : null;
+            : said === 'name'
+              ? 'Type your name first, then press Yes again.'
+              : null;
 
   return (
     <DoorShell eyebrow="Team invite" title={`${invite.shopName} asks you to join their team`} sub="You join only if you say yes.">

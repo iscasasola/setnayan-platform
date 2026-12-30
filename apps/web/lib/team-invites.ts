@@ -99,3 +99,16 @@ export function shopInvites(
   }
   return out;
 }
+
+type ReadsAName = { from(table: 'users'): { select(cols: string): { eq(col: string, v: string): { maybeSingle(): PromiseLike<{ data: unknown; error: unknown }> } } } };
+
+/** An account without a name would stand on the team, and before the clients, as an email address. A failed read asks nothing. */
+export async function hasNoName(db: unknown, userId: string): Promise<boolean> {
+  const { data, error } = await (db as ReadsAName).from('users').select('display_name').eq('user_id', userId).maybeSingle();
+  return !error && !!data && !(data as { display_name: string | null }).display_name?.trim();
+}
+
+/** The server's own check of the invited person's yes: the page asks for the name, and a press without it seats nobody. */
+export async function yesWaitsForAName(db: unknown, press: { yes: boolean; mine: boolean; userId: string; typedName: string | null }): Promise<boolean> {
+  return press.yes && press.mine && !press.typedName && (await hasNoName(db, press.userId));
+}

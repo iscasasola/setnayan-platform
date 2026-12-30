@@ -98,7 +98,7 @@ test('an answer is never a "Saved" on the invite page: every one goes to its own
   const within = REGISTRY.match(/within: (\[[^\]]*\])/)?.[1];
   assert.ok(within, 'the door names the screens it stays on');
   assert.doesNotMatch(within, /claim/);
-  for (const said of ['joined', 'declined', 'over', 'changed', 'full', 'unconfirmed', 'failed'])
+  for (const said of ['joined', 'declined', 'over', 'changed', 'full', 'unconfirmed', 'name', 'failed'])
     assert.equal(inPlaceAnswer(`/claim/team/0?said=${said}`, { within: [supplierScreen('team')] }), 'navigate', said);
 });
 

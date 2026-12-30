@@ -22,6 +22,8 @@ import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplie
 import { canonicalServiceToPlanGroupId } from '@/lib/wedding-plan-groups';
 import { closingCopy } from '@/lib/thread-closing-copy';
 import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePaxWithSource } from '@/lib/pax';
+import { pricedCounts } from '@/lib/guest-count-given';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { YOUR_ESTIMATE } from '@/lib/live-pax-source';
 import { parseThreadView } from '@/lib/thread-view';
 import { readClosedChatsWords } from '@/lib/closed-chats.server';
@@ -323,7 +325,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   // now; the ordering below is kept as it was, costing nothing.
   const livePaxRead = (async () => {
     await Promise.all([markedRead, vendorRead, messagesRead, lockHandshakeRead, pickRead, decisionsRead]);
-    return resolveLivePaxWithSource(supabase, thread.event_id);
+    const [sourced, noCount] = await Promise.all([resolveLivePaxWithSource(supabase, thread.event_id), eventsWithNoCountGiven(decisionAdmin, [thread.event_id])]);
+    return { ...sourced, hostNames: noCount.get(thread.event_id) };
   })();
 
   // The facts beside the rung — the SAME reader the bench card uses, so the
@@ -737,7 +740,9 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   // ⚖ OWNER ADD 35: an unread count is said, never replaced by the inquiry's snapshot or the estimate.
   const livePax = livePaxSourced.pax;
   const livePaxUnread = livePax === PAX_UNREAD;
-  const headerPax = livePaxUnread ? null : (livePax ?? thread.pax_current);
+  // 👥 Only the hosts' own names on the list is no count: the line says so, never "~2 guests" (the supplier reads the same).
+  const guestCounts = pricedCounts({ live: livePaxUnread ? null : (livePax ?? thread.pax_current), atInquiry: thread.pax_at_inquiry }, livePaxSourced.hostNames);
+  const headerPax = livePaxUnread ? null : guestCounts.live;
   // 👥 Walkthrough 3 (30 Nov): the count is the binding one, max(estimate, list) — when the ESTIMATE set it, the header
   // says so in the Details page's words, so "~150 guests" beside a 6-guest list is not read as the list.
   const headerPaxIsEstimate = livePax != null && livePax !== PAX_UNREAD && livePaxSourced.fromEstimate;
@@ -763,7 +768,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     nowMs: standingNowMs,
     depositPaid: standingExtras?.depositPaid ?? false,
     meeting: standingExtras?.meeting ?? null,
-    guestCounts: { live: headerPax ?? null, atInquiry: thread.pax_at_inquiry ?? null },
+    guestCounts,
   });
 
   // One-follow-up gate (inquiry-followthrough 2026-06-16). Count only
@@ -895,12 +900,13 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   <ThreadInterestChips supabase={supabase} threadId={threadId} compact />
                   {eventDate ? <span>{formatLongDate(eventDate)}</span> : null}
                   {livePaxUnread ? <span className="whitespace-nowrap">{PAX_UNREAD_WORDS}</span> : null}
+                  {!livePaxUnread && livePaxSourced.hostNames !== undefined ? <span className="whitespace-nowrap">No guest count yet</span> : null}
                   {headerPax ? (
                     <span className="whitespace-nowrap">
                       ~{formatCount(headerPax)} guests
                       {headerPaxIsEstimate ? <span data-header-pax="estimate"> · {YOUR_ESTIMATE.toLowerCase()}</span> : null}
-                      {thread.pax_at_inquiry && thread.pax_at_inquiry < headerPax
-                        ? ` · was ${formatCount(thread.pax_at_inquiry)} at inquiry`
+                      {guestCounts.atInquiry && guestCounts.atInquiry < headerPax
+                        ? ` · was ${formatCount(guestCounts.atInquiry)} at inquiry`
                         : ''}
                     </span>
                   ) : null}

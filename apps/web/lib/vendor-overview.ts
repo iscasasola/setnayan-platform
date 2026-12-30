@@ -1,6 +1,8 @@
+import type { NewDayHolds } from '@/lib/new-day-holds';
 import 'server-only';
 
 import { knownEventDate, lastPossibleEventDay } from './event-date-words';
+import { askedCountOf } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { isNewInquiry } from '@/lib/new-inquiry';
 import { readAskedPackages, type AskedPackage } from '@/lib/booked-packages';
@@ -166,6 +168,8 @@ export type WhatsNewCard =
       proposedPrecision: 'day' | 'month' | 'year';
       askedAt: string;
       dueAt: string;
+      /** What the shop already has that day; read on the client's Details only (`client-day-answers.server`). Null = unread. */
+      newDayHolds?: NewDayHolds | null;
     }
   | {
       kind: 'lock';
@@ -765,7 +769,7 @@ export async function fetchVendorOverviewData(
         // Both permitted pre-accept by the 2026-07-15 decision; neither is
         // identity. `pax_at_inquiry` already rides the thread DTO, so it costs
         // no query.
-        paxAtInquiry: noCount.has(t.event_id) ? null : (t.pax_at_inquiry ?? null),
+        paxAtInquiry: askedCountOf(t.pax_at_inquiry, noCount.get(t.event_id)),
         messageExcerpt: firstMessageByThread.get(t.thread_id) ?? null,
       }),
     );

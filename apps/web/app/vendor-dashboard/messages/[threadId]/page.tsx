@@ -1,5 +1,6 @@
 import { priceNowOf } from '@/lib/ask-facts';
 import { threadAsItStands } from '@/lib/withdrawn-ask';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { getCurrentUser } from '@/lib/auth';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../../_components/set-two/read-failed';
@@ -1443,13 +1444,10 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     card below exists because of it. The accept card used to render a bare
     "150 pax" beside a header saying 170.
   */
-  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet". The quote's own
-  // count (`requestedPax` · `livePax` · `paxKnown` below) is not touched by this.
-  const noCount = (await noCountRead).has(thread.event_id);
-  const guestCounts: GuestCounts = {
-    live: noCount ? null : (headerPax ?? null),
-    atInquiry: noCount ? null : (thread.pax_at_inquiry ?? null),
-  };
+  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet", and the quote opens
+  // with no count and waits for a "Bill at least" (`pricedCounts`; the send holds the same line).
+  const hostNames = (await noCountRead).get(thread.event_id);
+  const guestCounts: GuestCounts = pricedCounts({ live: headerPax, atInquiry: thread.pax_at_inquiry }, hostNames);
 
   const peso = (n: number) =>
     `₱${Math.abs(Math.round(n)).toLocaleString('en-PH')}`;
@@ -1618,9 +1616,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           shopGifts={shopGifts.basis}
           shopGiftsBuy={shopGifts.buy}
           // 👥 No guessed count: with neither, the maker says "No guest count yet" (walk 24 Nov; was `?? 100`).
-          requestedPax={thread.pax_at_inquiry ?? headerPax ?? null}
-          livePax={headerPax ?? null}
-          paxKnown={thread.pax_at_inquiry != null || headerPax != null}
+          requestedPax={guestCounts.atInquiry ?? guestCounts.live}
+          livePax={guestCounts.live}
+          paxKnown={guestCounts.atInquiry != null || guestCounts.live != null}
           coupleName={coupleLabel}
           packages={proposalPackages.filter((p) => !bundleIds.has(p.id))}
           cards={quoteCards}

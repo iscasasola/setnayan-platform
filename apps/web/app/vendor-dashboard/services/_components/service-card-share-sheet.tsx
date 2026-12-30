@@ -133,7 +133,7 @@ export function ServiceCardShareSheet({
           <ShareTargetList targets={targets} pending={pending} onPick={(t) => void pick(t)} />
         )}
         {refusal ? (
-          <p role="alert" className="whitespace-pre-line text-[12.5px] leading-snug text-terracotta-700" data-card-share-refusal="">
+          <p role="alert" className="whitespace-pre-line text-[12.5px] leading-snug text-danger-700" data-card-share-refusal="">
             {refusal}
           </p>
         ) : null}

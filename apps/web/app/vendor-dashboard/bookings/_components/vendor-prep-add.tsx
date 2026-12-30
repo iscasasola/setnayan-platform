@@ -16,6 +16,7 @@
 // tokens only.
 // ============================================================================
 
+import { thrownWords } from '@/lib/thrown-words';
 import { useId, useState, useTransition } from 'react';
 import { Plus, Users, Wallet, X } from 'lucide-react';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
@@ -130,7 +131,7 @@ export function VendorPrepForBooking({
         setKind('task');
       } catch (err) {
         setErrorMessage(
-          err instanceof Error ? err.message : 'Could not add this item.',
+          thrownWords(err, 'Could not add this item. Try again.'),
         );
       }
     });

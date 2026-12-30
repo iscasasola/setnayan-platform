@@ -12,6 +12,7 @@ import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo
 import { useConfirm } from '@/app/_components/confirm-dialog';
 import { formatPhp } from '@/lib/php';
 import { refundDayWords, type ClientRefund } from '@/lib/client-refunds';
+import { whoRecordsARefund } from '@/lib/shop-money-people';
 import { recordClientRefund } from '../../../messages/[threadId]/pay-confirm-actions';
 import { DatesRow } from '../../../customers/_components/dates-row';
 import { typedPesos } from '@/lib/read-pesos';
@@ -58,12 +59,15 @@ export function ClientRefunds({
   clientName,
   refunds,
   measured,
+  whoRecords = null,
 }: {
   eventId: string;
   eventVendorId: string;
   clientName: string;
   refunds: readonly ClientRefundView[];
   measured: boolean;
+  /** Set for a teammate who may not record or remove a refund (`vendor_record_client_refund`): who does, by name. */
+  whoRecords?: string | null;
 }) {
   const { confirm, dialog } = useConfirm();
   const headId = useId();
@@ -173,6 +177,11 @@ export function ClientRefunds({
   }
 
   const shown = refunds.filter((r) => !gone.has(r.refundId));
+  const row = (r: ClientRefundView) => (
+    <button type="button" className="block w-full text-left" onClick={() => setViewing(r)} data-client-refund={r.refundId}>
+      <DatesRow data="client-refund" title={`${formatPhp(r.amountPhp)} · ${refundDayWords(r.refundedOn)}`} line={r.reason} />
+    </button>
+  );
 
   return (
     <section id="payment-refunds" aria-label="Refunds" data-client-payment-refunds={shown.length}>
@@ -191,18 +200,26 @@ export function ClientRefunds({
         <div role="list">
           {shown.map((r) => (
             <div role="listitem" key={r.refundId}>
-              <SwipeToDelete label={`Remove the ${formatPhp(r.amountPhp)} refund`} onDelete={() => remove(r)}>
-                <button type="button" className="block w-full text-left" onClick={() => setViewing(r)} data-client-refund={r.refundId}>
-                  <DatesRow data="client-refund" title={`${formatPhp(r.amountPhp)} · ${refundDayWords(r.refundedOn)}`} line={r.reason} />
-                </button>
-              </SwipeToDelete>
+              {whoRecords ? (
+                row(r)
+              ) : (
+                <SwipeToDelete label={`Remove the ${formatPhp(r.amountPhp)} refund`} onDelete={() => remove(r)}>
+                  {row(r)}
+                </SwipeToDelete>
+              )}
             </div>
           ))}
         </div>
       )}
-      <div className="pt-2">
-        <ActionButton tone="neutral" icon={Undo2} label="Record a refund" onClick={start} aria-haspopup="dialog" data-testid="client-refund-record" />
-      </div>
+      {whoRecords ? (
+        <p className="py-2 text-sn-md text-ink/70" data-client-refund-who="">
+          {whoRecordsARefund(whoRecords)}
+        </p>
+      ) : (
+        <div className="pt-2">
+          <ActionButton tone="neutral" icon={Undo2} label="Record a refund" onClick={start} aria-haspopup="dialog" data-testid="client-refund-record" />
+        </div>
+      )}
 
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={headId} title="Record a refund">
         <div className="space-y-4 p-4" data-client-refund-sheet="">
@@ -259,7 +276,7 @@ export function ClientRefunds({
             ) : viewing.proofRef ? (
               <p className="text-[13px] text-ink/70">A proof photo is kept with it.</p>
             ) : null}
-            <p className="pt-2 text-xs text-ink/70">To take it back, swipe the row left.</p>
+            {whoRecords ? null : <p className="pt-2 text-xs text-ink/70">To take it back, swipe the row left.</p>}
           </div>
         ) : null}
       </Sheet>

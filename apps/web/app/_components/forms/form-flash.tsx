@@ -20,7 +20,7 @@ export function FormFlash({
     return (
       <p
         role="alert"
-        className="mb-4 rounded-md border border-terracotta/30 bg-terracotta/10 px-4 py-3 text-sm text-terracotta-700"
+        className="mb-4 rounded-md border border-terracotta/30 bg-terracotta/10 px-4 py-3 text-sm text-danger-700"
       >
         {children}
       </p>

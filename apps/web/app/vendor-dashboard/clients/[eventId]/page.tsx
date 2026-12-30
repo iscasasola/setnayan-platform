@@ -1,4 +1,5 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventDateOptionWords } from '@/lib/event-chat-title';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
@@ -174,6 +175,7 @@ import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-da
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { clientFeeLine } from '@/lib/shop-money-people';
 import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } from '@/lib/shop-money-people.server';
+import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { canManageVendor, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
 import { TheTie } from '@/app/_components/signature/the-tie';
@@ -320,7 +322,7 @@ import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { formatCount } from '@/lib/format-number';
 import { VENUE_CATEGORIES, supplierOwnWhere, whereChaptersFrom, type OwnBooking } from '@/lib/supplier-where';
 import { readTradeChapters, suggestedChapters } from '@/lib/trade-chapters';
-import { blocksWithAClock, buildSupplierDay, changedSinceSeen, inFinalWeek, type SupplierContactRow, type SupplierTaskRow } from '@/lib/supplier-schedule';
+import { blocksWithAClock, buildSupplierDay, changedSinceSeen, finalWeekWords, inFinalWeek, type SupplierContactRow, type SupplierTaskRow } from '@/lib/supplier-schedule';
 import { SCHEDULE_MARK_COLUMNS } from '@/lib/supplier-schedule-marks';
 import { TASK_COLUMNS } from '@/lib/schedule-chapters';
 import { SupplierSchedule } from './_components/supplier-schedule';
@@ -665,6 +667,9 @@ type Props = {
     /** `vendorAgreeToLock` / `vendorDeclineLock` answered from THIS card
      *  (`return_to`) — the sentence is said where the supplier pressed. */
     lock_agree?: string;
+    /** 🗓 What the date-change and removal answers did (`dayAnswerBack`). */
+    date_answer?: string;
+    deletion?: string;
     /** `held` — the couple's news waits on the booking fee (`vendorAgreeToLock`). */
     fee?: string;
     /** 💳 The fee the yes left (`payLaterHref`), so its Pay opens that fee's pay page. */
@@ -1905,6 +1910,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     marks: scheduleMarks,
     changed: supplierDay ? changedSinceSeen(supplierDay.stamps, scheduleMarks?.seenAt ?? null) : false,
     finalWeek: inFinalWeek(saidDay, manilaToday()),
+    finalWeekLine: finalWeekWords(saidDay, manilaToday()),
     tasksRead: !myTasksRes.error,
     answered: suggestions.filter((r) => r.status !== 'open').slice(0, 6),
     asked: askedOfThem,
@@ -2212,7 +2218,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
      the picked client's Details page (THE ONE BUILD), so the answer is where the supplier is looking on both. */
   // What the last answer did, said FIRST on Details (`DetailsPage`): on a phone the list below is several screens long, and
   // "you're booked, and who pays the fee" was read only by scrolling to the ask it had just answered.
-  const answerSaid = lockNotice || giftOutcome ? (
+  const dayAnswered = dayAnswerNotice(search);
+  const answerSaid = lockNotice || giftOutcome || dayAnswered ? (
     <div className="mb-4" data-answer-said="">
       {/* 🕯 The Tie (motion standard § 9 ①) — the supplier just agreed (`?lock_agree=ok`): once per booking on this device,
           still on a reload. It takes "booking confirmed" from Celebrate — Celebrate's booking hook renders this part. */}
@@ -2227,6 +2234,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ) : null}
       {lockNotice && !(heldNotice && search.lock_agree === 'service_on_hold') ? <LockAnswerLine notice={lockNotice} /> : null}
       {giftOutcome ? <LockAnswerLine notice={giftOutcome} /> : null}
+      {dayAnswered ? <LockAnswerLine notice={dayAnswered} /> : null}
     </div>
   ) : null;
   const askAnswerBlock = (
@@ -2368,6 +2376,25 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           {displayServiceLabel(c)}
         </span>
       ))}
+    </div>
+  );
+
+  // ⏳ WHAT WAITS FOR THE SHOP'S ANSWER, first on Details: the booking ask, then the two answers Today used to own (date
+  // change · removal request; C1's ONE mount, A2 A8), read only for a booked client. An answer given here lands back here.
+  // It stood under Agreed now and the locks, three phone screens down, while Today and the notice send people here for it.
+  const waitsOnYou = (
+    <div className="mb-4 space-y-4 empty:hidden" data-waits-on-you="">
+      {askAnswerBlock}
+      {isBooked ? (
+        <ClientDayAnswers
+          eventId={eventId}
+          vendorProfileId={profile.vendor_profile_id}
+          coupleName={eventName}
+          eventDate={saidDate}
+          mayMove={mayAnswer}
+          decides={whoPays}
+        />
+      ) : null}
     </div>
   );
 
@@ -2649,7 +2676,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const quoteNodeFlagOff = quoteTab(<ReservationLine acknowledgedAt={reservationAcknowledgedAt} />);
 
   /* 🗂 What every picked-client page is handed (`_pages/context.ts`) — facts this page already resolved, no new read. */
-  const noCount = (await noCountRead).has(eventId);
+  const hostNames = (await noCountRead).get(eventId);
+  const noCount = hostNames !== undefined;
   const pickedCtx: PickedPageContext = {
     eventId,
     vendorProfileId: profile.vendor_profile_id,
@@ -2699,6 +2727,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     // 🧾 Details › Agreed now, as drawn (part G, 20 Nov): Venue · Hosts · Coordinator · Supplier · Stage — every one a
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
     answerSaid,
+    waitsOnYou,
     agreedFacts: agreedFacts({
       venue: brief.event.venue_name || regionLabel(brief.event.region),
       hosts: hostRows(brief.hosts)?.map((h) => h.name),
@@ -3067,8 +3096,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   /*
     📋 DETAILS, IN v113's ORDER (owner 2026-11-08; v113 `strip+three+hosts+det+acc+sups+dec+forms`; B1 step 6):
     the stage strip · the three numbers · Hosts · the brief's details · the access request · Suppliers on this event ·
-    Decisions · Forms sent. The answers waiting on the shop (an inquiry, a date change, a removal) sit right under the
-    numbers — they are the next thing to do. Decisions is the LIST, in place (Build 2 #42): drawn by the thread page
+    Decisions · Forms sent. The answers waiting on the shop (an inquiry, a date change, a removal) come before all of it:
+    `waitsOnYou`, first on the page (`DetailsPage`), because they are the next thing to do. Decisions is the LIST, in place (Build 2 #42): drawn by the thread page
     from the ONE draw Chat and Quotation share — 0 requests of Details' own.
   */
   // 🖥 From 701: the Details list left, "Your next move" right. The pane sits inside the picked screen's own scroller, so
@@ -3083,19 +3112,6 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           <div className="space-y-4 tab:pr-4" data-details-shipped="">
             {pipelineBlock}
             <DetailsNumbersRow cells={numbersCells} />
-            {askAnswerBlock}
-            {/* 🗓 The two answers Today used to own (date change · removal request), on THIS client — C1's ONE mount (A2 A8),
-                read only for a booked client (both ask a booked/paid shop); an answer given here lands back here. */}
-            {isBooked ? (
-              <ClientDayAnswers
-                eventId={eventId}
-                vendorProfileId={profile.vendor_profile_id}
-                coupleName={eventName}
-                eventDate={saidDate}
-                mayMove={mayAnswer}
-                decides={whoPays}
-              />
-            ) : null}
             {badgesRow}
             {/* 🗂 The coordinator's door (owner 2026-10-28). */}
             {runsThisEvent ? (
@@ -3224,7 +3240,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   });
   // 💬 The first inquiry, as a card (drawing screen 10): what the supplier may already see of the event. A fact the
   // brief holds back until they book is `undefined` (said as "After they book"), never "Not given".
-  const paxAsked = noCount ? null : (thread?.pax_current ?? thread?.pax_at_inquiry ?? null);
+  const askedCounts = pricedCounts({ live: thread?.pax_current, atInquiry: thread?.pax_at_inquiry }, hostNames);
+  const paxAsked = askedCounts.live ?? askedCounts.atInquiry;
   // A6-B10: a BOOKED client's first inquiry is history, not a turn — no "An inquiry · Your turn · Reply with an offer".
   const inquiryFacts = threadId && !isBooked
     ? {
@@ -3299,7 +3316,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       asks: askPanel,
       refunds:
         isBooked && eventVendorId && clientRefunds
-          ? { eventVendorId, clientName: eventName, measured: clientRefunds.measured, rows: clientRefunds.rows }
+          ? { eventVendorId, clientName: eventName, measured: clientRefunds.measured, rows: clientRefunds.rows, whoRecords: whoPays }
           : undefined,
     },
     // 🧾 Owner 18 Nov 2026: "Paid N of M · Next due ›" → Payment and "Who it counts · rule · N", above the quote. Both

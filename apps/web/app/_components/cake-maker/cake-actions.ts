@@ -17,6 +17,7 @@ import 'server-only';
  * Every refused read is `{ ok: false }` with the words to show — never an empty design or an empty Cake Maker.
  */
 import { createClient } from '@/lib/supabase/server';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
@@ -310,7 +311,7 @@ export async function runCakeAction(input: CakeActionInput): Promise<CakeActionR
     cards: cards.data,
     mood: mood.status === 'ok' ? mood.data : [],
     monogramText: ev ? resolveMonogram(ev).text || null : null,
-    guests: t.pax_current && t.pax_current > 0 ? t.pax_current : null,
+    guests: t.pax_current && t.pax_current > 0 && !(await eventsWithNoCountGiven(createAdminClient(), [t.event_id])).has(t.event_id) ? t.pax_current : null,
     photos,
   };
 }

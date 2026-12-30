@@ -219,19 +219,21 @@ jobs:
       - name: Point the live hostnames at this machine
         run: |
           set -euo pipefail
+          store=rehearsal-local.r2.cloudflarestorage.com
+          # Both kinds of address: with only 127.0.0.1 pinned, a name can still be answered from outside over IPv6
+          # (Cloudflare answers for ANY account name). Every address a name gives must be this machine.
           for h in setnayan.com www.setnayan.com media.setnayan.com setnayan.ph www.setnayan.ph \
                    setnayan-platform-web.vercel.app \
-                   njrupjnvkjkitfctetvi.supabase.co db.njrupjnvkjkitfctetvi.supabase.co; do
-            echo "127.0.0.1 $h" | sudo tee -a /etc/hosts >/dev/null
-          done
-          getent hosts www.setnayan.com | grep -q '^127\.0\.0\.1' || { echo "::error::the live hostname still resolves outward"; exit 1; }
-          store=rehearsal-local.r2.cloudflarestorage.com
-          for h in "$store" setnayan-media.$store setnayan-thread-files.$store setnayan-vendor-contracts.$store \
+                   njrupjnvkjkitfctetvi.supabase.co db.njrupjnvkjkitfctetvi.supabase.co \
+                   "$store" setnayan-media.$store setnayan-thread-files.$store setnayan-vendor-contracts.$store \
                    setnayan-samples.$store setnayan-vendor-verification.$store; do
-            echo "127.0.0.1 $h" | sudo tee -a /etc/hosts >/dev/null
-            getent hosts "$h" | grep -q '^127\.0\.0\.1' || { echo "::error::$h does not resolve to this machine"; exit 1; }
+            printf '127.0.0.1 %s\n::1 %s\n' "$h" "$h" | sudo tee -a /etc/hosts >/dev/null
+            got=$( { getent hosts "$h"; getent ahosts "$h"; } | awk '{print $1}' | sort -u)
+            if [ -z "$got" ] || printf '%s\n' "$got" | grep -qvE '^(127\.0\.0\.1|::1)$'; then
+              echo "::error::$h does not resolve to this machine only"; exit 1
+            fi
           done
-          echo "✅ live hostnames resolve to 127.0.0.1"
+          echo "✅ live and stand-in hostnames resolve to this machine only"
 
       - uses: pnpm/action-setup@v4
 

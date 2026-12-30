@@ -135,8 +135,12 @@ const door = (publicDoor: boolean) => (req: http.IncomingMessage, res: http.Serv
   });
 };
 
-https
-  .createServer({ key: fs.readFileSync(process.env.STORE_KEY ?? ''), cert: fs.readFileSync(process.env.STORE_CERT ?? '') }, door(false))
-  .listen(Number(process.env.STORE_PORT ?? 443), '127.0.0.1');
+const tls = { key: fs.readFileSync(process.env.STORE_KEY ?? ''), cert: fs.readFileSync(process.env.STORE_CERT ?? '') };
+https.createServer(tls, door(false)).listen(Number(process.env.STORE_PORT ?? 443), '127.0.0.1');
 http.createServer(door(true)).listen(Number(process.env.STORE_PUBLIC_PORT ?? 54330), '127.0.0.1');
+// The names are pinned to ::1 as well. A machine without IPv6 just uses the door above.
+https
+  .createServer(tls, door(false))
+  .on('error', (e) => say(`no IPv6 door: ${String(e)}`))
+  .listen(Number(process.env.STORE_PORT ?? 443), '::1');
 console.log('the rehearsal file store is up');

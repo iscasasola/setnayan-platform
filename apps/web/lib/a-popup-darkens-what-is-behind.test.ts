@@ -238,6 +238,21 @@ test('(2) nothing behind works: every branch but the pop-up’s own is inert, an
   assert.equal(inert(p.app), false);
 });
 
+test('(2b) a question that waits closed beside a sheet can be answered when the sheet asks it; an open one behind stays out of reach', () => {
+  const inert = (e: El) => e.hasAttribute('inert');
+  const body = new El('BODY', 'body');
+  const sheet = new El('DIV', 'sheet');
+  const waiting = new El('DIALOG', 'question');
+  const asked = new El('DIALOG', 'open-question');
+  asked.setAttribute('open', '');
+  body.add(new El('DIV', 'app'), waiting, asked, sheet);
+  const undo = inertBehind(sheet);
+  assert.equal(inert(waiting), false, 'the sheet asks it and nobody can answer');
+  assert.equal(inert(asked), true, 'what stood open behind the sheet still answers');
+  undo();
+  assert.equal(inert(asked), false);
+});
+
 /* ── (3) the look ─────────────────────────────────────────────────────── */
 
 test('(3) the dark is dark AND blurred — and dark alone where blur is not supported or less transparency is asked for', () => {

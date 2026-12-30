@@ -448,7 +448,7 @@ export function assembleSupplierToday(input: SupplierTodayInput): SupplierTodayV
             id: `owed-${o.eventId}`,
             href: customerCardHref(o.eventId, 'quote'),
             label: o.eventName,
-            line: `${formatPhp(o.owedPhp)}${o.overdue ? ' · overdue' : o.nextDue ? ` · due ${shortDay(o.nextDue) ?? o.nextDue}` : ''}`,
+            line: `${formatPhp(o.owedPhp)}${o.overdue ? ' · overdue' : o.nextDue ? ` · due ${shortDay(o.nextDue) ?? o.nextDue}` : o.estimated ? ' · estimated' : ''}`,
             overdue: o.overdue,
           }))
         : null,

@@ -148,7 +148,7 @@ test('5 · Details › Agreed now draws the six facts as drawn — and never an 
   assert.equal(agreedEventFact(null, null).value, 'Event · no date yet');
   // The page hands only what it already read; the card adds the Event row from its own event read.
   assert.match(PAGE, /roster: isBooked \? \(brief as \{ vendor_roster\?: unknown \}\)\.vendor_roster : undefined,/);
-  assert.match(PAGE, /proposalRowsError \? null : isQuoted \? 'Quoted' : 'Inquiry'/, 'a refused quotes read is worded "Inquiry"');
+  assert.match(PAGE, /proposalRowsError \|\| !money \? null : isQuoted \? 'Quoted' : 'Inquiry'/, 'a refused quotes read is worded "Inquiry"');
   assert.match(AGREED, /facts=\{facts \? \[agreedEventFact\(event\.event_type, knownEventDate\(event\.event_date, event\.event_date_precision\)\), \.\.\.facts\] : undefined\}/);
   assert.match(AGREED, /const EVENT_COLS = 'event_date, estimated_pax, final_pax\b[^']*\bevent_type';/);
 });

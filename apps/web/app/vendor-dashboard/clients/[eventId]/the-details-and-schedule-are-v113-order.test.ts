@@ -29,7 +29,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
 
 test('1 · Details in v113 order — then Forms, then Decisions (seven tabs, 18 Nov)', () => {
-  const d = PAGE.slice(PAGE.indexOf('const detailsShipped = ('), PAGE.indexOf('const bodies = pickedPageBodies({'));
+  const d = PAGE.slice(PAGE.indexOf('const detailsList = ('), PAGE.indexOf('const bodies = pickedPageBodies({'));
   const order = ['{pipelineBlock}', '<DetailsNumbersRow', '<HostsList', '{overviewNode}', '{coupleAnswersNode}', 'askBlock', '<SuppliersList'];
   const at = order.map((m) => d.indexOf(m));
   at.forEach((i, k) => assert.ok(i >= 0, `Details lost ${order[k]}`));
@@ -57,7 +57,7 @@ test('2 · Suppliers come from the brief’s roster; absent draws nothing', asyn
 // drawn from the thread's one draw. The no-own-read half of this test moved to `a-client-open-draws-the-thread-once`
 // (which measures it: Details adds 0 requests); here, only that Details mounts it with the thread it already holds.
 test('4 · Decisions is the list in place, mounted with the thread Details already holds (Build 2 #42)', () => {
-  assert.match(PAGE, /decisions: <DetailsDecisions threadId=\{threadId\} eventId=\{eventId\} threadSearch=\{pickedCtx\.threadSearch\} \/>/);
+  assert.match(PAGE, /decisions: !money \? null : <DetailsDecisions threadId=\{threadId\} eventId=\{eventId\} threadSearch=\{pickedCtx\.threadSearch\} \/>/);
   const comp = stripComments(readFileSync(join(HERE, '_components/details-decisions.tsx'), 'utf8'));
   assert.match(comp, /<SupplierThreadBody threadId=\{threadId\} view="decisions" search=\{threadSearch\} \/>/, 'the list is not the thread page\u2019s draw');
   assert.doesNotMatch(comp, /\.from\(|fetch\(|supabase/, 'the Decisions body reads on its own');

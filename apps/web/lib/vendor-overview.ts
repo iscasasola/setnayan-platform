@@ -2,6 +2,7 @@ import type { NewDayHolds } from '@/lib/new-day-holds';
 import 'server-only';
 
 import { knownEventDate, lastPossibleEventDay } from './event-date-words';
+import { askedCountOf } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { isNewInquiry } from '@/lib/new-inquiry';
 import { readAskedPackages, type AskedPackage } from '@/lib/booked-packages';
@@ -768,7 +769,7 @@ export async function fetchVendorOverviewData(
         // Both permitted pre-accept by the 2026-07-15 decision; neither is
         // identity. `pax_at_inquiry` already rides the thread DTO, so it costs
         // no query.
-        paxAtInquiry: noCount.has(t.event_id) ? null : (t.pax_at_inquiry ?? null),
+        paxAtInquiry: askedCountOf(t.pax_at_inquiry, noCount.get(t.event_id)),
         messageExcerpt: firstMessageByThread.get(t.thread_id) ?? null,
       }),
     );
@@ -1211,6 +1212,8 @@ export type OwedBooking = {
   nextDue: string | null;
   /** An unconfirmed installment is past due. */
   overdue: boolean;
+  /** Some of it comes from a plan nobody agreed to. */
+  estimated?: true;
 };
 
 /**
@@ -1218,7 +1221,7 @@ export type OwedBooking = {
  * Pure — the Today list and its "to come in" count come from one read.
  */
 export function owedBookings(
-  rows: ReadonlyArray<{ event_vendor_id: string; event_id: string; event_name: string; amount_php: number | null; due_date: string | null; confirmed: boolean }>,
+  rows: ReadonlyArray<{ event_vendor_id: string; event_id: string; event_name: string; amount_php: number | null; due_date: string | null; confirmed: boolean; estimated?: true }>,
   todayIso: string,
 ): OwedBooking[] {
   const by = new Map<string, OwedBooking>();
@@ -1226,8 +1229,10 @@ export function owedBookings(
     if (r.confirmed || r.amount_php == null || r.amount_php <= 0) continue;
     const b = by.get(r.event_vendor_id) ?? { eventId: r.event_id, eventName: r.event_name, owedPhp: 0, nextDue: null, overdue: false };
     b.owedPhp += r.amount_php;
-    if (r.due_date && (b.nextDue === null || r.due_date < b.nextDue)) b.nextDue = r.due_date;
-    if (r.due_date && r.due_date < todayIso) b.overdue = true;
+    // An estimate counts in the sum; its day is nobody's, so it is neither next nor late.
+    if (r.estimated) b.estimated = true;
+    else if (r.due_date && (b.nextDue === null || r.due_date < b.nextDue)) b.nextDue = r.due_date;
+    if (!r.estimated && r.due_date && r.due_date < todayIso) b.overdue = true;
     by.set(r.event_vendor_id, b);
   }
   return [...by.values()].sort(
@@ -1558,19 +1563,23 @@ async function fetchLockRequests(
   */
   const loggedBy = new Map<string, Array<{ amount_php: number | string | null; is_deposit_record: boolean | null; method: string | null }>>();
   const lockIds = read.rows.map((r) => r.vendor_id);
+  let loggedRead = true;
   if (lockIds.length > 0) {
     const { data: logged, error: loggedError } = await admin
       .from('event_vendor_payments')
       .select('vendor_id, amount_php, is_deposit_record, method')
       .in('vendor_id', lockIds)
       .eq('is_deposit_record', true);
+    if (loggedError) loggedRead = false;
     if (loggedError) logQueryError('vendor-overview:lockLogged', loggedError, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
     for (const l of (logged ?? []) as Array<{ vendor_id: string; amount_php: number | string | null; is_deposit_record: boolean | null; method: string | null }>) {
       loggedBy.set(l.vendor_id, [...(loggedBy.get(l.vendor_id) ?? []), l]);
     }
   }
+  // 💳 A mark with no payment behind it asks nobody to confirm one. A refused read keeps the row: the yes itself asks again.
+  const withPayment = loggedRead ? read.rows.filter((r) => loggedBy.has(r.vendor_id)) : read.rows;
   const rows = await Promise.all(
-    read.rows.map(async (r) => ({
+    withPayment.map(async (r) => ({
       eventId: r.event_id,
       eventVendorId: r.vendor_id,
       // event_vendors.vendor_name is the vendor's own business name — NOT the

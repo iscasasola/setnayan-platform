@@ -31,6 +31,7 @@ import {
   pickedPageNamed,
   pickedPageOf,
   visiblePickedPage,
+  wantsChangeForm,
   wantsScriptFold,
 } from './_components/picked-client-menu';
 
@@ -60,6 +61,11 @@ test('2 · every ?tab= a door has ever written lands on a page — and a folded 
   assert.equal(pickedPageOf('payment'), 'quote');
   assert.equal(pickedPageOf('forms'), 'details');
   assert.equal(pickedAnchorOf('forms'), 'forms');
+  // "Propose a change" lands on its own form, open — not on the top of Schedule.
+  assert.equal(pickedPageOf('changes'), 'schedule');
+  assert.equal(pickedAnchorOf('changes'), 'change-orders');
+  assert.equal(wantsChangeForm('changes'), true);
+  assert.equal(wantsChangeForm('schedule'), false);
   assert.equal(pickedPageOf('script'), 'schedule');
   assert.equal(pickedPageOf('call'), 'chat');
   assert.equal(pickedPageOf('overview'), 'details');
@@ -109,7 +115,7 @@ test('3 · the switch draws each body from its own file — Book & Budget holds 
   }
   assert.match(sw, /payments: null,/);
   assert.match(sw, /forms: null,/);
-  assert.match(sw, /const shown = new Set\(pickedMenuFor\(ctx\.isBooked\)\.map\(\(e\) => e\.id\)\);/);
+  assert.match(sw, /const shown = new Set\(pickedMenuFor\(ctx\.isBooked, ctx\.money\)\.map\(\(e\) => e\.id\)\);/);
   assert.match(sw, /shown\.has\(id\) \? node : null/, 'a hidden page must build nothing');
 });
 
@@ -118,8 +124,8 @@ test('4 · the client page (flag ON) draws the picked client, not the old tab st
   assert.equal((page.match(/<RelationshipTabShell\b/g) ?? []).length, 0, 'the old tab strip is back');
   assert.equal((page.match(/<PickedClientShell\b/g) ?? []).length, 1, 'one picked client');
   const shell = page.slice(page.indexOf('<PickedClientShell'));
-  assert.match(shell, /menu=\{pickedMenuFor\(isBooked\)/, 'the menu is the client’s own (booked or not)');
-  assert.match(shell, /initialPage=\{visiblePickedPage\(rawTab, isBooked\)\}/, 'the URL’s page is painted on the server');
+  assert.match(shell, /menu=\{pickedMenuFor\(isBooked, money\)/, 'the menu is the client’s own (booked or not)');
+  assert.match(shell, /initialPage=\{visiblePickedPage\(rawTab, isBooked, money\)\}/, 'the URL’s page is painted on the server');
   assert.match(shell, /bodies=\{bodies\}/);
   assert.match(page, /const bodies = pickedPageBodies\(/);
 });

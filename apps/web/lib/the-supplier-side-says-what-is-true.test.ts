@@ -146,6 +146,6 @@ test('M13 · the host\'s list says the supplier\'s yes, not "Asked · waiting"',
   assert.notEqual(askAwareLineOf('quote_in', null, 12000, 'accepted'), LIST_WORDS.askAccepted);
   assert.notEqual(askAwareLineOf('booked', null, null, 'accepted'), LIST_WORDS.askAccepted);
   assert.match(src('lib/my-list.ts'), /askAwareLineOf\(state, v\.lockRequestState, quoteOf\(standing\), v\.inquiryStatus\)/);
-  assert.match(src('lib/card-in-list.server.ts'), /inquiryStatus: thread\?\.inquiry_status \?\? null,/);
+  assert.match(src('lib/card-in-list.server.ts'), /inquiryStatus: takenBack \? 'withdrawn' : \(thread\?\.inquiry_status \?\? null\),/);
   assert.match(src('lib/card-in-list.ts'), /askAwareLineOf\(state, row\.lockRequestState, quoteOf\(f\.standing\), row\.inquiryStatus \?\? null\)/);
 });

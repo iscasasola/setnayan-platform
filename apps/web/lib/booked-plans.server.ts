@@ -2,11 +2,12 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from './supabase/error-detect';
 import {
-  computeStepper,
+  computeStepper, markEstimated,
   type PaymentSeqState,
   type PlanInstance,
   type PlanProgress,
 } from './vendor-service-payment-schedules';
+import { readAsks, withAsks } from './asked-estimates';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from './plan-payments';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from './package-money';
 
@@ -43,7 +44,7 @@ export async function readBookedPlans(
       .in('event_vendor_id', ids),
     supabase
       .from('event_vendor_payments')
-      .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`)
+      .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}, created_at`)
       .eq('event_id', eventId)
       .in('vendor_id', ids),
     supabase.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).in('vendor_id', ids),
@@ -53,6 +54,8 @@ export async function readBookedPlans(
     return null;
   }
   const paymentsByVendor = new Map<string, PaymentSeqState[]>();
+  const guessed = ((plans.data ?? []) as Array<{ event_vendor_id: string; is_default_seeded: boolean | null }>).filter((p) => p.is_default_seeded).map((p) => p.event_vendor_id);
+  const asksBy = await readAsks(supabase, guessed);
   const rows = (bookings.data ?? []) as unknown as Array<PackageLineFacts & { deposit_declined_at: string | null }>;
   const declinedBy = new Map(rows.map((b) => [b.vendor_id, b.deposit_declined_at]));
   for (const p of countedOnMainLine((pays.data ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>, mainLinesOf(rows), declinedBy)) {
@@ -68,7 +71,7 @@ export async function readBookedPlans(
   }>) {
     const instances: PlanInstance[] = Array.isArray(row.instances_json) ? (row.instances_json as PlanInstance[]) : [];
     out.set(row.event_vendor_id, {
-      steps: computeStepper(instances, paymentsByVendor.get(row.event_vendor_id) ?? []),
+      steps: withAsks(markEstimated(computeStepper(instances, paymentsByVendor.get(row.event_vendor_id) ?? []), row.is_default_seeded), asksBy.get(row.event_vendor_id) ?? [], paymentsByVendor.get(row.event_vendor_id) ?? []),
       clearedAt: row.cleared_at ?? null,
       isDefaultSeeded: row.is_default_seeded ?? false,
     });

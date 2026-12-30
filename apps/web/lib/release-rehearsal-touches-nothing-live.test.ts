@@ -178,3 +178,15 @@ test('the staging day jump asks the staging guard before it connects', () => {
   assert.ok(guard > 0 && guard < code.indexOf("spawnSync('psql'") && guard < code.indexOf('runDayJump(db'), 'the guard comes first');
   assert.match(code, /if \(!target\.ok\) fail\(/);
 });
+
+test('file storage is the stand-in: a made-up account and key, its names on this machine before the app starts', () => {
+  const code = workflowCode();
+  assert.deepEqual([...code.matchAll(/R2_(?:ACCOUNT_ID|ACCESS_KEY_ID|SECRET_ACCESS_KEY)=(\S+?)"/g)].map((m) => m[1]), ['rehearsal-local', 'rehearsal', 'rehearsal']);
+  const buckets = [...readFileSync(join(REHEARSAL, '..', '..', 'lib', 'r2.ts'), 'utf8').matchAll(/^ {2}\w+: '(setnayan-[a-z-]+)',$/gm)].map((m) => m[1]);
+  assert.ok(buckets.length >= 5, 'the bucket names moved');
+  for (const b of buckets) assert.ok(code.includes(`${b}.$store`), `${b} is not pointed at this machine`);
+  assert.match(code, /does not resolve to this machine only"; exit 1/);
+  assert.match(code, /::1 %s/, 'a name pinned over IPv4 only is still answered from outside over IPv6');
+  assert.ok(code.indexOf("printf '127.0.0.1 %s") > 0);
+  assert.ok(code.indexOf("printf '127.0.0.1 %s") < code.indexOf('file-store.mts >') && code.indexOf('file-store.mts >') < code.indexOf('name: Start the app'), 'the names must be pinned, then the store started, then the app');
+});

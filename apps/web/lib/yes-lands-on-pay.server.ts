@@ -3,6 +3,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BookingFeeMintOutcome } from '@/lib/booking-fee-mint.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
+/** The order of the bill a yes just left, when it left one. */
+export function orderOfTheYesBill(fee: BookingFeeMintOutcome['fee'] | undefined): string | null {
+  return fee?.status === 'ordered' || fee?.status === 'order_exists' || fee?.status === 'already_billed' ? fee.orderId : null;
+}
+
 /**
  * 💳 THE REFERENCE OF THE BILL A YES JUST LEFT (`lib/yes-lands-on-pay.ts`). A fresh bill carries it (`ordered`); a bill
  * that already existed carries only its order id (`order_exists`, `already_billed`), so its reference is read. Null —
@@ -15,7 +20,7 @@ export async function referenceOfTheYesBill(
 ): Promise<string | null> {
   if (!fee) return null;
   if (fee.status === 'ordered') return fee.referenceCode || null;
-  const orderId = fee.status === 'order_exists' || fee.status === 'already_billed' ? fee.orderId : null;
+  const orderId = orderOfTheYesBill(fee);
   if (!orderId) return null;
   const { data, error } = await admin.from('orders').select('reference_code').eq('order_id', orderId).maybeSingle();
   if (error) {

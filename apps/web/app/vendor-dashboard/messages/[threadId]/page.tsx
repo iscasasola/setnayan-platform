@@ -1,4 +1,6 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { threadAsItStands } from '@/lib/withdrawn-ask';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { getCurrentUser } from '@/lib/auth';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../../_components/set-two/read-failed';
@@ -55,7 +57,9 @@ import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { displayServiceLabel } from '@/lib/vendors';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
-import { canManageVendor, mayChangeClient, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, mayChangeClient, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { RoleNotRead } from '../../_components/role-not-read';
+import { ChatForAReader } from './_components/chat-for-a-reader';
 import { fetchShopVerified } from '@/lib/own-clients.server';
 import { readSupplierEventLines } from '@/lib/supplier-event-lines.server';
 import { EventLinesBody, InquiryAnswers } from '../../_components/event-lines';
@@ -383,6 +387,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
   // 🪪 ＋ FINAL: is this shop verified? Started here and awaited where the ＋ is drawn — never a waterfall. Null = the
   // read failed: the tray draws open and the server's gate (`lib/shop-plus-gate.server.ts`) still decides each send.
   const shopVerifiedRead = fetchShopVerified(supabase, profile.vendor_profile_id);
@@ -395,7 +400,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     return null;
   });
 
-  const thread = await fetchThreadById(supabase, threadId);
+  const found = await fetchThreadById(supabase, threadId);
+  const thread = found ? threadAsItStands(found) : null;
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) notFound();
 
   // 🚪 EVERY WAY IN LANDS ON THE CLIENT'S CHAT (owner 17 Nov, #7901 preview): a plain arrival — a stored notice, an old
@@ -417,6 +423,29 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       const forward = supplierThreadForward(thread.event_id, search, drawn === threadId);
       if (forward) redirect(forward);
     }
+  }
+
+  // 👁 A role without `client_money` reads the chat and does nothing in it: what people typed and the lines about a day.
+  // It stops here, so no quote, payment or offer below is read for it.
+  const moneyAnswer = await clientMoneyAnswer(supabase, user.id, profile.vendor_profile_id);
+  if (moneyAnswer === 'unread') {
+    return embedded ? { full: null, chat: <RoleNotRead inside />, quotation: null, decisions: null } : { full: <RoleNotRead />, chat: null, quotation: null, decisions: null };
+  }
+  if (moneyAnswer === 'no') {
+    const event = await createAdminClient().from('events').select('display_name').eq('event_id', thread.event_id).maybeSingle();
+    if (event.error) console.error('[supplier thread] event name read failed', event.error);
+    const reader = (
+      <ChatForAReader
+        supabase={supabase}
+        threadId={threadId}
+        viewerId={user.id}
+        hosts={(event.data as { display_name: string | null } | null)?.display_name ?? 'The hosts'}
+        shop={profile.business_name || 'Your shop'}
+      />
+    );
+    return embedded
+      ? { full: null, chat: reader, quotation: null, decisions: null }
+      : { full: <div className="mx-auto flex h-[80svh] w-full max-w-3xl flex-col px-4 pb-6 pt-3">{reader}</div>, chat: null, quotation: null, decisions: null };
   }
 
   /*
@@ -1095,8 +1124,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       logQueryError('vendorThread.event', evErr, { eventId: thread.event_id }, 'graceful_degrade');
       return null;
     }
-    // Candidate days or a month: there is no one day to answer for, and it is not "No date yet" either.
-    if (ev && !ev.event_date && eventDateOptionWords(chatDateOptions(ev))) return null;
+    // Candidate days or months: there is no one day to answer for, and it is not "No date yet" either — the head says them.
+    const options = ev && !ev.event_date ? eventDateOptionWords(chatDateOptions(ev)) : null;
+    if (options) return { kind: 'options', words: options };
     if (!ev?.event_date) return { kind: 'no_date' };
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
     // Only a month is known: there is no day to be free on, so nothing is answered.
@@ -1152,6 +1182,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         threads: listThreads,
         nowMs: Date.now(),
         logAs: 'VendorThreadPage',
+        money: true,
       }),
       // When this viewer last opened each thread — the dot and the bold preview.
       // ⚠ The read markers are a LATER migration than the threads themselves, so
@@ -1440,13 +1471,10 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     card below exists because of it. The accept card used to render a bare
     "150 pax" beside a header saying 170.
   */
-  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet". The quote's own
-  // count (`requestedPax` · `livePax` · `paxKnown` below) is not touched by this.
-  const noCount = (await noCountRead).has(thread.event_id);
-  const guestCounts: GuestCounts = {
-    live: noCount ? null : (headerPax ?? null),
-    atInquiry: noCount ? null : (thread.pax_at_inquiry ?? null),
-  };
+  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet", and the quote opens
+  // with no count and waits for a "Bill at least" (`pricedCounts`; the send holds the same line).
+  const hostNames = (await noCountRead).get(thread.event_id);
+  const guestCounts: GuestCounts = pricedCounts({ live: headerPax, atInquiry: thread.pax_at_inquiry }, hostNames);
 
   const peso = (n: number) =>
     `₱${Math.abs(Math.round(n)).toLocaleString('en-PH')}`;
@@ -1615,9 +1643,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           shopGifts={shopGifts.basis}
           shopGiftsBuy={shopGifts.buy}
           // 👥 No guessed count: with neither, the maker says "No guest count yet" (walk 24 Nov; was `?? 100`).
-          requestedPax={thread.pax_at_inquiry ?? headerPax ?? null}
-          livePax={headerPax ?? null}
-          paxKnown={thread.pax_at_inquiry != null || headerPax != null}
+          requestedPax={guestCounts.atInquiry ?? guestCounts.live}
+          livePax={guestCounts.live}
+          paxKnown={guestCounts.atInquiry != null || guestCounts.live != null}
           coupleName={coupleLabel}
           packages={proposalPackages.filter((p) => !bundleIds.has(p.id))}
           cards={quoteCards}
@@ -2619,7 +2647,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             // shipped "Their ask" above carries it with Accept · Ask · Decline) and Every version behind the Deal box.
             oneChat={embedded}
             inquiryPending={thread.inquiry_status === 'pending'}
-            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
+            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'options' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
             // The SAME three actions this page's own sections post to — the
             // payment-confirm row and the guest-count surcharge card above. One
             // way to answer each request; Decisions is a second door to it.

@@ -41,6 +41,8 @@
 // never holds funds. Recording does NOT change the order status (orthogonal).
 // ==========================================================================
 
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { sentHeard } from '@/lib/sent-once-words';
 import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
@@ -55,6 +57,8 @@ import { recordDeposit } from '../../../actions';
 import { logScheduledPayment } from '@/app/dashboard/[eventId]/budget/actions';
 import { FileUpload } from '@/app/_components/file-upload';
 import { moneyStepLine, nothingOwedYet, pesoFromCentavos, type MoneyStep } from '@/lib/accepted-quote-terms';
+import { payCardAmount } from '@/lib/pay-card-amount';
+import { WrongPicture } from './wrong-picture';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
 import type { PaymentHistory } from '@/lib/payment-history';
 import { ProofImage } from '@/app/_components/proof-image';
@@ -108,6 +112,8 @@ type Props = {
   requestedFirstPaymentCentavos?: number | null;
   /** "First payment requested: ₱3,350 — due on lock" (`firstPaymentSentence`). */
   requestedFirstPaymentSentence?: string | null;
+  /** Does this supplier have a payment ask open? Absent = not known here, or nobody will ask: then nothing is said. */
+  askOpen?: boolean;
   /** The accepted-quote read was refused — say so rather than show no request. */
   requestedTermsUnreadable?: boolean;
   /**
@@ -134,6 +140,8 @@ type Props = {
    * chat bubble, where a sheet over a sheet would trap the couple: there it opens in place, as before.
    */
   logInSheet?: boolean;
+  /** The Pay sheet holds its own copy of the payments: it asks again once one is removed. */
+  onRemoved?: () => void;
 };
 
 // 🗓 The Manila day, like the rest of the app (owner 23 Dec 2026, "yes to all"). Display only: a formatter with no
@@ -169,6 +177,7 @@ function AmountToPay({
   ownWaysShown = false,
   requestedFirstPaymentCentavos = null,
   requestedFirstPaymentSentence = null,
+  askOpen,
   requestedTermsUnreadable = false,
   step = null,
   planShown = false,
@@ -176,6 +185,7 @@ function AmountToPay({
   history = null,
   compact = false,
   logInSheet = false,
+  onRemoved,
 }: Omit<Props, 'mayPay'>) {
   const minimumPhp =
     requestedFirstPaymentCentavos && requestedFirstPaymentCentavos > 0
@@ -250,10 +260,7 @@ function AmountToPay({
   }
 
   // The amount the top of the card shows big — what is due now, or the installment that is coming.
-  const heroCentavos: number | null =
-    later?.amountCentavos ??
-    notDueYet?.amountCentavos ??
-    (owed && firstPaymentOffered && requestedFirstPaymentCentavos ? requestedFirstPaymentCentavos : null);
+  const heroCentavos = payCardAmount({ step, firstDue: owed && firstPaymentOffered, firstCentavos: requestedFirstPaymentCentavos });
 
   // ↻ "Send it again" starts from what was sent: the refused first payment's own amount and method, never an empty form.
   const refusedFirst = declined && history?.state === 'rows' ? (history.rows.find((r) => r.isFirstPayment && !r.confirmed) ?? null) : null;
@@ -463,6 +470,11 @@ function AmountToPay({
           {requestedFirstPaymentSentence}
         </p>
       ) : null}
+      {owed && firstPaymentOffered && heroCentavos === null && !requestedTermsUnreadable && askOpen === false ? (
+        <p className="text-sn-md leading-snug text-[color:var(--m-slate-2)]" data-no-amount-yet="">
+          No amount set yet. {vendorName} will ask for it.
+        </p>
+      ) : null}
       {owed && firstPaymentOffered && requestedTermsUnreadable ? (
         <p role="status" className="text-[13px] leading-snug" style={{ color: 'rgb(var(--color-warn))' }}>
           We couldn&rsquo;t load the payment terms from your accepted quote, so the
@@ -487,16 +499,12 @@ function AmountToPay({
               {noMethods}
             </p>
           ) : (
-            /* 🔑 THE FIGURE THE SUPPLIER ASKED FOR RIDES INTO THE CODE.
-               `minimumPhp` is the accepted quote's first payment — the same
-               number the form below defaults to and refuses to go under — so
-               the QR in the sheet carries exactly what the couple is being
-               asked for. Null when the quote's terms could not be read, and
-               then the sheet says the amount must be typed. */
+            /* 🔑 THE FIGURE ON THE CARD RIDES INTO THE CODE: the first payment while that is due, a later instalment's own
+               amount after it. The form below starts from the same one. No figure: the sheet says the amount must be typed. */
             <VendorDirectPay
               vendorName={vendorName}
               methods={payMethods}
-              amountPhp={minimumPhp}
+              amountPhp={heroCentavos === null ? null : heroCentavos / 100}
             />
           )}
         </div>
@@ -622,6 +630,7 @@ function AmountToPay({
       {/* WHAT HAS ALREADY BEEN PAID — one mount, so the Payments tab and the
           chat quote card (which mounts this card) show the same history. */}
       <PaymentHistoryList history={history} className="border-t border-[color:var(--m-line)] pt-2" />
+      {readOnly ? null : <WrongPicture eventId={eventId} vendorName={vendorName} history={declined ? null : history} onRemoved={onRemoved} />}
     </div>
   );
 }
@@ -670,7 +679,8 @@ function LaterInstallment({
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErrorMsg(null);
-    const form = new FormData(e.currentTarget);
+    const sheet = e.currentTarget;
+    const form = new FormData(sheet);
     form.set('event_id', eventId);
     form.set('vendor_id', vendorId);
     startTransition(async () => {
@@ -682,6 +692,7 @@ function LaterInstallment({
           hint: 'Saving',
         })
         .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm the payment was recorded. Check the payments here before recording it again.' }));
+      sentHeard(sheet, result.status === 'ok' ? null : result.message);
       if (result.status === 'ok') setOpen(false);
       else setErrorMsg(result.message);
     });
@@ -706,6 +717,7 @@ function LaterInstallment({
         )
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
+          <SentOnceField />
           <div className="space-y-1">
             <label htmlFor="later_amount_php" className="block text-[13px] font-medium text-[color:var(--m-slate-2)]">
               Amount you paid (₱)

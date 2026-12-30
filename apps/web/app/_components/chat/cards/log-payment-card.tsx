@@ -9,6 +9,8 @@
  * (`logPaymentFromChat` reads the booking's category itself). The write is the SHIPPED `logPayment` (budget actions)
  * with the SHIPPED private receipt upload (`FileUpload`, payment-proof bucket path) — nothing new is stored.
  */
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { sentHeard } from '@/lib/sent-once-words';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { TypedRow } from '@/app/_components/form-row';
@@ -148,12 +150,15 @@ function LogSteps({
       action={async (fd) => {
         setSending(true);
         setProblem(null);
+        const sheet = document.getElementById(formId);
         const r = await heard(logPaymentFromChat(fd));
+        sentHeard(sheet, r.ok ? null : r.message);
         setSending(false);
         if (r.ok) onSent?.();
         else setProblem(r.message);
       }}
     >
+      <SentOnceField />
       <input type="hidden" name="event_id" value={target.eventId} />
       <input type="hidden" name="vendor_id" value={target.vendorId} />
       <input type="hidden" name="amount_php" value={d.amountPhp ? String(d.amountPhp) : ''} />

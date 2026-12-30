@@ -94,7 +94,7 @@ test('4 · the sent-quote page’s next step goes through the same rule', () => 
 
 test('5 · both shells paint the tab the URL names, on the server', () => {
   // The supplier side is the picked client since THE ONE BUILD (8 Nov 2026): it paints the page the URL names.
-  assert.equal(count(client, /initialPage=\{visiblePickedPage\(rawTab, isBooked\)\}/g), 1, 'the client page hard-codes its initial page');
+  assert.equal(count(client, /initialPage=\{visiblePickedPage\(rawTab, isBooked, money\)\}/g), 1, 'the client page hard-codes its initial page');
   // 🪞 The couple side is the host's picked supplier since Supplier Build 3 · Lane A (9 Nov 2026): the same rule — the
   // page the URL names (`?tab=chat` from a Chats row), Details when none. No redirect is left for a door to loop into.
   assert.equal(count(workspace, /initialPage=\{visiblePickedSupplierPage\(rawLanding, pickedMenu\)\}/g), 1, 'the workspace hard-codes its initial page');

@@ -83,7 +83,7 @@ test('4 · rendered: folders with counts, the root list, each row its own href, 
   const { FilesPage } = await import('../app/vendor-dashboard/clients/[eventId]/_pages/files');
   const html = await rendered(
     React.createElement(FilesPage, {
-      ctx: { eventId: 'e1', vendorProfileId: 'v', viewerUserId: 'u', threadId: 't1', eventName: 'E', stage: 'booked', isBooked: true, feeUnlocked: true, eventVendorId: 'ev', eventDate: null },
+      ctx: { eventId: 'e1', vendorProfileId: 'v', viewerUserId: 'u', threadId: 't1', eventName: 'E', stage: 'booked', isBooked: true, money: true, feeUnlocked: true, eventVendorId: 'ev', eventDate: null },
       files: FILES,
       chatFilesMeasured: true,
       threadId: 't1',

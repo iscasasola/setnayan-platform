@@ -13,6 +13,7 @@ import {
   INQUIRE_UNDO_MS,
   inquireClearedHref,
   inquireOpeningPicks,
+  inquireEventOf,
   inquireResumeHref,
   inquireResumeOf,
   inquireRowNote,
@@ -107,7 +108,9 @@ export function InquireSheet({
       // ☝ Only what they tapped — never the first service by default (Build 5 F4).
       setChosen(inquireOpeningPicks(services, picks));
       // 🆕 OWN-02: the event they just started is the one this ask is for.
-      setEventId(made && events.some((e) => e.eventId === made) ? made : events.length === 1 ? (events[0]?.eventId ?? null) : null);
+      // 🔗 Else the event the link they followed was for (`?event=`, the suppliers list of that event).
+      const from = made ?? inquireEventOf(window.location.search);
+      setEventId(from && events.some((e) => e.eventId === from) ? from : events.length === 1 ? (events[0]?.eventId ?? null) : null);
       setStep(at ?? (general ? 'event' : 'services'));
     },
     [services, events, general],

@@ -13,13 +13,13 @@ import { formatCount } from './format-number';
 
 export type PlanStepLike = { state: 'paid' | 'pending' | 'due'; due_date?: string | null };
 
-export type QuotePlanLine = { paid: number; total: number; nextDue: string | null } | 'unread' | null;
+export type QuotePlanLine = { paid: number; total: number; nextDue: string | null; estimated?: true } | 'unread' | null;
 
 /** Paid N of M over every installment of the booking's plans; null when there is no plan to count. */
-export function quotePlanLine(planReadComplete: boolean, steps: readonly PlanStepLike[], nextDue: string | null): QuotePlanLine {
+export function quotePlanLine(planReadComplete: boolean, steps: readonly PlanStepLike[], next: { dueDate: string | null; estimated?: true } | null): QuotePlanLine {
   if (!planReadComplete) return 'unread';
   if (steps.length === 0) return null;
-  return { paid: steps.filter((s) => s.state === 'paid').length, total: steps.length, nextDue: steps.every((s) => s.state === 'paid') ? null : nextDue };
+  return { paid: steps.filter((s) => s.state === 'paid').length, total: steps.length, nextDue: steps.every((s) => s.state === 'paid') ? null : (next?.dueDate ?? null), ...(next?.estimated ? { estimated: true as const } : {}) };
 }
 
 /** "Paid 1 of 3" — the words of the line's head. */

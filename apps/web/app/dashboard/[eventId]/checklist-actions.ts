@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { HOSTS_OWN_ROLES_FILTER } from '@/lib/hosts-own-names';
 import {
   buildChecklistSeed,
   buildSeedRows,
@@ -241,7 +242,7 @@ async function reconcileChecklistCompletion(
         .maybeSingle(),
       admin.from('event_vendors').select('category, status').eq('event_id', eventId),
       // Not the hosts' own names: sign-up writes those, so they are no guest list yet.
-      admin.from('guests').select('event_id', { count: 'exact', head: true }).eq('event_id', eventId).is('deleted_at', null).not('role', 'in', '(bride,groom,celebrant)').neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null),
+      admin.from('guests').select('event_id', { count: 'exact', head: true }).eq('event_id', eventId).is('deleted_at', null).not('role', 'in', HOSTS_OWN_ROLES_FILTER).neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null),
       admin
         .from('event_tables')
         .select('event_id', { count: 'exact', head: true })

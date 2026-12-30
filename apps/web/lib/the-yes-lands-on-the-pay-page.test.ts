@@ -74,8 +74,9 @@ test('4 · somebody the fee is not billed to never lands on its pay page: the cl
   const theirs = agree.indexOf('fee=${LOCK_AGREE_FEE_THEIRS}');
   const pay = agree.indexOf('redirect(yesLandsOnPayHref(');
   assert.ok(theirs > 0 && theirs < pay, 'the payer must be asked before the pay page');
-  assert.match(agree, /if \(feePayer && feePayer !== user\.id && eventId\) \{\s*redirect\(`\$\{routes\.vendorDashboard\.clients\.detail\(eventId\)\}\?tab=details&lock_agree=ok/);
-  assert.match(agree, /feeBilledUnpaid && feePayer === user\.id && /, 'only the account the fee is billed to goes to the pay page');
+  assert.match(agree, /if \(feePayer && !paysIt && eventId\) \{\s*redirect\(`\$\{routes\.vendorDashboard\.clients\.detail\(eventId\)\}\?tab=details&lock_agree=ok/);
+  assert.match(agree, /const paysIt = feePayer === user\.id \|\| Boolean\(feePayer && feeOrder && \(await paysThisFeeForTheShop\(supabase, feeOrder\)\)\);/, 'the account billed, or who runs the shop');
+  assert.match(agree, /feeBilledUnpaid && paysIt && /, 'only who may open the bill goes to the pay page');
   // The page asks who that is itself: a name never travels in the address.
   const page = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
   assert.match(page, /search\.fee === LOCK_AGREE_FEE_THEIRS \? \(await shopFeePayer\(profile\.vendor_profile_id\)\)\.name : null/);

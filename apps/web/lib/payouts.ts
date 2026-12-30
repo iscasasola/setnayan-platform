@@ -562,7 +562,7 @@ export async function markPayoutPaid(
     },
   });
 
-  const { error: updErr } = await adminClient
+  const { data: paid, error: updErr } = await adminClient
     .from('vendor_payouts')
     .update({
       paid_at: now,
@@ -572,8 +572,12 @@ export async function markPayoutPaid(
       audit_log: nextLog,
       updated_at: now,
     })
-    .eq('payout_id', args.payoutId);
+    .eq('payout_id', args.payoutId)
+    // Of two presses at once one pays it: the other changes no row, writes no log line and tells nobody.
+    .is('paid_at', null)
+    .select('payout_id');
   if (updErr) return { ok: false, error: updErr.message };
+  if (!paid || paid.length === 0) return { ok: false, error: 'Payout already paid.' };
 
   // Cross-account signal (Phase B · 2026-06-19): tell the vendor their money
   // moved. Best-effort — a failed notify never rolls back the released payout.

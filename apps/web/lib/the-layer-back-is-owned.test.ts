@@ -80,7 +80,7 @@ test('✋ a layer opened OVER a screen (select mode in a risen album) stacks its
 test('✋ select mode opens with `over`, and a pop on a layer’s own entry never closes it', () => {
   const hook = stripComments(readFileSync(join(process.cwd(), 'lib/use-back-closes.ts'), 'utf8'));
   assert.match(hook, /layerOpens\(st, id\.current, over\)/);
-  assert.match(hook, /if \(!layerPopCloses\(window\.history\.state, id\.current\)\) return;/);
+  assert.match(hook, /if \(!layerPopCloses\(window\.history\.state, id\.current, openLayers\)\) return;/);
   const sel = stripComments(readFileSync(join(process.cwd(), 'app/_components/memories/use-photo-select.ts'), 'utf8'));
   assert.match(sel, /useBackCloses\(on, leave, \{ over: true \}\)/);
 });

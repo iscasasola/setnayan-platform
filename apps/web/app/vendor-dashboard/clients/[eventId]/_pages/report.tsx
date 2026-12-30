@@ -8,8 +8,7 @@
  * NOT built: "Past reports · N" (INVENTED in the parts map — no ruling asks for a history list).
  *
  * Reads: the shop's name (the request-cached profile the client page already resolved) — no new request.
- * `shipped` (what the client page drew under this id before the build — L2 aliases the old Activity tab here) is kept
- * below the form, moved and not lost.
+ * `shipped` is the fee's lock panel while the fee withholds the event; what happened on the booking is on Details.
  */
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';

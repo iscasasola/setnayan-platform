@@ -136,10 +136,12 @@ test('5 · the team’s private notes and the report to Setnayan are two pages',
   assert.equal(visiblePickedPage('notes', false), 'notes', 'notes are kept before a booking too');
   assert.match(read('_components/picked-client-settings.tsx'), /Notes only your team sees[\s\S]*nav\.select\('notes'\)/);
   assert.equal(SURFACE_TABS.notes.shellOn, 'notes');
-  // The notes page is the notes alone; the report page holds the form and the history, and no note.
+  // The notes page is the notes alone; the report page holds the form; what happened so far is on Details, under Agreed now.
   const page = read('page.tsx');
   assert.match(page, /notes: feeUnlocked \? notesNode : feeLockPanel,/);
-  assert.match(page, /report: feeUnlocked \? historyNode : feeLockPanel,/);
+  assert.match(page, /report: feeUnlocked \? undefined : feeLockPanel,/);
+  assert.match(page, /happened: feeUnlocked \? <ActivityFeed events=\{activityEvents\} \/> : null,/);
+  assert.match(read('_pages/details.tsx'), /<AgreedNow[\s\S]*What happened so far[\s\S]*ctx\.happened/);
   assert.match(page, /const historyNode = <ActivityFeed events=\{activityEvents\} \/>;/);
   assert.ok(!/ClientNotes|createClientNote/.test(read('_components/customer-card-activity.tsx')), 'the history draws a note box');
   assert.ok(!/ReportForm|ReportPage|submitSupplierReport/.test(read('_components/customer-card-notes.tsx')), 'the notes draw a report form');

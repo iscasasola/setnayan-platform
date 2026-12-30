@@ -31,13 +31,15 @@ export function DetailsPage({ ctx, shipped }: PickedPageProps) {
           threadId={ctx.threadId}
           isBooked={ctx.isBooked}
           facts={ctx.agreedFacts}
+          money={ctx.money}
         />
       </div>
       {/* 🎂 The couple's cake design from the chat, and the order's making time (Cake Maker §03). Nothing when none. */}
-      <CakeDesignOnOrder ctx={ctx} />
+      {ctx.money ? <CakeDesignOnOrder ctx={ctx} /> : null}
       {/* 👗 Her gown design from the chat: her numbers, your tape, the cutting blocks (gown maker B7). Nothing when none. */}
-      <GownDesignOnOrder ctx={ctx} />
-      <SupplierLocksSection eventId={ctx.eventId} vendorProfileId={ctx.vendorProfileId} />
+      {ctx.money ? <GownDesignOnOrder ctx={ctx} /> : null}
+      {/* The locks are on the quote and the payment plan. */}
+      {ctx.money ? <SupplierLocksSection eventId={ctx.eventId} vendorProfileId={ctx.vendorProfileId} /> : null}
       {shipped ?? null}
     </>
   );

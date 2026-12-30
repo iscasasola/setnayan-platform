@@ -35,6 +35,7 @@ export async function AgreedNow({
   isBooked,
   quoteBy = 'You',
   facts,
+  money = true,
 }: {
   eventId: string;
   vendorProfileId: string;
@@ -45,10 +46,14 @@ export async function AgreedNow({
   /** 🧾 The plain rows as drawn (part G, 20 Nov: Venue · Hosts · Coordinator · Supplier · Stage) — facts the page
    *  already read. The Event row is added here, from this card's own event read. Absent: the card as shipped. */
   facts?: readonly AgreedFact[];
+  /** False = this reader's role has no `client_money`: the quote is neither read nor listed. */
+  money?: boolean;
 }) {
   const supabase = await createClient();
   const [quotes, changes, appts] = await Promise.all([
-    supabase.from('vendor_proposals').select(QUOTE_VERSION_SELECT).eq('event_id', eventId).eq('vendor_profile_id', vendorProfileId),
+    money
+      ? supabase.from('vendor_proposals').select(QUOTE_VERSION_SELECT).eq('event_id', eventId).eq('vendor_profile_id', vendorProfileId)
+      : { data: [], error: null },
     readBookingChanges(supabase, { eventId, vendorProfileId }),
     threadId
       ? supabase
@@ -98,7 +103,7 @@ export async function AgreedNow({
   // 👥 RW-108: a CLAIMED per-guest booking of THIS shop (`marketplace_vendor_id` = the shop) — the figure and count
   // the couple reads, instead of "No quote sent yet" and the event's estimate. Only once the supplier's own session
   // showed it is on the event; a refused read draws as shipped.
-  const perGuest = onTheEvent && versionsEmpty(quotes.data)
+  const perGuest = money && onTheEvent && versionsEmpty(quotes.data)
     ? (await readShopPerGuest(createAdminClient(), vendorProfileId, [eventId]))?.get(eventId) ?? null
     : null;
   const event = ev.data as {
@@ -145,7 +150,7 @@ export async function AgreedNow({
     booking: { isBooked, declined: false },
     quoteBy,
     perGuest,
-  });
+  }).filter((r) => money || r.key !== 'quote');
   return (
     <AgreedNowView
       outcome={outcome}

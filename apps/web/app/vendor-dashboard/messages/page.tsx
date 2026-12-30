@@ -8,6 +8,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorThreadsDetailed, formatChatTimestamp } from '@/lib/chat';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { buildVendorConversationRows, type ConversationRow } from '@/lib/conversation-list';
+import { seesClientMoney } from '@/lib/vendor-role';
 import { readVendorConversationInputs } from '@/lib/vendor-conversation-inputs.server';
 import { isActiveInboxThread, readCoupleUnread } from '@/lib/couple-inbox';
 import { chatRowTellApart, eventChatTitle } from '@/lib/event-chat-title';
@@ -104,6 +105,7 @@ async function readSupplierChats(
       threads,
       nowMs,
       logAs: 'SupplierChats',
+      money: await seesClientMoney(supabase, userId, vendorProfileId),
     }),
     // The ✉ badge's own rule (`count_unread_message_threads()`), per thread — so the dots and the number agree.
     readCoupleUnread(

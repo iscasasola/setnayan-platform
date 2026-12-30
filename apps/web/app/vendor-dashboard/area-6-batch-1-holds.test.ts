@@ -64,7 +64,7 @@ test('A6-60 · a rejecting fetchPaymentsForOrder gives BookingFeeReadFailed, nev
   assert.equal(out, null);
   assert.equal(logged, true);
   const src = read('app/vendor-dashboard/booking-fees/[orderId]/page.tsx');
-  assert.match(src, /const batch = await batchOrUnread\(\s*\(\) =>\s*Promise\.all\(\[\s*fetchPaymentsForOrder\(supabase, orderId\)/);
+  assert.match(src, /const batch = await batchOrUnread\(\s*\(\) =>\s*Promise\.all\(\[\s*(?:\/\/[^\n]*\s*)?fetchPaymentsForOrder\(createAdminClient\(\), orderId\)/);
   assert.match(src, /if \(!batch\) return <BookingFeeReadFailed orderId=\{orderId\} \/>/);
 });
 

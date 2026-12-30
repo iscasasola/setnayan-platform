@@ -1,12 +1,14 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { tellOwnerAFeeWasPaidByMaya } from '@/lib/shop-fee-pay.server';
 import { resolveMayaConfig, type MayaConfig } from '@/lib/integration-config';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { paymentRowFor } from '@/lib/order-mint-identity';
 import { fetchPayableByReference } from '@/lib/payable-by-reference';
 import { notifyAdminsPaymentProofSubmitted } from '@/lib/order-admin-notify';
 import { insertFaultLog } from '@/lib/telemetry/fault-log';
+import { paymentWasLogged } from '@/lib/payment-logged';
 import { MAYA_CHANNEL, mayaRailState, type MayaEnvironment, type MayaRailState } from '@/lib/maya-checkout';
 import { fetchMayaPayment, fetchMayaPaymentsByReference } from '@/lib/maya-api';
 
@@ -90,6 +92,15 @@ export async function recordMayaCheckout(row: {
 }
 
 /**
+ * Take back a checkout nobody was sent to (the bill turned out to be in somebody else's hands). Removed, not closed: the
+ * newest row of a reference is the one a return from Maya is judged by, and that must stay the other person's.
+ */
+export async function dropMayaCheckout(checkoutId: string): Promise<void> {
+  const { error } = await createMoneyWriterClient().from('maya_checkouts').delete().eq('checkout_id', checkoutId).eq('status', 'created').is('payment_id', null);
+  if (error) console.error('[maya] a checkout nobody was sent to was not removed', error.message);
+}
+
+/**
  * The real `MayaSettleDeps`. `approve` is handed in by the caller (the webhook
  * route and the pay page import `approvePaymentCore` from the admin payments
  * actions — a lib module does not reach into app/).
@@ -132,7 +143,13 @@ export function mayaSettleDeps(
       // A supplier plan switches on through `approve_vendor_subscription`, which
       // needs an admin's OWN session (lib/sku-activation.ts) — a gateway has
       // none, so the plan would be paid and stay off. Those wait for a press.
-      return { amountPhp: payable.amountPhp, status: payable.status, needsAdminToActivate: payable.isVendorPlan };
+      let receiptWaiting = false;
+      if (payable.isBookingFee) {
+        const { data, error } = await admin.from('payments').select('reference_number, screenshot_url, channel').eq('order_id', payable.orderId).eq('status', 'pending');
+        if (error) return 'error';
+        receiptWaiting = ((data ?? []) as { reference_number: string | null; screenshot_url: string | null; channel: string | null }[]).some((p) => p.channel !== MAYA_CHANNEL && paymentWasLogged(p));
+      }
+      return { amountPhp: payable.amountPhp, status: payable.status, needsAdminToActivate: payable.isVendorPlan, receiptWaiting };
     },
     verifyById: (id) => fetchMayaPayment(config, id, fetchImpl),
     verifyByReference: (ref) => fetchMayaPaymentsByReference(config, ref, fetchImpl),
@@ -168,6 +185,7 @@ export function mayaSettleDeps(
           .is('screenshot_url', null)
           .neq('payment_id', inserted.payment_id);
         if (sweepError) console.error('[maya] placeholder payment row was not removed', { orderId, sweepError: sweepError.message });
+        await tellOwnerAFeeWasPaidByMaya(orderId, userId);
         return { paymentId: inserted.payment_id, status: inserted.status };
       }
       if ((error as { code?: string } | null)?.code === '23505') {
@@ -206,7 +224,7 @@ export function mayaSettleDeps(
   };
 }
 
-export type MayaReceipt = { amountPhp: number; paidWith: string | null; paidAt: string | null };
+export type MayaReceipt = { amountPhp: number; paidWith: string | null; paidAt: string | null; paidBy: string | null };
 
 /**
  * The receipt rows on the Paid page for an order Maya paid (v3 drawing: Amount · Paid with … · through Maya ·
@@ -218,7 +236,7 @@ export async function mayaReceiptFor(orderId: string): Promise<MayaReceipt | nul
   try {
     const { data, error } = await createAdminClient()
       .from('maya_checkouts')
-      .select('amount_php, paid_with, verified_at')
+      .select('amount_php, paid_with, verified_at, user_id')
       .eq('order_id', orderId)
       .eq('status', 'approved')
       .order('verified_at', { ascending: false })
@@ -227,8 +245,8 @@ export async function mayaReceiptFor(orderId: string): Promise<MayaReceipt | nul
       console.error('[maya] receipt read refused', error.message);
       return null;
     }
-    const row = (data ?? [])[0] as { amount_php: number | string; paid_with: string | null; verified_at: string | null } | undefined;
-    return row ? { amountPhp: Number(row.amount_php), paidWith: row.paid_with, paidAt: row.verified_at } : null;
+    const row = (data ?? [])[0] as { amount_php: number | string; paid_with: string | null; verified_at: string | null; user_id: string | null } | undefined;
+    return row ? { amountPhp: Number(row.amount_php), paidWith: row.paid_with, paidAt: row.verified_at, paidBy: row.user_id } : null;
   } catch {
     return null;
   }

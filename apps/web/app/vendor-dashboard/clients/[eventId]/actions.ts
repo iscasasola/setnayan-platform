@@ -1,5 +1,7 @@
 'use server';
 
+import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
+import { repeatFlag } from '@/lib/sent-once-words';
 import { PRICE_SEEN_FIELD, priceSeenOf } from '@/lib/ask-facts';
 import { feeBaseTotalPhp } from '@/lib/booking-fee-disclosure.server';
 import { readShopsMainLine } from '@/lib/shops-main-line';
@@ -13,7 +15,8 @@ import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { mintBookingFeeForBooking, type BookingFeeMintOutcome } from '@/lib/booking-fee-mint.server';
-import { referenceOfTheYesBill } from '@/lib/yes-lands-on-pay.server';
+import { orderOfTheYesBill, referenceOfTheYesBill } from '@/lib/yes-lands-on-pay.server';
+import { paysThisFeeForTheShop } from '@/lib/shop-fee-pay.server';
 import { yesLandsOnPayHref } from '@/lib/yes-lands-on-pay';
 import { shopFeePayer } from '@/lib/shop-money-people.server';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
@@ -1390,7 +1393,8 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
   }
 
   // RLS enforces: booked on the event, own profile, raised_by='vendor', proposer=auth.uid(), status='proposed'.
-  const { error } = await raiseShopChangeOrder(supabase, {
+  const { error, repeat } = await raiseShopChangeOrder(supabase, {
+    sent: formData,
     eventId,
     eventVendorId,
     shop: { id: profile.vendor_profile_id, name: profile.business_name },
@@ -1405,7 +1409,7 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
   redirect(
     vendorClientSurfaceHref(eventId, 'delivery', {
       shellOn: isRelationshipWorkspaceEnabled(),
-      query: { change_order: error ? floorFlagOf(error.message) ?? 'error' : 'sent' },
+      query: { change_order: error ? floorFlagOf(error.message) ?? 'error' : repeat && repeat.state !== 'same' ? repeatFlag(repeat) : 'sent' },
     }),
   );
 }
@@ -1940,10 +1944,12 @@ export async function vendorAgreeToLock(formData: FormData) {
   // `feeHeld`, which since 9 Dec means "billed, unpaid" — the couple has already been told).
   const feeHeld = flag === 'ok' && feeBilledUnpaid ? `&fee=${LOCK_AGREE_FEE_HELD}` : '';
   const gift = giftStatus && giftStatus !== 'none' ? `&gift=${encodeURIComponent(giftStatus)}` : '';
-  // The fee is billed to one account, and only that account can open its pay page. Anybody else who said yes reads, on the
-  // client's page, that it is booked and who pays. Payer unread → neither: today's landing below.
+  // The fee is billed to one account; that account and a Shop Manager of the shop can open its pay page. Anybody else who
+  // said yes reads, on the client's page, that it is booked and who pays. Payer unread → neither: today's landing below.
   const feePayer = flag === 'ok' && feeBilledUnpaid ? (await shopFeePayer(booking.shopId)).userId : null;
-  if (feePayer && feePayer !== user.id && eventId) {
+  const feeOrder = orderOfTheYesBill(feeOutcome);
+  const paysIt = feePayer === user.id || Boolean(feePayer && feeOrder && (await paysThisFeeForTheShop(supabase, feeOrder)));
+  if (feePayer && !paysIt && eventId) {
     redirect(`${routes.vendorDashboard.clients.detail(eventId)}?tab=details&lock_agree=ok&fee=${LOCK_AGREE_FEE_THEIRS}${gift}`);
   }
   // ── 4 · 💳 THE YES LANDS ON THE PAY PAGE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; plan #8939 § 8 item 2,
@@ -1951,7 +1957,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   // note, the fee list or the bill. The page says "You took the booking …" and offers "Pay later", which comes back here
   // with the same answer (`lock_agree=ok&fee=held`). A free yes, a refusal, a gift that still needs the card
   // (`gift` other than ok/none), or a bill whose reference cannot be read keep today's landing below.
-  if (flag === 'ok' && feeBilledUnpaid && feePayer === user.id && (!giftStatus || giftStatus === 'none' || giftStatus === 'ok')) {
+  if (flag === 'ok' && feeBilledUnpaid && paysIt && (!giftStatus || giftStatus === 'none' || giftStatus === 'ok')) {
     const reference = await referenceOfTheYesBill(createAdminClient(), feeOutcome);
     if (reference) redirect(yesLandsOnPayHref(reference, back));
   }
@@ -2254,7 +2260,7 @@ export async function vendorAskForPayment(formData: FormData): Promise<void> {
 /** What a payment ask came to — every refusal NAMED. */
 export type PaymentAskOutcome =
   | { ok: true }
-  | { ok: false; code: 'event' | 'amount' | 'pastdate' | 'signin' | 'shop' | 'notbooked' | 'nottracked' | 'unverified' | 'unknown' | 'error' };
+  | { ok: false; code: 'event' | 'amount' | 'pastdate' | 'signin' | 'shop' | 'notbooked' | 'nottracked' | 'unverified' | 'unknown' | 'error' | `again_${string}` };
 
 /**
  * The ask itself, with no redirect. NOT exported (each export is a Vercel route): `vendorAskForPayment` above is this
@@ -2294,7 +2300,9 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
   // RLS is the fence: confirmed booking ∩ own profile ∩ status='open' ∩
   // asked_by_user_id = auth.uid(). A shop that is merely in conversation is
   // refused HERE, not by a TypeScript check somebody could route around.
+  const askId = sentRowId({ kind: 'payment_ask', userId: user.id, place: eventVendorId, form: formData });
   const { error } = await supabase.from('vendor_payment_asks').insert({
+    ...(askId ? { ask_id: askId } : {}),
     event_vendor_id: eventVendorId,
     event_id: eventId,
     vendor_profile_id: profile.vendor_profile_id,
@@ -2304,6 +2312,13 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
     status: 'open',
     asked_by_user_id: user.id,
   });
+  // 🧾 The same sheet a second time (`lib/sent-once.ts`): nothing was written, so nobody is told again.
+  if (askId && isTheSameRow(error, 'vendor_payment_asks')) {
+    const { data: first } = await supabase.from('vendor_payment_asks').select('event_vendor_id, amount_php, due_date, note').eq('ask_id', askId).maybeSingle();
+    const repeat = repeatOf(first, (r) => r.event_vendor_id === eventVendorId, { amount_php: amount, due_date: dueDate }, { note }, (r) => ({ amountPhp: Number(r.amount_php), day: r.due_date }));
+    revalidatePath(`/vendor-dashboard/clients/${eventId}`);
+    return repeat.state === 'same' ? { ok: true } : { ok: false, code: repeatFlag(repeat) };
+  }
 
   if (!error) {
     try {

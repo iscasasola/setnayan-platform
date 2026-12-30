@@ -185,7 +185,16 @@ test('the amount comes from the product’s one authority, not a copy', () => {
 });
 
 test('the payable is resolved on the SESSION client, so RLS scopes it', () => {
-  assert.match(actions, /fetchPayableByReference\(supabase, reference\)/);
+  // Every call, not only one: the client handed over is the session's, and the person is the one that session names.
+  const calls = actions.match(/fetchPayableByReference\([^)]*\)/g) ?? [];
+  assert.deepEqual([...new Set(calls)], ['fetchPayableByReference(supabase, reference, user.id)']);
+  assert.match(
+    actions,
+    /const supabase = await createClient\(\);\s*const \{\s*data: \{ user \},\s*\} = await supabase\.auth\.getUser\(\);[\s\S]{0,160}?const payable = await fetchPayableByReference\(/,
+  );
+  assert.match(actions, /import \{ createClient \} from '@\/lib\/supabase\/server'/);
+  assert.doesNotMatch(actions, /(?:supabase|user) = (?!await createClient\(\))/, 'neither is ever set from anything else');
+  assert.doesNotMatch(actions, /formData\.get\(['"](?:user_?id|payer_?id)['"]\)/i, 'who pays is never read from the form');
   assert.equal(
     (actions.match(/createMoneyWriterClient\(\)[\s\S]{0,80}\.from\('orders'\)/g) ?? []).length,
     0,

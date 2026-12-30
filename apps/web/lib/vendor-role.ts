@@ -243,6 +243,15 @@ export async function clientsAreClosed(supabase: SupabaseClient, userId: string,
 }
 
 /**
+ * Are the shop's event days closed to this person's role too — Marketing (neither `event_day` nor `clients`)? Event Crew
+ * and a Helper keep the Hub. Only when the role was read, like {@link clientsAreClosed}.
+ */
+export async function shopDaysAreClosed(supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<boolean> {
+  const standing = await standingOnce(supabase, userId, vendorProfileId);
+  return standing !== null && standing !== 'unread' && !dutyMay(standing.duty, 'clients') && !dutyMay(standing.duty, 'event_day');
+}
+
+/**
  * Is this chat open to this person ONLY through a shop seat without `client_money`? For a door that a host, a
  * coordinator and a shop's seat all use (a chat's file, a receipt's link): whoever is on the event itself keeps what
  * that seat gives. A read that failed says yes, so the door stays shut.
@@ -284,24 +293,59 @@ export async function mayChangeClient(
   vendorProfileId: string,
   eventId: string,
 ): Promise<boolean> {
-  const standing = await resolveVendorStandingForProfile(supabase, userId, vendorProfileId);
-  if (!standing) return false;
-  if (dutyMay(standing.duty, 'all_clients')) return true;
-  if (standing.role !== 'agent' || !dutyMay(standing.duty, 'clients')) return false;
-  return clientIsOpen(supabase, vendorProfileId, eventId);
+  return (await clientChangeAnswer(supabase, userId, vendorProfileId, eventId)) === 'yes';
+}
+
+/** The same question with "could not be read" told apart from "no". Only 'yes' opens anything. */
+async function clientChangeAnswer(supabase: SupabaseClient, userId: string, vendorProfileId: string, eventId: string): Promise<'yes' | 'no' | 'unread'> {
+  const standing = await standingOnce(supabase, userId, vendorProfileId);
+  if (standing === 'unread') return 'unread';
+  if (!standing) return 'no';
+  if (dutyMay(standing.duty, 'all_clients')) return 'yes';
+  if (standing.role !== 'agent' || !dutyMay(standing.duty, 'clients')) return 'no';
+  return clientOpenAnswer(supabase, vendorProfileId, eventId);
+}
+
+/** Said when somebody who only looks at a client reaches an action that changes it or writes to its hosts. */
+export const CLIENT_ONLY_READ = 'You can look at this client. The Account Manager who has it, or a Shop Manager, does this.';
+/** Said when the role could not be read: nothing was done, and it may work a moment later. */
+export const ROLE_NOT_READ_NOTHING_SAVED = 'We couldn’t check your role just now, so nothing was saved. Please try again.';
+
+/** Why this person may not change this client, in words; null when they may. For an action, before it writes anything. */
+export async function clientChangeRefusal(supabase: SupabaseClient, userId: string, vendorProfileId: string, eventId: string): Promise<string | null> {
+  const answer = await clientChangeAnswer(supabase, userId, vendorProfileId, eventId);
+  return answer === 'yes' ? null : answer === 'unread' ? ROLE_NOT_READ_NOTHING_SAVED : CLIENT_ONLY_READ;
+}
+
+/** The same for asking the hosts for access: Event Crew given this event ask too — their Hub needs it. */
+export async function accessAskRefusal(supabase: SupabaseClient, userId: string, vendorProfileId: string, eventId: string): Promise<string | null> {
+  const refusal = await clientChangeRefusal(supabase, userId, vendorProfileId, eventId);
+  return refusal === CLIENT_ONLY_READ && (await dayReach(supabase, userId, vendorProfileId, eventId)) ? null : refusal;
+}
+
+/** Why this person may not write the shop's forms and questions, in words; null when they may: the shop page's people, and whoever has clients. */
+export async function shopFormsRefusal(supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<string | null> {
+  const standing = await standingOnce(supabase, userId, vendorProfileId);
+  if (standing === 'unread') return ROLE_NOT_READ_NOTHING_SAVED;
+  if (standing && (dutyMay(standing.duty, 'shop_page') || (standing.role === 'agent' && dutyMay(standing.duty, 'clients')))) return null;
+  return 'Your role doesn’t change the shop’s forms and questions. A Shop Manager does this.';
 }
 
 /** One client of one shop, asked of the database for the person signed in. A refused read is a no. */
 async function clientIsOpen(supabase: SupabaseClient, vendorProfileId: string, eventId: string): Promise<boolean> {
+  return (await clientOpenAnswer(supabase, vendorProfileId, eventId)) === 'yes';
+}
+
+async function clientOpenAnswer(supabase: SupabaseClient, vendorProfileId: string, eventId: string): Promise<'yes' | 'no' | 'unread'> {
   const { data, error } = await supabase.rpc('client_is_open_to_me', {
     p_vendor_profile_id: vendorProfileId,
     p_event_id: eventId,
   });
   if (error) {
     console.error('[supabase-error] lib/vendor-role.ts · clientIsOpen', error.message);
-    return false;
+    return 'unread';
   }
-  return data === true;
+  return data === true ? 'yes' : 'no';
 }
 
 /**

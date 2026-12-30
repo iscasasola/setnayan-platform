@@ -58,7 +58,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { canManageVendor, mayChangeClient, mayOnProfile, resolveVendorRole } from '@/lib/vendor-role';
+import { canManageVendor, clientChangeRefusal, mayChangeClient, mayOnProfile, resolveVendorRole } from '@/lib/vendor-role';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isSupplierDateAnswer } from '@/lib/date-change';
 import { answerDateChange } from '@/lib/date-change.server';
@@ -672,6 +672,13 @@ export async function suggestScheduleChange(formData: FormData): Promise<Supplie
     return answer;
   };
 
+  // Somebody of the shop who only looks at this client asks, answers, locks and sends nothing in the shop's name.
+  const onlyLooks = await clientChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (onlyLooks) {
+    if (sheetAsk || quiet) return { ok: false, error: onlyLooks };
+    redirect(vendorClientSurfaceHref(eventId, 'delivery', { shellOn: isRelationshipWorkspaceEnabled() }));
+  }
+
   // ── Take back · Seen · Confirm — one RPC each, the database decides who may ──────────────────────────────────────
   if (request === 'take_back') {
     const { data, error } = await supabase.rpc('withdraw_schedule_request', {
@@ -1119,6 +1126,7 @@ export async function createVendorChallengeAction(formData: FormData) {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId)) redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));
   // The booking fee unlocks the event (owner, 2026-09-20 · item 3: Papic for that event). The client page draws the lock.
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));

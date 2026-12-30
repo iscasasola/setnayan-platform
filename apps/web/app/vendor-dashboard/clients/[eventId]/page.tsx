@@ -206,6 +206,7 @@ import { BookingMoneySummary } from './_components/booking-money-summary';
 import { bookingMoney, manilaTodayIso, type BookingMoney } from '@/lib/vendor-cashflow';
 import { readVendorPaydayInstallments } from '@/lib/vendor-payday-read';
 import { AppointmentsSection } from '@/app/_components/appointments-section';
+import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import {
   appointmentCategoriesFor,
   resolveAppointmentLabel,
@@ -1955,7 +1956,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // The couple's invitation to arrange the cocktail area is a WORKING control
   // (ruling item 7): its own page is gated, so the door to it is too — a link
   // that only ever lands on a locked screen is a dead end, not an invitation.
-  const canEditCocktail = !!cocktailEdit && feeUnlocked;
+  const canEditCocktail = !!cocktailEdit && feeUnlocked && mayAnswer;
 
   // Booth poster: the stored ref is raw (r2://bucket/key), so resolve it to a
   // display URL for the preview — the same ref → URL step the 3D scenes do.
@@ -2508,15 +2509,17 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
    */
   const askBlock = isBooked ? (
     <div id="ask-access" className="mt-4 scroll-mt-20 space-y-4">
-      <AskAccess
-        eventId={eventId}
-        askable={askableAreas}
-        pendingAreas={myPendingAsk?.requestedAreas ?? null}
-        waitingOnHosts={myPendingAsk?.hostsAlone}
-        held={myGrants}
-        lastAnswer={myLastAnswer}
-        askerIsCoordinator={theBookedCoordinator}
-      />
+      {mayAnswer ? (
+        <AskAccess
+          eventId={eventId}
+          askable={askableAreas}
+          pendingAreas={myPendingAsk?.requestedAreas ?? null}
+          waitingOnHosts={myPendingAsk?.hostsAlone}
+          held={myGrants}
+          lastAnswer={myLastAnswer}
+          askerIsCoordinator={theBookedCoordinator}
+        />
+      ) : null}
       {asksForMe ? (
         <CoordinatorAnswers
           eventId={eventId}
@@ -2600,6 +2603,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       returningFlag={returningFlag}
       foundLine={foundLine}
       isBooked={isBooked}
+      mayChange={mayAnswer}
       paletteEntries={paletteEntries}
       mealEntries={mealEntries}
       monogramSvg={monogramSvg}
@@ -2707,6 +2711,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const hostNames = (await noCountRead).get(eventId);
   const noCount = hostNames !== undefined;
   const pickedCtx: PickedPageContext = {
+    mayChange: mayAnswer,
     eventId,
     vendorProfileId: profile.vendor_profile_id,
     viewerUserId: user.id,
@@ -2820,17 +2825,19 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         appointments={
           isBooked ? (
             <div className="mt-5 border-t border-ink/10 pt-4" data-schedule-appointments="">
-              <AppointmentsSection
-                role="vendor"
-                eventId={eventId}
-                vendorProfileId={profile.vendor_profile_id}
-                returnPath={`/vendor-dashboard/clients/${eventId}?tab=schedule`}
-                threadId={threadId}
-                currentUserId={user.id}
-                counterpartyName={eventName}
-                presets={appointmentPresets}
-                appointments={appointmentViews}
-              />
+              <ChatReadOnly value={!mayAnswer}>
+                <AppointmentsSection
+                  role="vendor"
+                  eventId={eventId}
+                  vendorProfileId={profile.vendor_profile_id}
+                  returnPath={`/vendor-dashboard/clients/${eventId}?tab=schedule`}
+                  threadId={threadId}
+                  currentUserId={user.id}
+                  counterpartyName={eventName}
+                  presets={appointmentPresets}
+                  appointments={appointmentViews}
+                />
+              </ChatReadOnly>
             </div>
           ) : null
         }
@@ -2857,6 +2864,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       eventId={eventId}
       vendorProfileId={profile.vendor_profile_id}
       coupleName={eventName}
+      mayWrite={mayAnswer}
     />
   ) : null;
 
@@ -2888,6 +2896,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventId={eventId}
         vendorProfileId={profile.vendor_profile_id}
         coupleName={eventName}
+        mayAsk={mayAnswer}
       />
     ) : null;
 
@@ -3615,6 +3624,8 @@ function OverviewTab(props: {
   /** 🕵️ "Found you on Setnayan · from Search, 3 Nov" — `foundYouLine`, or null when there is no found-record. */
   foundLine: string | null;
   isBooked: boolean;
+  /** This reader may change the client (`mayChangeClient`); others get no form to write a photo challenge. */
+  mayChange: boolean;
   paletteEntries: { key: string; label: string; colors: string[] }[];
   mealEntries: [string, number][];
   monogramSvg: string | null;
@@ -3682,6 +3693,7 @@ function OverviewTab(props: {
     returningFlag,
     foundLine,
     isBooked,
+    mayChange,
     paletteEntries,
     mealEntries,
     monogramSvg,
@@ -4251,7 +4263,7 @@ function OverviewTab(props: {
           poster belongs to the vendor's presence at the event, not to the
           cocktail room, so a vendor whose booth sits in the reception must be
           able to dress it — matching vendor_set_booth_poster's wider gate. */}
-      {isBooked ? (
+      {isBooked && mayChange ? (
         <BoothPosterCard
           eventId={eventId}
           vendorProfileId={vendorProfileId}
@@ -4263,14 +4275,14 @@ function OverviewTab(props: {
       {/* Booth Studio — the words on the booth, drawn in the couple's palette.
           Same reach as the poster (any BOOKED vendor, the RPC's own gate) and
           dark behind the same flag the 3D renderer reads. */}
-      {isBooked && boothStudioEnabled() ? (
+      {isBooked && mayChange && boothStudioEnabled() ? (
         <BoothStudioCard eventId={eventId} initial={boothStudioContent} />
       ) : null}
 
       {/* Papic Games — custom Photo Challenge authoring (booked-only). Self-gates
           on the flag + the vendor's Pro tier; renders nothing when off. */}
       {isBooked ? (
-        <VendorChallengeSection eventId={eventId} vendorProfileId={vendorProfileId} />
+        <VendorChallengeSection eventId={eventId} vendorProfileId={vendorProfileId} mayAsk={mayChange} />
       ) : null}
 
       {/* Your booth in THEIR 3D Plan (booked-only). The "unlock the 3D Plan for
@@ -4555,7 +4567,7 @@ function ScheduleTab(props: {
           </div>
         ) : null}
 
-        {callTime && !callTimeAlreadyRequested ? (
+        {callTime && !callTimeAlreadyRequested && !supplierPart.timesBy ? (
           <div className="mt-3 rounded-xl border border-terracotta/30 bg-terracotta/5 px-3 py-2.5">
             <p className="text-sm">
               <span className="font-semibold">Suggested call time · {fmtTime(callTime.call_time)}</span>{' '}

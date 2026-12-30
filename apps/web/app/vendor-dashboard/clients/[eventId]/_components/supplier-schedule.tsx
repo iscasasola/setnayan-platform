@@ -237,13 +237,13 @@ export function SupplierSchedule({
       {/* Seen · Confirm my times — the two things that ask the supplier to act, first. */}
       {marks === null ? (
         <p className="text-xs text-ink/70">Whether you’ve seen the latest changes couldn’t be checked.</p>
-      ) : changed && !seenNow ? (
+      ) : timesBy ? null : changed && !seenNow ? (
         <div data-schedule-changed="" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warn-50 px-3 py-2 text-sm text-warn-900">
           <span>The schedule changed since you last looked.</span>
           <ActionButton tone="neutral" icon={Eye} label={marking === 'seen' ? 'Saving…' : 'Seen'} disabled={marking !== null} onClick={() => void mark('seen')} data-testid="schedule-seen" />
         </div>
       ) : null}
-      {finalWeek && marks !== null && !confirmed ? (
+      {finalWeek && marks !== null && !confirmed && !timesBy ? (
         <div data-confirm-times="" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-terracotta/10 px-3 py-2 text-sm">
           <span>{finalWeekLine}</span>
           <ActionButton tone="brand" main icon={Check} label={marking === 'confirm' ? 'Confirming…' : 'Confirm my times'} disabled={marking !== null} onClick={() => void mark('confirm')} data-testid="confirm-times" />
@@ -262,13 +262,13 @@ export function SupplierSchedule({
           onPick={(k) => setView(k === 'all' ? 'all' : 'mine')}
           dataAttr="supplier-schedule-view"
         />
-        <InfoTip
+        {timesBy ? null : <InfoTip
           label={autoAgree ? 'Auto-agree is on' : 'Your changes wait for the host'}
           labelClassName="text-xs text-ink/70"
           align="end"
         >
           {whereItGoesWords(autoAgree)} Other people’s moments are theirs: you can suggest a change to one in words.
-        </InfoTip>
+        </InfoTip>}
       </div>
 
       {/* 📍 WHERE — the chapters they serve: one dropdown, sent as a request; the details sit in the ⓘ. */}
@@ -276,7 +276,7 @@ export function SupplierSchedule({
         <p role="alert" data-supplier-where="unread" className="text-sm font-semibold text-danger-700">
           Your chapters couldn’t be read just now. Nothing is lost — try again in a moment.
         </p>
-      ) : where.length > 0 && day.chapters.length > 0 ? (
+      ) : where.length > 0 && day.chapters.length > 0 && !timesBy ? (
         <section data-supplier-where="" aria-label="Where you go">
           <FormRows width="wide">
             {where.map((w) => (
@@ -332,7 +332,7 @@ export function SupplierSchedule({
                         ? `🔒 Your hours · ${venueHoursLine(c.start_at, c.end_at, c.ingress_minutes_before, c.egress_minutes_after)}`
                         : 'You’re the venue: set this chapter’s hours.'}
                   </span>
-                  {c.hoursWaiting ? null : (
+                  {c.hoursWaiting || timesBy ? null : (
                     <ActionButton
                       tone="neutral"
                       icon={Clock}
@@ -349,7 +349,7 @@ export function SupplierSchedule({
                 ) : null}
                 {c.moments.map((m) => (
                   <li key={m.block_id}>
-                    {m.mine ? (
+                    {m.mine && !timesBy ? (
                       <button
                         type="button"
                         data-my-moment={m.block_id}
@@ -360,14 +360,14 @@ export function SupplierSchedule({
                         <ChevronRight aria-hidden className="mt-0.5 h-4 w-4 flex-none self-center text-mulberry" strokeWidth={2.2} />
                       </button>
                     ) : (
-                      <div data-their-moment={m.block_id} aria-disabled="true" className="flex min-h-11 items-start gap-3 px-3 py-2 opacity-55">
+                      <div data-their-moment={m.block_id} aria-disabled="true" className={`flex min-h-11 items-start gap-3 px-3 py-2 ${m.mine ? '' : 'opacity-55'}`}>
                         <MomentLine m={m} tasksRead={tasksRead} clashes={elsewhere?.[m.block_id] ?? []} />
                       </div>
                     )}
                   </li>
                 ))}
                 {c.waitingAdds.map((r) => (
-                  <WaitingRow key={r.suggestion_id} r={r} label={null} busy={takingBack === r.suggestion_id} onTakeBack={() => void takeBack(r.suggestion_id)} />
+                  <WaitingRow key={r.suggestion_id} r={r} label={null} busy={takingBack === r.suggestion_id} onTakeBack={timesBy ? null : () => void takeBack(r.suggestion_id)} />
                 ))}
               </ul>
             </li>
@@ -376,7 +376,7 @@ export function SupplierSchedule({
       )}
 
       {/* 🎭 How their changes go, in the drawing's own words (20 Nov). */}
-      {linked.some((c) => venueWindowOf(c)) && !autoAgree ? (
+      {linked.some((c) => venueWindowOf(c)) && !autoAgree && !timesBy ? (
         <p data-backstage-at-once="" className="text-[13px] text-ink/70">
           Your backstage moments inside the venue’s hours apply at once. Anything guests see, or outside the hours, waits
           for the host. Greyed moments belong to others.
@@ -394,7 +394,7 @@ export function SupplierSchedule({
               ? 'The hosts and the coordinator can’t change your moments or your crew while this is on. They send you a request instead. Your own requests still go to them. Unlock any time.'
               : 'Lock your times when your part is final. After that, the hosts and the coordinator can’t change your moments or your crew — they send you a request instead. You can unlock any time.'}
           </InfoTip>
-          {lockedAt ? (
+          {timesBy ? null : lockedAt ? (
             <ActionButton tone="neutral" icon={LockOpen} label={marking === 'unlock' ? 'Unlocking…' : 'Unlock'} disabled={marking !== null} onClick={() => void mark('unlock')} data-testid="unlock-times" />
           ) : (
             <ActionButton tone="neutral" icon={Lock} label={marking === 'lock' ? 'Locking…' : 'Lock my times'} disabled={marking !== null} onClick={() => void mark('lock')} data-testid="lock-times" />
@@ -422,6 +422,7 @@ export function SupplierSchedule({
                   a={a}
                   label={labelOf(day, a.block_id)}
                   send={send}
+                  by={timesBy}
                   whereNames={a.kind === 'where' ? (a.proposed_block_ids ?? []).map((id) => labelOf(day, id) ?? 'a chapter that is gone').join(', ') : null}
                   whereNow={linked.map((c) => c.label).join(', ') || 'no chapter yet'}
                   onAnswered={(r, yes) => {
@@ -451,7 +452,7 @@ export function SupplierSchedule({
                 r={r}
                 label={labelOf(day, r.block_id)}
                 busy={takingBack === r.suggestion_id}
-                onTakeBack={() => void takeBack(r.suggestion_id)}
+                onTakeBack={timesBy ? null : () => void takeBack(r.suggestion_id)}
               />
             ))}
           </ul>
@@ -482,13 +483,17 @@ export function SupplierSchedule({
         </section>
       ) : null}
 
-      <ScheduleThumbRow
+      {/* The times above belong to whoever has the client; a reader gets their name instead of the three buttons. */}
+      {timesBy && day.chapters.length > 0 ? (
+        <p className="text-sm text-ink/70" data-own-times-by="">{whoSetsTheTimes(timesBy)}</p>
+      ) : null}
+      {timesBy ? null : <ScheduleThumbRow
         canAdd={linked.length > 0}
         canSuggest={others.length > 0}
         onSuggest={() => setSheet({ kind: 'suggest' })}
         onTimes={() => setSheet({ kind: 'times' })}
         onAdd={() => linked[0] && setSheet({ kind: 'moment', chapter: linked[0], moment: null })}
-      />
+      />}
 
       {sheet?.kind === 'moment' ? (
         <MyMomentSheet
@@ -617,6 +622,7 @@ function AskedRow({
   whereNames = null,
   whereNow = '',
   send,
+  by = null,
   onAnswered,
 }: {
   a: ScheduleAsk;
@@ -626,6 +632,8 @@ function AskedRow({
   /** The chapters they are on now — an accepted ask REPLACES them. */
   whereNow?: string;
   send: Send;
+  /** Who answers, when this reader only looks at the client. */
+  by?: string | null;
   onAnswered: (r: SupplierScheduleAnswer, yes: boolean) => void;
 }) {
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
@@ -659,7 +667,7 @@ function AskedRow({
       )}
       {/* A Where ask's own note shows; the automatic "Asks you to work …" would only repeat the line above. */}
       {a.note && (whereNames === null || !a.note.startsWith('Asks you to work ')) ? <p className="text-xs text-ink/65">“{a.note}”</p> : null}
-      {declining ? (
+      {by ? null : declining ? (
         <>
           <FormRows width="wide">
             <TypedRow
@@ -819,7 +827,7 @@ function SupplierWhereRow({
   );
 }
 
-function WaitingRow({ r, label, busy, onTakeBack }: { r: SupplierRequestRow; label: string | null; busy: boolean; onTakeBack: () => void }) {
+function WaitingRow({ r, label, busy, onTakeBack }: { r: SupplierRequestRow; label: string | null; busy: boolean; onTakeBack: (() => void) | null }) {
   return (
     <li data-waiting={r.suggestion_id} className="flex min-h-11 items-center gap-3 px-3 py-2">
       <span className="w-16 flex-none text-[13px] tabular-nums text-ink/70">{r.proposed_start_at ? clockWords(r.proposed_start_at) : ''}</span>
@@ -827,7 +835,7 @@ function WaitingRow({ r, label, busy, onTakeBack }: { r: SupplierRequestRow; lab
         {waitingWords(r, label)}
         <span className="block text-xs text-warn-900">Waiting for the host</span>
       </span>
-      <ActionButton tone="neutral" icon={Undo2} label={busy ? 'Taking back…' : 'Take back'} disabled={busy} onClick={onTakeBack} data-testid="take-back" />
+      {onTakeBack ? <ActionButton tone="neutral" icon={Undo2} label={busy ? 'Taking back…' : 'Take back'} disabled={busy} onClick={onTakeBack} data-testid="take-back" /> : null}
     </li>
   );
 }

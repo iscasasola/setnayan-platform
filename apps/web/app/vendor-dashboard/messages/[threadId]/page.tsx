@@ -1,4 +1,6 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { threadAsItStands } from '@/lib/withdrawn-ask';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { getCurrentUser } from '@/lib/auth';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../../_components/set-two/read-failed';
@@ -395,7 +397,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     return null;
   });
 
-  const thread = await fetchThreadById(supabase, threadId);
+  const found = await fetchThreadById(supabase, threadId);
+  const thread = found ? threadAsItStands(found) : null;
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) notFound();
 
   // 🚪 EVERY WAY IN LANDS ON THE CLIENT'S CHAT (owner 17 Nov, #7901 preview): a plain arrival — a stored notice, an old
@@ -1095,8 +1098,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       logQueryError('vendorThread.event', evErr, { eventId: thread.event_id }, 'graceful_degrade');
       return null;
     }
-    // Candidate days or a month: there is no one day to answer for, and it is not "No date yet" either.
-    if (ev && !ev.event_date && eventDateOptionWords(chatDateOptions(ev))) return null;
+    // Candidate days or months: there is no one day to answer for, and it is not "No date yet" either — the head says them.
+    const options = ev && !ev.event_date ? eventDateOptionWords(chatDateOptions(ev)) : null;
+    if (options) return { kind: 'options', words: options };
     if (!ev?.event_date) return { kind: 'no_date' };
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
     // Only a month is known: there is no day to be free on, so nothing is answered.
@@ -1440,13 +1444,10 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     card below exists because of it. The accept card used to render a bare
     "150 pax" beside a header saying 170.
   */
-  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet". The quote's own
-  // count (`requestedPax` · `livePax` · `paxKnown` below) is not touched by this.
-  const noCount = (await noCountRead).has(thread.event_id);
-  const guestCounts: GuestCounts = {
-    live: noCount ? null : (headerPax ?? null),
-    atInquiry: noCount ? null : (thread.pax_at_inquiry ?? null),
-  };
+  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet", and the quote opens
+  // with no count and waits for a "Bill at least" (`pricedCounts`; the send holds the same line).
+  const hostNames = (await noCountRead).get(thread.event_id);
+  const guestCounts: GuestCounts = pricedCounts({ live: headerPax, atInquiry: thread.pax_at_inquiry }, hostNames);
 
   const peso = (n: number) =>
     `₱${Math.abs(Math.round(n)).toLocaleString('en-PH')}`;
@@ -1615,9 +1616,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           shopGifts={shopGifts.basis}
           shopGiftsBuy={shopGifts.buy}
           // 👥 No guessed count: with neither, the maker says "No guest count yet" (walk 24 Nov; was `?? 100`).
-          requestedPax={thread.pax_at_inquiry ?? headerPax ?? null}
-          livePax={headerPax ?? null}
-          paxKnown={thread.pax_at_inquiry != null || headerPax != null}
+          requestedPax={guestCounts.atInquiry ?? guestCounts.live}
+          livePax={guestCounts.live}
+          paxKnown={guestCounts.atInquiry != null || guestCounts.live != null}
           coupleName={coupleLabel}
           packages={proposalPackages.filter((p) => !bundleIds.has(p.id))}
           cards={quoteCards}
@@ -2619,7 +2620,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             // shipped "Their ask" above carries it with Accept · Ask · Decline) and Every version behind the Deal box.
             oneChat={embedded}
             inquiryPending={thread.inquiry_status === 'pending'}
-            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
+            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'options' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
             // The SAME three actions this page's own sections post to — the
             // payment-confirm row and the guest-count surcharge card above. One
             // way to answer each request; Decisions is a second door to it.

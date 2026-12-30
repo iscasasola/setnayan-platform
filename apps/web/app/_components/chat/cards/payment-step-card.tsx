@@ -12,9 +12,10 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { TypedRow } from '@/app/_components/form-row';
 import { DateRow } from '@/app/_components/form-row-date';
-import { formatCentavosPhp } from '@/lib/php';
+import { formatCentavosPhp, formatPhp } from '@/lib/php';
 import { planLedger, type Ledger } from '@/lib/chat-cards';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
+import { useEstimatedPayments } from '../estimated-payments';
 import { ChatCardShell, ChatStepCard, type ChatCardStep } from '../chat-step-card';
 import { askForPaymentFromChat, loadQuoteForCard } from './card-calls';
 import { CouldNotLoad, LedgerStrip, Loading, Problem, type Read } from './card-bits';
@@ -90,13 +91,17 @@ function PaymentSteps({
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Nobody agreed to a plan: its two estimated amounts may still be asked for, and say what they are.
+  const estimates = useEstimatedPayments();
+  const guesses = ledger ? [] : estimates;
   const today = manilaTodayIsoFor(Date.now());
   const unpaid = (ledger?.rows ?? []).filter((r) => r.state !== 'paid');
   const options = [
     ...unpaid.map((r) => ({ key: String(r.seq), label: `${r.label} · ${formatCentavosPhp(r.amountCentavos)}` })),
+    ...guesses.map((g) => ({ key: String(g.seq), label: `${g.label} · ${formatPhp(g.amountPhp)} · estimated` })),
     { key: 'other', label: 'Another amount' },
   ];
-  const label = pick && pick !== 'other' ? unpaid.find((r) => String(r.seq) === pick)?.label ?? 'Payment' : 'Payment';
+  const label = pick && pick !== 'other' ? [...unpaid, ...guesses].find((r) => String(r.seq) === pick)?.label ?? 'Payment' : 'Payment';
   const amountPhp = typedPesos(amount);
 
   const steps: ChatCardStep[] = [
@@ -104,7 +109,7 @@ function PaymentSteps({
       title: 'Which payment?',
       body: (
         <div className="grid gap-2">
-          {ledger ? <LedgerStrip ledger={ledger} /> : <p className="text-[14px] text-ink/60">No payment plan on this quote yet — ask for another amount.</p>}
+          {ledger ? <LedgerStrip ledger={ledger} /> : <p className="text-[14px] text-ink/60">{guesses.length > 0 ? 'No payment plan agreed yet. These amounts are estimated.' : 'No payment plan on this quote yet — ask for another amount.'}</p>}
           <PickMenu
             label="Which payment?"
             value={pick}
@@ -112,7 +117,8 @@ function PaymentSteps({
             onPick={(k) => {
               setPick(k);
               const r = unpaid.find((x) => String(x.seq) === k);
-              setAmount(r ? String(r.amountCentavos / 100) : '');
+              const g = guesses.find((x) => String(x.seq) === k);
+              setAmount(r ? String(r.amountCentavos / 100) : g ? String(g.amountPhp) : '');
             }}
             buttonText={pick ? undefined : 'Pick a payment'}
             dataAttr="data-pay-pick"

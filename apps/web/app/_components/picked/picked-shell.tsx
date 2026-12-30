@@ -224,6 +224,8 @@ function scrollToPart(id: string): boolean {
   // A page risen over the chat scrolls inside the rise screen's own body.
   const scroller = part?.closest<HTMLElement>('[data-picked-body],[data-rise-body]');
   if (!part || !scroller) return false;
+  // A fold a door names is what the person came for: it opens ("Propose a change").
+  if (part instanceof HTMLDetailsElement) part.open = true;
   const top = part.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
   scroller.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   return true;

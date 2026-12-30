@@ -108,6 +108,8 @@ type Props = {
   requestedFirstPaymentCentavos?: number | null;
   /** "First payment requested: ₱3,350 — due on lock" (`firstPaymentSentence`). */
   requestedFirstPaymentSentence?: string | null;
+  /** Does this supplier have a payment ask open? Absent = not known here, or nobody will ask: then nothing is said. */
+  askOpen?: boolean;
   /** The accepted-quote read was refused — say so rather than show no request. */
   requestedTermsUnreadable?: boolean;
   /**
@@ -169,6 +171,7 @@ function AmountToPay({
   ownWaysShown = false,
   requestedFirstPaymentCentavos = null,
   requestedFirstPaymentSentence = null,
+  askOpen,
   requestedTermsUnreadable = false,
   step = null,
   planShown = false,
@@ -461,6 +464,11 @@ function AmountToPay({
       {owed && firstPaymentOffered && requestedFirstPaymentSentence ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
           {requestedFirstPaymentSentence}
+        </p>
+      ) : null}
+      {owed && firstPaymentOffered && heroCentavos === null && !requestedTermsUnreadable && askOpen === false ? (
+        <p className="text-sn-md leading-snug text-[color:var(--m-slate-2)]" data-no-amount-yet="">
+          No amount set yet. {vendorName} will ask for it.
         </p>
       ) : null}
       {owed && firstPaymentOffered && requestedTermsUnreadable ? (

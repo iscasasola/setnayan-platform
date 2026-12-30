@@ -1,5 +1,6 @@
 'use server';
 
+import { askWasTakenBack } from '@/lib/withdrawn-ask';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -190,6 +191,8 @@ async function loadVendorThreadForActor(threadId: string, returnTo: FormDataEntr
 
   // The shop's owner, a Shop Manager, or the Account Manager who has this client.
   if (!(await mayChangeClient(supabase, user.id, thread.vendor_profile_id, thread.event_id))) sayAtTheInquiry(returnTo, threadId, CLIENT_IS_NOT_YOURS);
+  // The hosts took it back while this page was open: nothing is waiting to be answered.
+  if (askWasTakenBack(thread)) sayAtTheInquiry(returnTo, threadId, NOT_WAITING);
 
   return { supabase, thread };
 }
@@ -245,6 +248,7 @@ export async function acceptInquiry(formData: FormData) {
       .from('chat_threads')
       .update({ inquiry_status: 'accepted', accepted_at: new Date().toISOString() })
       .eq('thread_id', thread.thread_id)
+      .is('archived_at', null)
       .select('thread_id');
     if (error) {
       // WHITELIST_DATE_LIMIT — the vendor already holds their plan's number of
@@ -334,6 +338,7 @@ export async function declineInquiry(formData: FormData) {
         decline_reason: reason,
       })
       .eq('thread_id', thread.thread_id)
+      .is('archived_at', null)
       .select('thread_id');
     if (error?.message.includes('CHAT_THREAD_SIDE_REFUSED')) sayAtTheInquiry(returnTo, threadId, NOT_WAITING);
     if (error) throw new Error(error.message);

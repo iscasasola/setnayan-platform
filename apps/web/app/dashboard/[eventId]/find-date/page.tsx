@@ -34,7 +34,7 @@ import { FindYourDate } from './_components/find-your-date';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ReadRefusedNotice } from '../_components/read-refused-notice';
 import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
-import { detailsItemHref } from '@/lib/maker-details-items';
+import { dateFinderHref } from '@/lib/home-date-finder';
 
 export const metadata = { title: 'Find your date' };
 
@@ -56,7 +56,8 @@ export default async function FindDatePage({ params }: Props) {
     DATE FINDER LIVES IN STEP 2 …": *"its route redirects to the Details
     item"*). A couple whose event has an Event Hub — the same two facts the
     Maker's own work area asks (`launch/page.tsx` `hasWork`) — lands on
-    Details › Date with "Help me choose" open. Everyone else (a coordinator, an
+    Home with the same finder up (`?date=find`): Details › Date moved there, and its
+    old address opened the Event Hub's editor with no finder in it. Everyone else (a coordinator, an
     event type with no Event Hub) keeps this page, so nobody is sent to a
     Maker they cannot use.
   */
@@ -71,7 +72,7 @@ export default async function FindDatePage({ params }: Props) {
     resolveProfileByEvent(eventId),
   ]);
   if (coupleRes.data && surfaceEnabled(profile, 'website')) {
-    redirect(detailsItemHref(eventId, 'date', '&date=help'));
+    redirect(dateFinderHref(eventId));
   }
 
   const admin = createAdminClient();

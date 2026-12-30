@@ -401,11 +401,31 @@ export type StepperInstallment = PlanInstance & {
   received_php?: number;
   /** What of it is logged and waiting on the supplier (PHP). */
   pending_php?: number;
+  /** The plan is Setnayan's own 50/50 split (`is_default_seeded`): nobody agreed to this amount or this day. */
+  estimated?: boolean;
+  /** Was an estimate until the shop asked for it (`lib/asked-estimates.ts`): a real payment, due on the day asked for. */
+  asked?: true;
 };
+
+/** The steps of a plan nobody agreed to say so, each of them; any other plan's steps are handed back as they are. */
+export function markEstimated(steps: StepperInstallment[], isDefaultSeeded: boolean | null | undefined): StepperInstallment[] {
+  return isDefaultSeeded ? steps.map((s) => ({ ...s, estimated: true })) : steps;
+}
 
 /** What of this step is confirmed, in pesos. */
 export function stepReceivedPhp(s: Pick<StepperInstallment, 'state' | 'amount_php' | 'received_php'>): number {
   return s.received_php ?? (s.state === 'paid' ? Number(s.amount_php) || 0 : 0);
+}
+
+/** "First payment (estimated)" → "First payment", where the word Estimated stands beside it already. */
+export const plainStepLabel = (label: string): string => label.replace(/ \(estimated\)$/, '');
+
+/** What the shop may ask for when nobody agreed to a plan: each payment still open, with what is left of it. */
+export function estimatedAsks(steps: readonly StepperInstallment[]): { seq: number; label: string; amountPhp: number }[] {
+  return steps
+    .filter((s) => s.estimated && s.state === 'due')
+    .map((s) => ({ seq: s.seq, label: plainStepLabel(s.label), amountPhp: stepOpenPhp(s) }))
+    .filter((s) => s.amountPhp > 0);
 }
 
 /** What of this step nobody has paid or logged yet, in pesos. */
@@ -431,6 +451,8 @@ export type PaymentSeqState = {
   refused?: boolean;
   /** How much it was. Absent (a hand-made row) = the whole of the instalment it names. */
   amount_php?: number | string | null;
+  /** When it was logged: a payment answers the asks sent before it (`lib/asked-estimates.ts`). */
+  logged_at?: string;
 };
 
 const planCentavos = (php: number | string | null | undefined): number | null => {
@@ -583,7 +605,7 @@ export type PlanRollup = {
   /** Whole-number percent received (0–100); 0 when total is 0. */
   percentReceived: number;
   /** Earliest not-yet-paid installment (due or pending), or null if all paid. */
-  next: { label: string; amountPhp: number; dueDate: string | null } | null;
+  next: { label: string; amountPhp: number; dueDate: string | null; estimated?: true } | null;
 };
 
 /**
@@ -647,7 +669,7 @@ export function computePlanRollup(steps: StepperInstallment[]): PlanRollup {
   const open = orderPlanSteps(steps).filter((s) => s.state !== 'paid');
   const n = open[0];
   const next = n
-    ? { label: n.label, amountPhp: stepOpenPhp(n), dueDate: n.due_date ?? null }
+    ? { label: n.label, amountPhp: stepOpenPhp(n), dueDate: n.due_date ?? null, ...(n.estimated ? { estimated: true as const } : {}) }
     : null;
 
   return { total, received, pending, percentReceived, next };

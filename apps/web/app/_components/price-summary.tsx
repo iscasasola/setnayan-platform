@@ -66,6 +66,10 @@ export function PriceSummary({
               {r.dueDate && r.state !== 'due' ? (
                 <span className="block text-[12.5px] text-ink/55">Due {priceDueText(r.dueDate)}</span>
               ) : null}
+              {/* Part of it came in: the row's amount is the whole payment, so what is left is said. */}
+              {r.state === 'due' && r.openPhp != null && r.amountPhp !== null && r.openPhp < r.amountPhp ? (
+                <span className="block text-sn-xs text-ink/70" data-price-left="">{formatPhp(r.openPhp)} left</span>
+              ) : null}
             </span>
             <span className="grid justify-items-end gap-1">
               <span className="whitespace-nowrap text-[14px] font-medium tabular-nums text-ink">

@@ -31,6 +31,7 @@ import {
   pickedPageNamed,
   pickedPageOf,
   visiblePickedPage,
+  wantsChangeForm,
   wantsScriptFold,
 } from './_components/picked-client-menu';
 
@@ -60,6 +61,11 @@ test('2 · every ?tab= a door has ever written lands on a page — and a folded 
   assert.equal(pickedPageOf('payment'), 'quote');
   assert.equal(pickedPageOf('forms'), 'details');
   assert.equal(pickedAnchorOf('forms'), 'forms');
+  // "Propose a change" lands on its own form, open — not on the top of Schedule.
+  assert.equal(pickedPageOf('changes'), 'schedule');
+  assert.equal(pickedAnchorOf('changes'), 'change-orders');
+  assert.equal(wantsChangeForm('changes'), true);
+  assert.equal(wantsChangeForm('schedule'), false);
   assert.equal(pickedPageOf('script'), 'schedule');
   assert.equal(pickedPageOf('call'), 'chat');
   assert.equal(pickedPageOf('overview'), 'details');

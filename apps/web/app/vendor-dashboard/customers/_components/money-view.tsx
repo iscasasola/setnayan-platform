@@ -114,6 +114,7 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
                       ("0% booked" read as "you have no bookings" to a shop with three). */}
                   {formatCount(totals.pct)}% of {formatPhp(totals.bookedPhp)} received
                   {totals.overdue > 0 ? ` · ${formatCount(totals.overdue)} overdue` : ''}
+                  {totals.estimatedPhp ? ` · includes ${formatPhp(totals.estimatedPhp)} estimated` : ''}
                   {totals.unresolved > 0 ? ` · ${formatCount(totals.unresolved)} with no amount set` : ''}
                 </p>
               </div>

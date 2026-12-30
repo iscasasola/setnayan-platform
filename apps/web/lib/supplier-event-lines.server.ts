@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { createAdminClient } from '@/lib/supabase/admin';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
@@ -332,6 +333,8 @@ export async function readSupplierEventLines(
     if (!inScope(eventId) || out.has(eventId)) continue;
     const ev = eventOf.get(eventId) ?? null;
     const t = threadOf.get(eventId) ?? null;
+    const counts = pricedCounts({ live: t?.pax_current, atInquiry: t?.pax_at_inquiry }, noCount.get(eventId));
+    const askedPax = counts.live ?? counts.atInquiry;
     const mine = (planOf.get(eventId) ?? []).filter((r) => r.marketplace_vendor_id === me);
     // The plan row's anchor ∪ every service the couple asked on the thread (a refused read of either is said, never empty).
     const asked = requestedServices({
@@ -384,7 +387,7 @@ export async function readSupplierEventLines(
       // 👥 RW-08: a claimed per-guest booking counts the couple's guests (the figure it bills) — never the event's
       // estimate, which on Wanda & Indigo read 150 against 4 counted.
       perGuest: perGuest?.get(eventId) ?? null,
-      pax: perGuest?.get(eventId)?.guests ?? (noCount.has(eventId) ? null : t?.pax_current ?? t?.pax_at_inquiry ?? ev?.estimated_pax ?? null),
+      pax: perGuest?.get(eventId)?.guests ?? askedPax ?? ev?.estimated_pax ?? null,
       hosts: membersRead.error || usersRead.error
         ? null
         : [

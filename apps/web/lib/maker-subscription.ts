@@ -10,6 +10,7 @@
  */
 import type { MakerPeriod } from '@/lib/supplier-store';
 import { dayMonth } from '@/lib/format-date';
+import type { SavedCardHolder } from '@/lib/saved-card-holder';
 
 /** 30 days' notice on a price increase (owner f22db349). SQL twin: the `+ INTERVAL '30 days'` in
  *  `vendor_billing_catalog_maker_price_notice` (migration 20271374141552). */
@@ -32,6 +33,8 @@ export type MakerSubscription = {
   renewalOffAt: string | null;
   /** The newest price rise of this maker's period SKU not yet in force, if any. */
   notice: MakerPriceNotice | null;
+  /** Whose card it is and whether it may still be charged. Absent = not said to this viewer. */
+  holder?: SavedCardHolder;
   /**
    * 🔁 The current renewal's unpaid attempts (PR C, frames 9, 10), oldest first; empty when the last renewal was paid.
    * Absent = not read (before PR C's table).

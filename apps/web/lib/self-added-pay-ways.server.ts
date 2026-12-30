@@ -63,6 +63,10 @@ export async function contactCardHasPayWays(supabase: SupabaseClient, eventId: s
     .eq('event_id', eventId)
     .eq('manual_vendor_id', manualVendorId)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error) {
+    console.error('[contactCardHasPayWays] the contact card could not be read', manualVendorId, error.message);
+    return null;
+  }
+  if (!data) return null;
   return Array.isArray(data.pay_ways) && data.pay_ways.length > 0;
 }

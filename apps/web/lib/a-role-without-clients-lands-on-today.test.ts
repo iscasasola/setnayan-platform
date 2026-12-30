@@ -59,8 +59,10 @@ test('the client page, the chats and the list ask before they read a client', ()
 test('Today says whom to ask, by name, only to a role without clients', () => {
   const today = read('app/vendor-dashboard/page.tsx');
   assert.match(today, /search\.clients === 'closed' && standing !== null && !dutyMay\(standing\.duty, 'clients'\)/);
-  assert.match(today, /askWho=\{clientsClosed \? \(profile \? \(await shopFeePayer\(profile\.vendor_profile_id\)\)\.name : SHOP_FEE_PAYER\) : null\}/);
+  assert.match(today, /askWho=\{profile \? \(await shopFeePayer\(profile\.vendor_profile_id\)\)\.name : SHOP_FEE_PAYER\} clientsClosed=\{clientsClosed\}/);
+  assert.match(today, /\{clientsClosed \? \(\s*<p role="status"/);
   assert.match(today, /Clients aren&rsquo;t part of your role\. Ask \{askWho\}\./);
+  assert.match(today, /Ask \{askWho\} — they can change your role on Team\./);
 });
 
 test('the Hub keeps the whole day for them, and leaves out the doors to the client’s page', () => {

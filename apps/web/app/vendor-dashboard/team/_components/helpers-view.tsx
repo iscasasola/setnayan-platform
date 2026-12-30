@@ -24,6 +24,7 @@ import {
   dutyWorksAtABranch,
   isVendorDuty,
   roleNameOf,
+  VENDOR_DUTY_LINE,
   roleOptionLabel,
   rolesRowLine,
   type VendorDuty,
@@ -149,7 +150,7 @@ export function HelpersView({
   // 🧑‍🤝‍🧑 The role pick: the shop's name with the fixed role beside it (drawing (c)). A Branch Manager gives the roles
   // at or below theirs only.
   const givable: readonly VendorDuty[] = isShopManager ? VENDOR_DUTIES : BRANCH_MANAGER_MAY_GIVE;
-  const roleOptions = givable.map((d) => ({ key: d as string, label: roleOptionLabel(roleNames, d) }));
+  const roleOptions = givable.map((d) => ({ key: d as string, label: roleOptionLabel(roleNames, d), hint: VENDOR_DUTY_LINE[d] }));
   // Who works what names each service by its card title, filed under its location (owner 2026-11-14, item 9).
   const myBranchKey = keyOfBranchId(manager.branchId);
   const allLocations = branchScope?.locations ?? [];

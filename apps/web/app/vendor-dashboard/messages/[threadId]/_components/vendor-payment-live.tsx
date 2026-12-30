@@ -14,6 +14,7 @@
  * own confirm/clear actions also revalidate the page, which re-seeds `initial`.
  */
 
+import { CheckFirst } from '@/app/vendor-dashboard/_components/money-check';
 import { awaitsTheSupplier } from '@/lib/payment-refusal';
 import { manilaDay } from '@/lib/manila-clock';
 import { DOT } from '@/lib/dot';
@@ -107,15 +108,15 @@ export function PendingPaymentAnswer({
       {refused ? (
         <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
           {d?.settlement?.outcome === 'not_received'
-            ? `Setnayan found it didn’t reach you${d.settlement.note ? ` — ${quotedWords(d.settlement.note)}` : ''}.`
-            : `You said this never reached you${d?.reason ? ` — ${quotedWords(d.reason)}` : ''}. Setnayan is checking it with both of you.`}
+            ? `Setnayan found it didn’t reach the shop${d.settlement.note ? ` — ${quotedWords(d.settlement.note)}` : ''}.`
+            : `The shop said this never arrived${d?.reason ? ` — ${quotedWords(d.reason)}` : ''}. Setnayan is checking it with both of you.`}
         </p>
       ) : (
         <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
-          Setnayan never holds this money — confirm only what you actually
-          received.
+          Setnayan never holds this money. Confirm only what reached the shop.
         </p>
       )}
+      <CheckFirst />
       <div className="mt-3 flex flex-wrap gap-2">
         <NotThroughForm action={confirmVendorPayment}>
           {hidden}

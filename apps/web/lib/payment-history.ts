@@ -39,6 +39,8 @@ export type PaymentLedgerRow = {
   vendor_confirmed_at: string | null;
   payment_refused_at?: string | null;
   is_deposit_record?: boolean | null;
+  vendor_confirmed_by?: string | null;
+  payment_refused_by_user_id?: string | null;
   /** What the shop gave back of it (`lib/refunds-taken-off.ts`). */
   given_back_php?: number;
 };
@@ -99,6 +101,8 @@ export function paymentHistory(args: {
   rowsOrNull: readonly PaymentLedgerRow[] | null;
   totalCentavos: number | null;
   viewer: 'couple' | 'vendor';
+  /** Supplier's end: the shop's people by user id, so a line names who confirmed. Nobody else is ever named. */
+  shopPeople?: ReadonlyMap<string, string>;
   /** The OTHER party's name — the supplier for a couple, "the couple" for a supplier. */
   otherName: string;
   /** The booking has a shop that can confirm (`marketplace_vendor_id`). False: the host's own log is the record. */
@@ -124,17 +128,18 @@ export function paymentHistory(args: {
     };
   }
 
+  const by = (id: string | null | undefined) => (id && args.shopPeople?.get(id) ? ` by ${args.shopPeople.get(id)}` : '');
   const rows: PaymentHistoryRow[] = rowsOrNull.map((r, i) => {
     const confirmed = Boolean(r.vendor_confirmed_at);
     const refused = Boolean(r.payment_refused_at);
     const statusLine = refused
       ? viewer === 'couple'
         ? `${otherName} says it hasn't reached them`
-        : "You said it hasn't reached you"
+        : `Marked as not received${by(r.payment_refused_by_user_id)}`
       : confirmed
         ? viewer === 'couple'
           ? `Confirmed by ${otherName}`
-          : 'You confirmed it'
+          : `Confirmed${by(r.vendor_confirmed_by)}`
         : viewer === 'couple'
           ? `Awaiting ${otherName}'s confirmation`
           : 'Not confirmed yet';

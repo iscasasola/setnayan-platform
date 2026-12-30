@@ -97,7 +97,7 @@ import { ClientsMonthSheet } from './_components/clients-month-sheet';
 import { readClientsUnread } from './clients-unread.server';
 import { readClientsGivenToMe } from '@/lib/clients-given-to-me.server';
 import { ReadFailedBody } from '../_components/set-two/read-failed';
-import { canManageVendor, resolveVendorStanding } from '@/lib/vendor-role';
+import { canManageVendor, resolveVendorStanding, seesClientMoney } from '@/lib/vendor-role';
 import { EventsYouRunRows } from '../_components/events-you-run-rows';
 import { readEventsYouRunWithNeeds } from '@/lib/events-you-run.server';
 import { OPEN_MEETING_STATUSES, openMeetingsWindow, type ClientMeeting } from './clients-tiles';
@@ -267,6 +267,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   if (!profile) redirect('/vendor-dashboard');
 
   const vendorProfileId = profile.vendor_profile_id;
+  // 💳 A role without `client_money` gets the list with no money line, no payment word and no price.
+  const money = await seesClientMoney(supabase, user.id, vendorProfileId);
   const todayIso = manilaTodayIso();
   // 📅 The month on top (Build 2 #43a): its own reads start NOW, beside the list's — one round, not a waterfall.
   const month = /^\d{4}-\d{2}$/.test(search.m ?? '') ? (search.m as string) : todayIso.slice(0, 7);
@@ -367,7 +369,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     fetchVendorThreadsDetailed(supabase, vendorProfileId),
     // Frozen installment plan across all booked events (ownership-gated RPC),
     // paged to the server's exact count — see `lib/vendor-payday-read.ts`.
-    readVendorPaydayInstallments(supabase, { ledgerAdmin: rosterAdmin }),
+    money ? readVendorPaydayInstallments(supabase, { ledgerAdmin: rosterAdmin }) : { rows: [], complete: true, error: null },
     /*
       🗓 SCHEDULES (v113 tile, spec §9 #7) — the shop's meetings still to come: tastings, ocular visits, run-throughs
       (`event_appointments`, its own vendor-read policy). Counted exactly; the first 200 are listed.
@@ -658,7 +660,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const listed = derived.filter((r) => !archivedOff.has(r.eventId));
   /* 👥 RW-08: this shop's claimed per-guest bookings — the figure and count the couple reads ("₱4,000 · 4 guests").
      A refused read leaves the rows as shipped ("no quote yet"), never a guessed figure. */
-  const perGuest = await readShopPerGuest(rosterAdmin, vendorProfileId, listed.map((r) => r.eventId));
+  const perGuest = !money ? null : await readShopPerGuest(rosterAdmin, vendorProfileId, listed.map((r) => r.eventId));
 
   /*
     ⇅ SHOW & SORT (v113; spec §9 #7) — Service · Status · Client · Handled by narrow EVERY event before the lists are
@@ -895,7 +897,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
         date: r ? (r.eventDate ?? r.onlyCandidateDate ?? null) : eventId ? (eventDateByEvent.get(eventId) ?? null) : null,
         line: [kind, service].filter(Boolean).join(' · '),
         status: r ? clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE) : null,
-        preview: u.preview,
+        // The unread line may be a quote's or a payment's, so it is not repeated here.
+        preview: money ? u.preview : null,
       };
     });
   const decorate = (r: PipelineCustomer): RosterRow => {
@@ -905,7 +908,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       ...r,
       status: clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE),
       service: cardOfEvent(r.eventId)?.title?.trim() || null,
-      note: moneyNote(r, moneyByEvent.get(r.eventId) ?? null, paydayIncomplete),
+      note: !money ? null : moneyNote(r, moneyByEvent.get(r.eventId) ?? null, paydayIncomplete),
       kind: type && type !== 'unspecified' ? eventTypeLabel(type) : null,
       quoted: false,
       perGuestNote: (() => {
@@ -2002,6 +2005,16 @@ export default async function VendorCustomersHub({ searchParams }: Props) {
     redirect(`/vendor-dashboard/customers?${q.toString()}`);
   }
   const seg = customersSegmentOf(sp);
+  // 💳 Money, and the bookings, quotes and contracts folded under it, are for a role with `client_money`. Any address of
+  // it opens the list of clients for the others.
+  if (seg === 'money') {
+    const supabase = await createClient();
+    const user = await getCurrentUser();
+    if (!user) redirect('/login');
+    const profile = await fetchOwnVendorProfile(supabase, user.id);
+    if (!profile) redirect('/vendor-dashboard');
+    if (!(await seesClientMoney(supabase, user.id, profile.vendor_profile_id))) redirect('/vendor-dashboard/customers');
+  }
   const openRaw =
     (typeof sp.open === 'string' && sp.open) ||
     // Legacy alias: old /calendar deep-links redirect with ?tab=calendar →

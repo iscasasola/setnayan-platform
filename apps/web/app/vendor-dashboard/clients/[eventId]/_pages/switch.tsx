@@ -57,7 +57,7 @@ function Part({ id, label, children }: { id: string; label: string; children: Re
 
 export function pickedPageBodies(i: PickedPageInputs): Record<PickedClientPage, ReactNode> {
   const { ctx, shipped } = i;
-  const shown = new Set(pickedMenuFor(ctx.isBooked).map((e) => e.id));
+  const shown = new Set(pickedMenuFor(ctx.isBooked, ctx.money).map((e) => e.id));
   const only = (id: PickedClientPage, node: ReactNode): ReactNode => (shown.has(id) ? node : null);
   const quotation = <QuotationPage ctx={ctx} shipped={shipped.quote} />;
   return {

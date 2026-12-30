@@ -55,6 +55,8 @@ export type PickedPageContext = {
   theirEventColumn?: { open: TheirEventPart | null; brief: TheirEventPartBrief; group: BookingGroupRead } | null;
   /** 🖥 The booked coordinator: the hosts' dashboard in the right column — rows, the event's date and place line. */
   coordinatorPane?: { rows: readonly CoordinatorRow[]; dateLine: string | null; placeLine: string | null } | null;
+  /** What the answer just given to a booking ask did (booked and who pays the fee, or why not): the first thing on Details. */
+  answerSaid?: ReactNode;
   /** 🧾 Details › Agreed now's plain rows (Venue · Hosts · Coordinator · Supplier · Stage) — `agreedFacts`, part G. */
   agreedFacts?: readonly { label: string; value: string }[];
 };

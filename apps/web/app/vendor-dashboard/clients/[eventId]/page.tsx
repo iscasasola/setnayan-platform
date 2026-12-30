@@ -2192,15 +2192,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
   /* The booking ask, its outcome, and this couple's fee bills — one node, drawn in the flag-off header and at the top of
      the picked client's Details page (THE ONE BUILD), so the answer is where the supplier is looking on both. */
-  const askAnswerBlock = (
-    <>
-      {/* PR-H · THE ANSWER BELONGS WHERE THE SUPPLIER IS LOOKING.
-          The Overview feed already carries this card, but a supplier who
-          follows the notification's link, or who opens the client from their
-          list, lands HERE — and before this they landed on a page that showed
-          them a request they could read and not answer. A decision with a
-          seven-day fuse may not be reachable from exactly one screen. Same two
-          server actions, no second state machine. */}
+  // What the last answer did, said FIRST on Details (`DetailsPage`): on a phone the list below is several screens long, and
+  // "you're booked, and who pays the fee" was read only by scrolling to the ask it had just answered.
+  const answerSaid = lockNotice || giftOutcome ? (
+    <div className="mb-4" data-answer-said="">
       {/* 🕯 The Tie (motion standard § 9 ①) — the supplier just agreed (`?lock_agree=ok`): once per booking on this device,
           still on a reload. It takes "booking confirmed" from Celebrate — Celebrate's booking hook renders this part. */}
       {search.lock_agree === 'ok' && lockNotice?.tone === 'ok' ? (
@@ -2213,8 +2208,19 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </div>
       ) : null}
       {lockNotice && !(heldNotice && search.lock_agree === 'service_on_hold') ? <LockAnswerLine notice={lockNotice} /> : null}
-      {heldNotice ? <LockAnswerLine notice={heldNotice} /> : null}
       {giftOutcome ? <LockAnswerLine notice={giftOutcome} /> : null}
+    </div>
+  ) : null;
+  const askAnswerBlock = (
+    <>
+      {/* PR-H · THE ANSWER BELONGS WHERE THE SUPPLIER IS LOOKING.
+          The Overview feed already carries this card, but a supplier who
+          follows the notification's link, or who opens the client from their
+          list, lands HERE — and before this they landed on a page that showed
+          them a request they could read and not answer. A decision with a
+          seven-day fuse may not be reachable from exactly one screen. Same two
+          server actions, no second state machine. */}
+      {heldNotice ? <LockAnswerLine notice={heldNotice} /> : null}
       {depositAcked ? (
         <Suspense fallback={null}>
           <UnheldDayOnBooking vendorProfileId={profile.vendor_profile_id} eventId={eventId} />
@@ -2359,6 +2365,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         {metaBits.length > 0 ? (
           <p className="mt-0.5 truncate text-sm text-ink/55">{metaBits.join(' · ')}</p>
         ) : null}
+        {answerSaid}
         {askAnswerBlock}
         {badgesRow}
       </div>
@@ -2672,6 +2679,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     threadSearch: supplierThreadNoticeSearch(search as Readonly<Record<string, string | string[] | undefined>>),
     // 🧾 Details › Agreed now, as drawn (part G, 20 Nov): Venue · Hosts · Coordinator · Supplier · Stage — every one a
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
+    answerSaid,
     agreedFacts: agreedFacts({
       venue: brief.event.venue_name || regionLabel(brief.event.region),
       hosts: hostRows(brief.hosts)?.map((h) => h.name),

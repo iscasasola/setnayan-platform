@@ -80,6 +80,10 @@ test('4 · somebody the fee is not billed to never lands on its pay page: the cl
   const page = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
   assert.match(page, /search\.fee === LOCK_AGREE_FEE_THEIRS \? \(await shopFeePayer\(profile\.vendor_profile_id\)\)\.name : null/);
   assert.match(page, /\{clientFeeWords && !feePayer \?/, 'who pays is said once');
+  // …and says it first: on a phone the ask it answers is several screens down.
+  const details = read('app/vendor-dashboard/clients/[eventId]/_pages/details.tsx');
+  assert.ok(details.indexOf('{ctx.answerSaid ?? null}') > 0 && details.indexOf('{ctx.answerSaid ?? null}') < details.indexOf('<AgreedNow'));
+  assert.match(page, /data-answer-said=""[\s\S]*<LockAnswerLine notice=\{lockNotice\} \/>/);
 });
 
 test('5 · what that answer says: booked, with whom, who pays, and no door to pay', () => {

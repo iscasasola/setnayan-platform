@@ -199,6 +199,35 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(supplier.locator('[data-chat-inquiry-card]:visible')).toHaveCount(0, LONG);
     check('accepted: the ask is answered');
   });
+  // 🪟 A chat drawn twice on one page (30 Dec 2026): every row of this menu took the page down for both sides.
+  for (const [who, page, inbox, parts] of [
+    ['supplier', () => supplier, '/vendor-dashboard/messages', ['Quote & payments', 'Files & contracts', 'Schedule', 'Full customer profile']],
+    ['couple', () => couple, `${event}/messages`, ['Quote', 'Payments', 'Files', 'Schedule', 'Booking details']],
+  ] as const) {
+    await walk.step(ASK, `On a computer, once accepted, the ${who} opens every part of "About this chat"`, page, async (check) => {
+      const wide = page();
+      const small = wide.viewportSize();
+      const crashes: string[] = [];
+      const heard = (e: Error) => void crashes.push(e.message.slice(0, 160));
+      await wide.setViewportSize({ width: 1280, height: 900 });
+      wide.on('pageerror', heard);
+      try {
+        for (const part of parts) {
+          await open(wide, `${inbox}/${thread}`);
+          await awake(wide);
+          await button(wide, 'About this chat').click();
+          await wide.getByRole('menuitem', { name: part, exact: true }).filter({ visible: true }).first().click();
+          await wide.waitForTimeout(5_000);
+          await expect(wide.getByText(/Couldn’t open your shop console|Something on our end didn’t work|Application error/).filter({ visible: true }), part).toHaveCount(0);
+          expect(crashes, part).toEqual([]);
+          check(`${part} opens`);
+        }
+      } finally {
+        wide.off('pageerror', heard);
+        if (small) await wide.setViewportSize(small);
+      }
+    });
+  }
 
   // ── B2 · ANOTHER SHOP SAYS NO ───────────────────────────────────────────
   const NO = 'B2 · Another shop says no';

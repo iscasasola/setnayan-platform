@@ -172,7 +172,7 @@ async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentR
         async (from, to) => {
           const { data, error, count } = await ledger
             .from('event_vendor_payments')
-            .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`, { count: 'exact' })
+            .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}, created_at`, { count: 'exact' })
             .in('vendor_id', part)
             .order('payment_id', { ascending: true })
             .range(from, to);

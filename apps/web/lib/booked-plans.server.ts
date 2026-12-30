@@ -44,7 +44,7 @@ export async function readBookedPlans(
       .in('event_vendor_id', ids),
     supabase
       .from('event_vendor_payments')
-      .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`)
+      .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}, created_at`)
       .eq('event_id', eventId)
       .in('vendor_id', ids),
     supabase.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).in('vendor_id', ids),

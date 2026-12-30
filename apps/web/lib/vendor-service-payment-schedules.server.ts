@@ -190,7 +190,7 @@ export async function fetchPlanProgressForCouple(opts: {
   const [{ data: payRows, error: payError }, { data: booking, error: bookingError }] = await Promise.all([
     authedClient
       .from('event_vendor_payments')
-      .select(PLAN_PAYMENT_COLUMNS)
+      .select(`${PLAN_PAYMENT_COLUMNS}, created_at`)
       .eq('event_id', eventId)
       .eq('vendor_id', eventVendorId),
     authedClient.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
@@ -317,7 +317,7 @@ export async function readPlanProgressForVendor(opts: {
   // 3. All logged payments on those bookings (seq + confirm flag).
   const { data: payRows, error: payError } = await adminClient
     .from('event_vendor_payments')
-    .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`)
+    .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}, created_at`)
     .in('vendor_id', eventVendorIds);
   const paymentsByVendor = new Map<string, PaymentSeqState[]>();
   const declinedBy = new Map(evRows.map((b) => [b.vendor_id, b.deposit_declined_at]));

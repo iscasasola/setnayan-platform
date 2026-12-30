@@ -12,7 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { settleInstallments, type PaymentSeqState } from './vendor-service-payment-schedules';
 
 export const PLAN_PAYMENT_COLUMNS =
-  'schedule_instance_seq, amount_php, is_deposit_record, vendor_confirmed_at, payment_refused_at, created_at';
+  'schedule_instance_seq, amount_php, is_deposit_record, vendor_confirmed_at, payment_refused_at';
 
 export type PlanPaymentRow = {
   schedule_instance_seq: number | null;
@@ -20,6 +20,7 @@ export type PlanPaymentRow = {
   is_deposit_record: boolean | null;
   vendor_confirmed_at: string | null;
   payment_refused_at: string | null;
+  /** Read by the callers that also match the shop's asks (`lib/asked-estimates.ts`). */
   created_at?: string | null;
 };
 

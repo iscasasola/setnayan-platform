@@ -667,7 +667,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium">
                     {m.label}
-                    {m.provider ? <span className="text-ink/50"> · {m.provider}</span> : null}
+                    {m.provider && m.provider !== m.label ? <span className="text-ink/50"> · {m.provider}</span> : null}
                   </p>
                   {m.is_primary ? (
                     <span className="rounded-full bg-terracotta/10 px-2 py-0.5 text-[10px] font-medium text-terracotta-700">

@@ -18,6 +18,7 @@ import sharp from 'sharp';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   isVendorProActive,
+  payMethodName,
   type CoupleFacingMethod,
   type VendorPaymentMethodRow,
 } from '@/lib/vendor-payment-methods';
@@ -124,7 +125,7 @@ export async function readPublishedMethodsForCouple(opts: {
     out.push({
       payment_method_id: m.payment_method_id,
       method_type: m.method_type,
-      label: m.label,
+      label: payMethodName(m),
       provider: m.provider,
       account_name: m.account_name,
       account_number: m.account_number,
@@ -226,7 +227,7 @@ export async function fetchProposalPaymentMethods(opts: {
       out.push({
         payment_method_id: m.payment_method_id,
         method_type: m.method_type,
-        label: m.label,
+        label: payMethodName(m),
         provider: m.provider,
         account_name: m.account_name,
         account_number: m.account_number,

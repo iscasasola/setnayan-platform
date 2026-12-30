@@ -2,7 +2,8 @@
 
 import { useId, useState } from 'react';
 import { CircleHelp, Send } from 'lucide-react';
-import { ActionButton } from '@/components/action-button';
+import { ActionButton, actionButtonClass } from '@/components/action-button';
+import { FormRows, TypedRow } from '@/app/_components/form-row';
 import { Sheet } from '@/app/_components/sheet';
 import { StayForm } from '@/app/_components/stay-form';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -13,6 +14,7 @@ import { coupleReportNonDelivery } from '../actions';
 export function SomethingMissing({ eventId, vendorId, vendorName, label = 'Something’s missing' }: { eventId: string; vendorId: string; vendorName: string; label?: string }) {
   const titleId = useId();
   const [open, setOpen] = useState(false);
+  const [words, setWords] = useState('');
   const [kind, setKind] = useState<ReportKind | null>(null);
   return (
     <>
@@ -34,16 +36,17 @@ export function SomethingMissing({ eventId, vendorId, vendorName, label = 'Somet
                 </label>
               ))}
             </fieldset>
-            <label className="block space-y-1.5">
-              <span className="text-sn-sm font-medium text-ink">Tell them more (optional)</span>
-              <textarea name="words" rows={4} maxLength={REPORT_WORDS_MAX} className="input-field h-28 w-full py-2" />
-            </label>
+            {/* Sent as typed, also while the box is still open. */}
+            <input type="hidden" name="words" value={words} />
+            <FormRows width="auto">
+              <TypedRow name="Tell them more" value={words} empty="Optional" long boxed counts countsAt="name" maxLength={REPORT_WORDS_MAX} onType={setWords} onKeep={(t) => setWords(t)} />
+            </FormRows>
             <p className="text-sn-sm leading-snug text-ink/70" data-report-is-read-by="">
               {REPORT_IS_READ_BY}
             </p>
-            <SubmitButton className="button-primary inline-flex min-h-11 w-full items-center justify-center gap-2" pendingLabel="Sending…">
-              <Send aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-              Send report
+            <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Sending…">
+              <Send aria-hidden strokeWidth={1.75} />
+              <span className="lbl">Send report</span>
             </SubmitButton>
           </StayForm>
         </div>

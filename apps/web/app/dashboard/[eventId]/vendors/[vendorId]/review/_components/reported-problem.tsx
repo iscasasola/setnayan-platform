@@ -1,3 +1,5 @@
+import { Check } from 'lucide-react';
+import { actionButtonClass } from '@/components/action-button-class';
 import { StayForm } from '@/app/_components/stay-form';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { bookingReport } from '@/lib/booking-report.server';
@@ -50,8 +52,9 @@ export async function ReportedProblem({ eventId, vendorId, vendorName }: { event
         <StayForm door="vendorReview.coupleConfirmReceived" action={coupleConfirmReceived}>
           <input type="hidden" name="event_id" value={eventId} />
           <input type="hidden" name="vendor_id" value={vendorId} />
-          <SubmitButton className="button-primary min-h-11" pendingLabel="Saving…">
-            It&rsquo;s sorted. I got everything
+          <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Saving…">
+            <Check aria-hidden strokeWidth={1.75} />
+            <span className="lbl">It&rsquo;s sorted. I got everything</span>
           </SubmitButton>
         </StayForm>
         {stands === 'unsent' ? <SomethingMissing eventId={eventId} vendorId={vendorId} vendorName={vendorName} label="Send it to Setnayan" /> : null}

@@ -139,7 +139,7 @@ test('the sheet asks what happened first, and nothing is sent without an answer'
   assert.equal(reportNews({}), null);
   const sheet = readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/review/_components/something-missing.tsx', 'utf8');
   assert.match(sheet, /useState<ReportKind \| null>\(null\)/, 'an answer is chosen for them');
-  assert.ok(sheet.indexOf('{REPORT_IS_READ_BY}') > sheet.indexOf('name="words"') && sheet.indexOf('{REPORT_IS_READ_BY}') < sheet.indexOf('Send report'));
+  assert.ok(sheet.indexOf('{REPORT_IS_READ_BY}') > sheet.indexOf('name="words"') && sheet.indexOf('{REPORT_IS_READ_BY}') < sheet.indexOf('>Send report<'));
   assert.match(REPORT_IS_READ_BY, /^The shop and Setnayan read this\. While it’s open, Setnayan may also read this booking’s chat\.$/);
 });
 

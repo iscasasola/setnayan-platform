@@ -192,6 +192,7 @@ import {
   computeCandidateWindow,
   formatDayKey,
 } from '@/lib/vendor-availability';
+import { knownEventDay } from '@/lib/event-date-words';
 import { CONFIRMED_VENDOR_STATUSES, formatEventDateWithPrecision, type EventDatePrecision } from '@/lib/events';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ViewerBooksProvider } from './_components/viewer-books';
@@ -2871,6 +2872,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
                 filled: shellTally.filled,
                 total: shellTally.total,
                 booked: teamCountsLine(teamRowList).booked,
+                noDayYet: Boolean(ev) && !knownEventDay(ev?.event_date, ev?.event_date_precision),
                 knownPhp: shellTally.knownPhp,
                 unpriced: shellTally.unpriced,
                 budgetPhp: setBudgetPhp,

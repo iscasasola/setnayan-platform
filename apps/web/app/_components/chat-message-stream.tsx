@@ -334,6 +334,8 @@ type Props = {
    * picker (today → day before the event). Negotiation Phase 1.
    */
   eventDate?: string | null;
+  /** The event was read and its day isn't chosen. `eventDate` null alone may also be a refused read. */
+  noDayYet?: boolean;
   /**
    * WHERE THIS SUPPLIER STANDS — derived ONCE on the server by
    * `buildSupplierStanding` (S6) and handed here to be drawn. ⛔ Never rebuilt
@@ -547,6 +549,7 @@ export function ChatMessageStream({
   viewerRole,
   counterpartyLabel,
   eventDate = null,
+  noDayYet = false,
   decisionPayments = [],
   decisionGuestCounts = [],
   decisionChangeOrders = NO_CHANGES,
@@ -2744,7 +2747,8 @@ export function ChatMessageStream({
                                   : `Book ${counterpartyLabel}`
                               }
                               pendingLabel={isLockHandshakeEnabled() ? 'Asking…' : 'Booking…'}
-                              className={actionButtonClass('brand', { filled: true })}
+                              // A long shop name wraps inside the card, never past its edge.
+                              className={actionButtonClass('brand', { filled: true, extra: '!h-auto min-h-11 max-w-full !whitespace-normal py-2 text-left !leading-snug' })}
                               wrapperClassName="flex w-full flex-col items-start"
                             />
                           ) : (
@@ -3031,6 +3035,7 @@ export function ChatMessageStream({
                     meId={currentUserId}
                     nameOf={personName}
                     answeredAs={bookAskAnswers.get(m.message_id) ?? null}
+                    noDayYet={noDayYet}
                   />
                 </li>
               );

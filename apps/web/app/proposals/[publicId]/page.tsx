@@ -542,7 +542,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
         </p>
       </header>
 
-      {quoteWhere && quoteWhere.kind !== 'none' && proposal.event_id ? (
+      {/* An event with no chapters has nothing to pick here yet: no Where row until there is one. */}
+      {quoteWhere && quoteWhere.kind !== 'none' && !(quoteWhere.kind !== 'unread' && quoteWhere.where.kind === 'no_chapters') && proposal.event_id ? (
         <section data-quote-where={quoteWhere.kind} aria-label="Where">
           {quoteWhere.kind === 'unread' ? (
             <QuoteWhereFact where={{ kind: 'unread' }} />

@@ -23,6 +23,8 @@ export type MakerRenewalEmailParts = {
   attempts: readonly RenewalAttempt[];
   pageUrl: string;
   price: string;
+  /** Nothing was charged and no bank was asked: the reason, in place of the decline (`declined` only). */
+  notCharged?: string;
 };
 
 const WAYS = 'On the maker page: Try again, Use another card, or Pay another way (GCash or BDO).';
@@ -34,7 +36,12 @@ export function buildMakerRenewalEmail(p: MakerRenewalEmailParts): { subject: st
   const openTo = manilaDayWords(graceUntilFor(p.termEnd));
   const next = nextTryWords(Date.parse(p.termEnd), p.attempts);
   const lines =
-    p.kind === 'declined'
+    p.kind === 'declined' && p.notCharged
+      ? {
+          subject: `Your ${p.maker} needs another card. It is open to ${openTo}`,
+          body: [p.notCharged, `Your ${p.maker} stays open to ${openTo}.`, 'On the maker page: Use another card, or Pay another way (GCash or BDO).'],
+        }
+      : p.kind === 'declined'
       ? {
           subject: `Your card was declined — your ${p.maker} is open to ${openTo}`,
           body: [`We tried ${p.card} on ${triedOn} for ${p.price}. Your bank said no.`, `Your ${p.maker} stays open to ${openTo}.${next ? ` We try again on ${next}.` : ''}`, WAYS],

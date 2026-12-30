@@ -18,6 +18,8 @@ import { MAKER_STORE_TOOLS, isMakerPeriod, makerSku, periodOfSku, toolOfSku, typ
 import { pendingNotice, type MakerCardRail, type MakerPriceNotice, type MakerSubscription } from '@/lib/maker-subscription';
 import { routes } from '@/lib/routes';
 import { orderReferenceOfRrn } from '@/lib/maker-renewals';
+import { cardIsLeftAlone } from '@/lib/saved-card-holder';
+import { readSavedCardHolder } from '@/lib/saved-card-holder.server';
 
 /**
  * lib/maya-vault.server.ts — 💳 the card path's database and Maya wiring (owner 2026-12-01, DECISION_LOG 723109bc ·
@@ -86,7 +88,7 @@ type SubRow = {
   agreed_price_php: number | string;
   grace_until: string | null;
   renewal_off_at: string | null;
-  vendor_payment_cards: { masked_pan: string | null; card_type: string | null; state: string } | null;
+  vendor_payment_cards: { masked_pan: string | null; card_type: string | null; state: string; added_by: string | null } | null;
 };
 
 /**
@@ -102,7 +104,7 @@ export async function readShopMakerSubscriptions(
   const [subs, notices, charges] = await Promise.all([
     admin
       .from('vendor_maker_subscriptions')
-      .select('sub_id, tool_sku, period, auto_renew, agreed_price_php, grace_until, renewal_off_at, vendor_payment_cards(masked_pan, card_type, state)')
+      .select('sub_id, tool_sku, period, auto_renew, agreed_price_php, grace_until, renewal_off_at, vendor_payment_cards(masked_pan, card_type, state, added_by)')
       .eq('vendor_profile_id', vendorProfileId),
     admin
       .from('vendor_maker_price_notices')
@@ -141,8 +143,12 @@ export async function readShopMakerSubscriptions(
       from: head.orders?.expires_at ?? null,
     };
   };
+  const rows = (subs.data ?? []) as unknown as SubRow[];
+  // One card per shop, as a rule: its person is asked about once.
+  const people = [...new Set(rows.map((r) => r.vendor_payment_cards?.added_by ?? null))];
+  const holders = new Map(await Promise.all(people.map(async (id) => [id, await readSavedCardHolder(admin, vendorProfileId, id)] as const)));
   const out: Partial<Record<MakerStoreTool, MakerSubscription>> = {};
-  for (const r of (subs.data ?? []) as unknown as SubRow[]) {
+  for (const r of rows) {
     const tool = toolOfSku(r.tool_sku);
     if (!tool || !(MAKER_STORE_TOOLS as readonly string[]).includes(tool) || !isMakerPeriod(r.period)) continue;
     const key = tool as MakerStoreTool;
@@ -155,6 +161,7 @@ export async function readShopMakerSubscriptions(
       agreedPrice: agreed,
       card: cardWords(card?.card_type, card?.masked_pan),
       cardState: (card?.state as MakerSubscription['cardState']) ?? 'removed',
+      holder: holders.get(card?.added_by ?? null),
       graceUntil: r.grace_until,
       renewalOffAt: r.renewal_off_at,
       notice: pendingNotice(allNotices.filter((n) => n.sku === periodSku), agreed, nowMs),
@@ -487,16 +494,18 @@ export async function setMakerRenewal(vendorProfileId: string, tool: MakerStoreT
 export async function removeShopCard(vendorProfileId: string): Promise<'ok' | 'renewing' | 'none' | 'error'> {
   const admin = createAdminClient();
   const [{ data: cards, error: cErr }, { data: subs, error: sErr }] = await Promise.all([
-    admin.from('vendor_payment_cards').select('card_id, maya_customer_id, maya_card_token').eq('vendor_profile_id', vendorProfileId).eq('state', 'verified'),
+    admin.from('vendor_payment_cards').select('card_id, added_by, maya_customer_id, maya_card_token').eq('vendor_profile_id', vendorProfileId).eq('state', 'verified'),
     admin.from('vendor_maker_subscriptions').select('sub_id').eq('vendor_profile_id', vendorProfileId).eq('auto_renew', true),
   ]);
   if (cErr || sErr) {
     console.error('[maya-vault] remove-card read refused', cErr?.message ?? sErr?.message);
     return 'error';
   }
-  if ((subs ?? []).length) return 'renewing';
-  const card = ((cards ?? [])[0] ?? null) as { card_id: string; maya_customer_id: string; maya_card_token: string } | null;
-  if (!card) return 'none';
+  const card = ((cards ?? [])[0] ?? null) as { card_id: string; added_by: string | null; maya_customer_id: string; maya_card_token: string } | null;
+  const renewing = (subs ?? []).length > 0;
+  if (!card) return renewing ? 'renewing' : 'none';
+  // A card that is not charged any more may go while renewal is on; the makers it kept then stop renewing.
+  if (renewing && !cardIsLeftAlone(await readSavedCardHolder(admin, vendorProfileId, card.added_by))) return 'renewing';
   const { config } = await readMayaVaultGate();
   const gone = await deleteMayaVaultCard(config, { customerId: card.maya_customer_id, cardToken: card.maya_card_token });
   if (!gone.ok) return 'error';
@@ -505,6 +514,11 @@ export async function removeShopCard(vendorProfileId: string): Promise<'ok' | 'r
   if (error) {
     console.error('[maya-vault] card removal write refused', error.message);
     return 'error';
+  }
+  if (renewing) {
+    const { error: offErr } = await admin.from('vendor_maker_subscriptions').update({ auto_renew: false, renewal_off_at: stamp, updated_at: stamp }).eq('vendor_profile_id', vendorProfileId).eq('auto_renew', true);
+    // The removed card is never charged either way (the job asks for a verified one).
+    if (offErr) await fault('turn renewal off with the card', offErr.message, { shop: vendorProfileId });
   }
   return 'ok';
 }

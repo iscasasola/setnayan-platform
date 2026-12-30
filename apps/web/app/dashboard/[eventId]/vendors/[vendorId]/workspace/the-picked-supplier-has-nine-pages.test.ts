@@ -89,7 +89,8 @@ const read = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'
 const MENUS = [pickedSupplierMenuFor({ chat: true }), pickedSupplierMenuFor({ chat: false })];
 
 test('1 · the order is the supplier’s, less Hub (seven tabs mirrored, 18 Nov) — derived, never hand-copied', () => {
-  const mirrored = PICKED_CLIENT_PAGES.filter((p) => p.id !== 'hub').map((p) => p.id);
+  // …and less the shop's private notes, which no host page has.
+  const mirrored = PICKED_CLIENT_PAGES.filter((p) => p.id !== 'hub' && p.id !== 'notes').map((p) => p.id);
   assert.deepEqual(PICKED_SUPPLIER_PAGES.map((p) => p.id), mirrored, 'the host’s picked supplier no longer follows the supplier’s menu');
   assert.deepEqual(PICKED_SUPPLIER_PAGES.map((p) => p.label), ['Chat', 'Details', 'Book & Budget', 'Schedule', 'Files', 'Report']);
   for (const p of PICKED_SUPPLIER_PAGES) {

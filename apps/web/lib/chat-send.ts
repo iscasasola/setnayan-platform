@@ -1,5 +1,5 @@
 import { after } from 'next/server';
-import { seesClientMoney } from '@/lib/vendor-role';
+import { ROLE_NOT_READ_TRY_AGAIN, clientMoneyAnswer } from '@/lib/vendor-role';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { uploadPublicAsset } from '@/lib/storage';
@@ -301,7 +301,9 @@ export async function sendChatMessageCore(
     return { ok: false, code: 'not_member', message: 'Not a member of this thread' };
   }
   // 👀 A shop role that only reads its clients' chats (Helper, Event Crew, Marketing) doesn't write as the shop.
-  if (senderRole === 'vendor' && !vendorCheck.data && !(await seesClientMoney(supabase, user.id, thread.vendor_profile_id))) {
+  const mayWrite = senderRole === 'vendor' && !vendorCheck.data ? await clientMoneyAnswer(supabase, user.id, thread.vendor_profile_id) : 'yes';
+  if (mayWrite === 'unread') return { ok: false, code: 'insert_failed', message: ROLE_NOT_READ_TRY_AGAIN };
+  if (mayWrite === 'no') {
     return { ok: false, code: 'read_only', message: 'You can read this chat. Your role doesn’t write in it.' };
   }
 

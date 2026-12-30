@@ -82,6 +82,11 @@ export const COUPLE_SUPPLIER_NOTICES = {
     reach: 'app_only',
     why: 'owner 2026-11-04 "Yes, every supplier": a supplier sent their questions; the hosts answer in that supplier’s room — in the app, no email',
   },
+  control_room_note: {
+    to: 'supplier',
+    reach: 'app_only',
+    why: 'the control room wrote the booked emcee a note on the day: on the phone at once, in the app; no email',
+  },
   schedule_shifted: {
     to: 'supplier',
     reach: 'app_only',

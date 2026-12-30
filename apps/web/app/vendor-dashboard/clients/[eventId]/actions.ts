@@ -660,7 +660,7 @@ export async function suggestScheduleChange(formData: FormData): Promise<Supplie
   const onlyLooks = await clientChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId);
   if (onlyLooks) {
     if (sheetAsk || quiet) return { ok: false, error: onlyLooks };
-    redirect(vendorClientSurfaceHref(eventId, 'schedule', { shellOn: isRelationshipWorkspaceEnabled(), query: { suggest: 'error' } }));
+    redirect(vendorClientSurfaceHref(eventId, 'delivery', { shellOn: isRelationshipWorkspaceEnabled() }));
   }
 
   // ── Take back · Seen · Confirm — one RPC each, the database decides who may ──────────────────────────────────────

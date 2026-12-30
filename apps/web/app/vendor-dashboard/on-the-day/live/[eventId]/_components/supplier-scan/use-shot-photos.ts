@@ -25,7 +25,7 @@ export type ShotStage = 'scan' | 'pose' | 'review';
 type Size = { w: number; h: number };
 /** One pose as the camera saw it, and the part the frame keeps. The look goes on when the print is drawn. */
 type Pose = { photo: HTMLCanvasElement; keep: Box; thumb: string };
-export type RollPhoto = { number: number; url: string };
+export type RollPhoto = { number: number; url: string; blob: Blob };
 
 const PRINT_QUALITY = 0.92;
 const THUMB_EDGE = 160;
@@ -118,7 +118,7 @@ export function useShotPhotos({
   const [stage, setStage] = useState<ShotStage>('scan');
   const [poses, setPoses] = useState<(Pose | null)[]>([]);
   const [at, setAt] = useState(0);
-  const [proof, setProof] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
+  const [proof, setProof] = useState<{ canvas: HTMLCanvasElement; url: string; blob: Blob } | null>(null);
   const [proofFailed, setProofFailed] = useState(false);
   const [roll, setRoll] = useState<RollPhoto[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -238,7 +238,7 @@ export function useShotPhotos({
         const canvas = await compose(poses as Pose[], frame.key);
         const blob = await toBlob(canvas);
         if (!blob) throw new Error('no print');
-        if (live) setProof({ canvas, url: keepUrl(blob) });
+        if (live) setProof({ canvas, url: keepUrl(blob), blob });
       } catch (e) {
         console.error('[booth] the print could not be drawn', e);
         if (live) setProofFailed(true);
@@ -322,7 +322,7 @@ export function useShotPhotos({
       if (!blob) throw new Error('no print');
       await save(blob, to.number, p.takenAtMs, to.coverageId);
       cable.drop(p.id);
-      setRoll((r) => [...r, { number: to.number, url: keepUrl(blob) }]);
+      setRoll((r) => [...r, { number: to.number, url: keepUrl(blob), blob }]);
     } catch (e) {
       console.error('[camera cable] the photo could not be kept', e);
       setNote('A photo from the camera wasn’t sent. It’s still on the camera’s card.');
@@ -414,6 +414,8 @@ export function useShotPhotos({
     at,
     poses: useMemo(() => Array.from({ length: frame.poses }, (_, i) => poses[i]?.thumb ?? null), [poses, frame.poses]),
     proofUrl: proof?.url ?? null,
+    /** The finished print itself, for Save photo. */
+    proofPhoto: proof?.blob ?? null,
     proofFailed,
     redraw: () => setPoses((p) => [...p]),
     /** Take the photos: carry on where this shot was left. */
@@ -462,7 +464,7 @@ export function useShotPhotos({
           const blob = await toBlob(await compose([{ photo, keep }], frame.key));
           if (!blob) throw new Error('no print');
           await save(blob, forNumber, takenAt);
-          setRoll((r) => [...r, { number: forNumber, url: keepUrl(blob) }]);
+          setRoll((r) => [...r, { number: forNumber, url: keepUrl(blob), blob }]);
         } catch (e) {
           console.error('[photoman] the photo could not be kept', e);
           setNote('That photo wasn’t saved. Take it again.');

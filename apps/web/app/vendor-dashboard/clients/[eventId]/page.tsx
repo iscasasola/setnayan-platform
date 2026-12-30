@@ -2887,6 +2887,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventId={eventId}
         vendorProfileId={profile.vendor_profile_id}
         coupleName={eventName}
+        mayAsk={mayAnswer}
       />
     ) : null;
 

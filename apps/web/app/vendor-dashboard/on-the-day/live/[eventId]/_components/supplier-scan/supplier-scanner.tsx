@@ -65,6 +65,8 @@ import { liveViewFilter } from '@/lib/papic-photo-styles';
 import type { ShotSetup } from '@/lib/supplier-shot-photos';
 import { FindByName } from './find-by-name';
 import { useShotPhotos } from './use-shot-photos';
+import { useCameraChoice, useWatchCameras } from './use-camera-choice';
+import { CameraGone, CameraPick, IphoneAsCamera } from './camera-pick';
 import { CableAbout, CableStrip, PluggedShot, PoseStage, ProofStage, RoamingShoot } from './shot-stages';
 import { ShotPanel } from './shot-panel';
 import { NumbersList, YourNumbers, useScanNumbers } from './your-numbers';
@@ -317,10 +319,14 @@ export function SupplierClaimScanner({
     lab: lab?.shots ?? null,
   });
   const posing = shots.ready !== null && shots.stage !== 'scan';
+  const choice = useCameraChoice();
   const { scanning, cameraError, videoRef, start, stop, forget } = useLiveQrScan((raw) => (posing ? undefined : send(raw, 'qr')), {
     repeatAfterMs: 2500,
     photos: shots.ready !== null,
+    camera: choice,
   });
+  useWatchCameras(choice, scanning, videoRef);
+  const cameras = { ...choice.view, pick: (id: string) => void (choice.choose(id, choice.view.cameras) && start()) };
   // A new service on screen: forget the last code seen, so a guest's QR still in frame is read again — for the new
   // service — on the next frame (review of PR #8869: the switch was silent until the code left view for 2.5 s). It runs
   // after the switch is drawn, when the camera already answers with the new service's `send`; the camera stays open.
@@ -546,6 +552,7 @@ export function SupplierClaimScanner({
           data-testid="supplier-scan-start"
           onClick={() => {
             setAnswer(null);
+            choice.begin();
             setCamOpen(true);
             void start();
           }}
@@ -636,8 +643,19 @@ export function SupplierClaimScanner({
           session={look === 'one' || (look === 'group' && shots.ready && shots.stage === 'pose') ? null : shot(look)}
           stage={shotStage}
           videoFilter={shots.ready ? liveViewFilter(shots.style) : undefined}
-          strip={<CableStrip shots={shots} />}
-          aboutMore={<CableAbout shots={shots} />}
+          cameraPick={<CameraPick choice={cameras} />}
+          strip={
+            <>
+              <CameraGone choice={cameras} />
+              <CableStrip shots={shots} />
+            </>
+          }
+          aboutMore={
+            <>
+              <IphoneAsCamera choice={cameras} />
+              <CableAbout shots={shots} />
+            </>
+          }
           onFinish={finishRoaming}
           finishWaits={busy || finishing || shotWorking || shots.making}
           onDone={done}

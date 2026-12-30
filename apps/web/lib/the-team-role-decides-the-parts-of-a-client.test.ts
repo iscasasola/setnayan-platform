@@ -115,7 +115,8 @@ test('3 · the menu has no Book & Budget, and its addresses land on Details', ()
 
 test('3 · the client page reads none of it for a role without it', () => {
   const src = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
-  assert.match(src, /const money = await seesClientMoney\(supabase, user\.id, profile\.vendor_profile_id\);/);
+  assert.match(src, /const moneyAnswer = await clientMoneyAnswer\(supabase, user\.id, profile\.vendor_profile_id\);/);
+  assert.match(src, /const money = moneyAnswer === 'yes';/);
   assert.equal((src.match(/!money \? NOT_READ : supabase/g) ?? []).length, 2, 'the quotes and the contracts');
   for (const name of ['askReadsP', 'askedPackageP', 'giftBasisP', 'askTotalP', 'supplierMoneyP', 'plansP', 'refundsP', 'changeOrdersP', 'changeFloorP', 'openAsksP', 'giftNeededP', 'feeBillsP', 'clientWaivedP']) {
     assert.match(src, new RegExp(`const ${name} = money\\b`), name);
@@ -125,16 +126,16 @@ test('3 · the client page reads none of it for a role without it', () => {
 
 test('3 · the chat, the lists, the papers and the offline actions ask first', () => {
   const thread = read('app/vendor-dashboard/messages/[threadId]/page.tsx');
-  const gate = thread.indexOf('if (!(await seesClientMoney(');
+  const gate = thread.indexOf("if (moneyAnswer === 'no') {");
   assert.ok(gate > 0 && gate < thread.indexOf('const composerFeeStandingRead'), 'the reader’s chat is returned before the reads below it');
-  assert.match(read('app/vendor-dashboard/messages/page.tsx'), /money: await seesClientMoney\(/);
+  assert.match(read('app/vendor-dashboard/messages/page.tsx'), /money: moneyAnswer === 'yes'/);
   const customers = read('app/vendor-dashboard/customers/page.tsx');
   assert.match(customers, /money \? readVendorPaydayInstallments\(/);
-  assert.match(customers, /if \(seg === 'money'\) \{[\s\S]{0,500}seesClientMoney\([\s\S]{0,80}redirect\('\/vendor-dashboard\/customers'\)/);
+  assert.match(customers, /if \(seg === 'money'\) \{[\s\S]{0,500}clientMoneyAnswer\([\s\S]{0,180}moneyAnswer === 'no'\) redirect\('\/vendor-dashboard\/customers'\)/);
   for (const p of ['app/vendor-dashboard/contracts/[contractId]/page.tsx', 'app/vendor-dashboard/contracts/new/page.tsx']) {
-    assert.match(read(p), /if \(!\(await seesClientMoney\([^)]*\)\)\) redirect\(/, p);
+    assert.match(read(p), /if \(moneyAnswer === 'no'\) redirect\(/, p);
   }
-  assert.match(read('app/api/chat/attachment/[messageId]/route.ts'), /!readerMayOpenFile\(row\) && \(await onlyReadsAsShop\(/);
+  assert.match(read('app/api/chat/attachment/[messageId]/route.ts'), /!readerMayOpenFile\(row\)[\s\S]{0,200}await onlyReadsAsShop\(/);
   for (const [kind, k] of Object.entries(SUPPLIER_OFFLINE_KINDS)) {
     if (k.rule === 'money') assert.equal(k.capability, 'client_money', kind);
   }
@@ -142,10 +143,10 @@ test('3 · the chat, the lists, the papers and the offline actions ask first', (
 
 test('3 · a role that only reads puts nothing in the chat: a message, a service card, a quote; and a design’s price stays shut', () => {
   const send = read('lib/chat-send.ts');
-  assert.match(send, /senderRole === 'vendor' && !vendorCheck\.data && !\(await seesClientMoney\(/);
-  assert.ok(send.indexOf('!(await seesClientMoney(') < send.indexOf('.insert('), 'asked before the line is written');
+  assert.match(send, /senderRole === 'vendor' && !vendorCheck\.data \? await clientMoneyAnswer\(/);
+  assert.ok(send.indexOf('await clientMoneyAnswer(') < send.indexOf('.insert('), 'asked before the line is written');
   for (const p of ['lib/offer-service-core.ts', 'lib/proposal-send.ts']) {
-    assert.match(read(p), /if \(!\(await seesClientMoney\(supabase, user\.id, profile\.vendor_profile_id\)\)\)/, p);
+    assert.match(read(p), /await clientMoneyAnswer\(supabase, user\.id, profile\.vendor_profile_id\)/, p);
   }
   assert.match(read('app/vendor-dashboard/messages/[threadId]/pay-confirm-actions.ts'), /if \(!\(await seesClientMoney\(supabase, user\.id, profile\.vendor_profile_id\)\)\) return null;/);
   for (const maker of ['cake', 'gown', 'ring']) {

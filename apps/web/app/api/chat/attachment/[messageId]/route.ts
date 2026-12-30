@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { onlyReadsAsShop } from '@/lib/vendor-role';
+import { clientsAreClosed, onlyReadsAsShop } from '@/lib/vendor-role';
 import { createClient } from '@/lib/supabase/server';
 import { chatAttachmentPolicy } from '@/lib/r2-client-ref';
 import { presignClientRef } from '@/lib/r2-client-ref.server';
@@ -85,8 +85,12 @@ export async function GET(
   }) | null;
   if (!row) return new NextResponse('Not found', { status: 404 });
   // A file on a quote's or a change's line opens for whoever may see that line (`client_money`); any other file is as before.
-  if (row.vendor_profile_id && !readerMayOpenFile(row) && (await onlyReadsAsShop(supabase, user.id, row.vendor_profile_id, row.event_id))) {
-    return new NextResponse('Not found', { status: 404 });
+  // A role without clients (Marketing, Event Crew) opens none of them.
+  if (row.vendor_profile_id) {
+    const closed = !readerMayOpenFile(row) || (await clientsAreClosed(supabase, user.id, row.vendor_profile_id));
+    if (closed && (await onlyReadsAsShop(supabase, user.id, row.vendor_profile_id, row.event_id))) {
+      return new NextResponse('Not found', { status: 404 });
+    }
   }
 
   // 🚪 ONLY OUR OWN STORAGE, ONLY THIS CONVERSATION'S FOLDER.

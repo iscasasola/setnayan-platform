@@ -1,6 +1,7 @@
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { seesClientMoney } from '@/lib/vendor-role';
+import { clientMoneyAnswer } from '@/lib/vendor-role';
+import { RoleNotRead } from '../../_components/role-not-read';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -37,7 +38,9 @@ export default async function NewVendorContractPage({ searchParams }: Props) {
   }
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
-  if (!(await seesClientMoney(supabase, user.id, profile.vendor_profile_id))) redirect('/vendor-dashboard/customers');
+  const moneyAnswer = await clientMoneyAnswer(supabase, user.id, profile.vendor_profile_id);
+  if (moneyAnswer === 'unread') return <RoleNotRead />;
+  if (moneyAnswer === 'no') redirect('/vendor-dashboard/customers');
 
   // Vendor can only contract with couples they have a chat thread with — that's the V1 signal that a relationship
   // exists. Measured: a read that threw, or that could not prove it reached the end and found nothing, is not "none".

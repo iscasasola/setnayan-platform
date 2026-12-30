@@ -5,8 +5,11 @@
   It found the booking through an order. A report can name its booking itself now (20271417500462), so the same three
   functions also accept the report's own event.
 
-  ONLY while the report is open, ONLY for the shop it is about, ONLY for its own event. A report without a booking has no
+  THE CHAT OPENS ONLY while the report is open, ONLY for the shop it is about, ONLY for its own event. A report without a booking has no
   event of its own and changes nothing here. Settled or withdrawn, this closes at once. Who asks is checked as before.
+
+  The third function opens nothing: it keeps a booking's files from being removed by whoever sent them. There a report
+  counts in any state, as it already did through an order, because the proof of a report must outlive its decision.
 
   The first arm of each function is its last text, unchanged:
     admin_disputed_thread_ids      20271341658320
@@ -89,9 +92,9 @@ AS $function$
                        AND ev.status IN ('contracted', 'deposit_paid', 'delivered', 'complete'))
          OR EXISTS (SELECT 1 FROM public.vendor_disputes d JOIN public.orders o ON o.order_id = d.order_id
                      WHERE d.vendor_profile_id = t.vendor_profile_id AND o.event_id = t.event_id)
-         -- An open report on the booking itself.
+         -- A report on the booking itself.
          OR EXISTS (SELECT 1 FROM public.vendor_disputes d
-                     WHERE d.vendor_profile_id = t.vendor_profile_id AND d.event_id = t.event_id AND d.status = 'open')
+                     WHERE d.vendor_profile_id = t.vendor_profile_id AND d.event_id = t.event_id)
        )
   );
 $function$;

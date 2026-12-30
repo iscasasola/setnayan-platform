@@ -278,17 +278,33 @@ test('nobody but the team gets anything from it, and the host and the shop read 
   }
 });
 
-test('a file in the chat belongs to the booking while the report is open', async () => {
+test('a file in the chat belongs to the booking once it is reported, also after the report is settled or withdrawn', async () => {
   const w = await newWorld();
   const msg = (await db.query<{ m: string }>(`SELECT message_id AS m FROM public.chat_messages WHERE thread_id = $1 AND proposal_id IS NULL ORDER BY created_at DESC LIMIT 1`, [w.thread])).rows[0]!.m;
   await db.query(`DELETE FROM public.chat_decision_messages WHERE thread_id = $1`, [w.thread]);
   const held = async () => (await db.query<{ x: boolean }>(`SELECT public.chat_message_is_booking_file($1) AS x`, [msg])).rows[0]!.x;
   const booking = await book(w.eventId, w.shop);
-  const d = await report(w, { booking });
   await db.query(`UPDATE public.event_vendors SET status = 'considering' WHERE vendor_id = $1`, [booking]);
+  assert.equal(await held(), false, 'held already, so this proves nothing');
+  const d = await report(w, { booking });
   assert.equal(await held(), true);
-  await settle(d, 'withdrawn');
-  assert.equal(await held(), false);
+  for (const status of ['withdrawn', 'resolved_for_couple']) {
+    await settle(d, status);
+    assert.equal(await held(), true, status);
+  }
+});
+
+test('who may call the three functions is as before', async () => {
+  const may = async (fn: string, role: string) => (await db.query<{ x: boolean }>(`SELECT has_function_privilege($1, $2, 'EXECUTE') AS x`, [role, fn])).rows[0]!.x;
+  const all: Record<string, boolean[]> = {};
+  for (const fn of ['public.admin_disputed_thread_ids()', 'public.chat_private_in_dispute(uuid,uuid)', 'public.chat_message_is_booking_file(uuid)']) {
+    all[fn] = [await may(fn, 'anon'), await may(fn, 'authenticated'), await may(fn, 'service_role')];
+  }
+  assert.deepEqual(all, {
+    'public.admin_disputed_thread_ids()': [false, true, true],
+    'public.chat_private_in_dispute(uuid,uuid)': [false, true, true],
+    'public.chat_message_is_booking_file(uuid)': [false, false, true],
+  });
 });
 
 test('run twice, it is the same', async () => {

@@ -679,6 +679,7 @@ function sinceOf(c: WhatsNewCard): string {
       return c.requestedAt;
     case 'date_change':
     case 'change_order':
+    case 'booking_end':
       return c.askedAt;
     case 'lock':
     case 'later_payment':

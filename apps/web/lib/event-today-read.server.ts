@@ -21,6 +21,7 @@
  * Each read keeps its own graceful degrade exactly as the page had it: a refusal is 'unread' / null and the list SAYS
  * so ("Couldn't load …"), never a quiet 0. 🔒 app/dashboard/(launcher)/unihome-is-the-drawing.test.ts (test 7, 8)
  */
+import { readEndAsksForHosts } from '@/lib/booking-end.server';
 import { knownEventDay } from '@/lib/event-date-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
@@ -121,6 +122,8 @@ export function startEventTodayEarly(supabase: SupabaseClient, eventId: string, 
     // ☀ The other asks — each read ONCE (Home's Today list words each as a row and counts it, owner 20 Nov 2026).
     mood: startAhead(readMoodBoardAsks(eventId).catch((): MoodBoardAsksRead => ({ ok: false }))),
     dateChange: startAhead(readDateChange(eventId).catch((): DateChangeRead => ({ ok: false }))),
+    // A shop asks to end a paid booking: a host answers it (`lib/booking-end.server.ts`). Null = unread, and said.
+    endAsks: startAhead(readEndAsksForHosts(supabase, eventId).catch(() => null)),
     // ⏭ THIS PERSON'S "Do it tomorrow" records on this event (`event_today_put_offs`, RLS: own rows); null = unread.
     putOffs: startAhead(readEventTodayPutOffs(supabase, eventId, userId, todayIso).catch(() => null)),
     // ✓ What this event finished today — Today's greyed rows until midnight (owner 1 Dec 2026, answer 7). A refusal is
@@ -391,6 +394,7 @@ export function startEventTodayReads(
     access: early.access,
     mood: early.mood,
     dateChange: early.dateChange,
+    endAsks: early.endAsks,
     putOffs: early.putOffs,
     done: early.done,
     guests: guestsRead,
@@ -414,7 +418,7 @@ export function startEventTodayReads(
   };
   /** Every read above, awaited together — the one batched wait. */
   const all = (async () => {
-    const [needs, access, mood, dateChange, putOffs, done] = await Promise.all([early.needs, early.access, early.mood, early.dateChange, early.putOffs, early.done]);
+    const [needs, access, mood, dateChange, endAsks, putOffs, done] = await Promise.all([early.needs, early.access, early.mood, early.dateChange, early.endAsks, early.putOffs, early.done]);
     const [guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist, hub, firstRun, closed, schedule] =
       await Promise.all([
         guestsRead,
@@ -438,7 +442,7 @@ export function startEventTodayReads(
         homeScheduleRead,
       ]);
     return {
-      needs, access, mood, dateChange, putOffs, done,
+      needs, access, mood, dateChange, endAsks, putOffs, done,
       guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist,
       schedule, hub, firstRun, closed,
       eventId, event, phase, isNikahEvent, todayIso: early.todayIso,
@@ -640,6 +644,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
         access: accessAsks,
         mood: moodAsks,
         dateChange,
+        endAsks: raw.endAsks,
         prep: isInPrepWindow(knownDay, now) ? { eventDate: knownDay } : null,
         now: now.getTime(),
       });

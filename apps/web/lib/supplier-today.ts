@@ -228,6 +228,14 @@ export function answerNext(card: WhatsNewCard, since: Date | null, now: number):
         action: 'Answer',
         target: { to: 'card', eventId: card.eventId, tab: 'schedule' },
       };
+    case 'booking_end':
+      return {
+        kind: 'answer',
+        title: `${card.coupleName} asked to end the booking`,
+        body: `Read why and answer, ${dueLine(card.answerUntil, now)}.`,
+        action: 'Answer',
+        target: { to: 'card', eventId: card.eventId, tab: 'details' },
+      };
     case 'date_change':
       return {
         kind: 'answer',
@@ -465,6 +473,7 @@ const ANSWER_LOOK: Record<WhatsNewCard['kind'], { tone: SupplierTone; icon: Supp
   mark_complete: { tone: 'brand', icon: 'check' },
   later_payment: { tone: 'brand', icon: 'check' },
   change_order: { tone: 'brand', icon: 'check' },
+  booking_end: { tone: 'brand', icon: 'forward' },
   date_change: { tone: 'brand', icon: 'check' },
   // Removing an event: the Next button only OPENS the answer (its row, where "Agree to remove it" is the delete look).
   delete_request: { tone: 'brand', icon: 'forward' },
@@ -687,6 +696,7 @@ export function nextWho(next: SupplierNext, answer: WhatsNewCard | null): string
     case 'lock':
     case 'later_payment':
     case 'change_order':
+    case 'booking_end':
     case 'date_change':
     case 'message':
     case 'meeting':
@@ -775,6 +785,16 @@ export function todayRowWords(card: WhatsNewCard, now: number): TodayRowWords {
       return { label: 'Confirm a payment', line: join([card.coupleName, `they logged ${formatPhp(card.amountPhp)}`]), icon: 'peso', lineTone: 'warn' };
     case 'change_order':
       return { label: 'Answer a change', line: join([card.coupleName, changeAskPhrase(card)]), icon: 'file', lineTone: 'warn' };
+    case 'booking_end': {
+      const left = daysLeft(card.answerUntil, now);
+      return {
+        label: 'Asked to end a booking',
+        line: join([card.coupleName, shortDay(card.eventDate)]),
+        icon: 'remove',
+        lineTone: 'warn',
+        pill: { word: left === null ? 'Due' : `${formatCount(left)} d`, tone: left === null ? 'no' : 'wait' },
+      };
+    }
     case 'date_change': {
       const left = daysLeft(card.dueAt, now);
       return {
@@ -983,6 +1003,7 @@ export function needKindOf(kind: WhatsNewCard['kind']): TodayNeedKind {
     case 'lock_request':
     case 'date_change':
     case 'change_order':
+    case 'booking_end':
     case 'delete_request':
     case 'mark_complete':
     case 'lock_request_lapsed':

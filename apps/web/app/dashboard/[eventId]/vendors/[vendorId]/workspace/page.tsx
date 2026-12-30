@@ -34,6 +34,9 @@
 // Vendors-tab cards): #conversation · #documents · #payments.
 // ============================================================================
 
+import { CoupleBookingEndPanel, CoupleEndAskDoor } from '@/app/_components/booking-end/for-the-couple';
+import { BOOKING_END_WORDS } from '@/lib/booking-end';
+import { readBookingEnd } from '@/lib/booking-end.server';
 import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { limitedHelperRefusal } from '@/lib/host-gate';
@@ -1639,6 +1642,16 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const offersCancel = !moneyMoved && ev.status === 'contracted' && !reads && !inPackage;
   const cancelStands = offersCancel ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'remove') : null;
 
+  // A booking with a confirmed payment ends by two people. A line of a package reads where its package stands and asks there.
+  const endRead = shopId ? await readBookingEnd(supabase, { eventVendorId: vendorId, may: isHost }) : null;
+  const endProps = endRead && {
+    read: endRead,
+    reader: { side: 'couple' as const, other: displayName, userId: user.id, mayAnswer: isHost, mayAsk: isHost },
+    eventId,
+    now: Date.now(),
+  };
+  const endUnread = Boolean(shopId) && !endRead && isHost && moneyMoved;
+
   const heroSection = (
       <section
         aria-labelledby="vendor-workspace-header"
@@ -1751,6 +1764,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           ) : null}
         </dl>
 
+        {endProps ? <div className="mt-5 empty:hidden"><CoupleBookingEndPanel {...endProps} /></div> : null}
+        {endUnread ? <p role="status" className="mt-5 text-sn-base text-ink/80">{BOOKING_END_WORDS.unread}</p> : null}
+
         {/* Action row — All services + (cancel | dispute) per status. */}
         <div className="mt-5 flex flex-wrap gap-2">
           <Link
@@ -1808,6 +1824,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             }
             return null;
           })()}
+          {endProps?.read.mayAsk && !inPackage ? <CoupleEndAskDoor {...endProps} /> : null}
         </div>
       </section>
   );

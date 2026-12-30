@@ -174,6 +174,30 @@ export async function readChangeOrderAsks(admin: SupabaseClient, vendorProfileId
   return { rows: read.rows as unknown as ChangeOrderAskRow[], error: read.error, complete: read.complete };
 }
 
+export type BookingEndAskRow = { ask_id: string; event_id: string; asked_at: string; answer_until: string };
+
+/** Asks by the hosts to end a paid booking that this shop can still answer, oldest first. Never the reason: it is read on the client's page. */
+export async function readBookingEndAsks(admin: SupabaseClient, vendorProfileId: string): Promise<DeskRead<BookingEndAskRow>> {
+  const read = await readAllPages(
+    async (from, to) => {
+      const { data, error, count } = await admin
+        .from('booking_end_asks')
+        .select('ask_id, event_id, asked_at, answer_until', { count: 'exact' })
+        .eq('vendor_profile_id', vendorProfileId)
+        .eq('asked_side', 'couple')
+        .eq('state', 'open')
+        .is('with_setnayan_at', null)
+        .gt('answer_until', new Date().toISOString())
+        .order('asked_at', { ascending: true })
+        .order('ask_id', { ascending: true })
+        .range(from, to);
+      return { rows: data ?? null, error: error ? error.message : null, total: count };
+    },
+    { pageSize: PAGE },
+  );
+  return { rows: read.rows as unknown as BookingEndAskRow[], error: read.error, complete: read.complete };
+}
+
 export type OpenReportRow = { flag_id: string; event_id: string; flag_type: string; created_at: string };
 
 /**

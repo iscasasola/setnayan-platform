@@ -1,4 +1,8 @@
 import { getCurrentUser } from '@/lib/auth';
+import { CoupleBookingEndPanel, CoupleEndAskDoor } from '@/app/_components/booking-end/for-the-couple';
+import { mayAnswerQuotes } from '@/lib/quote-answer-right';
+import { BOOKING_END_WORDS } from '@/lib/booking-end';
+import { readBookingEnd } from '@/lib/booking-end.server';
 import { shopHrefForEvent } from '@/lib/shop-back';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -238,6 +242,15 @@ export default async function PackageBookingPage({ params }: Props) {
   const refusalAbout = typedBooking.primary_event_vendor_id ?? agreed?.mainLine ?? null;
   const totalPhp = agreed?.total.agreed ?? Number(typedBooking.total_locked_centavos ?? 0) / 100;
   const changeLines = agreed?.changes ?? [];
+  // A package ends as a whole, on its main line, also to be read here after it ended.
+  const isHost = await mayAnswerQuotes(supabase, eventId);
+  const endRead = refusalAbout ? await readBookingEnd(supabase, { eventVendorId: refusalAbout, may: isHost }) : null;
+  const endProps = endRead && {
+    read: endRead,
+    reader: { side: 'couple' as const, other: vendor?.business_name?.trim() || 'the shop', userId: user.id, mayAnswer: isHost, mayAsk: isHost },
+    eventId,
+    now: Date.now(),
+  };
 
   // 🔑 KEEPS THE SHARED SHELL (owner, 2026-08-18: "all should keep our shell").
   // This was a second <main> INSIDE the event layout's own `<main class="sn-vt-page">`
@@ -293,6 +306,9 @@ export default async function PackageBookingPage({ params }: Props) {
       <div className="mt-4 flex items-center gap-2">
         <PackageBookingPill status={typedBooking.status} />
       </div>
+
+      {endProps ? <div className="mt-4 empty:hidden"><CoupleBookingEndPanel {...endProps} /></div> : null}
+      {refusalAbout && !endRead && isHost && refusal?.way === 'dispute' ? <p role="status" className="mt-4 text-sn-base text-ink/80">{BOOKING_END_WORDS.unread}</p> : null}
 
       {/* Totals */}
       <section className="mt-5 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-5">
@@ -580,7 +596,10 @@ export default async function PackageBookingPage({ params }: Props) {
         </div>
 
         {refusal && refusalAbout ? (
-          <CancelRefusalNote eventId={eventId} vendorId={refusalAbout} refusal={refusal} />
+          <div className="space-y-3">
+            <CancelRefusalNote eventId={eventId} vendorId={refusalAbout} refusal={refusal} />
+            {endProps?.read.mayAsk ? <CoupleEndAskDoor {...endProps} /> : null}
+          </div>
         ) : refusal ? (
           <p className="text-sm text-ink/70">{refusal.message}</p>
         ) : isLocked ? (

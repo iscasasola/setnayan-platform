@@ -1,4 +1,5 @@
 import { manilaDay } from './manila-clock';
+import { formatPhp } from './php';
 import type { PolicySnapshot } from './vendor-service-payment-schedules';
 
 /**
@@ -50,13 +51,16 @@ export type BookingEndRead = {
   refundQuestion: boolean;
   /** Is it booked now? */
   booked: boolean;
+  /** The shop's gift to the couple was given: it stays theirs, whatever happens to the booking. */
+  giftGiven?: boolean;
+  /** What was agreed and paid when it ended, for whoever may read the amounts. */
+  ended?: { agreedPhp: number | null; paidPhp: number } | null;
 };
 
 /** Who reads it: a host or the shop with a say, or somebody who only reads. */
 export type BookingEndReader = {
   side: BookingEndSide;
-  /** The hosts' or the shop's name, and the other side's. */
-  me: string;
+  /** The other side's name. */
   other: string;
   userId: string | null;
   /** May agree or refuse for this side. */
@@ -96,22 +100,27 @@ export const BOOKING_END_WORDS = {
 } as const;
 
 /** Beside the question, before the press. PURE. */
-export function endAskFormLines(other: string): string[] {
+export function endAskFormLines(side: BookingEndSide, other: string, giftGiven = false): string[] {
+  const one = isOne(side, other);
   return [
-    `Nothing changes until ${other} agree${isOne(other) ? 's' : ''}.`,
-    `${other} read${isOne(other) ? 's' : ''} what you write.`,
+    `Nothing changes until ${other} agree${one ? 's' : ''}.`,
+    `${other} read${one ? 's' : ''} what you write.`,
     `What was paid is settled between you and ${other}.`,
+    ...(giftGiven ? [giftStays(side)] : []),
   ];
 }
 
-/** "Bea & Diego" are two; a shop, or an event with one name, is one. */
-const isOne = (name: string): boolean => !/ (&|and) /i.test(name);
+/** A gift is for joining, not for the booking (owner). PURE. */
+const giftStays = (side: BookingEndSide): string => (side === 'shop' ? 'The gift you gave them stays theirs.' : 'The gift you got from them stays yours.');
+
+/** The other side of `side`: "Bea & Diego" are two; a shop, or an event with one name, is one. */
+const isOne = (side: BookingEndSide, name: string): boolean => side === 'couple' || !/ (&|and) /i.test(name);
 
 /** What agreeing does, for the side that is asked. PURE. */
 export function agreeWords(r: Pick<BookingEndReader, 'side' | 'other'>): string {
   return r.side === 'shop'
     ? `If you agree, the booking ends and the day is no longer held for them. ${BOOKING_END_WORDS.settled}`
-    : `If you agree, the booking ends and ${r.other} no longer hold${isOne(r.other) ? 's' : ''} your day. ${BOOKING_END_WORDS.settled}`;
+    : `If you agree, the booking ends and ${r.other} no longer hold${isOne(r.side, r.other) ? 's' : ''} your day. ${BOOKING_END_WORDS.settled}`;
 }
 
 const DAY_MS = 86_400_000;
@@ -121,38 +130,45 @@ const since = (at: string | null, now: number): number => (at ? now - new Date(a
  * What the last ask on a booking reads as, and what the reader may press. Null = there is nothing to show: no ask, an old one,
  * or a booking that ended another way. PURE.
  */
-export function bookingEndView(read: Pick<BookingEndRead, 'ask' | 'terms' | 'booked'>, r: BookingEndReader, now: number): BookingEndView | null {
+export function bookingEndView(read: Pick<BookingEndRead, 'ask' | 'terms' | 'booked' | 'giftGiven' | 'ended'>, r: BookingEndReader, now: number): BookingEndView | null {
   const a = read.ask;
   if (!a) return null;
   const mine = a.asked_side === r.side;
-  const asker = mine ? 'You' : r.other;
-  const words = [{ who: mine ? 'You wrote' : `${r.other} wrote`, text: a.reason }];
-  if (a.refused_reason) words.push({ who: mine ? `${r.other} wrote` : 'You wrote', text: a.refused_reason });
+  // Who has a say reads "you"; a coordinator, or a seat that only reads, is told whose words these are.
+  const says = r.mayAsk || r.mayAnswer;
+  const we = says ? 'You' : r.side === 'couple' ? 'The hosts' : 'Your shop';
+  const asker = mine ? we : r.other;
+  const askerIsMany = mine ? we !== 'Your shop' : !isOne(r.side, r.other);
+  const settled = says ? BOOKING_END_WORDS.settled : 'What was paid is settled between the two sides.';
+  const words = [{ who: mine ? `${we} wrote` : `${r.other} wrote`, text: a.reason }];
+  if (a.refused_reason) words.push({ who: mine ? `${r.other} wrote` : `${we} wrote`, text: a.refused_reason });
   if (a.decision_reason) words.push({ who: 'Setnayan wrote', text: a.decision_reason });
   const done = (title: string, lines: string[]): BookingEndView => ({ tone: 'done', title, lines, words, terms: null, presses: [] });
-  const freed = r.side === 'shop' ? (a.day_is_free ? ['The day is free again.'] : []) : ['You can look for another supplier.'];
+  const freed = r.side === 'shop' ? (a.day_is_free ? ['The day is free again.'] : []) : says ? ['You can look for another supplier.'] : [];
+
+  const amounts = read.ended ? [`When it ended: ${read.ended.agreedPhp === null ? '' : `${formatPhp(read.ended.agreedPhp)} agreed, `}${formatPhp(read.ended.paidPhp)} paid.`] : [];
 
   switch (a.state) {
     case 'open': {
       const withUs = a.with_setnayan_at !== null || since(a.answer_until, now) >= 0;
       if (mine) {
-        const lines = a.refused_at ? [`${r.other} ${isOne(r.other) ? 'doesn’t' : 'don’t'} agree.`] : [];
+        const lines = a.refused_at ? [`${r.other} ${isOne(r.side, r.other) ? 'doesn’t' : 'don’t'} agree.`] : [];
         if (withUs) lines.push('Setnayan looks at it now. The booking stands until then.');
         else lines.push(`Waiting for ${r.other} · until ${manilaDay(a.answer_until)}`);
         // Any host takes the hosts' ask back; in a shop the person who asked, the owner or a Shop Manager.
         const may = r.side === 'couple' ? r.mayAsk : r.mayAnswer || (r.mayAsk && a.asked_by === r.userId);
-        return { tone: 'wait', title: 'You asked to end this booking', lines, words, terms: null, presses: may ? ['take_back'] : [] };
+        return { tone: 'wait', title: `${we} asked to end this booking`, lines, words, terms: null, presses: may ? ['take_back'] : [] };
       }
       // Two people end a booking: whoever asked doesn't answer it too.
       const mayAnswer = r.mayAnswer && a.asked_by !== r.userId;
       const lines = [
-        ...(a.refused_at ? ['You didn’t agree.'] : []),
+        ...(a.refused_at ? [`${we} didn’t agree.`] : []),
         ...(withUs ? ['Setnayan looks at it now. The booking stands until then.'] : mayAnswer ? [`Answer by ${manilaDay(a.answer_until)}.`] : []),
-        ...(mayAnswer ? [agreeWords(r)] : r.answers ? [`${r.answers} answers this.`] : []),
+        ...(mayAnswer ? [agreeWords(r), ...(read.giftGiven ? [giftStays(r.side)] : [])] : r.answers ? [`${r.answers} answers this.`] : []),
       ];
       return {
         tone: mayAnswer && !withUs ? 'answer' : 'wait',
-        title: `${asker} ask${isOne(asker) ? 's' : ''} to end this booking`,
+        title: `${asker} ask${askerIsMany ? '' : 's'} to end this booking`,
         lines,
         words,
         terms: mayAnswer ? read.terms : null,
@@ -170,10 +186,10 @@ export function bookingEndView(read: Pick<BookingEndRead, 'ask' | 'terms' | 'boo
       return done('The day has come, so this ask is closed.', r.side === 'couple' ? ['If something went wrong, report a problem.'] : []);
     case 'agreed':
       if (read.booked) return null;
-      return done(`This booking ended on ${manilaDay(a.closed_at)}. You both agreed.`, [...freed, BOOKING_END_WORDS.settled]);
+      return done(`This booking ended on ${manilaDay(a.closed_at)}. ${says ? 'You both agreed' : 'Both sides agreed'}.`, [...freed, ...amounts, settled]);
     case 'ended_by_setnayan':
       if (read.booked) return null;
-      return done(`Setnayan ended this booking on ${manilaDay(a.closed_at)}.`, [...freed, BOOKING_END_WORDS.settled]);
+      return done(`Setnayan ended this booking on ${manilaDay(a.closed_at)}.`, [...freed, ...amounts, settled]);
     case 'booking_gone':
       return null;
   }

@@ -1,4 +1,5 @@
 import { routes } from '@/lib/routes';
+import { manilaDay } from '@/lib/manila-clock';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { newDayHoldsWords } from '@/lib/new-day-holds';
 import type { ReactNode } from 'react';
@@ -187,6 +188,7 @@ const CARD_KIND: Record<
   */
   later_payment: { accent: 'var(--sn-success)', eye: 'var(--sn-success)', eyebrow: 'A payment to confirm' },
   change_order: { accent: 'var(--sn-warning)', eye: 'var(--sn-warning-deep)', eyebrow: 'A change to answer' },
+  booking_end: { accent: 'var(--sn-warning)', eye: 'var(--sn-warning-deep)', eyebrow: 'Asked to end a booking' },
   date_change: {
     accent: 'var(--sn-warning)',
     eye: 'var(--sn-warning-deep)',
@@ -594,6 +596,8 @@ function FeedCard({
         <ContractDraftBody card={card} />
       ) : card.kind === 'later_payment' || card.kind === 'change_order' ? (
         <ActionButton tone="brand" icon={<ArrowRight {...ico} />} label="Open" name={`Open ${card.coupleName}`} href={nextHref(todayRowTarget(card, Date.now()))} className={TAP} />
+      ) : card.kind === 'booking_end' ? (
+        <BookingEndAskBody card={card} />
       ) : card.kind === 'report' ? (
         <ReportBody card={card} />
       ) : (
@@ -1239,6 +1243,22 @@ export function ReviewBody({
           </div>
         </div>
       </NotThroughForm>
+    </>
+  );
+}
+
+/** They asked to end a booking with a confirmed payment. Why, the terms and the answer are on the client's page. */
+export function BookingEndAskBody({ card }: { card: Extract<WhatsNewCard, { kind: 'booking_end' }> }) {
+  return (
+    <>
+      <p className="text-sm font-semibold text-ink">{`${card.coupleName} asked to end the booking`}</p>
+      <p className="mt-0.5 text-sn-md tabular-nums text-ink/70">
+        {metaLine([card.eventDate ? monthDay(card.eventDate) : null, `Answer by ${manilaDay(card.answerUntil)}`])}
+      </p>
+      <p className="mt-2 text-sn-md text-ink">Read why they asked, then agree or not. The booking stands until then.</p>
+      <div className="mt-3">
+        <ActionButton tone="brand" main icon={<ArrowRight {...ico} />} label="Read and answer" href={routes.vendorDashboard.clients.detail(card.eventId)} className={TAP} />
+      </div>
     </>
   );
 }

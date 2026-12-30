@@ -333,6 +333,7 @@ export type EventVendorRow = {
    */
   lock_request_state?: string | null;
   lock_requested_at?: string | null;
+  lock_agreed_at?: string | null;
   lock_request_expires_at?: string | null;
 };
 
@@ -345,7 +346,7 @@ export async function fetchEventVendors(
       .from('event_vendors')
       .select(
         // 🔒 the five amounts are NOT selectable on a user session (#5936) — they come from readBookingMoney below.
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,host_inclusions,covers_plan_groups,covered_where,category_key,created_at,marketplace_vendor_id,manual_vendor_id,pax_quote_base,cost_basis_pax,lock_request_state,lock_requested_at,lock_request_expires_at',
+        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,host_inclusions,covers_plan_groups,covered_where,category_key,created_at,marketplace_vendor_id,manual_vendor_id,pax_quote_base,cost_basis_pax,lock_request_state,lock_requested_at,lock_agreed_at,lock_request_expires_at',
       )
       .eq('event_id', eventId)
       .order('created_at', { ascending: true }),

@@ -20,6 +20,7 @@ import { maybeSweepPlanGiftEndingNotices } from '@/lib/setnayan-shop-gift.server
 import { maybeSweepVendorCreditWarnings } from '@/lib/vendor-credit-warning.server';
 import { maybeRunLockRequestExpiry } from '@/lib/lock-request-expiry';
 import { maybeRunDeletionRequestNudge } from '@/lib/deletion-request-nudge';
+import { maybeRunBookingEndAsksStep } from '@/lib/booking-end.server';
 import { maybeSweepVendorBookingFeeNotifications } from '@/lib/vendor-booking-fees.server';
 import { maybeCatchUpAcknowledgedDeposits } from '@/lib/deposit-acknowledged-effects.server';
 import { maybeCatchUpHandshakesWithoutFee } from '@/lib/booking-fee-mint.server';
@@ -420,6 +421,7 @@ export default async function VendorDashboardLayout({
   // S40 — the deletion-handshake reminder. Mounted here AND on the admin
   // layout, same reasoning as the lock-request nudge directly above.
   after(() => maybeRunDeletionRequestNudge().catch(() => {}));
+  after(() => maybeRunBookingEndAsksStep().catch(() => {}));
   // Booking-fee notification sweep (CRON-FREE · surfacing layer). Because the
   // fee-charge create path is a parallel lane we must NOT hook, the vendor's
   // "your booking fee is due" notification is DERIVED post-response from the

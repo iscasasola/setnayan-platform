@@ -332,7 +332,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       const { data, error, count } = await rosterAdmin
         .from('event_vendors')
         .select(
-          'vendor_id, event_id, status, lock_request_state, lock_requested_at, lock_request_expires_at, completion_status, customer_confirmed_received_at, service_id',
+          'vendor_id, event_id, status, lock_request_state, lock_requested_at, lock_agreed_at, lock_request_expires_at, completion_status, customer_confirmed_received_at, service_id',
           { count: 'exact' },
         )
         .eq('marketplace_vendor_id', vendorProfileId)
@@ -504,6 +504,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     status: string | null;
     lock_request_state: string | null;
     lock_requested_at: string | null;
+    lock_agreed_at: string | null;
     lock_request_expires_at: string | null;
     completion_status: string | null;
     customer_confirmed_received_at: string | null;
@@ -623,6 +624,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
               status: b.status,
               lock_request_state: b.lock_request_state,
               requestedAt: b.lock_requested_at,
+              lock_agreed_at: b.lock_agreed_at,
               expiresAt: b.lock_request_expires_at,
               // The couple confirmed it was received (or it auto-confirmed) —
               // the shared "is it finished?", never a local copy of it.

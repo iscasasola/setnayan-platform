@@ -13,6 +13,7 @@ import {
 import { bookingFeeNoticeCopy } from '@/lib/booking-fee-disclosure';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { myShopsFeeOrderIds } from '@/lib/shop-fee-pay.server';
+import { readBillsOnHold } from '@/lib/payment-so-far.server';
 import { readInChunks } from '@/lib/read-all-pages';
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { feeOrdersToEmail } from '@/lib/booking-fee-top-up';
@@ -89,7 +90,10 @@ export async function countDueVendorFeeOrders(
   // Unreadable → 0 hides only the DOORWAY; the reason is already logged above,
   // and the booking-fees page itself says it could not load.
   if (orders === FEE_ORDERS_UNREADABLE) return 0;
-  return orders.filter((o) => isFeeOrderPayable(o.status)).length;
+  const due = orders.filter((o) => isFeeOrderPayable(o.status));
+  // A bill on hold has nothing to pay now.
+  const held = due.length > 0 ? await readBillsOnHold(createAdminClient(), due) : null;
+  return due.filter((o) => !held?.has(o.order_id)).length;
 }
 
 /** Split the caller's fee orders into the three surfacing buckets. */

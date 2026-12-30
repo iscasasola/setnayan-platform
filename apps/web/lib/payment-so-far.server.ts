@@ -60,3 +60,15 @@ export async function readBillsOnHold(
   }
   return new Set(rows.flatMap((r) => byCharge.get(r.charge_id) ?? []));
 }
+
+/** Is a booking fee of this shop for this event on hold? For a teammate who has the client and reads no amounts. A refused read says no. */
+export async function feeIsOnHold(client: SupabaseClient, vendorProfileId: string, eventId: string): Promise<boolean> {
+  const { data, error } = await client
+    .from('booking_fee_charges')
+    .select('charge_id')
+    .eq('vendor_profile_id', vendorProfileId).eq('event_id', eventId).eq('status', 'pending')
+    .not('off_check_at', 'is', null).is('off_check_answer', null)
+    .limit(1);
+  if (error) logQueryError('payment-so-far: the fee on hold', error, { vendor_profile_id: vendorProfileId, event_id: eventId }, 'graceful_degrade');
+  return (data ?? []).length > 0;
+}

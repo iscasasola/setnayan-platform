@@ -5570,7 +5570,7 @@ col	public.vendor_calendar_day_states.vendor_profile_id	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.version	anon=- authenticated=S
 col	public.vendor_change_orders.acknowledged_at	anon=S authenticated=S
 col	public.vendor_change_orders.acknowledged_by_user_id	anon=S authenticated=S
-col	public.vendor_change_orders.change_order_id	anon=S authenticated=S
+col	public.vendor_change_orders.change_order_id	anon=S authenticated=SI
 col	public.vendor_change_orders.created_at	anon=S authenticated=S
 col	public.vendor_change_orders.decline_reason	anon=S authenticated=S
 col	public.vendor_change_orders.delta_amount_php	anon=S authenticated=SI

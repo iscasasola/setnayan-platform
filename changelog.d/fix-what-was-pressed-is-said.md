@@ -2,6 +2,7 @@
 
 - A first payment the supplier answered "Not received" reads that on the couple's Budget and in the supplier's own payments, not "waiting".
 - A supplier who already asked for a call time is no longer asked to set one: the chat says "You asked for 4:30 PM" and waits on the hosts.
+- A new date the hosts ask for, and a meeting they propose, stand in the supplier's chat until they are answered.
 - What waits for an answer (a booking ask, a new date, a removal) comes first on the client's Details.
 - After the answer to a new date or a removal, the page says what it did. Before it, it says whether the shop already has a booking that day, as a number.
 - "Record a refund" says who records it, for a teammate who may not.

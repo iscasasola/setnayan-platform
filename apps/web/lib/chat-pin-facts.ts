@@ -18,6 +18,7 @@
 import type { MoneyStep, QuoteScheduleRow } from './accepted-quote-terms';
 import { pesoFromCentavos } from './accepted-quote-terms';
 import { paymentReminder, stackPins, type PinFact } from './chat-pins';
+import { dateChangeWhen } from './date-change';
 import { formatPhp } from './php';
 import { clockWords } from './schedule-chapters';
 import { scheduleChangeFromLine } from './chat-card-lines';
@@ -60,6 +61,9 @@ export type PinFactInputs = {
    * (`adjustment:<amendment_id>` — the same key the stream's Decisions use) and its shows count like every blocker.
    */
   changes?: readonly { amendmentId: string; createdAt: string; deltaPhp: number | null }[] | null;
+  /** 🗓 The hosts' open ask to move their date, for this shop to answer; and the meetings they proposed. Supplier side only. */
+  dateAsk?: { requestId: string; day: string; precision: 'day' | 'month' | 'year'; askedAt: string; dueAt: string | null } | null;
+  meetingAsks?: readonly { appointmentId: string; label: string; at: string | null; askedAt: string }[] | null;
   /** Manila today, 'YYYY-MM-DD'. */
   todayPh: string;
   /** The hosts' side: is this reader one of the hosts (`may_answer_quotes`), and may they write here? Absent = yes. */
@@ -93,6 +97,11 @@ function dayWords(isoDay: string): string {
   return new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' }).format(
     new Date(dayMs(isoDay)),
   );
+}
+
+/** "Thu, Feb 11, 2:00 PM" in Manila, for a proposed meeting. */
+function meetingWhen(iso: string): string {
+  return new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Manila' }).format(new Date(iso));
 }
 
 function paymentDuePin(i: PinFactInputs): PinFact | null {
@@ -251,6 +260,28 @@ export function buildPinFacts(i: PinFactInputs): PinFact[] {
       themName: i.themName,
       sinceMs: ms(sc.at, i.nowMs),
       ...(sc.unseen && sc.unseen > 1 ? { olderCount: sc.unseen - 1 } : {}),
+    });
+  }
+
+  if (i.side === 'vendor' && i.dateAsk) {
+    push({
+      key: `date_ask:${i.dateAsk.requestId}`,
+      kind: 'date_ask',
+      title: `They ask to move to ${dateChangeWhen(i.dateAsk.day, i.dateAsk.precision)}`,
+      answerer: 'you',
+      themName: i.themName,
+      sinceMs: ms(i.dateAsk.askedAt, i.nowMs),
+      dueMs: i.dateAsk.dueAt ? ms(i.dateAsk.dueAt, i.nowMs) : null,
+    });
+  }
+  for (const m of i.side === 'vendor' ? i.meetingAsks ?? [] : []) {
+    push({
+      key: `meeting_ask:${m.appointmentId}`,
+      kind: 'meeting_ask',
+      title: `They propose ${m.label}${m.at ? ` · ${meetingWhen(m.at)}` : ''}`,
+      answerer: 'you',
+      themName: i.themName,
+      sinceMs: ms(m.askedAt, i.nowMs),
     });
   }
 

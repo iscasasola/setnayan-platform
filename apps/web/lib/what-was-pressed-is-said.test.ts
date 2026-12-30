@@ -71,3 +71,13 @@ test('the line over "Confirm my times" says how far off the day is', () => {
   assert.match(finalWeekWords('2027-01-02', '2026-12-30'), /^3 days to go\./);
   assert.match(finalWeekWords('2027-01-06', '2026-12-30'), /^One week to go\./);
 });
+
+test('a new date and a proposed meeting stand in the shop’s chat until they are answered', () => {
+  const dateAsk = { requestId: 'r1', day: '2027-07-06', precision: 'day' as const, askedAt: '2026-12-29T00:00:00Z', dueAt: '2027-01-01T00:00:00Z' };
+  const meetingAsks = [{ appointmentId: 'a1', label: 'Food tasting', at: '2027-02-11T06:00:00Z', askedAt: '2026-12-29T00:00:00Z' }];
+  const facts = pins({ dateAsk, meetingAsks });
+  assert.deepEqual(facts.map((f) => [f.kind, f.answerer]), [['date_ask', 'you'], ['meeting_ask', 'you']]);
+  assert.match(facts[0]!.title, /^They ask to move to .*2027/);
+  assert.match(facts[1]!.title, /^They propose Food tasting · Thu, Feb 11.* 2:00/);
+  assert.deepEqual(pins({ side: 'couple', dateAsk, meetingAsks }), []);
+});

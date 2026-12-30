@@ -44,7 +44,11 @@ export type PinKind =
    * 🗓 The hosts moved a chapter the supplier is on; it pins on the supplier's side until they press Seen (SCHEDULES
    * HAND-IN-HAND part (b), rule 3, 2026-11-12). A change the host applied needs no other answer — never a blocker.
    */
-  | 'schedule_change';
+  | 'schedule_change'
+  /** 🗓 The hosts ask to move their date and this shop must say yes or no (`event_date_change_answers`). Supplier side. */
+  | 'date_ask'
+  /** 📅 The other side proposed a meeting; the reader confirms or names another time. Supplier side. */
+  | 'meeting_ask';
 
 /**
  * 💳 THE LIVE QUOTE'S MONEY STEP in the chat — the couple's "Amount to pay" card (`DepositReservation`) and the
@@ -89,6 +93,8 @@ export const PIN_TOPIC: Record<PinKind, ChatTopic> = {
   quote_expired: 'quote',
   decision: 'decision',
   schedule_change: 'schedule',
+  date_ask: 'schedule',
+  meeting_ask: 'schedule',
 };
 
 export type PinFact = {
@@ -165,6 +171,8 @@ export function needsYouLevel(
     case 'access_ask':
     case 'decision':
     case 'schedule_change':
+    case 'date_ask':
+    case 'meeting_ask':
       return 'due';
   }
 }

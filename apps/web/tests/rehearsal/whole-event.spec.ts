@@ -233,7 +233,8 @@ test('one whole event, both sides', async ({ browser }) => {
   });
   const askToBook = async () => {
     await button(couple, `Ask ${SHOP.name} to confirm your booking`).click();
-    const sent = couple.getByText(/Booking requested/).filter({ visible: true }).first();
+    // The quote's own page and the chat's card say it in their own words.
+    const sent = couple.getByText(/Booking requested|you asked them to confirm your booking/).filter({ visible: true }).first();
     // A confirm may come first (what the booking closes, the date it sets): say yes to each, a person would.
     // The quote itself is a sheet too, and stays up behind them.
     for (let i = 0; i < 4 && !(await sent.isVisible().catch(() => false)); i++) {
@@ -498,8 +499,30 @@ test('one whole event, both sides', async ({ browser }) => {
     await open(couple, `${event}/guests?q=${encodeURIComponent(late.last)}`);
     const row = couple.locator(`[data-guest-row][data-guest-id="${added}"]:visible`).first();
     await row.getByRole('button', { name: /^Open / }).or(row.getByRole('link', { name: /^Open / })).first().click();
-    // The card keeps the seat folded in its own row.
-    await couple.locator('.sn-inspector-sheet:visible').locator('[data-fold-head]').filter({ hasText: /^Seat/ }).filter({ visible: true }).first().click();
+    // The card keeps the seat folded in its own row; it must stay open once opened. Every change to it is written down.
+    await couple.evaluate(() => {
+      const t0 = performance.now();
+      const log: string[] = [];
+      (window as unknown as { __seat: string[] }).__seat = log;
+      let last: Element | null = null;
+      let was = '';
+      const look = () => {
+        const head = [...document.querySelectorAll('.sn-inspector-sheet [data-fold-head]')].find((h) => /^Seat/.test(h.textContent ?? '')) ?? null;
+        const now = head ? String(head.getAttribute('aria-expanded')) : 'none';
+        if (head !== last || now !== was) log.push(`${Math.round(performance.now() - t0)}ms ${head === last ? 'same' : 'NEW'} row, open=${now}`);
+        last = head;
+        was = now;
+      };
+      look();
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded'] });
+      document.addEventListener('click', (e) => log.push(`${Math.round(performance.now() - t0)}ms press on ${(e.target as Element).textContent?.slice(0, 20)}`), true);
+    });
+    const seat = couple.locator('.sn-inspector-sheet:visible [data-fold-head]').filter({ hasText: /^Seat/ }).first();
+    await seat.click();
+    await couple.waitForTimeout(4_000);
+    const history = await couple.evaluate(() => (window as unknown as { __seat: string[] }).__seat.join(' · '));
+    await expect(seat, history).toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
+    check(`the Seat row stays open (${history})`);
     await couple.getByRole('button', { name: /^Table: / }).filter({ visible: true }).first().click();
     await couple.getByRole('option', { name: /Table 2/ }).filter({ visible: true }).first().click();
     await expect.poll(() => tableOf(added), LONG).toBe('Table 2');

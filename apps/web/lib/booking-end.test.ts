@@ -60,7 +60,9 @@ test('with Setnayan the asker may still take it back and the other side may stil
 
 test('an ended booking is said with its day, and never with money coming back', () => {
   const a = ask({ state: 'agreed', closed_at: '2026-12-30T02:00:00Z', day_is_free: true });
-  const shop = bookingEndView({ ask: a, terms: [], booked: false, ended: { paidPhp: 15000 } }, SHOP, NOW)!;
+  const shop = bookingEndView({ ask: a, terms: [], booked: false, ended: { paidPhp: 15000, backPhp: 0 } }, SHOP, NOW)!;
+  const gaveBack = bookingEndView({ ask: a, terms: [], booked: false, ended: { paidPhp: 15000, backPhp: 15000 } }, SHOP, NOW)!;
+  assert.ok(gaveBack.lines.includes('₱15,000 was paid, ₱15,000 given back.'), gaveBack.lines.join(' | '));
   assert.match(shop.title, /^This booking ended on .*You both agreed\.$/);
   assert.ok(shop.lines.includes('The day is free again.'));
   assert.ok(shop.lines.some((l) => /₱15,000(\.00)? was paid when it ended/.test(l)));

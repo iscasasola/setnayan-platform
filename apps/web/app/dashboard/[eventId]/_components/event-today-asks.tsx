@@ -103,7 +103,7 @@ export function eventTodayAsks(i: {
     asks.push({ key: 'ask:booking-end', title: 'We couldn’t check whether a supplier asked to end a booking', line: 'Reload', icon: 'warn', href: null, unread: true, reload: true });
   } else {
     for (const a of i.endAsks ?? []) {
-      const href = routes.dashboard.vendors.workspace(e, a.eventVendorId);
+      const href = `${routes.dashboard.vendors.workspace(e, a.eventVendorId)}?tab=details`;
       asks.push({
         key: `ask:booking-end:${a.askId}`,
         title: `${a.shop} asks to end your booking`,

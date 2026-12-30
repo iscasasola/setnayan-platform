@@ -9,6 +9,7 @@
 import 'server-only';
 import { isStoredPaymentNote } from './payment-note-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { lockRequestStateOf } from '@/lib/lock-request-state';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
   installmentAPaymentFinishes,
@@ -288,10 +289,12 @@ export async function readPlanProgressForVendor(opts: {
   // 1. The vendor's bookings on this event (ownership-scoped).
   const { data: bookings, error: bookingsError } = await adminClient
     .from('event_vendors')
-    .select(`vendor_id, vendor_name, deposit_declined_at, ${PACKAGE_LINE_FACTS}`)
+    .select(`vendor_id, vendor_name, deposit_declined_at, lock_request_state, lock_requested_at, lock_agreed_at, ${PACKAGE_LINE_FACTS}`)
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfileId);
-  const evRows = (bookings ?? []) as unknown as Array<PackageLineFacts & { vendor_name: string | null; deposit_declined_at: string | null }>;
+  const allRows = (bookings ?? []) as unknown as Array<PackageLineFacts & Parameters<typeof lockRequestStateOf>[0] & { vendor_name: string | null; deposit_declined_at: string | null }>;
+  // Nothing is due on a booking that ended: its plan stays on record and is no longer drawn.
+  const evRows = allRows.filter((b) => lockRequestStateOf(b, true) !== 'ended');
   if (bookingsError) {
     logQueryError('readPlanProgressForVendor.bookings', bookingsError, { eventId, vendorProfileId }, 'graceful_degrade');
     return { plans: [], complete: false };

@@ -54,7 +54,7 @@ export type BookingEndRead = {
   /** The shop's gift to the couple was given: it stays theirs, whatever happens to the booking. */
   giftGiven?: boolean;
   /** What was paid when it ended, for whoever may read the amounts. */
-  ended?: { paidPhp: number } | null;
+  ended?: { paidPhp: number; backPhp: number } | null;
 };
 
 /** Who reads it: a host or the shop with a say, or somebody who only reads. */
@@ -105,7 +105,7 @@ export function endAskFormLines(side: BookingEndSide, other: string, giftGiven =
   return [
     `Nothing changes until ${other} agree${one ? 's' : ''}.`,
     `${other} read${one ? 's' : ''} what you write.`,
-    `What was paid is settled between you and ${other}.`,
+    `What was paid is settled between you and ${other.replace(/\.$/, '')}.`,
     ...(giftGiven ? [giftStays(side)] : []),
   ];
 }
@@ -121,6 +121,11 @@ export function agreeWords(r: Pick<BookingEndReader, 'side' | 'other'>): string 
   return r.side === 'shop'
     ? `If you agree, the booking ends and the day is no longer held for them. ${BOOKING_END_WORDS.settled}`
     : `If you agree, the booking ends and ${r.other} no longer hold${isOne(r.side, r.other) ? 's' : ''} your day. ${BOOKING_END_WORDS.settled}`;
+}
+
+/** Did the last ask end this booking? PURE. */
+export function bookingHasEnded(read: Pick<BookingEndRead, 'ask' | 'booked'>): boolean {
+  return !read.booked && (read.ask?.state === 'agreed' || read.ask?.state === 'ended_by_setnayan');
 }
 
 const DAY_MS = 86_400_000;
@@ -144,9 +149,9 @@ export function bookingEndView(read: Pick<BookingEndRead, 'ask' | 'terms' | 'boo
   if (a.refused_reason) words.push({ who: mine ? `${r.other} wrote` : `${we} wrote`, text: a.refused_reason });
   if (a.decision_reason) words.push({ who: 'Setnayan wrote', text: a.decision_reason });
   const done = (title: string, lines: string[]): BookingEndView => ({ tone: 'done', title, lines, words, terms: null, presses: [] });
-  const freed = r.side === 'shop' ? (a.day_is_free ? ['The day is free again.'] : []) : says ? ['You can look for another supplier.'] : [];
+  const freed = r.side === 'shop' ? (a.day_is_free ? ['The day is free again.'] : []) : says ? ['You can look for another supplier, or ask this one again.'] : [];
 
-  const amounts = read.ended ? [`${formatPhp(read.ended.paidPhp)} was paid when it ended.`] : [];
+  const amounts = read.ended ? [`${formatPhp(read.ended.paidPhp)} was paid${read.ended.backPhp > 0 ? `, ${formatPhp(read.ended.backPhp)} given back` : ' when it ended'}.`] : [];
 
   switch (a.state) {
     case 'open': {
@@ -164,7 +169,7 @@ export function bookingEndView(read: Pick<BookingEndRead, 'ask' | 'terms' | 'boo
       const lines = [
         ...(a.refused_at ? [`${we} didn’t agree.`] : []),
         ...(withUs ? ['Setnayan looks at it now. The booking stands until then.'] : mayAnswer ? [`Answer by ${manilaDay(a.answer_until)}.`] : []),
-        ...(mayAnswer ? [agreeWords(r), ...(read.giftGiven ? [giftStays(r.side)] : [])] : r.answers ? [`${r.answers} answers this.`] : []),
+        ...(mayAnswer ? [agreeWords(r), ...(read.giftGiven ? [giftStays(r.side)] : [])] : r.answers ? [`${r.answers} answers this.`] : r.side === 'couple' && !says ? ['The hosts answer this.'] : []),
       ];
       return {
         tone: mayAnswer && !withUs ? 'answer' : 'wait',

@@ -35,7 +35,7 @@
 // ============================================================================
 
 import { CoupleBookingEndPanel, CoupleEndAskDoor } from '@/app/_components/booking-end/for-the-couple';
-import { BOOKING_END_WORDS } from '@/lib/booking-end';
+import { BOOKING_END_WORDS, bookingHasEnded } from '@/lib/booking-end';
 import { readBookingEnd } from '@/lib/booking-end.server';
 import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
@@ -1650,6 +1650,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     eventId,
     now: Date.now(),
   };
+  const hasEnded = endRead !== null && bookingHasEnded(endRead);
   const endUnread = Boolean(shopId) && !endRead && isHost && moneyMoved;
 
   const heroSection = (
@@ -1711,7 +1712,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               Booked
             </span>
           ) : (
-            <span className="inline-flex shrink-0 items-center rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink/70">Not booked yet</span>
+            <span className="inline-flex shrink-0 items-center rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink/70">{hasEnded ? 'Booking ended' : 'Not booked yet'}</span>
           )}
         </div>
 
@@ -3096,7 +3097,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // step that nobody would ever take. A waiting-on-them line above a door
   // nobody is walking through is a worse lie than the blank.
   const reviewHref = `/dashboard/${eventId}/vendors/${ev.vendor_id}/review`;
-  const coupleCompletionSection = !runsEvent ? null :
+  const coupleCompletionSection = !runsEvent || hasEnded ? null :
     coupleHandshake === 'awaiting_confirm' ? (
       <section
         aria-labelledby="completion-heading"

@@ -2,7 +2,7 @@
 
 import { useId, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, DoorOpen, Send, Undo2, X } from 'lucide-react';
+import { Check, DoorOpen, MessageCircle, Search, Send, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ConfirmDialog } from '@/app/_components/confirm-dialog';
 import { Sheet } from '@/app/_components/sheet';
@@ -10,12 +10,14 @@ import {
   BOOKING_END_WORDS as W,
   agreeWords,
   bookingEndView,
+  bookingHasEnded,
   endAskFormLines,
   type BookingEndOutcome,
   type BookingEndRead,
   type BookingEndReader,
   type BookingEndPress,
 } from '@/lib/booking-end';
+import { ASK_THIS_SHOP_AGAIN } from '@/lib/cancelled-quote';
 import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 
 /**
@@ -24,7 +26,9 @@ import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
  */
 export type BookingEndPresser = (form: FormData) => Promise<BookingEndOutcome>;
 
-type Shared = { read: BookingEndRead; reader: BookingEndReader; eventId: string; now: number; press: BookingEndPresser };
+type Shared = { read: BookingEndRead; reader: BookingEndReader; eventId: string; now: number; press: BookingEndPresser;
+  /** The hosts' way on from an ended booking: this shop again, or another one. */
+  onward?: { again: string; find: string } | null };
 
 const FIELD = 'mt-1 w-full resize-y rounded-lg border border-ink/15 bg-raised px-3 py-2 text-base text-ink focus:border-terracotta focus:outline-none';
 
@@ -32,7 +36,9 @@ function usePress({ press, eventId, read }: Pick<Shared, 'press' | 'eventId' | '
   const router = useRouter();
   const [pending, start] = useTransition();
   const [said, setSaid] = useState<BookingEndOutcome | null>(null);
-  const send = (what: BookingEndPress, reason?: string, then?: (o: BookingEndOutcome) => void) =>
+  const [what, setWhat] = useState<BookingEndPress | null>(null);
+  const send = (what: BookingEndPress, reason?: string, then?: (o: BookingEndOutcome) => void) => {
+    setWhat(what);
     start(async () => {
       const form = new FormData();
       form.set('booking_end', what);
@@ -45,7 +51,8 @@ function usePress({ press, eventId, read }: Pick<Shared, 'press' | 'eventId' | '
       then?.(out);
       router.refresh();
     });
-  return { pending, said, send };
+  };
+  return { pending, doing: pending ? what : null, said, send };
 }
 
 function Said({ said }: { said: BookingEndOutcome | null }) {
@@ -96,8 +103,10 @@ export function EndAskDoor(props: Shared) {
     <>
       <ActionButton tone="neutral" quiet icon={DoorOpen} label={W.door} aria-haspopup="dialog" onClick={() => setOpen(true)} />
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={id}>
-        <h2 id={id} className="mb-3 pr-10 text-lg font-semibold text-ink">{`End your booking with ${props.reader.other}?`}</h2>
-        <EndAskForm {...props} onSent={() => setOpen(false)} />
+        <div className="px-4 pb-5 pt-1">
+          <h2 id={id} className="mb-3 pr-10 text-lg font-semibold text-ink">{`End your booking with ${props.reader.other}?`}</h2>
+          <EndAskForm {...props} onSent={() => setOpen(false)} />
+        </div>
       </Sheet>
     </>
   );
@@ -107,13 +116,14 @@ export function EndAskDoor(props: Shared) {
 export function BookingEndPanel(props: Shared) {
   const { read, reader, now } = props;
   const view = bookingEndView(read, reader, now);
-  if (view) return <AskPanel key={read.ask?.ask_id} {...props} view={view} />;
+  // A new state is drawn new: what the last press said goes once the page says it itself.
+  if (view) return <AskPanel key={[read.ask?.ask_id, read.ask?.state, read.ask?.refused_at, read.ask?.with_setnayan_at].join()} {...props} view={view} />;
   return read.refundQuestion ? <RefundQuestion {...props} /> : null;
 }
 
 function AskPanel({ view, ...props }: Shared & { view: NonNullable<ReturnType<typeof bookingEndView>> }) {
   const id = useId();
-  const { pending, said, send } = usePress(props);
+  const { pending, doing, said, send } = usePress(props);
   const [sure, setSure] = useState(false);
   const [refusing, setRefusing] = useState(false);
   const [why, setWhy] = useState('');
@@ -145,9 +155,15 @@ function AskPanel({ view, ...props }: Shared & { view: NonNullable<ReturnType<ty
         </div>
       ) : view.presses.length ? (
         <div className="flex flex-wrap gap-2">
-          {may('agree') ? <ActionButton main tone="danger" icon={Check} label={W.agree} busy={pending ? 'Sending…' : null} onClick={() => setSure(true)} /> : null}
+          {may('agree') ? <ActionButton main tone="danger" icon={Check} label={W.agree} disabled={pending && doing !== 'agree'} busy={doing === 'agree' ? 'Sending…' : null} onClick={() => setSure(true)} /> : null}
           {may('refuse') ? <ActionButton tone="neutral" icon={X} label={W.refuse} disabled={pending} onClick={() => setRefusing(true)} /> : null}
-          {may('take_back') ? <ActionButton tone="neutral" quiet icon={Undo2} label={W.takeBack} busy={pending ? 'Sending…' : null} onClick={() => send('take_back')} /> : null}
+          {may('take_back') ? <ActionButton tone="neutral" quiet icon={Undo2} label={W.takeBack} disabled={pending && doing !== 'take_back'} busy={doing === 'take_back' ? 'Sending…' : null} onClick={() => send('take_back')} /> : null}
+        </div>
+      ) : null}
+      {props.onward && bookingHasEnded(props.read) ? (
+        <div className="flex flex-wrap gap-2" data-end-onward="">
+          <ActionButton tone="neutral" icon={Search} label="Find another supplier" href={props.onward.find} />
+          <ActionButton tone="neutral" quiet icon={MessageCircle} label={ASK_THIS_SHOP_AGAIN} href={props.onward.again} />
         </div>
       ) : null}
       <ConfirmDialog

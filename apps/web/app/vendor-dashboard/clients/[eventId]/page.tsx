@@ -2,7 +2,7 @@ import { priceNowOf } from '@/lib/ask-facts';
 import { feeIsOnHold } from '@/lib/payment-so-far.server';
 import { feeOnHoldWords } from '@/lib/payment-so-far';
 import { ShopBookingEndPanel, ShopEndAskForm } from '@/app/_components/booking-end/for-the-shop';
-import { BOOKING_END_WORDS, type BookingEndRead } from '@/lib/booking-end';
+import { BOOKING_END_WORDS, bookingHasEnded, type BookingEndRead } from '@/lib/booking-end';
 import { readShopBookingEnds, type ShopBookingEnd } from '@/lib/booking-end.server';
 import { SentOnceField } from '@/app/_components/sent-once-field';
 import { repeatFlagWords } from '@/lib/sent-once-words';
@@ -2797,6 +2797,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
     answerSaid,
     waitsOnYou,
+    bookingEnded: !isBooked && endingsRead.some((e) => bookingHasEnded(e.read)),
     agreedFacts: agreedFacts({
       venue: brief.event.venue_name || regionLabel(brief.event.region),
       hosts: hostRows(brief.hosts)?.map((h) => h.name),

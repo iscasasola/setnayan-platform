@@ -902,7 +902,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
         name: (r?.identityRevealed ? r.title : null) ?? (eventId ? eventNameByEvent.get(eventId) : null) ?? 'A client',
         date: r ? (r.eventDate ?? r.onlyCandidateDate ?? null) : eventId ? (eventDateByEvent.get(eventId) ?? null) : null,
         line: [kind, service].filter(Boolean).join(' · '),
-        status: r ? clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE) : null,
+        status: r ? clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE, r.askEnded?.state === 'ended') : null,
         // The unread line may be a quote's or a payment's, so it is not repeated here.
         preview: money ? u.preview : null,
       };
@@ -912,7 +912,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     const type = eventTypeByEvent.get(r.eventId);
     return {
       ...r,
-      status: clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE),
+      status: clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE, r.askEnded?.state === 'ended'),
       service: cardOfEvent(r.eventId)?.title?.trim() || null,
       note: !money ? null : moneyNote(r, moneyByEvent.get(r.eventId) ?? null, paydayIncomplete),
       kind: type && type !== 'unspecified' ? eventTypeLabel(type) : null,

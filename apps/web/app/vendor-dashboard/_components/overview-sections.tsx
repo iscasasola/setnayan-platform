@@ -1257,7 +1257,7 @@ export function BookingEndAskBody({ card }: { card: Extract<WhatsNewCard, { kind
       </p>
       <p className="mt-2 text-sn-md text-ink">Read why they asked, then agree or not. The booking stands until then.</p>
       <div className="mt-3">
-        <ActionButton tone="brand" main icon={<ArrowRight {...ico} />} label="Read and answer" href={routes.vendorDashboard.clients.detail(card.eventId)} className={TAP} />
+        <ActionButton tone="brand" main icon={<ArrowRight {...ico} />} label="Read and answer" href={`${routes.vendorDashboard.clients.detail(card.eventId)}?tab=details`} className={TAP} />
       </div>
     </>
   );

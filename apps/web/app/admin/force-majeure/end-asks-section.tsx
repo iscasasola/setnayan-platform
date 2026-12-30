@@ -5,12 +5,16 @@ import { readEndAsksOnTheDesk, type DeskEndAsk } from '@/lib/booking-end.server'
 import { formatCalendarDate } from '@/lib/event-date-words';
 import { manilaDay } from '@/lib/manila-clock';
 import { formatPhp } from '@/lib/php';
+import { requireAdmin } from '@/lib/admin/require-admin';
 import { createClient } from '@/lib/supabase/server';
 import { EndAskAnswer } from './end-ask-answer';
 
 /** Asks to end a paid booking that the two sides did not settle. Nothing here is ever answered by the clock. */
 export async function EndAsksSection() {
-  const asks = await readEndAsksOnTheDesk(await createClient());
+  // The same check that opens this page; the read below is the server's own.
+  await requireAdmin();
+  const { data: decides } = await (await createClient()).rpc('is_admin');
+  const asks = await readEndAsksOnTheDesk({ money: decides === true });
   if (asks !== null && asks.length === 0) return null;
   return (
     <div className="mb-6">
@@ -22,7 +26,7 @@ export async function EndAsksSection() {
         ) : (
           <TemplateRows label="Asks to end a booking">
             {asks.map((a) => (
-              <EndAsk key={a.ask.ask_id} a={a} />
+              <EndAsk key={a.ask.ask_id} a={a} decides={decides === true} />
             ))}
           </TemplateRows>
         )}
@@ -31,7 +35,7 @@ export async function EndAsksSection() {
   );
 }
 
-function EndAsk({ a }: { a: DeskEndAsk }) {
+function EndAsk({ a, decides }: { a: DeskEndAsk; decides: boolean }) {
   const { ask } = a;
   const byShop = ask.asked_side === 'shop';
   const asker = byShop ? a.shop : a.eventName;
@@ -41,12 +45,13 @@ function EndAsk({ a }: { a: DeskEndAsk }) {
     [`${asker} wrote`, ask.reason],
     ask.refused_reason ? [`${other} wrote`, ask.refused_reason] : [other, ask.refused_at ? 'Didn’t agree' : 'Didn’t answer in 3 days'],
     ...(a.eventDate ? [['Event day', formatCalendarDate(a.eventDate)] as [string, string]] : []),
-    [
+    // What was agreed and paid is for who decides; the rest of the team reads what the two sides wrote.
+    ...(decides ? [[
       'Money',
       a.money
         ? [a.money.agreedPhp === null ? null : `${formatPhp(a.money.agreedPhp)} agreed`, `${formatPhp(a.money.paidPhp)} paid`, a.money.backPhp > 0 ? `${formatPhp(a.money.backPhp)} given back` : null].filter(Boolean).join(' · ')
         : 'Couldn’t be read',
-    ],
+    ] as [string, string]] : []),
     ['Terms when they booked', a.terms.length ? a.terms.join('\n') : 'None were agreed'],
   ];
   return (
@@ -60,7 +65,7 @@ function EndAsk({ a }: { a: DeskEndAsk }) {
           </div>
         ))}
       </dl>
-      <EndAskAnswer askId={ask.ask_id} eventName={a.eventName} shop={a.shop} />
+      {decides ? <EndAskAnswer askId={ask.ask_id} eventName={a.eventName} shop={a.shop} /> : <p className="text-sn-base text-ink/80">An admin answers this.</p>}
       <p className={TEMPLATE_SUBLINE}>
         The booking fee is a second answer, on <Link href="/admin/booking-fees" className="text-link underline">Booking fees</Link>.
       </p>

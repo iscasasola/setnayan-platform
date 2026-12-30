@@ -18,8 +18,8 @@ export function EndAskAnswer({ askId, eventName, shop }: { askId: string; eventN
   async function answer(ended: boolean) {
     const sure = await confirm(
       ended
-        ? { title: 'End this booking?', body: `The booking of ${eventName} with ${shop} ends and its day is no longer held. What was paid is settled between the two of them. This can’t be undone.`, confirmLabel: 'Booking ended', destructive: true }
-        : { title: 'Does this booking stand?', body: `The booking of ${eventName} with ${shop} goes on as before. They can ask again only with a new reason.`, confirmLabel: 'Booking stands' },
+        ? { title: 'End this booking?', body: `The booking of ${eventName} with ${shop} ends and its day is no longer held. What was paid is settled between the two of them. This can’t be undone.`, confirmLabel: 'Booking ended', confirmIcon: CalendarX2, destructive: true }
+        : { title: 'Does this booking stand?', body: `The booking of ${eventName} with ${shop} goes on as before. They can ask again only with a new reason.`, confirmLabel: 'Booking stands', confirmIcon: CalendarCheck2 },
     );
     if (!sure) return;
     const form = new FormData();

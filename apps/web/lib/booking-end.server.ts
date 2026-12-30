@@ -79,7 +79,12 @@ export async function readBookingEnd(
     const facts = await supabase.rpc('booking_end_facts', { p_ask_id: last.ask_id });
     if (facts.error) logQueryError('readBookingEnd.facts', facts.error, { ask_id: last.ask_id }, 'graceful_degrade');
     const f = facts.data as { paid_php: number } | null;
-    if (f) ended = { paidPhp: Number(f.paid_php) };
+    if (f) {
+      // What the shop gave back stands beside it, before the end or after. Unread, nothing is said about the money.
+      const back = await admin.from('event_vendor_refunds').select('amount_php').in('event_vendor_id', b.lines).is('removed_at', null);
+      if (back.error) logQueryError('readBookingEnd.back', back.error, { ask_id: last.ask_id }, 'graceful_degrade');
+      else ended = { paidPhp: Number(f.paid_php), backPhp: centavosOf(back.data) / 100 };
+    }
   }
   const quoteTerms = ((quote.data as { rendered_terms: string | null } | null)?.rendered_terms ?? '').trim();
   const terms = policyTermLines((ack.data as { policy_snapshot_json: PolicySnapshot } | null)?.policy_snapshot_json);
@@ -211,22 +216,34 @@ export type DeskEndAsk = {
   money: { agreedPhp: number | null; paidPhp: number; backPhp: number } | null;
 };
 
-/** The asks Setnayan has to answer, oldest first. `supabase` = the admin's own session. Null = could not be read. */
-export async function readEndAsksOnTheDesk(supabase: Client): Promise<DeskEndAsk[] | null> {
-  const { data, error } = await supabase.from('booking_end_asks').select(BOOKING_END_COLUMNS).eq('state', 'open').not('with_setnayan_at', 'is', null).order('with_setnayan_at', { ascending: true }).limit(100);
+/**
+ * The asks Setnayan has to answer, oldest first, for the Force majeure page alone, behind its `requireAdmin`. The amounts are
+ * read only for who decides (`may.money`). Null = could not be read.
+ */
+export async function readEndAsksOnTheDesk(may: { money: boolean }): Promise<DeskEndAsk[] | null> {
+  // The server's client, behind the page's own admin check: everybody who works the desk reads what its count says.
+  const admin = createAdminClient();
+  const { data, error } = await admin.from('booking_end_asks').select(BOOKING_END_COLUMNS).eq('state', 'open').not('with_setnayan_at', 'is', null).order('with_setnayan_at', { ascending: true }).limit(100);
   if (error) {
     logQueryError('readEndAsksOnTheDesk', error, {}, 'graceful_degrade');
     return null;
   }
-  const admin = createAdminClient();
   return Promise.all(
     ((data ?? []) as unknown as BookingEndAsk[]).map(async (ask): Promise<DeskEndAsk> => {
       const [read, names, event, found] = await Promise.all([
-        readBookingEnd(supabase, { eventVendorId: ask.event_vendor_id, may: false }),
+        readBookingEnd(admin, { eventVendorId: ask.event_vendor_id, may: false }),
         sides(ask),
         admin.from('events').select('event_date').eq('event_id', ask.event_id).maybeSingle(),
         admin.rpc('booking_end_lines', { p_event_vendor_id: ask.event_vendor_id }).maybeSingle(),
       ]);
+      const about = {
+        ask,
+        eventName: names.eventName,
+        shop: names.shop,
+        eventDate: (event.data as { event_date: string | null } | null)?.event_date ?? null,
+        terms: read?.terms ?? [],
+      };
+      if (!may.money) return { ...about, money: null };
       const lines = (found.data as EndLines | null)?.lines ?? [ask.event_vendor_id];
       const [main, changes, paid, back] = await Promise.all([
         admin.from('event_vendors').select('total_cost_php').eq('vendor_id', ask.event_vendor_id).maybeSingle(),
@@ -238,11 +255,7 @@ export async function readEndAsksOnTheDesk(supabase: Client): Promise<DeskEndAsk
       if (bad) logQueryError('readEndAsksOnTheDesk.money', bad, { ask_id: ask.ask_id }, 'graceful_degrade');
       const agreedPhp = agreedTotalNow((main.data as { total_cost_php: number | string | null } | null)?.total_cost_php, lines.flatMap((id) => changes.byVendor.get(id) ?? []));
       return {
-        ask,
-        eventName: names.eventName,
-        shop: names.shop,
-        eventDate: (event.data as { event_date: string | null } | null)?.event_date ?? null,
-        terms: read?.terms ?? [],
+        ...about,
         money: bad ? null : { agreedPhp, paidPhp: centavosOf(paid.data) / 100, backPhp: centavosOf(back.data) / 100 },
       };
     }),
@@ -314,8 +327,8 @@ async function tellSides(admin: Client, a: Ask, names: Names, to: BookingEndSide
       : { data: [], error: null };
     if (error) logQueryError('booking-end: the hosts', error, { event_id: a.event_id }, 'graceful_degrade');
     const list = [
-      ...((hosts ?? []) as Array<{ user_id: string }>).map((h) => ({ userId: h.user_id, url: routes.dashboard.vendors.workspace(a.event_id, a.event_vendor_id) })),
-      ...(to.includes('shop') ? names.shopPeople : []).map((userId) => ({ userId, url: routes.vendorDashboard.clients.detail(a.event_id) })),
+      ...((hosts ?? []) as Array<{ user_id: string }>).map((h) => ({ userId: h.user_id, url: `${routes.dashboard.vendors.workspace(a.event_id, a.event_vendor_id)}?tab=details` })),
+      ...(to.includes('shop') ? names.shopPeople : []).map((userId) => ({ userId, url: `${routes.vendorDashboard.clients.detail(a.event_id)}?tab=details` })),
     ];
     const told = new Set<string | null>([except]);
     for (const p of list) {

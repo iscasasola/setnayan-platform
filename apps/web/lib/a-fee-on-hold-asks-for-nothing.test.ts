@@ -87,3 +87,12 @@ test('Setnayan’s answer on a booking and the answer on its fee are two answers
   assert.match(src('app/admin/force-majeure/end-asks-section.tsx'), /The booking fee is a second answer/);
   assert.match(src('app/admin/force-majeure/end-ask-answer.tsx'), /Both sides read this/);
 });
+
+test('the desk is read behind its page’s own check, and the amounts and the answer are an admin’s', () => {
+  const section = src('app/admin/force-majeure/end-asks-section.tsx');
+  assert.match(section, /await requireAdmin\(\);\s*const \{ data: decides \} = await \(await createClient\(\)\)\.rpc\('is_admin'\);\s*const asks = await readEndAsksOnTheDesk\(\{ money: decides === true \}\)/);
+  assert.match(section, /decides \? <EndAskAnswer[^>]*\/> : <p[^>]*>An admin answers this\.<\/p>/);
+  const read = src('lib/booking-end.server.ts');
+  const body = read.slice(read.indexOf('export async function readEndAsksOnTheDesk('));
+  assert.ok(body.indexOf('if (!may.money) return { ...about, money: null };') < body.indexOf(".from('event_vendor_payments')"), 'the amounts are read for somebody who doesn’t decide');
+});

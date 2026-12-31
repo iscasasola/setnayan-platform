@@ -170,7 +170,24 @@ type ModalMode =
   | { kind: 'manual' }
   | { kind: 'linked'; vendor: MarketplaceVendorSuggestion };
 
-export function NewManualVendorModal({
+/**
+ * The sheet. A record saved over another host's change is drawn again from what stands now, with the line that says so:
+ * the sheet must not go on showing a price the save itself just called old.
+ */
+export function NewManualVendorModal(props: Props) {
+  const [again, setAgain] = useState<{ n: number; edit: SelfAddedSupplierPrefill; note: string } | null>(null);
+  return (
+    <ManualVendorSheet
+      {...props}
+      key={again?.n ?? 0}
+      edit={again?.edit ?? props.edit}
+      savedNote={again?.note ?? null}
+      onSavedOver={(edit, note) => setAgain((a) => ({ n: (a?.n ?? 0) + 1, edit, note }))}
+    />
+  );
+}
+
+function ManualVendorSheet({
   eventId,
   category,
   tile,
@@ -183,12 +200,14 @@ export function NewManualVendorModal({
   eventDateIso,
   onClose,
   onCreated,
-}: Props) {
+  savedNote,
+  onSavedOver,
+}: Props & { savedNote: string | null; onSavedOver: (edit: SelfAddedSupplierPrefill, note: string) => void }) {
   const portalHost = usePortalHost();
   const [pending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   /** The record sheet stays open on what a save said: this line, and what the sheet starts from now. */
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(savedNote);
   const [opened] = useState(() => (edit ? openedJson(edit) : ''));
   const [after, setAfter] = useState<{ base: string; opened: string } | null>(null);
   const sent = useSentId();
@@ -256,7 +275,7 @@ export function NewManualVendorModal({
   // real even if the host skips the quick options.
   // A supplier MOVED to another category from this sheet (owner 2026-10-20)
   // is drawn under a different row now — every close refreshes, the same way.
-  const [moved, setMoved] = useState(false);
+  const [moved, setMoved] = useState(savedNote !== null);
   const dismissRef = useRef(onClose);
   useEffect(() => {
     dismissRef.current = created || moved ? onCreated : onClose;
@@ -502,7 +521,8 @@ export function NewManualVendorModal({
           setMoved(true); // it saved: every way out refreshes the page behind
         }
         if (result.note) {
-          setNote(result.note);
+          if (result.now) onSavedOver(result.now, result.note);
+          else setNote(result.note);
           return;
         }
         if (result.warning) {

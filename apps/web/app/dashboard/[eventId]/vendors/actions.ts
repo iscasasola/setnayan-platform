@@ -6288,8 +6288,8 @@ export async function loadSelfAddedSupplier(
 }
 
 export type UpdateSelfAddedSupplierResult =
-  /** `warning` = some of it did not save. `note` = it did, over a change made on another screen. `next` = what the open sheet starts from now. */
-  | { status: 'ok'; warning?: string; note?: string; next?: { base: string; opened: string } }
+  /** `warning` = some of it did not save. `note` = it did, over a change made on another screen. `next` = what the open sheet starts from now, `now` = the record as it stands. */
+  | { status: 'ok'; warning?: string; note?: string; next?: { base: string; opened: string }; now?: SelfAddedSupplierPrefill }
   | { status: 'not_signed_in' }
   | { status: 'error'; message: string };
 
@@ -6481,7 +6481,7 @@ export async function updateSelfAddedSupplier(
   // The sheet stays open on that sentence, so the next press starts from what was just saved.
   const after = await loadSelfAddedSupplier(eventId, vendorId);
   const next = nextRecordStart(start, formData, unsaved, after.status === 'ok' ? after.prefill : now);
-  return warnings.length > 0 ? { status: 'ok', warning: said, next } : { status: 'ok', note: said, next };
+  return warnings.length > 0 ? { status: 'ok', warning: said, next } : { status: 'ok', note: said, next, ...(after.status === 'ok' ? { now: after.prefill } : {}) };
 }
 
 export type SupplierInviteView = {

@@ -33,6 +33,7 @@ export function CostsForm({ className, children }: { className?: string; childre
      Kept here, not read off the page again: a page drawn anew would call another host's figure this form's start. */
   const formRef = useRef<HTMLFormElement>(null);
   const started = useRef<Boxes>({});
+  const drawn = useRef(new Map<string, string>());
   useEffect(() => {
     const form = formRef.current;
     if (!form) return;
@@ -47,6 +48,17 @@ export function CostsForm({ className, children }: { className?: string; childre
     }
     started.current = boxesOf(fd);
   }, []);
+  // The page drawn anew with another host's figure: a box nobody typed in here shows it, beside the total that counts it.
+  useEffect(() => {
+    for (const el of Array.from(formRef.current?.elements ?? [])) {
+      if (!(el instanceof HTMLInputElement) || !el.name || el.type === 'hidden' || el.type === 'checkbox') continue;
+      const before = drawn.current.get(el.name);
+      drawn.current.set(el.name, el.defaultValue);
+      if (before === undefined || before === el.defaultValue || el.value !== (started.current[el.name]?.[0] ?? '')) continue;
+      el.value = el.defaultValue;
+      started.current[el.name] = [el.defaultValue];
+    }
+  });
   const [pending, start] = useTransition();
   const readOnly = useChatReadOnly();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {

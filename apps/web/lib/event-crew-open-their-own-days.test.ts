@@ -61,6 +61,14 @@ test('a tool pressed on a page that was open when the switch went off says the s
   for (const f of ['actions.ts', 'shot-list-actions.ts', 'live/[eventId]/_components/floor-command/actions.ts']) assert.match(src(`app/vendor-dashboard/on-the-day/${f}`), /await notBookedWords\(/, f);
 });
 
+test('a set that is no longer read is never answered as saved', () => {
+  const actions = src('app/vendor-dashboard/on-the-day/actions.ts');
+  const move = actions.slice(actions.indexOf('async function editSetSongs('));
+  const missing = move.indexOf('!rows.some((r) => r.set_song_id === moveSong.setSongId)');
+  assert.ok(missing > 0 && missing < move.indexOf('if (!swap) return { ok: true }'));
+  assert.equal(actions.split('error: await setNotSaved(supabase, eventId, ').length - 1, 7);
+});
+
 test('Today tells a day that is over from no day given', () => {
   assert.match(src('app/vendor-dashboard/_components/given-clients-today.tsx'), /crew \? \(clients > 0 \? CREW_NO_DAY_AHEAD : CREW_NO_DAY_YET\)/);
   assert.match(src('lib/given-clients-today.server.ts'), /crewDayRows\(ahead, today, shortDay\), clients: given\.size/);

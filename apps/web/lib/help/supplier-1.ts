@@ -247,7 +247,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         appBody: "Each card says how you charge: one amount for the whole service, by the number of guests with a minimum, or by the hour with a minimum number of hours. What you finally agree is still the quote you send the hosts.",
       },
       {
-        // services/actions.ts 'Your plan allows … per category', 'Your plan covers … Upgrade to list under more.'; lib/vendor-tier-caps.ts TIER_CAPS
+        // services/actions.ts 'Your plan allows … per category', 'Your plan covers … This service needs a bigger plan.'; lib/vendor-tier-caps.ts TIER_CAPS
         slug: 'supplier-cards-per-category',
         title: 'Suppliers: is there a limit to how many cards I can add?',
         body: 'Your plan sets how many cards you can put up in each category and how many categories you list under. When you reach the limit, the card maker tells you and offers a higher plan. What each plan allows is in the plan table on the For suppliers page.',

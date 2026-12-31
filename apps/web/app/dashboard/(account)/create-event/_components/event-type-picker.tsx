@@ -1,5 +1,6 @@
 'use client';
 
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 import { manilaTodayISO } from '@/lib/event-board';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -513,7 +514,7 @@ export function EventTypePicker({
           />
         </div>
       ) : selected ? (
-        <form
+        <SafeForm
           ref={formRef}
           action={createWeddingEvent}
           className="mt-10 max-w-lg space-y-6"
@@ -781,7 +782,7 @@ export function EventTypePicker({
                 Cancel would land them somewhere they did not ask for. */}
             <ActionButton href="/dashboard?hub=1" tone="neutral" icon={X} label="Cancel" />
           </div>
-        </form>
+        </SafeForm>
       ) : null}
     </>
   );

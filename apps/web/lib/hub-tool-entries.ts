@@ -181,7 +181,7 @@ export type HubToolEntryOp =
   | { op: 'edit'; entryId: string; label: string; note: string | null }
   | { op: 'tick'; entryId: string; done: boolean }
   | { op: 'count'; entryId: string; qty: number }
-  /** How many more (or less) than what stands. Two phones counting the same thing add up; neither writes over the other. */
+  /** How many more (or less) than what stands; 0 only reads it. Two phones counting the same thing add up; neither writes over the other. */
   | { op: 'step'; entryId: string; by: number }
   | { op: 'move'; entryId: string; dir: 'up' | 'down' }
   | { op: 'remove'; entryId: string };
@@ -246,7 +246,7 @@ export function parseHubToolEntryOp(input: unknown): { ok: true; op: HubToolEntr
     }
     case 'step': {
       if (!id) return { ok: false, error: 'That row is gone — refresh.' };
-      if (typeof o.by !== 'number' || !Number.isInteger(o.by) || o.by === 0 || Math.abs(o.by) > ENTRY_QTY_MAX) return { ok: false, error: 'Nothing to count.' };
+      if (typeof o.by !== 'number' || !Number.isInteger(o.by) || Math.abs(o.by) > ENTRY_QTY_MAX) return { ok: false, error: 'Nothing to count.' };
       return { ok: true, op: { op: 'step', entryId: id, by: o.by } };
     }
     case 'move':

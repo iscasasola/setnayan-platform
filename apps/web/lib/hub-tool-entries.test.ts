@@ -222,12 +222,13 @@ test('every row press reaches the ONE dispatcher; the counter writes the settled
 test('two phones counting add up, and leaving the page loses no press', () => {
   const ID2 = '00000000-0000-4000-8000-000000000001';
   assert.deepEqual(parseHubToolEntryOp({ op: 'step', entryId: ID2, by: -2 }), { ok: true, op: { op: 'step', entryId: ID2, by: -2 } });
-  for (const by of [0, 1.5, 100_001, '3']) assert.equal(parseHubToolEntryOp({ op: 'step', entryId: ID2, by }).ok, false);
+  for (const by of [1.5, 100_001, '3']) assert.equal(parseHubToolEntryOp({ op: 'step', entryId: ID2, by }).ok, false);
   const actions = read('app/vendor-dashboard/on-the-day/actions.ts');
   const step = actions.slice(actions.indexOf("if (op.op === 'step')"), actions.indexOf("if (op.op === 'move')"));
   assert.match(step, /\.eq\('qty', stands\)/, 'a count is written only over the number it was worked out from');
   const tools = read(`${LIVE}/_components/hub-tools/entry-tools.tsx`);
   assert.doesNotMatch(tools, /op: 'count', entryId: [^}]*qty: next/, 'a count is sent as so many more, never as the number this phone shows');
+  assert.match(tools, /const stands = await readAgain\(id\);/, 'no answer means the number is read again, never guessed');
   assert.match(tools, /clearTimeout\(x\);\s*void latest\.current\(id\);/, 'leaving sends what still waits');
 });
 

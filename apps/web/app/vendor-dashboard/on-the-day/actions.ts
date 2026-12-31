@@ -1078,7 +1078,8 @@ export async function hubToolEntry(eventId: string, input: unknown): Promise<Hub
 
   if (op.op === 'step') {
     // Written only over the number it was worked out from: another phone's count in between is read again, never lost.
-    for (let go = 0; go < 6; go += 1) {
+    for (let go = 0; go < 12; go += 1) {
+      if (go > 0) await new Promise((r) => setTimeout(r, 15 + Math.random() * 40 * go));
       const { data: now, error: readErr } = await supabase
         .from('vendor_hub_tool_entries')
         .select('qty')
@@ -1089,7 +1090,9 @@ export async function hubToolEntry(eventId: string, input: unknown): Promise<Hub
       if (readErr) return { ok: false, error: 'That didn’t save — try again.' };
       if (!now) return { ok: false, error: 'That row is gone — refresh.' };
       const stands = (now as { qty: number }).qty;
+      if (op.by === 0) return { ok: true, qty: stands };
       const next = Math.max(0, Math.min(ENTRY_QTY_MAX, stands + op.by));
+      if (next === stands) return { ok: true, qty: stands };
       const { data: hit, error: stepErr } = await supabase
         .from('vendor_hub_tool_entries')
         .update({ qty: next })

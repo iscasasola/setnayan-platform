@@ -40,8 +40,9 @@ test('a write the database refused, or that found nothing, is said and nobody is
     const told = body.indexOf('notifyOtherParty(');
     assert.ok(wrote > 0 && wrote < failed && failed < nothing && nothing < told, name);
     assert.match(body.slice(failed, nothing), /return refused\(NOT_SAVED\)/, name);
-    // The page is read again with the words, so the meeting shows how it stands now.
-    assert.match(body.slice(nothing, told), /revalidatePath\([\s\S]*return refused\(/, name);
+    // Reading the page again here takes the button and the words under it away together (seen on a phone).
+    assert.match(body.slice(nothing, told), /return refused\(/, name);
+    assert.doesNotMatch(body.slice(nothing, told), /revalidatePath\(/, name);
   }
 });
 
@@ -56,4 +57,9 @@ test('"Mark delivered" says when it was not marked', () => {
   assert.match(body, /\.select\('item_id'\);\s*if \(error\) \{[\s\S]*?return refused\(NOT_SENT\);/);
   assert.match(body, /if \(!stamped \|\| stamped\.length === 0\) \{[\s\S]*?return refused\(/);
   assert.match(body, /ctx\.role !== 'vendor'\) return refused\(NOT_YOURS_TO_SEND\)/);
+});
+
+test('the day of a meeting proposed in the chat has a name a person can read', () => {
+  const card = code('app/_components/chat/meeting-step-card.tsx');
+  assert.match(card, /<DateRow\s+name="Day"/);
 });

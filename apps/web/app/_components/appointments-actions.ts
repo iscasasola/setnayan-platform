@@ -58,9 +58,9 @@ const refused = (message: string): Refused => ({ status: 'error', message });
 const NOT_SAVED = 'We could not save that. Try again.';
 const NOT_FOUND = 'This meeting could not be found. Refresh the page.';
 const PICK_A_TIME = 'Pick a day and a time for the meeting.';
-/** Another screen was first. The page is read again with these words, so the meeting shows how it stands. */
-const NO_LONGER_OPEN = 'This meeting was already answered.';
-const NO_LONGER_LIVE = 'This meeting is already off, or over.';
+/** Another screen was first. The page is NOT read again here: the button and these words would go away together. */
+const NO_LONGER_OPEN = 'This meeting was already answered. Refresh the page to see it.';
+const NO_LONGER_LIVE = 'This meeting is already off, or over. Refresh the page to see it.';
 
 function str(v: FormDataEntryValue | null, max = 200): string | null {
   if (typeof v !== 'string') return null;
@@ -349,7 +349,6 @@ export async function respondAppointment(formData: FormData): Promise<void | Ref
   if (!appt) return refused(NOT_FOUND);
   // Act only on a live proposal you did NOT author.
   if (appt.status !== 'proposed' || appt.initiated_by === actorRole) {
-    revalidatePath(revalidationTarget(returnPath));
     return refused(appt.status === 'proposed' ? 'A new time was already sent. The other side answers now.' : NO_LONGER_OPEN);
   }
 
@@ -398,7 +397,6 @@ export async function respondAppointment(formData: FormData): Promise<void | Ref
   }
   // Single-winner: the loser updated 0 rows. Nobody is notified, and the loser is told.
   if (!updated || updated.length === 0) {
-    revalidatePath(revalidationTarget(returnPath));
     return refused(NO_LONGER_OPEN);
   }
   const otherParty: AppointmentInitiator = actorRole === 'vendor' ? 'couple' : 'vendor';
@@ -464,7 +462,6 @@ async function cancelAppointment(formData: FormData): Promise<void | Refused> {
     return refused(NOT_SAVED);
   }
   if (!updated || updated.length === 0) {
-    revalidatePath(revalidationTarget(returnPath));
     return refused(NO_LONGER_LIVE);
   }
   await notifyOtherParty({

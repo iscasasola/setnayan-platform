@@ -68,6 +68,7 @@ import { CandidateDatePicker, type CandidateInsight } from './_components/candid
 import { ChineseSpecialistNudge } from './_components/chinese-specialist-nudge';
 import { markDateUndecided } from './actions';
 import Link from 'next/link';
+import { InfoTip } from '@/app/_components/info-tip';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { formatRecordedAt } from '@/lib/recorded-at';
 import { manilaDayKey } from '@/lib/manila-clock';
@@ -364,13 +365,10 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
           </Link>
           <PageMasthead title="Your date is set" />
           <p className="text-sn-2xl font-semibold text-ink">{formatEventDateWithPrecision(event.event_date, precision)}</p>
-          <p className="text-sn-base text-ink/70">
-            It&rsquo;s set because a supplier is booked on it. To move it, open{' '}
-            <Link href={`/dashboard/${eventId}/vendors`} className="font-medium text-terracotta underline-offset-2 hover:underline">
-              Suppliers
-            </Link>{' '}
-            and tap your date. A supplier who can&rsquo;t do the new day is asked first.
-          </p>
+          <p className="text-sn-base text-ink/70">It&rsquo;s set because a supplier is booked on it.</p>
+          <InfoTip labelAs="p" label="To move your date, open Suppliers and tap it" labelNode={<>To move it, open <Link href={`/dashboard/${eventId}/vendors`} className="font-medium text-terracotta underline-offset-2 hover:underline">Suppliers</Link> and tap your date</>} labelClassName="text-sn-base text-ink/70" align="start">
+            A supplier who can&rsquo;t do the new day is asked first.
+          </InfoTip>
         </section>
       );
     }

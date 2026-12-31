@@ -515,13 +515,9 @@ export function GovernedFields({
         ))}
         {/* The date moves through its own sheet on Suppliers (owner 1 Oct 2026); the other facts still go to support. */}
         {only.length === 1 && only[0] === 'date' ? (
-          <p className="text-xs text-ink/70" data-date-moves-in-suppliers="">
-            A supplier is booked on it. To move it, open{' '}
-            <Link href={`/dashboard/${eventId}/vendors`} className="font-medium text-terracotta underline-offset-2 hover:underline">
-              Suppliers
-            </Link>{' '}
-            and tap your date. A supplier who can&rsquo;t do the new day is asked first.
-          </p>
+          <InfoTip labelAs="p" label="To move your date, open Suppliers and tap it" labelNode={<>To move it, open <Link href={`/dashboard/${eventId}/vendors`} className="font-medium text-terracotta underline-offset-2 hover:underline">Suppliers</Link> and tap your date</>} labelClassName="text-xs text-ink/70" align="start">
+            A supplier is booked on it. One who can&rsquo;t do the new day is asked first.
+          </InfoTip>
         ) : (
           <InfoTip labelAs="p" label="Your set, because a supplier is booked on it. Contact support to change it" labelNode={<>Your {new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} {names.length === 1 ? 'is' : 'are'} set, because a supplier is booked on it.{' '} <Link href="/help" className="font-medium text-terracotta underline-offset-2 hover:underline"> Contact support </Link>{' '} to change it</>} labelClassName="text-xs text-ink/70" align="start">
             we’ll work it out with your booked suppliers.

@@ -72,7 +72,9 @@ test('the Hub keeps the whole day for them, and leaves out the doors to the clie
   assert.match(hub, /\) : opensClient \|\| kind === 'caterer' \? \(\s*<NonPhotoConsole/);
   // Nor does the live Hub's chat button.
   const live = read('app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx');
-  assert.match(live, /clientsAreClosed\(supabase, user\.id, profile\.vendor_profile_id\),\s*\]\);/);
+  assert.match(live, /const clientsClosed = await clientsAreClosed\(supabase, user\.id, profile\.vendor_profile_id\);/);
+  // Nor do its tools' rows.
+  assert.match(live, /const clientPages = !clientsClosed && ownShop;[\s\S]*liveToolHref\(m\.id, eventId, clientPages\)/);
   assert.match(live, /chatHref: booking\.threadId && !clientsClosed \? supplierChatHref/);
   // Their photo page closes back to the Hub, where they came from.
   const camera = read('app/vendor-dashboard/clients/[eventId]/editorial-media/page.tsx');

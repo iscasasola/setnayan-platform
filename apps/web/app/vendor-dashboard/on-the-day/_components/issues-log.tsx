@@ -207,13 +207,18 @@ function LocalIssuesLog({ eventId }: { eventId: string }) {
                 onClick={() => toggle(i.id)}
                 aria-pressed={i.resolved}
                 aria-label={i.resolved ? `Reopen issue` : `Mark issue resolved`}
-                className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition ${
-                  i.resolved
-                    ? 'border-success-400 bg-success-500 text-cream'
-                    : 'border-ink/25 bg-raised text-transparent hover:border-terracotta'
-                }`}
+                className="grid h-11 w-11 shrink-0 place-items-center"
               >
-                <Check aria-hidden className="h-4 w-4" strokeWidth={2.5} />
+                <span
+                  aria-hidden
+                  className={`grid h-6 w-6 place-items-center rounded-md border transition ${
+                      i.resolved
+                        ? 'border-success-400 bg-success-500 text-cream'
+                        : 'border-ink/25 bg-raised text-transparent hover:border-terracotta'
+                  }`}
+                >
+                  <Check className="h-4 w-4" strokeWidth={2.5} />
+                </span>
               </button>
               <span
                 className={`flex-1 text-sm ${i.resolved ? 'text-ink/40 line-through' : 'text-ink/80'}`}

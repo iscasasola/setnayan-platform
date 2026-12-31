@@ -289,7 +289,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'review_qr',
     label: 'Review QR',
-    blurb: 'A QR that sends your couple to confirm delivery and rate the booking.',
+    blurb: 'A code your guests scan to rate you at this event.',
     defaultOnFor: ['coordinate', 'capture', 'serve', 'perform', 'setup'],
     alwaysAvailable: true,
     requiresGrant: false,

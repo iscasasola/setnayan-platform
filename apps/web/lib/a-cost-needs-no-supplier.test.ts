@@ -33,6 +33,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { readExpenseEdit } from './expense-figures';
 import { stripComments } from './strip-comments';
 import {
   EVENT_COST_LABEL_MAX,
@@ -323,18 +324,17 @@ test('B2 · an edit that changes no row is REFUSED, not reported as saved', () =
   const src = code(ACTIONS);
   const at = src.indexOf('async function updateRecordedCost(');
   assert.notEqual(at, -1);
-  const body = src.slice(at, src.indexOf('\nexport async function recordEventCost('));
+  const body = src.slice(at, src.indexOf('\n}\n', at) + 2);
   assert.match(
     body,
-    /\.from\('event_costs'\)\s*\.update\(\{[^}]*amount_php: amountPhp, paid_php: paidPhp[^}]*\}\)\s*\.eq\('cost_id', costId\)\s*\.eq\('event_id', eventId\)\s*\.select\('cost_id'\)/,
-    'the edit must be scoped to the cost AND the event, and ask for the changed row back',
+    /\.from\('event_costs'\)\s*\.update\(\{ \.\.\.edit\.write, updated_at: [^}]*\}\)\s*\.eq\('cost_id', costId\)\s*\.eq\('event_id', eventId\)/,
+    'the edit must be scoped to the cost AND the event',
   );
-  assert.match(
-    body,
-    /if \(!changed \|\| changed\.length === 0\) \{\s*return \{ ok: false,/,
-    'a zero-row update must come back as a refusal',
-  );
-  assert.match(body, /if \(amountPhp === null \|\| amountPhp <= 0\)/, 'an edit may not zero an expense out');
+  assert.match(body, /await write\.select\('amount_php, paid_php'\)/, 'the edit must ask for the changed row back');
+  // No row came back: read again, a few times at most, and then refuse. "ok" is only answered after a row came back.
+  assert.match(body, /if \(!now\) continue;[\s\S]*ok: true,[\s\S]*\}\s*return \{ ok: false,[^}]*\};\s*\}\s*$/, 'a zero-row update must come back as a refusal');
+  assert.equal(body.match(/ok: true/g)?.length, 1);
+  assert.equal(readExpenseEdit({ get: (k) => (k === 'amount_php' ? '0' : null) }).ok, false, 'an edit may not zero an expense out');
   // The edit touches the two figures and nothing else — never the label, the
   // category or the event the row belongs to.
   assert.doesNotMatch(body, /plan_group_id|label:|event_id:/, 'the edit writes a column it has no business moving');

@@ -242,7 +242,7 @@ test('each switched-on tool opens itself, for this event', () => {
 });
 
 test('everybody who works the event sees the tools the shop switched on, not the default ones', () => {
-  assert.match(read(`${LIVE}/page.tsx`), /fetchDayOfOverride\(createAdminClient\(\), profile\.vendor_profile_id, eventId\)/);
+  assert.match(read(`${LIVE}/page.tsx`), /readSavedDayTools\(createAdminClient\(\), profile\.vendor_profile_id, eventId\)/);
 });
 
 test('Set list reuses Song Desk’s sets, open, with ▲ ▼ through the folded set action', () => {

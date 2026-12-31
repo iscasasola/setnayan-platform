@@ -42,7 +42,7 @@ import { ReadFailedBody } from '../_components/set-two/read-failed';
 import { resolveDayOfConsoleKind, type DayOfConsoleKind } from '@/lib/vendor-day-of';
 import { resolveModules } from '@/lib/vendor-dayof-modules';
 import { readHubToolSuggestions } from '@/lib/hub-tool-suggestions.server';
-import { fetchDayOfOverride } from '@/lib/vendor-dayof-config';
+import { readSavedDayTools } from '@/lib/vendor-dayof-config';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import {
   vendorDayOfFreeUntilIso,
@@ -96,7 +96,7 @@ import {
 } from './_components/on-demand';
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readVendorStanding, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -594,6 +594,10 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
     }),
     fetchRunOfShowBlocks(booking.eventId),
   ]);
+  // The owner and Shop Managers choose the shop's tools; everybody else on the team sees what is on. A role that
+  // couldn't be read says that, never that somebody else decides.
+  const standing = await readVendorStanding(supabase, input.userId, profile.vendor_profile_id).catch(() => 'unread' as const);
+  const toolsClosed = standing === 'unread' ? 'We couldn’t load your role just now. Reload to change these.' : canManageVendor(standing?.role ?? null) ? null : 'The owner or a Shop Manager chooses these.';
   const scheduleHref = run ? `/dashboard/${booking.eventId}/schedule` : `/vendor-dashboard/clients/${booking.eventId}?tab=schedule`;
 
   return (
@@ -603,7 +607,11 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
           dark, or for the coordinator, who reads the inbox instead. */}
       {input.kind !== 'coordinator' ? <VendorStatusUpdates eventId={booking.eventId} /> : null}
       <div id="hub-tools" className="scroll-mt-28" data-tour="hub-setup">
-        <ModuleConfigurator eventId={booking.eventId} modules={tools} />
+        {tools ? (
+          <ModuleConfigurator eventId={booking.eventId} modules={tools} closed={toolsClosed} />
+        ) : (
+          <ShopEmpty>We couldn&rsquo;t load this event&rsquo;s tools just now. Reload in a moment. Nothing was lost.</ShopEmpty>
+        )}
       </div>
       <HubRunOfShow blocks={blocks} moreHref={input.opensClient || run ? scheduleHref : null} all={!input.opensClient && !run} />
       {coordinatorDoors}
@@ -630,13 +638,16 @@ async function readEventTools({
   /** The brief's `booked_categories`, already read by the page (one brief per render). Null = refused or not read —
    *  the tile set then falls back to the shop's whole service list, as the shipped configurator did. */
   bookedCategories: string[] | null;
-}): Promise<ConfiguratorModule[]> {
+}): Promise<ConfiguratorModule[] | null> {
   const eventTiles = tilesForVendorCategories(bookedCategories);
   // 🧰 With Admin › Categories › Hub tools for this booking: suggested hub tools start ON (never a gate).
-  const [override, hubSuggestions] = await Promise.all([
-    fetchDayOfOverride(supabase, vendorProfileId, eventId),
+  const [saved, hubSuggestions] = await Promise.all([
+    // The booking is this shop's (the Hub's own list), and the row opens only to the owner and Shop Managers.
+    readSavedDayTools(createAdminClient(), vendorProfileId, eventId),
     readHubToolSuggestions(supabase, eventTiles),
   ]);
+  if (saved.state === 'unread') return null;
+  const override = saved.state === 'saved' ? saved.ids : null;
   const modules: ConfiguratorModule[] = resolveModules(services, eventTiles, override, hubSuggestions).map((m) => ({
     id: m.id,
     label: m.label,

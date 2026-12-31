@@ -505,7 +505,7 @@ export function resolveEventVenues(bookings: VenueBookings, event: EventVenueCol
     reception = { role: 'reception', ...bookings.reception, photo: receptionPhoto, ...receptionDrawing };
   } else {
     const p = shopPin('reception') ?? pin(event.venue_latitude, event.venue_longitude);
-    const name = clean(event.venue_name) ?? clean(event.std_film_venue_name);
+    const name = clean(event.std_film_venue_name) ?? clean(event.venue_name);
     const address = clean(event.venue_address);
     if (name || address || p.latitude != null) reception = { role: 'reception', name, address, ...p, photo: receptionPhoto, ...receptionDrawing };
   }

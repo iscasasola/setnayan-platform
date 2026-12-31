@@ -1485,6 +1485,9 @@ export function overlayHubDraftEvent<T extends Record<string, unknown>>(
   const picks = draft.fixedStyles && Object.keys(draft.fixedStyles).length > 0 ? draft.fixedStyles : null;
   if (Object.keys(draft.events).length === 0 && !picks) return row;
   const out: Record<string, unknown> = { ...row, ...draft.events };
+  /* 📍 The place is one name (migration 20271417500484 keeps the two columns equal once saved): a drafted one, or one
+     taken out, is what every preview reads, whichever column it asks. */
+  if ('std_film_venue_name' in draft.events && 'venue_name' in row) out.venue_name = draft.events.std_film_venue_name || null;
   /* 🎨 A Mood Board the couple PAINTED wins over a theme's drafted fill — the
      owner's rule is "the priority palette will always be based on the mood
      board". (A theme-written board is re-seeded by the next pick.) */

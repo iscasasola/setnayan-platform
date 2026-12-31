@@ -97,7 +97,7 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
           </p>
         ) : null}
         {supplierFrames !== 0 ? (
-          <p className="mt-1 text-[14px] text-ink/70" data-download-all="suppliers">
+          <p className="mt-1 text-sn-base text-ink/70" data-download-all="suppliers">
             {supplierWords}
           </p>
         ) : null}

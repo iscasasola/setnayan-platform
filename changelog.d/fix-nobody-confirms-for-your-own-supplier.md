@@ -5,5 +5,6 @@
 - The plan reads "Your record of what you agreed."; the pay hint no longer points to a chat.
 - A change is no longer proposed to a supplier without a shop, as nobody there can accept it: the button leads to the price itself. An old ask says nobody can answer it and can be taken back.
 - A supplier on Setnayan is as it was.
+- Where two price brackets of an older card overlap, the short and the full quotation now take the same one: the lowest "from", then the smaller range.
 
 SPEC IMPACT: None

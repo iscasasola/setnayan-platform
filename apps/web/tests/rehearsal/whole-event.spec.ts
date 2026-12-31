@@ -1608,12 +1608,14 @@ test('one whole event, both sides', async ({ browser }) => {
       .poll(() => lookUp(`SELECT (document_r2_key IS NOT NULL)::text FROM public.event_paperwork WHERE event_id = '${E.eventId}' AND document_type = 'psa_birth_cert_partner_1'`).trim(), LONG)
       .toBe('true');
     check('its scan is kept');
-    // The last of the list, so landing at the top of the page is caught.
-    await open(couple, `${event}/documents`);
-    await couple.locator('a[href*="canonical_interview_complete"]:visible').first().click();
-    // Paperwork opens as a panel over Documents, at that document.
-    await expect(couple.locator('#doc-canonical_interview_complete:visible').first()).toBeInViewport(LONG);
-    check('a document in Documents opens its own card');
+    // From low in the list, so landing at the top of the page is caught; three of them, since the jump once missed by timing.
+    for (const doc of ['canonical_interview_complete', 'banns_posted', 'canonical_interview_complete']) {
+      await open(couple, `${event}/documents`);
+      await couple.locator(`a[href*="${doc}"]:visible`).first().click();
+      // Paperwork opens as a panel over Documents, at that document.
+      await expect(couple.locator(`#doc-${doc}:visible`).first(), doc).toBeInViewport(LONG);
+    }
+    check('a document in Documents opens its own card, three times of three');
   }, [PAPERS]);
 
   // ── L9 · THE PRODUCTION SHEET ───────────────────────────────────────────
@@ -1706,10 +1708,22 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(card.getByRole('button', { name: 'Unhide' })).toBeVisible(LONG);
     await expect.poll(hidden, LONG).toBe('true');
     check('hidden');
+    const memories = async () => {
+      const shown = lookUp(`SELECT ((SELECT count(*) FROM public.papic_guest_captures WHERE event_id = '${E.eventId}' AND hidden_at IS NULL)
+        + (SELECT count(*) FROM public.papic_photos WHERE event_id = '${E.eventId}' AND hidden_at IS NULL))::text`).trim();
+      await open(couple, `${event}/galleries`);
+      const papic = couple.locator('article:visible', { has: couple.getByRole('heading', { name: 'Papic — candid photos' }) }).first();
+      await expect(papic).toContainText(shown === '0' ? 'Collecting' : `Ready · ${shown}`, LONG);
+      return shown;
+    };
+    check(`Memories counts ${await memories()} without it`);
+    await open(couple, `${event}/studio/papic/moderation`);
     await card.getByRole('button', { name: 'Unhide' }).click();
     await expect(card.getByRole('button', { name: 'Hide from Memories' })).toBeVisible(LONG);
     await expect.poll(hidden, LONG).toBe('false');
     check('and brought back');
+    check(`Memories counts ${await memories()} with it`);
+    await open(couple, `${event}/studio/papic/moderation`);
     await card.getByRole('button', { name: /^Block / }).click();
     await expect(card.getByRole('button', { name: /^Unblock / })).toBeVisible(LONG);
     check('their camera is stopped');
@@ -1727,6 +1741,42 @@ test('one whole event, both sides', async ({ browser }) => {
       lookUp(`UPDATE public.events SET papic_on = ${was} WHERE event_id = '${E.eventId}' RETURNING event_id`);
     }
   });
+
+  // ── L13 · A SUPPLIER ASKS TO SEE THE PLAN ───────────────────────────────
+  const LOOK = 'L13 · A supplier asks to see the plan';
+  const WHY = 'So we know when to set up';
+  const askBox = () => supplier.locator('[data-ask-access]:visible').first();
+  await walk.step(LOOK, 'The supplier asks for two parts', () => supplier, async (check) => {
+    await open(supplier, `${client}?tab=overview`);
+    await askBox().locator('[data-ask-access-parts], button[aria-haspopup="listbox"]').locator('visible=true').first().click();
+    for (const part of ['schedule', 'seat_plan']) await supplier.locator(`[data-pick-option="${part}"]:visible`).first().click();
+    await supplier.keyboard.press('Escape');
+    await askBox().getByLabel('Why you need it (optional)').fill(WHY);
+    await askBox().getByRole('button', { name: 'Send request' }).click();
+    await expect(askBox().locator('[data-ask-access-waiting]')).toBeVisible(LONG);
+    await again(supplier);
+    await expect(askBox().locator('[data-ask-access-waiting]'), 'still waiting after a reload').toBeVisible(LONG);
+    check('asked, and still waiting after a reload');
+  });
+  await walk.step(LOOK, 'The couple shares one part and declines the other', () => couple, async (check) => {
+    await open(couple, `${event}/access-requests`);
+    const card = couple.locator('li:visible', { has: couple.getByRole('heading', { name: /is asking for access$/ }), hasText: WHY }).first();
+    await card.getByRole('listitem').filter({ hasText: 'The schedule of the day' }).getByRole('button', { name: 'Share' }).click();
+    await card.getByRole('listitem').filter({ hasText: 'Look up where a guest is sitting' }).getByRole('button', { name: 'Decline' }).click();
+    await expect(card).toContainText('2 of 2 decided');
+    await card.getByRole('button', { name: 'Send my answer' }).click();
+    await expect(couple.getByText('you shared some of it').filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(card).toHaveCount(0);
+    check('answered part by part, and it leaves the waiting list');
+  }, [LOOK]);
+  await walk.step(LOOK, 'The supplier has the shared part and not the other', () => supplier, async (check) => {
+    await open(supplier, `${client}?tab=overview`);
+    const rows = askBox().locator('[data-ask-access-held] li');
+    await expect(rows).toHaveCount(1, LONG);
+    await expect(rows.first()).toContainText('Schedule');
+    await expect(askBox().locator('[data-ask-access-answer]')).toBeVisible();
+    check(`they hold: ${(await rows.first().innerText()).trim()}`);
+  }, [LOOK]);
 
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.

@@ -48,6 +48,7 @@ import {
 } from '@/lib/wedding-traditions';
 import { isChineseWedding, isChineseOverlay } from '@/lib/chinese-wedding';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { LandsAtHash } from '@/app/_components/lands-at-hash';
 import { ReadRefusedNotice } from '../_components/read-refused-notice';
 import {
   markPaperworkReceived,
@@ -288,6 +289,7 @@ export default async function PaperworkPage({ params }: Props) {
             return (
               // 🔗 A checklist task opens THIS card (`paperworkDocAnchor`, lib/checklist.ts CHECKLIST_TASK_DOORS).
               <li key={docType} id={paperworkDocAnchor(docType)} className="scroll-mt-24">
+                <LandsAtHash id={paperworkDocAnchor(docType)} />
                 <DocumentCard
                   eventId={eventId}
                   eventDate={event.event_date}
@@ -1029,6 +1031,7 @@ function ExtraRowsSection({
       <ul className="space-y-4">
         {extras.map((r) => (
           <li key={r.id} id={paperworkDocAnchor(r.document_type)} className="scroll-mt-24">
+            <LandsAtHash id={paperworkDocAnchor(r.document_type)} />
             <DocumentCard
               eventId={eventId}
               eventDate={eventDate}

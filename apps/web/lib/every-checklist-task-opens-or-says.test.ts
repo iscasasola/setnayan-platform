@@ -150,6 +150,10 @@ test('the Paperwork cards wear the anchor the doors use', () => {
   assert.match(read(join(EVENT_APP, 'paperwork/page.tsx')), /<li key=\{docType\} id=\{paperworkDocAnchor\(docType\)\}/);
   // The Documents page opens the same card: it named an id no card has, and landed at the top (walk, 31 Dec 2026).
   assert.match(read(join(EVENT_APP, 'documents/page.tsx')), /paperwork#\$\{paperworkDocAnchor\(row\.document_type\)\}/);
+  // And each card brings itself up: the browser's own jump misses a card that is drawn after it (walk, 31 Dec 2026).
+  const cards = read(join(EVENT_APP, 'paperwork/page.tsx'));
+  assert.equal(cards.match(/<LandsAtHash id=\{paperworkDocAnchor\(/g)?.length, cards.match(/ id=\{paperworkDocAnchor\([^>]*className="scroll-mt-24"/g)?.length);
+  assert.match(cards, /<LandsAtHash id=\{paperworkDocAnchor\(docType\)\}/);
 });
 
 test('every note is one short plain line', () => {

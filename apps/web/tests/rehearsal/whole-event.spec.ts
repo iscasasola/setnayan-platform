@@ -1849,21 +1849,24 @@ test('one whole event, both sides', async ({ browser }) => {
 
   // ── L16 · KEEPSAKES ─────────────────────────────────────────────────────
   const KEEP = 'L16 · Keepsakes';
-  await walk.step(KEEP, 'Download all says the supplier’s photos are not in it', () => couple, async (check) => {
+  await walk.step(KEEP, 'Download all includes the photos the supplier took', () => couple, async (check) => {
     await open(couple, `${event}/memories/download-all`);
     await expect(couple.locator('[data-download-all="summary"]:visible').first()).toBeVisible(LONG);
-    await expect(couple.locator('[data-download-all="suppliers"]')).toHaveCount(0);
-    check('with no supplier photo it says nothing about them');
-    // One the couple is shown, one the supplier's lane has hidden: only the first is counted.
+    await expect(couple.locator('[data-download-part^="suppliers:"]')).toHaveCount(0);
+    check('with no supplier photo there is no zip for them');
+    // One the couple is shown, one that is hidden: only the first is in the zip.
     const added = lookUp(`WITH added AS (
-      INSERT INTO public.vendor_papic_captures (vendor_profile_id, event_id, r2_object_key, media_type, consent_basis, nsfw_checked, hidden_at)
-      VALUES ('${SHOP.id}', '${E.eventId}', 'r2://media/rehearsal/supplier-shown.jpg', 'photo', 'event_consent', true, NULL),
-             ('${SHOP.id}', '${E.eventId}', 'r2://media/rehearsal/supplier-hidden.jpg', 'photo', 'event_consent', true, now())
+      INSERT INTO public.vendor_papic_captures (vendor_profile_id, event_id, r2_object_key, media_type, orig_bytes, consent_basis, nsfw_checked, hidden_at)
+      VALUES ('${SHOP.id}', '${E.eventId}', 'r2://media/rehearsal/supplier-shown.jpg', 'photo', 2097152, 'event_consent', true, NULL),
+             ('${SHOP.id}', '${E.eventId}', 'r2://media/rehearsal/supplier-hidden.jpg', 'photo', 2097152, 'event_consent', true, now())
       RETURNING 1) SELECT count(*) FROM added`);
     expect(added.trim()).toBe('2');
     await again(couple);
-    await expect(couple.locator('[data-download-all="suppliers"]:visible').first()).toHaveText('1 photo or clip your suppliers took is not in these zips.', LONG);
-    check('it says one is left out, and does not count the hidden one');
+    const theirs = couple.locator('[data-download-part^="suppliers:"]:visible').first();
+    await expect(theirs).toContainText('Your suppliers', LONG);
+    await expect(theirs).toContainText(/\b1 photo\b/);
+    await expect(theirs).toContainText('2 MB');
+    check(`their zip is listed, without the hidden one: ${(await theirs.innerText()).replace(/\s+/g, ' ')}`);
   });
   await walk.step(KEEP, 'The countdown and thank-you videos open', () => couple, async (check) => {
     for (const path of ['memories/countdown', 'memories/thank-you']) {

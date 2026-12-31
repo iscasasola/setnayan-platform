@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { InfoTip } from '@/app/_components/info-tip';
 import { formatBytes, formatFileCount, partFingerprint } from '@/lib/papic-download-all-core';
-import { countSupplierFramesLeftOut, readDownloadPlan, ZIP_KEEP_HOURS } from '@/lib/papic-download-all.server';
+import { readDownloadPlan, ZIP_KEEP_HOURS } from '@/lib/papic-download-all.server';
 import { DownloadAllParts, type PartRow } from './download-all-parts';
 
 export const dynamic = 'force-dynamic';
@@ -36,11 +36,7 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
   if (!membership || membership.member_type !== 'couple') notFound();
 
   // 📸 How long this event's originals are kept (owner question 30), read beside the plan; null = unread.
-  const [read, keptMonths, supplierFrames] = await Promise.all([
-    readDownloadPlan(supabase, eventId),
-    readOriginalsKeptMonths(eventId),
-    countSupplierFramesLeftOut(supabase, eventId),
-  ]);
+  const [read, keptMonths] = await Promise.all([readDownloadPlan(supabase, eventId), readOriginalsKeptMonths(eventId)]);
 
   if (!read.ok) {
     return (
@@ -66,11 +62,6 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
     fp: partFingerprint(p),
   }));
 
-  // 🤝 Memories shows the suppliers' photos; the zips leave them out. Said with the number, or without it when unread.
-  const supplierWords =
-    supplierFrames === null
-      ? 'Photos your suppliers took are not in these zips.'
-      : `${supplierFrames.toLocaleString('en-PH')} ${supplierFrames === 1 ? 'photo or clip' : 'photos and clips'} your suppliers took ${supplierFrames === 1 ? 'is' : 'are'} not in these zips.`;
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-6">
       <PageMasthead title="Download all" />
@@ -78,7 +69,8 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
         <p className="flex items-center gap-1.5 text-[17px] font-semibold text-ink">
           Download all
           <InfoTip label="About these zips" align="start">
-            One zip set per chapter, then Unsorted (photos in no chapter). A chapter bigger than about 2 GB comes in numbered
+            One zip set per chapter, then Unsorted (photos in no chapter), then the photos your
+            suppliers took, in a folder with each supplier’s name. A set bigger than about 2 GB comes in numbered
             parts. Photos are the originals while we keep them —{' '}
             {keptMonths === null ? 'for the time your plan keeps them' : `${originalsKeptWords(keptMonths)} after your event’s last day`}
             {' '}— then the 720p copies; location data is removed. A photo in two chapters is in both. Each zip is made when you press it and is
@@ -94,11 +86,6 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
           <p className="mt-1 text-[13px] text-warn-800" data-download-all="missing">
             {missing.toLocaleString('en-PH')} {missing === 1 ? 'file is' : 'files are'} missing from storage and can&rsquo;t be
             included.
-          </p>
-        ) : null}
-        {supplierFrames !== 0 ? (
-          <p className="mt-1 text-sn-base text-ink/70" data-download-all="suppliers">
-            {supplierWords}
           </p>
         ) : null}
       </div>

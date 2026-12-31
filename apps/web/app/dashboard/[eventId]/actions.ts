@@ -168,7 +168,7 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
   // The date as it stands — read FAIL-CLOSED: an unread row is not "no date yet".
   const { data: priorRow, error: priorErr } = await supabase
     .from('events')
-    .select('event_date, event_date_precision, slug, date_candidates, date_window_start')
+    .select('event_date, event_date_precision, slug, date_candidates, date_window_start, date_months')
     .eq('event_id', eventId)
     .maybeSingle();
   if (priorErr || !priorRow) return { ok: false, error: DATE_NOT_SAVED };
@@ -295,7 +295,9 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
   if (!shifted.ok) {
     console.error('[event-date] the schedule did not follow the date:', shifted.error);
     // A first date leaves no old day behind: nothing "stayed".
-    const hadADate = Boolean(prior.date || priorRow.date_window_start || priorRow.date_candidates?.length);
+    const hadADate = Boolean(
+      prior.date || priorRow.date_window_start || priorRow.date_candidates?.length || priorRow.date_months?.length,
+    );
     if (hadADate) {
       notes.push(
         shifted.error === SCHEDULE_ON_OLD_DAYS

@@ -93,7 +93,7 @@ test('every door that settles the date moves the Schedule, and a month is no day
   // Lines on several old days have their own sentence.
   assert.match(src('app/dashboard/[eventId]/actions.ts'), /shifted\.error === SCHEDULE_ON_OLD_DAYS\s*\? 'Your Schedule is still on its old days\. Change them on the Schedule\.'/);
   // A first date says neither.
-  assert.match(src('app/dashboard/[eventId]/actions.ts'), /const hadADate = Boolean\(prior\.date \|\| priorRow\.date_window_start \|\| priorRow\.date_candidates\?\.length\);\s*if \(hadADate\) \{/);
+  assert.match(src('app/dashboard/[eventId]/actions.ts'), /const hadADate = Boolean\(\s*prior\.date \|\| priorRow\.date_window_start \|\| priorRow\.date_candidates\?\.length \|\| priorRow\.date_months\?\.length,\s*\);\s*if \(hadADate\) \{/);
   // The first of a month is not the event's day: no chapter is "before" it and no new one starts on it.
   assert.match(src('app/dashboard/[eventId]/schedule/page.tsx'), /\n\s*eventDay: knownDay,/);
   assert.match(src('app/dashboard/[eventId]/schedule/_components/chapter-sheets.tsx'), /useState<string>\(lastDay \?\? standsOn \?\? todayDay\(\)\)/);

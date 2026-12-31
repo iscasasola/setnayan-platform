@@ -102,6 +102,9 @@ import { readRoleNames } from '@/lib/role-names.server';
 import { incDressCodeStarter } from './inc-dress-code-starter';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchScheduleBlocks } from '@/lib/schedule';
+import { limitedHelperRefusal, moodBoardHostRefusal, moodBoardPhotosRefusal } from '@/lib/host-gate';
+import { MOOD_BOARD_CHECK_FAILED, MOOD_BOARD_PHOTOS_REFUSAL } from '@/lib/mood-board-gate';
+import { MoodBoardRead, type MoodBoardReadFacts } from './mood-board-read';
 
 /** The suppliers a part may be ASKED — the booked marketplace shop, named by its key (see the read). */
 export const BOOKED_SUPPLIER_SELECT = 'vendor_id, vendor_name, shop:vendor_profiles!event_vendors_marketplace_vendor_id_fkey ( services )';
@@ -1010,6 +1013,9 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
       dressLists,
       roleTally: guestRoleTally(guests),
       finalizations: finalizationRecords,
+      reception: receptionSummary,
+      themeName: (event as { moodboard_theme_name?: string | null }).moodboard_theme_name?.trim() || null,
+      themeDescription: (event as { moodboard_theme_description?: string | null }).moodboard_theme_description?.trim() || null,
       /* 🎂 Each celebrant, woman or man (owner 2026-11-05, (L)) — the row then draws only their column(s). */
       celebrants: guests
         .filter((g) => g.role === 'celebrant' || (g.extra_roles ?? []).includes('celebrant'))
@@ -1050,7 +1056,49 @@ export async function InspirationBoardBody({ eventId }: { eventId: string }) {
 export async function MoodBoardEditor({ eventId }: { eventId: string }) {
   const board = await buildMoodBoard(eventId, false);
   if (!board.ok) return <CouldNotLoad />;
-  const { storeShell, jumpLinks, provider, parts } = board;
+  const { storeShell, jumpLinks, provider, parts, studio } = board;
+  /* 👁 The same questions the saves ask, asked before anything is drawn: who doesn't host reads the board, and changes
+     its photos only when the hosts gave them that. */
+  const [hostWhy, partWhy, photosWhy] = await Promise.all([
+    moodBoardHostRefusal(eventId),
+    limitedHelperRefusal(eventId, 'mood_board'),
+    moodBoardPhotosRefusal(eventId),
+  ]);
+  if (hostWhy !== null) {
+    const unread = [hostWhy, partWhy, photosWhy].includes(MOOD_BOARD_CHECK_FAILED);
+    const photosToo = partWhy === null && photosWhy === null;
+    const labels = new Map((await getInspirationParts()).parts.map((p) => [p.slotKey, p.label]));
+    const facts: MoodBoardReadFacts = {
+      themeName: studio.themeName,
+      themeDescription: studio.themeDescription,
+      palette: studio.palette,
+      finalizations: studio.finalizations,
+      /* A starter list nobody saved is a suggestion to the hosts, not their dress code. */
+      dressLists: studio.dressLists?.incStarter ? { dos: [], donts: [] } : studio.dressLists,
+      reception: studio.reception,
+      photos: studio.inspirations.map((it) => ({ part: labels.get(it.slot_key) ?? 'Other', url: it.image_url })),
+    };
+    return (
+      <div className="pb-24" data-mood-board="page">
+        <PageMasthead title="Mood Board" />
+        <div className="space-y-6">
+          <MoodBoardRead
+            why={unread ? MOOD_BOARD_CHECK_FAILED : photosToo ? `${hostWhy} You can add and change the photos.` : MOOD_BOARD_PHOTOS_REFUSAL}
+            facts={facts}
+            photoBoard={photosToo ? parts.inspiration : null}
+          />
+          {parts.colours}
+          {photosToo ? (
+            <section id="share" className="space-y-4 border-t border-ink/10 pt-6">
+              {parts.shareWords}
+              {parts.shareButton}
+            </section>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">{parts.pdfs}</div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="pb-24" data-mood-board="page">
       <PageMasthead title="Mood Board" />

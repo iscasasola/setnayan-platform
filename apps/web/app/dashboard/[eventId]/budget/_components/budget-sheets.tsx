@@ -52,7 +52,7 @@ import {
 import type { CostCategoryOption } from '@/lib/event-costs';
 import { deletePayment, logScheduledPayment } from '../actions';
 import { deleteEventCost, recordEventCost } from '../cost-actions';
-import { EXPENSE_WAS } from '@/lib/expense-figures';
+import { EXPENSE_WAS } from '@/lib/expense-was';
 import { Peso } from './budget-summary';
 import type { BudgetOpen, SupplierExtras } from './budget-screen';
 import styles from './budget-page.module.css';

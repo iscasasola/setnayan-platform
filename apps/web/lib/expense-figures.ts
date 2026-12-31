@@ -12,13 +12,11 @@
  * Pure: no I/O.
  */
 import { parseCostAmountPhp } from './event-costs';
+import { EXPENSE_WAS } from './expense-was';
 import { formatPhp } from './php';
 
 export type ExpenseFigures = { amountPhp: number; paidPhp: number };
 export type ExpenseField = 'amount' | 'paid';
-
-/** The form field that says what a figure was changed from. */
-export const EXPENSE_WAS = { amount: 'amount_was', paid: 'paid_was' } as const;
 
 export type ExpenseEdit =
   | { ok: true; write: { amount_php?: number; paid_php?: number }; was: Partial<Record<ExpenseField, number>> }

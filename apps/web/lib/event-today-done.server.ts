@@ -68,12 +68,19 @@ export async function readEventDoneToday(supabase: SupabaseClient, eventId: stri
     ...payRows
       .filter((p) => !(p.is_deposit_record && refusedFirst.has(p.vendor_id)))
       .map((p) => ({
-        key: `done:pay:${p.payment_id}`,
+        key: `${PAID_ROW}${p.payment_id}`,
         ...finishedPayment(names.get(p.vendor_id) ?? 'your supplier', paymentWaitsForConfirm(p, shopConfirms.has(p.vendor_id)) ? 'waits' : balances.get(p.vendor_id)),
       })),
     ...tasks.map((t) => ({ key: `done:task:${t.item_id}`, title: t.title?.trim() || 'A plan task', line: 'Done' })),
     ...((steps.data ?? []) as Array<{ item_id: string; label: string | null }>).map((t) => ({ key: `done:step:${t.item_id}`, title: t.label?.trim() || 'A plan step', line: 'Done' })),
   ];
+}
+
+const PAID_ROW = 'done:pay:';
+
+/** The same rows for somebody who can't record a payment (a coordinator): what the hosts paid is not on their list. */
+export function doneWithoutPayments(done: EventTodayDone[] | null): EventTodayDone[] | null {
+  return done?.filter((d) => !d.key.startsWith(PAID_ROW)) ?? null;
 }
 
 /** Budget's balance for this supplier, or `unknown` where the viewer may not see amounts or a read did not answer. */

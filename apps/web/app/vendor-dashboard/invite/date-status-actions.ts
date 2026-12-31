@@ -1,6 +1,8 @@
 'use server';
 
 import { blockClosesDay, NOT_AVAILABLE_COLUMNS, notAvailableShapeOf, notAvailableWindowFilter } from '@/lib/not-available';
+import { readRefusedCards } from '@/lib/agreed-full-days.server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { readShopDays } from '@/lib/shop-days-read';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
@@ -55,7 +57,9 @@ export async function resolveVendorDateStatus(dateIso: string): Promise<{
   if (!profile) return empty;
   const vendorProfileId = (profile as { vendor_profile_id: string }).vendor_profile_id;
 
-  const [blocksRes, dayStatesRes, bookingsRes, waitlistRes] = await Promise.all([
+  const [refused, blocksRes, dayStatesRes, bookingsRes, waitlistRes] = await Promise.all([
+    // 🔢 Full from the yes on, before a first payment (`lib/agreed-full-days.ts`).
+    readRefusedCards(createAdminClient(), { vendorProfileId, from: dateIso, to: dateIso }),
     // Manila day (+08 — the window was UTC before 2026-10-14), and every block that can touch it: a one-off
     // overlapping it or a REPEAT that began before it (`lib/not-available.ts`). The rule picks below.
     readShopDays(supabase, 'closed', vendorProfileId, `block_label, blocked_at, blocked_until, ${NOT_AVAILABLE_COLUMNS}`, (q) =>
@@ -92,8 +96,8 @@ export async function resolveVendorDateStatus(dateIso: string): Promise<{
     blockLabels,
     locked: dayStates.includes('locked'),
     whitelist: dayStates.includes('whitelist'),
-    bookedCount: (bookingsRes.data ?? []).length,
+    bookedCount: Math.max((bookingsRes.data ?? []).length, refused?.byDay.has(dateIso) ? 1 : 0),
     waitlistCount: waitlistRes.count ?? 0,
-    unread: failed.length > 0,
+    unread: failed.length > 0 || refused === null,
   };
 }

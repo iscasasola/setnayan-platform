@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Eye, FileText, Info, Share, X } from 'lucide-react';
 import { OpenFileLink } from '@/app/_components/open-file-link';
 import { actionButtonClass } from '@/components/action-button-class';
-import { formatFileSize, statusLabel, type VendorContractRow } from '@/lib/contracts';
+import { CONTRACT_FILE_UNOPENED, formatFileSize, statusLabel, type VendorContractRow } from '@/lib/contracts';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { cancelContract, publishContractToCouple } from '../actions';
 import { eventDateWords, formatCalendarDate, knownEventDay } from '@/lib/event-date-words';
@@ -39,10 +39,13 @@ export function ContractReadFailed({ contractId }: { contractId: string }) {
 /** The opened contract — drawn from the page's reads, nothing fetched here (the lab draws it from fixtures). */
 export function ContractBody({
   contract,
+  fileHref,
   event,
   eventFailed,
 }: {
   contract: VendorContractRow;
+  /** The signed link to the PDF (`contractFileHref`); null = it could not be made, and the row says so. */
+  fileHref: string | null;
   event: { display_name: string | null; event_date: string | null; event_date_precision?: string | null } | null;
   eventFailed: boolean;
 }) {
@@ -86,17 +89,19 @@ export function ContractBody({
         <PartRow
           icon={FileText}
           title={contract.file_name}
-          sub={`${formatFileSize(contract.file_size_bytes)} · PDF`}
+          sub={fileHref ? `${formatFileSize(contract.file_size_bytes)} · PDF` : CONTRACT_FILE_UNOPENED}
           end={
-            <OpenFileLink
-              href={contract.file_url}
-              target="_blank"
-              rel="noreferrer"
-              className={actionButtonClass('info', { extra: '!min-h-9 !text-[13px]' })}
-            >
-              <Share aria-hidden strokeWidth={1.75} />
-              <span>View / download</span>
-            </OpenFileLink>
+            fileHref ? (
+              <OpenFileLink
+                href={fileHref}
+                target="_blank"
+                rel="noreferrer"
+                className={actionButtonClass('info', { extra: '!min-h-9 !text-[13px]' })}
+              >
+                <Share aria-hidden strokeWidth={1.75} />
+                <span>View / download</span>
+              </OpenFileLink>
+            ) : undefined
           }
         />
       </PartList>

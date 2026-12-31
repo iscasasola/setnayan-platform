@@ -615,7 +615,7 @@ const SENTENCES_THAT_EARNED_THEIR_KEEP: Array<{ file: string; keeps: RegExp; why
   },
   {
     file: 'force-majeure/page.tsx',
-    keeps: /7-day auto-resolution timer/,
+    keeps: /After 7 days an open flag is marked Escalated/,
     why: 'a judgement desk where NOT deciding is itself a decision has to say so on the screen',
   },
   /* ⚖ MONEY'S LEDE WAS RETIRED 2026-08-25 AND ITS REASON RETIRED WITH IT.

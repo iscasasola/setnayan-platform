@@ -50,6 +50,6 @@ test('the sent screen is full screen, a real link, and counts down to Home', () 
   assert.match(src, /router\.replace\(homeHref\)/, 'the countdown does not go Home');
   assert.match(src, /\{words\.countdown\}/, 'the countdown is not visible');
   const page = read('app/pay/[reference]/page.tsx');
-  assert.match(page, /const justSent = search\.sent === '1' && !needsBetterProof;/);
+  assert.match(page, /const justSent = search\.sent === '1' && !needsBetterProof && !other;/);
   assert.match(page, /<SentScreen\s+homeHref=\{payable\.home\}/);
 });

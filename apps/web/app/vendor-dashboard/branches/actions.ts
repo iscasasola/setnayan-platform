@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { payPath } from '@/lib/pay-path';
+import { keepFirstTwin, openTwinReference } from '@/lib/one-press-one-order';
 import { railForNewOrder } from '@/lib/rail-for-new-order';
 import { isPayChannel, PAYMENTS_PAUSED_MESSAGE, type PayChannel } from '@/lib/payment-channels';
 import { revalidatePath } from 'next/cache';
@@ -145,6 +146,16 @@ async function startBranchPayment(
   channel: PayChannel,
   feePhp: number,
 ): Promise<{ referenceCode: string } | { error: true }> {
+  // ONE PRESS, ONE BILL: a second equal press lands on the unpaid bill the first one made (lib/one-press-one-order.ts).
+  const twin = {
+    vendorProfileId,
+    userId,
+    serviceKey: branchServiceKey(branchId),
+    amountPhp: feePhp,
+    description: `Additional Branch — ${label}`,
+  };
+  const unpaid = await openTwinReference(createAdminClient(), twin);
+  if (unpaid) return { referenceCode: unpaid };
   const referenceCode = generateReferenceCode();
 
   // ── SEC-4b · service-role mint ─────────────────────────────────────────────
@@ -174,9 +185,9 @@ async function startBranchPayment(
     .from('orders')
     .insert(
       orderRowFor(identity, {
-        service_key: branchServiceKey(branchId),
-        description: `Additional Branch — ${label}`,
-        requested_total_php: feePhp,
+        service_key: twin.serviceKey,
+        description: twin.description,
+        requested_total_php: twin.amountPhp,
         status: 'submitted',
         reference_code: referenceCode,
       }),
@@ -185,6 +196,8 @@ async function startBranchPayment(
     .maybeSingle();
   if (oErr || !orderRow) return { error: true };
   const orderId = (orderRow as { order_id: string }).order_id;
+  const kept = await keepFirstTwin(createAdminClient(), moneyWriter, twin, { orderId, referenceCode });
+  if (!kept.keptMine) return { referenceCode: kept.reference };
 
   const { error: pErr } = await moneyWriter.from('payments').insert(
     paymentRowFor(

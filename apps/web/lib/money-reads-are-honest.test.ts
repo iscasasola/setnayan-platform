@@ -59,11 +59,13 @@ before(async () => {
 });
 
 /** Minimal thenable query builder — every chained filter returns itself. */
-function stubClient(result: { data: unknown; error: unknown }): SupabaseClient {
+function stubClient(result: { data: unknown; error: unknown }, shops: { data: unknown; error: unknown } = { data: [], error: null }): SupabaseClient {
   const builder: Record<string, unknown> = {};
-  for (const m of ['from', 'select', 'eq', 'like', 'in', 'order', 'limit']) {
+  for (const m of ['from', 'select', 'eq', 'like', 'in', 'order', 'limit', 'range']) {
     builder[m] = () => builder;
   }
+  let shopPages = 0;
+  builder.rpc = () => ({ range: async () => (shops.error || shopPages++ === 0 ? shops : { data: [], error: null }) });
   builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return builder as unknown as SupabaseClient;
 }
@@ -92,15 +94,21 @@ test('payment methods: a genuine empty read is measured:true', async () => {
 });
 
 test('booking fees: a REFUSED read is FEE_ORDERS_UNREADABLE, never []', async () => {
-  const r = await quiet(() => fees.fetchVendorFeeOrders(stubClient(REFUSED), 'u_1'));
+  const r = await quiet(() => fees.fetchVendorFeeOrders(stubClient(REFUSED), 'u_1', null));
   assert.equal(r, fees.FEE_ORDERS_UNREADABLE);
   assert.notDeepEqual(r, []);
 });
 
+test('booking fees: a refused list of the shop’s fees is not "no fees"; a database that has no such list yet gives the own ones', async () => {
+  const empty = { data: [], error: null };
+  assert.equal(await quiet(() => fees.fetchVendorFeeOrders(stubClient(empty, REFUSED), 'u_1', null)), fees.FEE_ORDERS_UNREADABLE);
+  assert.deepEqual(await fees.fetchVendorFeeOrders(stubClient(empty, { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }), 'u_1', null), []);
+});
+
 test('booking fees: a genuine empty read is [] and counts 0 due', async () => {
   const ok = stubClient({ data: [], error: null });
-  assert.deepEqual(await fees.fetchVendorFeeOrders(ok, 'u_1'), []);
-  assert.equal(await fees.countDueVendorFeeOrders(ok, 'u_1'), 0);
+  assert.deepEqual(await fees.fetchVendorFeeOrders(ok, 'u_1', null), []);
+  assert.equal(await fees.countDueVendorFeeOrders(ok, 'u_1', null), 0);
 });
 
 // ── the render: the failure branch must come BEFORE the empty-state copy ──────
@@ -178,4 +186,38 @@ test('the Overview passes the payday measurement through to what it prints', () 
   assert.equal(all(today, 'if (!earnings || !earnings.paydayMeasured) return null;').length, 1);
   const lib = src('lib/vendor-overview.ts');
   assert.equal(all(lib, 'paydayMeasured: payday !== null').length, 1);
+});
+
+test('booking fees: a person of two shops reads each shop’s bills in that shop, and Pay opens that bill', async () => {
+  const bill = (order_id: string, vendor_profile_id: string | null) => ({ order_id, vendor_profile_id, status: 'submitted', created_at: '2026-12-01T00:00:00Z' });
+  const rows = { data: [bill('own-shop', 'vp_own'), bill('run-shop', 'vp_run'), bill('older', null)], error: null };
+  const ids = async (shop: string | null) => ((await fees.fetchVendorFeeOrders(stubClient(rows), 'u_1', shop)) as Array<{ order_id: string }>).map((o) => o.order_id);
+  assert.deepEqual(await ids('vp_own'), ['own-shop', 'older']);
+  assert.deepEqual(await ids('vp_run'), ['run-shop', 'older']);
+  assert.deepEqual(await ids(null), ['own-shop', 'run-shop', 'older']);
+  assert.equal(await fees.countDueVendorFeeOrders(stubClient(rows), 'u_1', 'vp_run', () => stubClient(rows)), 2);
+  // The button carries the bill itself, so it can only pay the one it stands on.
+  const { feePayHref } = await import('./vendor-booking-fees');
+  assert.match(feePayHref({ orderId: 'run-shop' } as never), /run-shop$/);
+});
+
+test('booking fees: a fee to pay in another shop is named in this one, with the way there', async () => {
+  const bill = (order_id: string, vendor_profile_id: string, status = 'submitted') => ({ order_id, vendor_profile_id, status, service_key: null, requested_total_php: 1000, confirmed_total_php: null, created_at: '2026-12-01T00:00:00Z' });
+  const shops = [{ vendor_profile_id: 'here', business_name: 'Rosal Flowers' }, { vendor_profile_id: 'there', business_name: 'Rosal Catering' }];
+  const run = (bills: unknown[], payments: unknown = { data: [], error: null, count: 0 }, list = shops, ids: { data: unknown; error: unknown } = { data: ['a'], error: null }) =>
+    quiet(() => fees.otherShopsWithAFee(stubClient({ data: bills, error: null }, ids), 'u_1', 'here', list, () => stubClient(payments as { data: unknown; error: unknown })));
+  assert.deepEqual(await run([bill('a', 'there')]), [{ id: 'there', name: 'Rosal Catering' }]);
+  assert.deepEqual(await run([bill('a', 'here')]), [], 'this shop’s own fee is on the list itself');
+  assert.deepEqual(await run([bill('a', 'there', 'paid')]), []);
+  assert.deepEqual(await run([bill('a', 'not-mine')]), [], 'a shop this login does not have is not named');
+  const sent = { order_id: 'a', user_id: 'u_1', status: 'pending', amount_php: 1000, reference_number: 'GC-1', screenshot_url: null, created_at: '2026-12-02T00:00:00Z' };
+  assert.deepEqual(await run([bill('a', 'there')], { data: [sent], error: null, count: 1 }), [], 'a payment we are checking is not one to make');
+  assert.deepEqual(await run([bill('a', 'there')], undefined, shops, REFUSED), [], 'a refused read names no shop');
+  // One shop: nothing is asked at all.
+  const never = new Proxy({}, { get: () => { throw new Error('asked'); } }) as SupabaseClient;
+  assert.deepEqual(await fees.otherShopsWithAFee(never, 'u_1', 'here', shops.slice(0, 1), () => never), []);
+
+  assert.match(src('app/vendor-dashboard/switch-shop/route.ts'), /form\.get\('to'\) === 'booking-fees'/, 'the switch lands on that shop’s fees, a fixed place and never an address from the form');
+  const page = src('app/vendor-dashboard/booking-fees/page.tsx');
+  assert.equal(all(page, 'await elsewhere').length, 2, 'said to somebody who may not open this shop’s fees too');
 });

@@ -25,6 +25,7 @@ function client(seat: { role: string; duty: string } | null, opts: { owns?: bool
       select: () => q,
       eq: () => q,
       is: () => q,
+      limit: () => q,
       maybeSingle: async () => ({ data: table === 'vendor_profiles' && opts.owns ? { vendor_profile_id: SHOP } : null, error: null }),
       then: (ok: (v: unknown) => unknown) =>
         Promise.resolve({ data: table === 'vendor_team_members' && seat ? [{ ...seat, branch_id: null }] : [], error: null }).then(ok),
@@ -184,7 +185,7 @@ test('whoever may not press reads who can: the same question draws the buttons',
   const thread = src('app/vendor-dashboard/messages/[threadId]/page.tsx');
   for (const [name, s, asks] of [
     ['the client’s page', card, 2],
-    ['the chat', thread, 2],
+    ['the chat', thread, 3], // the booking ask, the answer line, and the guest-count change
   ] as const) {
     assert.match(s, /const mayAnswer = .*await mayChangeClient\(/, name);
     assert.equal(s.split('mayAnswer={mayAnswer}').length - 1, asks, name);
@@ -211,7 +212,7 @@ test('a photo’s mark and its clean copy: the shop page’s people and an event
 });
 
 const ASKS: ReadonlyArray<readonly [file: string, fn: string, asks: string, before: string]> = [
-  ['app/vendor-dashboard/services/actions.ts', 'commitVendorService', "dutyMay(standing?.duty, 'shop_page')", "'save_vendor_service'"],
+  ['app/vendor-dashboard/services/actions.ts', 'commitVendorService', "dutyMay(standing?.duty, 'shop_page')", "'save_vendor_card'"],
   ['app/dashboard/[eventId]/actions.ts', 'setPlanningMode', 'await requireActingSeatOrThrow(eventId)', 'createAdminClient()'],
   ['app/dashboard/[eventId]/date-selection/actions.ts', 'setCeremonyTypeFromFlow', 'await getHostUserId(eventId)', 'createAdminClient()'],
   ['app/dashboard/[eventId]/studio/patiktok/actions.ts', 'matchPatiktokFace', 'await viewerHostsThisEvent(input.eventId)', 'createAdminClient()'],

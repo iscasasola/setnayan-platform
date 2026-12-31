@@ -35,6 +35,7 @@
  * `lint-port-no-lost-controls` can see it (the host learned this on its guided
  * flow's door).
  */
+import { manilaDayKey } from '@/lib/manila-clock';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import type { UpcomingEventRow, WhatsNewCard } from '@/lib/vendor-overview';
 import { feeDueStage, feePesos, sentRowCopy, type DueFeeBill, type FeeDisclosure } from '@/lib/booking-fee-disclosure';
@@ -42,6 +43,7 @@ import { feeEnforcementSentence } from '@/lib/event-access-stage';
 import { formatCount } from '@/lib/format-number';
 import { dayMonth, formatLongDate } from '@/lib/format-date';
 import { formatCentavosPhp, formatPhp } from '@/lib/php';
+import { manilaDay } from '@/lib/maker-renewals';
 import { waitingAge } from '@/lib/waiting-age';
 import { changeOrderAmountPhrase } from '@/lib/change-order-notice';
 import { dateChangeWhen } from '@/lib/date-change';
@@ -226,6 +228,14 @@ export function answerNext(card: WhatsNewCard, since: Date | null, now: number):
         action: 'Answer',
         target: { to: 'card', eventId: card.eventId, tab: 'schedule' },
       };
+    case 'booking_end':
+      return {
+        kind: 'answer',
+        title: `${card.coupleName} asked to end the booking`,
+        body: `Read why and answer, ${dueLine(card.answerUntil, now)}.`,
+        action: 'Answer',
+        target: { to: 'card', eventId: card.eventId, tab: 'details' },
+      };
     case 'date_change':
       return {
         kind: 'answer',
@@ -290,11 +300,12 @@ export function answerNext(card: WhatsNewCard, since: Date | null, now: number):
       };
     case 'lock_request_lapsed':
     case 'dispute':
+    case 'report':
       // Closed lines — never an answer (`deskDisposition`). Kept total so a
       // future disposition change cannot render an empty card.
       return {
         kind: 'answer',
-        title: card.kind === 'dispute' ? 'A delivery delay was flagged' : 'A booking window closed',
+        title: card.kind === 'report' ? 'A problem was reported' : card.kind === 'dispute' ? 'A delivery delay was flagged' : 'A booking window closed',
         body: 'Nothing to answer — it is listed below.',
         action: 'See it',
         target: { to: 'today' },
@@ -462,6 +473,7 @@ const ANSWER_LOOK: Record<WhatsNewCard['kind'], { tone: SupplierTone; icon: Supp
   mark_complete: { tone: 'brand', icon: 'check' },
   later_payment: { tone: 'brand', icon: 'check' },
   change_order: { tone: 'brand', icon: 'check' },
+  booking_end: { tone: 'brand', icon: 'forward' },
   date_change: { tone: 'brand', icon: 'check' },
   // Removing an event: the Next button only OPENS the answer (its row, where "Agree to remove it" is the delete look).
   delete_request: { tone: 'brand', icon: 'forward' },
@@ -470,6 +482,7 @@ const ANSWER_LOOK: Record<WhatsNewCard['kind'], { tone: SupplierTone; icon: Supp
   contract_draft: { tone: 'brand', icon: 'send' },
   lock_request_lapsed: { tone: 'brand', icon: 'forward' },
   dispute: { tone: 'brand', icon: 'forward' },
+  report: { tone: 'brand', icon: 'forward' },
 };
 
 const RULE_LOOK: Record<Exclude<SupplierNextKind, 'answer'>, { tone: SupplierTone; icon: SupplierIcon }> = {
@@ -683,6 +696,7 @@ export function nextWho(next: SupplierNext, answer: WhatsNewCard | null): string
     case 'lock':
     case 'later_payment':
     case 'change_order':
+    case 'booking_end':
     case 'date_change':
     case 'message':
     case 'meeting':
@@ -693,6 +707,7 @@ export function nextWho(next: SupplierNext, answer: WhatsNewCard | null): string
       return initialsOf(answer.coupleName);
     case 'mark_complete':
     case 'dispute':
+    case 'report':
       return initialsOf(answer.eventName);
     case 'inquiry':
       return initialsOf(inquiryName(answer));
@@ -770,6 +785,16 @@ export function todayRowWords(card: WhatsNewCard, now: number): TodayRowWords {
       return { label: 'Confirm a payment', line: join([card.coupleName, `they logged ${formatPhp(card.amountPhp)}`]), icon: 'peso', lineTone: 'warn' };
     case 'change_order':
       return { label: 'Answer a change', line: join([card.coupleName, changeAskPhrase(card)]), icon: 'file', lineTone: 'warn' };
+    case 'booking_end': {
+      const left = daysLeft(card.answerUntil, now);
+      return {
+        label: 'Asked to end a booking',
+        line: join([card.coupleName, shortDay(card.eventDate)]),
+        icon: 'remove',
+        lineTone: 'warn',
+        pill: { word: left === null ? 'Due' : `${formatCount(left)} d`, tone: left === null ? 'no' : 'wait' },
+      };
+    }
     case 'date_change': {
       const left = daysLeft(card.dueAt, now);
       return {
@@ -787,7 +812,7 @@ export function todayRowWords(card: WhatsNewCard, now: number): TodayRowWords {
     case 'review':
       return { label: 'Reply to a review', line: join([card.coupleName, card.rating ? `${card.rating} ★` : null]), icon: 'star' };
     case 'meeting':
-      return { label: `${card.coupleName} proposed a time`, line: card.label, icon: 'calendar' };
+      return { label: `${card.coupleName} proposed a time`, line: join([card.label, card.scheduledAt ? shortDay(manilaDay(Date.parse(card.scheduledAt))) : null]), icon: 'calendar' };
     case 'quote_draft':
       return {
         label: 'Finish quote draft',
@@ -799,6 +824,14 @@ export function todayRowWords(card: WhatsNewCard, now: number): TodayRowWords {
       return { label: 'Contract draft', line: card.title, icon: 'file', door: { to: 'contracts' } };
     case 'lock_request_lapsed':
       return { label: 'Ask lapsed', line: join([card.coupleName, shortDay(card.eventDate), 'released']), icon: 'clock', pill: { word: 'Lapsed', tone: 'quiet' } };
+    case 'report':
+      return {
+        label: 'They reported a problem',
+        line: join([card.eventName, card.about, 'Setnayan is looking']),
+        icon: 'help',
+        lineTone: 'danger',
+        door: card.threadHref ? { to: 'given', href: card.threadHref } : { to: 'card', eventId: card.eventId, tab: 'details' },
+      };
     case 'dispute':
       return {
         label: 'Dispute open',
@@ -843,7 +876,7 @@ export const PAYOUT_DOOR_WORDS = { title: 'Where couples pay you', body: 'Add GC
 export function creditDoorWords(creditPhp: number, tierExpiresAt: string | null): { title: string; body: string } {
   return {
     title: 'Credits expiring',
-    body: join([formatPhp(creditPhp), tierExpiresAt ? shortDay(tierExpiresAt.slice(0, 10)) : null]),
+    body: join([formatPhp(creditPhp), tierExpiresAt ? shortDay(manilaDayKey(tierExpiresAt)) : null]),
   };
 }
 
@@ -970,10 +1003,12 @@ export function needKindOf(kind: WhatsNewCard['kind']): TodayNeedKind {
     case 'lock_request':
     case 'date_change':
     case 'change_order':
+    case 'booking_end':
     case 'delete_request':
     case 'mark_complete':
     case 'lock_request_lapsed':
     case 'dispute':
+    case 'report':
       return 'bookings';
   }
 }

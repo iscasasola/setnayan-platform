@@ -1,4 +1,7 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { threadAsItStands } from '@/lib/withdrawn-ask';
+import { pricedCounts } from '@/lib/guest-count-given';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { getCurrentUser } from '@/lib/auth';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../../_components/set-two/read-failed';
 import Link from 'next/link';
@@ -54,13 +57,15 @@ import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { displayServiceLabel } from '@/lib/vendors';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
-import { canManageVendor, mayChangeClient, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, mayChangeClient, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { RoleNotRead } from '../../_components/role-not-read';
+import { ChatForAReader } from './_components/chat-for-a-reader';
 import { fetchShopVerified } from '@/lib/own-clients.server';
 import { readSupplierEventLines } from '@/lib/supplier-event-lines.server';
 import { EventLinesBody, InquiryAnswers } from '../../_components/event-lines';
 import { InfoTip } from '@/app/_components/info-tip';
 import { VENDOR_PACKAGE_SELECT } from '@/lib/vendor-packages';
-import { fetchOwnPaymentMethods } from '@/lib/vendor-payment-methods';
+import { fetchOwnPaymentMethods, payMethodName } from '@/lib/vendor-payment-methods';
 import { sendChatMessage, acceptInquiry, declineInquiry, markThreadRead } from '@/lib/chat-actions';
 import { knownEventDate, knownEventDay } from '@/lib/event-date-words';
 import { formatLongDate } from '@/lib/format-date';
@@ -112,6 +117,7 @@ import {
   readPlanProgressForVendor,
 } from '@/lib/vendor-service-payment-schedules.server';
 import { acceptPaxSurcharge, declinePaxSurcharge } from './pax-actions';
+import { GuestCountChange } from './_components/guest-count-change';
 import { confirmVendorPayment, refuseVendorPayment } from './pay-confirm-actions';
 import { vendorAgreeToLock, vendorDeclineLock, vendorRespondChangeOrder, vendorWaitlistTheAsk } from '../../clients/[eventId]/actions';
 import { readDayCheck } from '@/lib/day-check.server';
@@ -184,7 +190,8 @@ import { readAskFacts } from '@/lib/agree-gifts.server';
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { myShopsWayToBePaid, shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { readThreadDayAnswer } from '@/lib/thread-day-answer.server';
-import { threadDayIsOpen, type ThreadDayAnswer } from '@/lib/thread-day-answer';
+import { readAskedCardsAreFull } from '@/lib/agreed-full-days.server';
+import { threadDayIsOpen, withAskedCards, type ThreadDayAnswer } from '@/lib/thread-day-answer';
 import { manilaDate } from '@/lib/vendor-schedule';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
 import { Badge } from '@/app/_components/badge';
@@ -215,7 +222,19 @@ import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 const CHAT_EVENT_COLUMNS =
-  `display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, ${EVENT_CLOCK_COLUMNS}` as const;
+  `display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, date_mode, date_months, ${EVENT_CLOCK_COLUMNS}` as const;
+
+/** 📅 The couple's options while no day is set, off the event row this page already read. */
+function chatDateOptions(ev: { date_candidates?: unknown; date_window_start?: string | null; date_window_end?: string | null; date_mode?: string | null; date_months?: string[] | null }) {
+  return {
+    eventDate: null,
+    precision: null,
+    candidates: ev.date_candidates,
+    windowStart: ev.date_window_start ?? null,
+    windowEnd: ev.date_window_end ?? null,
+    months: ev.date_mode === 'months' ? (ev.date_months ?? null) : null,
+  };
+}
 
 export const metadata = { title: 'Thread · Supplier' };
 
@@ -254,6 +273,13 @@ type Props = {
 
 const PROPOSAL_NOTICE: Record<string, string> = {
   proposal_sent: 'Quote sent — it’s in the conversation.',
+  // 👥 A change in the guest count (`pax-actions.ts`): the couple answers it, so nothing says the total moved.
+  pax_sent: 'Sent to the hosts. The total changes when they say yes.',
+  pax_ask_first: 'Send the new price to the hosts first. Nothing changed.',
+  pax_already_sent: 'This was sent already. The hosts have not answered yet.',
+  pax_moved: 'The guest count or the price moved while you were looking. Check the new amount, then send it.',
+  pax_floor: 'Not sent: the total would go below what they paid for.',
+  pax_not_sent: 'Not sent. Nothing changed.',
   proposal_failed: 'Couldn’t send that quote. Please try again.',
   proposal_needs_template: 'Pick a template to send a quote.',
   proposal_tier_free: 'Get your account verified to send quotes to clients.',
@@ -362,6 +388,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
   // 🪪 ＋ FINAL: is this shop verified? Started here and awaited where the ＋ is drawn — never a waterfall. Null = the
   // read failed: the tray draws open and the server's gate (`lib/shop-plus-gate.server.ts`) still decides each send.
   const shopVerifiedRead = fetchShopVerified(supabase, profile.vendor_profile_id);
@@ -374,7 +401,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     return null;
   });
 
-  const thread = await fetchThreadById(supabase, threadId);
+  const found = await fetchThreadById(supabase, threadId);
+  const thread = found ? threadAsItStands(found) : null;
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) notFound();
 
   // 🚪 EVERY WAY IN LANDS ON THE CLIENT'S CHAT (owner 17 Nov, #7901 preview): a plain arrival — a stored notice, an old
@@ -396,6 +424,29 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       const forward = supplierThreadForward(thread.event_id, search, drawn === threadId);
       if (forward) redirect(forward);
     }
+  }
+
+  // 👁 A role without `client_money` reads the chat and does nothing in it: what people typed and the lines about a day.
+  // It stops here, so no quote, payment or offer below is read for it.
+  const moneyAnswer = await clientMoneyAnswer(supabase, user.id, profile.vendor_profile_id);
+  if (moneyAnswer === 'unread') {
+    return embedded ? { full: null, chat: <RoleNotRead inside />, quotation: null, decisions: null } : { full: <RoleNotRead />, chat: null, quotation: null, decisions: null };
+  }
+  if (moneyAnswer === 'no') {
+    const event = await createAdminClient().from('events').select('display_name').eq('event_id', thread.event_id).maybeSingle();
+    if (event.error) console.error('[supplier thread] event name read failed', event.error);
+    const reader = (
+      <ChatForAReader
+        supabase={supabase}
+        threadId={threadId}
+        viewerId={user.id}
+        hosts={(event.data as { display_name: string | null } | null)?.display_name ?? 'The hosts'}
+        shop={profile.business_name || 'Your shop'}
+      />
+    );
+    return embedded
+      ? { full: null, chat: reader, quotation: null, decisions: null }
+      : { full: <div className="mx-auto flex h-[80svh] w-full max-w-3xl flex-col px-4 pb-6 pt-3">{reader}</div>, chat: null, quotation: null, decisions: null };
   }
 
   /*
@@ -567,6 +618,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // `resolveLivePax` used to WRITE (a lazy date-based guest-count lock); since
   // 2026-09-30 only the host's Finalize writes it, so this is a pure read. It
   // still waits for the three reads above, as it always did.
+  const noCountRead = eventsWithNoCountGiven(paxAdmin, [thread.event_id]);
   const livePaxRead = (async () => {
     await writesWaitFor;
     return resolveLivePax(paxAdmin, thread.event_id);
@@ -1073,16 +1125,20 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       logQueryError('vendorThread.event', evErr, { eventId: thread.event_id }, 'graceful_degrade');
       return null;
     }
+    // Candidate days or months: there is no one day to answer for, and it is not "No date yet" either — the head says them.
+    const options = ev && !ev.event_date ? eventDateOptionWords(chatDateOptions(ev)) : null;
+    if (options) return { kind: 'options', words: options };
     if (!ev?.event_date) return { kind: 'no_date' };
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
     // Only a month is known: there is no day to be free on, so nothing is answered.
     if (!knownEventDay(ev.event_date, ev.event_date_precision)) return null;
-    return readThreadDayAnswer(supabase, {
-      vendorProfileId: profile.vendor_profile_id,
-      date: String(ev.event_date).slice(0, 10),
-      todayIso,
-      eventId: thread.event_id,
-    });
+    const day = { vendorProfileId: profile.vendor_profile_id, eventId: thread.event_id, date: String(ev.event_date).slice(0, 10) };
+    const [answer, full] = await Promise.all([
+      readThreadDayAnswer(supabase, { ...day, todayIso }),
+      // 🔢 The services they asked for, by the yes's own rule: an agreed client counts before their first payment.
+      readAskedCardsAreFull(paxAdmin, day),
+    ]);
+    return withAskedCards(answer, full);
   })();
 
   /* ── THE LEFT COLUMN: every conversation, beside the one being read ────────
@@ -1128,6 +1184,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         threads: listThreads,
         nowMs: Date.now(),
         logAs: 'VendorThreadPage',
+        money: true,
       }),
       // When this viewer last opened each thread — the dot and the bold preview.
       // ⚠ The read markers are a LATER migration than the threads themselves, so
@@ -1180,6 +1237,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       displayNames: listInputs.displayNames,
       labels: listInputs.labels,
       lastMessages,
+      noLine: listInputs.noLine,
       unreadThreadIds: listUnread,
       formatTime: formatChatTimestamp,
     });
@@ -1390,7 +1448,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // method picker (default-selects the publishable ones).
   const proposalPaymentMethods = (ownPaymentMethods ?? []).map((m) => ({
     id: m.payment_method_id,
-    label: m.label,
+    label: payMethodName(m),
     methodType: m.method_type,
     provider: m.provider,
     publishable: m.is_shown && m.moderation_status === 'approved',
@@ -1416,10 +1474,10 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     card below exists because of it. The accept card used to render a bare
     "150 pax" beside a header saying 170.
   */
-  const guestCounts: GuestCounts = {
-    live: headerPax ?? null,
-    atInquiry: thread.pax_at_inquiry ?? null,
-  };
+  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet", and the quote opens
+  // with no count and waits for a "Bill at least" (`pricedCounts`; the send holds the same line).
+  const hostNames = (await noCountRead).get(thread.event_id);
+  const guestCounts: GuestCounts = pricedCounts({ live: headerPax, atInquiry: thread.pax_at_inquiry }, hostNames);
 
   const peso = (n: number) =>
     `₱${Math.abs(Math.round(n)).toLocaleString('en-PH')}`;
@@ -1470,13 +1528,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // 📅 No day set yet, but the couple picked candidate date(s) or a window (walk 13 Nov 2026) — said as options
   // wherever this page would otherwise say "Not set yet" / "(date not set)". `fitDateScope` underneath.
   const dateOptions = event && !event.event_date
-    ? eventDateOptionWords({
-        eventDate: null,
-        precision: null,
-        candidates: (event as { date_candidates?: unknown }).date_candidates,
-        windowStart: (event as { date_window_start?: string | null }).date_window_start ?? null,
-        windowEnd: (event as { date_window_end?: string | null }).date_window_end ?? null,
-      })
+    ? eventDateOptionWords(chatDateOptions(event))
     : null;
   const customerSummary = buildCustomerEventSummary({
     hostName: customerPlan.hostName,
@@ -1485,8 +1537,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     createdAt: event?.created_at ?? null,
     targetDate: knownEventDate(event?.event_date, event?.event_date_precision),
     targetDateOptions: dateOptions,
-    pax: headerPax ?? null,
-    paxAtInquiry: thread.pax_at_inquiry ?? null,
+    pax: guestCounts.live,
+    paxAtInquiry: guestCounts.atInquiry,
     dateDemandNote: vendorDateDemandNote(dateDemand),
     location: inquiryCity,
     lockedVendors: customerPlan.locked,
@@ -1594,8 +1646,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           shopGifts={shopGifts.basis}
           shopGiftsBuy={shopGifts.buy}
           // 👥 No guessed count: with neither, the maker says "No guest count yet" (walk 24 Nov; was `?? 100`).
-          requestedPax={thread.pax_at_inquiry ?? headerPax ?? null}
-          livePax={headerPax ?? null}
+          requestedPax={guestCounts.atInquiry ?? guestCounts.live}
+          livePax={guestCounts.live}
           paxKnown={guestCounts.atInquiry != null || guestCounts.live != null}
           coupleName={coupleLabel}
           packages={proposalPackages.filter((p) => !bundleIds.has(p.id))}
@@ -1727,7 +1779,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     if (!kind) return null;
     const base = { pinKey: blockFact.key, kind, subjectKey: blockFact.key, title: blockFact.title };
     // Somebody who may not answer keeps the chat: the ask's own panel above says who does.
-    if (blockFact.kind === 'booking_ask' && !mayAnswer) return null;
+    if ((blockFact.kind === 'booking_ask' || blockFact.kind === 'call_time') && !mayAnswer) return null;
     if (blockFact.kind === 'booking_ask' && lockHandshake?.eventVendorId) {
       return {
         ...base,
@@ -1922,7 +1974,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     hasAgreement: THREAD_STAGE_HAS_AGREEMENT[railStage],
     askOpen,
     paymentsToConfirm: pendingPayments.length,
-    guestCountChanges: paxProposals.length,
+    guestCountChanges: paxProposals.filter((p) => p.state !== 'waiting').length,
   };
   // A6-02: an unread list never shuts the confirm door with "No payment from them to confirm yet" — the door stays open
   // and the Payment page it opens says what it could read.
@@ -2309,64 +2361,19 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         </div>
       ) : null}
 
-      {/* Pending surcharge confirms (Adaptive Pax Pricing Phase 5) — the count
-          moved a booked service's cost; nothing changes until the vendor taps
-          Accept. Symmetric: a drop shows a credit. Owner-locked confirm flow. */}
+      {/* A change in the guest count (Adaptive Pax Pricing). A booked total never moves here: the shop sends the
+          difference to the couple, or holds its price. */}
       <div id="guest-count" className="space-y-2 scroll-mt-24 empty:hidden">
-      {paxProposals.map((p) => {
-        const up = p.delta > 0;
-        return (
-          <div
-            key={p.eventVendorId}
-            // It needs an answer, so it is the one thing here that may wear a frame (rule 2): the warm surface.
-            className="rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4"
-          >
-            <p className="text-[15px] font-semibold text-ink">
-              Guest count changed — {p.label}
-            </p>
-            <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>
-              Now planning for <span className="font-semibold">{formatCount(p.livePax)}</span> guests
-              (you quoted ~{formatCount(p.quoteBasePax)}). At {peso(p.ratePhp)}/guest, your total
-              would {up ? 'increase' : 'decrease'} by{' '}
-              <span className={TEMPLATE_MONEY}>
-                {up ? '+' : '−'}{peso(p.delta)}
-              </span>
-              .
-            </p>
-            {mayAnswer ? (
-            <div className="mt-3 flex gap-2">
-              <NotThroughForm action={acceptPaxSurcharge}>
-                <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
-                <input type="hidden" name="thread_id" value={threadId} />
-                {/* Rule 3 · green confirms money; outlined — Send stays the screen's one filled button. */}
-                <SupplierSubmit
-                  tone="ok"
-                  icon={<CircleCheck aria-hidden strokeWidth={1.9} />}
-                  label={up ? `Apply +${peso(p.delta)}` : `Apply −${peso(p.delta)}`}
-                  pendingLabel="Applying…"
-                  className="!min-h-11"
-                />
-              </NotThroughForm>
-              <NotThroughForm action={declinePaxSurcharge}>
-                <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
-                <input type="hidden" name="thread_id" value={threadId} />
-                <SupplierSubmit
-                  tone="neutral"
-                  icon={<Undo2 aria-hidden strokeWidth={1.9} />}
-                  label="Hold price"
-                  pendingLabel="Holding…"
-                  className="!min-h-11"
-                />
-              </NotThroughForm>
-            </div>
-            ) : (
-              <p className="mt-3 text-sm text-ink" data-guest-count-who="">
-                {CLIENT_IS_NOT_YOURS}
-              </p>
-            )}
-          </div>
-        );
-      })}
+      {paxProposals.map((p) => (
+        <GuestCountChange
+          key={p.eventVendorId}
+          change={p}
+          threadId={threadId}
+          eventId={thread.event_id}
+          mayAnswer={mayAnswer}
+          returnPath={embedded ? `/vendor-dashboard/clients/${thread.event_id}?tab=chat` : supplierThreadPageHref(threadId)}
+        />
+      ))}
       </div>
 
       {/* 💳 Full screen, the folded plan row stays in this band (the `#pending-payments` deep links land here); inside
@@ -2633,6 +2640,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             privateFilterWho={await teamWhisperRead.then((t) => (t ? { who: t.filterWho, unread: t.unread } : null))}
             counterpartyLabel={coupleLabel}
             eventDate={eventDay}
+            noDayYet={Boolean(event) && eventDay === null}
             standing={threadStanding}
             decisionPayments={decisionPayments}
             decisionChangeOrders={decisionChangeOrders}
@@ -2643,7 +2651,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             // shipped "Their ask" above carries it with Accept · Ask · Decline) and Every version behind the Deal box.
             oneChat={embedded}
             inquiryPending={thread.inquiry_status === 'pending'}
-            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
+            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'options' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
             // The SAME three actions this page's own sections post to — the
             // payment-confirm row and the guest-count surcharge card above. One
             // way to answer each request; Decisions is a second door to it.

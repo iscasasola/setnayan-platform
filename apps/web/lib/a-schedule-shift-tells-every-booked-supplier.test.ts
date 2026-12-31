@@ -114,8 +114,8 @@ test('⓸ booked shops’ owners, once each, never the actor — an in-app type 
   const n = read(NOTIFY);
   assert.match(n, /\.in\('status', \[\.\.\.BOOKED_EVENT_VENDOR_STATUSES\]\)/);
   assert.match(n, /\.is\('archived_at', null\)/);
-  assert.match(n, /o\.user_id === input\.actorUserId/, 'the person who shifted it is told about their own shift');
-  assert.match(n, /told\.has\(o\.user_id\)/, 'a person with two booked shops is told twice');
+  assert.match(n, /userId === input\.actorUserId/, 'the person who shifted it is told about their own shift');
+  assert.match(n, /told\.has\(userId\)/, 'a person with two booked shops is told twice');
   assert.match(n, /type: 'schedule_shifted'/);
   assert.equal(NOTIFICATION_TYPE_LABEL.schedule_shifted, 'Schedule moved');
   assert.equal(coupleSupplierNotice('schedule_shifted')?.reach, 'app_only');

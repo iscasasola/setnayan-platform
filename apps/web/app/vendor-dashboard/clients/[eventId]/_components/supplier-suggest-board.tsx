@@ -215,7 +215,7 @@ export function SupplierSuggestBoard({
 
       {children}
 
-      <p className={STUDIO_GROUP_HEAD}>Your main palette</p>
+      <p className={STUDIO_GROUP_HEAD}>Their main palette</p>
       <div className={STUDIO_GROUP} data-suggest-five="">
         <div className="flex flex-wrap items-start justify-between pt-1">
           {board.five.map((c, i) => (

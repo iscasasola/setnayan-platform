@@ -97,6 +97,8 @@ export type MyListView = {
 /** The words — the drawing's, said once. */
 export const LIST_WORDS = {
   notAsked: 'Not asked yet',
+  /** They asked, then withdrew it: asking again is the same press as a first ask. */
+  takenBack: 'Taken back · ask again',
   asked: 'Asked · waiting',
   /** ✍ Live walk M13 (9 Dec 2026): the supplier ACCEPTED the inquiry (`chat_threads.inquiry_status`) — their answer
    *  is said, never "Asked · waiting" as if they had not. */
@@ -107,6 +109,8 @@ export const LIST_WORDS = {
   askAccepted: 'Said yes · waiting for their quote',
   quoteIn: 'Quote in',
   toPay: 'Pay the reservation fee',
+  /** 💸 Money is owed, and it is not the reservation fee (paid, or none is due now). */
+  stillToPay: 'Booked · still to pay',
   booked: THREAD_STAGE_LABEL.booked,
   /** 🤝 Registered after the event (`lib/registered-after.ts`). */
   worked: WORKED_YOUR_EVENT,
@@ -183,6 +187,7 @@ export function askAwareLineOf(
   if (ended) return coupleAskEndedLine(ended);
   if (lockState === 'requested') return askLine('requested', 'couple');
   if (state === 'asked' && inquiryStatus === 'accepted') return LIST_WORDS.askAccepted;
+  if (state === 'not_asked' && inquiryStatus === 'withdrawn') return LIST_WORDS.takenBack;
   return listLineOf(state, quotePhp);
 }
 
@@ -256,6 +261,7 @@ export function buildMyList(args: {
           line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing), v.inquiryStatus),
           // The main row says how the booking ask stands; the package's other lines say whose ask they are in.
           ...(inAsk && v.lockRequestState !== 'requested' ? { line: LIST_WORDS.askedInPackage(inAsk.name) } : {}),
+          ...(state === 'to_pay' && payHref === null ? { line: LIST_WORDS.stillToPay } : {}),
           ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
           starred: locked || args.starredVendorIds.has(v.vendorId),
@@ -279,7 +285,7 @@ export function buildMyList(args: {
   }
   const all = [...groups.flatMap((g) => g.rows), ...booked];
   const hasSet = all.some((r) => r.starred);
-  const notAsked = groups.flatMap((g) => g.rows).filter((r) => r.state === 'not_asked' && r.marketplaceVendorId != null);
+  const notAsked = groups.flatMap((g) => g.rows).filter((r) => r.state === 'not_asked' && r.line !== LIST_WORDS.takenBack && r.marketplaceVendorId != null);
   const askTargets = hasSet ? notAsked.filter((r) => r.starred) : notAsked;
   return { groups, booked, count: all.length, askTargets, hasSet };
 }

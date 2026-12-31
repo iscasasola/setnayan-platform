@@ -100,7 +100,7 @@ test("3 · the part's own page takes the exit it already had", () => {
   // Entourage: the page keeps its own "hasn't been shared yet" line — its state for no entourage.
   const ALL = src('app/[slug]/everyone/page.tsx');
   assert.match(ALL, /const groups = \(await partDoorHidden\(admin, event\.event_id, 'entourage'\)\) \? \[\] : castGroups;/);
-  assert.match(ALL, /\{groups\.length > 0 \? \(\s*<EntourageSection groups=\{groups\} \/>/);
+  assert.match(ALL, /\{groups\.length > 0 \? \(\s*<EntourageSection groups=\{groups\} heading=\{word\.the\} \/>/);
   // Live: the wall's data closes with the block — and a failed read gives nothing out (503, asked again).
   // (2026-10-18, live-day polling: the feed answers through ONE shared answer per event, and a closed answer is
   // answered to that phone only — `notRemembered(NOT_FOUND)`, NOT_FOUND being the same 404 — so a failed read here

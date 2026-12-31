@@ -14,6 +14,8 @@ import { shopInitials } from '@/lib/shop-initials';
 import { OTHER_BUCKET, bucketLabel } from './budget-buckets';
 import type { EventMoney, MoneyLine } from './budget-truth';
 import { paymentsStillOwed } from './payments-still-owed';
+import { daysUntilDue, paymentDueState } from './setnayan-ai-triggers';
+import { plainStepLabel, stepOpenPhp, type PlanProgress } from './vendor-service-payment-schedules';
 
 /** The summary's ONE "Next" line — the earliest dated payment still owed. */
 export type NextPayment = {
@@ -175,9 +177,13 @@ export type SupplierRow = {
   service: string;
   agreedPhp: number;
   paidPhp: number;
+  /** What the shop gave back, already off `paidPhp`. Absent = nothing. */
+  givenBackPhp?: number;
   owedPhp: number;
   /** Booked, and no total was agreed: `agreedPhp` is then only what was paid, and the row says so in words. */
   noAgreedTotal?: boolean;
+  /** Not booked (not yet, or the booking ended): the row is here for what was paid, and never reads "paid in full". */
+  notBooked?: boolean;
   /** With no agreed total: their listed price, as an estimate. 0 = nothing to go on. */
   estimatePhp?: number;
   /** Their dated payments still owed, earliest first. */
@@ -258,6 +264,7 @@ export function buildBudgetList(money: EventMoney): BudgetList {
       if (mine) mine.push(l);
       else byVendor.set(l.vendorId, [l]);
     }
+    const bookedWithoutTotal = new Set(money.warnings.filter((w) => w.code === 'committed_without_price').map((w) => w.vendorId));
     suppliers = Array.from(byVendor.entries()).map(([vendorId, lines]) => {
       const first = lines[0]!;
       const name = first.vendorName?.trim() || first.label;
@@ -280,9 +287,11 @@ export function buildBudgetList(money: EventMoney): BudgetList {
         service: bucketLabel(first.bucket),
         agreedPhp: sumPhp(lines.map((l) => l.amountPhp)),
         paidPhp: sumPhp(lines.map((l) => l.paidPhp)),
+        ...(money.givenBackPhp?.[vendorId] ? { givenBackPhp: money.givenBackPhp[vendorId] } : {}),
         owedPhp,
         dues,
         status: lines.some((l) => l.notTracked) ? 'untracked' : statusOf(owedPhp),
+        ...(lines.every((l) => l.source === 'vendor_unbooked_payment') && !bookedWithoutTotal.has(vendorId) ? { notBooked: true } : {}),
       };
     });
     // Booked with no agreed total: still booked, so still in the list. It adds nothing to the summary beyond what was paid.
@@ -512,6 +521,54 @@ export function pickDueNext(lines: readonly MoneyLine[]): DueNextRow[] {
     );
 }
 
+/** Due next with what of it is late and what is near, in pesos. */
+export type DueNext = { rows: DueNextRow[]; overduePhp: number; dueSoonPhp: number };
+
+/**
+ * 📅 THE AGREED PAYMENT PLANS IN "DUE NEXT". A supplier booked through a quote keeps its payment days in the plan, not on a
+ * line of the ledger, so Budget said "Nothing is due" over a payment both sides had set a day for. An estimated plan is
+ * left out until the shop asks for the payment: nobody agreed to its days. A supplier with dated lines of their own is
+ * already in the list, and nobody is asked for more than is still owed to them.
+ */
+export function withPlanDues(
+  due: DueNext,
+  suppliers: readonly Pick<SupplierRow, 'vendorId' | 'name' | 'service' | 'owedPhp'>[],
+  plans: ReadonlyMap<string, Pick<PlanProgress, 'steps'>>,
+  now: Date,
+): DueNext {
+  const listed = new Set(due.rows.map((r) => r.vendorId));
+  const added: DueNextRow[] = [];
+  for (const s of suppliers) {
+    if (listed.has(s.vendorId)) continue;
+    let left = s.owedPhp;
+    for (const step of plans.get(s.vendorId)?.steps ?? []) {
+      const open = Math.min(step.state === 'due' ? stepOpenPhp(step) : 0, left);
+      if (open <= 0) continue;
+      left -= open;
+      const days = step.due_date && !step.estimated ? daysUntilDue(step.due_date, now) : NaN;
+      if (!step.due_date || !Number.isFinite(days)) continue;
+      added.push({
+        key: `plan:${s.vendorId}:${step.seq}`,
+        dueDate: step.due_date,
+        daysUntilDue: days,
+        overdue: paymentDueState(days) === 'overdue',
+        name: s.name,
+        label: plainStepLabel(step.label),
+        service: s.service,
+        amountPhp: open,
+        vendorId: s.vendorId,
+        costId: null,
+      });
+    }
+  }
+  const sum = (state: string) => added.reduce((t, r) => t + (paymentDueState(r.daysUntilDue ?? NaN) === state ? r.amountPhp : 0), 0);
+  return {
+    rows: [...due.rows, ...added].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.amountPhp - a.amountPhp || a.name.localeCompare(b.name)),
+    overduePhp: due.overduePhp + sum('overdue'),
+    dueSoonPhp: due.dueSoonPhp + sum('due_soon'),
+  };
+}
+
 /** "5 days late" · "today" · "in 2 days" — spells out the resolver's day count; no threshold of its own. */
 export function dueDayWords(daysUntilDue: number | null): string | null {
   if (daysUntilDue === null) return null;
@@ -547,6 +604,8 @@ export type CategoryBar = {
   countWord: 'supplier' | 'purchase' | 'expense';
   /** A booked supplier here has been paid and has no agreed total, so nothing owed does not mean paid in full. */
   noAgreedTotal?: boolean;
+  /** Nothing is owed here because what was paid is for a supplier who isn't booked: not "paid in full". */
+  notBooked?: boolean;
 };
 
 export function categoryBars(
@@ -576,6 +635,7 @@ export function categoryBars(
       count,
       countWord,
       noAgreedTotal: r.owedPhp <= 0 && mine.some((l) => l.source === 'vendor_unbooked_payment' && noTotal.has(l.vendorId ?? '')),
+      notBooked: r.owedPhp <= 0 && mine.some((l) => l.source === 'vendor_unbooked_payment' && !noTotal.has(l.vendorId ?? '')),
     };
   });
   return { booked: bars.filter((b) => b.agreedPhp > 0), others: bars.filter((b) => b.agreedPhp <= 0) };
@@ -611,9 +671,9 @@ export function paymentStanding(args: {
   return args.onSetnayan ? 'waiting' : 'own';
 }
 
-/** The hosts may remove a payment only until the supplier confirms it (answer 8). The server re-checks. */
+/** The hosts may remove a payment only until the supplier answers: a confirmed one stays, and so does one it said never arrived. The server re-checks. */
 export function paymentRemovable(standing: PaymentStanding): boolean {
-  return standing !== 'confirmed';
+  return standing === 'waiting' || standing === 'own';
 }
 
 /** The words under a payment, as the couple reads them. */

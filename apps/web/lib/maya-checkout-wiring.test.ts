@@ -50,8 +50,8 @@ test('the page offers Maya only when the gate says open, within the ceiling, not
 
 test('back from Maya, not confirmed: "Checking…" and no pay controls at all', () => {
   const page = code(PAGE);
-  const early = page.slice(page.indexOf("if (maya.phase === 'checking' && !waiting) {"));
-  assert.ok(early.length > 0 && page.includes("if (maya.phase === 'checking' && !waiting) {"), 'the checking state is gone');
+  const early = page.slice(page.indexOf("if (maya.phase === 'checking' && !waiting && !pastMaya) {"));
+  assert.ok(early.length > 0 && page.includes("if (maya.phase === 'checking' && !waiting && !pastMaya) {"), 'the checking state is gone');
   const block = early.slice(0, early.indexOf('\n  }\n'));
   assert.match(block, /<MayaChecking \/>/);
   assert.equal(/<PayPanel|<MayaPayStage|mintedUrl/.test(block), false, 'something to pay with renders while checking');

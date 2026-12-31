@@ -127,6 +127,7 @@ test('3b · a meeting row per live meeting, with its own time history', () => {
 test('4 · won / lost is automatic', () => {
   assert.equal(agreedOutcome({ isBooked: true, declined: false }, []).kind, 'won');
   assert.equal(agreedOutcome({ isBooked: false, declined: true }, []).kind, 'lost');
+  assert.equal(agreedOutcome({ isBooked: false, declined: false, ended: true }, []).line, 'This booking ended');
   const declined = orderQuoteVersions([q('a', 'declined', '2026-10-01T00:00:00Z', 1)]);
   assert.equal(agreedOutcome({ isBooked: false, declined: false }, declined).kind, 'lost');
   assert.equal(agreedOutcome({ isBooked: false, declined: false }, []).kind, 'open');

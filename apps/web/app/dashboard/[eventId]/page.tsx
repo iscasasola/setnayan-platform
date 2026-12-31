@@ -89,6 +89,9 @@ import { DATE_FINDER_VALUE } from '@/lib/home-date-finder';
    work". This side-effect import puts the action, and so the editors it draws, in Home's server graph.
    🔒 `_components/the-settings-sheet-is-in-homes-graph.test.ts`. */
 import './_components/open-event-settings';
+import { openEventSettings } from './_components/open-event-settings';
+import { headers } from 'next/headers';
+import { OWN_READ, drawnInAnswerTo } from '@/lib/own-read';
 import { toInviteNames } from '@/lib/guest-roster-view';
 import { homeCoverFor } from '@/lib/home-cover.server';
 import { DateChangeDoorway } from './_components/date-change-doorway';
@@ -701,7 +704,8 @@ export default async function EventHomePage({
         person: search.settings === '1' && isUuid(search.person) ? search.person : null,
         landed: search.settings === '1' ? { host_removed: search.host_removed, invite_error: search.invite_error } : null,
         // A fresh server render of Home (a save's redraw) re-reads the open sheet's rows once.
-        renderKey: `${Date.now()}`,
+        // …but not a draw that only came along with the sheet's own read, or it would read itself for ever.
+        renderKey: drawnInAnswerTo(await headers(), openEventSettings) ? OWN_READ : `${Date.now()}`,
       }}
       next={homeNext}
       control={homeControl}

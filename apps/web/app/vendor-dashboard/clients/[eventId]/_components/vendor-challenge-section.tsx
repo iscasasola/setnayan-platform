@@ -56,9 +56,12 @@ const STATUS_BADGE: Record<VendorChallengeStatus, { label: string; tone: BadgeTo
 export async function VendorChallengeSection({
   eventId,
   vendorProfileId,
+  mayAsk = true,
 }: {
   eventId: string;
   vendorProfileId: string;
+  /** This reader may change the client (`mayChangeClient`); others read the challenges and get no form. */
+  mayAsk?: boolean;
 }) {
   if (!papicGamesEnabled()) return null;
 
@@ -85,6 +88,7 @@ export async function VendorChallengeSection({
   const ready = photoChallengeEventReady({ booked: true, papicActive, entitled: entitled === true });
   // C-4: null = the challenges read was REFUSED — said, never "No challenges yet — write your first one".
   const challenges = challengesRead ?? [];
+  if (!mayAsk && challengesRead !== null && challenges.length === 0) return null;
 
   return (
     <ShopCard pad="roomy">
@@ -128,11 +132,11 @@ export async function VendorChallengeSection({
             );
           })}
         </ul>
-      ) : ready.ok ? (
+      ) : ready.ok && mayAsk ? (
         <p className="mt-4 text-sm text-ink/70">No challenges yet — write your first one below.</p>
       ) : null}
 
-      {ready.ok ? (
+      {!mayAsk ? null : ready.ok ? (
         // Entitled → the vendor may author challenges (the RPC re-checks the paid
         // entitlement server-side) + collect the consented guest photos (Phase 5).
         <>

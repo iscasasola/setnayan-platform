@@ -35,7 +35,7 @@ test('the page’s stranger path hands the window in', () => {
 
 test('one picked date is the date on the create-event door too (F-W3-30)', () => {
   const src = stripComments(readFileSync(join(import.meta.dirname, '..', 'app/dashboard/(account)/create-event/actions.ts'), 'utf8'));
-  assert.match(src, /const pickedDate = singlePickedDate\(event_type, capture\.dateCandidates\);/);
+  assert.match(src, /const pickedDate = onePickedDay\(\{ event_type, date_candidates: capture\.dateCandidates \}\);/);
   assert.match(src, /event_date: pickedDate,/);
   assert.match(src, /date_candidates: pickedDate \|\| !capture\.dateCandidates\.length \? null : capture\.dateCandidates,/);
   const comm = stripComments(readFileSync(join(import.meta.dirname, 'communities.ts'), 'utf8'));

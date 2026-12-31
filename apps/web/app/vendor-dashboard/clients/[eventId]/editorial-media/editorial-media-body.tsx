@@ -30,12 +30,15 @@ export function EditorialMediaBody({
   eventName,
   vendorProfileId,
   view,
+  backTo = null,
 }: {
   eventId: string;
   /** The couple's event name as read; null when it could not be read (the line then says "Their event"). */
   eventName: string | null;
   vendorProfileId: string;
   view: EditorialEligibilityView;
+  /** Event Crew come from the Hub and go back to it: the client's page is not part of their role. */
+  backTo?: { href: string; label: string } | null;
 }) {
   const who = eventName ?? 'this event';
   return (
@@ -46,6 +49,7 @@ export function EditorialMediaBody({
       eventId={eventId}
       eventName={eventName}
       title="From your camera"
+      backTo={backTo}
       end={
         <InfoTip label="" ariaLabel="About From your camera" align="end">
           They appear in a “From your suppliers” strip on the hosts’ Story, credited to you. Clips loop as a seamless

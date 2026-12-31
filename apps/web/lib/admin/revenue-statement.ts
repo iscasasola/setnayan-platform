@@ -29,17 +29,48 @@
  */
 
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
+import { orderGrossOwed } from '@/lib/orders';
+
+type PaidOrder = {
+  service_key: string | null;
+  requested_total_php: number | string | null;
+  confirmed_total_php?: number | string | null;
+  voucher_discount_centavos?: number | string | null;
+};
+
+/** What was really paid on an order: an admin's price, or the price less a discount code. The amount its receipt says. */
+export function paidOnOrder(o: Omit<PaidOrder, 'service_key'>): number {
+  return orderGrossOwed({
+    requestedTotalPhp: Number(o.requested_total_php ?? 0),
+    confirmedTotalPhp: o.confirmed_total_php == null ? null : Number(o.confirmed_total_php),
+    voucherDiscountPhp: Number(o.voucher_discount_centavos ?? 0) / 100,
+  });
+}
+
+/** What Setnayan kept of a paid order: less what was given back. Given back with no refund on record (Apple's own way) = nothing. */
+export function keptOfOrder(
+  o: Omit<PaidOrder, 'service_key'> & { status: string; order_refunds?: readonly { refund_amount_centavos: number | string | null }[] | null },
+): number {
+  const back = o.order_refunds ?? [];
+  if (o.status === 'refunded' && back.length === 0) return 0;
+  return Math.max(0, paidOnOrder(o) - back.reduce((a, r) => a + Number(r.refund_amount_centavos ?? 0), 0) / 100);
+}
 
 /**
  * 🧾 EACH PAID ORDER IN ITS REAL KIND (admin walk 13 Nov 2026, F-A-02). A supplier pays a booking fee through an
  * ORDER keyed `vendor_booking_fee__<chargeId>` — so a paid fee sat in "Software sales" while "Booking fees" read
  * "0 paid · ₱0". The total was right and the split was wrong. Fee orders now count under Booking fees; a paid
  * `booking_fee_charges` row is added only when no paid order already carries that charge, so nothing counts twice.
+ *
+ * ↩ `returned`: orders that were paid and then given back, with a refund on record (30 Dec 2026). The refund is subtracted,
+ * so the sale it takes back stays in: a full refund comes to ₱0 and a part refund to what was kept. They are counted
+ * apart, because no receipt is owed for them.
  */
 export function splitPaidRevenue(
-  orders: readonly { service_key: string | null; requested_total_php: number | string | null }[],
+  orders: readonly PaidOrder[],
   paidCharges: readonly { charge_id: string; amount_charged_centavos: number | string | null }[],
-): { softwarePhp: number; paidOrderCount: number; bookingFeePhp: number; paidFeeCount: number; paidFeeOrderCount: number } {
+  returned: readonly PaidOrder[] = [],
+): { softwarePhp: number; paidOrderCount: number; bookingFeePhp: number; paidFeeCount: number; paidFeeOrderCount: number; returnedOrderCount: number; returnedFeeCount: number } {
   let softwarePhp = 0;
   let paidOrderCount = 0;
   let bookingFeePhp = 0;
@@ -47,7 +78,7 @@ export function splitPaidRevenue(
   let paidFeeOrderCount = 0;
   const billed = new Set<string>();
   for (const o of orders) {
-    const php = Number(o.requested_total_php ?? 0);
+    const php = paidOnOrder(o);
     const chargeId = chargeIdFromBookingFeeLockServiceKey(o.service_key);
     if (chargeId) {
       billed.add(chargeId);
@@ -59,12 +90,27 @@ export function splitPaidRevenue(
       paidOrderCount += 1;
     }
   }
+  let returnedOrderCount = 0;
+  let returnedFeeCount = 0;
+  for (const o of returned) {
+    const php = paidOnOrder(o);
+    // Its own charge may still stand at paid: the order says it, so the charge doesn't say it again.
+    const chargeId = chargeIdFromBookingFeeLockServiceKey(o.service_key);
+    if (chargeId) billed.add(chargeId);
+    if (o.service_key?.startsWith('vendor_booking_fee')) {
+      bookingFeePhp += php;
+      returnedFeeCount += 1;
+    } else {
+      softwarePhp += php;
+      returnedOrderCount += 1;
+    }
+  }
   for (const c of paidCharges) {
     if (billed.has(c.charge_id)) continue;
     bookingFeePhp += Number(c.amount_charged_centavos ?? 0) / 100;
     paidFeeCount += 1;
   }
-  return { softwarePhp, paidOrderCount, bookingFeePhp, paidFeeCount, paidFeeOrderCount };
+  return { softwarePhp, paidOrderCount, bookingFeePhp, paidFeeCount, paidFeeOrderCount, returnedOrderCount, returnedFeeCount };
 }
 
 export type RevenueInput = {

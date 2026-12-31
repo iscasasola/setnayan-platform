@@ -9,6 +9,7 @@
 // pipeline.
 // ============================================================================
 
+import { thrownWords } from '@/lib/thrown-words';
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Film, Info, Trash2, Send } from 'lucide-react';
 import {
@@ -170,7 +171,7 @@ export function EditorialMediaStudio({
           { key: `${Date.now()}-${Math.random()}`, type: 'photo', stillRef, boomerangRef: null, previewUrl: URL.createObjectURL(f), caption: '' },
         ]);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Upload failed.');
+        setError(thrownWords(err, 'That didn’t upload. Try again.'));
       }
     }
     setBusy(null);
@@ -251,7 +252,7 @@ export function EditorialMediaStudio({
       staged.forEach((s) => URL.revokeObjectURL(s.previewUrl));
       setStaged([]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save.');
+      setError(thrownWords(err, 'Could not save. Try again.'));
     }
     setSaving(false);
   };
@@ -265,7 +266,7 @@ export function EditorialMediaStudio({
       const r = await deleteVendorEditorialMedia(eventId, mediaId);
       if (r && r.ok === false) setError(r.error || 'Could not remove that one. Try again.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not remove that one. Try again.');
+      setError(thrownWords(err, 'Could not remove that one. Try again.'));
     } finally {
       setBusy(null);
     }

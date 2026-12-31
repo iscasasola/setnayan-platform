@@ -1,4 +1,9 @@
+import { routes } from '@/lib/routes';
+import { manilaDay } from '@/lib/manila-clock';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
+import { CheckFirst } from './money-check';
+import { didItReachTheShop } from '@/lib/shop-money-people';
+import { newDayHoldsWords } from '@/lib/new-day-holds';
 import type { ReactNode } from 'react';
 import { WhyRow } from './why-row';
 import {
@@ -178,12 +183,14 @@ const CARD_KIND: Record<
     eyebrow: 'A client wants to remove an event',
   },
   dispute: { accent: 'var(--sn-danger)', eye: 'var(--sn-danger)', eyebrow: 'Delivery delay flagged' },
+  report: { accent: 'var(--sn-danger)', eye: 'var(--sn-danger)', eyebrow: 'A problem was reported' },
   /*
     Amber — a question on a deadline (3 days), like the booking ask; the real
     tokens (`--sn-warning` fill, `--sn-warning-deep` text), never `--sn-warn`.
   */
   later_payment: { accent: 'var(--sn-success)', eye: 'var(--sn-success)', eyebrow: 'A payment to confirm' },
   change_order: { accent: 'var(--sn-warning)', eye: 'var(--sn-warning-deep)', eyebrow: 'A change to answer' },
+  booking_end: { accent: 'var(--sn-warning)', eye: 'var(--sn-warning-deep)', eyebrow: 'Asked to end a booking' },
   date_change: {
     accent: 'var(--sn-warning)',
     eye: 'var(--sn-warning-deep)',
@@ -591,6 +598,10 @@ function FeedCard({
         <ContractDraftBody card={card} />
       ) : card.kind === 'later_payment' || card.kind === 'change_order' ? (
         <ActionButton tone="brand" icon={<ArrowRight {...ico} />} label="Open" name={`Open ${card.coupleName}`} href={nextHref(todayRowTarget(card, Date.now()))} className={TAP} />
+      ) : card.kind === 'booking_end' ? (
+        <BookingEndAskBody card={card} />
+      ) : card.kind === 'report' ? (
+        <ReportBody card={card} />
       ) : (
         <DisputeBody card={card} />
       )}
@@ -837,6 +848,7 @@ export function DateChangeBody({
   const to = dateChangeShort(card.proposedDate, card.proposedPrecision);
   const from = card.fromDate ? dateChangeShort(card.fromDate, card.fromPrecision) : 'their current date';
   const overdue = new Date(card.dueAt).getTime() <= Date.now();
+  const holds = newDayHoldsWords(card.newDayHolds, to);
   return (
     <>
       <p className="text-sm font-semibold text-ink">{card.coupleName} asks to move their date</p>
@@ -855,6 +867,11 @@ export function DateChangeBody({
           The new date clashes with your calendar. Tell them whether you can move with them.
         </InfoTip>
       </div>
+      {holds ? (
+        <p className="mt-2 text-sm font-semibold text-ink" data-new-day-holds="">
+          {holds}
+        </p>
+      ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-2" data-date-change-answer={card.eventVendorId}>
         <NotThroughForm action={answerDateChange}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
@@ -1027,11 +1044,13 @@ export function LaterPaymentBody({
         <AgeLine since={card.recordedAt} />
       </p>
       <LoggedPayment amountPhp={card.amountPhp} method={card.method} receiptUrl={card.proofUrl} />
+      <p className="mt-3 text-sm font-medium text-ink">{didItReachTheShop(card.amountPhp ? formatPhp(card.amountPhp) : null)}</p>
+      <CheckFirst className="mt-0.5 text-sm text-ink/70" />
       <NotThroughForm action={confirm} className="mt-3">
         {id}
         <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Yes, it arrived" pendingLabel="Confirming…" />
       </NotThroughForm>
-      <Fold data="answer-no" title="It hasn’t reached you?" className="mt-1">
+      <Fold data="answer-no" title="It hasn’t arrived?" className="mt-1">
         <NotThroughForm action={refuse} className="mb-1 flex flex-wrap items-center gap-2">
           {id}
           <WhyRow />
@@ -1109,8 +1128,8 @@ export function LockBody({
   rejectLock,
 }: {
   card: Extract<WhatsNewCard, { kind: 'lock' }>;
-  confirmLock: (formData: FormData) => void | Promise<void>;
-  rejectLock: (formData: FormData) => void | Promise<void>;
+  confirmLock: (formData: FormData) => void | Promise<unknown>;
+  rejectLock: (formData: FormData) => void | Promise<unknown>;
 }) {
   const detail = metaLine([
     'They say they have made your first payment',
@@ -1125,6 +1144,8 @@ export function LockBody({
         <AgeLine since={card.recordedAt} />
       </p>
       <LoggedPayment amountPhp={card.amountPhp ?? null} method={card.method ?? null} receiptUrl={card.proofUrl} />
+      <p className="mt-3 text-sm font-medium text-ink">{didItReachTheShop(card.amountPhp ? formatPhp(card.amountPhp) : null)}</p>
+      <CheckFirst className="mt-0.5 text-sm text-ink/70" />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <NotThroughForm action={confirmLock} className="contents">
           <input type="hidden" name="event_id" value={card.eventId} />
@@ -1135,7 +1156,7 @@ export function LockBody({
         </NotThroughForm>
         {/* 📋 Today v2 (drawing part 5, "What v2 removes"): one main button — "View the payment" left the row. */}
       </div>
-      <Fold data="answer-no" title="It hasn’t reached you?" className="mt-1">
+      <Fold data="answer-no" title="It hasn’t arrived?" className="mt-1">
         <NotThroughForm action={rejectLock} className="mb-1 flex flex-wrap items-center gap-2">
           <input type="hidden" name="event_id" value={card.eventId} />
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
@@ -1228,6 +1249,56 @@ export function ReviewBody({
           </div>
         </div>
       </NotThroughForm>
+    </>
+  );
+}
+
+/** They asked to end a booking with a confirmed payment. Why, the terms and the answer are on the client's page. */
+export function BookingEndAskBody({ card }: { card: Extract<WhatsNewCard, { kind: 'booking_end' }> }) {
+  return (
+    <>
+      <p className="text-sm font-semibold text-ink">{`${card.coupleName} asked to end the booking`}</p>
+      <p className="mt-0.5 text-sn-md tabular-nums text-ink/70">
+        {metaLine([card.eventDate ? monthDay(card.eventDate) : null, `Answer by ${manilaDay(card.answerUntil)}`])}
+      </p>
+      <p className="mt-2 text-sn-md text-ink">Read why they asked, then agree or not. The booking stands until then.</p>
+      <div className="mt-3">
+        <ActionButton tone="brand" main icon={<ArrowRight {...ico} />} label="Read and answer" href={`${routes.vendorDashboard.clients.detail(card.eventId)}?tab=details`} className={TAP} />
+      </div>
+    </>
+  );
+}
+
+/**
+ * The hosts reported a problem with this booking to Setnayan. The card says so, what it is about and who has it; what they
+ * wrote is between them and Setnayan (the hosts were told that before they sent it). Its one door is the conversation.
+ * A report about the delivery is the shop's to read too (the hosts were told so): `wordsHref` opens it on the client's page.
+ */
+export function ReportBody({ card }: { card: Extract<WhatsNewCard, { kind: 'report' }> }) {
+  return (
+    <>
+      <p className="text-sm font-semibold text-ink">They reported a problem to Setnayan</p>
+      <p className="mt-0.5 text-sn-md tabular-nums text-ink/70">
+        {metaLine([card.eventName, card.about])}
+        {' · '}
+        <AgeLine since={card.createdAt} />
+      </p>
+      <p className="mt-2 text-sn-md text-ink">
+        Setnayan looks at it and writes to you if anything is needed. Nothing is decided yet and no money moves.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <ActionButton
+          tone="brand"
+          main
+          icon={card.threadHref ? <MessageSquare {...ico} /> : <ArrowRight {...ico} />}
+          label={card.threadHref ? 'Talk to them' : 'Open the client'}
+          href={card.threadHref ?? routes.vendorDashboard.clients.detail(card.eventId)}
+          className={TAP}
+        />
+        {card.wordsHref && card.threadHref ? (
+          <ActionButton tone="neutral" icon={<ArrowRight {...ico} />} label="Read what they wrote" href={card.wordsHref} className={TAP} />
+        ) : null}
+      </div>
     </>
   );
 }

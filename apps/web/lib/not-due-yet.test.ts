@@ -246,9 +246,9 @@ test('the reader keeps a refused ledger apart from an empty one, and stamps Mani
   assert.match(reader, /today: manilaToday\(\)/, 'the step is decided against the server clock, not Manila');
   assert.match(reader, /import \{ manilaToday \} from '\.\/std-views'/);
   assert.match(reader, /let historyRows: PaymentLedgerRow\[\] \| null = null;/);
-  // The ONLY assignment sits inside the else branch of the refusal, of either read.
+  // The ONLY assignment sits inside the else branch of the refusal, of any of the reads.
   assert.equal(reader.split('historyRows = ').length - 1, 1, 'historyRows is written more than once');
-  const err = reader.indexOf('if (payErr || fromLines === null) {');
+  const err = reader.indexOf('if (payErr || kept === null || fromLines === null) {');
   const els = reader.indexOf('} else {', err);
   assert.ok(err > 0 && els > err && reader.indexOf('historyRows = ') > els, 'historyRows is written outside the success branch');
   // The columns the history needs are actually selected.

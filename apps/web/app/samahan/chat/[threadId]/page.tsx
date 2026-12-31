@@ -10,6 +10,7 @@
  * ‹ goes where this person came from: a host or the coordinator → the event's Chats; a supplier → their Chats; a guest
  * → their events (`groupChatBack`, lib/chat-groups.ts — computed per visit, lib/page-home.ts).
  */
+import { manilaDayKey } from '@/lib/manila-clock';
 import { formatCount } from '@/lib/format-number';
 import { fetchMessages } from '@/lib/chat';
 import { markThreadRead } from '@/lib/chat-actions';
@@ -55,7 +56,7 @@ export default async function GroupChatPage({
         <BackButton href={back.href} label={back.label} />
         <h1 className="mt-4 text-[20px] font-semibold text-ink">{head.group_name}</h1>
         <p className="mt-2 text-[15px] text-ink/75">
-          Join this chat again? You left{head.left_at ? ` on ${formatLongDate(head.left_at.slice(0, 10))}` : ''}
+          Join this chat again? You left{head.left_at ? ` on ${formatLongDate(manilaDayKey(head.left_at))}` : ''}
           {head.left_note ? ` — ${head.left_note}` : ''}.
         </p>
         {rejoinFailed ? (

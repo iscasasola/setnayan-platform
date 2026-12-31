@@ -399,11 +399,11 @@ export type EventMoneyPosition = {
   allUnresolved: boolean;
   installmentCount: number;
   /**
-   * The next payment still to come in — the earliest unconfirmed installment with an amount (a dated one before an
-   * undated one). Null when none is left, or none resolved to an amount. The Customers › Events row says it as
+   * The next payment still to come in — the earliest unconfirmed installment with an amount (one that is open again after a
+   * refund first, then a dated one before an undated one). Null when none is left, or none resolved to an amount. The Customers › Events row says it as
    * "next ₱20,000 Nov 18" (owner 2026-10-29: the supplier's own money stays in the row's top line — price · paid · next).
    */
-  nextDue: { amountPhp: number; dueDate: string | null } | null;
+  nextDue: { amountPhp: number; dueDate: string | null; estimated?: true; toAgree?: true } | null;
 };
 
 export function computeEventMoneyPositions(
@@ -411,7 +411,7 @@ export function computeEventMoneyPositions(
 ): Map<string, EventMoneyPosition> {
   const byEvent = new Map<
     string,
-    { expected: number; collected: number; resolved: number; count: number; next: { amountPhp: number; dueDate: string | null } | null }
+    { expected: number; collected: number; resolved: number; count: number; next: { amountPhp: number; dueDate: string | null; estimated?: true; toAgree?: true } | null }
   >();
   for (const r of rows) {
     const cur = byEvent.get(r.event_id) ?? {
@@ -430,8 +430,10 @@ export function computeEventMoneyPositions(
         const due = r.due_date ?? null;
         const n = cur.next;
         // Earliest due first; an undated one only when nothing dated is left.
-        const sooner = !n || (due !== null && (n.dueDate === null || due < n.dueDate));
-        if (sooner) cur.next = { amountPhp: r.amount_php, dueDate: due };
+        // One that is open again after a refund stands first, as in the plan; an estimate only when nothing agreed is left.
+        const place = (x: { toAgree?: true; to_agree?: boolean; estimated?: boolean }) => (x.toAgree || x.to_agree ? 0 : x.estimated ? 2 : 1);
+        const sooner = !n || place(r) < place(n) || (place(r) === place(n) && due !== null && (n.dueDate === null || due < n.dueDate));
+        if (sooner) cur.next = { amountPhp: r.amount_php, dueDate: due, ...(r.estimated ? { estimated: true as const } : {}), ...(r.to_agree ? { toAgree: true as const } : {}) };
       }
     }
     byEvent.set(r.event_id, cur);

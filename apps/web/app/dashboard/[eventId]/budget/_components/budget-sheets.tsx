@@ -21,6 +21,7 @@
  * through Suppliers' Pay sheet (`onPay`) — one door (20 Sep, #5717).
  */
 
+import { useSentId } from '@/app/_components/sent-once-field';
 import { WORKED_YOUR_EVENT_LINE } from '@/lib/registered-after';
 import { DOT } from '@/lib/dot';
 import { manilaDayKey } from '@/lib/manila-clock';
@@ -32,6 +33,8 @@ import { Sheet } from '@/app/_components/sheet';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
+import { useConfirm } from '@/app/_components/confirm-dialog';
+import { removePaymentWords } from '@/lib/first-payment-once';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
 import { OTHER_BUCKET } from '@/lib/budget-buckets';
@@ -49,6 +52,7 @@ import {
 import type { CostCategoryOption } from '@/lib/event-costs';
 import { deletePayment, logScheduledPayment } from '../actions';
 import { deleteEventCost, recordEventCost } from '../cost-actions';
+import { EXPENSE_WAS } from '@/lib/expense-was';
 import { Peso } from './budget-summary';
 import type { BudgetOpen, SupplierExtras } from './budget-screen';
 import styles from './budget-page.module.css';
@@ -221,6 +225,7 @@ function SupplierView({
   onPay: () => void;
 }) {
   const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
+  const { confirm, dialog } = useConfirm();
   const hold = (id: string, on: boolean) =>
     setGone((g) => {
       const next = new Set(g);
@@ -249,12 +254,12 @@ function SupplierView({
       }
       title={supplier.name}
     >
-      <p className={styles.psub}>{supplier.service} · booked</p>
+      <p className={styles.psub}>{supplier.service} · {supplier.notBooked ? 'not booked' : 'booked'}</p>
       <div className={styles.mini}>
         <div>
           <div className={styles.k}>Agreed</div>
           <div className={`${styles.v} ${styles.num}`}>
-            {supplier.noAgreedTotal ? 'Not yet' : <Peso value={supplier.agreedPhp} />}
+            {supplier.notBooked ? 'Nothing' : supplier.noAgreedTotal ? 'Not yet' : <Peso value={supplier.agreedPhp} />}
           </div>
         </div>
         <div>
@@ -314,6 +319,15 @@ function SupplierView({
           </span>
         </div>
       ) : null}
+      {supplier.givenBackPhp ? (
+        <div className={styles.pl} data-budget-given-back="">
+          <span>Given back by {supplier.name}</span>
+          <span className={`${styles.plA} ${styles.num}`}>
+            <Peso value={supplier.givenBackPhp} />
+          </span>
+        </div>
+      ) : null}
+      {dialog}
       {payments.map((p) => {
         const words = standingWords(p.standing, supplier.name);
         const row = (
@@ -340,7 +354,11 @@ function SupplierView({
             key={p.paymentId}
             label={`Remove the payment of ${shortDate(p.paidAt)}`}
             radiusClass=""
-            onDelete={() =>
+            onDelete={async (close) => {
+              if (p.asksTheSupplier) {
+                const ask = removePaymentWords(true, supplier.name);
+                if (!(await confirm({ title: ask.title, body: ask.body, confirmLabel: 'Remove', cancelLabel: 'Keep it', destructive: true }))) return close();
+              }
               deleteWithUndo({
                 label: 'Payment removed',
                 hide: () => hold(p.paymentId, true),
@@ -352,8 +370,8 @@ function SupplierView({
                   return deletePayment(fd);
                 },
                 failed: 'Couldn’t remove that payment. It’s back. Try again.',
-              })
-            }
+              });
+            }}
           >
             {row}
           </SwipeToDelete>
@@ -362,7 +380,7 @@ function SupplierView({
         );
       })}
 
-      {door === 'unknown' && canEdit && !untracked ? (
+      {door === 'unknown' && canEdit && !untracked && !supplier.notBooked ? (
         <p className={styles.said} role="status">
           We couldn&rsquo;t check how a payment to {supplier.name} is recorded, so recording one is paused. Refresh to
           try again.
@@ -481,6 +499,7 @@ function PaymentForm({
   const [amount, setAmount] = useState(suggested ? pesoText(suggested.amountPhp) : '');
   const [date, setDate] = useState(todayLocal);
   const [how, setHow] = useState<string>(HOW[0]);
+  const sent = useSentId();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
@@ -498,13 +517,15 @@ function PaymentForm({
     fd.set('amount_php', String(php));
     fd.set('paid_at', date);
     fd.set('method', how);
+    sent.put(fd);
     let message: string | null = null;
     try {
       const res = await logScheduledPayment(fd);
       if (res.status !== 'ok') message = res.message;
     } catch {
-      message = 'Could not record that payment. Try again.';
+      message = 'We couldn’t confirm the payment was recorded. Check the payments here before recording it again.';
     }
+    sent.heard(message);
     setBusy(false);
     if (message) {
       // Stay open and say why. Nothing was recorded.
@@ -608,6 +629,7 @@ function ExpenseForm({
   const [paid, setPaid] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [due, setDue] = useState('');
+  const sent = useSentId();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
@@ -637,6 +659,7 @@ function ExpenseForm({
     fd.set('plan_group_id', category ?? OTHER_BUCKET);
     // 📅 An optional due date (answer 9): an unpaid expense with one shows in Due next. `recordEventCost` already took it.
     fd.set('due_date', due);
+    sent.put(fd);
     let error: string | null = null;
     try {
       const res = await recordEventCost(fd);
@@ -644,6 +667,7 @@ function ExpenseForm({
     } catch {
       error = 'Could not add that. Try again.';
     }
+    sent.heard(error);
     setBusy(false);
     if (error) {
       setRefused(error);
@@ -755,6 +779,11 @@ function ExpenseView({
   const seq = useRef(0);
   // What the next save will send — a ref, so a debounced save reads the latest keystroke.
   const draft = useRef({ amount, paid });
+  /* 🔀 The two figures as this sheet last knew them saved. A save carries only the one that was typed in, and what it was
+     changed from, so the other host's figure is never put back (`lib/expense-figures.ts`). */
+  const known = useRef({ amount: expense.amountPhp, paid: expense.paidPhp });
+  // One save at a time: each is worked out from what the one before it left, and a refused one is carried by the next.
+  const line = useRef<Promise<void>>(Promise.resolve());
 
   const mounted = useRef(true);
   /**
@@ -789,15 +818,37 @@ function ExpenseView({
       return;
     }
     const mine = ++seq.current;
+    await line.current;
+    if (mine !== seq.current) return; // a newer save is behind this one and carries what it had
+    const sent = send(mine, amountPhp, paidPhp ?? 0);
+    line.current = sent;
+    await sent;
+  }
+
+  async function send(mine: number, amountPhp: number, paidPhp: number) {
+    const before = known.current;
+    const typed = { amount: amountPhp, paid: paidPhp };
+    if (typed.amount === before.amount && typed.paid === before.paid) {
+      setSaid({ tone: 'ok', text: 'Saved.' });
+      return;
+    }
     const fd = new FormData();
     fd.set('event_id', eventId);
     fd.set('cost_id', expense.costId);
-    fd.set('amount_php', String(amountPhp));
-    fd.set('paid_php', String(paidPhp ?? 0));
+    for (const field of ['amount', 'paid'] as const) {
+      if (typed[field] === before[field]) continue;
+      fd.set(`${field}_php`, String(typed[field]));
+      fd.set(EXPENSE_WAS[field], String(before[field]));
+    }
     let error: string | null = null;
+    let elsewhere: string | null = null;
     try {
       const res = await recordEventCost(fd);
       if (!res.ok) error = res.error;
+      else {
+        elsewhere = res.elsewhere ?? null;
+        if (res.now) showNow(typed, { amount: res.now.amountPhp, paid: res.now.paidPhp });
+      }
     } catch {
       error = 'Could not save that. Try again.';
     }
@@ -805,13 +856,26 @@ function ExpenseView({
     // Closed while it saved: the sheet's line is gone, so a refusal is said where it can still be seen.
     if (!mounted.current) {
       if (error) toast.error(`${expense.name} not saved. ${error}`);
+      else if (elsewhere) toast.success(`${expense.name} saved. ${elsewhere}`);
       return;
     }
     if (error) {
       setSaid({ tone: 'bad', text: `Not saved. ${error}` });
       return;
     }
-    setSaid({ tone: 'ok', text: 'Saved.' });
+    setSaid({ tone: 'ok', text: elsewhere ? `Saved. ${elsewhere}` : 'Saved.' });
+  }
+
+  /** A figure nobody typed in here since the save shows what stands: the other host's newest. */
+  function showNow(sent: { amount: number; paid: number }, now: { amount: number; paid: number }) {
+    known.current = now;
+    if (!mounted.current) return;
+    const put = { amount: setAmount, paid: setPaid };
+    for (const field of ['amount', 'paid'] as const) {
+      if (now[field] === sent[field] || (parsePesos(draft.current[field]) ?? 0) !== sent[field]) continue;
+      draft.current = { ...draft.current, [field]: pesoText(now[field]) };
+      put[field](pesoText(now[field]));
+    }
   }
 
   function onType(field: 'amount' | 'paid', value: string) {

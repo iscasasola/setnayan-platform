@@ -194,7 +194,7 @@ export function ProductionSheetBody({
         </PartNote>
       ) : null}
       {!rulesMeasured ? (
-        <PartNote tone="accent" icon={Info} role="alert">
+        <PartNote tone="warn" icon={Info} role="alert">
           <strong>We couldn&rsquo;t load your portion rules.</strong> The ingredient totals on this sheet are computed from
           them, so treat everything below as unknown rather than zero — and do not re-enter your rules, they are still saved.
         </PartNote>

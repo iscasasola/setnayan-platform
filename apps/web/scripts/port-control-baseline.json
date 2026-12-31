@@ -9524,8 +9524,7 @@
       "destinations": [
         "/?category=date_fengshui_consultant",
         "/dashboard/[seg]/date-selection?path=direct",
-        "/dashboard/[seg]/date-selection?path=guided",
-        "/help"
+        "/dashboard/[seg]/date-selection?path=guided"
       ],
       "actions": [
         "lockThisDate",
@@ -9687,8 +9686,7 @@
       "destinations": [],
       "actions": [
         "fileForceMajeureFlag",
-        "routes.admin.forceMajeure.detail",
-        "routes.vendorDashboard.customersBookings"
+        "routes.admin.forceMajeure.detail"
       ],
       "blocks": [
         "FileUpload",
@@ -13842,7 +13840,6 @@
         "action",
         "addWorkingNoteAction",
         "coupleConfirmReceived",
-        "coupleReportNonDelivery",
         "inviteHost",
         "revokeHostInvite",
         "routes.dashboard.messages.detail",
@@ -16936,7 +16933,6 @@
         "PartTop",
         "PaymentsPausedNote",
         "PayoutMethodNudge",
-        "PayoutReadiness",
         "PeekToast",
         "PermitRow",
         "PhotoPickLabel",
@@ -17848,7 +17844,6 @@
         "ColourLaneEditor",
         "EventLockedPage",
         "Link",
-        "PartPage",
         "ReadFailedBody",
         "SuggestResult",
         "SuggestionPoolResult",
@@ -18723,7 +18718,6 @@
         "declinePaxSurcharge",
         "recordInquiryOutcome",
         "refuseVendorPayment",
-        "routes.dashboard.budget",
         "routes.dashboard.detail",
         "routes.dashboard.messages.detail",
         "routes.dashboard.vendors.workspace",

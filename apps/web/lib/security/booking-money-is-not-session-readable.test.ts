@@ -56,6 +56,9 @@ const PROVEN_BY_HAND: Record<string, string> = {
     'readSupplierEventLines, whose `admin` every caller builds with createAdminClient(); scoped to the session-proved shop',
   'lib/setnayan-ai-snapshot.ts::buildPlanningSnapshot':
     'callers: setnayan-ai-notify.ts (admin = createAdminClient()) and computeUserAiDigest, which has no caller',
+  'lib/vendor-payday-read.ts::settleFromLedger':
+    '`opts.ledgerAdmin` — its five callers (vendor-overview, vendor-store-graphs, money-segment, customers and the ' +
+    'vendor clients page) pass createAdminClient(); only for bookings the session RPC has just returned',
   'lib/thread-decision-sources.server.ts::fetchThreadPayments':
     '`opts.adminClient` — both callers pass decisionAdmin / paxAdmin = createAdminClient()',
 };

@@ -18,6 +18,7 @@ import { formatCentavosPhp } from '@/lib/php';
 import { isUnderLowest, loadLowest, saveLowest, useLowestState } from './lowest-calls';
 import { heard } from '@/lib/heard';
 import { typedCentavos } from '@/lib/read-pesos';
+import { useMoneyCheckWith } from '@/app/vendor-dashboard/_components/money-check';
 
 export function UnderLowestLine({ threadId, totalCentavos }: { threadId: string; totalCentavos: number }) {
   const state = useLowestState(threadId);
@@ -37,10 +38,12 @@ export function UnderLowestLine({ threadId, totalCentavos }: { threadId: string;
 
 export function LowestRow({ threadId }: { threadId: string }) {
   const state = useLowestState(threadId);
+  const limited = useMoneyCheckWith() !== null;
   useEffect(() => {
     void loadLowest(threadId);
   }, [threadId]);
-  if (state.at === 'idle' || state.at === 'loading') return null;
+  // The shop's lowest price is its owner's and its managers': a teammate can neither read nor set it, so he isn't asked for one.
+  if (limited || state.at === 'idle' || state.at === 'loading') return null;
   if (state.at === 'failed') {
     return (
       <p className="text-[13px]" style={{ color: 'rgb(var(--color-danger))' }} role="alert" data-lowest-row="failed">

@@ -102,16 +102,18 @@ function addDays(iso: string, n: number): string {
  * 🏷 A CLIENT'S ONE STATUS WORD (drawing clients: Asked · Booked · To collect · Overdue · Done). The lane says asked,
  * booked or done; Money's own badges (`moneyBadge` — Overdue, Due today, Due soon) say a booked client owes now.
  */
-export type ClientStatus = 'asked' | 'booked' | 'collect' | 'overdue' | 'done';
+export type ClientStatus = 'asked' | 'booked' | 'collect' | 'overdue' | 'done' | 'ended';
 export const CLIENT_STATUS_WORD: Readonly<Record<ClientStatus, string>> = {
   asked: 'Asked',
   booked: 'Booked',
   collect: 'To collect',
   overdue: 'Overdue',
   done: 'Done',
+  ended: 'Ended',
 };
-export function clientStatusOf(lane: CustomerLane, money: { overdue: boolean; collect: boolean }): ClientStatus {
-  if (lane !== 'booked' && lane !== 'finished') return 'asked';
+/** `ended` = this client's booking ended (`askEnded`): not one that asks. */
+export function clientStatusOf(lane: CustomerLane, money: { overdue: boolean; collect: boolean }, ended = false): ClientStatus {
+  if (lane !== 'booked' && lane !== 'finished') return ended ? 'ended' : 'asked';
   if (money.overdue) return 'overdue';
   if (money.collect) return 'collect';
   return lane === 'booked' ? 'booked' : 'done';

@@ -1,3 +1,5 @@
+import { feeOnHoldWords } from '@/lib/payment-so-far';
+import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
 import Link from 'next/link';
 import { CopyButton } from '@/app/_components/copy-button';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -12,7 +14,7 @@ import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { qrWords, everyOpenRailCarriesAmount } from '@/lib/qr-amount-truth';
 import { mintedQrImage } from '@/lib/qr-image.server';
 import { parseStage, PROOF_STAGE } from '@/lib/pay-stages';
-import { DO_NOT_SEND_AGAIN, paymentRefusedWords } from '@/lib/payment-so-far';
+import { DO_NOT_SEND_AGAIN, RECEIPT_REFUSED_TO_OTHERS, paymentRefusedWords } from '@/lib/payment-so-far';
 import { payAmount } from '@/lib/pay-amount';
 import { PayPanel, type ChannelInfo } from './_components/pay-panel';
 import { removeSetupExtras } from './actions';
@@ -37,6 +39,7 @@ import { cookies } from 'next/headers';
 import { MAYA_BUSY_COOKIE } from '@/lib/maya-checkout';
 import { payNextSteps } from '@/lib/pay-next-steps';
 import { gatePayPage } from './gate';
+import { payerName, readFeeBillInHand } from '@/lib/shop-fee-pay.server';
 
 /**
  * /pay/[reference] — THE payment page. One page for every purchase.
@@ -76,6 +79,8 @@ type Props = {
     code_error?: string;
     /** 💳 Arrived straight from the supplier's yes (`lib/yes-lands-on-pay.ts`): the way back for "Pay later". */
     yes?: string;
+    /** 🧾 A booking fee the other payer has open at Maya: this person paid by bank already and sends the receipt. */
+    bank?: string;
   }>;
 };
 
@@ -108,7 +113,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   // 🔒 COULDN'T CHECK IS NOT "PAY" (plan-purchase audit, 2026-11-16): a plan order whose plan row could not be read
   // may already be confirmed, so it gets no QR — the honest sentence and a way to try again, on the closed tile. Returned BEFORE any code is minted.
   // 🔒 lib/a-confirmed-plan-is-not-payable-again.test.ts
-  if (payable.status === 'unchecked') {
+  if (payable.status === 'unchecked' || payable.onHold === 'unread') {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6">
         <section className="text-center" role="alert" data-pay-unchecked="">
@@ -159,7 +164,15 @@ export default async function PayPage({ params, searchParams }: Props) {
     .order('created_at', { ascending: false })
     .limit(1);
   if (paymentsError) logQueryError('pay/[reference]: latest payment', paymentsError, { order_id: payable.orderId });
-  const latestPayment = paymentsError ? null : (paymentRows?.[0] ?? null);
+  // 🧾 A BOOKING FEE AND A SHOP'S OWN BILL ARE PAID BY THE OWNER OR A SHOP MANAGER, ONCE. The rows above are the reader's own; what the other one
+  // sent is read here (the bill is proven the reader's by the gate): who, when and how it went, never their note or picture.
+  const fee = payable.isBookingFee || payable.isShopBill ? await readFeeBillInHand(payable.orderId, user.id) : null;
+  const other = fee?.other ?? null;
+  // An open Maya page is a warning, not a wall: whoever has paid by bank already sends the receipt past it.
+  const pastMaya = other?.hand.kind === 'maya' && (search.bank === '1' || Boolean(search.recheck));
+  const newest = fee ? (fee.payments.find(paymentWasLogged) ?? null) : null;
+  const theirs = newest && newest.user_id !== user.id ? { status: newest.status, screenshot_url: newest.screenshot_url, reference_number: newest.reference_number, created_at: newest.created_at } : null;
+  const latestPayment = theirs ?? (paymentsError ? null : (paymentRows?.[0] ?? null));
   const latestRow = latestPayment as {
     status?: string;
     screenshot_url?: string | null;
@@ -170,7 +183,9 @@ export default async function PayPage({ params, searchParams }: Props) {
   } | null;
   const latestStatus = latestRow?.status ?? null;
   /** Only the receipt is missing: the page opens where it is uploaded, and asks for no money (no Maya, no first step). */
-  const receiptOnly = latestStatus === 'resubmit_requested';
+  // On hold: nothing is asked for, but money that left the bank before that still sends its receipt.
+  const heldReceipt = Boolean(payable.onHold) && (search.bank === '1' || Boolean(search.recheck));
+  const receiptOnly = pastMaya || heldReceipt || latestStatus === 'resubmit_requested';
   const needsBetterProof = latestStatus === 'resubmit_requested' || latestStatus === 'rejected';
   const carriesProof = Boolean(
     latestRow?.screenshot_url?.trim() || latestRow?.reference_number?.trim(),
@@ -180,7 +195,7 @@ export default async function PayPage({ params, searchParams }: Props) {
    * We are waiting on OUR team, not on this person. The `sent=1` arm is the
    * redirect straight after the form posts, before the proof row is readable.
    */
-  const waiting = proofSent || (search.sent === '1' && !needsBetterProof);
+  const waiting = (Boolean(other) && !pastMaya) || proofSent || (search.sent === '1' && !needsBetterProof);
 
   /**
    * ── THE LAST STEP OF SETTING UP, RATHER THAN A BILL SOMEBODY CAME BACK TO ──
@@ -201,11 +216,15 @@ export default async function PayPage({ params, searchParams }: Props) {
    */
   const setup = search.setup === '1';
   // Not confirmed: said at the top, whatever route is on, with the reason; the page then asks for the payment as before.
-  const refused = latestStatus === 'rejected' && latestRow ? paymentRefusedWords([{ status: 'rejected', reference_number: latestRow.reference_number ?? null, screenshot_url: latestRow.screenshot_url ?? null, admin_notes: latestRow.admin_notes, created_at: latestRow.created_at ?? '' }]) : null;
+  const refused = theirs?.status === 'rejected' ? RECEIPT_REFUSED_TO_OTHERS : latestStatus === 'rejected' && latestRow ? paymentRefusedWords([{ status: 'rejected', reference_number: latestRow.reference_number ?? null, screenshot_url: latestRow.screenshot_url ?? null, admin_notes: latestRow.admin_notes, created_at: latestRow.created_at ?? '' }]) : null;
   const resubmitNotice =
-    receiptOnly
+    pastMaya
+      ? other!.words
+      : heldReceipt && latestStatus !== 'resubmit_requested'
+      ? feeOnHoldWords(payable.amountPhp)
+      : receiptOnly
       ? [
-          latestRow?.admin_resubmit_notice?.trim() || 'We could not read the last picture you sent. Please send a clearer one.',
+          theirs ? RECEIPT_REFUSED_TO_OTHERS : latestRow?.admin_resubmit_notice?.trim() || 'We could not read the last picture you sent. Please send a clearer one.',
           DO_NOT_SEND_AGAIN,
         ].join(' ')
       : null;
@@ -296,7 +315,7 @@ export default async function PayPage({ params, searchParams }: Props) {
     quoted: Boolean(payable.quoted),
   });
   const codeBlock =
-    !waiting && (codeBox || payable.code) ? (
+    !waiting && !payable.paysForShop && (codeBox || payable.code) ? (
       <PayCodeBox reference={payable.reference} applied={payable.code ?? null} error={codeBox ? payCodeErrorFor(search.code_error) : null} />
     ) : null;
 
@@ -439,7 +458,7 @@ export default async function PayPage({ params, searchParams }: Props) {
               {(
                 [
                   ['Amount', payAmount(mayaReceipt.amountPhp)],
-                  ['Paid with', mayaReceipt.paidWith ? `${mayaReceipt.paidWith} · through Maya` : 'Through Maya'],
+                  ['Paid with', mayaReceipt.paidWith && (!fee || mayaReceipt.paidBy === user.id) ? `${mayaReceipt.paidWith} · through Maya` : 'Through Maya'],
                   ['Reference', payable.reference],
                   ['Paid on', formatManilaDateTime(mayaReceipt.paidAt)],
                   ['Confirmed by', 'Maya · automatically'],
@@ -473,7 +492,7 @@ export default async function PayPage({ params, searchParams }: Props) {
    * A later visit to the same address (no `?sent=1`) gets the waiting page
    * below, which is still a way back — the screen is a moment, not a trap.
    */
-  const justSent = search.sent === '1' && !needsBetterProof;
+  const justSent = search.sent === '1' && !needsBetterProof && !other;
 
   /**
    * 💳 MAYA (owner 2026-11-21: "Maya is the main way to pay"; "BDO QR is not an option — only the safety route when
@@ -485,7 +504,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   // 💳 BACK FROM MAYA, NOT CONFIRMED YET: what they bought and "Checking your payment…" — and NOTHING to pay with.
   // Never a live QR beside a started payment (ship review 21 Nov, item 5). Its own early return, like "Couldn't
   // check" above, so the shipped render below stays exactly as it is.
-  if (maya.phase === 'checking' && !waiting) {
+  if (maya.phase === 'checking' && !waiting && !pastMaya) {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6" data-pay-maya-checking-page="">
         {summaryFor(true)}
@@ -499,9 +518,43 @@ export default async function PayPage({ params, searchParams }: Props) {
       </main>
     );
   }
+  // The booking ended and Setnayan checks that it is off: nothing to pay now, so nothing to pay with.
+  if (payable.onHold && !waiting && !receiptOnly) {
+    return (
+      <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6 text-center" data-pay-on-hold="">
+        <h1 className="text-xl font-semibold text-ink">Booking fee on hold</h1>
+        <p className="mt-3 text-sn-base text-ink/80">{feeOnHoldWords(payable.amountPhp)}</p>
+        {search.error && search.error !== feeOnHoldWords(payable.amountPhp) ? <p role="alert" className="mt-3 text-sn-base text-danger-700">{search.error}</p> : null}
+        <p className="mt-3 text-sn-base text-ink/80" data-pay-hold-receipt="">
+          Already paid by bank?{' '}
+          <Link href={`${payPath(payable.reference)}?bank=1`} className="text-link underline">
+            Send your receipt
+          </Link>
+        </p>
+        <p className="mt-4">
+          <Link href={vendorBookingFeePayPath(payable.orderId)} className="text-sn-base text-link underline">Open the bill</Link>
+        </p>
+      </main>
+    );
+  }
   // 🎟 ₱0 — A CODE COVERED THE WHOLE PRICE (controller 2026-11-22): the pay stage is "nothing to pay" and ONE button,
   // "Send for confirmation". Its own early return, like "Checking…" above — so no Maya, no QR and no receipt form
   // can be drawn beside it, and the shipped render below stays exactly as it is.
+  if (freeRoute && payable.paysForShop) {
+    return (
+      <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6" data-pay-free-owner="">
+        <section className="text-center">
+          <h1 className="text-xl font-semibold text-ink">{payable.title}</h1>
+          <p className="mt-3 text-sm text-ink/70">There is nothing to pay on this one. {payable.isShopBill ? 'Whoever started it' : 'The shop’s owner'} sends it for confirmation.</p>
+          <p className="mt-4">
+            <Link href={payable.back?.href ?? payable.home} className="text-sm text-link underline">
+              {payable.back?.label ?? 'Back to Setnayan'}
+            </Link>
+          </p>
+        </section>
+      </main>
+    );
+  }
   if (freeRoute && payable.code) {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6" data-pay-free-page="">
@@ -515,8 +568,10 @@ export default async function PayPage({ params, searchParams }: Props) {
   // fee still awaiting payment; the way back is re-validated (`payLaterHref` → `lockAnswerReturnTo`), never trusted.
   const payLater = payable.isBookingFee && payable.status === 'awaiting_payment' ? payLaterHref(search.yes, payable.reference) : null;
   const meta = (user.user_metadata ?? {}) as { full_name?: unknown; name?: unknown };
-  const billedToName =
-    typeof meta.full_name === 'string' && meta.full_name.trim()
+  // The bill stays with whoever it is billed to, whoever pays it.
+  const billedToName = payable.paysForShop
+    ? await payerName(payable.ownerUserId)
+    : typeof meta.full_name === 'string' && meta.full_name.trim()
       ? meta.full_name.trim()
       : typeof meta.name === 'string' && meta.name.trim()
         ? meta.name.trim()
@@ -565,20 +620,34 @@ export default async function PayPage({ params, searchParams }: Props) {
         <section className="mt-5 rounded-card bg-[color:var(--m-paper-2)] p-6 text-center">
           <h2 className="text-lg font-semibold text-ink">
             {/* 💳 A Maya payment that did not match waits here for a person (v3: "We're checking this by hand"). */}
-            {byMaya ? <>We&rsquo;re checking this by hand</> : <>We&rsquo;re verifying your purchase</>}
+            {other ? <>Already in hand</> : byMaya ? <>We&rsquo;re checking this by hand</> : <>We&rsquo;re verifying your purchase</>}
           </h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-ink/70">
-            Please allow up to 24 hours.{' '}
-            <InfoTip label="" ariaLabel="What happens next" align="center">
-              You&rsquo;ll get an email the moment it&rsquo;s confirmed — there&rsquo;s nothing else for you to do.
-            </InfoTip>
-          </p>
-          {byMaya ? (
-            <p className="mt-3 text-sm text-ink/70">Your money is safe — nothing is lost while we check.</p>
+          {other ? <p className="mx-auto mt-2 max-w-sm text-sm text-ink" data-pay-other-has-it={other.hand.kind}>{other.words}</p> : null}
+          {other?.hand.kind === 'maya' ? (
+            <p className="mt-3 text-sm text-ink/70" data-pay-past-maya="">
+              Already paid by bank?{' '}
+              <Link href={`${payPath(payable.reference)}?bank=1`} className="text-link underline">
+                Send your receipt
+              </Link>
+            </p>
           ) : null}
-          <p className="mt-4 text-xs text-ink/70">
-            {activates}
-          </p>
+          {/* Who sent it hears from us; to the other one there is nothing to wait for and nothing to promise. */}
+          {other ? null : (
+            <>
+              <p className="mx-auto mt-2 max-w-sm text-sm text-ink/70">
+                Please allow up to 24 hours.{' '}
+                <InfoTip label="" ariaLabel="What happens next" align="center">
+                  You&rsquo;ll get an email the moment it&rsquo;s confirmed — there&rsquo;s nothing else for you to do.
+                </InfoTip>
+              </p>
+              {byMaya ? (
+                <p className="mt-3 text-sm text-ink/70">Your money is safe — nothing is lost while we check.</p>
+              ) : null}
+              <p className="mt-4 text-xs text-ink/70">
+                {activates}
+              </p>
+            </>
+          )}
         </section>
       )}
 
@@ -680,9 +749,11 @@ export default async function PayPage({ params, searchParams }: Props) {
             <Link href={payable.back.href} className={actionButtonClass('brand', { main: true, extra: '!h-11' })}>
               {payable.back.label}
             </Link>
-            <p className="mt-2 text-xs text-ink/70">
-              Nothing else to do here — we&rsquo;ll email you the moment it&rsquo;s confirmed.
-            </p>
+            {other ? null : (
+              <p className="mt-2 text-xs text-ink/70">
+                Nothing else to do here — we&rsquo;ll email you the moment it&rsquo;s confirmed.
+              </p>
+            )}
           </div>
         ) : null)}
 
@@ -706,7 +777,7 @@ export default async function PayPage({ params, searchParams }: Props) {
           title={payable.title}
           who={payable.who ?? null}
           billedToName={billedToName}
-          billedToEmail={user.email ?? null}
+          billedToEmail={payable.paysForShop ? null : (user.email ?? null)}
           line={maya.line}
           code={codeBlock}
         />
@@ -729,6 +800,7 @@ export default async function PayPage({ params, searchParams }: Props) {
         */
         setup={setup}
         proofSent={false}
+        receiptOnly={pastMaya || payable.onHold === true}
         resubmitNotice={resubmitNotice}
         amountPhp={payable.amountPhp}
         reference={payable.reference}
@@ -751,6 +823,7 @@ export default async function PayPage({ params, searchParams }: Props) {
           error: search.error,
           recheck: search.recheck,
           yes: search.yes,
+          bank: pastMaya ? '1' : undefined,
         }}
       />
       )}

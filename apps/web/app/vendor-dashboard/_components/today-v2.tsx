@@ -8,6 +8,8 @@ import {
   DateChangeBody,
   DeleteRequestBody,
   DisputeBody,
+  BookingEndAskBody,
+  ReportBody,
   InquiryBody,
   LaterPaymentBody,
   LockBody,
@@ -138,6 +140,17 @@ function ScreenBody({ card, a, todayIso, onDesk }: { card: WhatsNewCard; a: Toda
       return (
         <>
           <LockRequestLapsedBody card={card} />
+          <div className="mt-3">
+            <TodayAsideButton rowKey={card.id} how="gotIt" label="Got it" onDesk={onDesk} todayIso={todayIso} />
+          </div>
+        </>
+      );
+    case 'booking_end':
+      return <BookingEndAskBody card={card} />;
+    case 'report':
+      return (
+        <>
+          <ReportBody card={card} />
           <div className="mt-3">
             <TodayAsideButton rowKey={card.id} how="gotIt" label="Got it" onDesk={onDesk} todayIso={todayIso} />
           </div>

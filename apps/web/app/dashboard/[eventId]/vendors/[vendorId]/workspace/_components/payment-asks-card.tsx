@@ -25,7 +25,10 @@ import { InfoTip } from '@/app/_components/info-tip';
 
 export type CouplePaymentAsk = {
   askId: string;
+  /** What is still to pay of it. */
   amountPhp: number | null;
+  /** The whole amount asked for, once part of it was paid. */
+  ofPhp?: number | null;
   note: string | null;
   dueDate: string | null;
   createdAt: string;
@@ -92,6 +95,7 @@ export function PaymentAsksCard({
               <span className="block text-[13px] text-ink/70">
                 {a.dueDate ? `By ${dayLabel(a.dueDate)}${DOT}` : ''}
                 asked {manilaDay(a.createdAt)}
+                {a.ofPhp ? `${DOT}${peso(a.ofPhp)} asked, this is left` : ''}
               </span>
             </span>
             <span className="flex-none text-[15px] font-bold tabular-nums text-ink">{peso(a.amountPhp)}</span>

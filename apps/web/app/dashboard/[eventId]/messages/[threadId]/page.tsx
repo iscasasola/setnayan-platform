@@ -1,4 +1,6 @@
 import { knownEventDay } from '@/lib/event-date-words';
+import { threadAsItStands } from '@/lib/withdrawn-ask';
+import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
 import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
@@ -20,6 +22,8 @@ import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplie
 import { canonicalServiceToPlanGroupId } from '@/lib/wedding-plan-groups';
 import { closingCopy } from '@/lib/thread-closing-copy';
 import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePaxWithSource } from '@/lib/pax';
+import { pricedCounts } from '@/lib/guest-count-given';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { YOUR_ESTIMATE } from '@/lib/live-pax-source';
 import { parseThreadView } from '@/lib/thread-view';
 import { readClosedChatsWords } from '@/lib/closed-chats.server';
@@ -113,13 +117,14 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const thread = await fetchThreadById(supabase, threadId);
-  if (!thread || thread.event_id !== eventId) {
+  const found = await fetchThreadById(supabase, threadId);
+  if (!found || found.event_id !== eventId) {
     // 🔒 A link to a supplier chat the hosts closed to this person says so; anything else is not found.
     const closed = await readClosedChatsWords(supabase, eventId, user.id).catch(() => null);
     if (!closed) notFound();
     return <CoupleChatsEmpty eventId={eventId} closed={closed} />;
   }
+  const thread = threadAsItStands(found);
   // A2-H3: only a host books or pays (owner 21 Nov "no booking, no paying"). Who the viewer is, started now and read
   // where Book and the pay card are worked out — the same reader and rule as the Suppliers page (`fetchEventViewer` → `isCouple`).
   // A failed read fails CLOSED: no Book and no Pay drawn (the server refuses a non-host anyway).
@@ -320,7 +325,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   // now; the ordering below is kept as it was, costing nothing.
   const livePaxRead = (async () => {
     await Promise.all([markedRead, vendorRead, messagesRead, lockHandshakeRead, pickRead, decisionsRead]);
-    return resolveLivePaxWithSource(supabase, thread.event_id);
+    const [sourced, noCount] = await Promise.all([resolveLivePaxWithSource(supabase, thread.event_id), eventsWithNoCountGiven(decisionAdmin, [thread.event_id])]);
+    return { ...sourced, hostNames: noCount.get(thread.event_id) };
   })();
 
   // The facts beside the rung — the SAME reader the bench card uses, so the
@@ -383,6 +389,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         depositRecordedAt: bookedMoney.deposit.recordedAt,
         depositAcknowledgedAt: bookedMoney.deposit.acknowledgedAt,
         dayHeld: bookedMoney.deposit.dayHeld,
+        dayChosen: bookedMoney.deposit.dayChosen,
         mayPay: true, // a host, asked above
         /*
           THE RECEIPT THEY SENT, IN THE PLACE THEY SENT IT FROM (owner, live,
@@ -404,6 +411,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         requestedFirstPaymentCentavos: bookedMoney.terms?.firstPaymentCentavos ?? null,
         requestedFirstPaymentSentence: firstPaymentSentence(bookedMoney.terms),
         requestedTermsUnreadable: bookedMoney.termsUnreadable,
+        asked: bookedMoney.asked,
         step: bookedMoney.step,
         history: bookedMoney.history,
       };
@@ -733,7 +741,9 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   // ⚖ OWNER ADD 35: an unread count is said, never replaced by the inquiry's snapshot or the estimate.
   const livePax = livePaxSourced.pax;
   const livePaxUnread = livePax === PAX_UNREAD;
-  const headerPax = livePaxUnread ? null : (livePax ?? thread.pax_current);
+  // 👥 Only the hosts' own names on the list is no count: the line says so, never "~2 guests" (the supplier reads the same).
+  const guestCounts = pricedCounts({ live: livePaxUnread ? null : (livePax ?? thread.pax_current), atInquiry: thread.pax_at_inquiry }, livePaxSourced.hostNames);
+  const headerPax = livePaxUnread ? null : guestCounts.live;
   // 👥 Walkthrough 3 (30 Nov): the count is the binding one, max(estimate, list) — when the ESTIMATE set it, the header
   // says so in the Details page's words, so "~150 guests" beside a 6-guest list is not read as the list.
   const headerPaxIsEstimate = livePax != null && livePax !== PAX_UNREAD && livePaxSourced.fromEstimate;
@@ -759,7 +769,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     nowMs: standingNowMs,
     depositPaid: standingExtras?.depositPaid ?? false,
     meeting: standingExtras?.meeting ?? null,
-    guestCounts: { live: headerPax ?? null, atInquiry: thread.pax_at_inquiry ?? null },
+    guestCounts,
   });
 
   // One-follow-up gate (inquiry-followthrough 2026-06-16). Count only
@@ -843,6 +853,13 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   const blocked = blockState.blockedByMe || blockState.blockedByThem;
   // 👀 A view-only helper reads: no box, plain words in its place (the database refuses the same writes).
   const readOnly = !chatPins.mayWrite;
+  const withdrawControl = (
+    <SafeForm action={withdrawInquiry} className="shrink-0">
+      <input type="hidden" name="event_id" value={eventId} />
+      <input type="hidden" name="thread_id" value={threadId} />
+      <SubmitButton pendingLabel="Withdrawing…" className="min-h-11 text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">Withdraw inquiry</SubmitButton>
+    </SafeForm>
+  );
   const composerOpen =
     !blocked &&
     !readOnly &&
@@ -884,12 +901,13 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   <ThreadInterestChips supabase={supabase} threadId={threadId} compact />
                   {eventDate ? <span>{formatLongDate(eventDate)}</span> : null}
                   {livePaxUnread ? <span className="whitespace-nowrap">{PAX_UNREAD_WORDS}</span> : null}
+                  {!livePaxUnread && livePaxSourced.hostNames !== undefined ? <span className="whitespace-nowrap">No guest count yet</span> : null}
                   {headerPax ? (
                     <span className="whitespace-nowrap">
                       ~{formatCount(headerPax)} guests
                       {headerPaxIsEstimate ? <span data-header-pax="estimate"> · {YOUR_ESTIMATE.toLowerCase()}</span> : null}
-                      {thread.pax_at_inquiry && thread.pax_at_inquiry < headerPax
-                        ? ` · was ${formatCount(thread.pax_at_inquiry)} at inquiry`
+                      {guestCounts.atInquiry && guestCounts.atInquiry < headerPax
+                        ? ` · was ${formatCount(guestCounts.atInquiry)} at inquiry`
                         : ''}
                     </span>
                   ) : null}
@@ -946,10 +964,14 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             ) : composerOpen ? (
               <div className="space-y-1.5">
                 {thread.inquiry_status === 'pending' && coupleMsgCount > 0 ? (
-                  <p className="px-1 text-xs text-ink/70">
-                    You can send one follow-up while you wait for {vendorLabel} to
-                    accept.
-                  </p>
+                  <div className="flex items-center justify-between gap-3 px-1">
+                    <p className="text-xs text-ink/70">
+                      You can send one follow-up while you wait for {vendorLabel} to
+                      accept.
+                    </p>
+                    {/* A first ask can be taken back too: it was offered only after the follow-up (walk 30 Dec 2026). */}
+                    {withdrawControl}
+                  </div>
                 ) : null}
                 {/* ＋ · 📷 · 🖼 · message · send (chat prototype 2026-10-28, frame B). ONE ＋ opens the couple's tools —
                     Deal or meeting, and the ONE Share a file (frame C); 📵 no call. */}
@@ -963,6 +985,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   whisper={whisperCoHosts ? { supplierName: vendorLabel, coHosts: whisperCoHosts.ids.length, unread: whisperCoHosts.unread, side: 'hosts', reach: whisperCoHosts.reach } : null}
                   // 🎤 An empty box: Send is a mic — hold to record a voice note (Unichat H1, 20 Nov).
                   voice
+                  redrawOnSend={thread.inquiry_status === 'pending'}
                 />
               </div>
             ) : thread.inquiry_status === 'pending' ? (
@@ -972,35 +995,24 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   {vendorLabel} to accept before your chat opens. We&rsquo;ll notify you
                   the moment they reply.
                 </p>
-                <SafeForm action={withdrawInquiry}>
-                  <input type="hidden" name="event_id" value={eventId} />
-                  <input type="hidden" name="thread_id" value={threadId} />
-                  <SubmitButton pendingLabel="Withdrawing…" className="text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">Withdraw inquiry</SubmitButton>
-                </SafeForm>
+                {withdrawControl}
               </div>
             ) : (
               <div className="space-y-3 rounded-xl border border-ink/10 bg-ink/[0.03] p-4">
                 <p className="text-sm text-ink">{closing.sentence}</p>
-                {closing.showSimilarVendors || closing.showWithdraw ? (
-                  <div className="flex flex-wrap items-center gap-3">
-                    {closing.showSimilarVendors ? (
-                      <Link
-                        href={similarVendorsHref}
-                        className="ab ab-brand ab-main"
-                      >
-                        See similar suppliers
-                      </Link>
-                    ) : null}
-                    {closing.showWithdraw ? (
-                      <SafeForm action={withdrawInquiry}>
-                        <input type="hidden" name="event_id" value={eventId} />
-                        <input type="hidden" name="thread_id" value={threadId} />
-                        <SubmitButton pendingLabel="Withdrawing…" className="text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">
-                          Withdraw inquiry
-                        </SubmitButton>
-                      </SafeForm>
-                    ) : null}
-                  </div>
+                {closing.kind === 'withdrawn' && thread.vendor_profile_id ? (
+                  <ContactShortlistVendorButton
+                    eventId={eventId}
+                    vendorProfileId={thread.vendor_profile_id}
+                    label="Ask again"
+                    className="ab ab-brand ab-main"
+                    wrapperClassName=""
+                  />
+                ) : null}
+                {closing.showSimilarVendors ? (
+                  <Link href={similarVendorsHref} className="ab ab-brand ab-main">
+                    See similar suppliers
+                  </Link>
                 ) : null}
               </div>
             )
@@ -1063,6 +1075,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             counterpartyLabel={vendorLabel}
             shopLogoUrl={shopLogoUrl}
             eventDate={eventDate}
+            noDayYet={eventDay !== null && eventDate === null}
             standing={threadStanding}
             // A2-H2: a viewer whose amounts the database hides gets no payment facts at all — they were read with the
             // admin client, past the per-column close (lib/event-vendor-money.ts), so they never reach that viewer.

@@ -27,6 +27,7 @@ import {
   matchesCoupleFilter,
   matchesFilter,
   matchesSearch,
+  noLineWords,
   previewFor,
   rowPills,
   serviceTagVaries,
@@ -50,6 +51,14 @@ test('the scan read real files (an empty read is a green lie)', () => {
   for (const rel of [COLUMN, BUILDER, PAGE, COUPLE_PAGE, BOOKINGS]) {
     assert.ok(read(rel).length > 500, `${rel} came back empty — the scan is not reading it`);
   }
+});
+
+test('a chat whose lines are not this reader’s, or could not be read, is not called empty', () => {
+  assert.equal(noLineWords({ failed: false, readsAll: true }), 'No messages yet');
+  assert.equal(noLineWords({ failed: false, readsAll: false }), 'Nothing for you to read yet');
+  assert.equal(noLineWords({ failed: true, readsAll: true }), 'We couldn’t load the last message');
+  assert.match(read(BUILDER), /preview: last \|\| !noLine \? previewFor\(last, 'vendor'\) : noLine,/);
+  assert.match(read(PAGE), /noLine: inputs\.noLine,|noLine: listInputs\.noLine,/);
 });
 
 test('🔑 1 · the preview never renders a blank line', () => {

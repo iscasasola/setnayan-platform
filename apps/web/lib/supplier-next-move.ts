@@ -63,7 +63,7 @@ export function supplierNextMove(
   if (facts.lockRequested) {
     return {
       title: 'Answer their request to book',
-      body: `${eventName} accepted your quote and asked to lock you in. Agree or decline above — the request expires on its own if nobody answers.`,
+      body: `${eventName} ${facts.isAccepted ? 'accepted your quote and asked' : 'asked'} to book you. Agree or decline above — the request expires on its own if nobody answers.`,
     };
   }
   if (facts.awaitingPaymentCount > 0) {

@@ -11,14 +11,15 @@
  * event_date_precision (the new date_candidates[]/date_window columns from
  * migration 20260719000000 stay unpopulated until the onboarding Phase-4
  * commit lands — the keystone follow-up). Availability comes from the existing
- * engine (vendor_calendar_blocks via lib/vendor-availability.ts). Capacity
- * (daily_booking_capacity) + the honest "eyeing" signal are later PRs.
+ * engine: what the seat would be asked on each day, a full or held day too
+ * (`lib/picks-on-days.server.ts`). The honest "eyeing" signal is a later PR.
  *
  * Returns bare content; the dashboard [eventId]/layout.tsx provides the tab
  * chrome + outer <main> + the couple-membership guard (same as the sibling
  * Vendors page — this page only re-checks auth).
  */
 import { eventRowOnce } from '@/lib/event-row-once';
+import { withoutWhoSaidNo } from '@/lib/said-no.server';
 import { redirect } from 'next/navigation';
 
 import { getCurrentUser } from '@/lib/auth';
@@ -26,13 +27,14 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchEventVendors } from '@/lib/vendors';
+import { askTheirDays } from '@/lib/picks-on-days.server';
 import { buildScheduleMatrix, schedulePicksFromVendors } from '@/lib/schedule-matrix';
 import type { EventDatePrecision } from '@/lib/events';
 import { FindYourDate } from './_components/find-your-date';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ReadRefusedNotice } from '../_components/read-refused-notice';
 import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
-import { detailsItemHref } from '@/lib/maker-details-items';
+import { dateFinderHref } from '@/lib/home-date-finder';
 
 export const metadata = { title: 'Find your date' };
 
@@ -54,7 +56,8 @@ export default async function FindDatePage({ params }: Props) {
     DATE FINDER LIVES IN STEP 2 …": *"its route redirects to the Details
     item"*). A couple whose event has an Event Hub — the same two facts the
     Maker's own work area asks (`launch/page.tsx` `hasWork`) — lands on
-    Details › Date with "Help me choose" open. Everyone else (a coordinator, an
+    Home with the same finder up (`?date=find`): Details › Date moved there, and its
+    old address opened the Event Hub's editor with no finder in it. Everyone else (a coordinator, an
     event type with no Event Hub) keeps this page, so nobody is sent to a
     Maker they cannot use.
   */
@@ -69,7 +72,7 @@ export default async function FindDatePage({ params }: Props) {
     resolveProfileByEvent(eventId),
   ]);
   if (coupleRes.data && surfaceEnabled(profile, 'website')) {
-    redirect(detailsItemHref(eventId, 'date', '&date=help'));
+    redirect(dateFinderHref(eventId));
   }
 
   const admin = createAdminClient();
@@ -114,10 +117,23 @@ export default async function FindDatePage({ params }: Props) {
     ? (coercePrecision(ev?.event_date_precision) ?? 'day')
     : null;
 
-  const picks = schedulePicksFromVendors(vendors);
+  const asked = await withoutWhoSaidNo(supabase, eventId, vendors);
+  const picks = schedulePicksFromVendors(asked);
 
   // A2-H16: only the couple may open the date settings (`date-selection` 404s for anyone else) — carried on the matrix.
-  const matrix = { ...(await buildScheduleMatrix({ admin, eventDate, precision, picks })), canSetDate: Boolean(coupleRes.data) };
+  let read;
+  try {
+    read = await buildScheduleMatrix({ admin, eventDate, precision, picks }, askTheirDays(admin, eventId, asked));
+  } catch (e) {
+    logQueryError('find-date/page suppliers’ days read', e as Error, { event_id: eventId });
+    return (
+      <section className="sn-col space-y-6">
+        <PageMasthead title="Find your date" />
+        <ReadRefusedNotice what="your suppliers’ calendars" />
+      </section>
+    );
+  }
+  const matrix = { ...read, canSetDate: Boolean(coupleRes.data) };
 
   return <FindYourDate eventId={eventId} matrix={matrix} />;
 }

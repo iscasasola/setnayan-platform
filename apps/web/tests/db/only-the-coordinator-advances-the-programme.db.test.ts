@@ -317,7 +317,7 @@ test('the vendor arm in the live catalogue is the COORDINATOR helper', async () 
   );
   const src = r.rows[0]!.src;
   assert.ok(
-    src.includes('current_coordinator_booked_event_ids()'),
+    src.includes('my_coordinated_day_event_ids()'),
     'the narrowed helper must be the one the gate calls',
   );
   assert.ok(

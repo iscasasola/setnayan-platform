@@ -295,7 +295,7 @@ export async function PlanScreen({ search, embedded = false }: { search: PlanSea
   // shows when the fee system is dark OR the vendor owes nothing ("no fee →
   // nothing shows"). RLS scopes the count to this vendor's own fee orders.
   const bookingFeeDueCount = isBookingFeeEnabled()
-    ? await countDueVendorFeeOrders(supabase, user.id)
+    ? await countDueVendorFeeOrders(supabase, user.id, profile.vendor_profile_id)
     : 0;
 
   // ── THE ROWS' OWN READS (simpler supplier dashboard step 6) ──────────────

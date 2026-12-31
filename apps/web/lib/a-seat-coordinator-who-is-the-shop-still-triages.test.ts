@@ -13,6 +13,7 @@
  * answered by stand-ins):
  *   1 · seat coordinator + booked coordinator shop marks a SUPPLIER row Seen → done, through the shop path;
  *   2 · the same person marks a GUEST message Done → done, through the event-side path (guest lane only);
+ *   1b · the same shop booked for something else doesn't take the shop path;
  *   3 · a host who runs no shop pressing a supplier row is refused, and nothing changes.
  *
  * Sabotage seen red: the lane read removed (the event-side path taken for every row) → 1 red.
@@ -27,6 +28,7 @@ const HOST_ONLY = '00000000-0000-4000-8000-0000000000a2';
 type Row = Record<string, unknown>;
 const tables: Record<string, Row[]> = {};
 let uid = ME;
+let coordinatorBooking: string | null = 'booking-me';
 let shopOf: Record<string, { vendor_profile_id: string; services: string[] } | null> = {};
 
 /** A tiny PostgREST-shaped builder over `tables`: select · eq · in · limit · maybeSingle · update(…).select(). */
@@ -52,7 +54,13 @@ function from(table: string) {
   };
   return b;
 }
-const client = { auth: { getUser: async () => ({ data: { user: { id: uid } } }) }, from };
+const client = {
+  auth: { getUser: async () => ({ data: { user: { id: uid } } }) },
+  from,
+  /** The database's one fact about a booking: is it a coordinator's? */
+  rpc: async (fn: string, args: { p_event_vendor_id: string }) =>
+    ({ data: fn === 'booking_is_a_coordinators' ? args.p_event_vendor_id === coordinatorBooking : null, error: null }),
+};
 
 {
   const Module = require('node:module') as { _load: (request: string, ...rest: unknown[]) => unknown };
@@ -61,6 +69,7 @@ const client = { auth: { getUser: async () => ({ data: { user: { id: uid } } }) 
     if (request === 'server-only') return {};
     if (request === 'next/cache') return { revalidatePath: () => undefined };
     if (request === '@/lib/supabase/server') return { createClient: async () => client };
+    if (request === '@/lib/supabase/admin') return { createAdminClient: () => client };
     if (request === '@/lib/data-privacy-controls') return { isDataPrivacyControlActive: async () => true };
     if (request === '@/lib/host-gate') return { limitedHelperRefusal: async () => null };
     if (request === '@/lib/vendor-profile') return { fetchOwnVendorProfile: async (_s: unknown, id: string) => shopOf[id] ?? null };
@@ -81,6 +90,8 @@ function world() {
     { request_id: 'vendor-row', event_id: EVENT, origin: 'vendor', status: 'open', resolved_by_user_id: null },
     { request_id: 'guest-row', event_id: EVENT, origin: 'guest', status: 'open', resolved_by_user_id: null },
   ];
+  tables.event_vendors = [{ vendor_id: 'booking-me', event_id: EVENT, marketplace_vendor_id: 'vp-me', status: 'contracted' }];
+  coordinatorBooking = 'booking-me';
   shopOf = { [ME]: { vendor_profile_id: 'vp-me', services: ['day_of_coordinator'] }, [HOST_ONLY]: null };
 }
 const statusOf = (id: string) => tables.event_day_requests!.find((r) => r.request_id === id)!.status;
@@ -91,6 +102,15 @@ test('1 · seat coordinator AND the booked coordinator shop marks a supplier row
   const res = await setDayRequestStatus(EVENT, 'vendor-row', 'acknowledged');
   assert.deepEqual(res, { ok: true }, 'the person running the day lost Seen on a supplier’s row');
   assert.equal(statusOf('vendor-row'), 'acknowledged');
+});
+
+test('1b · the same shop, booked for something else, leaves the supplier row as it is', async () => {
+  world();
+  uid = ME;
+  coordinatorBooking = null;
+  const res = await setDayRequestStatus(EVENT, 'vendor-row', 'acknowledged');
+  assert.equal(res.ok, false);
+  assert.equal(statusOf('vendor-row'), 'open');
 });
 
 test('2 · the same person marks a guest’s message Done, on the guest lane', async () => {

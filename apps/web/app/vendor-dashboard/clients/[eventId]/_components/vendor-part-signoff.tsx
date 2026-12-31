@@ -17,6 +17,7 @@
  * "provisionally yes" would make the freeze a lie.
  */
 
+import { thrownWords } from '@/lib/thrown-words';
 import { useState, useTransition } from 'react';
 import { Check, Lock, Send, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -90,7 +91,7 @@ export function VendorPartSignoff({
           setReason('');
         }
       } catch (e) {
-        setMessage(e instanceof Error ? e.message : 'Something went wrong.');
+        setMessage(thrownWords(e, 'That didn’t save. Try again.'));
       } finally {
         setBusy(null);
       }

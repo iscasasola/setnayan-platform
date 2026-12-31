@@ -15,6 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  chatRoleOf,
   BRANCH_MANAGER_MAY_GIVE,
   VENDOR_CAPABILITY_WORDS,
   VENDOR_DUTIES,
@@ -78,7 +79,7 @@ test('every role and capability is named, and every capability opens for someone
 
 test('the matrix is the owner’s rulings', () => {
   for (const c of CAPS) assert.equal(dutyMay('shop_manager', c), true, `Shop Manager: ${c}`);
-  for (const c of ['clients', 'all_clients', 'plan', 'money_settings', 'team'] as const) {
+  for (const c of ['clients', 'client_money', 'all_clients', 'plan', 'money_settings', 'team'] as const) {
     assert.equal(dutyMay('marketing', c), false, `Marketing must not open ${c} ("no bookings, no money")`);
     assert.equal(dutyMay('event_crew', c), false, `Event Crew must not open ${c}`);
   }
@@ -89,8 +90,8 @@ test('the matrix is the owner’s rulings', () => {
     assert.equal(dutyMay('branch_manager', c), false, `Branch Manager: ${c}`);
     assert.equal(dutyMay('account_manager', c), false, `Account Manager: ${c}`);
   }
-  for (const c of ['team', 'clients', 'event_day'] as const) assert.equal(dutyMay('branch_manager', c), true);
-  for (const c of ['clients', 'event_day'] as const) assert.equal(dutyMay('account_manager', c), true);
+  for (const c of ['team', 'clients', 'client_money', 'event_day'] as const) assert.equal(dutyMay('branch_manager', c), true);
+  for (const c of ['clients', 'client_money', 'event_day'] as const) assert.equal(dutyMay('account_manager', c), true);
   // Fail closed.
   for (const c of CAPS) {
     assert.equal(dutyMay(null, c), false);
@@ -152,4 +153,11 @@ test('event day has four ways in — and a Marketing seat or a Helper without a 
   const dayof = SQL.slice(SQL.indexOf('FUNCTION public.current_vendor_dayof_grant_event_ids()'));
   assert.match(dayof, /tm\.duty IN \('account_manager', 'branch_manager'\)/);
   assert.match(dayof, /FROM public\.vendor_event_access_grants/, 'the grant way in is kept');
+});
+
+test('a client reads Owner for the shop’s owner, and the shop’s own word when it has one', () => {
+  assert.equal(chatRoleOf({}, 'shop_manager', 'owner'), 'Owner');
+  assert.equal(chatRoleOf({}, 'shop_manager', 'admin'), 'Shop Manager');
+  assert.equal(chatRoleOf({ shop_manager: 'Studio Lead' }, 'shop_manager', 'owner'), 'Studio Lead');
+  assert.equal(chatRoleOf({}, 'account_manager', 'agent'), 'Account Manager');
 });

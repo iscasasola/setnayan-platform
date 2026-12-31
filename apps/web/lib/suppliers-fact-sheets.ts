@@ -150,12 +150,11 @@ export function dateLadder(
       const years = [...new Set(utcs.map((x) => String(x.getUTCFullYear())))];
       const monthsSaid = [...new Set(utcs.map((x) => x.toLocaleDateString('en-US', MONTH)))];
       const span = (xs: string[]) => (xs.length > 1 ? `${xs[0]} – ${xs[xs.length - 1]}` : xs[0]!);
-      const time = timeWords(d.ceremonyTime);
       return [
         { key: 'year', on: true, label: 'Year', value: span(years) },
         { key: 'month', on: true, label: 'Month', value: span(monthsSaid) },
         { key: 'day', on: false, label: n > 1 ? 'Days' : 'Day', value: 'not yet', note: `considering ${dateMonthsWords(picked)}` },
-        { key: 'time', on: !!time, label: 'Time', value: time ? `${time} ceremony` : 'ceremony, after the day' },
+        timeRung(d.ceremonyTime, false),
       ];
     }
     const starts = o.mode === 'specific' ? [...o.candidates].sort() : o.windowStart && o.windowEnd ? [o.windowStart, o.windowEnd] : [];
@@ -170,12 +169,11 @@ export function dateLadder(
         o.mode === 'specific'
           ? `considering ${starts.length} ${n > 1 ? `${starts.length === 1 ? 'option' : 'options'} of ${formatCount(n)} days` : starts.length === 1 ? 'date' : 'dates'}: ${starts.map((x) => optionWords(x, n)).join(' · ')}`
           : `considering ${shortDayWords(starts[0]!)} – ${shortDayWords(starts[1]!)}${n > 1 ? `, for a ${n}-day block` : ''}`;
-      const time = timeWords(d.ceremonyTime);
       return [
         { key: 'year', on: true, label: 'Year', value: span(years) },
         { key: 'month', on: true, label: 'Month', value: span(months) },
         { key: 'day', on: false, label: n > 1 ? 'Days' : 'Day', value: 'not yet', note: considering },
-        { key: 'time', on: !!time, label: 'Time', value: time ? `${time} ceremony` : 'ceremony, after the day' },
+        timeRung(d.ceremonyTime, false),
       ];
     }
   }
@@ -184,13 +182,18 @@ export function dateLadder(
     d.bookedNames.length > 0 && p === 'day' && !!d.date && !!d.bookedDay && d.date.slice(0, 10) === d.bookedDay.slice(0, 10)
       ? `held by ${d.bookedNames[0]}’s booking`
       : null;
-  const time = timeWords(d.ceremonyTime);
   return [
     { key: 'year', on: !!at, label: 'Year', value: at ? String(at.getUTCFullYear()) : 'not yet' },
     { key: 'month', on: !!at && p !== 'year', label: 'Month', value: at && p !== 'year' ? at.toLocaleDateString('en-US', MONTH) : 'not yet' },
     spanRung(d, at, p, heldBy),
-    { key: 'time', on: !!time, label: 'Time', value: time ? `${time} ceremony` : 'ceremony, after the day' },
+    timeRung(d.ceremonyTime, !!at && p === 'day'),
   ];
+}
+
+/** The Time rung. A new event's Schedule starts with a ceremony time nobody chose, so until the day is chosen it is "for now". */
+function timeRung(hhmm: string | null, dayChosen: boolean): LadderRung {
+  const time = timeWords(hhmm);
+  return { key: 'time', on: !!time && dayChosen, label: 'Time', value: time ? `${time} ceremony${dayChosen ? '' : ', for now'}` : 'ceremony, after the day' };
 }
 
 /** The Day rung — one day, or the main span "Sat, Dec 19, 2026 – Sun, Dec 20, 2026 · 2 days" (owner 2026-11-13). */

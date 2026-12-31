@@ -1,3 +1,4 @@
+import { pageAsksOf, type PinFact } from './chat-pins';
 /**
  * 💬 THE SUMMARY STRIP SAYS WHAT IS TRUE — and a failed read never looks empty (owner 19 Nov 2026, DECISION_LOG "THE
  * CLIENT PAGE IS ONE CHAT THAT HOLDS EVERYTHING"; drawing S9ScH2Ps v3, screens 2 · 7 · 11).
@@ -59,7 +60,6 @@ test('booked: Paid ₱18,000 of ₱45,000 with its bar · Next · Forms — each
 test('1 · a refused read says so in the danger colour, and the box retries — never a figure, never a blank', () => {
   for (const [input, at, label] of [
     [{ ...booked, paid: null }, 0, 'Paid'],
-    [{ ...booked, paid: { paidPhp: null, agreedPhp: null, next: null } }, 0, 'Paid'],
     [{ ...booked, next: null }, 1, 'Next'],
     [{ ...booked, forms: null }, 2, 'Forms'],
     [{ ...asking, quote: null }, 0, 'Quote'],
@@ -158,4 +158,21 @@ test('7 · the strip’s Good until says the same days left as the counter cards
   assert.deepEqual(quoteGoodUntil('2026-11-10', '2026-11-23'), { expired: true, words: 'Expired 10 Nov' });
   assert.equal(goodUntilWords('2026-11-10', '2026-11-23').expired, true);
   assert.equal(quoteGoodUntil(null, '2026-11-23').words, null);
+});
+
+test('a booking ask, a new date or a proposed meeting that waits on them is counted, and opens where it is answered', () => {
+  const box = (w: number | null | undefined, details: number, schedule: number) => decisionsBox(w, { details, schedule });
+  assert.deepEqual([box(0, 1, 1).value, box(0, 1, 1).door], ['2 waiting on you', 'details']);
+  assert.deepEqual([box(0, 0, 1).value, box(0, 0, 1).door], ['1 waiting on you', 'schedule']);
+  assert.deepEqual([box(2, 1, 0).value, box(2, 1, 0).door], ['3 waiting on you', 'decisions']);
+  assert.equal(box(0, 0, 0).value, 'None open');
+  const pin = (kind: PinFact['kind'], more: Partial<PinFact> = {}): PinFact => ({ key: kind, kind, title: '', answerer: 'you', sinceMs: 0, ...more });
+  assert.deepEqual(pageAsksOf([pin('booking_ask'), pin('date_ask'), pin('meeting_ask'), pin('call_time'), pin('payment_due')]), { details: 2, schedule: 1 });
+  assert.deepEqual(pageAsksOf([pin('booking_ask', { answerer: 'them' }), pin('date_ask', { seeOnly: true })]), { details: 0, schedule: 0 }, 'what somebody else answers is not theirs');
+  assert.equal(box(null, 1, 0).failed, true, 'an unread count is still not a count');
+});
+
+test('booked, no plan and nothing logged: the read was whole, so nothing asks to be tried again', () => {
+  const box = chatStrip({ ...booked, paid: { paidPhp: null, agreedPhp: null, next: null } })[0]!;
+  assert.deepEqual([box.value, box.failed, box.tone, box.door], ['None recorded yet', false, 'quiet', 'payments']);
 });

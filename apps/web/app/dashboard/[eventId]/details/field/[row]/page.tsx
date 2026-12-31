@@ -4,7 +4,6 @@ import { RecordFieldSlot } from '../../_components/record-field-slot';
 import { getCurrentUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
-import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
 import { COUPLE_RECORD_FIELD_FORWARD, coupleRecordFieldForward } from '@/lib/record-field-couple-forward';
 import { eventSettingsHref, type EventSettingsRow } from '@/lib/people-with-access-href';
 
@@ -40,7 +39,7 @@ export default async function RecordFieldPage({ params }: { params: Promise<{ ev
     if (user) {
       const member = await eventMemberTypeOnce(await createClient(), eventId, user.id);
       if ((member.data as { member_type?: string } | null)?.member_type === 'couple') {
-        const to = coupleRecordFieldForward(eventId, row, surfaceEnabled(await resolveProfileByEvent(eventId), 'website'));
+        const to = coupleRecordFieldForward(eventId, row);
         if (to) redirect(to);
       }
     }

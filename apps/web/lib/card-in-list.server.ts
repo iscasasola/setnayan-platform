@@ -1,4 +1,5 @@
 import 'server-only';
+import { askWasTakenBack } from '@/lib/withdrawn-ask';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { buildBenchStandings } from '@/lib/conversation-list';
@@ -31,7 +32,7 @@ export async function readCardInList(
   const [rowRes, threadRes] = await Promise.all([
     supabase
       .from('event_vendors')
-      .select('vendor_id, status, lock_request_state, category, category_key, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at')
+      .select('vendor_id, status, lock_request_state, lock_agreed_at, lock_requested_at, category, category_key, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at')
       .eq('event_id', eventId)
       .eq('marketplace_vendor_id', vendorProfileId)
       .or('package_role.is.null,package_role.eq.anchor')
@@ -40,7 +41,7 @@ export async function readCardInList(
       .limit(1),
     supabase
       .from('chat_threads')
-      .select('thread_id, inquiry_status')
+      .select('thread_id, inquiry_status, archived_at')
       .eq('event_id', eventId)
       .eq('vendor_profile_id', vendorProfileId)
       .maybeSingle(),
@@ -54,6 +55,8 @@ export async function readCardInList(
         vendor_id: string;
         status: string;
         lock_request_state: string | null;
+        lock_agreed_at: string | null;
+        lock_requested_at: string | null;
         category: string;
         category_key: string | null;
         deposit_recorded_at: string | null;
@@ -64,7 +67,9 @@ export async function readCardInList(
   if (!raw) return { eventId, row: null, standing: null, depositStep: null, category: null, starOn: false };
 
   if (threadRes.error) logQueryError('cardInList.thread', threadRes.error, { event_id: eventId }, 'graceful_degrade');
-  const thread = threadRes.error ? null : (threadRes.data as { thread_id: string; inquiry_status: string | null } | null);
+  const read = threadRes.error ? null : (threadRes.data as { thread_id: string; inquiry_status: string | null; archived_at: string | null } | null);
+  const takenBack = askWasTakenBack(read);
+  const thread = takenBack ? null : read;
   const tile = homeTileForRow({ category: raw.category, category_key: raw.category_key });
   const planGroupId = planGroupForCategory(raw.category as VendorCategory);
   const categories = tile ? categoriesForTile(tile) : [];
@@ -108,9 +113,9 @@ export async function readCardInList(
     row: {
       vendorId: raw.vendor_id,
       status: raw.status,
-      lockRequestState: lockRequestStateOf({ status: raw.status, lock_request_state: raw.lock_request_state }, isLockHandshakeEnabled()),
+      lockRequestState: lockRequestStateOf(raw, isLockHandshakeEnabled()),
       threadId: thread?.thread_id ?? null,
-      inquiryStatus: thread?.inquiry_status ?? null,
+      inquiryStatus: takenBack ? 'withdrawn' : (thread?.inquiry_status ?? null),
       planGroupId,
     },
     standing: standings?.get(raw.vendor_id) ?? null,

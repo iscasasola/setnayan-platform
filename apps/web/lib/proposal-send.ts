@@ -1,4 +1,7 @@
 import { NO_NEW_QUOTE, noNewQuoteOf } from '@/lib/no-new-quote-words';
+import { ROLE_NOT_READ_TRY_AGAIN, clientMoneyAnswer } from '@/lib/vendor-role';
+import { heldPax } from '@/lib/guest-count-given';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
 import { needsGuestCount } from '@/lib/quote-money';
 import { keepLineStructure, lineStructureOf } from '@/lib/quote-line-structure';
@@ -176,6 +179,11 @@ async function gateVendorProposalThread(
   const thread = await fetchThreadById(supabase, threadId);
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) {
     return { ok: false, code: 'not_owner', message: 'This conversation isn’t yours.' };
+  }
+  const mayQuote = await clientMoneyAnswer(supabase, user.id, profile.vendor_profile_id);
+  if (mayQuote === 'unread') return { ok: false, code: 'failed', message: ROLE_NOT_READ_TRY_AGAIN };
+  if (mayQuote === 'no') {
+    return { ok: false, code: 'not_owner', message: 'Your role doesn’t send quotes.' };
   }
   // A quote is a real reply — only on an open (accepted) conversation.
   if (thread.inquiry_status !== 'accepted') {
@@ -738,7 +746,10 @@ export async function sendCustomProposalCore(
 
   // 👥 No guessed guest count (supplier walk 24 Nov 2026): per-guest lines billed against nobody are refused at the
   // door — the maker dims Send for the same rule (`needsGuestCount`), this holds for any other client.
-  if (input.pax && needsGuestCount(input.lineItems ?? [], quotePaxSnapshot(input.pax).billed_pax ?? 0)) {
+  // Nobody's number is no number here either: with only the hosts' own names on the list, the sender's count is not used.
+  const hostNames = input.pax && needsGuestCount(input.lineItems ?? [], 0) ? (await eventsWithNoCountGiven(createAdminClient(), [eventId])).get(eventId) : undefined;
+  const paxSent = heldPax(input.pax, thread.pax_at_inquiry ?? null, hostNames);
+  if (paxSent && needsGuestCount(input.lineItems ?? [], quotePaxSnapshot(paxSent).billed_pax ?? 0)) {
     return { ok: false, code: 'needs_guest_count', message: 'Add a guest count (Bill at least) before sending a per-guest quote.' };
   }
 
@@ -763,7 +774,7 @@ export async function sendCustomProposalCore(
         source: 'proposal_maker',
         resolved_at: new Date().toISOString(),
         // 👥 Pax follows their guest list (owner 12 Nov): what this quote billed, and the supplier's ONE minimum.
-        ...quotePaxSnapshot(input.pax),
+        ...quotePaxSnapshot(paxSent),
       },
       rendered_body: renderedBody,
       rendered_terms: quoteTerms,

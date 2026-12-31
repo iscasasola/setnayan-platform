@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import 'server-only';
 import { quoteSetnayanGift } from '@/lib/setnayan-gift.server';
 import { carryBeforeTheYes, carryCentavos } from '@/lib/booking-fee-carry';
@@ -590,7 +591,7 @@ function toWaivedFeeCharge(
     // ⚠ A NON-FINITE COLUMN IS NULL, NEVER 0. The copy then prints no number.
     computedPhp: Number.isFinite(centavos) ? centavos / 100 : null,
     ordinal: typeof ord === 'number' && Number.isFinite(ord) ? ord : null,
-    waivedOn: r.created_at ? r.created_at.slice(0, 10) : null,
+    waivedOn: r.created_at ? manilaDayKey(r.created_at) : null,
     launchNumber:
       typeof led?.launch_offer_number === 'number' && Number.isFinite(led.launch_offer_number)
         ? led.launch_offer_number
@@ -764,9 +765,11 @@ export async function readBookingFeeJoinSchedule(): Promise<
 export async function fetchDueFeeBills(
   supabase: SupabaseClient,
   userId: string,
+  /** The shop the reader stands in; its bills only (`fetchVendorFeeOrders`). */
+  shop: string,
 ): Promise<DueFeeBill[] | typeof FEE_BILLS_UNREADABLE> {
   if (!isBookingFeeEnabled()) return [];
-  const orders = await fetchVendorFeeOrders(supabase, userId);
+  const orders = await fetchVendorFeeOrders(supabase, userId, shop);
   if (orders === FEE_ORDERS_UNREADABLE) return FEE_BILLS_UNREADABLE;
 
   const due = orders.filter((o) => isFeeOrderPayable(o.status));
@@ -797,7 +800,7 @@ export async function fetchDueFeeBills(
       event_vendor_id?: string | null;
     }>;
     for (const c of charges) {
-      dueByCharge.set(c.charge_id, c.expires_at ? c.expires_at.slice(0, 10) : null);
+      dueByCharge.set(c.charge_id, c.expires_at ? manilaDayKey(c.expires_at) : null);
       // 💸 A TOP-UP (owner 2026-11-12): the fee grew with a booked quote — due on the event day, held before it.
       if (c.kind === TOP_UP_CHARGE_KIND) topUpCharges.add(c.charge_id);
       // 🤝 Registered after the event and not listed yet: its date is the last day to pay.
@@ -823,7 +826,7 @@ export async function fetchDueFeeBills(
     );
   }
 
-  const sent = await readBillsSent(admin, due);
+  const sent = await readBillsSent(admin, due, userId);
 
   const eventIds = Array.from(
     new Set(due.map((o) => o.event_id).filter((id): id is string => !!id)),

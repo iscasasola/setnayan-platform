@@ -15,9 +15,9 @@
  * A plan with an amount not resolved yet has no honest total: Agreed is `null` ("—") and To collect is a floor ("+").
  *
  * 💸 REFUNDS THE SUPPLIER GAVE (lane B2-E, `event_vendor_refunds`): Paid is what they paid LESS what went back — the
- * money the shop actually holds of theirs — and To collect is Agreed less that. A refund never edits the Agreed price
- * (that is the quote's job); the refund rows say what went back. Refunds refused → `partial` ("part of this couldn't
- * load"), never a Paid figure that silently ignores them.
+ * money the shop actually holds of theirs — and To collect is Agreed less that. Both the plan and the ledger handed in
+ * have it taken off already (`lib/refunds-taken-off.ts`), so nothing is taken off here a second time. The refund rows say
+ * what went back. That list refused → `partial` ("part of this couldn't load").
  *
  * 🔒 lib/client-payment-view.test.ts
  */
@@ -38,8 +38,8 @@ export type ClientPaymentInput = {
   ledgerUnreadable: boolean;
   /** `YYYY-MM-DD` in Manila (`priceToday`). */
   today?: string;
-  /** What the shop recorded giving back (`refundedTotalPhp`); `null` = the refunds read was refused. Absent = 0. */
-  refundedPhp?: number | null;
+  /** The list of refunds beside these figures could not be read. */
+  refundsUnread?: boolean;
   /** What they logged and this shop has not answered (`awaitsTheSupplier`) — the one count every line reads. */
   pending?: readonly { amountPhp: number }[];
 };
@@ -60,29 +60,19 @@ export type ClientPaymentView = {
    * line and the row under it can never disagree about whether it is overdue (owner, 17 Nov: "Next … Nov 13" read as
    * upcoming while the row said "Was due Nov 13").
    */
-  next: { amountPhp: number; name: string; dueDate: string | null; check: boolean; late: boolean; dueText: string | null } | null;
+  next: { amountPhp: number; name: string; dueDate: string | null; check: boolean; late: boolean; dueText: string | null; estimated?: true; asked?: true; toAgree?: true } | null;
   /** All of what waits for this shop's answer; 0 = nothing does, or the list was not handed in. */
   waitingPhp: number;
 };
 
 export function clientPaymentView(input: ClientPaymentInput): ClientPaymentView {
   const waitingPhp = Math.round((input.pending ?? []).reduce((sum, p) => sum + p.amountPhp, 0) * 100) / 100;
-  const base = { ...grossPaymentView(input), waitingPhp };
-  const refunded = input.refundedPhp;
-  if (refunded === null) return base.plan === null && base.paidPhp === null ? base : { ...base, partial: true };
-  if (!refunded || refunded <= 0 || base.paidPhp === null) return base;
-  const paid = Math.max(0, Math.round((base.paidPhp - refunded) * 100) / 100);
-  const agreed = base.agreedPhp;
-  return {
-    ...base,
-    paidPhp: paid,
-    collectPhp: base.collectPhp === null ? null : agreed === null ? Math.round((base.collectPhp + refunded) * 100) / 100 : Math.max(0, Math.round((agreed - paid) * 100) / 100),
-    meter: { ...base.meter, paidPct: agreed && agreed > 0 ? Math.min(100, (paid / agreed) * 100) : 0 },
-  };
+  const base = { ...paymentFigures(input), waitingPhp };
+  return input.refundsUnread && !(base.plan === null && base.paidPhp === null) ? { ...base, partial: true } : base;
 }
 
-/** The figures before any refund — the plan's fold, else the payday ledger. */
-function grossPaymentView(input: ClientPaymentInput): Omit<ClientPaymentView, 'waitingPhp'> {
+/** The figures: the plan's fold, else the payday ledger. */
+function paymentFigures(input: ClientPaymentInput): Omit<ClientPaymentView, 'waitingPhp'> {
   const today = input.today ?? priceToday();
   const plan = input.steps && input.steps.length > 0 ? priceSummaryOf(input.steps, 'supplier', { clearedAt: input.clearedAt, today }) : null;
   if (plan) {
@@ -107,7 +97,11 @@ function grossPaymentView(input: ClientPaymentInput): Omit<ClientPaymentView, 'w
             check: first.state === 'pending',
             late: first.badge.tone === 'late',
             // A due row's badge IS its due words. A waiting row (Check ›) keeps the bare day, as shipped.
-            dueText: first.state === 'due' && (first.dueDate || first.waits) ? first.badge.text : null,
+            // An estimate says it is one, with or without a day, and is never late.
+            dueText: first.state === 'due' && (first.dueDate || first.waits || first.estimated || first.asked || first.toAgree) ? first.badge.text : null,
+            ...(first.estimated ? { estimated: true as const } : {}),
+            ...(first.asked ? { asked: true as const } : {}),
+            ...(first.toAgree ? { toAgree: true as const } : {}),
           }
         : null,
     };

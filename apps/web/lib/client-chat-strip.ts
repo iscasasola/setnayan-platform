@@ -40,7 +40,7 @@ export const STRIP_FAILED_WORDS = 'Couldn’t load · tap to retry';
 export type StripTone = 'plain' | 'needs' | 'warn' | 'ok' | 'danger' | 'quiet';
 
 /** Where a box goes: a door id the picked shell reads (`payments`, `forms`, `decisions`…), or the Deal sheet in the chat. */
-export type StripDoor = 'payments' | 'quote' | 'schedule' | 'files' | 'forms' | 'decisions' | 'deal';
+export type StripDoor = 'payments' | 'quote' | 'schedule' | 'files' | 'forms' | 'decisions' | 'deal' | 'details';
 
 export type StripBox = {
   key: 'money' | 'next' | 'forms' | 'decisions';
@@ -63,13 +63,13 @@ export type StripInputs = {
   todayIso: string;
   peso: (php: number) => string;
   /**
-   * Booked: what is paid of what was agreed (`clientPaymentView`). `null` = unread. Inside it, a figure that could not
-   * be worked out is `null` too (a refused ledger with no plan).
+   * Booked: what is paid of what was agreed (`clientPaymentView`). `null` = unread. Inside it, `paidPhp: null` = the
+   * read was whole and there is nothing to add up yet: no plan and no payment.
    */
   paid: {
     paidPhp: number | null;
     agreedPhp: number | null;
-    next: { amountPhp: number; dueText: string | null; check: boolean; late: boolean } | null;
+    next: { amountPhp: number; dueText: string | null; check: boolean; late: boolean; estimated?: true; toAgree?: true } | null;
     /** Everything they logged that waits for this shop (`clientPaymentView`), so this box and the plan row say one sum. */
     waitingPhp?: number;
   } | null;
@@ -103,18 +103,25 @@ const failed = (key: StripBox['key'], label: string, door: StripDoor | null): St
   failed: true,
 });
 
+/** The day out of "Estimated · Dec 30", so the box can put the amount between. */
+const estimatedDay = (text: string | null): string | null => text?.split(' · ')[1] ?? null;
+
 function moneyBox(i: StripInputs): StripBox {
   if (i.isBooked) {
     if (i.notTracked) return { key: 'money', label: 'Payments', value: 'Not tracked', tone: 'quiet', sub: null, door: 'payments', failed: false };
-    if (i.paid === null || i.paid.paidPhp === null) return failed('money', 'Paid', 'payments');
+    if (i.paid === null) return failed('money', 'Paid', 'payments');
     const { paidPhp, agreedPhp, next } = i.paid;
     const sub = next
       ? next.check
         ? { text: `${i.peso(i.paid.waitingPhp || next.amountPhp)} to confirm`, tone: 'needs' as const }
-        : { text: `${i.peso(next.amountPhp)} · ${next.dueText ?? 'to collect'}`, tone: next.late ? ('danger' as const) : ('quiet' as const) }
+        : next.estimated && !next.toAgree
+          ? { text: ['Estimated', i.peso(next.amountPhp), estimatedDay(next.dueText)].filter(Boolean).join(' · '), tone: 'quiet' as const }
+        : { text: `${i.peso(next.amountPhp)} · ${next.toAgree ? 'to agree' : (next.dueText ?? 'to collect')}`, tone: next.late ? ('danger' as const) : ('quiet' as const) }
       : i.paid.waitingPhp
         ? { text: `${i.peso(i.paid.waitingPhp)} to confirm`, tone: 'needs' as const }
         : null;
+    // The read came back and there is no plan and no payment: nothing failed, so nothing asks to be tried again.
+    if (paidPhp === null) return { key: 'money', label: 'Paid', value: 'None recorded yet', tone: 'quiet', sub, door: 'payments', failed: false };
     // 🛑 Never a bar, and never "of ₱0", when no amount was ever agreed — nothing owed is not everything paid.
     if (agreedPhp === null || agreedPhp <= 0) return { key: 'money', label: 'Paid', value: `${i.peso(paidPhp)} received`, tone: 'plain', sub, door: 'payments', failed: false };
     const all = paidPhp >= agreedPhp;
@@ -174,11 +181,17 @@ export function chatStrip(i: StripInputs): StripBox[] {
  * Decisions — counted from the SAME merge the chat's cards and Details › Decisions are drawn from, so the box can never
  * disagree with the list it opens. `undefined` = the chat has not counted yet (its first frame); `null` = some cards
  * could not be loaded, so the count is not known (never drawn as "none").
+ * `asks` = a booking ask, a new date or a proposed meeting that waits on them and is answered on a page: counted too, so the box never says
+ * "None open" over a pin that says "They ask". With no card waiting, the box opens the page that answers it.
  */
-export function decisionsBox(waiting: number | null | undefined): StripBox {
+export function decisionsBox(waiting: number | null | undefined, asks: { details: number; schedule: number } = { details: 0, schedule: 0 }): StripBox {
   if (waiting === null) return failed('decisions', 'Decisions', 'decisions');
   if (waiting === undefined) return { key: 'decisions', label: 'Decisions', value: 'Checking…', tone: 'quiet', door: 'decisions', failed: false };
-  if (waiting > 0) return { key: 'decisions', label: 'Decisions', value: `${waiting.toLocaleString('en-PH')} waiting on you`, tone: 'needs', door: 'decisions', failed: false };
+  const all = waiting + asks.details + asks.schedule;
+  if (all > 0) {
+    const door: StripDoor = waiting > 0 ? 'decisions' : asks.details > 0 ? 'details' : 'schedule';
+    return { key: 'decisions', label: 'Decisions', value: `${all.toLocaleString('en-PH')} waiting on you`, tone: 'needs', door, failed: false };
+  }
   return { key: 'decisions', label: 'Decisions', value: 'None open', tone: 'quiet', door: 'decisions', failed: false };
 }
 
@@ -213,7 +226,7 @@ export type SuggestInputs = {
   /** A meeting is set and still to come. `null` = unread. */
   hasMeetingAhead: boolean | null;
   /** Booked: the next payment still to come that is not waiting on the supplier to confirm. `undefined` = unread. */
-  nextDue: { amountPhp: number } | null | undefined;
+  nextDue: { amountPhp: number; estimated?: true; asked?: true } | null | undefined;
 };
 
 /**
@@ -223,7 +236,10 @@ export type SuggestInputs = {
 export function suggestedStep(i: SuggestInputs): { label: string; card: 'quote' | 'meeting' | 'payment' } | null {
   if (!i.hasThread) return null;
   if (i.isBooked) {
-    if (!i.nextDue) return null;
+    // Asked already: the shop waits for the hosts, so the button doesn't ask twice.
+    if (!i.nextDue || i.nextDue.asked) return null;
+    // Nobody agreed to an estimate, so the button names no amount: the card asks which.
+    if (i.nextDue.estimated) return { label: 'Ask for a payment', card: 'payment' };
     return { label: `Ask for ${i.peso(i.nextDue.amountPhp)}`, card: 'payment' };
   }
   if (i.hasQuote === null) return null;

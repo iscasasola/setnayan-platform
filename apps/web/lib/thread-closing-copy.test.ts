@@ -36,6 +36,8 @@ test('a withdrawal is stored as archived_at, not as a status — and outranks it
     resolveClosingKind({ inquiry_status: 'accepted', archived_at: '2026-09-22T01:00:00Z' }),
     'withdrawn',
   );
+  // A refusal has nothing left to withdraw, so it stays a refusal, also on a chat that was put away earlier.
+  assert.equal(resolveClosingKind({ inquiry_status: 'declined', archived_at: '2026-09-22T01:00:00Z' }), 'declined');
   // …and an empty string is not a timestamp.
   assert.equal(resolveClosingKind({ inquiry_status: 'pending', archived_at: '' }), 'open');
   assert.equal(resolveClosingKind({ inquiry_status: 'pending', archived_at: null }), 'open');
@@ -108,7 +110,6 @@ test('an unrecognised state borrows nobody’s words — the old bare else is go
         assert.notEqual(copy.sentence, s, `${viewer}: "${String(u)}" borrowed another state's sentence`);
       }
       assert.equal(copy.showSimilarVendors, false);
-      assert.equal(copy.showWithdraw, false);
     }
   }
 });
@@ -137,7 +138,7 @@ test('the shipped decline wording is unchanged, with and without a reason', () =
   );
 });
 
-test('only a real decline offers alternatives or a withdraw control', () => {
+test('only a real decline offers alternatives', () => {
   const kinds: Array<[ClosingKind, { inquiry_status: string; archived_at: string | null }]> = [
     ['declined', { inquiry_status: 'declined', archived_at: null }],
     ['displaced', { inquiry_status: 'displaced', archived_at: null }],
@@ -148,7 +149,6 @@ test('only a real decline offers alternatives or a withdraw control', () => {
     const c = closingCopy(input, 'couple', { counterpartyLabel: VENDOR });
     assert.equal(c.kind, expected);
     assert.equal(c.showSimilarVendors, expected === 'declined', `${expected}: alternatives`);
-    assert.equal(c.showWithdraw, expected === 'declined', `${expected}: withdraw control`);
   }
 });
 

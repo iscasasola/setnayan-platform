@@ -34,7 +34,7 @@
  * everything here is executed by `the-way-out-follows-the-payer.test.ts` and
  * `app/admin/payments/the-notice-follows-the-payer.test.ts`.
  */
-import { chargeIdFromBookingFeeLockServiceKey } from './booking-fee-lock';
+import { isAnyBookingFeeServiceKey } from './booking-fee-lock';
 
 export type PayBackInput = {
   orderId: string;
@@ -48,6 +48,8 @@ export type PayBackInput = {
   ownerUserId: string | null;
   /** Who is looking at the page right now. */
   viewerUserId: string | null;
+  /** The viewer is not billed, but runs the shop that is (a Shop Manager): they go back to the shop like its owner. */
+  viewerPaysForShop?: boolean;
   /**
    * A shop's GIFT order (`vendor_gift__…`). Owner 2026-11-17, on the sent
    * screen: *"tap to return to Gifts."* — a shop that bought a gift goes back to
@@ -144,7 +146,7 @@ export function orderLane(input: PayBackInput): OrderLane {
     input.ownerUserId != null &&
     input.viewerUserId === input.ownerUserId;
 
-  if (input.vendorProfileId && viewerIsBuyer) {
+  if (input.vendorProfileId && (viewerIsBuyer || input.viewerPaysForShop === true)) {
     return input.isBookingFee ? { kind: 'vendor-booking-fee' } : { kind: 'vendor' };
   }
   if (input.eventId) return { kind: 'event' };
@@ -259,7 +261,7 @@ export function orderPaidBodyForRow(
  * into it, and two private copies of "is this a fee" is how they drift.
  */
 export function isBookingFeeOrder(serviceKey: string | null | undefined): boolean {
-  return chargeIdFromBookingFeeLockServiceKey(serviceKey ?? '') !== null;
+  return isAnyBookingFeeServiceKey(serviceKey);
 }
 
 /**

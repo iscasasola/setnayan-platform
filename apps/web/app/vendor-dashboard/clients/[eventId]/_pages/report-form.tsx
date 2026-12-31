@@ -39,10 +39,12 @@ export function ReportForm({
       <h2 id={`${formId}-h`} className="text-[17px] font-semibold text-ink">
         Report to Setnayan
       </h2>
-      <p className="text-[14px] text-ink/70">Subject, a note, and where it came from — filled in for you.</p>
       <form ref={formRef} id={formId} action={action} className="space-y-3">
         <input type="hidden" name="event_id" value={eventId} />
         <input type="hidden" name="page" value="report" />
+        <p className="text-sn-lg font-semibold text-ink" data-report-reader="">
+          Setnayan reads this
+        </p>
         <div key={lastSent ?? 'first'} className="space-y-1">
           <TypedRow
             name="Subject"

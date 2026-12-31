@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/server';
-import { cleanStageNote } from '@/lib/stage-notes';
+import { cleanStageNote, type StageNoteFlash } from '@/lib/stage-notes';
+import { mayGetStageNote, tellOfStageNote } from '@/lib/stage-note-notice.server';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 
 /**
@@ -42,7 +43,7 @@ import { refuseLimitedHelper } from '@/lib/host-gate';
  * still stamp the author from the session and never reach for service-role.
  */
 
-function backToSchedule(eventId: string, flash?: 'sent' | 'error'): never {
+function backToSchedule(eventId: string, flash?: Exclude<StageNoteFlash, 'seen_error'>): never {
   redirect(
     `/dashboard/${eventId}/schedule?view=event-day${flash ? `&note=${flash}` : ''}#tell-the-host`,
   );
@@ -67,6 +68,9 @@ export async function sendStageNoteFromEvent(formData: FormData): Promise<void> 
     redirect(`/login?next=${encodeURIComponent(`/dashboard/${eventId}/schedule`)}`);
   }
 
+  // Only an emcee booked here who can open the event: the box offers nobody else, and the form is not believed.
+  if (!(await mayGetStageNote(eventId, recipient))) backToSchedule(eventId, 'error');
+
   const { error } = await supabase.from('event_stage_notes').insert({
     event_id: eventId,
     recipient_vendor_profile_id: recipient,
@@ -81,6 +85,7 @@ export async function sendStageNoteFromEvent(formData: FormData): Promise<void> 
   // going quiet: a note the sender believes landed is the dangerous outcome.
   if (error) backToSchedule(eventId, 'error');
 
+  const told = await tellOfStageNote({ eventId, vendorProfileId: recipient, body, authorUserId: user.id });
   revalidatePath(`/dashboard/${eventId}/schedule`);
-  backToSchedule(eventId, 'sent');
+  backToSchedule(eventId, told ? 'sent' : 'sent_quiet');
 }

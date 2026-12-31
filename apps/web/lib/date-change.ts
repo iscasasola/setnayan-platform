@@ -28,7 +28,7 @@ import { DATE_CHANGE_DUE_DAYS } from './rule-constants';
 /** Days a supplier has to answer before the couple may choose (safeguard 2). */
 export { DATE_CHANGE_DUE_DAYS };
 
-export type DateChangeAnswer = 'asked' | 'moved' | 'unlocked' | 'dropped';
+export type DateChangeAnswer = 'asked' | 'moved' | 'unlocked' | 'dropped' | 'ended';
 
 /** The couple's choices on Home — the one action field `hubDraftAction` reads. */
 export const DATE_CHANGE_ACTIONS = ['ask', 'withdraw', 'wait', 'drop'] as const;
@@ -102,7 +102,7 @@ export type DateChangeView = {
   ready: boolean;
 };
 
-const ANSWER_RANK: Record<DateChangeAnswer, number> = { asked: 0, dropped: 1, unlocked: 2, moved: 3 };
+const ANSWER_RANK: Record<DateChangeAnswer, number> = { asked: 0, ended: 1, dropped: 1, unlocked: 2, moved: 3 };
 
 /** Rows → one entry per supplier (an 'asked' row anywhere keeps them asked). */
 export function summarizeDateChange(input: {
@@ -175,6 +175,8 @@ export function dateChangeAnswerLine(s: DateChangeSupplier, now: number): string
       return s.moneyToSettle
         ? 'You released them — the payment is settled by your booking’s cancellation terms'
         : 'You released them';
+    case 'ended':
+      return 'The booking ended';
     case 'asked': {
       if (s.overdue) return 'No answer after 3 days';
       const hours = Math.max(1, Math.ceil((new Date(s.dueAt).getTime() - now) / 3_600_000));
@@ -221,5 +223,26 @@ export const DATE_ANSWER_NOTICE: Record<string, string> = {
   already: 'That was already answered, or the couple withdrew it — nothing changed.',
   not_yours: 'That request belongs to another shop — nothing changed.',
   owner_or_manager_only: 'You can say yes to the new date. Turning it down releases the booking, so the shop’s owner or a Shop Manager does that. Nothing changed.',
+  failed: 'That did not go through. Nothing changed — please try again.',
+};
+
+/** What the two answers did, on the page they were given on (`?date_answer=` · `?deletion=`, `dayAnswerBack`). */
+export function dayAnswerNotice(search: { date_answer?: string; deletion?: string }): { tone: 'ok' | 'noop' | 'refused'; text: string } | null {
+  const date = search.date_answer;
+  if (date) {
+    const tone = date === 'moved' || date === 'unlocked' ? 'ok' : date === 'already' || date === 'not_yours' ? 'noop' : 'refused';
+    return { tone, text: DATE_ANSWER_NOTICE[date] ?? DATE_ANSWER_NOTICE.failed! };
+  }
+  const gone = search.deletion;
+  if (!gone) return null;
+  const tone = gone === 'agreed' || gone === 'declined' ? 'ok' : gone === 'withdrawn' || gone === 'already' ? 'noop' : 'refused';
+  return { tone, text: DELETION_ANSWER_NOTICE[gone] ?? DELETION_ANSWER_NOTICE.failed! };
+}
+
+const DELETION_ANSWER_NOTICE: Record<string, string> = {
+  agreed: 'Done — you told them the event may be removed.',
+  declined: 'Done — you told them to keep the event for now.',
+  withdrawn: 'They took the request back — nothing changed.',
+  already: 'That was already answered — nothing changed.',
   failed: 'That did not go through. Nothing changed — please try again.',
 };

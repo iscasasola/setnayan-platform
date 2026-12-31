@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { customerLandingHref } from '../../../customers/anchors';
+import { pickedClient } from '@/lib/picked-client.fixture';
 
 (globalThis as unknown as { React: unknown }).React = React;
 {
@@ -32,7 +33,7 @@ import { customerLandingHref } from '../../../customers/anchors';
 }
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&rsquo;/g, '’').replace(/\s+/g, ' ');
-const CTX = { eventId: 'e1', vendorProfileId: 'v1', viewerUserId: 'u1', threadId: 't1', eventName: 'Reyes & Santos wedding', stage: 'booked' as const, isBooked: true, feeUnlocked: true, eventVendorId: 'ev1', eventDate: '2026-11-08' };
+const CTX = pickedClient();
 const step = (seq: number, label: string, amount: number, due: string, state: 'paid' | 'pending' | 'due') => ({ seq, label, amount_php: amount, due_date: due, amount_kind: 'fixed', percent_bps: null, state });
 const PENDING = { paymentId: 'p1', eventVendorId: 'ev1', amountPhp: 30000, paidAt: '2026-11-07T02:00:00Z', method: 'GCash', reference: null, notes: null, installmentLabel: 'Balance', proofUrl: 'https://x/proof.jpg', isDepositRecord: false, dispute: null };
 

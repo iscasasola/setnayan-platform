@@ -20,6 +20,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { stripComments } from '../../../../lib/strip-comments';
+import { SURFACE_TABS } from '../../../../lib/vendor-client-return';
 import { PICKED_CLIENT_PAGE_IDS, customerCardHref } from '../../../../lib/upcoming-schedule-door';
 import {
   DEFAULT_PICKED_PAGE,
@@ -30,14 +31,15 @@ import {
   pickedPageNamed,
   pickedPageOf,
   visiblePickedPage,
+  wantsChangeForm,
   wantsScriptFold,
 } from './_components/picked-client-menu';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
 
-test('1 · the menu is the seven tabs, in order (18 Nov); Hub only once booked', () => {
-  assert.deepEqual(PICKED_CLIENT_PAGES.map((p) => p.label), ['Chat', 'Details', 'Book & Budget', 'Schedule', 'Files', 'Hub', 'Report']);
+test('1 · the menu is the seven tabs, in order (18 Nov), and the team’s private notes; Hub only once booked', () => {
+  assert.deepEqual(PICKED_CLIENT_PAGES.map((p) => p.label), ['Chat', 'Details', 'Book & Budget', 'Schedule', 'Files', 'Hub', 'Private notes', 'Report']);
   assert.equal(DEFAULT_PICKED_PAGE, 'chat', 'the picked client opens on Chat (owner 11 Nov)');
   assert.equal(PICKED_CLIENT_PAGES[0]!.id, DEFAULT_PICKED_PAGE, 'the default page is the first tab');
   assert.deepEqual(
@@ -47,8 +49,8 @@ test('1 · the menu is the seven tabs, in order (18 Nov); Hub only once booked',
   );
   assert.deepEqual(Object.keys(FOLDED_PAGE_ANCHORS).sort(), ['forms', 'payments']);
   assert.deepEqual(PICKED_CLIENT_PAGES.filter((p) => p.bookedOnly).map((p) => p.id), ['hub']);
-  assert.deepEqual(pickedMenuFor(false).map((p) => p.id), ['chat', 'details', 'quote', 'schedule', 'files', 'report']);
-  assert.equal(pickedMenuFor(true).length, 7);
+  assert.deepEqual(pickedMenuFor(false).map((p) => p.id), ['chat', 'details', 'quote', 'schedule', 'files', 'notes', 'report']);
+  assert.equal(pickedMenuFor(true).length, 8);
   assert.equal(customerCardHref('S89E-ABC', 'files'), '/vendor-dashboard/clients/S89E-ABC?tab=files');
 });
 
@@ -59,6 +61,11 @@ test('2 · every ?tab= a door has ever written lands on a page — and a folded 
   assert.equal(pickedPageOf('payment'), 'quote');
   assert.equal(pickedPageOf('forms'), 'details');
   assert.equal(pickedAnchorOf('forms'), 'forms');
+  // "Propose a change" lands on its own form, open — not on the top of Schedule.
+  assert.equal(pickedPageOf('changes'), 'schedule');
+  assert.equal(pickedAnchorOf('changes'), 'change-orders');
+  assert.equal(wantsChangeForm('changes'), true);
+  assert.equal(wantsChangeForm('schedule'), false);
   assert.equal(pickedPageOf('script'), 'schedule');
   assert.equal(pickedPageOf('call'), 'chat');
   assert.equal(pickedPageOf('overview'), 'details');
@@ -108,7 +115,7 @@ test('3 · the switch draws each body from its own file — Book & Budget holds 
   }
   assert.match(sw, /payments: null,/);
   assert.match(sw, /forms: null,/);
-  assert.match(sw, /const shown = new Set\(pickedMenuFor\(ctx\.isBooked\)\.map\(\(e\) => e\.id\)\);/);
+  assert.match(sw, /const shown = new Set\(pickedMenuFor\(ctx\.isBooked, ctx\.money\)\.map\(\(e\) => e\.id\)\);/);
   assert.match(sw, /shown\.has\(id\) \? node : null/, 'a hidden page must build nothing');
 });
 
@@ -117,8 +124,29 @@ test('4 · the client page (flag ON) draws the picked client, not the old tab st
   assert.equal((page.match(/<RelationshipTabShell\b/g) ?? []).length, 0, 'the old tab strip is back');
   assert.equal((page.match(/<PickedClientShell\b/g) ?? []).length, 1, 'one picked client');
   const shell = page.slice(page.indexOf('<PickedClientShell'));
-  assert.match(shell, /menu=\{pickedMenuFor\(isBooked\)/, 'the menu is the client’s own (booked or not)');
-  assert.match(shell, /initialPage=\{visiblePickedPage\(rawTab, isBooked\)\}/, 'the URL’s page is painted on the server');
+  assert.match(shell, /menu=\{pickedMenuFor\(isBooked, money\)/, 'the menu is the client’s own (booked or not)');
+  assert.match(shell, /initialPage=\{visiblePickedPage\(rawTab, isBooked, money\)\}/, 'the URL’s page is painted on the server');
   assert.match(shell, /bodies=\{bodies\}/);
   assert.match(page, /const bodies = pickedPageBodies\(/);
+});
+
+test('5 · the team’s private notes and the report to Setnayan are two pages', () => {
+  // Every way to the notes lands on the notes: the ⚙ row, a refused save, an address.
+  assert.equal(pickedPageOf('notes'), 'notes');
+  assert.equal(visiblePickedPage('notes', false), 'notes', 'notes are kept before a booking too');
+  assert.match(read('_components/picked-client-settings.tsx'), /Notes only your team sees[\s\S]*nav\.select\('notes'\)/);
+  assert.equal(SURFACE_TABS.notes.shellOn, 'notes');
+  // The notes page is the notes alone; the report page holds the form; what happened so far is on Details, under Agreed now.
+  const page = read('page.tsx');
+  assert.match(page, /notes: feeUnlocked \? notesNode : feeLockPanel,/);
+  assert.match(page, /report: feeUnlocked \? undefined : feeLockPanel,/);
+  assert.match(page, /happened: feeUnlocked \? <ActivityFeed events=\{activityEvents\} \/> : null,/);
+  assert.match(read('_pages/details.tsx'), /<AgreedNow[\s\S]*What happened so far[\s\S]*ctx\.happened/);
+  assert.match(page, /const historyNode = <ActivityFeed events=\{activityEvents\} \/>;/);
+  assert.ok(!/ClientNotes|createClientNote/.test(read('_components/customer-card-activity.tsx')), 'the history draws a note box');
+  assert.ok(!/ReportForm|ReportPage|submitSupplierReport/.test(read('_components/customer-card-notes.tsx')), 'the notes draw a report form');
+  assert.match(read('_pages/switch.tsx'), /notes: only\('notes', shipped\.notes \?\? null\),/);
+  // Who reads it stands above the box, before anything is typed.
+  const form = read('_pages/report-form.tsx');
+  assert.ok(form.indexOf('Setnayan reads this') > 0 && form.indexOf('Setnayan reads this') < form.indexOf('fieldName="note"'));
 });

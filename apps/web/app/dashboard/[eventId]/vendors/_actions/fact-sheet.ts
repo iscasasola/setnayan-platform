@@ -18,6 +18,7 @@
  * is SHOWN, and is checked to be this event's own suppliers before it is used.
  */
 import { createClient } from '@/lib/supabase/server';
+import { withoutWhoSaidNo } from '@/lib/said-no.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
@@ -29,7 +30,7 @@ import { fetchEventVendors } from '@/lib/vendors';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { buildScheduleMatrix, schedulePicksFromVendors } from '@/lib/schedule-matrix';
 import { fittingDates } from '@/lib/date-fits-booked';
-import { readCalendarTruth } from '@/lib/calendar-truth.server';
+import { askTheirDays } from '@/lib/picks-on-days.server';
 import { daysFreeForPricedPicks, helpMonthOf } from '@/lib/help-me-choose';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { DateSheetData, FactSheetData, FactSheetKey, PlaceSheetData } from '@/lib/suppliers-fact-sheets';
@@ -143,7 +144,8 @@ export async function openFactSheet(
     const bookedNames = vendors.filter((v) => confirmed.has(v.status)).map((v) => v.vendor_name);
 
     // ── HELP ME CHOOSE — one month's Saturdays, through the calendar truth ─────
-    const month = helpMonthOf(input.month, date, precision);
+    // "Some months" at sign-up keeps no date at all: the first of those months opens, never "which month?" again.
+    const month = helpMonthOf(input.month, date ?? (live.date_mode === 'months' ? (cleanDateMonths(live.date_months)[0] ?? null) : null), precision);
     let help: DateSheetData['help'] = null;
     if (month) {
       const own = new Set(vendors.map((v) => v.vendor_id));
@@ -151,9 +153,10 @@ export async function openFactSheet(
       for (const v of vendors) if (confirmed.has(v.status)) priced.add(v.vendor_id);
       const admin = createAdminClient();
       try {
+        const asked = await withoutWhoSaidNo(supabase, eventId, vendors);
         const m = await buildScheduleMatrix(
-          { admin, eventDate: `${month}-01`, precision: 'month', picks: schedulePicksFromVendors(vendors) },
-          { truth: (days, ids) => readCalendarTruth({ admin, supplierIds: ids, days }) },
+          { admin, eventDate: `${month}-01`, precision: 'month', picks: schedulePicksFromVendors(asked) },
+          askTheirDays(admin, eventId, asked),
         );
         const days = fittingDates(daysFreeForPricedPicks(m.dates, priced)).map((d, i) => ({ ...d, isBest: i === 0 && d.totalCategories > 0 }));
         help = { month, days, pricedCount: priced.size, offPlatformCount: m.offPlatformCount };

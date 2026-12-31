@@ -57,7 +57,7 @@ test('1 · every place a couple sets the date posts to `updateEventDate` — nev
     // Event Settings › Personalization's governed row.
     [`${D}details/_components/governed-fields.tsx`, /const res = await updateEventDate\(fd\);/],
     // Home's date-change card, once every supplier answered.
-    [`${D}_components/date-change-doorway.tsx`, /const useDate = updateEventDate as unknown/],
+    [`${D}_components/date-change-doorway.tsx`, /const useDate = updateEventDate;[\s\S]*<DateChangeForm action=\{useDate\}/],
     // Explore's "Lock this day".
     ['app/(shell)/explore/_components/vendors-availability-banner.tsx', /const res = await updateEventDate\(fd\);/],
   ];
@@ -77,8 +77,13 @@ test('1 · every place a couple sets the date posts to `updateEventDate` — nev
   }
   // The Home card's ready step is a form to the door — not a link to the Maker's Apply.
   const home = code(`${D}_components/date-change-doorway.tsx`);
-  assert.match(home, /<form action=\{useDate\}>[\s\S]{0,400}name="event_date" value=\{view\.proposedDate\}/);
+  assert.match(home, /const useDate = updateEventDate;[\s\S]*<DateChangeForm action=\{useDate\}[^>]*>[\s\S]{0,400}name="event_date" value=\{view\.proposedDate\}/);
   assert.doesNotMatch(home, /Apply \{to\}|launch\?tool=details/, 'Home still sends the couple to Apply the date');
+  // …and no press there is silent: every form is the one that says its answer, a yes or a no.
+  assert.doesNotMatch(home, /<form\b/, 'a press on the date change drops its answer');
+  const form = code(`${D}_components/date-change-form.tsx`);
+  assert.match(form, /if \(r\.ok\) toast\.success\([^;]*said[^;]*\);\s*else setError\(r\.error\);/);
+  assert.match(form, /role="alert"[\s\S]{0,120}\{error\}/);
 });
 
 /* ═══ 2 · the door writes the event itself, with every shipped check ═══ */

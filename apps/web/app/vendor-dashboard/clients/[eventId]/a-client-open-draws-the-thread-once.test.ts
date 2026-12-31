@@ -31,6 +31,7 @@ import { join } from 'node:path';
 import * as React from 'react';
 import { isValidElement, Suspense, Fragment, type ReactElement, type ReactNode } from 'react';
 import { stripComments } from '@/lib/strip-comments';
+import { pickedClient } from '@/lib/picked-client.fixture';
 
 (globalThis as { AsyncLocalStorage?: unknown }).AsyncLocalStorage = AsyncLocalStorage;
 // The repo's TSX compiles to `React.createElement` under tsx (classic runtime).
@@ -189,18 +190,7 @@ async function render(node: ReactNode): Promise<void> {
   }
 }
 
-const ctx = {
-  eventId: EVENT,
-  vendorProfileId: VENDOR,
-  viewerUserId: USER,
-  threadId: THREAD,
-  eventName: 'Reyes & Santos wedding',
-  stage: 'booked' as const,
-  isBooked: true,
-  feeUnlocked: true,
-  eventVendorId: null,
-  eventDate: '2026-12-12',
-};
+const ctx = pickedClient({ eventId: EVENT, vendorProfileId: VENDOR, viewerUserId: USER, threadId: THREAD, eventVendorId: null, eventDate: '2026-12-12' });
 
 /** One open of the picked client: every body built, as `clients/[eventId]/page.tsx` builds them. */
 async function openClient(opts: { withDetailsDecisions: boolean }) {

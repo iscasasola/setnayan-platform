@@ -39,6 +39,7 @@ import {
   type VenueSlotKey,
 } from './event-venues';
 import { shopPinLine, shopUnpinnedLine, venuePinDoor } from './venue-pin-door';
+import { placesToSend } from './sent-from-base';
 import { stripComments } from './strip-comments';
 
 const WEB = join(__dirname, '..');
@@ -155,7 +156,11 @@ test('4 · round trip: the card writer writes the columns the guest read reads; 
   const venues = read('lib/event-venues.ts');
   assert.match(venues, /'event_manual_vendors',\s*'manual_vendor_id',\s*'address, address_latitude, address_longitude'/, 'the guest read does not read the card’s pin');
   /* Every own-mode editor skips the pin columns for a shop's card. */
-  assert.match(read('app/dashboard/[eventId]/launch/_components/details-your-event.tsx'), /if \(doorOf\(s\) === 'shop'\) continue;\s*events\[s\.columns\.lat\]/, 'Details › Venues drafts a pin over a shop');
+  assert.match(read('app/dashboard/[eventId]/launch/_components/details-your-event.tsx'), /placesToSend\(typedSlots, values, kept\.current, \(v\) => doorOf\(v\) === 'shop'\)/, 'Details › Venues drafts a pin over a shop');
+  const slot = { slot: 'reception', columns: { name: 'name', address: 'address', lat: 'lat', lng: 'lng' } };
+  const typed = { reception: { name: 'Garden Hall', address: '1 Lab St', pin: { lat: 14, lng: 121 } } };
+  assert.deepEqual(placesToSend([slot], typed, {}, () => true).events, { name: 'Garden Hall', address: '1 Lab St' }, 'a shop’s pin is sent');
+  assert.deepEqual(placesToSend([slot], typed, {}, () => false).events, { name: 'Garden Hall', address: '1 Lab St', lat: 14, lng: 121 });
   assert.match(read('app/dashboard/[eventId]/vendors/_components/fact-sheets.tsx'), /\.\.\.\(door === 'shop'\s*\?\s*\{\}\s*:\s*\{\s*\[s\.columns\.lat\]/, 'the place sheet drafts a pin over a shop');
   const studio = read('app/dashboard/[eventId]/launch/_components/studio-venues.tsx');
   assert.match(studio, /if \(door === 'own'\) return <StudioOwnVenue/, 'Studio › Info drafts a pin for a card that is not the couple’s');

@@ -21,6 +21,12 @@ export function callTimeHref(eventId: string): string {
   return `/vendor-dashboard/clients/${eventId}?tab=schedule#${CALL_TIME_ANCHOR}`;
 }
 
+/** The two asks a supplier answers on the client's page: a new date (Details) and a proposed meeting (Schedule). */
+const ASK_DOOR: Partial<Record<PinFact['kind'], { label: string; tab: 'details' | 'schedule' }>> = {
+  date_ask: { label: 'Answer the new date', tab: 'details' },
+  meeting_ask: { label: 'Answer the meeting', tab: 'schedule' },
+};
+
 export function schedulePinBodies(facts: readonly PinFact[], threadId: string, eventId: string | null = null): Record<string, ReactNode> {
   const out: Record<string, ReactNode> = {};
   for (const f of facts) {
@@ -36,6 +42,8 @@ export function schedulePinBodies(facts: readonly PinFact[], threadId: string, e
         </div>
       );
     }
+    const door = eventId ? ASK_DOOR[f.kind] : undefined;
+    if (door) out[f.key] = <ActionButton tone="brand" main icon={<CalendarDays aria-hidden strokeWidth={1.9} />} label={door.label} href={`/vendor-dashboard/clients/${eventId}?tab=${door.tab}`} />;
   }
   return out;
 }

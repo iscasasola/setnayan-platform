@@ -15,7 +15,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { businessProfileChecklist, fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readAlertsOn, readCouplePhotosWaiting, readTodaySchedules, readTodayShopRow, type TodaySchedules, type TodayShopRow } from '@/lib/supplier-today.server';
 import { resolveVendorRole, resolveVendorStanding, canManageVendor } from '@/lib/vendor-role';
-import { VENDOR_DUTY_DETAIL, VENDOR_DUTY_LINE, VENDOR_DUTY_NAME, type VendorDuty } from '@/lib/vendor-duties';
+import { VENDOR_DUTY_FOR_YOU, VENDOR_DUTY_NAME, dutyMay, type VendorDuty } from '@/lib/vendor-duties';
 import { fetchVendorOverviewData, cardTimestamp } from '@/lib/vendor-overview';
 import { ServerTimer } from '@/lib/server-timing';
 // ⤴ THE ONE BUILD (8 Nov 2026, owner v112 "Jump"): the date change and delete request are answered on the client's
@@ -35,6 +35,8 @@ import { SetnayanShopGiftLines } from './_components/setnayan-shop-gift-lines';
 import { readShopGifts } from '@/lib/setnayan-shop-gift.server';
 import { readPersonalInvitePlanPrices } from '@/lib/personal-invite-prices.server';
 import { manilaToday } from '@/lib/std-views';
+import { readCrewDays, readGivenClientsToday, type GivenClientsToday } from '@/lib/given-clients-today.server';
+import { GivenClientsTodayList } from './_components/given-clients-today';
 import { shortDay } from '@/lib/supplier-today';
 
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -67,6 +69,9 @@ import { buildTodayV2 } from './_components/today-v2-assemble';
 import { readFairSweep } from '@/lib/fair-presentation-sweep.server';
 import { todayHealthRows } from '@/lib/supplier-today-v2';
 import { todaySetupRows } from '@/lib/supplier-setup';
+import { SHOP_FEE_PAYER } from '@/lib/shop-money-people';
+import { RoleNotRead } from './_components/role-not-read';
+import { shopFeePayer } from '@/lib/shop-money-people.server';
 
 /**
  * /vendor-dashboard — the supplier's TODAY (the console root lands here; the key stays `overview`, four systems read it).
@@ -86,7 +91,7 @@ export const metadata = { title: 'Today' };
  * Team › Roles — so nobody lands on a page that only says "ask your owner". The per-role Today (each role's own tasks)
  * is the later Today-scoping PR; this says what is true now. With the role unread, the shipped line.
  */
-function AgentHome({ duty }: { duty: VendorDuty | null }) {
+function AgentHome({ duty, today, askWho, clientsClosed }: { duty: VendorDuty | null; today: GivenClientsToday | null; /** The shop's owner, by name: whom to ask. */ askWho: string; /** A client was opened by a role without clients. */ clientsClosed: boolean }) {
   return (
     <div className="mx-auto w-full max-w-6xl tab:max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <PageMasthead
@@ -96,12 +101,22 @@ function AgentHome({ duty }: { duty: VendorDuty | null }) {
           </>
         }
       />
+      {clientsClosed ? (
+        <p role="status" className="mb-4 text-sm text-ink/75" data-clients-closed="">
+          Clients aren&rsquo;t part of your role. Ask {askWho}.
+        </p>
+      ) : null}
+      {today ? (
+        <div className="mb-4">
+          <GivenClientsTodayList today={today} crew={duty === 'event_crew'} />
+        </div>
+      ) : null}
       <div className="sn-tile p-5 text-sm text-ink/65" data-agent-home-duty={duty ?? ''}>
         {duty ? (
           <>
-            <p className="font-medium text-ink">{VENDOR_DUTY_LINE[duty]}.</p>
-            <p className="mt-1">{VENDOR_DUTY_DETAIL[duty]}</p>
-            <p className="mt-2">Need something your role doesn&apos;t open? Ask a Shop Manager — they can change your role on Team.</p>
+            <p className="font-medium text-ink">{VENDOR_DUTY_FOR_YOU[duty].line}.</p>
+            <p className="mt-1">{VENDOR_DUTY_FOR_YOU[duty].detail}</p>
+            <p className="mt-2">Need something your role doesn&apos;t open? Ask {askWho} — they can change your role on Team.</p>
           </>
         ) : (
           <>
@@ -149,10 +164,10 @@ function todayLabel(): string {
  * and the couple told. Four outcomes, each said plainly.
  */
 const DEPOSIT_ANSWER_NOTICE: Record<string, string> = {
-  ok: 'We told them it never reached you. Their record stays, marked as not received, and they can send it again.',
+  ok: 'We told them it never arrived. Their record stays, marked as not received, and they can send it again.',
   already: 'That was already answered — nothing changed.',
   already_confirmed:
-    'You had already confirmed this payment, so it can no longer be marked as never received. Open the customer if that needs sorting out.',
+    'This payment was already confirmed, so it can no longer be marked as never received. Open the customer if that needs sorting out.',
   not_recorded: 'There was nothing to answer — they have no payment recorded here.',
   error: 'That did not go through. Nothing changed — please try again.',
 };
@@ -180,6 +195,8 @@ export default async function VendorOverviewPage({
     card_badge?: string;
     /** `1` — "I delivered this service" answered on a Today row (`vendorMarkServiceComplete`, Today v2). */
     completed?: string;
+    /** `closed` — a client's address was opened by a role without clients (`CLIENTS_CLOSED_HREF`). */
+    clients?: string;
     /** `1` — a couple's invite was accepted (Door A of the supplier onboarding): draw Today's welcome. */
     claimed?: string;
     /** `1` — the shop was just opened (Doors B and C): draw Today's welcome. */
@@ -238,7 +255,16 @@ export default async function VendorOverviewPage({
   ]);
   if (vendorRole && !canManageVendor(vendorRole)) {
     const standing = await resolveVendorStanding(supabase, user.id).catch(() => null);
-    return <AgentHome duty={standing?.duty ?? null} />;
+    // Somebody who works their own clients reads what waits on them there; Event Crew read the days they were given, each a
+    // door to its Hub. A Helper and Marketing hold none.
+    const today =
+      vendorRole === 'agent' && profile
+        ? await readGivenClientsToday(supabase, { vendorProfileId: profile.vendor_profile_id, services: profile.services ?? [], userId: user.id })
+        : standing?.duty === 'event_crew' && profile
+          ? await readCrewDays(supabase, profile.vendor_profile_id)
+          : null;
+    const clientsClosed = search.clients === 'closed' && standing !== null && !dutyMay(standing.duty, 'clients');
+    return <AgentHome duty={standing?.duty ?? null} today={today} askWho={profile ? (await shopFeePayer(profile.vendor_profile_id)).name : SHOP_FEE_PAYER} clientsClosed={clientsClosed} />;
   }
 
   // No profile yet (fresh team-member without an owned shop) — a light landing
@@ -274,6 +300,9 @@ export default async function VendorOverviewPage({
     );
   }
 
+  // Everything below is the whole shop's, read with the server's rights. A role that could not be read is not a yes to it.
+  if (!vendorRole) return <RoleNotRead />;
+
   const timer = new ServerTimer('vendor-dashboard/overview');
   const todayIso = manilaToday();
   const vendorProfileId = profile.vendor_profile_id;
@@ -286,7 +315,7 @@ export default async function VendorOverviewPage({
     Badges · the setup ROWS here).
   */
   // ⚡ What this shop owes Setnayan and whether the gate holds need only the signed-in id.
-  const feeBillsP = fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE);
+  const feeBillsP = fetchDueFeeBills(supabase, user.id, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE);
   const feeEnforcedP = resolveFeeEnforcement();
   feeEnforcedP.catch(() => undefined);
   // 🔗 Joined from a couple's link and still waiting for their Approve (audit G3) — said on Today, never silent.
@@ -321,12 +350,16 @@ export default async function VendorOverviewPage({
     )
     .catch(() => null);
 
+  const readPay = () => readSupplierPayoutReadiness({ adminClient: admin, vendorProfileId, vendorUserId: profile.user_id }).catch((): PayoutReadiness => 'unreadable');
+  // 💳 The setup row "Add how clients pay you" starts beside the first steps, for the same shops.
+  const setupPayP = shopRowP.then((row) => (row?.verified ? null : readPay())).catch(() => null);
+
   let data;
   let shopRow: TodayShopRow | null;
   let schedules: TodaySchedules;
   try {
     [data, shopRow, schedules] = await timer.track('overview-data', () =>
-      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? [], profile.user_id === user.id), shopRowP, schedulesP]),
+      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? [], true), shopRowP, schedulesP]),
     );
   } catch (err) {
     // eslint-disable-next-line no-console
@@ -352,14 +385,12 @@ export default async function VendorOverviewPage({
   const { whatsNew, upcoming, deskIncomplete } = data;
   // The desk cut in two (`splitDesk`, 2026-09-22): the asks, oldest first, and the closed lines. No second sort.
   const { answer: needsAnswer, news: nothingToAnswer } = splitDesk(whatsNew);
-  // S19 · can a couple see anywhere to pay this shop? Asked only when a booking ask is on screen (Agree needs it).
+  // S19 · can a couple see anywhere to pay this shop? Asked when a booking ask is on screen (Agree needs it) or the setup rows are.
   const hasLockAsk = needsAnswer.some((c) => c.kind === 'lock_request');
 
   const [firstSteps, payoutReadiness, feeBillsRead, feeEnforced]: [FirstStepsRail | null, PayoutReadiness, Awaited<ReturnType<typeof fetchDueFeeBills>>, boolean] = await Promise.all([
     firstStepsP,
-    hasLockAsk
-      ? readSupplierPayoutReadiness({ adminClient: admin, vendorProfileId, vendorUserId: profile.user_id }).catch((): PayoutReadiness => 'unreadable')
-      : Promise.resolve<PayoutReadiness>('unreadable'),
+    setupPayP.then((pay) => pay ?? (hasLockAsk ? readPay() : 'unreadable')),
     feeBillsP,
     feeEnforcedP,
   ]);
@@ -486,7 +517,7 @@ export default async function VendorOverviewPage({
     newAsks: data.newAsks ?? 0,
     health: todayHealthRows({ fair: fair?.items ?? null, couplePhotosWaiting: couplePhotos, noCover: v2r?.noCover ?? null }),
     healthUnread: [...(fair ? fair.unread : ['your shop names']), ...(couplePhotos === null ? ['the photos clients shared'] : []), ...(v2r && !v2r.coversUnread ? [] : ['your card photos'])],
-    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn }) : null,
+    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn, pay: payoutReadiness }) : null,
   });
 
   return (

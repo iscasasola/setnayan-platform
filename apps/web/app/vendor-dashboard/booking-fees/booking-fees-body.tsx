@@ -1,4 +1,4 @@
-import { BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
+import { feeOnHoldWords, asksToBePaid, BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
 import { Check, Info, ReceiptText } from 'lucide-react';
 import { ORDER_STATUS_LABEL, formatPhp, type OrderRow, type OrderStatus } from '@/lib/orders';
 import { feeOrderDescriptionNow, feeOrderTotalPhp, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
@@ -10,6 +10,7 @@ import { WaivedFeeRows } from '@/app/_components/booking-fee-notice';
 import { BookingFeeLine } from '@/app/_components/booking-fee-line';
 import { InfoTip } from '@/app/_components/info-tip';
 import { FEE_FREE_DETAIL, FEE_FREE_RULE } from '@/lib/booking-fee-who-words';
+import { OtherShopFees } from './other-shop-fees';
 import { ShopPill, type ShopPillTone } from '../_components/kit';
 import { PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText } from '../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../_components/set-two/read-failed';
@@ -48,6 +49,7 @@ export function BookingFeesBody({
   freeRule,
   carryWaiting = 0,
   sent = new Map(),
+  elsewhere = [],
 }: {
   orders: readonly OrderRow[] | null;
   due: readonly OrderRow[];
@@ -64,10 +66,14 @@ export function BookingFeesBody({
   carryWaiting?: number | null;
   /** What was already sent for a due bill (`readBillsSent`). */
   sent?: ReadonlyMap<string, BillSent>;
+  /** Their other shops with a fee to pay. */
+  elsewhere?: ReadonlyArray<{ id: string; name: string }>;
 }) {
   // A bill whose payment we are checking is not one to pay: it has its own heading and no part in the total.
   const checking = due.filter((o) => sent.get(o.order_id) === 'checking');
-  const toPay = due.filter((o) => sent.get(o.order_id) !== 'checking');
+  // A booking that ended: its bill waits for Setnayan's answer, and nothing is to pay meanwhile.
+  const onHold = due.filter((o) => sent.get(o.order_id) === 'held');
+  const toPay = due.filter((o) => asksToBePaid(sent.get(o.order_id)));
   const unsure = toPay.some((o) => sent.get(o.order_id) === 'unread');
   const carryLine = carryWaiting === null ? null : carryWaitingLine(carryWaiting);
   // A fee an earlier one paid is not a waiver, so it has its own heading.
@@ -105,6 +111,8 @@ export function BookingFeesBody({
         </ReadFailedNote>
       ) : null}
 
+      <OtherShopFees shops={elsewhere} />
+
       {toPay.length > 0 ? (
         <PartNote tone="warn" icon={ReceiptText}>
           You have{' '}
@@ -137,6 +145,7 @@ export function BookingFeesBody({
         <>
           <FeeGroup title="Due" tone="warn" orders={toPay} sent={sent} />
           <FeeGroup title="Being checked" tone="warn" orders={checking} sent={sent} />
+          <FeeGroup title="On hold" orders={onHold} sent={sent} say={(o) => feeOnHoldWords(feeOrderTotalPhp(o))} />
           <FeeGroup title="Paid" tone="ok" orders={settled} />
           <FeeGroup title="Closed" orders={closed.filter((o) => !paidByCredit.has(chargeIdFromBookingFeeLockServiceKey(o.service_key) ?? ''))} />
         </>
@@ -168,7 +177,7 @@ export function BookingFeesBody({
   );
 }
 
-function FeeGroup({ title, tone, orders, sent }: { title: string; tone?: 'warn' | 'ok'; orders: readonly OrderRow[]; sent?: ReadonlyMap<string, BillSent> }) {
+function FeeGroup({ title, tone, orders, sent, say }: { title: string; tone?: 'warn' | 'ok'; orders: readonly OrderRow[]; sent?: ReadonlyMap<string, BillSent>; say?: (o: OrderRow) => string }) {
   const said = (o: OrderRow) => {
     const at = sent?.get(o.order_id);
     return at ? BILL_SENT_WORDS[at].pill : null;
@@ -189,7 +198,7 @@ function FeeGroup({ title, tone, orders, sent }: { title: string; tone?: 'warn' 
                 <PartRef>{o.reference_code}</PartRef>
               </>
             }
-            sub={`${feeOrderDescriptionNow(o.description, o.status) || 'Setnayan booking fee'} · ${fmtDate(o.created_at)}`}
+            sub={say ? say(o) : `${feeOrderDescriptionNow(o.description, o.status) || 'Setnayan booking fee'} · ${fmtDate(o.created_at)}`}
             end={<ShopPill tone={feeStatusTone(o.status)}>{said(o) ?? ORDER_STATUS_LABEL[o.status]}</ShopPill>}
           />
         ))}

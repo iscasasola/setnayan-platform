@@ -3,10 +3,11 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { payPath } from '@/lib/pay-path';
+import { keepFirstTwin, openTwinReference } from '@/lib/one-press-one-order';
 import { railForNewOrder } from '@/lib/rail-for-new-order';
 import { PAYMENTS_PAUSED_MESSAGE } from '@/lib/payment-channels';
 import { createClient } from '@/lib/supabase/server';
-import { createMoneyWriterClient } from '@/lib/supabase/admin';
+import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { orderRowFor, paymentRowFor } from '@/lib/order-mint-identity';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { resolveVendorRoleForProfile, canManageVendor } from '@/lib/vendor-role';
@@ -104,8 +105,17 @@ export async function buyUltraAddOn(formData: FormData): Promise<void> {
   const channel = await railForNewOrder(supabase, formData.get('channel'));
   if (!channel) back(PAYMENTS_PAUSED_MESSAGE);
 
+  // ONE PRESS, ONE BILL: a second equal press lands on the unpaid bill the first one made (lib/one-press-one-order.ts).
+  const twin = {
+    vendorProfileId,
+    userId: user.id,
+    serviceKey: countAddOnServiceKey(kind, vendorProfileId),
+    amountPhp: pricePhp,
+    description: `${COUNT_ADDONS[kind].label} (4 weeks · ${TIER_LABEL.enterprise})`,
+  };
+  const unpaid = await openTwinReference(createAdminClient(), twin);
+  if (unpaid) redirect(payPath(unpaid));
   const referenceCode = generateReferenceCode();
-  const def = COUNT_ADDONS[kind];
 
   // ── SEC-4b · service-role mint (as `buyExtraSeat`) ─────────────────────────
   // `orders` + `payments` INSERT are revoked from `authenticated`. Every identity column comes from the session-resolved
@@ -117,9 +127,9 @@ export async function buyUltraAddOn(formData: FormData): Promise<void> {
       orderRowFor(
         { userId: user.id, eventId: null, vendorProfileId },
         {
-          service_key: countAddOnServiceKey(kind, vendorProfileId),
-          description: `${def.label} (4 weeks · ${TIER_LABEL.enterprise})`,
-          requested_total_php: pricePhp,
+          service_key: twin.serviceKey,
+          description: twin.description,
+          requested_total_php: twin.amountPhp,
           status: 'submitted',
           reference_code: referenceCode,
         },
@@ -129,6 +139,8 @@ export async function buyUltraAddOn(formData: FormData): Promise<void> {
     .maybeSingle();
   if (oErr || !orderRow) back('Could not start the add-on order. Please try again.');
   const orderId = (orderRow as { order_id: string }).order_id;
+  const kept = await keepFirstTwin(createAdminClient(), moneyWriter, twin, { orderId, referenceCode });
+  if (!kept.keptMine) redirect(payPath(kept.reference));
 
   const { error: pErr } = await moneyWriter.from('payments').insert(
     paymentRowFor(

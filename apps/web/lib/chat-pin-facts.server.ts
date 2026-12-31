@@ -9,9 +9,11 @@
  * Quote expiry has no scheduler: when the newest quote is sent / viewed and past its Valid until (Manila), the page
  * calls `expire_lapsed_quotes()` once — the database moves it to `expired` and posts the chat line.
  */
+import { asksToBePaid } from '@/lib/payment-so-far';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { resolveAppointmentLabel } from './appointments';
 import type { BookedMoney } from './booked-money-step.server';
 import { mayWriteInChat } from './chat-write-right';
 import { mayLookAtPart } from './host-gate';
@@ -47,6 +49,22 @@ export type ChatPinRead = {
   /** The newest quote expired (after this read's own expiry pass): its id, for "Send a new quotation". */
   expiredQuoteId: string | null;
 };
+
+/** The newest time this shop asked the hosts for and nobody answered yet. The chat and Today ask here alike. */
+export function openTimeAsk(supabase: SupabaseClient, eventId: string, vendorProfileId: string) {
+  return supabase
+    .from('event_schedule_suggestions')
+    .select('suggestion_id, proposed_start_at, created_at')
+    .eq('event_id', eventId)
+    .eq('vendor_profile_id', vendorProfileId)
+    .eq('direction', 'to_host')
+    .eq('status', 'open')
+    .in('kind', ['new', 'adjust'])
+    .not('proposed_start_at', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+}
 
 export async function readChatPinFacts(
   supabase: SupabaseClient,
@@ -117,15 +135,19 @@ export async function readChatPinFacts(
           .eq('event_id', args.eventId)
           .eq('vendor_profile_id', args.vendorProfileId)
           .maybeSingle(),
-      ]).then(([{ data, error }, own]) => {
+        openTimeAsk(supabase, args.eventId, args.vendorProfileId),
+      ]).then(([{ data, error }, own, ask]) => {
         if (error) {
           logQueryError('chatPins.callTime', error, { event_id: args.eventId }, 'graceful_degrade');
           return null;
         }
         if (own.error) logQueryError('chatPins.ownCallTime', own.error, { event_id: args.eventId }, 'graceful_degrade');
+        // Unread = not asked: the line then says what it said before.
+        if (ask.error) logQueryError('chatPins.callTimeAsk', ask.error, { event_id: args.eventId }, 'graceful_degrade');
+        const open = ask.error ? null : (ask.data as { suggestion_id: string; proposed_start_at: string; created_at: string } | null);
         const rpcAt = (data as string | null) ?? null;
         const ownCall = own.error ? null : ((own.data as { call_clock: string | null } | null)?.call_clock ?? null);
-        return { at: callTimeIsSet(rpcAt, ownCall) ? (rpcAt ?? `own:${ownCall}`) : null };
+        return { at: callTimeIsSet(rpcAt, ownCall) ? (rpcAt ?? `own:${ownCall}`) : null, asked: open ? { suggestionId: open.suggestion_id, at: open.proposed_start_at, since: open.created_at } : null };
       })
     : Promise.resolve(null);
 
@@ -145,10 +167,10 @@ export async function readChatPinFacts(
 
   const feeRead =
     args.side === 'vendor'
-      ? fetchDueFeeBills(supabase, args.userId).then((bills) =>
+      ? fetchDueFeeBills(supabase, args.userId, args.vendorProfileId).then((bills) =>
           bills === FEE_BILLS_UNREADABLE
             ? null
-            : bills.filter((b) => b.eventId === args.eventId && b.sent !== 'checking').map((b) => ({ orderId: b.orderId, amountPhp: b.amountPhp, dueOn: b.dueOn })),
+            : bills.filter((b) => b.eventId === args.eventId && asksToBePaid(b.sent)).map((b) => ({ orderId: b.orderId, amountPhp: b.amountPhp, dueOn: b.dueOn })),
         )
       : Promise.resolve(null);
 
@@ -289,7 +311,50 @@ export async function readChatPinFacts(
         })()
       : Promise.resolve(null);
 
-  const [quote, callTime, accessAsks, feeBills, coordinatorAgree, decisions, visibility, changes, hidden, scheduleChange, mayAnswer, mayPropose, mayWrite] = await Promise.all([
+  // 🗓 📅 What the hosts asked this shop and its answer is given on the client's page: a new date, a meeting.
+  const asksRead =
+    args.side === 'vendor' && booked
+      ? (async () => {
+          const [date, meets] = await Promise.all([
+            supabase
+              .from('event_date_change_answers')
+              .select('request_id, due_at, event_date_change_requests!inner(proposed_date, proposed_precision, asked_at, state)')
+              .eq('event_id', args.eventId)
+              .eq('vendor_profile_id', args.vendorProfileId)
+              .eq('answer', 'asked')
+              .eq('event_date_change_requests.state', 'open')
+              .limit(1),
+            supabase
+              .from('event_appointments')
+              .select('appointment_id, type, custom_label, scheduled_at, updated_at')
+              .eq('event_id', args.eventId)
+              .eq('vendor_profile_id', args.vendorProfileId)
+              .eq('status', 'proposed')
+              .eq('initiated_by', 'couple')
+              // A time that has gone by is not waited on any more.
+              .or(`scheduled_at.is.null,scheduled_at.gte.${new Date(nowMs).toISOString()}`)
+              .order('updated_at', { ascending: true }),
+          ]);
+          if (date.error) logQueryError('chatPins.dateAsk', date.error, { event_id: args.eventId }, 'graceful_degrade');
+          if (meets.error) logQueryError('chatPins.meetingAsks', meets.error, { event_id: args.eventId }, 'graceful_degrade');
+          type Req = { proposed_date: string; proposed_precision: string; asked_at: string };
+          const row = date.error ? null : ((date.data ?? [])[0] as unknown as { request_id: string; due_at: string | null; event_date_change_requests: Req | Req[] } | undefined);
+          const req = row ? (Array.isArray(row.event_date_change_requests) ? row.event_date_change_requests[0] : row.event_date_change_requests) : null;
+          const precision: 'day' | 'month' | 'year' = req?.proposed_precision === 'month' || req?.proposed_precision === 'year' ? req.proposed_precision : 'day';
+          return {
+            dateAsk: row && req ? { requestId: row.request_id, day: req.proposed_date, precision, askedAt: req.asked_at, dueAt: row.due_at } : null,
+            meetingAsks: ((meets.data ?? []) as Array<{ appointment_id: string; type: string; custom_label: string | null; scheduled_at: string | null; updated_at: string }>).map((m) => ({
+              appointmentId: m.appointment_id,
+              label: resolveAppointmentLabel(m, {}),
+              at: m.scheduled_at,
+              askedAt: m.updated_at,
+            })),
+          };
+        })()
+      : Promise.resolve({ dateAsk: null, meetingAsks: null });
+
+  const [asks, quote, callTime, accessAsks, feeBills, coordinatorAgree, decisions, visibility, changes, hidden, scheduleChange, mayAnswer, mayPropose, mayWrite] = await Promise.all([
+    asksRead,
     quoteRead,
     callTimeRead,
     accessRead,
@@ -325,6 +390,7 @@ export async function readChatPinFacts(
     decisions,
     changes,
     scheduleChange,
+    ...asks,
   };
   return {
     facts: buildPinFacts(inputs),

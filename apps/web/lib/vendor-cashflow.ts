@@ -29,6 +29,10 @@ export type PaydayInstallmentRow = {
   due_date: string | null;
   /** True when a vendor-confirmed payment exists for this booking + seq. */
   confirmed: boolean;
+  /** From a plan nobody agreed to (`is_default_seeded`), added by `readVendorPaydayInstallments`. Never overdue. */
+  estimated?: true;
+  /** It was paid and the money went back: no day until the shop asks for it (`reopenedInstallments`). */
+  to_agree?: true;
 };
 
 /** A single installment enriched for display. */
@@ -66,6 +70,8 @@ export type PaydayTotals = {
   overduePhp: number;
   /** Count of overdue installments. */
   overdueCount: number;
+  /** Of what is still owed, the part nobody agreed to: an estimated plan's own amounts. */
+  estimatedPhp: number;
   /** Count of installments whose amount couldn't resolve at lock. */
   unresolvedCount: number;
   /** Total installment count. */
@@ -106,7 +112,8 @@ export function buildPaydayTimeline(
   todayIso: string,
 ): PaydayTimeline {
   const installments: PaydayInstallment[] = rows.map((r) => {
-    const hasDueDate = typeof r.due_date === 'string' && r.due_date.length > 0;
+    // An estimated day orders nothing and is never late (`PaydayInstallmentRow.estimated`).
+    const hasDueDate = !r.estimated && typeof r.due_date === 'string' && r.due_date.length > 0;
     const overdue = hasDueDate && !r.confirmed && (r.due_date as string) < todayIso;
     return {
       ...r,
@@ -169,6 +176,7 @@ export function buildPaydayTimeline(
   let confirmedPhp = 0;
   let overduePhp = 0;
   let overdueCount = 0;
+  let estimatedPhp = 0;
   let unresolvedCount = 0;
   const eventIds = new Set<string>();
   for (const it of installments) {
@@ -178,6 +186,7 @@ export function buildPaydayTimeline(
     } else {
       expectedPhp += it.amount_php;
       if (it.confirmed) confirmedPhp += it.amount_php;
+      else if (it.estimated) estimatedPhp += it.amount_php;
     }
     if (it.overdue) {
       overdueCount += 1;
@@ -196,6 +205,7 @@ export function buildPaydayTimeline(
       owedPhp: expectedPhp - confirmedPhp,
       overduePhp,
       overdueCount,
+      estimatedPhp,
       unresolvedCount,
       installmentCount: installments.length,
       eventCount: eventIds.size,

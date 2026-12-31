@@ -81,7 +81,10 @@ test('M7 · the Live redirect never says "opens on" a day that is over', () => {
 test('M9 · the first-payment line never says "the the payment"', () => {
   const step = (amountCentavos: number | null) => ({ kind: 'first_payment_due', amountCentavos, resend: false }) as unknown as MoneyStep;
   assert.equal(moneyStepLine(step(null), 'vendor', 'Ana'), 'Waiting for the first payment');
-  assert.equal(moneyStepLine(step(null), 'couple', 'Liwanag'), 'First payment — due now');
+  // With no amount agreed nothing is due yet, as Budget says (it read "First payment — due now" until 31 Dec 2026).
+  assert.equal(moneyStepLine(step(null), 'couple', 'Liwanag'), 'The first payment comes next. No amount is set yet.');
+  assert.equal(moneyStepLine(step(null), 'couple', 'Liwanag', { planShown: true }), 'The first payment comes next.');
+  assert.match(moneyStepLine(step(2_250_000), 'couple', 'Liwanag')!, /^First payment ₱[\d,.]+ — due now$/);
   const withAmount = moneyStepLine(step(2_250_000), 'vendor', 'Ana')!;
   assert.match(withAmount, /^Waiting for the ₱[\d,.]+ first payment$/);
   assert.doesNotMatch(withAmount, /the the|the payment first/);
@@ -146,6 +149,6 @@ test('M13 · the host\'s list says the supplier\'s yes, not "Asked · waiting"',
   assert.notEqual(askAwareLineOf('quote_in', null, 12000, 'accepted'), LIST_WORDS.askAccepted);
   assert.notEqual(askAwareLineOf('booked', null, null, 'accepted'), LIST_WORDS.askAccepted);
   assert.match(src('lib/my-list.ts'), /askAwareLineOf\(state, v\.lockRequestState, quoteOf\(standing\), v\.inquiryStatus\)/);
-  assert.match(src('lib/card-in-list.server.ts'), /inquiryStatus: thread\?\.inquiry_status \?\? null,/);
+  assert.match(src('lib/card-in-list.server.ts'), /inquiryStatus: takenBack \? 'withdrawn' : \(thread\?\.inquiry_status \?\? null\),/);
   assert.match(src('lib/card-in-list.ts'), /askAwareLineOf\(state, row\.lockRequestState, quoteOf\(f\.standing\), row\.inquiryStatus \?\? null\)/);
 });

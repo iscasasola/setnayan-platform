@@ -111,7 +111,8 @@ test('(1) what must be typed is first: each name is a typed row, a first name is
   assert.match(blank, /<span>Not set yet<\/span>/);
   // One kept name = one drafted write of the name columns, composed as the hero composes them — in the event's order.
   const src = read(NAME);
-  assert.match(src, /return studioDraftKeep\(eventId, 'events:names', coupleNameColumns\(next\[0\], next\[1\], latestOrder\.current\)\);/);
+  assert.match(src, /return keep\(coupleNameColumns\(next\[0\], next\[1\], latestOrder\.current\)\);/);
+  assert.match(src, /const r = await studioDraftKeep\(eventId, 'events:names', cols, from\);/);
   assert.match(src, /required=\{part === 'first'\}/);
   assert.match(src, /void studioDraftKeep\(eventId, 'events:print_details\.name_style', nameStyleDraftPatch\(pick\)\.events \?\? \{\}\)/);
   // A jump from Stages opens the first name (its field is then the first in the page).
@@ -170,7 +171,7 @@ test('(4) one kept answer = ONE request and no render of the Maker: a held redra
   const keep = fn(src, 'studioDraftKeep');
   // THE CLAIM: `makerRedrawSave` (held — no Maker render is owed) around `makerLatestWrite` around the ONE draft door.
   assert.match(keep, /res = await makerRedrawSave\(\s*\(\) =>\s*makerLatestWrite\(key, \(\) => \{/, 'a kept answer brings a whole render of the Maker, or two quick keeps can land out of order');
-  assert.match(keep, /fd\.set\('intent', 'save'\);\s*fd\.set\('patch', JSON\.stringify\(\{ events \}\)\);\s*fd\.set\(HUB_DRAFT_BAR_FIELD, '1'\);\s*return door\(eventId, fd\);/);
+  assert.match(keep, /fd\.set\('intent', 'save'\);\s*fd\.set\('patch', JSON\.stringify\(\{ events \}\)\);\s*if \(from\) fd\.set\(MERGE_BASE_FIELD, JSON\.stringify\(\{ events: from\.base\(events\) \}\)\);\s*fd\.set\(HUB_DRAFT_BAR_FIELD, '1'\);\s*return door\(eventId, fd\);/);
   assert.equal(count(keep, /\bdoor\(/g), 1, 'more than one request per kept answer');
   // The door IS the one draft action — everywhere but the dev lab, which hands its stand-in (nothing else may).
   assert.match(src, /let door: StudioDraftDoor = hubDraftAction;/, 'a kept answer goes somewhere other than the one draft door');

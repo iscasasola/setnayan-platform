@@ -1454,6 +1454,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
           /* 🪪 Whose card `inspector` is — so a tap can open a card IN PLACE (read alone, the address moved with no
              server render) and this page's own card takes over only for the id the address names. */
           inspectorId={inspectorBody && inspectedGuest ? inspectedGuest.guest_id : null}
+          inspectorSpeaks={typeof search.error === 'string' || search.new_qr === '1'}
           /* ✍️ One editor per part (owner 2026-11-21): the list and the March are each held by one person at a time.
              Seats keeps its own shipped lock (`use-seating-lock.ts`); the Map draws no edits. */
           master={

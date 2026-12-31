@@ -95,7 +95,7 @@ test('a saved row with old dated lines and a logged payment: the payment counts 
   assert.deepEqual([depositStepOf(declined, true), depositStepOf(declined, false)], ['none', 'refused']);
   // An ask left open is not drawn on the couple's page, and the shop's page has no ask form.
   const page = stripComments(readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx', 'utf8'));
-  assert.match(page, /asks=\{\(paymentsNotTracked \? \[\] : paymentAsks\.rows\)\.map/);
+  assert.match(page, /asks=\{asksStillOpen\(paymentsNotTracked \? \[\] : paymentAsks\.rows, /);
   assert.match(stripComments(readFileSync('app/vendor-dashboard/clients/[eventId]/page.tsx', 'utf8')), /canAsk=\{isBooked && !paymentsNotTracked\}/);
 });
 
@@ -247,7 +247,7 @@ test('the shop cannot ask for a payment on it, and the assistant reminds nobody'
   const src = (p: string) => stripComments(readFileSync(p, 'utf8'));
   const ask = src('app/vendor-dashboard/clients/[eventId]/actions.ts').split('async function askForPaymentCore')[1]!.split('export async function')[0]!;
   assert.ok(ask.indexOf("code: 'nottracked'") > 0 && ask.indexOf("code: 'nottracked'") < ask.indexOf(".from('vendor_payment_asks')"));
-  assert.match(src('lib/setnayan-ai-snapshot.ts'), /const owedLines = registered \? \(lineRows \?\? \[\]\)\.filter\(\(r\) => !registered\.has/);
+  assert.match(src('lib/setnayan-ai-snapshot.ts'), /const owedLines = registered && payments \? \(lineRows \?\? \[\]\)\.filter\(\(r\) => !registered\.has/);
 });
 
 test('the Budget page hands the untracked amount all the way to the totals', () => {

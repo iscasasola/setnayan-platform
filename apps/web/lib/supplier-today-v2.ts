@@ -45,6 +45,7 @@ export const TODAY_TASK_MODE: Readonly<Record<WhatsNewCard['kind'], TodayTaskMod
   lock: 'quick',
   later_payment: 'quick',
   change_order: 'quick',
+  booking_end: 'screen',
   date_change: 'quick',
   mark_complete: 'quick',
   meeting: 'quick',
@@ -56,6 +57,7 @@ export const TODAY_TASK_MODE: Readonly<Record<WhatsNewCard['kind'], TodayTaskMod
   contract_draft: 'screen',
   lock_request_lapsed: 'screen',
   dispute: 'screen',
+  report: 'screen',
 };
 
 /** The kinds whose focused screen goes on to the NEXT of their kind after an answer (the drawing's "After: next …"). */
@@ -666,9 +668,9 @@ export function roomToGrowRows(i: {
 /**
  * The desk kinds that may be a Today row: confirm a reservation fee (`lock`), agree to a booking or a hold about to end
  * (`lock_request`, amber "Soon" inside the owner's window), a later payment to confirm, a change the couple proposed, a
- * date-change request, reply to a review.
+ * date-change request, an ask to end a paid booking, reply to a review. And a problem the hosts reported to Setnayan, until "Got it".
  */
-export const TODAY_DESK_KINDS: ReadonlySet<WhatsNewCard['kind']> = new Set<WhatsNewCard['kind']>(['lock', 'later_payment', 'lock_request', 'change_order', 'date_change', 'review']);
+export const TODAY_DESK_KINDS: ReadonlySet<WhatsNewCard['kind']> = new Set<WhatsNewCard['kind']>(['lock', 'later_payment', 'lock_request', 'change_order', 'booking_end', 'date_change', 'review', 'report']);
 
 /**
  * The shipped `needs` a Today row may come from: a desk card of an allowed kind, or the honest "couldn't load" row.

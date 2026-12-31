@@ -141,6 +141,7 @@ export function SpecializationSlot({
   coupleName,
   blocks,
   bookedCategories,
+  look = false,
 }: {
   model: DayOfFrameModel;
   eventId: string;
@@ -150,6 +151,8 @@ export function SpecializationSlot({
   blocks?: readonly RunBlock[];
   /** `get_vendor_event_brief().booked_categories` — couple-side vocabulary. */
   bookedCategories?: readonly string[] | null;
+  /** This person reads the day and changes nothing in it. */
+  look?: boolean;
 }) {
   const spec = model.specialization;
   if (!spec) return null; // category has no specialization — generic is the whole kit
@@ -212,6 +215,7 @@ export function SpecializationSlot({
             eventId={eventId}
             vendorProfileId={vendorProfileId}
             coupleName={coupleName}
+            look={look}
           />
         </div>
       ) : spec.state === 'coming_soon' ? (

@@ -179,7 +179,7 @@ export function FollowGate({
       )}
 
       {error ? (
-        <span role="alert" className="text-xs text-terracotta-700 sm:ml-2">
+        <span role="alert" className="text-xs text-danger-700 sm:ml-2">
           {error}
         </span>
       ) : null}

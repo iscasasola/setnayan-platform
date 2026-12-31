@@ -59,6 +59,7 @@ const APPT = read('app/_components/appointments-actions.ts');
 const NEG = read('app/_components/negotiation-actions.ts');
 const PAY = read('app/vendor-dashboard/messages/[threadId]/pay-confirm-actions.ts');
 const PAX = read('app/vendor-dashboard/messages/[threadId]/pax-actions.ts');
+const ASK_FIELDS = read('app/_components/guest-count-ask-fields.tsx');
 /** The shared new-time form — posted from Decisions AND the chat card. */
 const NEW_TIME = read('app/_components/propose-new-time-form.tsx');
 /** The shared "never reached me" form — Decisions AND the payment section (H4). */
@@ -142,8 +143,9 @@ const CASES: Case[] = [
   },
   {
     reply: "case 'guest_count':",
-    // Both pax actions read their fields through the shared `resolve()`.
-    actionBody: slice(PAX, 'async function resolve('),
+    // The two forms, and the fields "Send to the hosts" shares with the chat's own card.
+    formSource: slice(VIEW, "case 'guest_count':") + ASK_FIELDS,
+    actionBody: PAX,
     optional: {},
   },
 ];

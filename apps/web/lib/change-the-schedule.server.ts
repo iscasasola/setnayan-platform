@@ -7,7 +7,7 @@ import { isTimeTba } from './time-tba';
 import { checkRetime } from './floor-command';
 import { notifyScheduleShifted } from './schedule-shift-notify.server';
 import { notifyScheduleRequest } from './schedule-request-notify.server';
-import { emitNotification } from './notification-emit';
+import { emitShopNotice } from './shop-notice.server';
 import { isOnTheDay, supplierLiveOrClientHref, todayInManila } from '@/lib/schedule-shift-notice';
 import { fetchOwnVendorProfile } from './vendor-profile';
 import {
@@ -233,7 +233,9 @@ async function askToSkip(supabase: SupabaseClient, eventId: string, part: PartRo
         const { data: dates } = await admin.from('events').select('event_date, event_end_date').eq('event_id', eventId).maybeSingle();
         const day = (dates ?? null) as { event_date?: string | null; event_end_date?: string | null } | null;
         const onTheDay = isOnTheDay(day?.event_date ?? null, day?.event_end_date ?? null, todayInManila());
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: row.vendor_profile_id,
+          eventId,
           userId: owner,
           type: 'schedule_ask',
           title: `${who} asks to skip ${part.label}`.slice(0, 160),

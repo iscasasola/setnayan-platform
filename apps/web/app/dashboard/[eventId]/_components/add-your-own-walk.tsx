@@ -57,6 +57,7 @@
  * it and always takes the real actions.
  */
 
+import { useSentId } from '@/app/_components/sent-once-field';
 import { ONLY_HOSTS_WRITE_FIRST } from '@/lib/limited-helper-gate';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { ArrowLeft, ArrowRight, Check, MessageCircle, MessagesSquare, Plus } from 'lucide-react';
@@ -176,6 +177,7 @@ export function AddYourOwnWalk({
   const portalHost = usePortalHost();
   const standIn = useContext(AddOwnStandInCtx);
   const [step, setStep] = useState<AddOwnStep>(1);
+  const sent = useSentId();
   const [name, setName] = useState(initialName);
   // The PICKED ROW (`addOwnKey`), not the enum: Food Truck and Mocktail share `misc`.
   const [pick, setPick] = useState<string>(openedTile ?? openedCategory);
@@ -364,6 +366,7 @@ export function AddYourOwnWalk({
       }
     }
     setErr(null);
+    sent.put(fd);
     start(async () => {
       if (standIn) {
         const res = await standIn.add(fd).catch(() => ({ ok: false as const, error: 'Could not add them. Nothing changed.' }));
@@ -378,6 +381,7 @@ export function AddYourOwnWalk({
       }
       // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the walk and everything typed in it stay.
       const res = await addManualSupplier(fd).catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm that saved. Check My list before trying again.' }));
+      sent.heard(res.status === 'error' ? (res.message ?? '') : res.status === 'ok' ? null : '');
       if (res.status === 'not_signed_in') {
         window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         return;

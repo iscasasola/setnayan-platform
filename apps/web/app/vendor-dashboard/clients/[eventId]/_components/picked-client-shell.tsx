@@ -25,7 +25,7 @@
  * in the shell). Code only — no data, no request to our server.
  */
 import { useMemo, type ReactNode } from 'react';
-import { ChevronLeft, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, NotebookPen, type LucideIcon } from 'lucide-react';
 import { ChatHomeProvider, type ChatHome, type InquiryFacts, type SuggestedStep } from '@/app/_components/chat/chat-home';
 import { TOPIC_ICON } from '@/lib/topic-icons';
 import { PickedShell } from '@/app/_components/picked/picked-shell';
@@ -56,6 +56,7 @@ const PAGE_ICON: Record<PickedClientPage, LucideIcon> = {
   forms: TOPIC_ICON.forms,
   files: TOPIC_ICON.files,
   hub: TOPIC_ICON.hub,
+  notes: NotebookPen,
   report: TOPIC_ICON.report,
 };
 

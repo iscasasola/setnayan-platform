@@ -17,6 +17,7 @@ import {
   type TeamCalendarMember,
 } from './build-date-window';
 
+const NO_MONTHS = { mode: null, list: null };
 const CANDIDATES = ['2027-09-12', '2027-09-26', '2027-10-09'];
 
 function probe(dayKeys: string[] = CANDIDATES, anchored = false): ProbeWindow {
@@ -48,7 +49,7 @@ test('formatDayKeyLabel returns garbage input untouched rather than inventing a 
 // ── resolveProbeWindow ──────────────────────────────────────────────────────
 
 test('resolveProbeWindow: a committed day-precision date is ANCHORED — one day, soft tier stands down', () => {
-  const w = resolveProbeWindow({ eventDate: '2027-09-12', precision: 'day', candidates: CANDIDATES });
+  const w = resolveProbeWindow({ eventDate: '2027-09-12', precision: 'day', candidates: CANDIDATES, months: NO_MONTHS });
   assert.ok(w);
   assert.equal(w.anchored, true);
   assert.deepEqual(w.dayKeys, ['2027-09-12']);
@@ -59,6 +60,7 @@ test('resolveProbeWindow: onboarding date candidates become the window, deduped 
     eventDate: '2027-09',
     precision: 'month',
     candidates: ['2027-10-09', '2027-09-12', '2027-09-12', 'junk'],
+    months: NO_MONTHS,
   });
   assert.ok(w);
   assert.equal(w.anchored, false);
@@ -68,7 +70,7 @@ test('resolveProbeWindow: onboarding date candidates become the window, deduped 
 });
 
 test('resolveProbeWindow: month precision with no candidates expands to that month', () => {
-  const w = resolveProbeWindow({ eventDate: '2027-02-01', precision: 'month', candidates: [] });
+  const w = resolveProbeWindow({ eventDate: '2027-02-01', precision: 'month', candidates: [], months: NO_MONTHS });
   assert.ok(w);
   assert.equal(w.dayKeys.length, 28);
   assert.equal(w.rangeStart, '2027-02-01');
@@ -81,6 +83,7 @@ test('resolveProbeWindow: a pathological candidate SPAN is refused rather than w
       eventDate: null,
       precision: null,
       candidates: ['2027-01-05', '2029-06-01'],
+    months: NO_MONTHS,
     }),
     null,
   );
@@ -89,14 +92,15 @@ test('resolveProbeWindow: a pathological candidate SPAN is refused rather than w
     eventDate: null,
     precision: null,
     candidates: ['2027-01-05', '2027-06-01'],
+    months: NO_MONTHS,
   });
   assert.ok(ok);
   assert.deepEqual(ok.dayKeys, ['2027-01-05', '2027-06-01']);
 });
 
 test('resolveProbeWindow: year precision is NOT convergeable — null, no banner, no sinking', () => {
-  assert.equal(resolveProbeWindow({ eventDate: '2027-01-01', precision: 'year', candidates: null }), null);
-  assert.equal(resolveProbeWindow({ eventDate: null, precision: null, candidates: null }), null);
+  assert.equal(resolveProbeWindow({ eventDate: '2027-01-01', precision: 'year', candidates: null, months: NO_MONTHS }), null);
+  assert.equal(resolveProbeWindow({ eventDate: null, precision: null, candidates: null, months: NO_MONTHS }), null);
 });
 
 // ── resolveBuildDateWindow ──────────────────────────────────────────────────
@@ -425,4 +429,15 @@ test('partitionByBuildFit: an all-null verdict set sinks nothing (flag OFF / no 
   const { fits, clashes } = partitionByBuildFit(['a', 'b'], () => null);
   assert.deepEqual(fits, ['a', 'b']);
   assert.equal(clashes.length, 0);
+});
+
+test('"Some months" keeps no date: every day of those months, and only while the mode is months', () => {
+  const ask = (mode: string | null, list: string[]) => resolveProbeWindow({ eventDate: null, precision: 'year', candidates: null, months: { mode, list } });
+  const one = ask('months', ['2027-07-01']);
+  assert.deepEqual([one?.anchored, one?.dayKeys.length, one?.rangeStart, one?.rangeEnd], [false, 31, '2027-07-01', '2027-07-31']);
+  const apart = ask('months', ['2027-09-01', '2027-02-01']);
+  assert.equal(apart?.dayKeys.length, 28 + 30);
+  assert.ok(!apart?.dayKeys.includes('2027-03-01'), 'a month in between is not one of theirs');
+  assert.equal(ask('specific', ['2027-07-01']), null);
+  assert.equal(ask('months', []), null);
 });

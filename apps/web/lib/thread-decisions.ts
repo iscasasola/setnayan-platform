@@ -172,7 +172,7 @@ export type DecisionNow = {
  *   meeting      → `respondAppointment`        (confirm | decline)
  *   adjustment   → `respondAmendmentFromChat`  (accept  | decline)
  *   payment      → `confirmVendorPayment` | `refuseVendorPayment` (supplier only)
- *   guest_count  → `acceptPaxSurcharge` / `declinePaxSurcharge` (supplier only)
+ *   guest_count  → `acceptPaxSurcharge` (sends the difference to the couple) / `declinePaxSurcharge` (supplier only)
  *   quote        → a LINK to `/proposals/<public id>`, not an action
  *
  * Every one of those actions re-checks, server-side, that the caller is the
@@ -200,7 +200,7 @@ export type DecisionReply =
   /** A change to an agreed booking. The shop answers here (`vendorRespondChangeOrder`); the host at the booking's payments. */
   | { kind: 'change_order'; changeOrderId: string; eventVendorId: string }
   | { kind: 'payment'; paymentId: string }
-  | { kind: 'guest_count'; eventVendorId: string; surchargePhp: number | null }
+  | { kind: 'guest_count'; eventVendorId: string; livePax: number; surchargePhp: number | null }
   | { kind: 'quote_review'; publicId: string };
 
 export type DecisionEntry = {
@@ -626,7 +626,7 @@ function paymentNow(p: PaymentFact, f: ThreadDecisionFacts): DecisionNow {
       stage: null,
       text:
         f.viewer === 'vendor'
-          ? `You said it never reached you${words} · Setnayan is checking`
+          ? `The shop said it never arrived${words} · Setnayan is checking`
           : `They said it never reached them${words} · Setnayan is checking`,
       needsYou: false,
       wasText: null,
@@ -649,7 +649,7 @@ function paymentNow(p: PaymentFact, f: ThreadDecisionFacts): DecisionNow {
 function guestCountNow(g: GuestCountFact, f: ThreadDecisionFacts): DecisionNow {
   // The quote still reads the old number — that is the standing fact, and it is
   // the supplier who re-prices.
-  const stillReads = `the quote still reads ${formatCount(g.quotedPax)} guests`;
+  const stillReads = `the agreed price covers ${formatCount(g.quotedPax)} guests`;
   return {
     stage: null,
     text:
@@ -660,9 +660,9 @@ function guestCountNow(g: GuestCountFact, f: ThreadDecisionFacts): DecisionNow {
     // ⚠ NO STRIKE-THROUGH. A struck value means "no longer true", and the
     // quoted count IS still true — the line beside it says so, and it stays
     // true until the supplier answers. #5372 struck "150 guests" here while
-    // printing "the quote still reads 150 guests" in the same line; rendering
+    // printing "the agreed price covers 150 guests" in the same line; rendering
     // the supplier's phone (2026-09-10) is what showed it. The title already
-    // carries both numbers ("Now planning for 170 — you quoted 150").
+    // carries both numbers ("Now planning for 170 — the price covers 150").
     wasText: null,
   };
 }
@@ -898,13 +898,13 @@ export function buildThreadDecisions(facts: ThreadDecisionFacts): DecisionEntry[
       kind: 'guest_count',
       kindLabel: DECISION_VOICE.guest_count.label[facts.viewer],
       atMs: g.changedAtMs,
-      // "you quoted" is the supplier's own number; read by the couple it is
-      // theirs, so the subject turns around like every other label here.
-      title: `Now planning for ${g.livePax} — ${facts.viewer === 'vendor' ? 'you' : 'they'} quoted ${g.quotedPax}${delta}`,
+      // Not "you quoted": the number is what was agreed or what the card says its price covers, whichever is higher.
+      title: `Now planning for ${g.livePax} — the price covers ${g.quotedPax}${delta}`,
       sentLabel: sentLabel(g.changedAtMs),
       ...withReply(guestCountNow(g, facts), {
         kind: 'guest_count',
         eventVendorId: g.id,
+        livePax: g.livePax,
         surchargePhp: g.surchargePhp,
       }),
     });

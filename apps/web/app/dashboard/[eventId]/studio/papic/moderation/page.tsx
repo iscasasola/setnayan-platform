@@ -38,7 +38,7 @@ const REASON_OPTIONS: { value: string; label: string }[] = [
   { value: 'violence', label: 'Violence' },
   { value: 'hate_harassment', label: 'Hate / harassment' },
   { value: 'spam', label: 'Spam' },
-  { value: 'not_my_event', label: 'Not from this wedding' },
+  { value: 'not_my_event', label: 'Not from this event' },
   { value: 'other', label: 'Something else' },
 ];
 
@@ -293,7 +293,7 @@ export default async function PapicModerationPage({
     (search.reported && 'Report sent to the Setnayan team.') ||
     (search.hidden && 'Photo hidden from your Memories.') ||
     (search.unhidden && 'Photo restored to your Memories.') ||
-    (search.blocked && 'That guest can no longer add photos to this wedding.') ||
+    (search.blocked && 'That guest can no longer add photos to this event.') ||
     (search.unblocked && 'Block lifted — that guest can add photos again.') ||
     (search.approved && 'Photo approved — it will show in your Memories again.') ||
     (search.deleted && 'Photo deleted. Every copy of it is gone.') ||
@@ -347,7 +347,8 @@ export default async function PapicModerationPage({
           again.
         </p>
       ) : null}
-      {guestAccess === 'off' ? (
+      {/* Papic switched off AFTER photos were taken: they are still the hosts' to hide (walk, 31 Dec 2026). */}
+      {guestAccess === 'off' && captureRows.length === 0 ? (
         <p className="sn-row px-4 py-3 text-sm text-ink/70">
           {/* ⚠ THE NAMING LOCK CITED HERE WAS SUPERSEDED. This used to quote the
               2026-07-30 rule that "the two Papic products are Papic Pool and
@@ -626,7 +627,7 @@ export default async function PapicModerationPage({
         <section className="border-t border-ink/10 space-y-3 py-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-ink/80">
             <UserX className="h-4 w-4 text-terracotta" strokeWidth={1.75} />
-            Blocked guests for this wedding
+            Blocked guests for this event
           </h2>
           {/* Names could not be read ⇒ every row below would say 'Guest', which is also
               the legitimate value for a guest who never gave one. Unblocking is a decision

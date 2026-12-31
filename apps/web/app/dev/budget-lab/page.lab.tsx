@@ -96,11 +96,11 @@ export default async function BudgetLabPage({
     const onSetnayan = state === 'setnayan' && i === 0;
     const refusedRow =
       state === 'refused' && row.vendorId === 'sv'
-        ? [{ paymentId: 'p3', paidAt: '2026-09-28', amountPhp: 528_000, method: 'GCash', standing: 'refused' as const, receiptHref: null }]
+        ? [{ paymentId: 'p3', paidAt: '2026-09-28', amountPhp: 528_000, method: 'GCash', standing: 'refused' as const, receiptHref: null, asksTheSupplier: false }]
         : [];
     supplierExtras[row.vendorId] = {
       payments: [
-        ...(LAB_PAYMENTS[row.vendorId] ?? []).map((p) => (onSetnayan ? { ...p, standing: 'waiting' as const } : p)),
+        ...(LAB_PAYMENTS[row.vendorId] ?? []).map((p) => (onSetnayan ? { ...p, standing: 'waiting' as const, asksTheSupplier: true } : p)),
         ...refusedRow,
       ],
       door: onSetnayan ? 'amount_to_pay' : 'log',

@@ -66,6 +66,11 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
     fp: partFingerprint(p),
   }));
 
+  // 🤝 Memories shows the suppliers' photos; the zips leave them out. Said with the number, or without it when unread.
+  const supplierWords =
+    supplierFrames === null
+      ? 'Photos your suppliers took are not in these zips.'
+      : `${supplierFrames.toLocaleString('en-PH')} ${supplierFrames === 1 ? 'photo or clip' : 'photos and clips'} your suppliers took ${supplierFrames === 1 ? 'is' : 'are'} not in these zips.`;
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-6">
       <PageMasthead title="Download all" />
@@ -93,9 +98,7 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
         ) : null}
         {supplierFrames !== 0 ? (
           <p className="mt-1 text-[14px] text-ink/70" data-download-all="suppliers">
-            {supplierFrames === null
-              ? 'Photos your suppliers took are not in these zips.'
-              : `${supplierFrames.toLocaleString('en-PH')} ${supplierFrames === 1 ? 'photo or clip' : 'photos and clips'} your suppliers took ${supplierFrames === 1 ? 'is' : 'are'} not in these zips.`}
+            {supplierWords}
           </p>
         ) : null}
       </div>

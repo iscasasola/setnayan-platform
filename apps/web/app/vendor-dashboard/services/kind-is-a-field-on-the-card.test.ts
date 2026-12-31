@@ -100,11 +100,14 @@ test('the new door opens the maker with no kind chosen, and hands it the list', 
   assert.ok(!/SERVICE_GROUPS/.test(loader), 'the kinds are drawn from the hard-coded SERVICE_GROUPS again');
 });
 
-test('the old door is untouched — a route-chosen kind has nothing to choose', () => {
+test('the old door — a route-chosen kind has nothing to choose, unless the plan has no room for it', () => {
   const src = read(OLD_DOOR);
-  assert.ok(
-    !/categoryOptions/.test(src),
-    'the [category] route started passing options — that screen already knows the kind',
+  // Dec 31 2026: the list is read only for a kind the plan has no room for, so another can be picked with the typed
+  // values in place. For every other kind the loader hands over none, and the maker draws the kind as plain words.
+  assert.match(src, /withKindList: false,\s*kindListWithoutRoom: true,/, 'the [category] route started reading the kinds — that screen already knows the kind');
+  assert.match(
+    read(LOADER),
+    /\(opts\.withKindList \?\? true\) \|\|\s*\(opts\.kindListWithoutRoom === true && !!opts\.fixedCategory && needsBiggerPlan\(planRoom, opts\.fixedCategory\)\)/,
   );
   assert.match(src, /categoryValue=\{cat\}/, 'the [category] route stopped fixing the kind from its URL');
 });

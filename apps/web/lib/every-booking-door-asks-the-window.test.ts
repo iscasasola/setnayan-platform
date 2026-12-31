@@ -187,7 +187,7 @@ test('3 · every door asks the ONE helper before its write — and none computes
   const branch = chat.lastIndexOf("if (action === 'book' || action === 'request') {", cCheck);
   assert.ok(branch > 0 && chat.indexOf('\n  }\n', branch) > cCheck, 'chat lock: an ask AND a booking are checked');
   const deal = read('app/_components/negotiation-actions.ts');
-  assert.match(deal, /outcome\.status === 'outside_window'\) \{\s*failBack\(outcome\.message\)/, 'lockDeal says why');
+  assert.match(deal, /outcome\.status === 'outside_window'\) \{\s*return failBack\(outcome\.message\)/, 'lockDeal says why');
 });
 
 test('4 · the Made-to-order lead is asked above the slot / #2 split, once', () => {

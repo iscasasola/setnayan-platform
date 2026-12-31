@@ -2415,8 +2415,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     </>
   );
 
+  const notOpenYet = waitsForASeat ? <NotOpenToYouYet /> : null;
   const badgesRow = (
-    <>
     <div className="mt-2 flex flex-wrap items-center gap-2">
       {runsThisEvent ? (
         <Badge tone="quiet" data="coordinator">{runThisEvent?.seatWord ?? 'Coordinator'}</Badge>
@@ -2459,8 +2459,6 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </span>
       ))}
     </div>
-    {waitsForASeat ? <NotOpenToYouYet /> : null}
-    </>
   );
 
   // ⏳ WHAT WAITS FOR THE SHOP'S ANSWER, first on Details: the booking ask, then the two answers Today used to own (date
@@ -2513,6 +2511,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         {metaBits.length > 0 ? (
           <p className="mt-0.5 truncate text-sm text-ink/55">{metaBits.join(' · ')}</p>
         ) : null}
+        {notOpenYet}
         {answerSaid}
         {askAnswerBlock}
         {badgesRow}
@@ -2845,6 +2844,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     threadSearch: supplierThreadNoticeSearch(search as Readonly<Record<string, string | string[] | undefined>>),
     // 🧾 Details › Agreed now, as drawn (part G, 20 Nov): Venue · Hosts · Coordinator · Supplier · Stage — every one a
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
+    notOpenYet,
     answerSaid,
     waitsOnYou,
     bookingEnded: !isBooked && endingsRead.some((e) => bookingHasEnded(e.read)),
@@ -2854,6 +2854,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       hosts: hostRows(brief.hosts)?.map((h) => h.name),
       roster: isBooked ? (brief as { vendor_roster?: unknown }).vendor_roster : undefined,
       coordinatorTrade: COORDINATOR_TRADE_SERVICES,
+      supplierCoordinates: theBookedCoordinator,
       supplier: profile.business_name,
       stage: isBooked ? 'Booked' : lockRequest ? ASKED : isAccepted ? 'Quote accepted' : proposalRowsError || !money ? null : isQuoted ? 'Quoted' : 'Inquiry',
     }),

@@ -22,6 +22,7 @@ export function DetailsPage({ ctx, shipped }: PickedPageProps) {
   // (`a-client-open-draws-the-thread-once.test.ts`) still walks into it and still counts its reads.
   return (
     <>
+      {ctx.notOpenYet ?? null}
       {ctx.answerSaid ?? null}
       {ctx.waitsOnYou ?? null}
       <div className="mb-5">

@@ -62,6 +62,8 @@ export type PickedPageContext = {
   /** 🖥 The booked coordinator: the hosts' dashboard in the right column — rows, the event's date and place line. */
   coordinatorPane?: { rows: readonly CoordinatorRow[]; dateLine: string | null; placeLine: string | null } | null;
   /** What the answer just given to a booking ask did (booked and who pays the fee, or why not): the first thing on Details. */
+  /** A booked coordinator the hosts haven't let in: said on the chat and on Details. */
+  notOpenYet?: ReactNode;
   answerSaid?: ReactNode;
   /** What happened on this booking so far, newest first: Details shows it folded under Agreed now. */
   happened?: ReactNode;

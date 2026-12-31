@@ -137,8 +137,11 @@ test('3 · "Open their event" and the Coordinator pill — only for an event THI
 test('3b · a booked coordinator without a seat reads who opens the event, never a door that leads back here', () => {
   const card = src('app/vendor-dashboard/clients/[eventId]/page.tsx');
   assert.match(card, /const waitsForASeat =\s*theBookedCoordinator &&\s*!runsThisEvent &&\s*\(await eventsYouRunP\)\.measured &&\s*!delegateAccessHasExpired\(/);
-  assert.match(card, /\{waitsForASeat \? <NotOpenToYouYet \/> : null\}/);
-  assert.match(src('app/vendor-dashboard/clients/[eventId]/_components/open-their-event.tsx'), /isn&rsquo;t open to you yet\. Ask the hosts in the chat\./);
+  assert.match(card, /const notOpenYet = waitsForASeat \? <NotOpenToYouYet \/> : null;/);
+  // Said where they land (the chat, with or without a conversation) and on Details.
+  for (const [rel, times] of [['chat', 3], ['details', 1]] as const)
+    assert.equal(src(`app/vendor-dashboard/clients/[eventId]/_pages/${rel}.tsx`).split('ctx.notOpenYet').length - 1, times, rel);
+  assert.match(src('app/vendor-dashboard/clients/[eventId]/_components/open-their-event.tsx'), /isn&rsquo;t open to you yet\. Ask the hosts to open it\./);
 });
 
 /* ══ 4 · inside the event — the line, for a coordinator only ════════════════ */

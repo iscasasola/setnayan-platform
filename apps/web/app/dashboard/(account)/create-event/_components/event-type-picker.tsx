@@ -1,6 +1,7 @@
 'use client';
 
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
+import { NOT_HEARD_BACK } from '../error-copy';
 import { manilaTodayISO } from '@/lib/event-board';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -517,6 +518,7 @@ export function EventTypePicker({
         <SafeForm
           ref={formRef}
           action={createWeddingEvent}
+          notSaved={NOT_HEARD_BACK}
           className="mt-10 max-w-lg space-y-6"
           onChange={refreshHorizonAdvisory}
         >

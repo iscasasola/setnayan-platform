@@ -1272,6 +1272,7 @@ export function BookingEndAskBody({ card }: { card: Extract<WhatsNewCard, { kind
 /**
  * The hosts reported a problem with this booking to Setnayan. The card says so, what it is about and who has it; what they
  * wrote is between them and Setnayan (the hosts were told that before they sent it). Its one door is the conversation.
+ * A report about the delivery is the shop's to read too (the hosts were told so): `wordsHref` opens it on the client's page.
  */
 export function ReportBody({ card }: { card: Extract<WhatsNewCard, { kind: 'report' }> }) {
   return (
@@ -1285,7 +1286,7 @@ export function ReportBody({ card }: { card: Extract<WhatsNewCard, { kind: 'repo
       <p className="mt-2 text-sn-md text-ink">
         Setnayan looks at it and writes to you if anything is needed. Nothing is decided yet and no money moves.
       </p>
-      <div className="mt-3">
+      <div className="mt-3 flex flex-wrap gap-2">
         <ActionButton
           tone="brand"
           main
@@ -1294,6 +1295,9 @@ export function ReportBody({ card }: { card: Extract<WhatsNewCard, { kind: 'repo
           href={card.threadHref ?? routes.vendorDashboard.clients.detail(card.eventId)}
           className={TAP}
         />
+        {card.wordsHref && card.threadHref ? (
+          <ActionButton tone="neutral" icon={<ArrowRight {...ico} />} label="Read what they wrote" href={card.wordsHref} className={TAP} />
+        ) : null}
       </div>
     </>
   );

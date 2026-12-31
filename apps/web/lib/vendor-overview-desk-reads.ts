@@ -223,6 +223,34 @@ export async function readOpenReports(admin: SupabaseClient, vendorProfileId: st
   return { rows: read.rows as unknown as OpenReportRow[], error: read.error, complete: read.complete };
 }
 
+export type OpenDeliveryReportRow = { dispute_id: string; event_id: string; category: string; created_at: string };
+
+/**
+ * What the hosts said was missing from a booking of this shop, while the report is open AND the booking still stands
+ * reported: "It's sorted" and either of the team's answers takes it off Today. Their words are read on the client's page.
+ */
+export async function readOpenDeliveryReports(admin: SupabaseClient, vendorProfileId: string): Promise<DeskRead<OpenDeliveryReportRow>> {
+  const read = await readAllPages(
+    async (from, to) => {
+      const { data, error, count } = await admin
+        .from('vendor_disputes')
+        .select('dispute_id, event_id, category, created_at, booking:event_vendors!vendor_disputes_event_vendor_id_fkey!inner(completion_status, completion_resolved_at, archived_at)', { count: 'exact' })
+        .eq('vendor_profile_id', vendorProfileId)
+        .eq('status', 'open')
+        .not('event_id', 'is', null)
+        .eq('booking.completion_status', 'disputed')
+        .is('booking.completion_resolved_at', null)
+        .is('booking.archived_at', null)
+        .order('created_at', { ascending: true })
+        .order('dispute_id', { ascending: true })
+        .range(from, to);
+      return { rows: data ?? null, error: error ? error.message : null, total: count };
+    },
+    { pageSize: PAGE },
+  );
+  return { rows: read.rows as unknown as OpenDeliveryReportRow[], error: read.error, complete: read.complete };
+}
+
 /**
  * Claims this shop already ANSWERED with "it never arrived". Its own read (not
  * a filter on the one above) so the answered set is a separate fact; an

@@ -13841,7 +13841,6 @@
         "action",
         "addWorkingNoteAction",
         "coupleConfirmReceived",
-        "coupleReportNonDelivery",
         "inviteHost",
         "revokeHostInvite",
         "routes.dashboard.messages.detail",

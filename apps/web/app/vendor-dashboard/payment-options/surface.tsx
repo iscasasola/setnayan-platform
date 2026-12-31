@@ -18,6 +18,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import {
   fetchOwnPaymentMethodsMeasured,
   isShopProActive,
+  payMethodName,
   type ModerationStatus,
   type PaymentMethodType,
   type VendorPaymentMethodRow,
@@ -94,15 +95,6 @@ const MODERATION_BADGE: Partial<
   },
 };
 
-function cardTitle(m: VendorPaymentMethodRow): string {
-  return (
-    m.label ||
-    m.provider ||
-    m.link_domain ||
-    TYPE_META[m.method_type].label
-  );
-}
-
 export default async function VendorPaymentOptionsPage({ searchParams, embedded = false, preloaded, returnTo = null }: Props) {
   const back = returnTo ? (
     <>
@@ -135,7 +127,7 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
       .filter((o) => o.payment_method_id !== id)
       .map((o) => ({
         id: o.payment_method_id,
-        title: o.account_number ? `${cardTitle(o)} ${maskAccountNumber(o.account_number)}` : cardTitle(o),
+        title: o.account_number ? `${payMethodName(o)} ${maskAccountNumber(o.account_number)}` : payMethodName(o),
       }));
   const noPrimary = methodsMeasured && seen.length > 1 && !methods.some((m) => m.is_primary);
 
@@ -226,7 +218,7 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="truncate text-base font-semibold text-ink">
-                        {cardTitle(m)}
+                        {payMethodName(m)}
                       </h2>
                       {m.is_primary ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-terracotta/30 bg-terracotta/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-terracotta-700">
@@ -272,7 +264,7 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={qrThumbnails[m.payment_method_id]}
-                              alt={`QR for ${cardTitle(m)}`}
+                              alt={`QR for ${payMethodName(m)}`}
                               className="h-full w-full object-contain"
                             />
                           </span>

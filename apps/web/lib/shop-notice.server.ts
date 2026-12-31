@@ -99,7 +99,14 @@ export async function readReportPeople(args: { vendorProfileId: string; eventId:
  * A PROBLEM THE HOSTS REPORTED TO SETNAYAN about one booking: the owner, every live Shop Manager and whoever holds the client
  * are told, once each. The owner's copy is emailed as it always was; everybody else's stays in the app. What it is about is said; what the hosts wrote never is (they read that on the form).
  */
-export async function tellShopOfReport(args: { vendorProfileId: string; eventId: string; about: string | null; except?: string | null }): Promise<void> {
+export async function tellShopOfReport(args: {
+  vendorProfileId: string;
+  eventId: string;
+  about: string | null;
+  except?: string | null;
+  /** A report about the delivery (`lib/booking-report.ts`): the shop reads the hosts' words on the client, and nobody is emailed. */
+  theyReadIt?: boolean;
+}): Promise<void> {
   const { owner, people, eventName } = await readReportPeople(args);
   for (const userId of people) {
     if (userId === args.except) continue;
@@ -108,9 +115,9 @@ export async function tellShopOfReport(args: { vendorProfileId: string; eventId:
       eventId: args.eventId,
       type: 'dispute_filed',
       title: `${eventName} reported a problem`,
-      body: `${args.about ? `${args.about}. ` : ''}They sent it to Setnayan, who looks at it and writes to you if anything is needed. You can talk to them in your chat.`,
+      body: `${args.about ? `${args.about}. ` : ''}They sent it to Setnayan, who looks at it and writes to you if anything is needed. ${args.theyReadIt ? 'What they wrote is on the client’s page, and you' : 'You'} can talk to them in your chat.`,
       relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
-      ...(userId === owner ? {} : { inAppOnly: true }),
+      ...(userId === owner && !args.theyReadIt ? {} : { inAppOnly: true }),
     });
   }
 }
@@ -128,6 +135,23 @@ export async function tellShopReportSettled(args: { vendorProfileId: string; eve
       eventId: args.eventId,
       type: 'dispute_resolved',
       ...reportSettledWords({ eventName, outcome: args.outcome, note: args.note }),
+      relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
+      inAppOnly: true,
+    });
+  }
+}
+
+/** THE HOSTS SAY IT IS SORTED: everybody who heard of the report hears that it is closed, once, in the app. */
+export async function tellShopItIsSorted(args: { vendorProfileId: string; eventId: string; except?: string | null }): Promise<void> {
+  const { people, eventName } = await readReportPeople(args);
+  for (const userId of people) {
+    if (userId === args.except) continue;
+    await emitNotification({
+      userId,
+      eventId: args.eventId,
+      type: 'completion_accepted',
+      title: `${eventName} say it’s sorted`,
+      body: 'They got everything, and the problem they reported is closed.',
       relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
       inAppOnly: true,
     });

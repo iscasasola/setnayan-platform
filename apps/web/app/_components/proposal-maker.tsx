@@ -3065,7 +3065,7 @@ export function ProposalMaker({
         <button
           type="button"
           onClick={closePanel}
-          aria-label="Cancel this quote"
+          aria-label="Cancel, send nothing"
           className="inline-flex h-11 items-center rounded-xl border border-ink/15 px-4 text-sm text-ink/70 hover:border-ink/40"
         >
           Cancel

@@ -21,7 +21,8 @@ test('somebody without a name is asked for it beside the yes, and a name they ha
   assert.match(page, /const nameless = mine && user \? await hasNoName\(await createClient\(\), user\.id\) : false;/);
   assert.match(page, /step === 'yes' && nameless \?/);
   const actions = read('app/vendor-dashboard/team/actions.ts');
-  assert.match(actions, /\.eq\('user_id', user\.id\)\s*\.or\('display_name\.is\.null,display_name\.eq\.'\)/);
+  // The rule that asks for the name is the rule that saves it: one made of spaces was asked for, and then not saved.
+  assert.match(actions, /if \(typedName && \(await hasNoName\(supabase, user\.id\)\)\) \{/);
 });
 
 test('who handles a client can be seen and changed on the client’s own page, by whoever the write lets through', () => {

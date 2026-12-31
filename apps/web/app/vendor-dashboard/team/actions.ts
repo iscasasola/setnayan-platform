@@ -50,7 +50,7 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { MAIN_BRANCH_KEY, keyOfBranchId } from '@/lib/branch-copy';
 import { manilaTodayISO } from '@/lib/event-board';
 import { ACTIVE_SHOP_COOKIE } from '@/lib/active-shop';
-import { cleanPersonName, yesWaitsForAName, teamInvitePath } from '@/lib/team-invites';
+import { cleanPersonName, hasNoName, yesWaitsForAName, teamInvitePath } from '@/lib/team-invites';
 import { isInviteId, readTeamInvite, sendTeamInvite, takeBackTeamInvite } from '@/lib/team-invites.server';
 
 const ROLE_SET: ReadonlySet<string> = new Set(VENDOR_TEAM_ROLES);
@@ -337,12 +337,12 @@ async function answerTeamInvite(formData: FormData, yes: boolean): Promise<never
   }
   if (answer === 'joined' || answer === 'already_on_team') {
     // The page asked for a name only when the account had none; one they already have is never replaced.
-    if (typedName) {
+    // The same rule that asked for it: a name of spaces is no name.
+    if (typedName && (await hasNoName(supabase, user.id))) {
       const { error: nameErr } = await supabase
         .from('users')
         .update({ display_name: typedName })
-        .eq('user_id', user.id)
-        .or('display_name.is.null,display_name.eq.');
+        .eq('user_id', user.id);
       if (nameErr) logQueryError('answerTeamInvite: name', nameErr, {}, 'graceful_degrade');
     }
     revalidateShopPage(invite.shopId);

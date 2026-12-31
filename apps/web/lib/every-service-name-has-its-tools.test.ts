@@ -102,4 +102,5 @@ test('a list or a role that could not be read is said, never answered with someb
   assert.match(day('actions.ts'), /if \(standing === 'unread'\) return \{ ok: false, error: ROLE_NOT_READ_NOTHING_SAVED \};\n  if \(!canManageVendor\(/);
   assert.match(day('live/[eventId]/page.tsx'), /toolsUnread=\{savedTools\.state === 'unread'\}/);
   assert.match(day('live/[eventId]/_components/event-day-body.tsx'), /\{toolsUnread \? \(\s*<ReadFailedNote mark="tools">/);
+  assert.match(day('live/[eventId]/page.tsx'), /noTools=\{modules\.length === 0\}/);
 });

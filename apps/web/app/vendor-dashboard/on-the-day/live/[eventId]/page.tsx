@@ -397,6 +397,7 @@ export default async function VendorOnTheDayLivePage({
   return (
     <EventDayBody
       toolsUnread={savedTools.state === 'unread'}
+      noTools={modules.length === 0}
       eventId={eventId}
       view={view}
       bar={{

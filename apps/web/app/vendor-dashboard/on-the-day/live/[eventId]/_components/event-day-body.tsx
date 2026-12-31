@@ -44,7 +44,7 @@ import type { RunOfShowBlock } from '@/lib/run-of-show';
 import type { EventHubView } from '@/lib/event-hub-views';
 import { formatCount } from '@/lib/format-number';
 import { SupplierSavedStrip } from '@/app/_components/offline-ready/supplier-saved-strip';
-import { PartCard, PartList, PartPage, PartRow, PartSec, setTwo } from '../../../../_components/set-two/parts';
+import { PartCard, PartList, PartPage, PartRow, PartSec, PartText, setTwo } from '../../../../_components/set-two/parts';
 import { ReadFailedNote } from '../../../../_components/set-two/read-failed';
 import { EventHubBar, EventHubCounts } from './event-hub-bar';
 import { FloorClock } from './floor-clock';
@@ -123,6 +123,7 @@ export function EventDayBody({
   counts,
   programUnread,
   toolsUnread,
+  noTools,
   focal,
   blocks,
   nav,
@@ -150,6 +151,8 @@ export function EventDayBody({
   programUnread: boolean;
   /** The tools the shop chose for this event couldn't be read: what stands here is the starting list. */
   toolsUnread: boolean;
+  /** The shop saved a list with nothing on: the heading doesn't stand over nothing. */
+  noTools: boolean;
   /** The dark focal: who, where, and this phone's saved copy. */
   focal: { coupleName: string; place: string | null; viewer: string; eventDate: string | null; checkin: boolean };
   blocks: RunOfShowBlock[];
@@ -249,6 +252,7 @@ export function EventDayBody({
               {toolsUnread ? (
                 <ReadFailedNote mark="tools">We couldn&rsquo;t load the tools the shop chose for this event. These are the usual ones.</ReadFailedNote>
               ) : null}
+              {noTools ? <PartCard><PartText>No tools are on for this event.</PartText></PartCard> : null}
 
               {march ? <PartCard>{march}</PartCard> : null}
 

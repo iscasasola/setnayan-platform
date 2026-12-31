@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const src = (p: string) => readFileSync(path.join(__dirname, '..', p), 'utf8');
+
+test('a returning client’s other event still ahead is not said as work already done', () => {
+  const page = src('app/vendor-dashboard/clients/[eventId]/page.tsx');
+  assert.match(page, /prior_event_date\.slice\(0, 10\) >= manilaTodayIsoFor\(Date\.now\(\)\)/);
+  assert.match(page, /ahead \? 'Also booked you for' : 'Previously booked you for'/);
+});
+
+test('"A review opens once…" stands only until the review is open, and the floor clock’s two words are two words', () => {
+  assert.match(src('app/dashboard/[eventId]/_components/vendor-marketplace-info.tsx'), /reviewLinkHref \? null : \(\s*<p[^>]*>\s*A review opens once/);
+  assert.match(src('app/vendor-dashboard/on-the-day/live/[eventId]/_components/floor-clock.tsx'), /\{words\.lead\}\{' '\}/);
+});

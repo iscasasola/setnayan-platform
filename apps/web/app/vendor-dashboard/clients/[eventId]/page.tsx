@@ -3696,6 +3696,8 @@ async function VendorCompletionCard({
 // ===========================================================================
 function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag | null }) {
   if (!returningFlag) return null;
+  // Their other event may still be to come: nobody has worked it yet.
+  const ahead = returningFlag.prior_event_date !== null && returningFlag.prior_event_date.slice(0, 10) >= manilaTodayIsoFor(Date.now());
   return (
     <ShopCard>
       <div className="flex items-start gap-3 rounded-xl border border-mulberry/20 bg-mulberry/[0.05] px-3 py-2.5">
@@ -3704,12 +3706,12 @@ function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag
         </span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-mulberry">
-            Returning client · you&rsquo;ve worked together before
+            {ahead ? 'Returning client · they booked you for another event too' : 'Returning client · you’ve worked together before'}
           </p>
           <p className="mt-0.5 text-xs text-ink/65">
             {returningFlag.prior_event_display_name ? (
               <>
-                Previously booked you for{' '}
+                {ahead ? 'Also booked you for' : 'Previously booked you for'}{' '}
                 <span className="font-medium text-ink/80">
                   {returningFlag.prior_event_display_name}
                 </span>

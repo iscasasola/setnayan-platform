@@ -211,7 +211,7 @@ test('client shell: the welcome screen (the actual FIRST screen) renders the not
   );
   assert.match(
     welcomeBlock,
-    /already have a \{noun\} in planning/,
+    /already have \{withArticle\(noun\)\} in planning/,
     'the notice must say which kind of event is blocked, using the real type label',
   );
   assert.match(src, /const noun = typeInASentence\(eventType, label\);/, 'the word comes from the type’s own label');

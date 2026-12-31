@@ -599,7 +599,7 @@ function ManualVendorSheet({
               <span className="min-w-0">{errorMsg}</span>
             </p>
           ) : note ? (
-            <p role="status" data-record-sheet-note="" className="pb-2.5 text-[12.5px] leading-snug text-ink/75">
+            <p role="status" data-record-sheet-note="" className="pb-2.5 text-sn-sm leading-snug text-ink/75">
               {note}
             </p>
           ) : null}

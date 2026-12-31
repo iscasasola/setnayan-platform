@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Module from 'node:module';
 import { stripComments } from './strip-comments';
+import { withBookedByPayment } from './booked-by-payment';
+import { nobodyWillAnswer } from './change-order-answer';
 import { OWN_PAID_LINE, OWN_PAID_LINE_READ } from './deposit-pay-step';
 
 const loader = Module as unknown as { _load: (id: string, ...rest: unknown[]) => unknown };
@@ -52,6 +54,16 @@ test('a first payment logged to your own supplier is followed by the next one, w
   assert.equal(await stepOf({ status: 'considering' }, [{ payment_refused_at: T }]), 'not_booked');
 });
 
+test('a logged payment that is removed again takes the next one’s due with it', async () => {
+  assert.equal(await stepOf({ status: 'considering' }, []), 'not_booked');
+  assert.equal(await stepOf({}, []), 'first_payment_due');
+  assert.equal(await stepOf({ deposit_recorded_at: T }, []), 'first_payment_due', 'a mark with no payment behind it is no payment');
+  // What reads them as booked everywhere else (My list, Budget, Home, the Schedule) is worked out from the same rows.
+  const own = { vendor_id: 'b1', status: 'considering', marketplace_vendor_id: null };
+  assert.equal(withBookedByPayment([own], [{ vendor_id: 'b1' }])[0]!.status, 'contracted');
+  assert.equal(withBookedByPayment([own], [])[0]!.status, 'considering');
+});
+
 test('a supplier on Setnayan is as it was: the first payment waits for the shop, and a payment alone books nobody', async () => {
   const shop = { marketplace_vendor_id: 's1' };
   assert.equal(await stepOf({ ...shop, deposit_recorded_at: T }, [{ is_deposit_record: true }]), 'first_payment_sent');
@@ -73,4 +85,23 @@ test('the lines say what the hosts can do, and none waits for the supplier', () 
   const items = code('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx');
   assert.match(items, /answered \|\| standing === 'own'/);
   assert.match(items, /paymentDoor === 'log' && directPayMethods\.length === 0/);
+});
+
+test('nothing is asked of a supplier without a shop, by the link and not by a stored mark', () => {
+  const code = (f: string) => stripComments(readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/vendors', f), 'utf8'));
+  const save = code('actions.ts');
+  const raise = save.slice(save.indexOf('function raiseChangeOrder('), save.indexOf('function respondChangeOrder('));
+  const no = raise.indexOf("if (!ev.marketplace_vendor_id) return { status: 'error', message: NOBODY_ANSWERS_A_CHANGE }");
+  assert.ok(no > 0 && no < raise.indexOf('.insert('), 'refused before anything is written');
+  const trail = code('[vendorId]/workspace/_components/change-order-trail.tsx');
+  assert.match(trail, /readOnly \? null : noShop \? \(\s*<ActionButton[^>]*label="Change the price" href="#costing-heading"/);
+  assert.match(code('[vendorId]/workspace/page.tsx'), /chatHref=\{chatThread[^}]*\}\s*noShop=\{!ev\.marketplace_vendor_id\}/);
+});
+
+test('an old ask nobody can answer says so and can be taken back, also after the supplier joined', () => {
+  const ask = { status: 'proposed', raised_by: 'couple', vendor_profile_id: null };
+  assert.equal(nobodyWillAnswer(ask), true);
+  assert.equal(nobodyWillAnswer({ ...ask, vendor_profile_id: 's1' }), false);
+  assert.equal(nobodyWillAnswer({ ...ask, status: 'withdrawn' }), false);
+  assert.equal(nobodyWillAnswer({ ...ask, raised_by: 'vendor' }), false);
 });

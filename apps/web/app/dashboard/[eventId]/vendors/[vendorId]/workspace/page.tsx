@@ -694,7 +694,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const { data: changeOrderRows, error: changeOrderRowsError } = await supabase
     .from('vendor_change_orders')
     .select(
-      'change_order_id, raised_by, title, description, delta_amount_php, proposed_due_date, status, acknowledged_at, decline_reason, created_at',
+      'change_order_id, raised_by, vendor_profile_id, title, description, delta_amount_php, proposed_due_date, status, acknowledged_at, decline_reason, created_at',
     )
     .eq('event_vendor_id', ev.vendor_id)
     .order('created_at', { ascending: false });
@@ -2300,6 +2300,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             floor={changeFloor}
             totalNowPhp={vendorBudgetSummary ? rolledTotalNum : null}
             chatHref={chatThread ? routes.dashboard.messages.detail(eventId, chatThread.thread_id) : null}
+            noShop={!ev.marketplace_vendor_id}
           />
         </ChatReadOnly>
 

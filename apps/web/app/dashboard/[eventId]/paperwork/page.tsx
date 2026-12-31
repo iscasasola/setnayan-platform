@@ -1028,7 +1028,7 @@ function ExtraRowsSection({
       </p>
       <ul className="space-y-4">
         {extras.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} id={paperworkDocAnchor(r.document_type)} className="scroll-mt-24">
             <DocumentCard
               eventId={eventId}
               eventDate={eventDate}

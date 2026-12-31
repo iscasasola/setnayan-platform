@@ -1570,6 +1570,69 @@ test('one whole event, both sides', async ({ browser }) => {
     check('and so does the photographer');
   }, [PARTNERS]);
 
+  // ── L8 · PAPERWORK ──────────────────────────────────────────────────────
+  const PAPERS = 'L8 · Paperwork';
+  const orderNumber = `PSA-${run}`;
+  await walk.step(PAPERS, 'The couple starts the checklist and asks for a birth certificate', () => couple, async (check) => {
+    await open(couple, `${event}/paperwork`);
+    await button(couple, 'Build my checklist').click();
+    await expect(button(couple, 'Build my checklist')).toHaveCount(0, LONG);
+    const card = couple.locator('#doc-psa_birth_cert_partner_1');
+    await expect(card.getByRole('button', { name: 'Mark as requested' })).toBeVisible(LONG);
+    check('the documents a church wedding needs are listed');
+    await card.getByRole('button', { name: 'Mark as requested' }).click();
+    const tracking = card.getByLabel('Tracking reference');
+    await expect(tracking).toBeVisible(LONG);
+    await tracking.fill(orderNumber);
+    await card.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect
+      .poll(() => lookUp(`SELECT tracking_reference FROM public.event_paperwork WHERE event_id = '${E.eventId}' AND document_type = 'psa_birth_cert_partner_1'`).trim(), LONG)
+      .toBe(orderNumber);
+    await again(couple);
+    await expect(card.getByLabel('Tracking reference')).toHaveValue(orderNumber, LONG);
+    check('asked for, and its order number is kept');
+  });
+  await walk.step(PAPERS, 'It arrives, its scan is kept, and Documents opens it', () => couple, async (check) => {
+    const card = couple.locator('#doc-psa_birth_cert_partner_1');
+    await card.getByRole('button', { name: 'Mark as received' }).click();
+    await expect(card.getByRole('button', { name: 'Reset status' })).toBeVisible(LONG);
+    check('received');
+    await card.locator('input[type="file"]').first().setInputFiles({ name: 'birth.png', mimeType: 'image/png', buffer: picture(600, 800, [120, 90, 60]) });
+    await expect(card.locator('input[name="document_r2_key"]').first()).toHaveValue(/paperwork/, LONG);
+    await card.getByRole('button', { name: 'Save scan' }).click();
+    await expect
+      .poll(() => lookUp(`SELECT (document_r2_key IS NOT NULL)::text FROM public.event_paperwork WHERE event_id = '${E.eventId}' AND document_type = 'psa_birth_cert_partner_1'`).trim(), LONG)
+      .toBe('true');
+    check('its scan is kept');
+    // The last of the list, so landing at the top of the page is caught.
+    await open(couple, `${event}/documents`);
+    await couple.locator('a[href*="canonical_interview_complete"]:visible').first().click();
+    await couple.waitForURL(/\/paperwork/, LONG);
+    await expect(couple.locator('#doc-canonical_interview_complete')).toBeInViewport(LONG);
+    check('a document in Documents opens its own card');
+  }, [PAPERS]);
+
+  // ── L9 · THE PRODUCTION SHEET ───────────────────────────────────────────
+  const SHEET = 'L9 · Production sheet';
+  await walk.step(SHEET, 'The coordinator adds rice per guest and reads the total', () => coordinator, async (check) => {
+    const confirmed = Number(lookUp(`SELECT count(*) FROM public.guests WHERE event_id = '${E.eventId}' AND rsvp_status = 'attending' AND deleted_at IS NULL`).trim());
+    await open(coordinator, `/vendor-dashboard/clients/${E.eventId}/production-sheet`);
+    await coordinator.locator('[data-add-portion-rule]:visible').first().click();
+    const rule = coordinator.getByRole('dialog').filter({ has: coordinator.locator('[data-form-row="rule-label"]') }).first();
+    for (const [row, words] of [['rule-label', 'Rice'], ['rule-qty', '2'], ['rule-unit', 'cups']] as const) {
+      const line = rule.locator(`[data-form-row="${row}"]`).first();
+      await line.locator('[data-form-row-pill]').click();
+      await line.locator('input:visible').first().fill(words);
+      await line.locator('input:visible').first().press('Enter');
+    }
+    await rule.getByRole('button', { name: 'Save rule' }).click();
+    const kept = coordinator.locator('[data-production-rules]').first();
+    await expect(kept).toContainText('Rice', LONG);
+    check('the rule is saved');
+    await expect(kept).toContainText(`${2 * confirmed} cups`);
+    check(`2 cups for each of ${confirmed} guests coming`);
+  });
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

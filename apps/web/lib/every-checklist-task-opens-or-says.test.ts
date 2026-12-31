@@ -148,6 +148,8 @@ test('every door opens a page that exists, at a section that exists', () => {
 
 test('the Paperwork cards wear the anchor the doors use', () => {
   assert.match(read(join(EVENT_APP, 'paperwork/page.tsx')), /<li key=\{docType\} id=\{paperworkDocAnchor\(docType\)\}/);
+  // The Documents page opens the same card: it named an id no card has, and landed at the top (walk, 31 Dec 2026).
+  assert.match(read(join(EVENT_APP, 'documents/page.tsx')), /paperwork#\$\{paperworkDocAnchor\(row\.document_type\)\}/);
 });
 
 test('every note is one short plain line', () => {

@@ -1,5 +1,5 @@
-## 2026-12-31 · fix(messages): a chat that could not be started by e-mail says why under its button
+## 2026-12-31 · fix(messages): starting a chat by e-mail answers with its reason
 
-- The address typed stays in the box.
+- The action gives its reason back instead of opening the list again. No screen shows that form today.
 
 SPEC IMPACT: None

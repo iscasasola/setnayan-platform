@@ -521,4 +521,6 @@ test('a renewal sent back leaves the approval the shop has', () => {
   const back = engine.slice(engine.indexOf("case 'rejected':"), engine.indexOf("case 'demoted':"));
   assert.match(back, /toState = fromState === 'verified' \? 'verified' : 'rejected';/);
   assert.match(back, /appStatus = 'rejected';/);
+  const queue = code('app/admin/verify/page.tsx');
+  assert.match(queue, /verification_state === 'verified' \? \([\s\S]{0,120}data-keeps-approval/, 'the reviewer is not told what the press leaves');
 });

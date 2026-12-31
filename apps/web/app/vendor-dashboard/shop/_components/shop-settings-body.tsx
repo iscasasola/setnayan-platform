@@ -124,6 +124,7 @@ export async function ShopSettingsBody({ search }: { search: Record<string, stri
         docsIn: d.docsIn,
         docsTotal: d.docsTotal,
         measured: d.verifyMeasured,
+        ownersOnly: d.verify.ownersOnly,
         row: d.progress.rows.find((r) => r.key === 'docs')!,
         permit,
         section: (

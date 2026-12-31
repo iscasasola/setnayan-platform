@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { Check, Clock, Minus, UserRound } from 'lucide-react';
+import { Check, Clock, Minus, RotateCw, UserRound } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { FileUpload } from '@/app/_components/file-upload';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { useConfirm } from '@/app/_components/confirm-dialog';
@@ -25,7 +26,7 @@ import {
   type RenewalSlotKey,
 } from '@/lib/papers-renewal';
 import { PAPER_MAX_BYTES } from '@/lib/paper-max-bytes';
-import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, latestReportBySlot, paperState, sawLine, unplacedReports } from '@/lib/paper-intake-shared';
+import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, WAITING_KEY, latestReportBySlot, paperState, sawLine, unplacedReports, waitingPapers } from '@/lib/paper-intake-shared';
 import { OWNER_ID_WORD, maskIdNumber } from '@/lib/owner-id';
 import { sentBackOf, type DocUpload } from '@/lib/vendor-verification';
 import type { IntakeReport, IntakeSlot } from '@/lib/paper-intake';
@@ -220,7 +221,9 @@ export function PaperUploadPlace({
       }),
     ]),
   ) as Record<ReadableSlotKey, ReturnType<typeof paperState>>;
-  const unplaced = unplacedReports(reports);
+  // 📥 Kept while the reader was away: listed on its own below, never as a refused file.
+  const waiting = locked ? [] : waitingPapers(payload.docMap[WAITING_KEY]);
+  const unplaced = unplacedReports(reports).filter((r) => !r.waiting);
   const inCount = ROWS.filter((r) => states[r.slot].isIn).length;
   // 🔁 A RENEWAL (approved design "Papers renewal", §3): last year's papers that are still good were kept in the
   // draft (`seedRenewalDraft`) — their rows say "Still good", the one that ran out says "Ended …", and the button
@@ -288,6 +291,29 @@ export function PaperUploadPlace({
     });
   };
 
+  /** 📥 "Read again": the server reads the files it kept. Its answer is told only when they are still not read. */
+  const readAgain = () => {
+    setChecking(Math.min(waiting.length, MAX_FILES_PER_INTAKE));
+    start(async () => {
+      const fd = new FormData();
+      fd.set('intent', 'intake');
+      fd.set('waiting', '1');
+      const res = await act(fd).catch(notThrough);
+      setChecking(0);
+      if (!res.ok) {
+        toast.error(res.error);
+        onSaved(); // another phone may be reading them: what is on screen is read again
+        return;
+      }
+      const said = res.reports ?? [];
+      setReports(said);
+      const still = said.find((r) => r.waiting);
+      if (still) toast.error(still.message);
+      uploadedHere.current = true;
+      onSaved();
+    });
+  };
+
   // 📎 FOUR PICKED AT ONCE ARE SENT ONCE. The picker names each file as it lands; checking on the first one drew the
   // picker again while the others were still on their way, and they were lost (shop walk, 25 Dec 2026). So the landed
   // files wait here until nothing is on its way.
@@ -336,12 +362,37 @@ export function PaperUploadPlace({
     });
   };
 
+  const removeWaiting = async (ref: string, close: () => void) => {
+    const yes = await confirm({
+      title: 'Remove this file?',
+      body: 'It’s deleted for good. You can upload it again any time.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    });
+    if (!yes) {
+      close();
+      return;
+    }
+    startRemove(async () => {
+      const fd = new FormData();
+      fd.set('intent', 'remove_paper');
+      fd.set('waiting_ref', ref);
+      const res = await act(fd).catch(notThrough);
+      close();
+      if (!res.ok) toast.error(res.error);
+      else setReports((rs) => rs.filter((r) => r.r2Key !== ref));
+      onSaved();
+    });
+  };
+
   return (
     <div className="space-y-4">
       {dialog}
-      <p className="text-base font-semibold" style={{ color: 'var(--m-ink)' }}>
-        {branch ? 'Please upload this branch’s documents here.' : 'Please upload your 4 documents here.'}
-      </p>
+      {locked ? null : (
+        <p className="text-base font-semibold" style={{ color: 'var(--m-ink)' }}>
+          {branch ? 'Please upload this branch’s documents here.' : 'Please upload your 4 documents here.'}
+        </p>
+      )}
 
       {locked ? null : (
         <div className="space-y-1.5">
@@ -396,6 +447,35 @@ export function PaperUploadPlace({
           ) : null}
         </div>
       )}
+
+      {waiting.length > 0 ? (
+        <div className="space-y-2 rounded-lg px-3 py-3" style={{ background: 'var(--m-orange-4)', color: 'var(--m-ink)' }} data-papers-waiting="">
+          <p className="text-sn-md font-semibold" role="status">
+            {waiting.length === 1 ? 'One file is kept, not read yet' : `${formatCount(waiting.length)} files are kept, not read yet`}
+          </p>
+          <p className="text-sn-sm">We couldn&rsquo;t read papers just now. Nothing to upload again: press Read again in a few minutes.</p>
+          <p className="text-sn-sm">They count once they&rsquo;re read. Only what is read is sent. Slide a file left to remove it.</p>
+          <ul>
+            {waiting.map((w) => (
+              <li key={w.r2_key}>
+                <SwipeToDelete
+                  label={`Remove ${fileName(w.r2_key)}`}
+                  word="Remove"
+                  busy={removing || pending}
+                  radiusClass=""
+                  surfaceClass="bg-[color:var(--m-orange-4)]"
+                  onDelete={(close) => void removeWaiting(w.r2_key, close)}
+                >
+                  <span className="flex min-h-11 items-center">
+                    <span className="min-w-0 truncate text-sn-sm">{fileName(w.r2_key)}</span>
+                  </span>
+                </SwipeToDelete>
+              </li>
+            ))}
+          </ul>
+          <ActionButton tone="brand" main icon={RotateCw} label="Read again" disabled={pending || removing} onClick={readAgain} />
+        </div>
+      ) : null}
 
       {unplaced.length > 0 ? (
         <ul className="space-y-1.5" aria-live="polite" data-paper-unplaced="">
@@ -581,7 +661,7 @@ export function PaperUploadPlace({
               ref={row.slot === firstMissing ? firstMissingRef : undefined}
               data-first-missing={row.slot === firstMissing ? '' : undefined}
               data-paper-removable={removable ? '' : undefined}
-              className={row.slot === firstMissing ? 'scroll-mt-24 ring-2 ring-[color:var(--m-orange)]' : undefined}
+              className={row.slot === firstMissing ? 'relative z-10 scroll-mt-24 ring-2 ring-[color:var(--m-orange)]' : undefined}
               style={{ borderColor: 'var(--m-line)' }}
             >
               {removable ? (

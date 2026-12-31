@@ -25,6 +25,7 @@ import { Check, Link2, Package as PackageIcon } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { updateHostServiceDetails } from '../actions';
+import { DETAILS_START_FIELD, detailsStart } from '@/lib/record-save';
 import { useSaveLoader } from '@/components/sd-loader';
 import { ServicesCoveredPicker } from '@/app/dashboard/[eventId]/_components/services-covered-picker';
 import type { CoverCatalogFolder } from '@/lib/shortlist-taxonomy';
@@ -62,6 +63,8 @@ export function HostServiceDetails({
   // The picker owns which rows are ticked; this keeps the keys it reports, and
   // starts from the stored set so a save without touching it changes nothing.
   const [covers, setCovers] = useState<readonly string[]>(initialCovers);
+  // 🔀 What this form started from, and after a save what was saved (`lib/record-save.ts`).
+  const [from, setFrom] = useState({ was: { inclusions: initialInclusions, covers: initialCovers }, base: { inclusions: [initialInclusions.join('\n')], covers: [...initialCovers] } });
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const save = useSaveLoader();
@@ -80,10 +83,12 @@ export function HostServiceDetails({
         // by the row's own category and never under an ALSO-covered group
         // (`isHomeGroupFor`, 2026-09-21), so what is sent here cannot move it.
         for (const c of covers) fd.append('covers', c);
+        fd.set(DETAILS_START_FIELD, detailsStart(from.was, from.base));
         await save.run(() => updateHostServiceDetails(fd), {
           steps: ['Saving service details'],
           hint: 'Saving',
         });
+        setFrom((f) => ({ was: f.was, base: { inclusions: [text], covers: [...covers] } }));
         setSaved(true);
       } catch {
         setErr('Could not save — try again.');

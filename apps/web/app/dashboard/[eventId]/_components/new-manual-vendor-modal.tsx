@@ -55,6 +55,8 @@ import type { CoverCatalogFolder } from '@/lib/shortlist-taxonomy';
 import { OWN_RECORD_PILL } from '@/lib/add-your-own';
 import { InfoTip } from '@/app/_components/info-tip';
 import { RecordCardFolds, recordLines } from './record-card-folds';
+import { CardStart } from '@/app/vendor-dashboard/services/_components/card-start';
+import { openedJson } from '@/lib/record-save';
 import {
   PAY_WAY_NEEDED_WORDS,
   parsePostedPayWays,
@@ -185,6 +187,10 @@ export function NewManualVendorModal({
   const portalHost = usePortalHost();
   const [pending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  /** The record sheet stays open on what a save said: this line, and what the sheet starts from now. */
+  const [note, setNote] = useState<string | null>(null);
+  const [opened] = useState(() => (edit ? openedJson(edit) : ''));
+  const [after, setAfter] = useState<{ base: string; opened: string } | null>(null);
   const sent = useSentId();
   /* The two categories that ARE a place owe an exact address (owner
      2026-09-20). The same predicate `createManualVendor` re-asks server-side —
@@ -475,6 +481,7 @@ export function NewManualVendorModal({
       // A fresh press clears the last answer, so the same sentence coming back
       // is read again rather than looking like nothing happened.
       setErrorMsg(null);
+      setNote(null);
       startTransition(async () => {
         // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the sheet and everything typed in it stay.
         const result = await (saveRecord ?? updateSelfAddedSupplier)(fd).catch(() => ({
@@ -488,6 +495,14 @@ export function NewManualVendorModal({
         }
         if (result.status === 'error') {
           setErrorMsg(result.message ?? 'Could not save.');
+          return;
+        }
+        if (result.next) {
+          setAfter(result.next);
+          setMoved(true); // it saved: every way out refreshes the page behind
+        }
+        if (result.note) {
+          setNote(result.note);
           return;
         }
         if (result.warning) {
@@ -563,13 +578,17 @@ export function NewManualVendorModal({
               <AlertCircle aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
               <span className="min-w-0">{errorMsg}</span>
             </p>
+          ) : note ? (
+            <p role="status" data-record-sheet-note="" className="pb-2.5 text-[12.5px] leading-snug text-ink/75">
+              {note}
+            </p>
           ) : null}
           {/* The thumb row (makers-match § 1, `.bbar`): the shipped ActionButton AS DRAWN — 44px pills at their own word
               width (`.ab` is `flex: 0 0 auto`, never stretched), side by side from the start of the row: Cancel neutral
               grey, then the save, brand terracotta and filled (`main`). Green is only the Done that closes the
               Services dropdown. */}
           <div className="flex items-center gap-2.5" data-add-manual-thumb-row="">
-            <ActionButton tone="neutral" icon={X} label="Cancel" onClick={moved ? onCreated : onClose} disabled={pending} />
+            <ActionButton tone="neutral" icon={X} label={note ? 'Close' : 'Cancel'} onClick={moved ? onCreated : onClose} disabled={pending} />
             <ActionButton
               tone="brand"
               main
@@ -671,6 +690,7 @@ export function NewManualVendorModal({
               asks for it back, so the saved step shows it ready instead of a button. */}
           {!edit ? <input type="hidden" name="with_link" value="1" /> : null}
           {edit ? <input type="hidden" name="vendor_id" value={edit.vendorId} /> : null}
+          {edit ? <CardStart opened={opened} formRef={formRef} after={after} /> : null}
 
           {mode.kind === 'linked' ? (
             // LINKED MODE — host picked a marketplace vendor from the

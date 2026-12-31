@@ -1706,10 +1706,22 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(card.getByRole('button', { name: 'Unhide' })).toBeVisible(LONG);
     await expect.poll(hidden, LONG).toBe('true');
     check('hidden');
+    const memories = async () => {
+      const shown = lookUp(`SELECT ((SELECT count(*) FROM public.papic_guest_captures WHERE event_id = '${E.eventId}' AND hidden_at IS NULL)
+        + (SELECT count(*) FROM public.papic_photos WHERE event_id = '${E.eventId}' AND hidden_at IS NULL))::text`).trim();
+      await open(couple, `${event}/galleries`);
+      const papic = couple.locator('article:visible', { has: couple.getByRole('heading', { name: 'Papic — candid photos' }) }).first();
+      await expect(papic).toContainText(shown === '0' ? 'Collecting' : `Ready · ${shown}`, LONG);
+      return shown;
+    };
+    check(`Memories counts ${await memories()} without it`);
+    await open(couple, `${event}/studio/papic/moderation`);
     await card.getByRole('button', { name: 'Unhide' }).click();
     await expect(card.getByRole('button', { name: 'Hide from Memories' })).toBeVisible(LONG);
     await expect.poll(hidden, LONG).toBe('false');
     check('and brought back');
+    check(`Memories counts ${await memories()} with it`);
+    await open(couple, `${event}/studio/papic/moderation`);
     await card.getByRole('button', { name: /^Block / }).click();
     await expect(card.getByRole('button', { name: /^Unblock / })).toBeVisible(LONG);
     check('their camera is stopped');

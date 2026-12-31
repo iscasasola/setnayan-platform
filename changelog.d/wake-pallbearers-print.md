@@ -8,3 +8,5 @@ Owner request: "Rename entourage to pallbearers on the printed invitation too." 
 The print set already read the wake's solemn register to print "In loving memory of". It now hands that register to the layout (`PrintSetData.solemn`), and every word comes from `entourageWord`.
 
 SPEC IMPACT: Wake prints. The Entourage card and the poster's rolls are "The Pallbearers" on a wake.
+
+**Change notes too** (owner: "Rename it in the change notes too"). The Maker calls the entourage section "Wedding March", so on a wake its drafted moves, section headings and style read "Wedding March · …". They now read "The pallbearers · …". That covers the Apply sheet, the change history, the Pro sheet and the held list after a refused Apply. The live state the notes read now carries the solemn register (`HubLiveState.solemn`).

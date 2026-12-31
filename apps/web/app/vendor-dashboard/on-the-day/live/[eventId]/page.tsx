@@ -437,7 +437,7 @@ export default async function VendorOnTheDayLivePage({
       // The shop's own notes of what comes up, drawn here: it lives on this phone, or in the shared inbox where that is on.
       issues={has('issues_log') ? <IssuesLog eventId={eventId} /> : null}
       // The shot list is the shop's own (its saves ask for a seat there), so somebody let in for the day only has none.
-      shots={has('shot_list') && ownShop ? <ShotList eventId={eventId} eventName={coupleName} /> : null}
+      shotListCard={has('shot_list') && ownShop ? <ShotList eventId={eventId} eventName={coupleName} /> : null}
       reviewQr={
         reviewQr ? (
           <>

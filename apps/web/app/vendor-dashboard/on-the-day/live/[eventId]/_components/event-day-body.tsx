@@ -132,7 +132,7 @@ export function EventDayBody({
   tools,
   hubTools = null,
   issues = null,
-  shots = null,
+  shotListCard = null,
   reviewQr = null,
   reviews,
   desk,
@@ -165,7 +165,7 @@ export function EventDayBody({
   /** The issues log, or null when the module is off. */
   issues?: ReactNode;
   /** The shot list, or null when the module is off. */
-  shots?: ReactNode;
+  shotListCard?: ReactNode;
   /** The code guests scan to rate the shop, or null when the module is off or the shop has no page address yet. */
   reviewQr?: ReactNode;
   /** Live reviews, or null when the module is off. */
@@ -264,7 +264,7 @@ export function EventDayBody({
 
               {hubTools}
 
-              {shots ? <PartCard>{shots}</PartCard> : null}
+              {shotListCard ? <PartCard>{shotListCard}</PartCard> : null}
 
               {issues ? <PartCard>{issues}</PartCard> : null}
 

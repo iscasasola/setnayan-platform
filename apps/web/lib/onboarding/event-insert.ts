@@ -9,7 +9,7 @@
  */
 import { addDaysIso, clampDays, cleanDateMonths } from '../event-date-options';
 import type { GenericOnboardingPayload } from './types';
-import { anchorForType, isAnchorOrigin, resolveCadence, singlePickedDate } from '../event-anchor';
+import { anchorForType, isAnchorOrigin, onePickedDay, resolveCadence } from '../event-anchor';
 import { initialLandingVisibility } from './initial-visibility';
 import { sanitizeRsvpAskConfig, type RsvpAskConfig } from '../rsvp-ask';
 import type { SetupAnswers } from './setup-answers';
@@ -108,12 +108,12 @@ export function buildGenericEventInsert(
   const candidates = dateMode === 'specific' ? (payload.dateCandidates ?? []).filter(Boolean) : [];
   // 📅 ONE PICKED DATE IS THE DATE (owner 2026-10-08). A hangout with one day
   // picked used to land as `event_date: null` + `date_candidates: [d]`, and Home
-  // — which reads `event_date` — showed no date. For a type whose date is an
-  // INPUT (`isFixedDateInputType`), a single pick is written exactly as
-  // onboarding/simple writes it: `event_date = d`, precision 'day', no
-  // candidates. Two or more picks keep the candidate flow. A wedding is never
-  // a fixed-date input type, so its flow is untouched.
-  const pickedDate = singlePickedDate(payload.eventType, candidates);
+  // — which reads `event_date` — showed no date. A single pick is written exactly
+  // as onboarding/simple writes it: `event_date = d`, precision 'day', no
+  // candidates. Two or more picks keep the candidate flow.
+  // 🎂 For EVERY type (walk 31 Dec 2026): a birthday's one day was kept as an option, so its host read the date on every
+  // page while the shop read "they haven't chosen their day" and agreed with no check of that day.
+  const pickedDate = onePickedDay({ event_type: payload.eventType, date_candidates: candidates });
   const windowStart = dateMode === 'window' ? payload.windowStart : null;
   const windowEnd = dateMode === 'window' ? payload.windowEnd : null;
   // 📅 How many days (owner 2026-11-13): clamped to the type's cap, never trusted from the wire. A single picked day

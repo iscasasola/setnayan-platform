@@ -65,6 +65,8 @@ import { ClientHandling } from '../../customers/_components/client-handling';
 import { setVendorRoleNames } from '../../team/actions';
 import { mainLineOf } from '@/lib/package-part';
 import { completionDay, type CompletionEvent } from '@/lib/completion-handshake';
+import { bookingReport } from '@/lib/booking-report.server';
+import { reportSaid } from '@/lib/booking-report';
 import { SUPPLIER_COMPLETION_WORDS, supplierCompletionStage, type SupplierCompletionStage } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -1176,6 +1178,19 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           manilaTodayIso(),
         )
       : null;
+
+  // What the hosts reported, for a booking that stands reported: the words they were told the shop reads.
+  const reportRead =
+    completionStage === 'disputed' && completionRow?.vendor_id
+      ? await bookingReport(admin, { eventId, eventVendorId: completionRow.vendor_id, vendorProfileId: profile.vendor_profile_id })
+      : null;
+  const reportedProblem: ReportedProblemForShop = !reportRead
+    ? null
+    : !reportRead.ok
+      ? 'unread'
+      : reportRead.report
+        ? { said: reportSaid(reportRead.report.category), words: reportRead.report.description, open: reportRead.report.status === 'open' }
+        : null;
 
   // ⏳ Expiry wins (N9): a live quote past its date reads "Expired" here, as the chat says — not the stored "Sent".
   const quoteDay = manilaTodayIsoFor(Date.now());
@@ -2671,6 +2686,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       depositAcked={depositAcked}
       depositDeclined={depositDeclined}
       completionStage={completionStage}
+      reportedProblem={reportedProblem}
       hideCompletion={relationshipShellEnabled}
       search={search}
       depositReturnTo={depositReturnTo}
@@ -3223,6 +3239,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
               <VendorCompletionCard
                 eventId={eventId}
                 stage={completionStage}
+                reported={reportedProblem}
                 notice={completedNotice}
               />
             ) : null}
@@ -3498,12 +3515,17 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 // Details-tab node share one source of truth (reuses vendorMarkServiceComplete —
 // no handshake logic reimplemented).
 // ===========================================================================
+type ReportedProblemForShop = { said: string; words: string; open: boolean } | 'unread' | null;
+
 async function VendorCompletionCard({
   eventId,
   stage,
+  reported = null,
   notice,
 }: {
   eventId: string;
+  /** What the hosts reported about this booking, in their words (they were told the shop reads it). `unread` = refused. */
+  reported?: ReportedProblemForShop;
   /** Where the handshake stands (lib/supplier-completion-card.ts). Null = the booking row could not be read. */
   stage: SupplierCompletionStage | null;
   /**
@@ -3571,12 +3593,26 @@ async function VendorCompletionCard({
           </span>
         </div>
       ) : stage === 'disputed' ? (
-        <div className="flex items-center gap-3 text-sm" data-completion-stage="disputed">
+        <div className="flex items-start gap-3 text-sm" data-completion-stage="disputed">
           <Clock3 aria-hidden className="h-5 w-5 shrink-0 text-warn-600" strokeWidth={1.75} />
-          <span className="text-ink/75">
-            <span className="font-medium text-ink">The couple reported a problem</span> with the
-            delivery. Reach out via your thread to sort it out.
-          </span>
+          <div className="min-w-0 space-y-1.5 text-ink/75">
+            <p>
+              <span className="font-medium text-ink">The hosts reported a problem</span> with the delivery.
+              {reported && reported !== 'unread' ? ` ${reported.said}.` : ''}
+            </p>
+            {reported === 'unread' ? (
+              <p>We couldn&rsquo;t load what they wrote just now. Reload in a moment.</p>
+            ) : reported ? (
+              <blockquote className="whitespace-pre-wrap break-words border-l-2 border-ink/15 pl-3 text-ink" data-report-words="">
+                {reported.words}
+              </blockquote>
+            ) : null}
+            <p>
+              {reported && reported !== 'unread' && !reported.open
+                ? 'Setnayan has answered this report. You can still sort it out with them in your chat.'
+                : 'Sort it out with them in your chat. When they say it’s sorted, this closes.'}
+            </p>
+          </div>
         </div>
       ) : stage === 'auto_confirmed' || stage === 'marked_review_open' ? (
         <div className="flex items-center gap-3 text-sm" data-completion-stage={stage}>
@@ -3734,6 +3770,7 @@ function OverviewTab(props: {
    */
   paymentHistory: PaymentHistory | null;
   completionStage: SupplierCompletionStage | null;
+  reportedProblem: ReportedProblemForShop;
   /** Flag ON: the relationship shell renders the completion card as its own
    *  Details-tab node, so suppress the inline copy here to avoid doubling up.
    *  Flag OFF: false → the card renders inline exactly as before. */
@@ -3776,6 +3813,7 @@ function OverviewTab(props: {
     firstPayment,
     paymentHistory,
     completionStage,
+    reportedProblem,
     hideCompletion,
     search,
     yourBooking,
@@ -4301,6 +4339,7 @@ function OverviewTab(props: {
         <VendorCompletionCard
           eventId={eventId}
           stage={completionStage}
+          reported={reportedProblem}
           notice={typeof search.completed === 'string' ? search.completed : null}
         />
       ) : null}

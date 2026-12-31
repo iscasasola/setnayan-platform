@@ -5,7 +5,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readOpenReports } from '@/lib/vendor-overview-desk-reads';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { ToolPage, ToolPin } from '../_components/tool-page';
+import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
+import { ToolFail, ToolPage, ToolPin } from '../_components/tool-page';
 import { DisputesView, type DisputeRow } from './_components/disputes-view';
 import { keepParamsFrom } from '../_components/list-pager';
 import { paginate } from '@/lib/paginate';
@@ -50,6 +51,25 @@ export default async function VendorDisputesPage({ searchParams }: Props) {
           about a booking, it&rsquo;ll show up here — and a neutral Setnayan team
           reviews it before it can affect your standing.
         </p>
+      </ToolPage>
+    );
+  }
+
+  // The database gives this list to the owner and Shop Managers only. Anybody else reads an empty one, which must never be
+  // drawn as "No disputes".
+  const role = await resolveVendorRole(supabase, user.id).catch(() => null);
+  if (!role || !canManageVendor(role)) {
+    return (
+      <ToolPage name="disputes">
+        <ToolPin route="/vendor-dashboard/disputes" title="Disputes" />
+        {role ? (
+          <div className="mt-3 space-y-1 text-sn-base text-ink" data-disputes-closed="">
+            <p>This list is for the shop&rsquo;s owner and Shop Managers.</p>
+            <p>A report about one of your own clients is on that client&rsquo;s page.</p>
+          </div>
+        ) : (
+          <ToolFail data="disputes-role" title="Couldn’t read your role just now" line="Nothing was changed." retryHref="/vendor-dashboard/disputes" />
+        )}
       </ToolPage>
     );
   }

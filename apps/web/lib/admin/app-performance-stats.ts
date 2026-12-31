@@ -7,6 +7,7 @@ import {
   bucketBoundaries,
   type GrowthRangeKey,
 } from '@/lib/admin/growth-stats';
+import { keptOfOrder } from '@/lib/admin/revenue-statement';
 
 /**
  * App Performance cockpit — sibling fetchers to growth-stats.ts
@@ -45,12 +46,16 @@ import {
 
 /** Bounded-read row cap per metric query (soft-launch scale; sampled-flagged). */
 const ROW_CAP = 5000;
+const COUNT = { count: 'exact' as const };
+
+/** Fewer rows came than there are: the server gives no more than its own cap, below `ROW_CAP`, and says nothing. */
+export const isCut = (got: readonly unknown[] | null, count: number | null): boolean => count === null || (got ?? []).length < count;
 
 /** Min denominator before a rate/%-delta is shown (honest-empty rule). */
 export const MIN_N = 8;
 
-/** Realized-order statuses — money actually received. */
-const REALIZED_ORDER_STATUSES = ['paid', 'fulfilled'] as const;
+/** Realized-order statuses — money actually received. A refunded order counts what was kept of it. */
+const REALIZED_ORDER_STATUSES = ['paid', 'fulfilled', 'refunded'] as const;
 
 /** The Setnayan AI SKU family (service_key values on orders). */
 const AI_SERVICE_KEYS = new Set([
@@ -248,17 +253,17 @@ async function fetchMonetization(admin: Admin, w: Windows): Promise<Monetization
 
   // Couple/app orders — bucket on created_at (orders carry no paid_at; at
   // 24-hr reconciliation SLA the drift is ≤ 1 bucket at every range).
-  const { data: orders, error: ordersErr } = await admin
+  const { data: orders, error: ordersErr, count: ordersCount } = await admin
     .from('orders')
-    .select('created_at, service_key, status, confirmed_total_php, requested_total_php')
+    .select('created_at, service_key, status, confirmed_total_php, requested_total_php, voucher_discount_centavos, order_refunds(refund_amount_centavos)', COUNT)
     .in('status', [...REALIZED_ORDER_STATUSES])
     .gte('created_at', w.prevStart.toISOString())
     .limit(ROW_CAP);
   if (ordersErr) throw new Error(ordersErr.message);
-  sampled = sampled || (orders ?? []).length >= ROW_CAP;
+  sampled = sampled || isCut(orders, ordersCount);
   for (const row of orders ?? []) {
-    const php = Number(row.confirmed_total_php ?? row.requested_total_php ?? 0);
-    if (!Number.isFinite(php)) continue;
+    const php = keptOfOrder(row);
+    if (!Number.isFinite(php) || (row.status === 'refunded' && php <= 0)) continue;
     const key = row.service_key ?? '';
     // 🚨 ONE TRANSFER, ONE ROW IN THIS REPORT. Since 2026-08-21 a shop's plan
     // purchase ALSO mints an `orders` row, so it exists in both this table and
@@ -275,14 +280,14 @@ async function fetchMonetization(admin: Admin, w: Windows): Promise<Monetization
   // vendor_token_purchases was dropped from this union 2026-08-07 (token
   // retirement): 0 rows ever, and packs are no longer sellable.
   for (const table of ['vendor_subscriptions'] as const) {
-    const { data, error } = await admin
+    const { data, error, count } = await admin
       .from(table)
-      .select('created_at, paid_at, amount_php, status')
+      .select('created_at, paid_at, amount_php, status', COUNT)
       .eq('status', 'paid')
       .gte('created_at', w.prevStart.toISOString())
       .limit(ROW_CAP);
     if (error) throw new Error(error.message);
-    sampled = sampled || (data ?? []).length >= ROW_CAP;
+    sampled = sampled || isCut(data, count);
     for (const row of data ?? []) {
       const php = Number(row.amount_php ?? 0);
       if (!Number.isFinite(php)) continue;
@@ -370,16 +375,17 @@ async function fetchLifecycleAndFirstPick(
     headCount(admin.from('event_vendors').select('*', HEAD).eq('selection_match_rank', 1)),
   ]);
 
-  const { data, error } = await admin
+  const { data, error, count: rowCount } = await admin
     .from('event_vendors')
     .select(
       'created_at, completion_status, customer_confirmed_received_at, service_marked_complete_at, selection_match_rank',
+      COUNT,
     )
     .gte('created_at', w.prevStart.toISOString())
     .limit(ROW_CAP);
   if (error) throw new Error(error.message);
   const rows = data ?? [];
-  const sampled = rows.length >= ROW_CAP;
+  const sampled = isCut(rows, rowCount);
 
   const count = zeros();
   let total = 0;
@@ -433,9 +439,9 @@ async function fetchLifecycleAndFirstPick(
 /** Reviews — volume per bucket + average rating (vendor_reviews has no status column; every row is live). */
 async function fetchReviews(admin: Admin, w: Windows): Promise<ReviewsStats> {
   const allTime = await headCount(admin.from('vendor_reviews').select('*', HEAD));
-  const { data, error } = await admin
+  const { data, error, count: rowCount } = await admin
     .from('vendor_reviews')
-    .select('created_at, rating_overall')
+    .select('created_at, rating_overall', COUNT)
     .gte('created_at', w.prevStart.toISOString())
     .limit(ROW_CAP);
   if (error) throw new Error(error.message);
@@ -461,7 +467,7 @@ async function fetchReviews(admin: Admin, w: Windows): Promise<ReviewsStats> {
     prevTotal,
     avgRating: total > 0 ? ratingSum / total : null,
     allTime,
-    sampled: rows.length >= ROW_CAP,
+    sampled: isCut(rows, rowCount),
   };
 }
 
@@ -470,9 +476,9 @@ async function fetchReports(admin: Admin, w: Windows): Promise<ReportsStats> {
   const openNow = await headCount(
     admin.from('user_reports').select('*', HEAD).eq('status', 'open'),
   );
-  const { data, error } = await admin
+  const { data, error, count: rowCount } = await admin
     .from('user_reports')
-    .select('created_at, status')
+    .select('created_at, status', COUNT)
     .gte('created_at', w.prevStart.toISOString())
     .limit(ROW_CAP);
   if (error) throw new Error(error.message);
@@ -502,7 +508,7 @@ async function fetchReports(admin: Admin, w: Windows): Promise<ReportsStats> {
     total,
     prevTotal,
     openNow,
-    sampled: rows.length >= ROW_CAP,
+    sampled: isCut(rows, rowCount),
   };
 }
 

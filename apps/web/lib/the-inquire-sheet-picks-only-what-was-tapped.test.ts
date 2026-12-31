@@ -38,7 +38,7 @@ test('25 · nothing is picked unless the couple tapped it — never the first se
   assert.deepEqual(inquireOpeningPicks(SETNAPROD, ['k:photo_booth', 'k:pabati', 'k:photo_booth']), ['k:photo_booth', 'k:pabati']);
 
   const sheet = stripComments(readFileSync(join(WEB, 'app', 'v', '[slug]', '_components', 'inquire-sheet.tsx'), 'utf8'));
-  assert.match(sheet, /setChosen\(inquireOpeningPicks\(services, picks\)\)/);
+  assert.match(sheet, /const start = inquireOpeningPicks\(services, picks\);\s*setChosen\(start\);/);
   assert.doesNotMatch(sheet, /services\[0\]/, 'the pop-up picks the first service for them again');
 });
 

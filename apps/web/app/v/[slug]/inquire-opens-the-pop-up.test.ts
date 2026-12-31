@@ -197,3 +197,8 @@ test('the message is the house field — TypedRow, long + boxed — never a hand
   assert.match(sheet, /<TypedRow\s+name=\{general \? 'Your question' : 'Anything to add\? \(optional\)'\}[\s\S]{0,120}\blong\s+boxed\b/);
   assert.match(sheet, /onType=\{\(t\) => setMessage\(t\)\}/, 'Send must carry what is typed before tap-out');
 });
+
+test('a card that names the shop’s one service goes straight to the event: nothing is left to pick', () => {
+  const sheet = readFileSync(join(import.meta.dirname, '_components/inquire-sheet.tsx'), 'utf8');
+  assert.match(sheet, /const picked = services\.length === 1 && start\.length === 1;\s*setStep\(at \?\? \(general \|\| picked \? 'event' : 'services'\)\);/);
+});

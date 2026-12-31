@@ -13,14 +13,17 @@ import { ACTIVE_SHOP_COOKIE, reachableShops } from '@/lib/active-shop';
  * nothing and opens the dashboard as it was. The resolver re-checks the cookie on EVERY read (`resolveActiveShop`,
  * lib/active-shop.ts), so a seat removed after the switch falls back rather than opening; RLS is the fence under both.
  *
+ * `to=booking-fees` (the only place it knows) opens that shop's fee list instead: a fee named from another shop.
+ *
  * POST only (a form in the sheet), so a link on another site cannot flip which shop a person is standing in.
  */
 export async function POST(request: NextRequest) {
-  const response = NextResponse.redirect(new URL('/vendor-dashboard', request.url), { status: 303 });
+  let response = NextResponse.redirect(new URL('/vendor-dashboard', request.url), { status: 303 });
   let chosen = '';
   try {
     const form = await request.formData();
     chosen = String(form.get('shop') ?? '').trim();
+    if (form.get('to') === 'booking-fees') response = NextResponse.redirect(new URL('/vendor-dashboard/booking-fees', request.url), { status: 303 });
   } catch {
     return response;
   }

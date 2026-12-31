@@ -51,11 +51,15 @@ export function supplierInquiryBody(
     over?: boolean;
   } = {},
 ): string {
-  const { eventWord, register } = profile.terminology;
+  const { eventWord, register, celebrantShape } = profile.terminology;
+  // 🎂 "We're planning our birthday" was one person's own birthday (walk 31 Dec 2026). Only two people at the centre say
+  // "our"; anybody else is the one person who writes, planning "a birthday" — true with one host or five.
+  const two = celebrantShape === 'couple';
+  const planning = two ? `We're planning our ${eventWord}` : `I'm planning ${/^[aeiou]/i.test(eventWord) ? 'an' : 'a'} ${eventWord}`;
   if (opts.over) {
     return register === 'solemn'
       ? `Hello. Our ${eventWord} has already taken place. We would like to ask about your availability and rates. Thank you.`
-      : `Hi! Our ${eventWord} has already taken place, and we'd like to ask about your availability. ` +
+      : `Hi! ${two ? 'Our' : 'The'} ${eventWord} has already taken place, and ${two ? "we'd" : "I'd"} like to ask about your availability. ` +
           "Could you share your rates and what's included?";
   }
   const candidates = opts.candidateDays?.trim() || null;
@@ -64,7 +68,7 @@ export function supplierInquiryBody(
     return register === 'solemn'
       ? `Hello. We are arranging a ${eventWord} and would like to ask about your availability and rates. ` +
           `We are considering ${candidates}. Thank you.`
-      : `Hi! We're planning our ${eventWord} — we're considering ${candidates} — and would love to hear about ` +
+      : `Hi! ${planning} — ${two ? "we're" : "I'm"} considering ${candidates} — and would love to hear about ` +
           "your availability and packages. Could you share your rates and what's included?";
   }
 
@@ -82,10 +86,10 @@ export function supplierInquiryBody(
   }
 
   return undated
-    ? `Hi! We're planning our ${eventWord} — no date yet — and would love to hear about ` +
+    ? `Hi! ${planning} — no date yet — and would love to hear about ` +
         "your packages. Could you share your rates and what's included?"
-    : `Hi! We're planning our ${eventWord} and would love to hear about your ` +
-        'availability and packages for our date. Could you share your rates and ' +
+    : `Hi! ${planning} and would love to hear about your ` +
+        `availability and packages for ${two ? 'our' : 'the'} date. Could you share your rates and ` +
         "what's included?";
 }
 

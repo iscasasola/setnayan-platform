@@ -13,7 +13,7 @@ import { resolveProfile } from '@/lib/event-type-profile';
 import { safeNext } from '@/lib/auth';
 import { getBudgetBands } from '@/lib/budget-bands';
 import { resolveCreateCapture } from '@/lib/create-event-capture';
-import { anchorForType, isAnchorOrigin, parseISO, canToggleRecur, resolveCadence, singlePickedDate } from '@/lib/event-anchor';
+import { anchorForType, isAnchorOrigin, parseISO, canToggleRecur, onePickedDay, resolveCadence } from '@/lib/event-anchor';
 import {
   buildNextYearClonePayload,
   canPlanNextYear,
@@ -363,7 +363,7 @@ export async function createWeddingEvent(formData: FormData) {
   const slug = await generateUniqueSlug(admin, display_name);
 
   // Insert the event. The on_event_created trigger mints the join token row.
-  const pickedDate = singlePickedDate(event_type, capture.dateCandidates);
+  const pickedDate = onePickedDay({ event_type, date_candidates: capture.dateCandidates });
   const { data: insertedEvent, error: insertError } = await admin
     .from('events')
     .insert({
@@ -404,11 +404,10 @@ export async function createWeddingEvent(formData: FormData) {
       recurs,
       recur_cadence: recurCadence,
       // Optional non-wedding capture (all null for weddings + name-only creation).
-      // event_date stays NULL — the LOCKED single date is chosen later (date-as-
-      // output; the date-selection lock ceremony). What's captured here is the
-      // couple's tentative timing: up to 4 candidate dates OR a range.
-      // 📅 ONE PICKED DATE IS THE DATE (owner 2026-10-08; walk 13 Nov, F-W3-30 / F-W3-25): for a type whose date is an
-      // INPUT, a single pick is `event_date` at day precision — exactly what onboarding's `buildGenericEventInsert` and
+      // Two or more candidate dates OR a range leave event_date NULL — the single date is chosen later (the
+      // date-selection lock ceremony).
+      // 📅 ONE PICKED DATE IS THE DATE (owner 2026-10-08; walk 13 Nov, F-W3-30 / F-W3-25; every type since 31 Dec 2026):
+      // a single pick is `event_date` at day precision — exactly what onboarding's `buildGenericEventInsert` and
       // onboarding/simple write. This door kept it as a one-entry candidate list, so a Get-together made from a Group
       // read "TBD" on its card and its page never left the Save the Date (no date → replies "not open yet").
       event_date: pickedDate,

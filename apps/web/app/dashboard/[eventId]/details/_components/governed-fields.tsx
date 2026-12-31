@@ -158,6 +158,9 @@ type Props = {
    * failed, or a caller that only draws the date row) offers every rite.
    */
   activeCeremonies?: readonly string[] | null;
+  /** The first guest count of an event with a booked supplier: nothing changes for anyone, so no "Remove them now" over
+   *  a booking — it is saved as typed. */
+  firstCount?: boolean;
 };
 
 /**
@@ -197,7 +200,8 @@ const FIELD_LABEL: Record<EditableField, string> = {
   date: 'Wedding date',
 };
 
-export function GovernedFields({
+export function GovernedFields(props: Props) {
+  const {
   eventId,
   dateExempt = false,
   confirmedVendorCount,
@@ -214,7 +218,8 @@ export function GovernedFields({
   embedded = false,
   saveDate,
   activeCeremonies = null,
-}: Props) {
+  firstCount: savesAsTyped = false,
+  } = props;
   // The launch gate (lib/ceremony-choices.ts): coming-soon rites are not offered.
   const offeredCeremonies = new Set<string>(
     ceremonyChoicesFor(
@@ -393,7 +398,7 @@ export function GovernedFields({
     // Apply straight through rather than asking the preview about a field it
     // does not model, which would silently answer "no conflicts" for the wrong
     // reason.
-    if (!hasConflictPreview(field)) {
+    if (savesAsTyped || !hasConflictPreview(field)) {
       startTransition(async () => {
         const msg = await applyField(field, value);
         if (msg) {
@@ -491,10 +496,14 @@ export function GovernedFields({
   /* Details draws only its own rows, locked, in the event's own words — the
      note says what is locked and why, with no padlock (owner: no padlocks). */
   if (locked && only) {
-    const names = only.map((f) => labelOf(f).toLowerCase());
+    /* 👥 A guest count nobody gave is not "set, because a supplier is booked" (corporate walk, 31 Dec 2026): the first one
+       is typed here, through the same check and save; from then on it is locked like the rest. */
+    const firstCount = only.includes('pax') && !(pax != null && pax > 0);
+    const held = firstCount ? only.filter((f) => f !== 'pax') : only;
+    const names = held.map((f) => labelOf(f).toLowerCase());
     return (
       <div className="space-y-2.5" data-governed-only={only.join(' ')}>
-        {only.map((f) => (
+        {held.map((f) => (
           <LockedRow
             key={f}
             label={labelOf(f)}
@@ -514,7 +523,7 @@ export function GovernedFields({
           />
         ))}
         {/* The date moves through its own sheet on Suppliers (owner 1 Oct 2026); the other facts still go to support. */}
-        {only.length === 1 && only[0] === 'date' ? (
+        {held.length === 0 ? null : held.length === 1 && held[0] === 'date' ? (
           <InfoTip labelAs="p" label="To move your date, open Suppliers and tap it" labelNode={<>To move it, open <Link href={`/dashboard/${eventId}/vendors`} className="font-medium text-terracotta underline-offset-2 hover:underline">Suppliers</Link> and tap your date</>} labelClassName="text-xs text-ink/70" align="start">
             A supplier is booked on it. One who can&rsquo;t do the new day is asked first.
           </InfoTip>
@@ -523,6 +532,12 @@ export function GovernedFields({
             we’ll work it out with your booked suppliers.
           </InfoTip>
         )}
+        {firstCount ? (
+          <div data-first-guest-count="">
+            <GovernedFields {...props} confirmedVendorCount={0} only={['pax']} proposal={null} embedded={false} firstCount />
+            <p className="px-3.5 text-xs text-ink/70">A supplier is booked, so after you save it, a change goes through support.</p>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -833,10 +848,10 @@ export function GovernedFields({
                       a button that says it checked something it never looked at
                       is the same lie as a green test that asserts nothing. */}
                   {pending
-                    ? hasConflictPreview(open)
+                    ? !savesAsTyped && hasConflictPreview(open)
                       ? 'Checking…'
                       : 'Saving…'
-                    : hasConflictPreview(open)
+                    : !savesAsTyped && hasConflictPreview(open)
                       ? 'Check & save'
                       : 'Save'}
                 </button>

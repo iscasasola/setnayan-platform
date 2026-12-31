@@ -203,11 +203,10 @@ export async function loadCardsForMakeQuote(threadId: string): Promise<{ ok: tru
   if (tErr || !thread) return refused('make quote · thread', tErr);
   const { data, error } = await supabase
     .from('vendor_services')
-    .select('vendor_service_id, title, category, starting_price_php, pricing_basis, brackets:vendor_service_price_brackets(min_pax, max_pax, price_php, sort_order)')
+    .select('vendor_service_id, title, category, starting_price_php, pricing_basis, brackets:vendor_service_price_brackets(min_pax, max_pax, price_php)')
     .eq('vendor_profile_id', (thread as { vendor_profile_id: string }).vendor_profile_id)
     .eq('is_active', true)
-    .order('created_at', { ascending: true })
-    .order('sort_order', { ascending: true, referencedTable: 'vendor_service_price_brackets' });
+    .order('created_at', { ascending: true });
   if (error) return refused('make quote · cards', error);
   return {
     ok: true,

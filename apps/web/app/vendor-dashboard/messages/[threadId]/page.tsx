@@ -1,4 +1,3 @@
-import { QuoteGuests } from '@/app/_components/chat/quote-guests';
 import { openingPax } from '@/lib/quote-money';
 import { priceNowOf } from '@/lib/ask-facts';
 import { threadAsItStands } from '@/lib/withdrawn-ask';
@@ -2138,8 +2137,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // 👥 What "Make a quote" prices against: the count the full quotation opens at.
   const quoteGuests = openingPax(guestCounts.live, guestCounts.atInquiry) ?? (livePaxUnread ? 'unread' : null);
   const chatBox = (
-        <QuoteGuests value={quoteGuests}>
         <ChatBox
+          quoteGuests={quoteGuests}
           // THE ONE BUILD · inside the picked client the client's pinned row IS the head (and the hosts strip sits
           // in the stream), so the full-screen head is drawn only on the full-screen route.
           header={
@@ -2697,7 +2696,6 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             {...(embedded ? { headCalls: <BookedCallButtons booked={shopBooked} phone={couplePhone} who={event?.display_name ?? 'the hosts'} />, headNote: <ChatPrivacyTip viewer="vendor" /> } : {})}
           />
         </ChatBox>
-        </QuoteGuests>
   );
   if (embedded) {
     const [versionRows, decisionCards] = await Promise.all([versionRowsRead!, decisionCardsRead!]);

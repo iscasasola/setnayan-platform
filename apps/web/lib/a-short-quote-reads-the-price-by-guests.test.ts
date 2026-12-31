@@ -57,14 +57,14 @@ test('a card with no brackets is as it was, and says nothing', () => {
 
 test('only a card sold at one price has brackets, and they come with the card in one read', () => {
   const src = code('app/_components/chat/cards/card-calls.ts');
-  assert.match(src, /brackets:vendor_service_price_brackets\(min_pax, max_pax, price_php, sort_order\)/);
+  assert.match(src, /brackets:vendor_service_price_brackets\(min_pax, max_pax, price_php\)/);
   assert.match(src, /brackets: r\.pricing_basis === 'per_pax' \|\| r\.pricing_basis === 'per_hour' \? \[\] : \(r\.brackets \?\? \[\]\)/);
 });
 
 test('the count is the page’s own: the one the full quotation opens at', () => {
   const page = code('app/vendor-dashboard/messages/[threadId]/page.tsx');
   assert.match(page, /const quoteGuests = openingPax\(guestCounts\.live, guestCounts\.atInquiry\) \?\? \(livePaxUnread \? 'unread' : null\);/);
-  assert.match(page, /<QuoteGuests value=\{quoteGuests\}>\s*<ChatBox/);
+  assert.match(page, /<ChatBox\s+quoteGuests=\{quoteGuests\}/);
   const form = code('app/_components/chat/cards/make-quote-card.tsx');
   assert.match(form, /cardsForGuests\(read\.data, guests\)/);
   assert.match(form, /on && c\.priceNote/);

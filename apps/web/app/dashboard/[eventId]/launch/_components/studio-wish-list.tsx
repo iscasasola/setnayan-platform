@@ -40,6 +40,7 @@ import {
   type StudioWishKept,
   type StudioWishList,
 } from '@/lib/wish-list-studio';
+import { GIFTS_SENT_HASH } from '@/lib/gift-record';
 import { GiftRow, GiftsSent, GiftsSentDoor, OpenGift } from './studio-wish-gifts';
 import { FIELD, FOOT, LABEL, WishSheet } from './studio-wish-sheet';
 
@@ -166,6 +167,24 @@ export function StudioWishList({
   }, [servedGifts]);
   /** "Gifts sent to you" is open, in place of the list. */
   const [allGifts, setAllGifts] = useState(false);
+  /* The bell and the E-Gifts page say "Gifts sent to you" and land here with `#gifts-sent`: the list opens and is brought
+     into view. It stands below every way to give, so the top of the settings read as a list that was not there. */
+  const giftsRef = useRef<HTMLElement>(null);
+  const led = useRef(false);
+  useEffect(() => {
+    if (window.location.hash !== `#${GIFTS_SENT_HASH}`) return;
+    led.current = true;
+    setAllGifts(true);
+  }, []);
+  useEffect(() => {
+    if (!allGifts || !led.current) return;
+    led.current = false;
+    giftsRef.current?.scrollIntoView({ block: 'start' });
+  }, [allGifts]);
+  const closeGifts = () => {
+    setAllGifts(false);
+    if (window.location.hash === `#${GIFTS_SENT_HASH}`) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  };
   /** One gift is open — and the wish whose sheet it returns to (null = the list of gifts). */
   const [openGift, setOpenGift] = useState<{ id: string; backTo: string | null } | null>(null);
 
@@ -451,14 +470,14 @@ export function StudioWishList({
   /* 🎁 Gifts sent to you — every record, in place of the list, and ✓ Done back to it. */
   if (allGifts) {
     return (
-      <section data-studio-wish-list="gifts" className="flex flex-col">
+      <section ref={giftsRef} data-studio-wish-list="gifts" className="flex scroll-mt-20 flex-col">
         <GiftsSent
           gifts={gifts}
           wishes={view}
           sentPhp={totals.sentPhp}
           counted={totals.counted}
           onOpen={(id) => setOpenGift({ id, backTo: null })}
-          onDone={() => setAllGifts(false)}
+          onDone={closeGifts}
         />
         {giftSheet}
       </section>

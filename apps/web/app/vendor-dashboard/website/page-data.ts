@@ -153,7 +153,7 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     try {
       const rows = await fetchReviewsForVendorWithCouple(supabase, vendorId, { limit: REPLY_LIST_MAX, offset: 0 });
       const options = rows.slice(0, 20).map((r) => {
-        const name = r.couple_display_name ?? 'A couple';
+        const name = r.couple_display_name ?? 'A client';
         const snippet = r.body ? `“${r.body.slice(0, 60)}${r.body.length > 60 ? '…' : ''}”` : `${r.rating_overall}★`;
         return { id: r.review_id, label: `${name} · ${snippet}` };
       });

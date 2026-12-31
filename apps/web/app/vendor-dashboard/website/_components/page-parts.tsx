@@ -164,7 +164,7 @@ export function PageParts({
       }
       clear();
       setStatus(null);
-      toast.success(d.live ? 'Your page is updated — couples see it now.' : 'Saved — couples see it once Setnayan lists your shop.');
+      toast.success(d.live ? 'Your page is updated — clients see it now.' : 'Saved — clients see it once Setnayan lists your shop.');
     });
   };
 
@@ -200,7 +200,7 @@ export function PageParts({
           </span>
           {d.isDemo ? <DemoOnlyMarker align="end" /> : null}
           <Badge tone={d.live ? 'ok' : 'quiet'} data="page-live">
-            {d.live ? 'Couples can see it' : 'Not shown yet'}
+            {d.live ? 'Clients can see it' : 'Not shown yet'}
           </Badge>
         </div>
         {d.showBeforeVerified?.offer ? (
@@ -302,7 +302,7 @@ export function PageParts({
             {d.reviews === null ? (
               <p role="alert" className="text-sm text-[rgb(var(--color-warn))]">Your reviews could not be read just now — not the same as none.</p>
             ) : d.reviews.length === 0 ? (
-              <p className="text-sm text-[color:var(--m-slate-2)]">{reviewsEmptyHereLine(d.reviewTotals, 'No reviews yet.', 'only a couple’s review can be pinned')}</p>
+              <p className="text-sm text-[color:var(--m-slate-2)]">{reviewsEmptyHereLine(d.reviewTotals, 'No reviews yet.', 'only a client’s review can be pinned')}</p>
             ) : (
               <PickMenu
                 label="Pinned review"
@@ -321,7 +321,7 @@ export function PageParts({
             />
             <SwitchRow
               title="Stories"
-              line="Weddings you worked on, as their couples told them"
+              line="Events you worked on, as their clients told them"
               on={shown.sections.editorials}
               onToggle={() => change({ sections: { ...shown.sections, editorials: !shown.sections.editorials } })}
             />
@@ -578,8 +578,8 @@ function ShowBeforeVerifiedRow({ shown }: { shown: boolean }) {
           <span className="block text-[15px] text-ink">Show my page now</span>
           <span className="block text-[13px] text-[color:var(--m-slate-2)]">
             {on
-              ? 'Couples can open it at your address. Your Verified badge comes when Setnayan approves your documents.'
-              : 'Couples can open it at your address before you are verified. Bookings open later.'}
+              ? 'Clients can open it at your address. Your Verified badge comes when Setnayan approves your documents.'
+              : 'Clients can open it at your address before you are verified. Bookings open later.'}
           </span>
         </span>
         <button

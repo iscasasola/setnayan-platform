@@ -57,6 +57,10 @@ export type VerifySummary = {
    * paper. A send-back that names its papers says the reason on those papers alone (`lib/setup-papers.ts`, the pairs).
    */
   decisionReason: string | null;
+  /** False = the application couldn't be read: its counts are then no fact, so no count and no "upload these" is drawn. */
+  measured?: boolean;
+  /** Not the shop's owner: the papers are the owner's, so no count, no upload place and no Submit is drawn. */
+  ownersOnly?: boolean;
   /** Server-computed submit blockers (empty = ready). ONE source of truth. */
   submitMissing: string[];
   /** 📄 The renewal facts (`readRenewalView`) — absent/null = not read, and the page is drawn as it always was. */
@@ -129,7 +133,7 @@ export function VerifySection({
               You&rsquo;re verified
             </p>
             <p className="text-xs" style={{ color: 'var(--m-slate)' }}>
-              Couples see your Verified badge and message verified shops first. Your business
+              Clients see your Verified badge and message verified shops first. Your business
               profile is locked — ask Setnayan to correct a verified detail.
             </p>
           </div>
@@ -152,9 +156,13 @@ export function VerifySection({
               {isVerified ? 'Your papers' : 'Get the Verified badge'}
             </p>
             <p className="text-xs" style={{ color: 'var(--m-slate)' }}>
-              {isVerified
+              {verify.ownersOnly
+                ? 'The shop’s owner sends the papers. They stay between the owner and Setnayan.'
+                : isVerified
                 ? 'Setnayan keeps the papers behind every badge. Send yours when they’re handy — your badge stays either way.'
-                : 'Couples trust and message verified shops first. Add your four documents and press Submit — Setnayan checks them and confirms.'}
+                : submitted
+                  ? 'Clients trust and message verified shops first. Your papers are in, nothing left for you to do.'
+                  : 'Clients trust and message verified shops first. Add your four documents and press Submit — Setnayan checks them and confirms.'}
             </p>
           </div>
         </div>
@@ -184,20 +192,24 @@ export function VerifySection({
           </div>
         ) : null}
 
+        {verify.ownersOnly ? null : (
         <div className="space-y-2.5">
           <DocsStep
+            // Sent, the papers are read again: what is on screen then no longer offers to remove or replace one.
+            key={submitted ? 'sent' : 'draft'}
             n={1}
             done={verify.requiredDocsIn}
             open={open}
             onToggle={() => setOpen((cur) => !cur)}
-            requiredIn={verify.requiredIn}
+            requiredIn={verify.measured === false ? null : verify.requiredIn}
             vendorProfileId={vendorProfileId}
             isVerified={isVerified}
             papersAbove={papersAbove}
           />
         </div>
+        )}
 
-        {!submitted ? <SubmitBlock missing={verify.submitMissing} /> : null}
+        {!submitted && !verify.ownersOnly && verify.measured !== false ? <SubmitBlock missing={verify.submitMissing} /> : null}
       </div>
     </section>
   );
@@ -320,7 +332,8 @@ function DocsStep({
   open: boolean;
   onToggle: () => void;
   /** Required papers in, from the page's read — replaced by the live payload's once it loads. */
-  requiredIn: number;
+  /** Null = not read: no count is drawn. */
+  requiredIn: number | null;
   vendorProfileId: string;
   /** From the page's own authoritative profile read — NOT a second probe. */
   isVerified: boolean;
@@ -363,13 +376,13 @@ function DocsStep({
   };
 
   // 🔢 ONE COUNT: the three required papers (2026-11-14), never "of 7" (owner 2026-10-22, journey_fixes Supplier 2).
-  const shown = payload ? countCompleteRequiredSlots(payload.docMap) : requiredIn;
+  const shown = payload ? countCompleteRequiredSlots(payload.docMap) : failed ? null : requiredIn;
   return (
     <StepShell
       n={n}
       title="Your documents"
       sub="DTI/SEC, BIR 2303, Business Permit, owner’s ID — plus your social links"
-      pill={<StepPill tone={done ? 'done' : 'action'}>{formatCount(shown)} of {formatCount(REQUIRED_DOC_COUNT)} required</StepPill>}
+      pill={shown === null ? null : <StepPill tone={done ? 'done' : 'action'}>{formatCount(shown)} of {formatCount(REQUIRED_DOC_COUNT)} required</StepPill>}
       done={done}
       open={open}
       onToggle={handleToggle}
@@ -440,7 +453,7 @@ function SubmitBlock({ missing }: { missing: string[] }) {
         </p>
         <p className="text-xs" style={{ color: 'var(--m-slate-3)' }}>
           {state.verified
-            ? 'Couples see your badge and can book you.'
+            ? 'Clients see your badge and can book you.'
             : 'We’re checking your papers. Nothing for you to do.'}
         </p>
       </div>

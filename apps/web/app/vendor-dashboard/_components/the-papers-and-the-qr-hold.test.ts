@@ -120,7 +120,7 @@ test('A2 · drawn: the code, where it leads (/<slug>), "put it on your photos", 
   const words = text(qr);
   assert.match(words, /Scanning it opens your page — www\.setnayan\.com\/titanena\b/);
   assert.doesNotMatch(words, /setnayan\.com\/v\//, 'the QR line names the old /v/ address');
-  assert.match(words, /Put it on your photos, posts and cards so couples find you\./);
+  assert.match(words, /Put it on your photos, posts and cards so clients find you\./);
   // Download is the filled (main) button; Share is not. The order stays Share · Copy link · Download (owner 2026-11-06).
   const dl = qr.match(/<a[^>]*data-qr-download=""[^>]*>/)?.[0] ?? '';
   assert.match(dl, /download="setnayan-shop-qr\.svg"/, 'the QR file was renamed');

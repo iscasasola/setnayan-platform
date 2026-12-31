@@ -60,7 +60,7 @@ export async function suggestToCouple(formData: FormData) {
   const addonKey = String(formData.get('addon_key') ?? '').trim();
   const noteRaw = String(formData.get('note') ?? '').trim();
 
-  if (!eventId) back('Pick a couple to suggest to.');
+  if (!eventId) back('Pick a client to suggest to.');
   if (!RECOMMENDABLE_KEYS.has(addonKey)) back('That add-on can’t be suggested.');
 
   const note = noteRaw ? noteRaw.slice(0, NOTE_MAX) : null;

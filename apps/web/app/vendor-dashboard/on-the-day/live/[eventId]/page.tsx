@@ -1,13 +1,14 @@
 import { NotYourClient } from '@/app/vendor-dashboard/clients/[eventId]/_components/not-your-client';
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { getCurrentUser } from '@/lib/auth';
-import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ } from '@/lib/vendor-duties';
+import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, SCANS_ARE_FOR, SCAN_ROLE_NOT_READ } from '@/lib/vendor-duties';
 import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 // 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
-import { eventTilesForBooking } from '@/lib/vendor-event-roles';
+import { bookedForOf, eventTilesForBooking } from '@/lib/vendor-event-roles';
+import { isCoordinatorTrade, shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
@@ -327,10 +328,18 @@ export default async function VendorOnTheDayLivePage({
 
   // THE SPECIALIZATION GATE — server-side, on the vendor's live subscription
   // row. Governs the specialization section below and nothing above it.
+  const bookedFor = bookedForOf({ categories: brief?.booked_categories ?? 'unread', serviceCategories: bookedSvcCatsError ? 'unread' : bookedServiceCategories });
+  // 🧭 The floor opens where the database says this booking is the coordinator's: the same answer its writes get.
+  const coordinator = isCoordinatorTrade(profile.services)
+    ? await shopCoordinatesEvent(createAdminClient(), { eventId, vendorProfileId: profile.vendor_profile_id })
+    : false;
   const access = await resolveVendorSpecializationAccessForVendor(
     profileClient,
     profile.vendor_profile_id,
-    { services: profile.services, eventTiles },
+    {
+      services: profile.services,
+      booked: bookedFor === 'unread' ? bookedFor : { ...bookedFor, coordinator },
+    },
   );
   const frame = buildDayOfFrame({
     access,
@@ -400,7 +409,7 @@ export default async function VendorOnTheDayLivePage({
   const maySetUpAScanner = view === 'scanner' && profile
     ? resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id).then((r) => canManageVendor(r)).catch(() => false)
     : false;
-  const scanServices = view === 'scanner' ? await readEventScanServices(supabase, eventId) : [];
+  const scanServices = view === 'scanner' && !look ? await readEventScanServices(supabase, eventId) : [];
 
   return (
     <EventDayBody
@@ -476,6 +485,8 @@ export default async function VendorOnTheDayLivePage({
             bookedCategories={brief?.booked_categories ?? null}
             look={look}
           />
+        ) : frame.deskNote ? (
+          <p className="text-sm leading-relaxed text-[color:var(--m-slate-2)]" data-desk-note="">{frame.deskNote}</p>
         ) : null
       }
       otherView={
@@ -483,7 +494,7 @@ export default async function VendorOnTheDayLivePage({
           <>
             {/* 📶 R15 — Ready, New shot and Done grey to "Needs internet" with no signal; scans themselves are kept. */}
             <NeedsInternetGuard />
-            <EventHubScanner eventId={eventId} viewer={user.id} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} maySetUp={await maySetUpAScanner} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
+            <EventHubScanner eventId={eventId} viewer={user.id} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} maySetUp={await maySetUpAScanner} scan={scanServices} closedLine={look ? (dayPart === 'unread' ? SCAN_ROLE_NOT_READ : SCANS_ARE_FOR) : null} deskDoorParts={deskDoorParts ?? []} />
           </>
         ) : view === 'announce' ? (
           <EventHubAnnounce eventId={eventId} run={run} enabled={announceOn} recent={recent} />

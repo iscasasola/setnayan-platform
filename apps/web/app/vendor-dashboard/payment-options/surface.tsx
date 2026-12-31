@@ -194,7 +194,7 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
           <div className="rounded-2xl border border-dashed border-ink/20 px-5 py-8 text-center">
             <p className="text-sm font-medium text-ink">No payment options yet.</p>
             <p className="mx-auto mt-1 max-w-md text-xs text-ink/55">
-              Add at least one so couples know how to pay you the moment they book. Bank, e-wallet,
+              Add at least one so clients know how to pay you the moment they book. Bank, e-wallet,
               and QR are free on every plan.
             </p>
           </div>

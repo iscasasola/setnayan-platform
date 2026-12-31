@@ -76,7 +76,7 @@ export default async function VendorContractsPage() {
 
       {contracts.length === 0 ? (
         <ContractsEmptyState
-          message="No contracts yet. Upload one when a couple is ready to commit."
+          message="No contracts yet. Upload one when a client is ready to commit."
         />
       ) : (
         <ul className="space-y-3">

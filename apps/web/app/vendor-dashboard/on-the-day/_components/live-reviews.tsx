@@ -92,14 +92,14 @@ export function LiveReviews({
 
       {reviews.length === 0 ? (
         <p className="mt-3 text-sm text-[color:var(--m-slate-2)]">
-          None yet — a review appears here the moment your couple confirms delivery and rates this booking.
+          None yet — a review appears here the moment your client confirms delivery and rates this booking.
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-[color:var(--m-line)]">
           {reviews.map((r) => (
             <li key={r.review_id} className="flex min-h-14 flex-col justify-center py-2">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-semibold text-ink">{r.couple_display_name ?? 'A couple'}</span>
+                <span className="text-sm font-semibold text-ink">{r.couple_display_name ?? 'A client'}</span>
                 <span className="inline-flex items-center gap-1 text-sm font-bold tabular-nums text-ink">
                   <Star aria-hidden className="h-3.5 w-3.5 text-terracotta" strokeWidth={1.75} />
                   {r.rating_overall.toFixed(1)}

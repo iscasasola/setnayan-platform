@@ -62,7 +62,7 @@ export function ReplyGauge({ minutes, answered, unread }: { minutes: number | nu
           ) : (
             <>
               <HeldCount value={minutes} id="ag:gauge:val" className="ag-gv" format={(n) => formatReplyMinutes(n)} />
-              <div className="ag-gl">Couples see “Usually responds in {formatReplyMinutes(minutes)}”</div>
+              <div className="ag-gl">Clients see “Usually responds in {formatReplyMinutes(minutes)}”</div>
             </>
           )}
         </div>

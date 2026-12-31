@@ -28,7 +28,7 @@ import { bookingWindowOf } from '@/lib/booking-window';
  */
 export const CLIENTS_GEAR_ROWS = [
   { key: 'money', title: 'Money', line: 'Received, to come in, booking fees', href: routes.vendorDashboard.customers({ seg: 'money' }) },
-  { key: 'chat-forms', title: 'Chat forms', line: 'Forms you send to couples in the chat', href: `${routes.vendorDashboard.shop.index()}?maker=forms` },
+  { key: 'chat-forms', title: 'Chat forms', line: 'Forms you send to clients in the chat', href: `${routes.vendorDashboard.shop.index()}?maker=forms` },
   { key: 'phone-calendar', title: 'Phone calendar', line: 'Your bookings in your phone’s calendar', href: '/vendor-dashboard/customers/calendar.ics' },
 ] as const;
 

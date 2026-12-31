@@ -180,7 +180,7 @@ const CARD_KIND: Record<
   delete_request: {
     accent: 'var(--sn-danger)',
     eye: 'var(--sn-danger)',
-    eyebrow: 'A couple wants to remove an event',
+    eyebrow: 'A client wants to remove an event',
   },
   dispute: { accent: 'var(--sn-danger)', eye: 'var(--sn-danger)', eyebrow: 'Delivery delay flagged' },
   report: { accent: 'var(--sn-danger)', eye: 'var(--sn-danger)', eyebrow: 'A problem was reported' },
@@ -1237,7 +1237,7 @@ export function ReviewBody({
           required
           rows={2}
           maxLength={VENDOR_REPLY_MAX_CHARS}
-          placeholder="Write your public reply — couples reading your shop will see it."
+          placeholder="Write your public reply — clients reading your shop will see it."
           className="input-field min-h-[64px] w-full py-2 text-sm"
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1315,7 +1315,7 @@ export function DisputeBody({ card }: { card: Extract<WhatsNewCard, { kind: 'dis
   return (
     <>
       <p className="text-sm font-semibold text-ink">
-        A couple flagged a delivery delay
+        A client flagged a delivery delay
       </p>
       <p className="mt-0.5 text-[13px] tabular-nums text-ink/70">
         {metaLine([card.eventName, card.label])}

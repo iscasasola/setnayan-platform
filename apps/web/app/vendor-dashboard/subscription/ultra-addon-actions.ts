@@ -93,7 +93,7 @@ export async function buyUltraAddOn(formData: FormData): Promise<void> {
     const caps = await fetchCapsWithAddOns(supabase, vendorProfileId, tier);
     if (caps.waitlistAcceptances + 1 > WAITLIST_SETTING_MAX) {
       back(
-        `Your wait list already takes ${formatCount(caps.waitlistAcceptances)} couples a date — the most it can hold is ${formatCount(WAITLIST_SETTING_MAX)}.`,
+        `Your wait list already takes ${formatCount(caps.waitlistAcceptances)} clients a date — the most it can hold is ${formatCount(WAITLIST_SETTING_MAX)}.`,
       );
     }
   }

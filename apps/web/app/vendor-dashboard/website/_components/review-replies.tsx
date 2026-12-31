@@ -78,7 +78,7 @@ function HostReplies({ reviews, vendorName, capped }: { reviews: ReviewWithCoupl
       <p className="text-[13px] font-semibold text-ink">
         {waiting.length > 0 ? `Reply · ${formatCount(waiting.length)} waiting` : 'Replies · all answered'}
       </p>
-      <p className="text-[13px] text-[color:var(--m-slate-2)]">One public reply per review — every couple sees it, and it&rsquo;s final once posted.</p>
+      <p className="text-[13px] text-[color:var(--m-slate-2)]">One public reply per review — every client sees it, and it&rsquo;s final once posted.</p>
       <ul className="mt-1">
         {ordered.map((r) => (
           <li key={r.review_id} className="border-b border-[color:var(--m-line)] py-3 last:border-b-0">
@@ -245,7 +245,7 @@ function ReplyForm({ reviewId }: { reviewId: string }) {
         required
         rows={3}
         maxLength={VENDOR_REPLY_MAX_CHARS}
-        placeholder="Write a thoughtful public response visible to all couples on your profile…"
+        placeholder="Write a thoughtful public response visible to all clients on your profile…"
         className="input-field min-h-[80px] py-2"
       />
       <div className="flex items-center justify-between gap-2">
@@ -291,7 +291,7 @@ function VerifiedWeddingPill() {
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full bg-mulberry/10 px-2 py-0.5 text-xs font-medium uppercase tracking-[0.08em] text-mulberry"
-      title="This couple booked you through Setnayan — verified by the platform."
+      title="This client booked you through Setnayan — verified by the platform."
     >
       <BadgeCheck aria-hidden className="h-3 w-3" strokeWidth={2} />
       Verified wedding
@@ -304,7 +304,7 @@ function VerifiedBookingPill() {
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full bg-terracotta/10 px-2 py-0.5 text-xs font-medium uppercase tracking-[0.08em] text-terracotta-700"
-      title="You invited this couple to Setnayan — a verified booking relationship."
+      title="You invited this client to Setnayan — a verified booking relationship."
     >
       <BadgeCheck aria-hidden className="h-3 w-3" strokeWidth={2} />
       Verified booking

@@ -246,7 +246,7 @@ export async function addCoverageForCard(kind: string): Promise<AddCoverageForCa
   const leafKey = typeof kind === 'string' ? coverageLeafForKind(kind, leaves) : null;
   const leaf = leafKey ? await findLeaf(leafKey) : null;
   if (!leafKey || !leaf) {
-    return { status: 'error', message: 'That kind is not one couples search by yet, so nothing was added.' };
+    return { status: 'error', message: 'That kind is not one clients search by yet, so nothing was added.' };
   }
   const { data: tierRow, error: tierErr } = await supabase
     .from('vendor_profiles')

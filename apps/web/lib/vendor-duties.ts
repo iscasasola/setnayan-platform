@@ -192,6 +192,11 @@ export const DAY_IS_NOT_YOURS =
 /** Said once on a day's pages, in place of the buttons, to somebody whose role reads the day and changes nothing in it. */
 export const DAY_ONLY_LOOKS =
   'You can look at this day here. Event Crew on this event, its Account Manager or a Shop Manager makes the changes.';
+/** Said in place of the scanner, and of a scan that wasn't recorded, to somebody who doesn't work this event's day. */
+export const SCANS_ARE_FOR =
+  'Event Crew on this event, its Account Manager or a Shop Manager scans guests. The owner or a Shop Manager can switch this event on for you, under Hub, Crew.';
+/** The same place when the role could not be read. */
+export const SCAN_ROLE_NOT_READ = 'We couldn’t check your role just now. Reload in a moment to open the scanner.';
 /** Said under an event's tools to somebody who sees which are on and doesn't choose them. */
 export const TOOLS_ARE_CHOSEN_BY = 'The Account Manager who has this client, or a Shop Manager, chooses these.';
 /** The same place when the role could not be read: never the role's sentence. */

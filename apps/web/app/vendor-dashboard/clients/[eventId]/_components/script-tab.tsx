@@ -171,7 +171,7 @@ export async function ScriptTab({
   // reused line, which a written/blank binary misses entirely.
   const unfilledByBlock = new Map<string, readonly string[]>();
   for (const [blockId, m] of matches) {
-    const { unfilled } = fillSlots(m.line.body, { 'the couple': coupleName });
+    const { unfilled } = fillSlots(m.line.body, { 'the hosts': coupleName });
     if (unfilled.length > 0) unfilledByBlock.set(blockId, unfilled);
   }
   const attentionItems = needsAttention({
@@ -273,7 +273,7 @@ export async function ScriptTab({
           const match = matches.get(e.blockId);
           const saved = e.script;
           const suggestion = match
-            ? fillSlots(match.line.body, { 'the couple': coupleName })
+            ? fillSlots(match.line.body, { 'the hosts': coupleName })
             : null;
           const isPrivate = !e.publicFacing;
 

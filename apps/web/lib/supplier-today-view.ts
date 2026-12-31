@@ -349,7 +349,7 @@ export function assembleSupplierToday(input: SupplierTodayInput): SupplierTodayV
       });
     }
     if (!input.verified) {
-      askNotes.push({ id: 'verified', label: 'Not verified yet', line: 'Send your documents first — a yes is refused until then', pill: { word: 'Not yet', tone: 'wait' }, icon: 'check' });
+      askNotes.push({ id: 'verified', label: 'Not verified yet', line: 'A yes is refused until Setnayan has checked your documents', pill: { word: 'Not yet', tone: 'wait' }, icon: 'check' });
     }
   }
 

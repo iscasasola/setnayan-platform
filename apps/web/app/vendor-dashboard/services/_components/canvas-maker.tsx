@@ -1028,7 +1028,7 @@ export function CanvasMaker({
       if (res.status === 'added' || res.status === 'already') {
         if (res.status === 'added' && res.coverageId != null) setCoverageId(String(res.coverageId));
         setAskAnswered(category);
-        setAskResult({ tone: 'ok', text: `Added · couples will find you under ${ask.label}` });
+        setAskResult({ tone: 'ok', text: `Added · clients will find you under ${ask.label}` });
         setSheet(null);
         setSubmitNext(true);
       } else if (res.status === 'over_cap') {
@@ -1272,7 +1272,7 @@ export function CanvasMaker({
           className="sn-press flex min-h-11 w-full items-center justify-between gap-2 text-left"
           data-maker-see-as-couples=""
         >
-          <span className="text-[14px] font-semibold text-ink">See it as couples do</span>
+          <span className="text-[14px] font-semibold text-ink">See it as clients do</span>
           <span className="text-[12px] text-ink/50">{peekOpen ? 'Hide' : 'updates as you type'}</span>
         </button>
         {peekOpen ? <div className="pb-1">{cardFace}</div> : null}
@@ -1333,8 +1333,8 @@ export function CanvasMaker({
                 <b className="block text-ink">This card</b>
                 <span className="block">
                   {isEdit
-                    ? 'Save keeps what couples see. Hide, copy or delete it under More settings · Live · delete · copy.'
-                    : 'Create shows it to couples as soon as it has a cover, a price and what’s included — or saves it, not shown yet, until it does. Hide, copy or delete it from the card later.'}
+                    ? 'Save keeps what clients see. Hide, copy or delete it under More settings · Live · delete · copy.'
+                    : 'Create shows it to clients as soon as it has a cover, a price and what’s included — or saves it, not shown yet, until it does. Hide, copy or delete it from the card later.'}
                 </span>
                 {!isEdit ? (
                   <span className="block">
@@ -1501,7 +1501,7 @@ export function CanvasMaker({
             {/* ── PRICE — shown as "from": How the price works, the ₱ row, the basis's two main fields beside it, and Price ·
                 more for the price brackets (map row: "The basis's two main fields sit beside Price; brackets stay under
                 Price · more"). ── */}
-            <MakerGroup id="price" label="Price" aside="shown as “from”" tip="Couples see this price as “from”. The final price is by quote.">
+            <MakerGroup id="price" label="Price" aside="shown as “from”" tip="Clients see this price as “from”. The final price is by quote.">
               <FormRows width="short">
                 <div data-maker-row="price" data-price-waits={priceWaits ?? undefined}>
                   <ChosenRow
@@ -1727,7 +1727,7 @@ export function CanvasMaker({
                         <div data-maker-row="extras">
                           <OpensRow
                             name="Extras"
-                            about={{ title: 'Extras', words: 'Add-ons: priced extras · “from ₱” each · up to 12. A couple adds them to this card when they ask for a quote.' }}
+                            about={{ title: 'Extras', words: 'Add-ons: priced extras · “from ₱” each · up to 12. A client adds them to this card when they ask for a quote.' }}
                             answer={liveCounts.extras > 0 ? `${formatCount(liveCounts.extras)} set` : ''}
                             empty="Add"
                             data="extras"
@@ -1762,7 +1762,7 @@ export function CanvasMaker({
                           <div data-maker-group-row="m-shop-offers">
                             <OpensRow
                               name="Shop offers"
-                              about={{ title: 'Shop offers', words: 'Offers you made in the Offer Maker. One offer can sit on many cards; couples see only the best one.' }}
+                              about={{ title: 'Shop offers', words: 'Offers you made in the Offer Maker. One offer can sit on many cards; clients see only the best one.' }}
                               answer=""
                               empty="See"
                               data="shop-offers"
@@ -1780,7 +1780,7 @@ export function CanvasMaker({
                             <div className="pb-3 pt-1">
                               {customizationEnabled ? (
                                 <p className="text-[14px] text-ink/65">
-                                  Choices couples make on this card (always · optional · they pick) are kept as they are.{' '}
+                                  Choices clients make on this card (always · optional · they pick) are kept as they are.{' '}
                                   <Link href="/vendor-dashboard/packages" className="font-semibold text-sn-accent underline-offset-2 hover:underline">Your packages ›</Link>
                                 </p>
                               ) : (
@@ -1813,14 +1813,14 @@ export function CanvasMaker({
 
                   {/* 📝 ABOUT THIS CARD (HYBRID map Q3, 2026-11-17 "Description + video link: add in this build"; the clean
                       rebuild put both under More details). Optional; a link to a video hosted elsewhere, not the clip. */}
-                  <MakerGroup id="m-about" label="About this card" aside="optional" tip="A few sentences couples read on the full card, and a link to a video of your work.">
+                  <MakerGroup id="m-about" label="About this card" aside="optional" tip="A few sentences clients read on the full card, and a link to a video of your work.">
                     <FormRows width="short" data="about-rows">
                       <input type="hidden" name="about_present" value="1" />
                       <AboutRows description={initial?.description ?? ''} videoUrl={initial?.videoUrl ?? ''} />
                     </FormRows>
                   </MakerGroup>
 
-                  <MakerGroup id="m-pay" label="Payment schedule" line="How couples pay · first payment · no-show terms" tip="How couples pay · the reservation fee first · no-show terms.">
+                  <MakerGroup id="m-pay" label="Payment schedule" line="How clients pay · first payment · no-show terms" tip="How clients pay · the reservation fee first · no-show terms.">
                     <div className="py-1">
                       <PaymentScheduleEditor serviceId={editing?.serviceId ?? ''} initial={editing?.schedule ?? []} bare pricePhp={basis === 'fixed' ? livePricePhp : null}
                         plans={library ? library.payPlans : undefined}
@@ -1913,13 +1913,13 @@ export function CanvasMaker({
 
                   {/* ── Live · delete · copy — framed. "Couples can see it" moves to the grown card with draft #7860; until it
                       lands it stays here, so nothing is lost in between. ── */}
-                  <MakerGroup id="m-live" label="Live · delete · copy" line={isEdit ? (liveOn ? 'Couples can see it · hide · start another from this' : 'Not shown yet · show · start another from this') : 'Shown once it has a cover, a price and what’s included'}>
+                  <MakerGroup id="m-live" label="Live · delete · copy" line={isEdit ? (liveOn ? 'Clients can see it · hide · start another from this' : 'Not shown yet · show · start another from this') : 'Shown once it has a cover, a price and what’s included'}>
                     <div className="space-y-1 py-1">
                       {isEdit && editing ? (
                         <>
                           <div className="flex min-h-11 items-center justify-between gap-3">
                             <span>
-                              <span className="block text-[15px] text-ink">Couples can see it</span>
+                              <span className="block text-[15px] text-ink">Clients can see it</span>
                               <span className="block text-[13px] text-ink/55">
                                 {liveSwitchWaits ? `Waits for ${status.text}` : 'Hidden cards keep their bookings'}
                               </span>
@@ -1928,7 +1928,7 @@ export function CanvasMaker({
                               type="button"
                               role="switch"
                               aria-checked={liveOn}
-                              aria-label="Couples can see it"
+                              aria-label="Clients can see it"
                               disabled={liveSwitchWaits}
                               onClick={() => setLiveOn((v) => !v)}
                               className={SWITCH_BUTTON}
@@ -1963,7 +1963,7 @@ export function CanvasMaker({
                         </>
                       ) : (
                         <InfoTip
-                          label="Create shows it to couples as soon as it has a cover, a price and what’s included."
+                          label="Create shows it to clients as soon as it has a cover, a price and what’s included."
                           labelAs="p"
                           labelClassName="py-2 text-[14px] text-ink/65"
                           align="start"
@@ -1987,7 +1987,7 @@ export function CanvasMaker({
         <aside className="hidden tab:sticky tab:top-24 tab:block" data-maker-card="">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[16px] font-semibold text-ink">As couples see it</h3>
+              <h3 className="text-[16px] font-semibold text-ink">As clients see it</h3>
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink/45">Live</span>
             </div>
             {cardFace}
@@ -2163,7 +2163,7 @@ export function CanvasMaker({
       {ask ? (
         <CanvasSheet id="canvas-ask" title={coverageAskLine(ask.label)} open={sheet === 'ask'} onClose={() => setSheet(null)} confirmLabel={null}>
           <p className="text-[15px] leading-snug text-ink/75">
-            This card is a <b className="text-ink">{activeCategoryLabel}</b>. Couples search suppliers by what they do —
+            This card is a <b className="text-ink">{activeCategoryLabel}</b>. Clients search suppliers by what they do —
             add it and this card is found there too.
           </p>
           {askResult && askResult.tone !== 'ok' ? (
@@ -2213,7 +2213,7 @@ export function CanvasMaker({
                 </ul>
               ) : (
                 <p className="text-[15px] leading-snug text-ink/75">
-                  If a couple ever booked or asked about it, it is hidden instead, so their record stays. Otherwise it is gone.
+                  If a client ever booked or asked about it, it is hidden instead, so their record stays. Otherwise it is gone.
                 </p>
               )}
               <NotThroughForm action={deleteVendorService} className="flex flex-wrap gap-2">
@@ -2309,7 +2309,7 @@ export function CanvasMaker({
             ) : null}
             {audienceSaved ? (
               <p role="status" className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
-                Saved — couples looking for these events will find this card.
+                Saved — clients looking for these events will find this card.
               </p>
             ) : null}
           </form>
@@ -2515,10 +2515,10 @@ function SameDayRow({
     : sharedSchedule?.perDay
       ? `It shares the ${sharedSchedule.name} schedule, which takes ${formatCount(sharedSchedule.perDay)} ${sharedSchedule.perDay === 1 ? 'event' : 'events'} a day — that is the number that holds.`
       : style === 'order'
-        ? 'A couple can order this card for a date while fewer than this many orders are due on it. Couples only ever see “available”.'
+        ? 'A client can order this card for a date while fewer than this many orders are due on it. Clients only ever see “available”.'
         : style === 'piece'
-          ? 'Couples ask for how many they need. A date closes when all of them are out. Couples only ever see “available”.'
-          : [`A couple can book this card for an event on a date while fewer than this many events are booked on it.`, bookingsPerDate?.help ?? null]
+          ? 'Clients ask for how many they need. A date closes when all of them are out. Clients only ever see “available”.'
+          : [`A client can book this card for an event on a date while fewer than this many events are booked on it.`, bookingsPerDate?.help ?? null]
               .filter(Boolean)
               .join(' ');
   return (
@@ -2667,7 +2667,7 @@ function OrderLeadRow({ stored, onCount }: { stored: number | null; onCount: (n:
       <FormRow
         name="Order at least"
         line="days before the date they need it"
-        about={{ title: 'Order at least', words: 'A couple can’t order this card for a date sooner than this many days away. 0 = no rule.' }}
+        about={{ title: 'Order at least', words: 'A client can’t order this card for a date sooner than this many days away. 0 = no rule.' }}
         data="order-lead"
       >
         <span className="flex flex-none" data-maker-order-lead="">
@@ -2759,7 +2759,7 @@ function SlotRows({ existing }: { existing: VendorServiceTimeSlot[] }) {
   const next = useRef(0);
   return (
     <div className="space-y-2" data-maker-slots="">
-      <p className="text-[15px] text-ink">Exact time slots <span className="text-[13px] text-ink/55">· fixed times couples pick · every plan</span></p>
+      <p className="text-[15px] text-ink">Exact time slots <span className="text-[13px] text-ink/55">· fixed times clients pick · every plan</span></p>
       {existing.map((s) => (
         <label key={s.slot_id} className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
           <span className="text-[14px] text-ink">

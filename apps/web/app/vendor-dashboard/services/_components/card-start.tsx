@@ -11,7 +11,16 @@ import { CARD_BASE_FIELD, CARD_OPENED_FIELD, boxesOf } from '@/lib/card-merge-fi
 type Typed = HTMLInputElement | HTMLTextAreaElement;
 const TYPED = new Set(['text', 'number', 'date', 'time', 'url', 'textarea']);
 
-export function CardStart({ opened, formRef }: { opened: string; formRef: RefObject<HTMLFormElement | null> }) {
+export function CardStart({
+  opened,
+  formRef,
+  after,
+}: {
+  opened: string;
+  formRef: RefObject<HTMLFormElement | null>;
+  /** A form that stays open after its save starts over from here: what was saved. */
+  after?: { base: string; opened: string } | null;
+}) {
   // Held here, not written into the box: a redraw of the maker puts a hidden box back to what React last gave it.
   const [base, setBase] = useState('');
   useEffect(() => {
@@ -44,8 +53,8 @@ export function CardStart({ opened, formRef }: { opened: string; formRef: RefObj
   }, [formRef]);
   return (
     <>
-      <input type="hidden" name={CARD_BASE_FIELD} value={base} readOnly />
-      <input type="hidden" name={CARD_OPENED_FIELD} value={opened} readOnly />
+      <input type="hidden" name={CARD_BASE_FIELD} value={after?.base ?? base} readOnly />
+      <input type="hidden" name={CARD_OPENED_FIELD} value={after?.opened ?? opened} readOnly />
     </>
   );
 }

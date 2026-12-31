@@ -927,6 +927,8 @@ export async function loadPrintSet(
   const data: PrintSetData = {
     names: coupleNames(event.display_name),
     eyebrow: isWedding ? 'The wedding of' : solemn ? 'In loving memory of' : 'Celebrating',
+    // 🕯 The Entourage card and the poster's rolls read "The Pallbearers" at a wake (`entourageWord`).
+    solemn,
     // 📅📍 The date and the places AS THE EVENT HUB HOLDS THEM — one value, two doors (owner 2026-10-21).
     dateLabel: printedDate(event.event_date, event.event_date_precision),
     ceremonyTime: printedTime(ceremony),

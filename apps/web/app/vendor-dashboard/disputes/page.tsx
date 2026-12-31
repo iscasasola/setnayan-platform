@@ -47,7 +47,7 @@ export default async function VendorDisputesPage({ searchParams }: Props) {
       <ToolPage name="disputes">
         <ToolPin route="/vendor-dashboard/disputes" title="Disputes" />
         <p className="mt-3 text-[15px] text-[color:var(--m-slate-2)]">
-          Set up your supplier profile first. If a couple ever raises a concern
+          Set up your supplier profile first. If a client ever raises a concern
           about a booking, it&rsquo;ll show up here — and a neutral Setnayan team
           reviews it before it can affect your standing.
         </p>

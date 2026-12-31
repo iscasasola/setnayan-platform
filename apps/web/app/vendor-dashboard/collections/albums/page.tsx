@@ -102,7 +102,7 @@ export default async function AlbumsByEventPage({
         <ReadFailedNote mark="albums-bookings">We couldn&rsquo;t load your booked events right now.</ReadFailedNote>
       ) : upcoming.length + past.length === 0 ? (
         <TemplateEmpty data="albums">
-          No booked events yet — an album fills when a couple shares their Papic photos with you.
+          No booked events yet — an album fills when a client shares their Papic photos with you.
         </TemplateEmpty>
       ) : (
         <>

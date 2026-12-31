@@ -10,12 +10,14 @@
  * handed to the form's button through `CostsFormPending` (SubmitButton's `pending`), and so is a save that landed
  * (`saveLanded`, the one rule): the button then says "Saved" for a moment.
  */
-import { createContext, useContext, useState, useTransition, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { refusalWords } from '@/lib/safe-form';
 import { saveLanded } from '@/lib/saved-or-refused';
+import { COSTS_START_FIELD } from '@/lib/costs-from-base';
+import { boxesOf, type Boxes } from '@/lib/card-merge-fields';
 import { updateVendorCosts } from '../../../actions';
 
 export const COSTS_NOT_SAVED = 'That did not save. Nothing changed — please try again.';
@@ -26,11 +28,45 @@ export const CostsFormPending = createContext({ pending: false, done: false });
 export function CostsForm({ className, children }: { className?: string; children: ReactNode }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  /* 🔀 What each cost read when this form was opened, and after a save what was saved: the save writes only what differs.
+     Kept here, not read off the page again: a page drawn anew would call another host's figure this form's start. */
+  const formRef = useRef<HTMLFormElement>(null);
+  const started = useRef<Boxes>({});
+  const drawn = useRef(new Map<string, string>());
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const fd = new FormData(form);
+    // Typed before the page was ready: that is a change, so it counts from what the box was drawn with.
+    for (const el of Array.from(form.elements)) {
+      if (!(el instanceof HTMLInputElement) || !el.name || el.type === 'hidden') continue;
+      if (el.type === 'checkbox') {
+        fd.delete(el.name);
+        if (el.defaultChecked) fd.append(el.name, el.value);
+      } else fd.set(el.name, el.defaultValue);
+    }
+    started.current = boxesOf(fd);
+  }, []);
+  // The page drawn anew with another host's figure: a box nobody typed in here shows it, beside the total that counts it.
+  useEffect(() => {
+    for (const el of Array.from(formRef.current?.elements ?? [])) {
+      if (!(el instanceof HTMLInputElement) || !el.name || el.type === 'hidden' || el.type === 'checkbox') continue;
+      const before = drawn.current.get(el.name);
+      drawn.current.set(el.name, el.defaultValue);
+      if (before === undefined || before === el.defaultValue || el.value !== (started.current[el.name]?.[0] ?? '')) continue;
+      el.value = el.defaultValue;
+      started.current[el.name] = [el.defaultValue];
+    }
+  });
   const [pending, start] = useTransition();
   const readOnly = useChatReadOnly();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    const sent = boxesOf(formData);
+    formData.set(COSTS_START_FIELD, JSON.stringify(started.current));
+    setNote(null);
     setFailed(null);
     setDone(false);
     start(async () => {
@@ -40,6 +76,8 @@ export function CostsForm({ className, children }: { className?: string; childre
         const answer = await updateVendorCosts(formData);
         setFailed(refusalWords(answer));
         setDone(saveLanded(answer));
+        if (saveLanded(answer)) started.current = sent;
+        if (answer?.status === 'ok') setNote(answer.note);
       } catch (err) {
         unstable_rethrow(err);
         setFailed(COSTS_NOT_SAVED);
@@ -49,8 +87,13 @@ export function CostsForm({ className, children }: { className?: string; childre
   // 👀 Suppliers is View for this person: the same figures, not to be typed over.
   if (readOnly) return <fieldset disabled className={className}>{children}</fieldset>;
   return (
-    <form className={className} onSubmit={onSubmit} aria-busy={pending}>
+    <form className={className} onSubmit={onSubmit} ref={formRef} aria-busy={pending}>
       <CostsFormPending.Provider value={{ pending, done }}>{children}</CostsFormPending.Provider>
+      {note ? (
+        <p role="status" className="text-sm text-ink/75" data-costs-note="">
+          {note}
+        </p>
+      ) : null}
       {failed ? (
         <p role="alert" className="text-sm font-medium text-ink" data-costs-not-saved="">
           {failed}

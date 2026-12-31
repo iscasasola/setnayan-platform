@@ -79,7 +79,7 @@ export default async function VendorActivitiesPage({
       unread={
                   <TemplateFail data="activities">
                     <strong>We couldn&rsquo;t load your segments.</strong> Your list has not been emptied
-                    and couples can still pick from it — reload before writing it out again.
+                    and clients can still pick from it — reload before writing it out again.
                   </TemplateFail>
       }
       questions={

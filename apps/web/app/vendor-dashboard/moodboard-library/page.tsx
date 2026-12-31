@@ -167,12 +167,12 @@ export default async function StylistMoodboardLibraryPage() {
         title="Moodboard library"
         right={assets.length > 0 ? `${formatCount(assets.length)} ${assets.length === 1 ? 'upload' : 'uploads'}` : undefined}
         sub={
-          <InfoTip label="Your real work, credited, on couples’ mood boards." align="start">
+          <InfoTip label="Your real work, credited, on clients’ mood boards." align="start">
             Upload photos of your real work, tag the color regions, and Setnayan will review them for the shared
-            inspiration library. Once approved, couples browsing that part of their mood board see your photo with your
+            inspiration library. Once approved, clients browsing that part of their mood board see your photo with your
             shop credited underneath — and can walk straight from it to you. Every photo is watermarked with SETNAYAN on
             our side before it is stored, and screened for QR codes, web addresses, social handles, email addresses and
-            your own contact details — those would take couples around Setnayan rather than through it, and your shop is
+            your own contact details — those would take clients around Setnayan rather than through it, and your shop is
             already named under every photo. Names on a backdrop or a welcome sign are fine; we just look at those
             ourselves before they go live.
           </InfoTip>

@@ -149,12 +149,12 @@ import { readMyChangeRequests, readOpenChangeRequests, readProposeTargets } from
 import { proposableOps } from '@/lib/change-requests';
 import { COORDINATOR_TRADE_SERVICES, askIsBookedCoordinator } from '@/lib/coordinator-trade';
 import type { DelegateArea } from '@/lib/delegate-areas';
+import { holdsAnySpecialization } from '@/lib/vendor-specialization-gate';
 import { delegateAccessHasExpired } from '@/lib/delegate-access-window';
-import { holdsSpecialization } from '@/lib/vendor-specialization-gate';
 import { resolveEventFeeGate, resolveFeeEnforcement } from '@/lib/vendor-event-fee-access.server';
 import { redactBriefForStage, reconcileStageWithPayload } from '@/lib/event-access-stage';
 import { EventLockedByFee } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
-import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
+import { bookedForOf } from '@/lib/vendor-event-roles';
 // ONE definition of a category's name. A file-local `CATEGORY_LABELS` used to
 // live here with 28 of the 52 categories, so `CATEGORY_LABELS[c] ?? c` printed
 // the RAW ENUM KEY for the other 24 — `funeral_home`, `crew_meals`,
@@ -194,7 +194,7 @@ import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } 
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
 import { RoleNotRead } from '../../_components/role-not-read';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
@@ -536,7 +536,7 @@ function fmtPesoCentavos(centavos: number | null): string {
 
 /** Initials for the avatar — from the event display name (never a guest name). */
 function coupleNameOrFallback(name: string | null): string {
-  return name?.trim() || 'This couple';
+  return name?.trim() || 'This client';
 }
 
 function initials(name: string | null): string {
@@ -886,6 +886,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const askableAreas = FLOOR_REQUESTABLE_AREAS.filter((a) => !myGrants[a]) as DelegateArea[];
   // Who answers this client's ask: the same question the answer itself asks.
   const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
+  // The booth is dressed by whoever works the day, as its two writes ask.
+  const worksTheDay = mayAnswer || (isBooked && (await dayReach(supabase, user.id, profile.vendor_profile_id, eventId)) !== null);
   // 🚪 "THEIR EVENT" (owner 2026-11-21): a booked supplier who is NOT the coordinator gets a short list of links to only
   // their parts — here and in the chat. The coordinator has the hosts' dashboard instead ("Open their event").
   const theirEvent =
@@ -2402,19 +2404,19 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           "nothing owed for this couple". */}
       {clientFeeBillsRead === FEE_BILLS_UNREADABLE ? (
         <ReadFailedNote mark="client-fee-bills">
-          We couldn&rsquo;t load your booking fees for this couple right now. {MONEY_NOT_OWED}
+          We couldn&rsquo;t load your booking fees for this client right now. {MONEY_NOT_OWED}
         </ReadFailedNote>
       ) : null}
       {clientWaivedRead === FEE_BILLS_UNREADABLE ? (
-        <ReadFailedNote mark="client-fee-waived">We couldn&rsquo;t load your waived fees for this couple just now.</ReadFailedNote>
+        <ReadFailedNote mark="client-fee-waived">We couldn&rsquo;t load your waived fees for this client just now.</ReadFailedNote>
       ) : (
         <WaivedFeeRows charges={clientWaived} />
       )}
     </>
   );
 
+  const notOpenYet = waitsForASeat ? <NotOpenToYouYet /> : null;
   const badgesRow = (
-    <>
     <div className="mt-2 flex flex-wrap items-center gap-2">
       {runsThisEvent ? (
         <Badge tone="quiet" data="coordinator">{runThisEvent?.seatWord ?? 'Coordinator'}</Badge>
@@ -2457,8 +2459,6 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </span>
       ))}
     </div>
-    {waitsForASeat ? <NotOpenToYouYet /> : null}
-    </>
   );
 
   // ⏳ WHAT WAITS FOR THE SHOP'S ANSWER, first on Details: the booking ask, then the two answers Today used to own (date
@@ -2511,6 +2511,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         {metaBits.length > 0 ? (
           <p className="mt-0.5 truncate text-sm text-ink/55">{metaBits.join(' · ')}</p>
         ) : null}
+        {notOpenYet}
         {answerSaid}
         {askAnswerBlock}
         {badgesRow}
@@ -2684,6 +2685,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       foundLine={foundLine}
       isBooked={isBooked}
       mayChange={mayAnswer}
+      worksTheDay={worksTheDay}
       paletteEntries={paletteEntries}
       mealEntries={mealEntries}
       monogramSvg={monogramSvg}
@@ -2842,6 +2844,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     threadSearch: supplierThreadNoticeSearch(search as Readonly<Record<string, string | string[] | undefined>>),
     // 🧾 Details › Agreed now, as drawn (part G, 20 Nov): Venue · Hosts · Coordinator · Supplier · Stage — every one a
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
+    notOpenYet,
     answerSaid,
     waitsOnYou,
     bookingEnded: !isBooked && endingsRead.some((e) => bookingHasEnded(e.read)),
@@ -2851,6 +2854,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       hosts: hostRows(brief.hosts)?.map((h) => h.name),
       roster: isBooked ? (brief as { vendor_roster?: unknown }).vendor_roster : undefined,
       coordinatorTrade: COORDINATOR_TRADE_SERVICES,
+      supplierCoordinates: theBookedCoordinator,
       supplier: profile.business_name,
       stage: isBooked ? 'Booked' : lockRequest ? ASKED : isAccepted ? 'Quote accepted' : proposalRowsError || !money ? null : isQuoted ? 'Quoted' : 'Inquiry',
     }),
@@ -2931,17 +2935,21 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
   // SCRIPT — the host/MC prep surface (owner-locked 2026-08-01). Gated on the
   // same entitlement the day-of Stage-Script desk uses, so exactly one trade
-  // sees the tab. `eventTiles` narrows to what this vendor was actually booked
+  // sees the tab. `booked` narrows to what this vendor was actually booked
   // for, via the shipped category→tile bridge.
+  const { data: bookedServices, error: bookedServicesError } = isBooked
+    ? await supabase.rpc('get_vendor_booked_service_categories', { p_event_id: eventId })
+    : { data: null, error: null };
+  if (bookedServicesError) logQueryError('vendorClient.bookedServices', bookedServicesError, { eventId }, 'graceful_degrade');
   const scriptAccess = await resolveVendorSpecializationAccessForVendor(
     supabase,
     profile.vendor_profile_id,
     {
       services: (profile as { services?: string[] | null }).services,
-      eventTiles: tilesForVendorCategories(brief.booked_categories),
+      booked: bookedForOf({ categories: brief.booked_categories, serviceCategories: bookedServicesError ? 'unread' : (bookedServices as string[] | null) }),
     },
   );
-  const showScript = holdsSpecialization(scriptAccess, 'stage_script');
+  const showScript = holdsAnySpecialization(scriptAccess, 'stage_script');
 
   const scriptNode = showScript ? (
     <ScriptTab
@@ -2956,7 +2964,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // Song Desk mounts on (`song_desk`, narrowed to what this shop was booked for above) — no new flag. The body is the
   // shipped desk itself (their sets in running order, the hosts' picks by moment, the requests), not a second copy.
   // Booked and fee-unlocked only: the desk's own reads assume a booked act, and the fee still withholds the event.
-  const showSongs = isBooked && feeUnlocked && holdsSpecialization(scriptAccess, 'song_desk');
+  const showSongs = isBooked && feeUnlocked && holdsAnySpecialization(scriptAccess, 'song_desk');
   const songsNode = showSongs ? (
     <Suspense
       fallback={
@@ -3131,7 +3139,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </p>
         <p className="flex items-center gap-2 rounded-lg bg-raised px-3 py-2.5 text-sm text-ink/55">
           <Wallet aria-hidden className="h-4 w-4 shrink-0 text-ink/40" /> A payment
-          schedule and couple-logged payments appear here once they book you
+          schedule and client-logged payments appear here once they book you
           {threadId ? '' : ' and you start a conversation'}.
         </p>
       </div>
@@ -3711,7 +3719,7 @@ function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag
                 .
               </>
             ) : (
-              'This couple has booked you on a previous event.'
+              'This client has booked you on a previous event.'
             )}
           </p>
         </div>
@@ -3742,6 +3750,8 @@ function OverviewTab(props: {
   isBooked: boolean;
   /** This reader may change the client (`mayChangeClient`); others get no form to write a photo challenge and no mood-board door. */
   mayChange: boolean;
+  /** This reader works this event's day (`dayReach`): the booth's poster and words are theirs to change. */
+  worksTheDay: boolean;
   paletteEntries: { key: string; label: string; colors: string[] }[];
   mealEntries: [string, number][];
   monogramSvg: string | null;
@@ -3811,6 +3821,7 @@ function OverviewTab(props: {
     foundLine,
     isBooked,
     mayChange,
+    worksTheDay,
     paletteEntries,
     mealEntries,
     monogramSvg,
@@ -3854,7 +3865,7 @@ function OverviewTab(props: {
           <div className="min-w-0">
             <p className="text-sm font-semibold">Invite them to Setnayan — free</p>
             <p className="mt-0.5 text-sm text-ink/65">
-              This couple lives in your own book. Invite them and their planning syncs here
+              This client lives in your own book. Invite them and their planning syncs here
               automatically.
             </p>
           </div>
@@ -4230,7 +4241,7 @@ function OverviewTab(props: {
               {completion?.deposit_proof_url ? (
                 <ProofImage
                   url={completion.deposit_proof_url}
-                  alt="The payment proof this couple sent"
+                  alt="The payment proof this client sent"
                   className="pl-8"
                 />
               ) : null}
@@ -4268,7 +4279,7 @@ function OverviewTab(props: {
                 {completion?.deposit_proof_url ? (
                   <ProofImage
                     url={completion.deposit_proof_url}
-                    alt="What this couple sent as proof"
+                    alt="What this client sent as proof"
                     className="mt-2"
                   />
                 ) : null}
@@ -4288,7 +4299,7 @@ function OverviewTab(props: {
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-ink/70">
-                <span className="font-medium text-ink">A couple recorded a payment.</span> The date is
+                <span className="font-medium text-ink">A client recorded a payment.</span> The date is
                 held for you. Confirm that it reached the shop to lock it in.
               {/* ── THE RECEIPT, BIG ENOUGH TO JUDGE (owner, live, 2026-09-20) ──
                   This was the words "View proof" and nothing else, on the one
@@ -4302,7 +4313,7 @@ function OverviewTab(props: {
                 {completion?.deposit_proof_url ? (
                   <ProofImage
                     url={completion.deposit_proof_url}
-                    alt="The payment proof this couple sent"
+                    alt="The payment proof this client sent"
                     className="mt-2"
                   />
                 ) : null}
@@ -4384,7 +4395,7 @@ function OverviewTab(props: {
           poster belongs to the vendor's presence at the event, not to the
           cocktail room, so a vendor whose booth sits in the reception must be
           able to dress it — matching vendor_set_booth_poster's wider gate. */}
-      {isBooked && mayChange ? (
+      {isBooked && worksTheDay ? (
         <BoothPosterCard
           eventId={eventId}
           vendorProfileId={vendorProfileId}
@@ -4396,7 +4407,7 @@ function OverviewTab(props: {
       {/* Booth Studio — the words on the booth, drawn in the couple's palette.
           Same reach as the poster (any BOOKED vendor, the RPC's own gate) and
           dark behind the same flag the 3D renderer reads. */}
-      {isBooked && mayChange && boothStudioEnabled() ? (
+      {isBooked && worksTheDay && boothStudioEnabled() ? (
         <BoothStudioCard eventId={eventId} initial={boothStudioContent} />
       ) : null}
 
@@ -4645,7 +4656,7 @@ function ScheduleTab(props: {
           <p className="text-sm text-ink/55">The hosts haven&rsquo;t built their run-of-show yet.</p>
         )}
         <p className="text-sm text-ink/55">
-          Proposing a call time, handovers and change requests open once this couple books you.
+          Proposing a call time, handovers and change requests open once this client books you.
         </p>
       </div>
     );
@@ -4981,7 +4992,7 @@ function ScheduleTab(props: {
                 />
               </label>
               <SubmitButton className="button-primary" pendingLabel="Sending…">
-                Send to couple
+                Send to the hosts
               </SubmitButton>
             </StayForm>
           </details>
@@ -5016,7 +5027,7 @@ function ScheduleTab(props: {
                           </span>
                         </p>
                         <p className="text-[11px] text-ink/50">
-                          {isCoupleRaised ? 'Couple proposed' : 'You proposed'} · {fmtCODate(co.created_at)}
+                          {isCoupleRaised ? 'The hosts proposed' : 'You proposed'} · {fmtCODate(co.created_at)}
                           {co.proposed_due_date ? ` · due ${fmtCODate(co.proposed_due_date)}` : ''}
                         </p>
                         {co.description ? <p className="mt-1 text-xs text-ink/60">{co.description}</p> : null}

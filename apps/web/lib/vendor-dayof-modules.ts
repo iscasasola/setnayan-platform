@@ -98,7 +98,7 @@ export const DAY_OF_FAMILY_META: Record<
   capture: {
     label: 'Capture the day',
     blurb:
-      'Your shot list against the couple’s live timeline, and a quick way to hand albums over as you go.',
+      'Your shot list against the hosts’ live timeline, and a quick way to hand albums over as you go.',
   },
   serve: {
     label: 'Serve the guests',
@@ -107,7 +107,7 @@ export const DAY_OF_FAMILY_META: Record<
   },
   perform: {
     label: 'Run your set',
-    blurb: 'Your set against the couple’s run-of-show, so you go on knowing the room.',
+    blurb: 'Your set against the hosts’ run-of-show, so you go on knowing the room.',
   },
   setup: {
     label: 'Set the room',
@@ -254,6 +254,13 @@ export type DayOfModule = {
    */
   defaultOnForFolders?: readonly WeddingFolder[];
   /**
+   * 🎤 A shop booked to host and for nothing else that performs keeps this tool to switch on, but doesn't start with it
+   * (the songs). A shop booked as host AND band starts with it.
+   */
+  startsOffForAHost?: boolean;
+  /** …and starts with this one, whatever else it was booked for. */
+  startsOnForAHost?: boolean;
+  /**
    * The hub tool record this module draws (`lib/hub-tools.ts` HUB_TOOL_LIBRARY key) — inline, by its template, its rows
    * in the ONE home `vendor_hub_tool_entries` (controller, DECISION_LOG 23 Nov 2026). Any shop may switch it on
    * (`alwaysAvailable`); it also starts ON when Admin › Categories › Hub tools suggests it for a booked category
@@ -266,7 +273,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'run_of_show',
     label: 'Run of show & countdown',
-    blurb: 'The couple’s live timeline, with the next moment counting down.',
+    blurb: 'The hosts’ live timeline, with the next moment counting down.',
     defaultOnFor: ['coordinate', 'capture', 'serve', 'perform', 'setup'],
     alwaysAvailable: true,
     requiresGrant: false,
@@ -274,15 +281,15 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'pax_headcount',
     label: 'Headcount',
-    blurb: 'Attending of invited, live from the couple’s RSVPs.',
+    blurb: 'Attending of invited, live from the hosts’ guest list.',
     defaultOnFor: ['coordinate', 'serve', 'capture'],
     alwaysAvailable: true,
     requiresGrant: false,
   },
   {
     id: 'delivery_handover',
-    label: 'Hand over to the couple',
-    blurb: 'Mark your deliverable done and let the couple acknowledge it.',
+    label: 'Hand over to the hosts',
+    blurb: 'Mark your deliverable done and let the hosts acknowledge it.',
     defaultOnFor: ['coordinate', 'capture', 'serve', 'perform', 'setup'],
     alwaysAvailable: true,
     requiresGrant: false,
@@ -335,8 +342,9 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
     // (`lib/specialized-tools.ts`).
     id: 'setlist',
     label: 'Song bank',
-    blurb: 'The songs you play; couples request and preview.',
+    blurb: 'The songs you play; clients request and preview.',
     defaultOnFor: ['perform'],
+    startsOffForAHost: true,
     alwaysAvailable: false,
     requiresGrant: false,
   },
@@ -424,6 +432,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
     label: 'Set list',
     blurb: 'Your sets for the night, in order.',
     defaultOnFor: ['perform'],
+    startsOffForAHost: true,
     alwaysAvailable: true,
     requiresGrant: false,
     hubTool: 'set_list',
@@ -442,7 +451,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'entourage',
     label: 'Entourage',
-    blurb: 'The couple’s entourage, one row per person, with their role.',
+    blurb: 'The hosts’ entourage, one row per person, with their role.',
     defaultOnFor: [],
     alwaysAvailable: true,
     requiresGrant: false,
@@ -488,7 +497,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'proofs_and_approval',
     label: 'Proofs & approval',
-    blurb: 'Each proof you send, ticked when the couple approves it.',
+    blurb: 'Each proof you send, ticked when the hosts approve it.',
     defaultOnFor: [],
     alwaysAvailable: true,
     requiresGrant: false,
@@ -616,6 +625,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
     label: 'Rehearsal & cues',
     blurb: 'Rehearsal times and each cue in order, moved on with Next as the run goes.',
     defaultOnFor: [],
+    startsOnForAHost: true,
     alwaysAvailable: true,
     requiresGrant: false,
     hubTool: 'rehearsal_and_cues',
@@ -687,24 +697,48 @@ function booked<T>(
   return new Set([...read(services)].filter((x) => theirs.has(x)));
 }
 
+const HOST: WeddingTile = 'host_mc';
+
+/** The tiles a shop performs with on this event: the host, a band, a choir… */
+function performingTiles(services: readonly string[] | null | undefined, eventTiles?: readonly string[] | null): Set<string> {
+  const only = eventTiles && eventTiles.length > 0 ? new Set(tilesOfServiceNames(eventTiles)) : null;
+  return new Set(
+    tilesOfServiceNames(services).filter((t) => {
+      const folder = TILE_PARENT[t as WeddingTile];
+      return folder && FOLDER_FAMILY[folder] === 'perform' && (!only || only.has(t));
+    }),
+  );
+}
+
+/** What a shop's kinds on an event switch on before anybody chose: one rule for the Hub and for the Shop's own list. */
+export function startingToolsFor(services: readonly string[] | null | undefined, eventTiles?: readonly string[] | null): (m: DayOfModule) => boolean {
+  // Services that name no family (an officiant, a kind added later) start as `setup`, as `resolveDayOfFamily` says:
+  // nobody's Hub starts with no tool at all.
+  let families = booked(familiesForServices, services, eventTiles);
+  if (families.size === 0) families = new Set<DayOfFamily>(['setup']);
+  const folders = booked(foldersForServices, services, eventTiles);
+  const performs = booked(performingTiles, services, eventTiles);
+  const hosts = performs.has(HOST);
+  const hostsOnly = hosts && performs.size === 1;
+  return (m) =>
+    (m.defaultOnFor.some((f) => families.has(f)) && !(hostsOnly && m.startsOffForAHost)) ||
+    (m.defaultOnForFolders ?? []).some((f) => folders.has(f)) ||
+    (hosts && m.startsOnForAHost === true);
+}
+
 export function resolveModules(
   services: readonly string[] | null | undefined,
   eventTiles: readonly string[] | null | undefined,
   override?: readonly string[] | null,
   hub?: HubToolInput,
 ): ResolvedModule[] {
-  // Services that name no family (an officiant, a kind added later) start as `setup`, as `resolveDayOfFamily` says:
-  // nobody's Hub starts with no tool at all.
-  let families = booked(familiesForServices, services, eventTiles);
-  if (families.size === 0) families = new Set<DayOfFamily>(['setup']);
-  const folders = booked(foldersForServices, services, eventTiles);
+  const families = booked(familiesForServices, services, eventTiles);
+  const starts = startingToolsFor(services, eventTiles);
   const overrideSet = override ? new Set(override) : null;
   return DAY_OF_MODULES.filter((m) => !(m.hubTool && hub?.inactive.has(m.hubTool))).map((m) => {
-    const defaultOn =
-      m.defaultOnFor.some((f) => families.has(f)) ||
-      (m.defaultOnForFolders ?? []).some((f) => folders.has(f)) ||
-      Boolean(m.hubTool && hub?.suggested.has(m.hubTool));
-    const available = defaultOn || m.alwaysAvailable;
+    const defaultOn = starts(m) || Boolean(m.hubTool && hub?.suggested.has(m.hubTool));
+    // Offered to its own family even where it doesn't start on (a host's Song bank).
+    const available = defaultOn || m.alwaysAvailable || m.defaultOnFor.some((f) => families.has(f));
     const enabled = overrideSet
       ? overrideSet.has(m.id)
       : defaultOn;

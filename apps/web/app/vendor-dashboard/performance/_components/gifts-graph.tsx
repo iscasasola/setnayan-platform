@@ -24,7 +24,7 @@ const rowsOf = (g: GiftsToBookings): SourceRow[] => [
   { key: 'plain-deciding', label: 'Not gifted · still deciding', count: g.plainDeciding },
 ];
 
-const EMPTY_LINE = 'Shows once couples ask you about your services.';
+const EMPTY_LINE = 'Shows once clients ask you about your services.';
 
 /** One window's gifts card. `data` null = the read was refused; undefined never reaches here (not opened = no card). */
 export function giftsSpec(data: GiftsToBookings | null, more?: GiftsRecFacts): GraphSpec {
@@ -34,7 +34,7 @@ export function giftsSpec(data: GiftsToBookings | null, more?: GiftsRecFacts): G
   return {
     k: 'gifts',
     title: GIFTS_TITLE,
-    src: 'Counts · couples who asked · booked, split by whether you gave them a gift',
+    src: 'Counts · clients who asked · booked, split by whether you gave them a gift',
     tag: 'new',
     state: data === null ? 'unread' : empty ? 'empty' : 'ok',
     pic: <SourceBars rows={rowsOf(empty || data === null ? SAMPLE : data)} />,

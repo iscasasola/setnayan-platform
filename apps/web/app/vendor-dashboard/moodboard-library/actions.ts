@@ -471,7 +471,7 @@ async function uploadStylistAssetOrThrow(
   if (file && shopPhotoRef) throw new Error('Pick one photo at a time.');
   if (!label && assetType !== SUPPLIER_GALLERY_ASSET_TYPE) throw new Error('label required');
   if (shopPhotoRef && assetType !== SUPPLIER_GALLERY_ASSET_TYPE) {
-    throw new Error('Photos from your shop go to the couples’ inspiration library.');
+    throw new Error('Photos from your shop go to the clients’ inspiration library.');
   }
 
   const isGallery = assetType === SUPPLIER_GALLERY_ASSET_TYPE;
@@ -710,7 +710,7 @@ export async function importEditorialMediaToGallery(input: ImportToGalleryInput)
   }
   if (row.hidden_by_couple) {
     throw new Error(
-      'The hosts hid this photo on their own story, so it can’t go on other couples’ mood boards.',
+      'The hosts hid this photo on their own story, so it can’t go on other clients’ mood boards.',
     );
   }
 
@@ -887,7 +887,7 @@ async function importSuggestionToGallery(
     row: {
       asset_type: SUPPLIER_GALLERY_ASSET_TYPE,
       asset_subtype: slot.slotKey,
-      label: `${libraryPartLabel(slot.slotKey, parts) ?? 'Inspiration'} · suggested to a couple`,
+      label: `${libraryPartLabel(slot.slotKey, parts) ?? 'Inspiration'} · suggested to a client`,
       source: 'stylist_upload',
       // EVENT-LINKED: the event it was suggested on (the "event" of the four links). Never read by a couple —
       // source_event_id stays revoked from anon/authenticated (MB11).

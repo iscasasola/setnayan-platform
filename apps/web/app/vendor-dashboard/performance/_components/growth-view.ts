@@ -262,12 +262,12 @@ export function buildGrowthView(inp: GrowthInputs): GrowthView {
   const title = !v
     ? 'We couldn’t load your reply time just now.'
     : v.shown
-      ? `Couples see “${v.label}” on your shop.`
+      ? `Clients see “${v.label}” on your shop.`
       : v.reason === 'too_slow'
-        ? `Your typical reply is about ${formatReplyMinutes(v.medianMinutes)} — couples see nothing yet.`
+        ? `Your typical reply is about ${formatReplyMinutes(v.medianMinutes)} — clients see nothing yet.`
         : v.reason === 'away'
           ? 'Hidden while you have not signed in for a week.'
-          : 'Couples see nothing yet about how fast you reply.';
+          : 'Clients see nothing yet about how fast you reply.';
 
   // §2 details (12 months, the shipped inquiry analytics)
   const ia = inp.inquiry;
@@ -320,7 +320,7 @@ export function buildGrowthView(inp: GrowthInputs): GrowthView {
       ? [
           { title: 'Days booked ahead', line: `${formatCount(cap.load.next30DaysBooked)} in next 30 · ${formatCount(cap.load.next90DaysBooked)} in next 90`, strong: formatCount(cap.load.upcomingBookedDays) },
           { title: 'Bookings ahead', line: 'Some days hold more than one booking', strong: formatCount(cap.load.upcomingBookings) },
-          { title: 'Couples waiting', line: `Across ${formatCount(cap.waitlist.length)} ${plural(cap.waitlist.length, 'date', 'dates')} you weren’t free`, strong: formatCount(cap.waitlistTotal) },
+          { title: 'Clients waiting', line: `Across ${formatCount(cap.waitlist.length)} ${plural(cap.waitlist.length, 'date', 'dates')} you weren’t free`, strong: formatCount(cap.waitlistTotal) },
         ]
       : null;
   const dates: Row[] | null = cap && cap.waitlist.length ? cap.waitlist.map((d) => ({ title: fmtDate(d.date), strong: `${formatCount(d.waiting)} waiting` })) : null;

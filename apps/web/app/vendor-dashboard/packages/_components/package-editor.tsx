@@ -355,7 +355,7 @@ export function PackageEditor({
         return;
       }
       if (res.status === 'frozen') {
-        setServerError('A couple has booked this bundle, so its contents and price stay as agreed. Nothing was saved. You can still change its name, or make a new bundle.');
+        setServerError('A client has booked this bundle, so its contents and price stay as agreed. Nothing was saved. You can still change its name, or make a new bundle.');
         return;
       }
       if (res.status === 'invalid') {
@@ -457,7 +457,7 @@ export function PackageEditor({
         <ActionButton tone="ok" main icon={Check} label={pending ? 'Saving…' : 'Save to my shop'} onClick={save} waiting={pending || nameFair.length > 0} data-testid="bundle-save" />
         {/* ⏸ NOT WIRED YET, drawn waiting: sending a bundle as a quote must copy each card at its lowest, the extra
             discount and this plan into the quote's own lines (9 Nov freeze ruling) — the quote maker's job, next slice. */}
-        <ActionButton tone="brand" main icon={Send} label="Send to this couple" title="Send to this couple — opens from a couple’s chat, coming next" waiting data-bundle-send="" />
+        <ActionButton tone="brand" main icon={Send} label="Send to this client" title="Send to this client — opens from a client’s chat, coming next" waiting data-bundle-send="" />
       </EqualRow>
     </>
   );
@@ -520,10 +520,10 @@ export function PackageEditor({
           {saved ? (
             <p role="status" className="flex items-center gap-2 px-4 text-[13px] font-medium text-success-700">
               <Check aria-hidden className="h-4 w-4" strokeWidth={2} /> {live ? (
-                'Saved · couples see it on your page.'
+                'Saved · clients see it on your page.'
               ) : (
                 <span data-bundle-saved-offline="">
-                  Saved · couples don’t see it yet.{' '}
+                  Saved · clients don’t see it yet.{' '}
                   <Link href="/vendor-dashboard/services#bundles" className="font-semibold text-link underline">
                     Turn it online
                   </Link>
@@ -900,9 +900,9 @@ export function PackageEditor({
         </div>
 
         {/* ---- What the couple gets, as they will see it — beside the form from 701 ---- */}
-        <aside className="hidden pt-4 tab:block" aria-label="As couples see it">
+        <aside className="hidden pt-4 tab:block" aria-label="As clients see it">
           <div className="sticky top-4 space-y-3 pr-4">
-            <p className={SHEET_LABEL}>As couples see it · live</p>
+            <p className={SHEET_LABEL}>As clients see it · live</p>
             {preview}
           </div>
         </aside>

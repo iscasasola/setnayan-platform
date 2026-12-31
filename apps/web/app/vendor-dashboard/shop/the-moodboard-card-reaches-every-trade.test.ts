@@ -31,8 +31,8 @@ function fakeProfile(services: string[]): VendorProfileRow {
 
 function couplesSeeHrefs(hasAccess: boolean, hasMusicRepertoireAccess = false): string[] {
   const shelves = shopToolShelves(hasAccess, hasMusicRepertoireAccess);
-  const shelf = shelves.find((s) => s.key === 'couples-see');
-  assert.ok(shelf, 'the couples-see shelf must exist');
+  const shelf = shelves.find((s) => s.key === 'clients-see');
+  assert.ok(shelf, 'the clients-see shelf must exist');
   return shelf!.tools.map((t) => t.href);
 }
 

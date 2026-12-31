@@ -52,6 +52,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { parseGuestQrPayload } from '@/lib/checkin';
+import { findRefusalFor, scanRefusalFor } from '@/lib/scan-refusal.server';
 import { readShotPhotos, readShotSetup } from '@/lib/supplier-shot-photos.server';
 import { readGuestSession } from '@/lib/guest-session';
 import { realNameParts, withoutPlaceholderWord } from '@/lib/seat-placeholder-words';
@@ -207,7 +208,7 @@ async function claim(eventId: string, coverageId: number, raw: string, via: 'qr'
   });
   if (error) {
     logQueryError('supplierScan.claim', error, { eventId, coverageId });
-    return { outcome: 'refused', message: scanRefusalWords(`${error.message ?? ''} ${error.code ?? ''}`) };
+    return { outcome: 'refused', message: await scanRefusalFor({ userId: user.id, eventId, coverageId }, error) };
   }
   const a = (data ?? {}) as {
     outcome?: string;
@@ -283,7 +284,7 @@ async function findGuests(eventId: string, coverageId: number, query: string): P
   const { data, error } = await supabase.rpc('supplier_scan_find', { p_event_id: eventId, p_coverage_id: coverageId, p_query: q });
   if (error) {
     logQueryError('supplierScan.find', error, { eventId, coverageId });
-    return { ok: false, error: findRefusalWords(`${error.message ?? ''} ${error.code ?? ''}`) };
+    return { ok: false, error: await findRefusalFor({ userId: user.id, eventId, coverageId }, error) };
   }
   type Row = { found_guest_id: string; found_first_name: string | null; found_last_initial: string | null };
   // An unnamed +1 seat ("TBA") is nobody to find by name.
@@ -315,6 +316,14 @@ async function findGuests(eventId: string, coverageId: number, query: string): P
   };
 }
 
+/** The refusal's words for the person signed in here, asked only once something was refused. */
+async function refusalOf(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, coverageId: number, error: { message?: string; code?: string }): Promise<string> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user ? scanRefusalFor({ userId: user.id, eventId, coverageId }, error) : 'Please sign in again.';
+}
+
 /** Ready on one number: its ordered guests go ready and each is told on their Event Hub — the database writes both. */
 async function markReady(
   eventId: string,
@@ -326,7 +335,7 @@ async function markReady(
   const { data, error } = await supabase.rpc('supplier_scan_ready', { p_event_id: eventId, p_coverage_id: coverageId, p_number: number });
   if (error) {
     logQueryError('supplierScan.ready', error, { eventId, coverageId });
-    return { ok: false, error: scanRefusalWords(`${error.message ?? ''} ${error.code ?? ''}`) };
+    return { ok: false, error: await refusalOf(supabase, eventId, coverageId, error) };
   }
   return { ok: true, told: Number(data ?? 0) };
 }
@@ -371,7 +380,7 @@ async function sessionOpen(eventId: string, coverageId: number): Promise<{ ok: t
   const { data, error } = await supabase.rpc('supplier_scan_session_open', { p_event_id: eventId, p_coverage_id: coverageId });
   if (error) {
     logQueryError('supplierScan.session_open', error, { eventId, coverageId });
-    return { ok: false, error: scanRefusalWords(`${error.message ?? ''} ${error.code ?? ''}`) };
+    return { ok: false, error: await refusalOf(supabase, eventId, coverageId, error) };
   }
   const d = (data ?? {}) as { number?: number; guests?: number };
   return { ok: true, number: Number(d.number), guests: Number(d.guests ?? 0) };
@@ -390,7 +399,7 @@ async function sessionDone(
   const { data, error } = await supabase.rpc('supplier_scan_session_done', { p_event_id: eventId, p_coverage_id: coverageId, p_prints: prints, p_photos: Math.min(photos, 999) });
   if (error) {
     logQueryError('supplierScan.session_done', error, { eventId, coverageId });
-    return { ok: false, error: scanRefusalWords(`${error.message ?? ''} ${error.code ?? ''}`) };
+    return { ok: false, error: await refusalOf(supabase, eventId, coverageId, error) };
   }
   const d = (data ?? {}) as { outcome?: string; number?: number; guests?: number; prints?: number };
   if (d.outcome === 'done') return { ok: true, outcome: 'done', number: Number(d.number), guests: Number(d.guests), prints: Number(d.prints) };

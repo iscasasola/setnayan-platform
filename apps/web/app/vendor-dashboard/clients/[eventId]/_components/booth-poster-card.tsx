@@ -69,7 +69,7 @@ export function BoothPosterCard({
       <h2 className="home-k2 !m-0 flex items-center gap-2">
         <ImageIcon aria-hidden className="h-4 w-4 text-terracotta" />
         <InfoTip label="Your booth poster" align="start">
-          Design something for <em>this</em> wedding — it goes on your booth in the hosts&rsquo; 3D plan, where their
+          Design something for <em>this</em> event — it goes on your booth in the hosts&rsquo; 3D plan, where their
           guests will walk past it. Your company logo shows alongside it automatically, so the poster is free for the
           artwork.
         </InfoTip>

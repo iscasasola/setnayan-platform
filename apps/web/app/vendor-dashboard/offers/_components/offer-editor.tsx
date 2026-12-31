@@ -95,7 +95,7 @@ function verdict(d: Offer, c: OfferCard, others: readonly Offer[], today: string
   const pay = c.pricePhp == null ? null : c.pricePhp - (best?.savingsPhp ?? 0);
   const st = offerStatus(d, today);
   if (!reaches(d, c.id)) return { ok: false, short: 'Doesn’t reach this card', full: 'Doesn’t reach this card · pick it under 2', pay };
-  if (st.k !== 'run') return { ok: false, short: `${st.label} · couples don’t see it`, full: `${st.label} · couples don’t see it${st.k === 'off' ? ' · switch it on in the list' : st.k === 'ended' ? ' · set a later date under 5' : ''}`, pay };
+  if (st.k !== 'run') return { ok: false, short: `${st.label} · clients don’t see it`, full: `${st.label} · clients don’t see it${st.k === 'off' ? ' · switch it on in the list' : st.k === 'ended' ? ' · set a later date under 5' : ''}`, pay };
   if (!hasPrice(d) && !hasFirstPayment(d) && !hasGift(d)) return { ok: false, short: 'Nothing picked yet', full: 'Nothing picked yet · choose what they get under 3', pay };
   const t: string[] = [];
   let ok = true;
@@ -107,8 +107,8 @@ function verdict(d: Offer, c: OfferCard, others: readonly Offer[], today: string
       const mine = offAmount(d, c.pricePhp);
       t.push(
         best && best.savingsPhp === mine
-          ? `${winner} wins here · same as this one (${peso(mine)} each) · couples pay ${peso(c.pricePhp - mine)} either way`
-          : `${winner} saves more here (${peso(best?.savingsPhp ?? 0)} vs ${peso(mine)}) · couples see that one`,
+          ? `${winner} wins here · same as this one (${peso(mine)} each) · clients pay ${peso(c.pricePhp - mine)} either way`
+          : `${winner} saves more here (${peso(best?.savingsPhp ?? 0)} vs ${peso(mine)}) · clients see that one`,
       );
     }
   } else if (hasPrice(d)) t.push('This card has no price yet');
@@ -355,7 +355,7 @@ export function OfferEditor({
       ) : null}
       {d.who === 'first_n' ? (
         <>
-          <AmountBox lead="First" trail="couples" label="How many couples" value={d.firstNCap} onChange={(n) => set({ firstNCap: n == null ? null : Math.round(n) })} onKeyDown={enterIsDone} data="cap" className="mt-1.5" />
+          <AmountBox lead="First" trail="clients" label="How many clients" value={d.firstNCap} onChange={(n) => set({ firstNCap: n == null ? null : Math.round(n) })} onKeyDown={enterIsDone} data="cap" className="mt-1.5" />
           <Hint>{d.firstNCap ? `${formatCount(Math.max(0, d.firstNCap - d.firstNTaken))} of ${formatCount(d.firstNCap)} left · switches itself off at 0` : 'Switches itself off once they are all taken.'}</Hint>
         </>
       ) : null}
@@ -367,7 +367,7 @@ export function OfferEditor({
           </div>
           <Hint>
             For events whose date falls inside these dates.
-            {data.season ? ` Started from your slow months — ${data.season.monthsLabel}.` : ''} When couples can book is question 5.
+            {data.season ? ` Started from your slow months — ${data.season.monthsLabel}.` : ''} When clients can book is question 5.
           </Hint>
         </>
       ) : null}
@@ -391,7 +391,7 @@ export function OfferEditor({
         <>
           <DateBox lead="Last day" value={d.untilDate} onOpen={() => setDateFor('until')} data="until" className="mt-1.5" />
           <Hint>
-            {d.untilDate < today ? `It ended ${shortDate(d.untilDate)} · pick a later day to run it again.` : 'The last day a couple can book with it.'}
+            {d.untilDate < today ? `It ended ${shortDate(d.untilDate)} · pick a later day to run it again.` : 'The last day a client can book with it.'}
             {d.untilDate < today ? null : (
               <>
                 {' '}
@@ -433,14 +433,14 @@ export function OfferEditor({
         {aboutOpen ? (
           <div role="note" className="border-t border-ink/10 bg-raised">
             <p className="mx-auto w-full max-w-3xl px-4 py-2.5 text-[13.5px] leading-relaxed text-ink/75">
-              Five answers make an offer. Couples read the name; the card above shows exactly what they get on the card you pick. Switch the offer on or off from the list. Booked couples and sent quotes keep what they got.
+              Five answers make an offer. Clients read the name; the card above shows exactly what they get on the card you pick. Switch the offer on or off from the list. Booked clients and sent quotes keep what they got.
             </p>
           </div>
         ) : null}
         {/* 📌 "As couples see it" — compact by default, opens on a tap, one slim line while typing. */}
         {prev && v ? (
           <div className="mx-auto w-full max-w-3xl px-4 pb-1 pt-1" data-offer-preview={open ? 'open' : slim ? 'slim' : 'closed'}>
-            <button type="button" className={`sn-press flex w-full items-center gap-2.5 text-left ${slim ? 'min-h-11' : 'min-h-[52px]'}`} aria-expanded={open} aria-label="As couples see it · open or fold" onClick={() => setPvOpen((x) => !x)}>
+            <button type="button" className={`sn-press flex w-full items-center gap-2.5 text-left ${slim ? 'min-h-11' : 'min-h-[52px]'}`} aria-expanded={open} aria-label="As clients see it · open or fold" onClick={() => setPvOpen((x) => !x)}>
               {slim ? null : thumb}
               <span className={`min-w-0 flex-1 ${slim ? 'flex items-center gap-2' : ''}`}>
                 <b className={`flex items-center gap-1.5 overflow-hidden whitespace-nowrap font-semibold leading-tight ${slim ? 'order-1 min-w-0 flex-1 text-[13.5px]' : 'text-sm'}`}>
@@ -475,7 +475,7 @@ export function OfferEditor({
             {open ? (
               <div className="pb-2" data-offer-preview-full="">
                 <div className="mb-1.5 mt-0.5 flex items-center justify-between gap-2">
-                  <span className="home-k2 !my-0">As couples see it</span>
+                  <span className="home-k2 !my-0">As clients see it</span>
                   {reached.length > 1 ? (
                     <PickMenu label="Preview on" value={prev.id} compact dataAttr="data-offer-preview-card" options={reached.map((c) => ({ key: c.id, label: c.name, hint: c.pricePhp != null ? peso(c.pricePhp) : 'No price yet' }))} onPick={setPrevId} />
                   ) : null}
@@ -507,7 +507,7 @@ export function OfferEditor({
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-offer-editor-body="">
         <div className="mx-auto w-full max-w-3xl pb-6">
-          <Q n={1} label="Name" hint="as couples read it">
+          <Q n={1} label="Name" hint="as clients read it">
             <div className={BOX}>
               <input
                 // field-ok: the offer's name box in the approved prototype (`.q .qb .box`): Enter is Done, the preview follows each letter
@@ -553,14 +553,14 @@ export function OfferEditor({
             <Hint>
               % comes off the card price first, then the ₱ off what’s left.{' '}
               <InfoTip label="" ariaLabel="Across offers" align="start">
-                Across offers a couple gets only the one that saves them most; never stacked.
+                Across offers a client gets only the one that saves them most; never stacked.
               </InfoTip>
             </Hint>
           </Q>
           <Q n={4} label="Who gets it?">
             {whoField}
           </Q>
-          <Q n={5} label="How long does it run?" hint="when couples can book with it">
+          <Q n={5} label="How long does it run?" hint="when clients can book with it">
             {untilField}
           </Q>
           {problem ? (
@@ -581,7 +581,7 @@ export function OfferEditor({
       {dateFor ? (
         <LazyDateSheet
           title={dateFor === 'until' ? 'Last day to book' : dateFor === 'from' ? 'Season starts' : 'Season ends'}
-          about={dateFor === 'until' ? 'The last day a couple can book with this offer. It switches itself off after.' : 'The EVENT’s date — weddings in these months get the offer.'}
+          about={dateFor === 'until' ? 'The last day a client can book with this offer. It switches itself off after.' : 'The EVENT’s date — weddings in these months get the offer.'}
           value={dateFor === 'until' ? d.untilDate : dateFor === 'from' ? d.seasonFrom : d.seasonTo}
           today={today}
           min={dateFor === 'to' ? (d.seasonFrom ?? today) : today}
@@ -881,7 +881,7 @@ function GiftBlock({ offer, cards, others, today, ctx, onChange }: { offer: Offe
           : rows(null)}
       </div>
       <p className="mt-1.5 text-xs leading-snug text-ink/70">
-        Your extras have no limit. Setnayan gifts are added up against the gift limit at the price couples pay
+        Your extras have no limit. Setnayan gifts are added up against the gift limit at the price clients pay
         {ctx.limitPct ? ` (${ctx.limitPct}% of the booking fee)` : ''}; a gift you&rsquo;ve stocked is already paid for, and with none in stock it goes on the booking fee at the same price. The same gift from two offers is given once.
         {ctx.packs.some((p) => packsInStock(p, ctx.free) === 0) ? ' Stock a bundle to get one free.' : ''}
       </p>

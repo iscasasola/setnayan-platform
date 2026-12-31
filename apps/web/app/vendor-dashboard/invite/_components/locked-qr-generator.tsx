@@ -607,7 +607,7 @@ function LockedQrForm({
                     <p className="flex items-start gap-1.5 rounded-lg bg-[rgb(var(--color-warn)/0.09)] px-2.5 py-2 text-xs text-[rgb(var(--color-warn))]">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
                       <span>
-                        {formatCount(dateStatus.waitlistCount)} couple
+                        {formatCount(dateStatus.waitlistCount)} client
                         {dateStatus.waitlistCount === 1 ? '' : 's'} waitlisted for this date.
                       </span>
                     </p>

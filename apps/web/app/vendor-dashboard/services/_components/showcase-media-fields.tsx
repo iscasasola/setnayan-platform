@@ -125,7 +125,7 @@ export function ShowcaseMediaFields({
           Showcase media
         </p>
         <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
-          Show couples the real thing — a short clip and your best shots sell
+          Show clients the real thing — a short clip and your best shots sell
           this card better than any description.
         </p>
       </div>

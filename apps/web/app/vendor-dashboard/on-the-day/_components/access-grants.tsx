@@ -10,11 +10,25 @@ import { setEventAccessGrant } from '../actions';
 
 export type GrantableMember = {
   userId: string;
-  name: string;
+  /** The person's own name, else the email they sign in with. Null = it couldn't be read: the row then goes by the role. */
+  name: string | null;
   roleLabel: string;
   isOwnerAdmin: boolean;
   granted: boolean;
+  /** The client was given to them (their card, or its chat): they work the day without the switch. Null = not read. */
+  hasClient: boolean | null;
+  /** A seat a smaller plan paused: still on the team, but it opens nothing until a plan covers it. */
+  paused?: boolean;
 };
+
+/** What opens this event for them, in words. */
+function openWords(m: GrantableMember, on: boolean): string {
+  if (m.isOwnerAdmin) return 'always has access';
+  if (m.hasClient) return 'has this client';
+  if (on) return 'can open this event';
+  // Not read is not "no": they may have this client.
+  return m.hasClient === null ? 'couldn’t check just now' : 'not switched on';
+}
 
 /**
  * Step 3 of the launcher — set which team accounts can open this event's
@@ -68,17 +82,25 @@ export function AccessGrants({
           {error}
         </p>
       ) : null}
+      {members.some((m) => !m.name) ? (
+        <p className="py-2 text-sn-md text-[color:var(--m-slate-2)]">Couldn&rsquo;t load every name just now. Reload in a moment.</p>
+      ) : null}
       <FormRows data="hub-team">
         {members.map((m) => {
           const on = m.isOwnerAdmin ? true : (state[m.userId] ?? false);
           return (
             <FormRow
               key={m.userId}
-              name={m.name}
-              line={`${m.roleLabel}${m.isOwnerAdmin ? ' · always has access' : on ? ' · can open this event' : ''}`}
+              name={m.name ?? m.roleLabel}
+              line={[
+                m.name ? m.roleLabel : null,
+                m.paused ? 'waiting for plan' : openWords(m, on),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               attrs={{ 'data-hub-team-member': m.userId }}
             >
-              {m.isOwnerAdmin ? (
+              {(m.isOwnerAdmin || (m.hasClient === true && !on)) && !m.paused ? (
                 <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[rgb(var(--color-ok))]">
                   <Check aria-hidden className="h-4 w-4" strokeWidth={2} /> In
                 </span>
@@ -87,7 +109,7 @@ export function AccessGrants({
                   type="button"
                   role="switch"
                   aria-checked={on}
-                  aria-label={`${m.name} can open this event`}
+                  aria-label={`${m.name ?? m.roleLabel} can open this event`}
                   onClick={() => toggle(m.userId)}
                   disabled={pending}
                   className={SWITCH_BUTTON}

@@ -15,9 +15,20 @@ export type GrantableMember = {
   roleLabel: string;
   isOwnerAdmin: boolean;
   granted: boolean;
+  /** The client was given to them (their card, or its chat): they work the day without the switch. Null = not read. */
+  hasClient: boolean | null;
   /** A seat a smaller plan paused: still on the team, but it opens nothing until a plan covers it. */
   paused?: boolean;
 };
+
+/** What opens this event for them, in words. */
+function openWords(m: GrantableMember, on: boolean): string {
+  if (m.isOwnerAdmin) return 'always has access';
+  if (m.hasClient) return 'has this client';
+  if (on) return 'can open this event';
+  // Not read is not "no": they may have this client.
+  return m.hasClient === null ? 'couldn’t check just now' : 'not switched on';
+}
 
 /**
  * Step 3 of the launcher — set which team accounts can open this event's
@@ -83,13 +94,13 @@ export function AccessGrants({
               name={m.name ?? m.roleLabel}
               line={[
                 m.name ? m.roleLabel : null,
-                m.paused ? 'waiting for plan' : m.isOwnerAdmin ? 'always has access' : on ? 'can open this event' : 'not switched on',
+                m.paused ? 'waiting for plan' : openWords(m, on),
               ]
                 .filter(Boolean)
                 .join(' · ')}
               attrs={{ 'data-hub-team-member': m.userId }}
             >
-              {m.isOwnerAdmin && !m.paused ? (
+              {(m.isOwnerAdmin || (m.hasClient === true && !on)) && !m.paused ? (
                 <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[rgb(var(--color-ok))]">
                   <Check aria-hidden className="h-4 w-4" strokeWidth={2} /> In
                 </span>

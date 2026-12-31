@@ -97,6 +97,7 @@ import {
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade, onlyCoordinates, shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { chatRoleOf, DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
+import { seatsWithThisClient, worksGivenClients } from '@/lib/seats-with-this-client.server';
 import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -941,16 +942,20 @@ async function crewBody({
   );
   // Past RLS: a person's name is their own row. The role above decided first, as on the Team page.
   const onTheTeam = teamRows.filter((m) => !m.deactivated_at || m.paused_by_plan_at);
-  const people = await enrichTeamWithUsers(createAdminClient(), onTheTeam).catch((err: unknown) => {
-    logQueryError('VendorOnTheDay.crewNames', err, { eventId: event.eventId }, 'graceful_degrade');
-    return onTheTeam.map((m) => ({ ...m, email: null, display_name: null }));
-  });
+  const [people, withClient] = await Promise.all([
+    enrichTeamWithUsers(createAdminClient(), onTheTeam).catch((err: unknown) => {
+      logQueryError('VendorOnTheDay.crewNames', err, { eventId: event.eventId }, 'graceful_degrade');
+      return onTheTeam.map((m) => ({ ...m, email: null, display_name: null }));
+    }),
+    seatsWithThisClient(createAdminClient(), vendorProfileId, event.eventId),
+  ]);
   const members: GrantableMember[] = people.map((m) => ({
     userId: m.user_id,
     name: m.display_name?.trim() || m.email?.trim() || null,
     roleLabel: chatRoleOf(roleNames, m.duty, m.user_id === ownerUserId ? 'owner' : m.role),
     isOwnerAdmin: isVendorAdminRole(m.role),
     granted: grantedIds.has(m.user_id),
+    hasClient: !worksGivenClients(m) ? false : withClient ? withClient.has(m.vendor_team_member_id) : null,
     paused: Boolean(m.deactivated_at),
   }));
   return (

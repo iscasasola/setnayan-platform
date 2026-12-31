@@ -11,7 +11,7 @@ import 'server-only';
  * through the shared status notice (`vendor_status_change`, on the email and push allowlists).
  */
 import { createAdminClient } from '@/lib/supabase/admin';
-import { branchPapersComplete, BRANCH_PAPER_SLOTS, BRANCH_PAPER_TITLE, BRANCH_REVIEW_REASON_MAX } from '@/lib/vendor-branch-papers';
+import { branchPapersComplete, BRANCH_PAPER_SLOTS, BRANCH_PAPER_TITLE, BRANCH_REVIEW_REASON_MAX, mainShopTinLine } from '@/lib/vendor-branch-papers';
 import { notifyVendorStatusChange } from '@/lib/vendor-status-notify';
 
 export type BranchDecision = 'accept' | 'send_back';
@@ -119,6 +119,8 @@ export type WaitingBranchRequest = {
   shopName: string | null;
   /** slot → the filed file's key, for the private paper link. */
   paperKeys: Partial<Record<(typeof BRANCH_PAPER_SLOTS)[number], string>>;
+  /** The BIR 2303 carries a main shop's TIN: the line that says so, else null. */
+  tinLine: string | null;
 };
 
 export async function readWaitingBranchRequests(): Promise<WaitingBranchRequest[] | null> {
@@ -173,6 +175,7 @@ export async function readWaitingBranchRequests(): Promise<WaitingBranchRequest[
       submittedAt: r.review_submitted_at,
       shopName: nameOf.get(r.parent_vendor_profile_id) ?? null,
       paperKeys,
+      tinLine: mainShopTinLine(docs, 'team'),
     };
   });
 }

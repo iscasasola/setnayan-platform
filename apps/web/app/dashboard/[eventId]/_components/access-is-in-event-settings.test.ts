@@ -99,7 +99,9 @@ test('5 · Home opens the sheet from its address, and a fresh render re-reads th
   // Every fresh render has its own key, but the one drawn inside the sheet's own read (`lib/own-read.ts`).
   assert.match(page, /renderKey: drawnInAnswerTo\(await headers\(\), openEventSettings\) \? OWN_READ : `\$\{Date\.now\(\)\}`/, 'a fresh render of Home carries no key — an added person would not appear in the open sheet');
   const gear = code('home-settings-gear.tsx');
-  assert.match(gear, /\[open, eventId, reads, rows, renderKey, flashFrom\]/, 'the open sheet does not re-read on a fresh render');
+  // `drawn` takes every key but the sheet's own read, so the fresh render still moves the reader.
+  assert.match(gear, /renderKey !== OWN_READ/, 'the sheet’s own read must be the only key passed over');
+  assert.match(gear, /\[open, eventId, reads, rows, drawn, flashFrom\]/, 'the open sheet does not re-read on a fresh render');
   assert.match(gear, /window\.history\.replaceState\(/, 'closing the sheet leaves `?settings=1` in the address (Back / reload reopen it)');
 });
 

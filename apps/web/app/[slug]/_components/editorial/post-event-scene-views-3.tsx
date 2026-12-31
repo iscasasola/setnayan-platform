@@ -322,6 +322,7 @@ export function EntourageScene({
   names,
   words,
   myGuestId = null,
+  fallbackLabel = 'The entourage',
 }: {
   style: PostEventStyleId;
   groups: readonly EntourageGroup[];
@@ -330,8 +331,10 @@ export function EntourageScene({
   words: PeWords;
   /** 🫵 The signed-in guest's own id (`loadYourOwnDay`) — their name is marked in every style (owner 2026-10-17). */
   myGuestId?: string | null;
+  /** The section's name when the host typed none — a wake's "The pallbearers" (`entourageWord`). */
+  fallbackLabel?: string;
 }): ReactElement {
-  const label = say(words, 'label', 'The entourage');
+  const label = say(words, 'label', fallbackLabel);
   /** Their name, marked when it is theirs (`entourage-you.tsx`); everyone else's as it was. */
   const nameOf = (p: EntouragePerson, me: ReturnType<typeof entourageMeOf>, anchor: () => string | null) =>
     me && p.id === me.id ? <MineName anchor={anchor()}>{p.name}</MineName> : p.name;

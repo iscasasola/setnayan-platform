@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { entourageWord } from '@/lib/entourage-word';
 import { readWhole } from '@/lib/read-whole';
 import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { cache } from 'react';
@@ -148,7 +149,10 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
     nullable string to fall back FROM and nothing for the next reader to guess
     at. The `event_type` column is not selected here at all.
   */
-  if (!surfaceEnabled(await resolveProfileByEvent(event.event_id), 'website')) {
+  const profile = await resolveProfileByEvent(event.event_id);
+  // 🕯 A wake's role-holders are its pallbearers (`entourageWord`, keyed on the solemn register).
+  const word = entourageWord(profile.terminology.register === 'solemn');
+  if (!surfaceEnabled(profile, 'website')) {
     notFound();
   }
 
@@ -253,16 +257,16 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
       </header>
 
       {groups.length > 0 ? (
-        <EntourageSection groups={groups} />
+        <EntourageSection groups={groups} heading={word.the} />
       ) : (
         /* 🖼 A frame only on what you press (owner rule; sweep 2026-10-19, C6): these two notes were dashed boxes
            that pressed nothing. They are words, so they are set as words — centred, in the page's quiet ink. */
         <p className="mx-auto max-w-md py-6 text-center text-sm leading-relaxed text-ink/70">
           {dayOver ? (
-            'The entourage wasn’t shared.'
+            word.label === 'Pallbearers' ? 'The pallbearers weren’t shared.' : 'The entourage wasn’t shared.'
           ) : (
             <>
-              The entourage hasn&rsquo;t been shared yet.{' '}
+              {word.label === 'Pallbearers' ? 'The pallbearers haven’t been shared yet.' : 'The entourage hasn’t been shared yet.'}{' '}
               {withDayNote('Check back closer to the day.', knownEventDay(event.event_date, event.event_date_precision))}
             </>
           )}

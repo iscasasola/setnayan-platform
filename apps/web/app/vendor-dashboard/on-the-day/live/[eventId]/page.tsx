@@ -7,7 +7,8 @@ import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, r
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
-import { eventTilesForBooking } from '@/lib/vendor-event-roles';
+import { bookedForOf, eventTilesForBooking } from '@/lib/vendor-event-roles';
+import { isCoordinatorTrade, shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
@@ -327,10 +328,18 @@ export default async function VendorOnTheDayLivePage({
 
   // THE SPECIALIZATION GATE — server-side, on the vendor's live subscription
   // row. Governs the specialization section below and nothing above it.
+  const bookedFor = bookedForOf({ categories: brief?.booked_categories ?? 'unread', serviceCategories: bookedSvcCatsError ? 'unread' : bookedServiceCategories });
+  // 🧭 The floor opens where the database says this booking is the coordinator's: the same answer its writes get.
+  const coordinator = isCoordinatorTrade(profile.services)
+    ? await shopCoordinatesEvent(createAdminClient(), { eventId, vendorProfileId: profile.vendor_profile_id })
+    : false;
   const access = await resolveVendorSpecializationAccessForVendor(
     profileClient,
     profile.vendor_profile_id,
-    { services: profile.services, eventTiles },
+    {
+      services: profile.services,
+      booked: bookedFor === 'unread' ? bookedFor : { ...bookedFor, coordinator },
+    },
   );
   const frame = buildDayOfFrame({
     access,
@@ -476,6 +485,8 @@ export default async function VendorOnTheDayLivePage({
             bookedCategories={brief?.booked_categories ?? null}
             look={look}
           />
+        ) : frame.deskNote ? (
+          <p className="text-sm leading-relaxed text-[color:var(--m-slate-2)]" data-desk-note="">{frame.deskNote}</p>
         ) : null
       }
       otherView={

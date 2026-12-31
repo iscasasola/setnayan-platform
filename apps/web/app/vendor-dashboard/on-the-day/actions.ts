@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { shopRefusal, someRefused } from '@/lib/shop-refusal';
-import { resolveSongDeskAccess, fetchBookedTiles } from '@/lib/song-desk-gate';
+import { BOOKING_NOT_READ, readBookedFor, resolveSongDeskAccess } from '@/lib/song-desk-gate';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -269,7 +269,9 @@ export async function saveDayOfModules(
   const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
 
-  const eventTiles = await fetchBookedTiles(supabase, eventId);
+  const booked = await readBookedFor(supabase, eventId);
+  if (booked === 'unread') return { ok: false, error: BOOKING_NOT_READ };
+  const eventTiles = booked.tiles.length > 0 ? [...booked.tiles] : null;
 
   // Only persist ids that are genuinely available to this vendor for this event.
   const available = new Set(

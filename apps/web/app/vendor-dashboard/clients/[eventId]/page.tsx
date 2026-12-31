@@ -149,12 +149,12 @@ import { readMyChangeRequests, readOpenChangeRequests, readProposeTargets } from
 import { proposableOps } from '@/lib/change-requests';
 import { COORDINATOR_TRADE_SERVICES, askIsBookedCoordinator } from '@/lib/coordinator-trade';
 import type { DelegateArea } from '@/lib/delegate-areas';
+import { holdsAnySpecialization } from '@/lib/vendor-specialization-gate';
 import { delegateAccessHasExpired } from '@/lib/delegate-access-window';
-import { holdsSpecialization } from '@/lib/vendor-specialization-gate';
 import { resolveEventFeeGate, resolveFeeEnforcement } from '@/lib/vendor-event-fee-access.server';
 import { redactBriefForStage, reconcileStageWithPayload } from '@/lib/event-access-stage';
 import { EventLockedByFee } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
-import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
+import { bookedForOf } from '@/lib/vendor-event-roles';
 // ONE definition of a category's name. A file-local `CATEGORY_LABELS` used to
 // live here with 28 of the 52 categories, so `CATEGORY_LABELS[c] ?? c` printed
 // the RAW ENUM KEY for the other 24 — `funeral_home`, `crew_meals`,
@@ -2935,17 +2935,21 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
   // SCRIPT — the host/MC prep surface (owner-locked 2026-08-01). Gated on the
   // same entitlement the day-of Stage-Script desk uses, so exactly one trade
-  // sees the tab. `eventTiles` narrows to what this vendor was actually booked
+  // sees the tab. `booked` narrows to what this vendor was actually booked
   // for, via the shipped category→tile bridge.
+  const { data: bookedServices, error: bookedServicesError } = isBooked
+    ? await supabase.rpc('get_vendor_booked_service_categories', { p_event_id: eventId })
+    : { data: null, error: null };
+  if (bookedServicesError) logQueryError('vendorClient.bookedServices', bookedServicesError, { eventId }, 'graceful_degrade');
   const scriptAccess = await resolveVendorSpecializationAccessForVendor(
     supabase,
     profile.vendor_profile_id,
     {
       services: (profile as { services?: string[] | null }).services,
-      eventTiles: tilesForVendorCategories(brief.booked_categories),
+      booked: bookedForOf({ categories: brief.booked_categories, serviceCategories: bookedServicesError ? 'unread' : (bookedServices as string[] | null) }),
     },
   );
-  const showScript = holdsSpecialization(scriptAccess, 'stage_script');
+  const showScript = holdsAnySpecialization(scriptAccess, 'stage_script');
 
   const scriptNode = showScript ? (
     <ScriptTab
@@ -2960,7 +2964,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // Song Desk mounts on (`song_desk`, narrowed to what this shop was booked for above) — no new flag. The body is the
   // shipped desk itself (their sets in running order, the hosts' picks by moment, the requests), not a second copy.
   // Booked and fee-unlocked only: the desk's own reads assume a booked act, and the fee still withholds the event.
-  const showSongs = isBooked && feeUnlocked && holdsSpecialization(scriptAccess, 'song_desk');
+  const showSongs = isBooked && feeUnlocked && holdsAnySpecialization(scriptAccess, 'song_desk');
   const songsNode = showSongs ? (
     <Suspense
       fallback={

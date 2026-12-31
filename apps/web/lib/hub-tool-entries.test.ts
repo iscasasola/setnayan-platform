@@ -232,10 +232,12 @@ test('two phones counting add up, and leaving the page loses no press', () => {
 });
 
 test('each switched-on tool opens itself, for this event', () => {
-  for (const id of ['run_of_show', 'delivery_handover', 'shot_list', 'review_qr'] as const) assert.match(liveToolHref(id, 'E1', true) ?? '', /E1/, `${id} opens another event’s page`);
+  for (const id of ['run_of_show', 'delivery_handover'] as const) assert.match(liveToolHref(id, 'E1', true) ?? '', /E1/, `${id} opens another event’s page`);
   assert.equal(liveToolHref('run_of_show', 'E1', false), null, 'a role without client pages gets no door to one');
-  assert.equal(liveToolHref('issues_log', 'E1', true), null);
+  for (const id of ['issues_log', 'shot_list', 'review_qr'] as const) assert.equal(liveToolHref(id, 'E1', true), null);
   assert.match(read(`${LIVE}/page.tsx`), /has\('issues_log'\) \? <IssuesLog/, 'the issues log is drawn on the live page');
+  assert.match(read(`${LIVE}/page.tsx`), /has\('shot_list'\) && ownShop \? <ShotList/);
+  assert.match(read(`${LIVE}/page.tsx`), /has\('review_qr'\) \? await guestReviewQr/);
 });
 
 test('Set list reuses Song Desk’s sets, open, with ▲ ▼ through the folded set action', () => {

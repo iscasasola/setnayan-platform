@@ -132,6 +132,8 @@ export function EventDayBody({
   tools,
   hubTools = null,
   issues = null,
+  shots = null,
+  reviewQr = null,
   reviews,
   desk,
   otherView,
@@ -162,6 +164,10 @@ export function EventDayBody({
   hubTools?: ReactNode;
   /** The issues log, or null when the module is off. */
   issues?: ReactNode;
+  /** The shot list, or null when the module is off. */
+  shots?: ReactNode;
+  /** The code guests scan to rate the shop, or null when the module is off or the shop has no page address yet. */
+  reviewQr?: ReactNode;
   /** Live reviews, or null when the module is off. */
   reviews: ReactNode;
   /** The specialization slot (Song Desk · Emcee script · Floor Command) — its own contents, unchanged; null = none. */
@@ -258,7 +264,11 @@ export function EventDayBody({
 
               {hubTools}
 
+              {shots ? <PartCard>{shots}</PartCard> : null}
+
               {issues ? <PartCard>{issues}</PartCard> : null}
+
+              {reviewQr ? <PartCard>{reviewQr}</PartCard> : null}
 
               {reviews ? <PartCard>{reviews}</PartCard> : null}
             </section>

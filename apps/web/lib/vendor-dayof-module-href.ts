@@ -82,19 +82,15 @@ export function dayOfModuleHref(id: DayOfModuleId, eventId: string): string | nu
  */
 export function liveToolHref(id: DayOfModuleId, eventId: string, clientPages: boolean): string | null {
   const client = `/vendor-dashboard/clients/${eventId}`;
-  const setUp = `${DAY_OF_CONSOLE_HREF}?event=${encodeURIComponent(eventId)}`;
   switch (id) {
     case 'pax_headcount':
     case 'issues_log':
+    case 'shot_list':
       return null;
     case 'run_of_show':
       return clientPages ? `${client}?tab=schedule` : null;
     case 'delivery_handover':
       return clientPages ? `${client}?tab=details` : null;
-    case 'shot_list':
-      return `${setUp}#shot-list`;
-    case 'review_qr':
-      return `${setUp}#review-qr`;
     default:
       return dayOfModuleHref(id, eventId);
   }

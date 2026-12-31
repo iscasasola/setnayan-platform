@@ -200,8 +200,21 @@ export function ShotList({ eventId, eventName }: { eventId: string; eventName: s
     });
   }
 
+  /** Reset puts the default list up at once; Undo saves the list that stood, with its ticks, after it. */
   function reset() {
-    void saveWhole(seedShots());
+    const before = shotsRef.current;
+    let sent: Promise<void> = Promise.resolve();
+    deleteWithUndo({
+      label: 'List reset',
+      hide: () => {
+        sent = saveWhole(seedShots());
+      },
+      restore: () => {
+        setShots(before);
+        void sent.then(() => saveWhole(before));
+      },
+      commit: () => undefined,
+    });
   }
 
   const loading = source === 'loading';

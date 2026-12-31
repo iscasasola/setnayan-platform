@@ -1,12 +1,12 @@
 import { readShopsMainLine } from '@/lib/shops-main-line';
 import { getCurrentUser } from '@/lib/auth';
-import { shopPath } from '@/lib/shop-address';
 import Link from 'next/link';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
 import type { ReactNode } from 'react';
 import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
 import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
+import { QR_COLOURS, guestReviewQr } from '@/lib/guest-review-qr.server';
 import {
   Armchair,
   ArrowRight,
@@ -152,8 +152,6 @@ export const metadata = { title: 'Hub · Supplier' };
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/$/, '');
 // A6-19: the media cap is the one in lib/editorial-vendor-media — never a second constant here.
 const MAX_MEDIA_PER_TYPE = MAX_PER_TYPE;
-/** A printed QR's ink and paper — the review QR and the crew QR, one pair. */
-const QR_COLOURS = { dark: '#1B1A17', light: '#FBFBFA' } as const;
 
 type Brief = {
   event: {
@@ -729,22 +727,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
     else if (m.media_type === 'photo') photoCount += 1;
   }
 
-  // Guest-review QR (owner, 6 Nov · prototype § 8 Door 1) — opens THE GUEST FORM for this shop at THIS event:
-  // `/v/<slug>/guest-review?event=<id>`. The event rides the code because a shop serves many events and a guest at two
-  // of them must never be guessed wrong. Encoded server-side; the fullscreen/print actions are a small client component.
-  const reviewSlug = profile.business_slug;
-  const reviewUrl = reviewSlug
-    ? `${SITE_URL}${shopPath(reviewSlug)}/guest-review?event=${encodeURIComponent(booking.eventId)}`
-    : null;
-  const reviewQrSvg = reviewUrl
-    ? await QRCode.toString(reviewUrl, {
-        type: 'svg',
-        errorCorrectionLevel: 'M',
-        margin: 2,
-        width: 200,
-        color: QR_COLOURS,
-      })
-    : null;
+  const reviewQr = await guestReviewQr(profile.business_slug, booking.eventId);
   // 🧾 A6-18 (final check 25 Nov): the three reads above bind their errors now — a refused read draws "—" and
   // "couldn't load", never "0% done · Not started yet", "0 clips" or "Not yet".
   const deliveryUnread = Boolean(completionRes.error || handoverRes.error);
@@ -801,9 +784,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
 
       {/* Shot list — saved to event_shot_list_items (DAY-10) and read by the couple on their vendor workspace. */}
       {kind === 'photo' ? (
-        <div id="shot-list" className="scroll-mt-24">
-          <ShotListSection eventId={booking.eventId} eventName={coupleName} />
-        </div>
+        <ShotListSection eventId={booking.eventId} eventName={coupleName} />
       ) : null}
 
       {/* Capture for your website + their recap. */}
@@ -842,11 +823,11 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
       </div>
 
       {/* Instant reviews from guests — the review QR. */}
-      <div id="review-qr" className="scroll-mt-24">
+      <div>
         <h2 className="sn-sec">Instant reviews from guests</h2>
         <div className="mt-3">
-          {reviewQrSvg && reviewUrl ? (
-            <GuestReviewQr qrSvg={reviewQrSvg} reviewUrl={reviewUrl} businessName={profile.business_name} />
+          {reviewQr ? (
+            <GuestReviewQr {...reviewQr} businessName={profile.business_name} />
           ) : (
             <div className="sn-tile flex items-start gap-3">
               <Star aria-hidden className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--m-slate-3)' }} strokeWidth={1.75} />

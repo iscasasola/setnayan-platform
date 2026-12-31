@@ -25,7 +25,8 @@ import { resolveVendorSpecializationAccessForVendor } from '@/lib/vendor-special
 import { buildDayOfFrame } from '@/lib/vendor-dayof-frame';
 import { vendorDayOfFreeUntilIso, isVendorDayOfStillFree } from '@/lib/vendor-dayof-free-until';
 import { LiveReviews } from '../../_components/live-reviews';
-import { IssuesLog } from '../../_components/on-demand';
+import { GuestReviewQr, IssuesLog, ShotList } from '../../_components/on-demand';
+import { guestReviewQr } from '@/lib/guest-review-qr.server';
 import { SpecializationSlot } from './_components/specialization-slot';
 import { registeredSpecializationSets } from './_components/specialization-registry';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -117,7 +118,7 @@ export default async function VendorOnTheDayLivePage({
   const ownProfile = await fetchOwnVendorProfile(supabase, user.id);
   // The page only needs the id + services from the profile — a minimal shape so
   // the grantee path (admin-loaded partial row) is assignable too.
-  let profile: { vendor_profile_id: string; services: string[] } | null = ownProfile;
+  let profile: { vendor_profile_id: string; services: string[]; business_name?: string | null; business_slug?: string | null } | null = ownProfile;
   // 🧾 A6-22 (final check 25 Nov): the bookings read's `complete` is kept — "not booked today" is decided only on a read
   // that reached its end; one that did not is said (`DayReadFailed`), never the Hub's "opens on <date>".
   const ownRoom = ownProfile
@@ -351,7 +352,9 @@ export default async function VendorOnTheDayLivePage({
   const papicEnabled = await isVendorPapicCaptureEnabled();
   // A role without clients, or somebody let in for the day only, has no client pages: no row or chat door leads there.
   const clientsClosed = await clientsAreClosed(supabase, user.id, profile.vendor_profile_id);
-  const clientPages = !clientsClosed && ownProfile?.vendor_profile_id === profile.vendor_profile_id;
+  const ownShop = ownProfile?.vendor_profile_id === profile.vendor_profile_id;
+  const clientPages = !clientsClosed && ownShop;
+  const reviewQr = has('review_qr') ? await guestReviewQr(profile.business_slug, eventId) : null;
   const linkModules = modules
     .map((m) => ({ mod: m, href: liveToolHref(m.id, eventId, clientPages) }))
     .filter(
@@ -431,6 +434,9 @@ export default async function VendorOnTheDayLivePage({
       }
       // The shop's own notes of what comes up, drawn here: it lives on this phone, or in the shared inbox where that is on.
       issues={has('issues_log') ? <IssuesLog eventId={eventId} /> : null}
+      // The shot list is the shop's own (its saves ask for a seat there), so somebody let in for the day only has none.
+      shots={has('shot_list') && ownShop ? <ShotList eventId={eventId} eventName={coupleName} /> : null}
+      reviewQr={reviewQr ? <GuestReviewQr {...reviewQr} businessName={profile.business_name ?? ''} /> : null}
       reviews={has('live_reviews') ? <LiveReviews vendorProfileId={profile.vendor_profile_id} initial={reviews} /> : null}
       // ── THE SPECIALIZATION SLOT — the only gated section on this page ───
       desk={

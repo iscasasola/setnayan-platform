@@ -58,11 +58,11 @@ test('no list asks to pay a bill something was sent for', () => {
 
 test('Today lists no bill that waits for us, and a failed read marks every bill, never none', () => {
   const today = readFileSync('lib/supplier-today-view.ts', 'utf8');
-  assert.match(today, /const toPay = input\.feeBills\.filter\(\(b\) => b\.sent !== 'checking'\);/);
+  assert.match(today, /const toPay = input\.feeBills\.filter\(\(b\) => asksToBePaid\(b\.sent\)\);/);
   assert.match(today, /const allBills = \[\.\.\.toPay\];/);
   const read = readFileSync('lib/payment-so-far.server.ts', 'utf8');
-  assert.match(read, /const sent = error \? 'unread' : billSent\(/);
-  assert.match(readFileSync('lib/chat-pin-facts.server.ts', 'utf8'), /b\.eventId === args\.eventId && b\.sent !== 'checking'/);
+  assert.match(read, /const sent = error \? 'unread' : \(billSent\(own, [^\n]*\) \?\? onHold\)/);
+  assert.match(readFileSync('lib/chat-pin-facts.server.ts', 'utf8'), /b\.eventId === args\.eventId && asksToBePaid\(b\.sent\)/);
 });
 
 test('the locked screen says what was sent, and stays locked', () => {
@@ -111,12 +111,12 @@ test('the list counts and adds up only what is still to pay', async () => {
   const none = draw(new Map([['a', 'checking'], ['b', 'checking']]), 0);
   assert.doesNotMatch(none, /unpaid/);
   assert.match(draw(new Map([['a', 'unread'], ['b', 'unread']]), 3690), /couldn’t check whether you already sent this/);
-  assert.match(readFileSync('app/vendor-dashboard/booking-fees/page.tsx', 'utf8'), /sumFeeOrderTotalsPhp\(due\.filter\(\(o\) => sent\.get\(o\.order_id\) !== 'checking'\)\)/);
+  assert.match(readFileSync('app/vendor-dashboard/booking-fees/page.tsx', 'utf8'), /sumFeeOrderTotalsPhp\(due\.filter\(\(o\) => asksToBePaid\(sent\.get\(o\.order_id\)\)\)\)/);
 });
 
 test('the payment page opens on the receipt when only that is missing, whatever route is on', () => {
   const page = readFileSync('app/pay/[reference]/page.tsx', 'utf8');
-  assert.match(page, /const receiptOnly = pastMaya \|\| latestStatus === 'resubmit_requested';/);
+  assert.match(page, /const receiptOnly = pastMaya \|\| heldReceipt \|\| latestStatus === 'resubmit_requested';/);
   assert.match(page, /const mayaOpen = !waiting && !overCeiling && !receiptOnly &&/);
   assert.match(readFileSync('app/pay/[reference]/_components/pay-panel.tsx', 'utf8'), /proofSent \? 'Checking' : last \? 'Amount' : 'To pay'/);
   assert.match(page, /initialStage=\{parseStage\(search\.step \?\? \(receiptOnly \|\| search\.recheck \|\| search\.error \? String\(PROOF_STAGE\) : undefined\)\)\}/);

@@ -19,6 +19,7 @@ import {
 import { MiniTour } from '@/app/_components/mini-tour';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 
+import { EndAsksSection } from './end-asks-section';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 export const metadata = { title: 'Force majeure · Admin' };
@@ -168,6 +169,8 @@ export default async function AdminForceMajeurePage({ searchParams }: Props) {
         After 7 days an open flag is marked Escalated; it is never settled by itself. Review and route to one of 6 resolutions.
         </InfoTip>
       </div>
+
+      <EndAsksSection />
 
       <form method="get" action="/admin/force-majeure" className="mb-4 flex flex-wrap items-center gap-2">
         <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70">Filter</span>

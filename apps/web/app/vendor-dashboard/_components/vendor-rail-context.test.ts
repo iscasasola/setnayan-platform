@@ -488,6 +488,8 @@ test('all nine cron-free sweeps still ride on this layout', () => {
       seat signed in, and an upgraded shop's paused people never come back, with every screen still looking correct.
     */
     'maybeReconcileSeatPauses',
+    // An ask to end a paid booking that nobody answered in 3 days goes to Setnayan's desk.
+    'maybeRunBookingEndAsksStep',
   ]) {
     assert.ok(
       new RegExp(`\\b${sweep}\\b`).test(src),
@@ -511,7 +513,8 @@ test('all nine cron-free sweeps still ride on this layout', () => {
     // 13 since 2026-11-12: `maybeRunTopUpUnlist` (the booking-fee top-up unlist; named above).
     // 14 since 2026-11-14: `maybeSweepPlanGiftEndingNotices` (a gifted plan's "ends soon"; named above).
     // 15 since 2026-11-21: `maybeReconcileSeatPauses` (a smaller plan pauses the extra seats; named above).
-    15,
+    // 16 since 2026-12-30: `maybeRunBookingEndAsksStep` (the ask to end a paid booking; named above).
+    16,
     'the count of post-response jobs changed',
   );
 });

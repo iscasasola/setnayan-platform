@@ -52,6 +52,7 @@ const CODE = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const JOBS = [
   { fn: 'runSocialFlush', what: 'the social auto-publish flush' },
   { fn: 'maybeRefillPriceBands', what: 'the peer price-band refill behind every supplier’s Price-Position Meter' },
+  { fn: 'maybeRunBookingEndAsksStep', what: 'an unanswered ask to end a paid booking goes to Setnayan after 3 days' },
   { fn: 'runAdminDigestFlush', what: 'the admin morning digest' },
   { fn: 'maybeRecomputeSpotlightAwards', what: 'the monthly Spotlight Awards recompute' },
   { fn: 'maybeRunFraudClusterSweep', what: 'the fake-inquiry identity-cluster sweep' },

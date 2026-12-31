@@ -18,6 +18,7 @@
  *   expired     Asked to book · no answer in 48 hours   Asked to book · you did not answer in 48 hours
  *   cancelled   Asked to book · you took it back        Asked to book · they took it back
  *   locked      Booked                                  Booked
+ *   ended       Booking ended                           Booking ended
  *
  * The state is `lockRequestStateOf` (`lib/lock-request-state.ts`) over the
  * row's own `(status, lock_request_state)` — the pair the supplier's answer
@@ -36,9 +37,11 @@ export type AskViewer = 'couple' | 'supplier';
 export type AskState = Exclude<LockRequestState, 'none'>;
 
 export const ASKED = 'Asked to book';
+/** It was booked, and it is not any more. Both sides read the same words. */
+export const BOOKING_ENDED = 'Booking ended';
 const HOURS = `${formatCount(LOCK_ANSWER_WINDOW_HOURS)} hours`;
 
-const OUTCOME: Record<Exclude<AskState, 'locked'>, Record<AskViewer, string>> = {
+const OUTCOME: Record<Exclude<AskState, 'locked' | 'ended'>, Record<AskViewer, string>> = {
   requested: { couple: 'waiting for their yes', supplier: 'waiting for your yes' },
   declined: { couple: 'they said no', supplier: 'you said no' },
   expired: { couple: `no answer in ${HOURS}`, supplier: `you did not answer in ${HOURS}` },
@@ -48,6 +51,7 @@ const OUTCOME: Record<Exclude<AskState, 'locked'>, Record<AskViewer, string>> = 
 /** The one line for an ask in `state`, as `viewer` reads it. */
 export function askLine(state: AskState, viewer: AskViewer): string {
   if (state === 'locked') return 'Booked';
+  if (state === 'ended') return BOOKING_ENDED;
   return `${ASKED} · ${OUTCOME[state][viewer]}`;
 }
 
@@ -67,14 +71,14 @@ export const NO_DAY_HELD = 'No day is held yet';
 export const ASK_AGAIN = 'you can ask again';
 
 /** An ask that ENDED without a booking — the three the couple can ask again after. */
-export type AskEnded = 'declined' | 'expired' | 'cancelled';
+export type AskEnded = 'declined' | 'expired' | 'cancelled' | 'ended';
 
 export function askEndedOf(state: LockRequestState | null | undefined): AskEnded | null {
-  return state === 'declined' || state === 'expired' || state === 'cancelled' ? state : null;
+  return state === 'declined' || state === 'expired' || state === 'cancelled' || state === 'ended' ? state : null;
 }
 
 /** The chat card each ended ask becomes (the database's own line for it). */
-const ENDED_CARD: Record<AskEnded, BookRequestState> = { expired: 'expired', declined: 'not_available', cancelled: 'withdrawn' };
+const ENDED_CARD: Record<Exclude<AskEnded, 'ended'>, BookRequestState> = { expired: 'expired', declined: 'not_available', cancelled: 'withdrawn' };
 
 /**
  * 📌 THE SUPPLIER'S PILL FOR AN ASK THAT ENDED (walkthrough 3, 30 Nov): the couple's chat read "Booking ask · Expired
@@ -82,7 +86,7 @@ const ENDED_CARD: Record<AskEnded, BookRequestState> = { expired: 'expired', dec
  * (`askEndedOf`) and the chat card's own title for it — never the lane word.
  */
 export function askEndedBadgeWord(ended: AskEnded): string {
-  return BOOK_REQUEST_TITLE[ENDED_CARD[ended]];
+  return ended === 'ended' ? BOOKING_ENDED : BOOK_REQUEST_TITLE[ENDED_CARD[ended]];
 }
 
 /** The couple's line for an ask that ended: "Asked to book · they said no — you can ask again". */

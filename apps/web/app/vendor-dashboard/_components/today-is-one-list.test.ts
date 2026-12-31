@@ -49,7 +49,7 @@ test('1 · Today is the date, one title and one list — the old parts are not m
 });
 
 test('2 · only Today\'s kinds are rows — never a reply', () => {
-  assert.deepEqual([...TODAY_DESK_KINDS].sort(), ['change_order', 'date_change', 'later_payment', 'lock', 'lock_request', 'report', 'review']);
+  assert.deepEqual([...TODAY_DESK_KINDS].sort(), ['booking_end', 'change_order', 'date_change', 'later_payment', 'lock', 'lock_request', 'report', 'review']);
   for (const reply of ['inquiry', 'message', 'meeting', 'quote_draft', 'contract_draft'] as const) {
     assert.equal(isTodayNeed({ key: 'c1' }, reply), false, `${reply} became a Today row`);
   }

@@ -18,7 +18,7 @@ import { TOP_UP_WORDS, topUpPayLabel, type TopUpStage } from '@/lib/booking-fee-
 import { formatDueDate } from '@/lib/booking-fee-disclosure';
 import { manilaToday } from '@/lib/std-views';
 import { PAID_BY_CREDIT } from '@/lib/booking-fee-carry';
-import { BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentRefusedWords, paymentSoFar, paymentSoFarWords, RECEIPT_AGAIN, receiptAskedAgain, REST_WORDS } from '@/lib/payment-so-far';
+import { feeOnHoldWords, BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentRefusedWords, paymentSoFar, paymentSoFarWords, RECEIPT_AGAIN, receiptAskedAgain, REST_WORDS } from '@/lib/payment-so-far';
 import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
@@ -70,6 +70,8 @@ export function BookingFeeBody({
   sentBy = {},
   search,
   mayaOpen = false,
+  onHold = false,
+  holdUnread = false,
 }: {
   orderId: string;
   order: OrderRow;
@@ -82,6 +84,10 @@ export function BookingFeeBody({
   lastDayLine?: string | null;
   /** ♻ A late credit paid the whole open bill (`billPaidByCredit`): it reads paid, not cancelled. */
   paidByCredit?: boolean;
+  /** The booking ended and Setnayan checks that it is off: nothing to pay now (owner 30 Dec 2026). */
+  onHold?: boolean;
+  /** Whether it is on hold could not be read: nothing is asked for until it can. */
+  holdUnread?: boolean;
   topUp: { stage: TopUpStage; dueOn: string | null } | null;
   /** The resolver's own sentence about what the payment page's code carries (`qrWords(...).pointer`). */
   pointer: ReactNode;
@@ -134,12 +140,22 @@ export function BookingFeeBody({
           paidByCredit ? (
             <ShopPill tone="success">{PAID_BY_CREDIT}</ShopPill>
           ) : (
-            <ShopPill tone={feeStatusTone(order.status)}>{ORDER_STATUS_LABEL[order.status]}</ShopPill>
+            <ShopPill tone={feeStatusTone(order.status)}>{onHold && !payable ? BILL_SENT_WORDS.held.pill : ORDER_STATUS_LABEL[order.status]}</ShopPill>
           )
         }
       />
 
       {/* First on the page: under the payment details it sat below the pinned button, out of sight on a phone. */}
+      {onHold ? (
+        <PartNote tone="plain" icon={Clock} role="status">
+          <span data-fee-on-hold="">{feeOnHoldWords(headlineTotal)}</span>
+        </PartNote>
+      ) : null}
+      {holdUnread && !payable ? (
+        <PartNote tone="warn" icon={Info} role="alert">
+          <span data-fee-hold-unread="">We couldn’t check this bill just now. Please don’t send anything yet. Open this page again in a moment.</span>
+        </PartNote>
+      ) : null}
       {soFar ? (
         <PartNote tone={covered ? 'ok' : 'warn'} icon={covered ? Check : Clock} role="status">
           <span data-paid-so-far={covered ? 'covers' : asksRest ? 'received' : 'sent'}>{paymentSoFarWords(soFar)}</span>

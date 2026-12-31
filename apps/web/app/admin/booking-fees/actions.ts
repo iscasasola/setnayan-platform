@@ -6,7 +6,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { adminCanRefusal } from '@/lib/admin/can.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { carryCentavos, carryConfirmed, readBookingOffPlan, type BookingOffPlan } from '@/lib/booking-fee-carry';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { carryCentavos, carryConfirmed, notOffConfirmed, readBookingOffPlan, type BookingOffPlan } from '@/lib/booking-fee-carry';
+import { tellShopFeeIsDueAgain } from '@/lib/booking-end.server';
 
 export type ReviewMinState = { ok: boolean; message: string | null };
 
@@ -145,7 +147,8 @@ export async function setBookingsOpen(_prev: BookingsOpenState, formData: FormDa
   return { ok: true, message: value ? 'Bookings are open.' : 'Bookings are closed.' };
 }
 
-export type CarryFeeState = { ok: boolean; message: string; ask?: BookingOffPlan };
+/** `needsNewBill`: nothing changed; the old bill was given back or cancelled, and a new one is the admin's second yes. */
+export type CarryFeeState = { ok: boolean; message: string; ask?: BookingOffPlan; needsNewBill?: true };
 
 /**
  * ♻ THE BOOKING IS OFF, SO ITS PAID FEE CARRIES OVER (owner 24 Dec 2026). Only for a fee that did not move by itself:
@@ -153,14 +156,18 @@ export type CarryFeeState = { ok: boolean; message: string; ask?: BookingOffPlan
  * off the bills the shop already has open, the oldest due first, then its next booking fee (owner 25 Dec 2026). Nothing
  * is refunded and nobody is messaged. Audited.
  *
+ * A fee that was never paid is on hold until this answer (owner 30 Dec 2026). "Off" closes it. "Not off" makes the same
+ * amount due again, 7 days from the answer, and tells the shop once in the app; the booking itself is not touched.
+ *
  * `look` changes nothing: it answers what confirming would do, for the admin to read before they press.
  */
-export async function confirmBookingIsOff(chargeId: string, look = false): Promise<CarryFeeState> {
+export async function confirmBookingIsOff(chargeId: string, look = false, answer: 'off' | 'not_off' | 'not_off_new_bill' = 'off'): Promise<CarryFeeState> {
   const { userId: adminUserId } = await requireAdminAction();
   const refused = await adminCanRefusal('payments', 'escalated');
   if (refused) return { ok: false, message: refused };
   if (!/^[0-9a-f-]{36}$/i.test(chargeId)) return carryConfirmed(undefined, null);
   const admin = createAdminClient();
+  if (answer !== 'off') return bookingIsNotOff(admin, chargeId, answer === 'not_off_new_bill', adminUserId);
   if (look) {
     const { data, error } = await admin.rpc('booking_fee_booking_off_preview', { p_charge_id: chargeId });
     if (error) logQueryError('admin/booking-fees.confirmBookingIsOff.look', error, { chargeId });
@@ -177,10 +184,10 @@ export async function confirmBookingIsOff(chargeId: string, look = false): Promi
     logQueryError('admin/booking-fees.confirmBookingIsOff', error, { chargeId });
     return { ok: false, message: 'That didn’t go through. Nothing was changed. Please try again.' };
   }
-  const res = (data ?? {}) as { result?: string; bills?: unknown; waiting_centavos?: unknown; carried_centavos?: unknown };
-  if (res.result === 'carried') {
+  const res = (data ?? {}) as { result?: string; bills?: unknown; waiting_centavos?: unknown; carried_centavos?: unknown; closed_centavos?: unknown };
+  if (res.result === 'carried' || res.result === 'closed') {
     const { error: auditErr } = await admin.from('admin_audit_log').insert({
-      action: 'booking_fee_carried_over',
+      action: res.result === 'closed' ? 'booking_fee_closed_booking_off' : 'booking_fee_carried_over',
       target_id: chargeId,
       actor_user_id: adminUserId,
       metadata: {
@@ -189,10 +196,33 @@ export async function confirmBookingIsOff(chargeId: string, look = false): Promi
         // Which open bills it came off, and how much of each.
         bills: res.bills ?? [],
         waiting_centavos: carryCentavos(res.waiting_centavos),
+        closed_centavos: carryCentavos(res.closed_centavos),
       },
     });
     if (auditErr) logQueryError('admin/booking-fees.confirmBookingIsOff.audit', auditErr);
   }
   revalidatePath('/admin/booking-fees');
   return carryConfirmed(res.result, readBookingOffPlan(res));
+}
+
+async function bookingIsNotOff(admin: SupabaseClient, chargeId: string, newBill: boolean, adminUserId: string): Promise<CarryFeeState> {
+  const { data, error } = await admin.rpc('booking_fee_confirm_not_off', { p_charge_id: chargeId, p_new_bill: newBill });
+  if (error) {
+    logQueryError('admin/booking-fees.bookingIsNotOff', error, { chargeId });
+    return { ok: false, message: 'That didn’t go through. Nothing was changed. Please try again.' };
+  }
+  const res = (data ?? {}) as { result?: string; due_at?: string; bills?: number };
+  if (res.result === 'order_closed') return { ...notOffConfirmed(res.result, null), ...(newBill ? {} : { needsNewBill: true as const }) };
+  if (res.result === 'due_again') {
+    const { error: auditErr } = await admin.from('admin_audit_log').insert({
+      action: 'booking_fee_due_again_booking_not_off',
+      target_id: chargeId,
+      actor_user_id: adminUserId,
+      metadata: { table: 'booking_fee_charges', due_at: res.due_at ?? null, bills: res.bills ?? null, new_bill: newBill },
+    });
+    if (auditErr) logQueryError('admin/booking-fees.bookingIsNotOff.audit', auditErr);
+    await tellShopFeeIsDueAgain(admin, chargeId);
+  }
+  revalidatePath('/admin/booking-fees');
+  return notOffConfirmed(res.result, res.due_at ?? null);
 }

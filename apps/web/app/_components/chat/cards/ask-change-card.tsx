@@ -32,6 +32,9 @@ import { CouldNotLoad, EqualRow, KindCard, Loading, Problem, type Read } from '.
 import { heard } from '@/lib/heard';
 import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
 
+const closedAskWords = (status: string) =>
+  status === 'revised' ? 'The supplier is sending a new version' : status === 'closed' ? 'The booking ended' : 'Declined by the supplier';
+
 export function AskChangeDoor({
   threadId,
   supplierName,
@@ -246,7 +249,7 @@ export function ChangeAskCard({
       kicker={`Ask · ${ASK_SUBJECT_WORD[subject]}`}
       title="Ask for a change"
       turn={!ask ? 'wait' : ask.status === 'open' ? (viewer === 'vendor' && !notYours ? 'me' : 'wait') : ask.status === 'revised' ? 'done' : 'old'}
-      settled={ask && ask.status !== 'open' ? `Ask for a change · ${ask.status === 'revised' ? 'The supplier is sending a new version' : 'Declined by the supplier'}` : undefined}
+      settled={ask && ask.status !== 'open' ? `Ask for a change · ${closedAskWords(ask.status)}` : undefined}
     >
       {read.at === 'loading' ? (
         <Loading />
@@ -268,7 +271,7 @@ export function ChangeAskCard({
             )
           ) : (
             <p className={`text-[14px] font-medium ${ask!.status === 'revised' ? 'text-success-700' : 'text-ink/60'}`}>
-              {ask!.status === 'revised' ? 'The supplier is sending a new version' : 'Declined by the supplier'}
+              {closedAskWords(ask!.status)}
             </p>
           )}
           <Problem text={problem} />

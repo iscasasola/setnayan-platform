@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
-import { ERROR_COPY } from '../app/dashboard/(account)/create-event/error-copy';
+import { ERROR_COPY, NOT_HEARD_BACK } from '../app/dashboard/(account)/create-event/error-copy';
 
 const code = (p: string) => stripComments(readFileSync(join(__dirname, '..', p), 'utf8'));
 const DIR = 'app/dashboard/(account)/create-event/';
@@ -24,7 +24,9 @@ test('only an event that already exists still opens another page, the one with t
   assert.deepEqual(moves, ['life_event_exists', 'life_event_exists']);
 });
 
-test('both forms say the answer and keep what was typed', () => {
-  assert.match(code(`${DIR}_components/event-type-picker.tsx`), /<SafeForm\s+ref=\{formRef\}\s+action=\{createWeddingEvent\}/);
-  assert.match(code('app/dashboard/[eventId]/page.tsx'), /<SafeForm\s+action=\{planNextYearEvent\}/);
+test('both forms say the answer and keep what was typed; with no answer they say to look first, as a second press makes a second event', () => {
+  assert.match(NOT_HEARD_BACK, /^We didn’t hear back\. Look at your events before/);
+  assert.match(code(`${DIR}_components/event-type-picker.tsx`), /<SafeForm\s+ref=\{formRef\}\s+action=\{createWeddingEvent\}\s+notSaved=\{NOT_HEARD_BACK\}/);
+  assert.match(code('app/onboarding/[type]/_components/generic-onboarding.tsx'), /\} catch \(err\) \{[^}]*\{[^}]*\{[^}]*\}[^}]*\}\);\s*setCommitting\(false\);\s*setError\(NOT_HEARD_BACK\);/);
+  assert.match(code('app/dashboard/[eventId]/page.tsx'), /<SafeForm\s+action=\{planNextYearEvent\}\s+notSaved=\{NOT_HEARD_BACK\}/);
 });

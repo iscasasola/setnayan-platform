@@ -1,5 +1,6 @@
 'use client';
 
+import { NOT_HEARD_BACK } from '@/app/dashboard/(account)/create-event/error-copy';
 import { START_GUESTS_LINE } from '@/lib/event-size';
 import { withNewInquireEvent } from '@/lib/shop-inquire';
 import { EVENT_DATE_FLOOR_MESSAGE, eventDatesFloorRefusal, isBeforeFirstEventDay } from '@/lib/event-date-floor';
@@ -1297,7 +1298,8 @@ export function GenericOnboarding(props: Props) {
         payload: { action: 'commitOnboardingEvent', eventType },
       });
       setCommitting(false);
-      setError('Something went wrong saving your plan. Please try again.');
+      // The answer never came, and the event may be there: a second press would make a second one.
+      setError(NOT_HEARD_BACK);
     }
   }
 

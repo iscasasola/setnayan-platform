@@ -54,6 +54,8 @@ export function EditSponsorModal({
   formAction,
 }: Props) {
   const [open, setOpen] = useState(false);
+  /** 👥 The save stands over a change another screen made to the same box: the sheet stays open and says so once. */
+  const [note, setNote] = useState<string | null>(null);
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -70,7 +72,10 @@ export function EditSponsorModal({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setNote(null);
+          setOpen(true);
+        }}
         aria-label={`Edit ${fullName}`}
         className="rounded-md p-1 text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink"
       >
@@ -92,7 +97,9 @@ export function EditSponsorModal({
               </div>
             </header>
 
-            <StayForm door="sponsors.updateSponsor" action={formAction} sayNote onSaved={(saved) => (saved.note ? undefined : setOpen(false))} className="space-y-4 px-5 py-4">
+            {/* The answer of a refused save is drawn under the form, inside the same margins. */}
+            <div className="px-5 pb-[max(env(safe-area-inset-bottom),16px)]">
+            <StayForm door="sponsors.updateSponsor" action={formAction} onSaved={(saved) => (saved.note ? setNote(saved.note) : setOpen(false))} className="space-y-4 py-4">
               <input type="hidden" name="event_id" value={eventId} />
               <input type="hidden" name="sponsor_id" value={sponsorId} />
               {/* What each box read: only a box that was changed is written. */}
@@ -110,7 +117,6 @@ export function EditSponsorModal({
                   type="text"
                   name="full_name"
                   required
-                  maxLength={200}
                   defaultValue={fullName}
                   className="input-field"
                 />
@@ -123,7 +129,6 @@ export function EditSponsorModal({
                 <input
                   type="text"
                   name="relationship_note"
-                  maxLength={200}
                   defaultValue={relationshipNote ?? ''}
                   placeholder="Tito Mike (Mom's brother)"
                   className="input-field"
@@ -138,7 +143,6 @@ export function EditSponsorModal({
                   autoComplete="off"
                   type="email"
                   name="email"
-                  maxLength={200}
                   defaultValue={email ?? ''}
                   placeholder="marcel@example.com"
                   className="input-field"
@@ -153,7 +157,6 @@ export function EditSponsorModal({
                   autoComplete="off"
                   type="tel"
                   name="phone"
-                  maxLength={40}
                   defaultValue={phone ?? ''}
                   placeholder="+63 917 123 4567"
                   className="input-field"
@@ -166,6 +169,11 @@ export function EditSponsorModal({
                 </InfoTip>
               </div>
 
+              {note ? (
+                <p role="status" className="whitespace-pre-line text-sn-md text-ink/70" data-sponsor-changed-elsewhere="">
+                  {note}
+                </p>
+              ) : null}
               <div className="grid auto-cols-fr grid-flow-col gap-2 pt-2">
                 <ActionButton tone="neutral" icon={X} label="Cancel" onClick={() => setOpen(false)} />
                 <SubmitButton pendingLabel="Saving…" className={actionButtonClass('brand', { main: true })}>
@@ -173,6 +181,7 @@ export function EditSponsorModal({
                 </SubmitButton>
               </div>
             </StayForm>
+            </div>
           </div>
         </Sheet>
       ) : null}

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
-import { sponsorEdit, sponsorOverNote } from './sponsor-guests';
+import { sponsorErrorWords } from '../app/dashboard/[eventId]/sponsors/sponsor-error-copy';
+import { SPONSOR_BOXES, sponsorEdit, sponsorOverNote } from './sponsor-guests';
 
 const HELD = { first_name: 'Maria Clara', last_name: 'Santos', display_name: null, notes: 'Aunt', email: 'a@four.test', mobile: '0918 222 2222' };
 const READ = { full_name: 'Maria Clara Santos', relationship_note: 'Aunt', email: 'a@four.test', phone: '0918 222 2222' };
@@ -48,6 +49,12 @@ test('a sheet from before the boxes said what they read writes nothing and says 
 test('a changed box that holds too much is refused, never cut', () => {
   assert.deepEqual(edit({ relationship_note: 'x'.repeat(201) }), { tooLong: 'relationship_note' });
   assert.deepEqual(patch({ relationship_note: 'x'.repeat(200) }), { notes: 'x'.repeat(200) });
+});
+
+test('too long is said by its box, and no box on either sheet cuts what is typed', () => {
+  assert.equal(sponsorErrorWords('relationship_note_too_long'), 'Relationship holds up to 200 letters. Nothing was saved. Make it shorter, then save again.');
+  for (const box of Object.keys(SPONSOR_BOXES)) assert.match(sponsorErrorWords(`${box}_too_long`)!, /holds up to/, box);
+  for (const f of ['edit', 'add']) assert.doesNotMatch(readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/sponsors/_components', `${f}-sponsor-modal.tsx`), 'utf8'), /maxLength/);
 });
 
 test('the same box on two screens: the later save stands, and one line says so', () => {

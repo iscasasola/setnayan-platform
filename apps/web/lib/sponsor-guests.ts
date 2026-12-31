@@ -115,6 +115,11 @@ export const SPONSOR_BOXES = {
 } as const;
 export type SponsorBox = keyof typeof SPONSOR_BOXES;
 
+/** The first box that holds more than it can. It is refused, with what was typed kept, never cut. */
+export function sponsorBoxTooLong(form: { get(name: string): FormDataEntryValue | null }, boxes = Object.keys(SPONSOR_BOXES) as SponsorBox[]): SponsorBox | null {
+  return boxes.find((name) => String(form.get(name) ?? '').trim().length > SPONSOR_BOXES[name].max) ?? null;
+}
+
 export type SponsorEdit = {
   write: { first_name?: string; last_name?: string; notes?: string | null; email?: string | null; mobile?: string | null };
   /** Boxes this save changed that another screen had changed too: the later save stands, and one calm line says so. */
@@ -144,7 +149,7 @@ export function sponsorEdit(
     const was = text(`${name}_was`);
     if (was === null) return 'reload';
     if (now === was) continue;
-    if (now.length > SPONSOR_BOXES[name].max) return { tooLong: name };
+    if (sponsorBoxTooLong(form, [name])) return { tooLong: name };
     const there = (stands[name] ?? '').trim();
     if (there !== was && there !== now) edit.over.push(name);
     if (name === 'relationship_note') edit.write.notes = now || null;

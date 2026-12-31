@@ -173,7 +173,7 @@ export function useStaySubmit(
     </p>
   ) : null;
   const saved = note ? (
-    <p role="status" className="whitespace-pre-line text-[12.5px] leading-snug text-success-800" data-stay-saved={door}>
+    <p role="status" className="text-[12.5px] leading-snug text-success-800" data-stay-saved={door}>
       {note}
     </p>
   ) : null;

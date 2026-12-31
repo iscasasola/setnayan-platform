@@ -7,7 +7,7 @@ import { SPONSOR_ERROR_COPY, sponsorErrorKey } from './sponsor-error-copy';
 import { parseWalk } from '@/lib/sponsor-walks';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parseSponsorTier, parseSponsorSide, sponsorGuestSide } from '@/lib/event-sponsors';
-import { SPONSOR_ROLE_BY_TIER, sponsorEdit, sponsorTierOfRole, takeSponsorRole } from '@/lib/sponsor-guests';
+import { SPONSOR_ROLE_BY_TIER, sponsorBoxTooLong, sponsorEdit, sponsorTierOfRole, takeSponsorRole } from '@/lib/sponsor-guests';
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { generateEventConnections } from '@/app/dashboard/(account)/people/actions';
 import { refuseLimitedHelper, requireActingSeatOrThrow } from '@/lib/host-gate';
@@ -98,6 +98,8 @@ export async function addSponsor(formData: FormData): Promise<void> {
     const side = parseSponsorSide(formData.get('side'));
     const fullName = clean(formData.get('full_name'), 200);
     if (fullName.length === 0) throw new Error(SPONSOR_ERROR_COPY.name_required);
+    const long = sponsorBoxTooLong(formData);
+    if (long) throw new Error(SPONSOR_ERROR_COPY[`${long}_too_long`]);
     const relationshipNote = nullIfBlank(formData.get('relationship_note'), 200);
     const email = nullIfBlank(formData.get('email'), 200);
     const phone = nullIfBlank(formData.get('phone'), 40);
@@ -183,7 +185,7 @@ export async function updateSponsor(formData: FormData): Promise<void> {
     }
     const edit = sponsorEdit(formData, held);
     if (edit === 'reload') throw new Error(SPONSOR_ERROR_COPY.reload);
-    if ('tooLong' in edit) throw new Error(edit.tooLong === 'relationship_note' ? SPONSOR_ERROR_COPY.note_too_long : SPONSOR_ERROR_COPY.too_long);
+    if ('tooLong' in edit) throw new Error(SPONSOR_ERROR_COPY[`${edit.tooLong}_too_long`]);
     const { write, over } = edit;
     if (write.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(write.email)) throw new Error(SPONSOR_ERROR_COPY.email_invalid);
     if (Object.keys(write).length === 0) back(eventId, 'updated=1');

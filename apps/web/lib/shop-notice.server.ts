@@ -150,7 +150,7 @@ export async function tellShopItIsSorted(args: { vendorProfileId: string; eventI
       userId,
       eventId: args.eventId,
       type: 'completion_accepted',
-      title: `${eventName} say it’s sorted`,
+      title: `Sorted: ${eventName}`,
       body: 'They got everything, and the problem they reported is closed.',
       relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
       inAppOnly: true,

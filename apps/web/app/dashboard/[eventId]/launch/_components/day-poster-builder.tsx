@@ -248,7 +248,14 @@ export function DayPosterBuilder({ boot, initial, onClose }: { boot: DayPosterBo
     },
     [flush],
   );
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  // Leaving while the last change still waits sends it now.
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+      if (queued.current) void flush();
+    },
+    [flush],
+  );
 
   const t = DAY_POSTER_TEMPLATES[record.template];
   const size = DAY_POSTER_SIZES[record.size];

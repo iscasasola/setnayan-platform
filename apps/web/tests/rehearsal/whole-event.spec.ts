@@ -227,6 +227,8 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(ask).toBeVisible(LONG);
     await expect(supplier.getByText(/Elena|Marco/).filter({ visible: true }).first()).toBeVisible();
     check('the ask names the couple');
+    // The chat's address leads a supplier on to the client's own page: that one has to wake too.
+    await awake(supplier);
     await supplier.locator('[data-inquiry-answers]:visible').first().getByRole('button', { name: 'Accept', exact: true }).click();
     await expect(supplier.locator('[data-chat-inquiry-card]:visible')).toHaveCount(0, LONG);
     check('accepted: the ask is answered');
@@ -1523,6 +1525,8 @@ test('one whole event, both sides', async ({ browser }) => {
     await couple.locator('[data-gifts-sent-door]:visible').first().click();
     const row = couple.locator('[data-gift-row="counted"]:visible', { hasText: E.guest.lastName }).first();
     await expect(row).toBeVisible(LONG);
+    await expect(row).toBeInViewport(LONG);
+    check('the list opens, with no hunting for it');
     await expect(row).toContainText('2,500');
     await row.locator('[data-gift-open]').click();
     await expect(couple.getByText(wish).filter({ visible: true }).first()).toBeVisible(LONG);

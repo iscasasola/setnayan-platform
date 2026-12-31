@@ -114,6 +114,9 @@ export const GIFT_NAME_PLACEHOLDER = 'So they know who it’s from';
 /** "Send to Maria & Jose" */
 /** The name has room for two short lines in half the sheet's foot; a longer one is said in the line above the button. */
 export const giftSendLabel = (hostName: string) => (hostName.length > 20 ? 'Send' : `Send to ${hostName}`);
+/** The address that opens the couple's list of gifts, not the top of the E-Gifts settings (walk, 31 Dec 2026). */
+export const GIFTS_SENT_HASH = 'gifts-sent';
+
 /** "Sent a gift? Show Maria & Jose" — under the ways to give, for a gift toward no wish. */
 export const giftTellLabel = (hostName: string) => `Sent a gift? Show ${hostName}`;
 export const GIFT_TELL_LINE = 'Your screenshot, the amount and a word — for them only.';

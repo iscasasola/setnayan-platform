@@ -75,7 +75,7 @@ export default async function VendorDisputesPage({ searchParams }: Props) {
   }
 
   // RLS-scoped: only disputes filed against this vendor's profile (or opened by
-  // this user). No admin client — the vendor's own session is enough.
+  // this user), through the supplier's own session.
   // Read to the END (`readVendorDisputes`), then drawn 20 at a time through the
   // shared pager. It was `.limit(200)`: the 201st dispute could not be seen,
   // so it could not be contested.

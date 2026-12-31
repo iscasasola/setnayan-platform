@@ -240,6 +240,7 @@ function editFixture(shop: Shop): { initial: CanvasInitial; editing: MakerEditin
     },
     editing: {
       serviceId: '44444444-4444-4444-8444-444444444444',
+      opened: '',
       isActive: true,
       coverUrl: null,
       coverKey: 'r2://media/lab/cover.jpg',

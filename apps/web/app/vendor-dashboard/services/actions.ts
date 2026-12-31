@@ -16,6 +16,7 @@ import {
   parseCardQueue,
   parseCardSpecialties,
 } from '@/lib/card-queue';
+import { CARD_KEEPS_MOVING, CARD_RELOAD, cardStart, isCardState, mergeCard, type CardState } from '@/lib/card-merge';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -69,7 +70,6 @@ import {
   parseRemovedSlotIds,
   parseScheduleChoice,
   replaceServiceAddons,
-  writeSchedulePolicy,
   type ParsedScheduleRow,
 } from '@/lib/service-card-save-parts';
 import { readCardAbout } from '@/lib/card-about';
@@ -1711,15 +1711,20 @@ async function titleForCard(
  * Time-slots are NOT handled here —
  * they keep addServiceTimeSlot/deleteServiceTimeSlot (Enterprise + booking lock).
  */
-export async function commitVendorService(formData: FormData) {
+/**
+ * `attempt`: how often this save was worked out again because the card moved while it was being written. The form posts
+ * one argument; only the save itself passes the second.
+ */
+export async function commitVendorService(posted: FormData, attempt = 0): Promise<void> {
+  let formData = posted;
   const { supabase, profile, userId } = await ensureProfile();
 
   const idRaw = formData.get('vendor_service_id');
   const serviceId =
     typeof idRaw === 'string' && idRaw.length > 0 ? idRaw : null;
   const isCreate = serviceId === null;
+  let publish: boolean;
   // `let`: a NEW card asked to go live past the plan's live total is saved hidden instead (see `heldHidden`).
-  let publish = formData.get('publish') === 'true';
 
   // PR-C — preserve claim context across a validation bounce. When a claim-
   // driven first-service CREATE fails validation, the plain
@@ -1784,6 +1789,31 @@ export async function commitVendorService(formData: FormData) {
   if (!dutyMay(standing?.duty, 'shop_page')) return back('Only a Shop Manager or Marketing can change service cards.');
   const wordsAndPhotosOnly = !canManageVendor(standing?.role);
   if (wordsAndPhotosOnly && isCreate) return back('Only a Shop Manager can make a new card.');
+
+  // 🔀 AN EDIT IS WORKED OUT OVER WHAT THE CARD HOLDS NOW (`lib/card-merge.ts`). From here on `formData` is the merged
+  // card: what this person changed, and everything somebody else changed since the page was opened. Every check below
+  // runs on it. `stands.seen` goes to the write, which refuses if the card moved again in between (then: once more).
+  let stands: CardState | null = null;
+  let elsewhere: string[] = [];
+  if (!isCreate) {
+    const start = cardStart(formData);
+    if (!start) return back(CARD_RELOAD);
+    const { data: now, error: nowError } = await createAdminClient().rpc('vendor_card_as_it_stands', {
+      p_vendor_profile_id: profile.vendor_profile_id,
+      p_service_id: serviceId,
+    });
+    if (nowError) {
+      console.error('[supabase-error] services: read the card before saving over it', nowError);
+      return back('We could not read this card just now, so it was not saved. Try again in a moment.');
+    }
+    if (!isCardState(now)) return back('Service not found.');
+    const merged = mergeCard(start, formData, now);
+    if (merged.refusal) return back(merged.refusal);
+    stands = now;
+    formData = merged.form;
+    elsewhere = merged.lines;
+  }
+  publish = formData.get('publish') === 'true';
 
   // ---- Tier + caps (read once) ----
   const { data: tierRow } = await supabase
@@ -1922,8 +1952,8 @@ export async function commitVendorService(formData: FormData) {
   //
   // The card's Gift dropdown is ONE answer: No gift · Setnayan gift · one of the shop's own packs. The Setnayan gift
   // stays where it always lived (`includes_setnayan_gift`, in `fields` above, through the RPC); a pack is
-  // `vendor_services.gift_pack_code` (migration a_card_carries_a_shop_gift), written in its own owner-scoped UPDATE
-  // around the RPC so `save_vendor_service` is not re-defined. Only a screen that DRAWS the row posts
+  // `vendor_services.gift_pack_code` (migration a_card_carries_a_shop_gift), written by `save_vendor_card` in the
+  // same transaction as the card. Only a screen that DRAWS the row posts
   // `gift_pack_present` — every other writer leaves the stored pack alone (the same missing-key rule the RPC keeps).
   // `undefined` = leave alone · `null` = no pack · a code = that pack.
   let giftPackCode: string | null | undefined;
@@ -2264,16 +2294,14 @@ export async function commitVendorService(formData: FormData) {
     }));
 
   // ---- 📝 Description + video link, 💳 the pay plan (Card Maker HYBRID part 2) — read BEFORE the RPC, so a bad
-  // value bounces while a bounce is still free; written AFTER it, like the gift pack (save_vendor_service is not
-  // re-defined). A screen that does not draw them posts neither marker and leaves the card's values alone.
+  // value bounces while a bounce is still free; the words are written with the card (`save_vendor_card`), the plan after it. A screen that does not draw them posts neither marker and leaves the card's values alone.
   const about = readCardAbout(formData);
   if (about.present && !about.ok) return back(about.error);
   const planIntent = readPlanIntent(formData);
   if (planIntent?.kind === 'error') return back(planIntent.message);
 
   // ---- Payment schedule rows — the SAME parser as setServicePaymentSchedule (2026-10-14) ----
-  // The RPC replace-alls the schedule WITHOUT the no-show terms, so they are written onto the first payment after
-  // it (`writeSchedulePolicy`, below) — never dropped.
+  // The no-show terms ride along: `save_vendor_card` puts them on the first payment in the same write.
   let scheduleRows: ParsedScheduleRow[];
   let newSlots: ReturnType<typeof parseNewSlotRows>;
   try {
@@ -2290,6 +2318,10 @@ export async function commitVendorService(formData: FormData) {
     amount_centavos: r.amount_centavos,
     due_anchor: r.due_anchor,
     due_offset_days: r.due_offset_days,
+    cancellation_terms: r.cancellation_terms,
+    downpayment_non_refundable: r.downpayment_non_refundable,
+    refund_window_days: r.refund_window_days,
+    no_show_forfeit: r.no_show_forfeit,
   }));
 
   // The three replace-all lists → the RPC's jsonb args (wizard parity: same
@@ -2333,35 +2365,38 @@ export async function commitVendorService(formData: FormData) {
   // 20271030569442 revokes it from `anon` and `authenticated`; the ownership
   // answer now comes from `ensureProfile()` above — the session — instead of
   // from an argument the database was willing to believe.
-  // 🎁 A card moving OFF a pack drops it BEFORE the RPC: the one-gift CHECK refuses a row holding both, so turning the
-  // Setnayan gift on over a stored pack must clear the pack first. Owner-scoped like every write here.
-  if (!isCreate && giftPackCode === null && !wordsAndPhotosOnly) {
-    const { error: clearErr } = await supabase
-      .from('vendor_services')
-      .update({ gift_pack_code: null })
-      .eq('vendor_service_id', serviceId as string)
-      .eq('vendor_profile_id', profile.vendor_profile_id);
-    if (clearErr) return back('Your gift could not be changed just now — try again.');
-  }
+  // `save_vendor_card` (migration …485) wraps it: refused when the card moved since `stands`, and the gift pack, how it
+  // books, the words, the extras and the first payment's terms are written in the same transaction.
+  const parts = {
+    ...fields,
+    // The gift row's pack (`undefined` = this screen does not draw it: leave it alone), how it books, and the words.
+    ...(giftPackCode !== undefined ? { gift_pack_code: giftPackCode } : {}),
+    ...(availability ? { availability_style: availability.style, order_lead_days: availability.leadDays, usual_prep_days: availability.prepDays } : {}),
+    ...(about.present && about.ok ? about.about : {}),
+  };
   const { data: savedId, error } = wordsAndPhotosOnly
-    ? await saveCardWordsAndPhotos(supabase, profile.vendor_profile_id, serviceId as string, {
+    ? await saveCardWordsAndPhotos(supabase, profile.vendor_profile_id, serviceId as string, stands?.updated_at ?? '', {
         title: fields.title,
         primary_photo_r2_key: fields.primary_photo_r2_key,
         showcase_photo_r2_keys: fields.showcase_photo_r2_keys,
         showcase_video_r2_key: fields.showcase_video_r2_key,
         ...(about.present && about.ok ? about.about : {}),
       })
-    : await createAdminClient().rpc('save_vendor_service', {
+    : await createAdminClient().rpc('save_vendor_card', {
         p_vendor_profile_id: profile.vendor_profile_id,
         p_service_id: serviceId,
-        p_fields: fields,
+        p_seen: stands?.seen ?? null,
+        p_fields: parts,
         p_links: links,
         p_schedule: schedule,
         p_discounts: svcDiscounts,
         p_brackets: svcBrackets,
         p_inclusions: svcInclusions,
         p_publish: publish,
+        p_addons: formData.get('addons_present') === '1' ? parseAddonRows(formData) : null,
       });
+  // Somebody saved this card in the moment between our look and our write: work it out again over what stands now.
+  if (error?.message === 'card_moved') return attempt < 3 ? commitVendorService(posted, attempt + 1) : back(CARD_KEEPS_MOVING);
   if (error) return back(error.message);
 
   // ---- THE PARTS THAT USED TO NEED THEIR OWN SAVE (supplier-easy step 3, 2026-10-14) ----
@@ -2371,40 +2406,9 @@ export async function commitVendorService(formData: FormData) {
   const partProblems: string[] = [];
   const cardId = typeof savedId === 'string' && savedId.length > 0 ? savedId : null;
   if (cardId && !wordsAndPhotosOnly) {
-    if (availability) {
-      const { error: availErr } = await supabase
-        .from('vendor_services')
-        .update({ availability_style: availability.style, order_lead_days: availability.leadDays, usual_prep_days: availability.prepDays })
-        .eq('vendor_service_id', cardId)
-        .eq('vendor_profile_id', profile.vendor_profile_id);
-      if (availErr) partProblems.push('how it books');
-    }
-    // 🎁 …and a card moving ONTO a pack writes it AFTER, once the RPC has set `includes_setnayan_gift` to false.
-    if (typeof giftPackCode === 'string') {
-      const { error: packErr } = await supabase
-        .from('vendor_services')
-        .update({ gift_pack_code: giftPackCode })
-        .eq('vendor_service_id', cardId)
-        .eq('vendor_profile_id', profile.vendor_profile_id);
-      if (packErr) partProblems.push('its gift');
-    }
-    const policyErr = await writeSchedulePolicy(supabase, cardId, profile.vendor_profile_id, scheduleRows);
-    if (policyErr) partProblems.push('the no-show terms on the first payment');
-    if (about.present && about.ok) {
-      const { error: aboutErr } = await supabase
-        .from('vendor_services')
-        .update(about.about)
-        .eq('vendor_service_id', cardId)
-        .eq('vendor_profile_id', profile.vendor_profile_id);
-      if (aboutErr) partProblems.push('its description and video link');
-    }
     if (planIntent) {
       const planErr = await writeCardPayPlan(supabase, profile.vendor_profile_id, cardId, planIntent, scheduleRows);
       if (planErr) partProblems.push(planErr);
-    }
-    if (formData.get('addons_present') === '1') {
-      const addonErr = await replaceServiceAddons(supabase, cardId, profile.vendor_profile_id, parseAddonRows(formData));
-      if (addonErr) partProblems.push('the add-ons');
     }
     if (formData.get('refinement_keys') !== null) {
       const refErr = await mergeServiceRefinements(supabase, profile.vendor_profile_id, category, formData, createAdminClient());
@@ -2601,10 +2605,12 @@ export async function commitVendorService(formData: FormData) {
   // purpose: `/vendor-dashboard` renders no `?error=`, so routing the failure
   // there would swallow it. The couple registration above has already run, so
   // the only thing given up in this rare branch is the `claimed=1` banner.
+  // Drawn on the cards' own list, so a save with something to say goes there.
+  const also = elsewhere.length > 0 ? ` ${elsewhere.join(' ')}` : '';
   if (partProblems.length > 0 && !customizationError) {
     return redirect(
       `${await servicesReturnBase()}?error=${encodeURIComponent(
-        `Your card was saved, but ${partProblems.join(', ')} could not be — open the card and try again.`,
+        `Your card was saved, but ${partProblems.join(', ')} could not be — open the card and try again.${also}`,
       )}#service-${savedId ?? ''}`,
     );
   }
@@ -2649,10 +2655,11 @@ export async function commitVendorService(formData: FormData) {
     // Said, not dropped in silence: the maker also shows fields this person's save leaves as they were.
     redirect(
       `${await servicesReturnBase()}?error=${encodeURIComponent(
-        'The card’s words and photos were saved. Anything else on it — price, what’s included, going live — is for a Shop Manager to change.',
+        'The card’s words and photos were saved. Anything else on it — price, what’s included, going live — is for a Shop Manager to change.' + also,
       )}#service-${savedId ?? ''}`,
     );
   }
+  if (also) redirect(`/vendor-dashboard/services?saved=1&elsewhere=${encodeURIComponent(elsewhere.join('\n'))}#service-${savedId ?? ''}`);
   redirect(`${await servicesReturnBase()}?saved=1${made}${named}#service-${savedId ?? ''}`);
 }
 
@@ -2661,6 +2668,8 @@ async function saveCardWordsAndPhotos(
   supabase: Awaited<ReturnType<typeof ensureProfile>>['supabase'],
   vendorProfileId: string,
   serviceId: string,
+  /** The card's stamp when it was read: a card saved by somebody since is `card_moved`, never written over. */
+  stamp: string,
   content: Record<string, unknown>,
 ): Promise<{ data: string | null; error: { message: string } | null }> {
   const { data, error } = await supabase
@@ -2668,10 +2677,20 @@ async function saveCardWordsAndPhotos(
     .update({ ...content, updated_at: new Date().toISOString() })
     .eq('vendor_service_id', serviceId)
     .eq('vendor_profile_id', vendorProfileId)
+    .eq('updated_at', stamp)
     .select('vendor_service_id')
     .maybeSingle();
   if (error) return { data: null, error };
-  if (!data) return { data: null, error: { message: 'This card could not be saved. Nothing was changed.' } };
+  if (!data) {
+    // No row: somebody saved it since we looked, or this person may not. Only the first is worth another try.
+    const { data: still } = await supabase
+      .from('vendor_services')
+      .select('vendor_service_id')
+      .eq('vendor_service_id', serviceId)
+      .eq('updated_at', stamp)
+      .maybeSingle();
+    return { data: null, error: { message: still ? 'This card could not be saved. Nothing was changed.' : 'card_moved' } };
+  }
   return { data: data.vendor_service_id as string, error: null };
 }
 

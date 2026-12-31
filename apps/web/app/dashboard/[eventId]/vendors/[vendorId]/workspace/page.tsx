@@ -2147,6 +2147,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           dayHeld={bookedMoney.deposit?.dayHeld === true}
           dayChosen={bookedMoney.deposit?.dayChosen !== false}
           mayPay={isHost}
+          noShop={!ev.marketplace_vendor_id}
           depositProofUrl={depositProofUrl}
           depositDeclinedAt={depositRefusal?.declinedAt ?? null}
           depositDeclineReason={depositRefusal?.reason ?? null}
@@ -2214,7 +2215,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             label={`Payment plan${planProgress.isDefaultSeeded ? ' (estimated)' : ''}`}
             tip={
               planProgress.steps.length > 0
-                ? planProgress.isDefaultSeeded
+                ? !ev.marketplace_vendor_id
+                  ? planProgress.isDefaultSeeded
+                    ? 'A typical 50/50 split. Change it in your record.'
+                    : 'Your record of what you agreed.'
+                  : planProgress.isDefaultSeeded
                   ? `${displayName} hasn’t set payment terms yet, so this is a typical 50/50 estimate. Confirm the amounts and dates with ${displayName} before paying.`
                   : `${displayName} set up this plan. Pay each payment using the methods above; ${displayName} confirms each as received.`
                 : undefined

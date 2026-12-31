@@ -803,7 +803,9 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     // 12: `updateVendorCosts` asks whether the FORM posted a total at all, for a price that stands (lib/agreed-price.ts).
     // 14 since 2026-12-30: `whatTheAddLeft` reads the price the SAME add sheet wrote a moment before (null test + value),
     // to compare it with what that sheet sends again — what was typed, so not one for agreedTotalNow either.
-    column: 14,
+    // 18 since 2026-12-31: `updateVendorCosts` asks whether the form CHANGED its price, and `updateSelfAddedSupplier`
+    // carries the sheet's typed price to its own plan save (three reads of that one FORM FIELD) — none is a stored total.
+    column: 18,
   },
   'lib/booking-payment-plan.server.ts': {
     what: 'the payment plan amounts — frozen at the direct lock and at the supplier’s yes',
@@ -942,6 +944,8 @@ const NOT_A_PRICE_SHOWN: Record<string, string> = {
     'asks whether money moved before a booking is taken back; the money read brings the headline along and nothing here looks at it',
   'lib/cancelled-quote.server.ts':
     'CLEARS the price a cancelled booking’s accepted quote had written (owner 25 Dec 2026) — it compares the stored headline to that quote’s total and shows nothing',
+  'lib/costs-from-base.ts':
+    'names the HEADLINE field of the costing form: what it read when it was opened, what is typed, and the other host’s figure it replaced — the figure in that same box, never the agreed total; no table is queried here',
   'lib/booking-cost-write.ts':
     'WRITES the headline the costing form posted (updateVendorCosts’ payload rule, #5936) and compares the stored headline to it only to decide whether the pax surcharge re-baselines — shows nothing, and writes no amount at all when the reader hid them',
   'app/dev/suppliers-lab/fixtures.ts':

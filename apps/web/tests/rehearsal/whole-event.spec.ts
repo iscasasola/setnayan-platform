@@ -1847,6 +1847,34 @@ test('one whole event, both sides', async ({ browser }) => {
     }
   });
 
+  // ── L16 · KEEPSAKES ─────────────────────────────────────────────────────
+  const KEEP = 'L16 · Keepsakes';
+  await walk.step(KEEP, 'Download all says the supplier’s photos are not in it', () => couple, async (check) => {
+    await open(couple, `${event}/memories/download-all`);
+    await expect(couple.locator('[data-download-all="summary"]:visible').first()).toBeVisible(LONG);
+    await expect(couple.locator('[data-download-all="suppliers"]')).toHaveCount(0);
+    check('with no supplier photo it says nothing about them');
+    // One the couple is shown, one the supplier's lane has hidden: only the first is counted.
+    const added = lookUp(`WITH added AS (
+      INSERT INTO public.vendor_papic_captures (vendor_profile_id, event_id, r2_object_key, media_type, consent_basis, nsfw_checked, hidden_at)
+      VALUES ('${SHOP.id}', '${E.eventId}', 'r2://media/rehearsal/supplier-shown.jpg', 'photo', 'event_consent', true, NULL),
+             ('${SHOP.id}', '${E.eventId}', 'r2://media/rehearsal/supplier-hidden.jpg', 'photo', 'event_consent', true, now())
+      RETURNING 1) SELECT count(*) FROM added`);
+    expect(added.trim()).toBe('2');
+    await again(couple);
+    await expect(couple.locator('[data-download-all="suppliers"]:visible').first()).toHaveText('1 photo or clip your suppliers took is not in these zips.', LONG);
+    check('it says one is left out, and does not count the hidden one');
+  });
+  await walk.step(KEEP, 'The countdown and thank-you videos open', () => couple, async (check) => {
+    for (const path of ['memories/countdown', 'memories/thank-you']) {
+      await open(couple, `${event}/${path}`);
+      const page = couple.locator('main:visible, [role="main"]:visible').first();
+      await expect(page, path).toContainText(/video/i, LONG);
+      await expect(page, path).not.toContainText(/couldn.t (read|load)|could not be read|something went wrong/i);
+      check(`${path.split('/').pop()}: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 220)}`);
+    }
+  });
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

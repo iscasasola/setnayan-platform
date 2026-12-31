@@ -19,6 +19,7 @@ import { parseStoredAsset } from '@/lib/uploads';
 import { stripPhotoMetadata } from '@/lib/papic-derivatives';
 import { contentDispositionAttachment } from '@/lib/content-disposition';
 import { readMemoriesChapters } from '@/lib/memories-chapters.server';
+import { readAllPages } from '@/lib/read-all-pages';
 import {
   entryName,
   partFileName,
@@ -189,6 +190,36 @@ export async function readDownloadPlan(supabase: SupabaseClient, eventId: string
   const chapters = chapterRead.chapters.filter((c) => c.listed).map((c) => ({ id: c.id, label: c.label }));
   const eventName = ((ev.data as { display_name?: string | null } | null)?.display_name ?? '').trim() || 'Setnayan';
   return { ok: true, plan: planDownloadAll(files, chapters), eventName, missing };
+}
+
+/**
+ * 🤝 The suppliers' photos and clips Memories shows this host — they are NOT in the zips, so the page says how many. The
+ * grid's own rules (`fetchEventGalleryPhotos`): screened, consented, not hidden, not from a supplier the couple hid, and
+ * a clip only with its poster. null = could not be counted (said without a number, never as none).
+ */
+export async function countSupplierFramesLeftOut(supabase: SupabaseClient, eventId: string): Promise<number | null> {
+  const [hidden, shots] = await Promise.all([
+    supabase.from('event_vendors').select('linked_vendor_profile_id').eq('event_id', eventId).eq('papic_captures_hidden', true),
+    readAllPages(async (from, to) => {
+      const { data, error, count } = await supabase
+        .from('vendor_papic_captures')
+        .select('vendor_profile_id, media_type, poster_r2_key', { count: 'exact' })
+        .eq('event_id', eventId)
+        .is('hidden_at', null)
+        .eq('nsfw_checked', true)
+        .neq('consent_basis', 'pending_dpo_ruling')
+        .order('capture_id', { ascending: true })
+        .range(from, to);
+      return { rows: data, error: error?.message ?? null, total: count };
+    }),
+  ]);
+  if (hidden.error || !shots.complete) {
+    logQueryError('DownloadAll.suppliers', hidden.error ?? new Error(shots.error ?? 'stopped short'), { event_id: eventId }, 'graceful_degrade');
+    return null;
+  }
+  const hiddenShops = new Set((hidden.data ?? []).map((v) => v.linked_vendor_profile_id as string | null));
+  const rows = shots.rows as { vendor_profile_id: string; media_type: string | null; poster_r2_key: string | null }[];
+  return rows.filter((s) => !hiddenShops.has(s.vendor_profile_id) && (s.media_type !== 'clip' || s.poster_r2_key)).length;
 }
 
 /** One file's bytes as they go into the zip: a stream straight from storage, or a re-encoded photo with no metadata. */

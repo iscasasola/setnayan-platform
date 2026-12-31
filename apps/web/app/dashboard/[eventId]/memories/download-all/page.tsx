@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { InfoTip } from '@/app/_components/info-tip';
 import { formatBytes, formatFileCount, partFingerprint } from '@/lib/papic-download-all-core';
-import { readDownloadPlan, ZIP_KEEP_HOURS } from '@/lib/papic-download-all.server';
+import { countSupplierFramesLeftOut, readDownloadPlan, ZIP_KEEP_HOURS } from '@/lib/papic-download-all.server';
 import { DownloadAllParts, type PartRow } from './download-all-parts';
 
 export const dynamic = 'force-dynamic';
@@ -36,7 +36,11 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
   if (!membership || membership.member_type !== 'couple') notFound();
 
   // 📸 How long this event's originals are kept (owner question 30), read beside the plan; null = unread.
-  const [read, keptMonths] = await Promise.all([readDownloadPlan(supabase, eventId), readOriginalsKeptMonths(eventId)]);
+  const [read, keptMonths, supplierFrames] = await Promise.all([
+    readDownloadPlan(supabase, eventId),
+    readOriginalsKeptMonths(eventId),
+    countSupplierFramesLeftOut(supabase, eventId),
+  ]);
 
   if (!read.ok) {
     return (
@@ -85,6 +89,13 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
           <p className="mt-1 text-[13px] text-warn-800" data-download-all="missing">
             {missing.toLocaleString('en-PH')} {missing === 1 ? 'file is' : 'files are'} missing from storage and can&rsquo;t be
             included.
+          </p>
+        ) : null}
+        {supplierFrames !== 0 ? (
+          <p className="mt-1 text-[14px] text-ink/70" data-download-all="suppliers">
+            {supplierFrames === null
+              ? 'Photos your suppliers took are not in these zips.'
+              : `${supplierFrames.toLocaleString('en-PH')} ${supplierFrames === 1 ? 'photo or clip' : 'photos and clips'} your suppliers took ${supplierFrames === 1 ? 'is' : 'are'} not in these zips.`}
           </p>
         ) : null}
       </div>

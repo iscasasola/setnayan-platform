@@ -14,7 +14,7 @@
  * page again; a tab that navigates instead lands on its own page, and the slot's catch-all clears the slot.
  * 🔒 app/_components/rise/the-rise-screen-is-one-full-screen.test.ts § 7
  */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
@@ -83,8 +83,10 @@ export function RiseRoute({
 }) {
   const router = useRouter();
   const at = usePathname();
+  const topRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (steps && at.startsWith(`${steps}/`)) markEntryForOpenLayer();
+    // A page just stepped to opens at its top: after "Make 2 cards" the second stood at the foot the first was left at.
+    if (steps && at.startsWith(`${steps}/`) && markEntryForOpenLayer()) topRef.current?.scrollIntoView({ block: 'start' });
   }, [steps, at]);
   const leave = () => {
     if (onLeave?.()) return;
@@ -105,7 +107,10 @@ export function RiseRoute({
   const [over, setOver] = useState<RiseHeadOverride | null>(null);
   const body = (
     <InRiseRoute.Provider value>
-      <RiseRouteHead.Provider value={{ title, set: setOver }}>{children}</RiseRouteHead.Provider>
+      <RiseRouteHead.Provider value={{ title, set: setOver }}>
+        {steps ? <div ref={topRef} aria-hidden /> : null}
+        {children}
+      </RiseRouteHead.Provider>
     </InRiseRoute.Provider>
   );
   // An open section's head: its title over this screen's own name, ‹ in ✕'s place.

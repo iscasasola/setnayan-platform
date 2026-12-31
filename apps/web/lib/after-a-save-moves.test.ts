@@ -27,6 +27,18 @@ test('(1) the page drawn inside a save’s answer is asked for whole; the save i
   assert.equal(page.get(AFTER_A_SAVE_HEADER), null);
 });
 
+test('(1b) a save that refreshed something is left to Next, which reads the page underneath again and keeps the place', () => {
+  // `x-next-revalidated-tags`: what the save refreshed, sent along by Next (empty when nothing was).
+  const page = (tags: string) => {
+    const h = new Headers({ [AFTER_A_SAVE_HEADER]: '1', 'next-url': '/vendor-dashboard', 'x-next-revalidated-tags': tags });
+    markTheMoveAfterASave('GET', h);
+    assert.equal(h.get(AFTER_A_SAVE_HEADER), null);
+    return h.get('next-url');
+  };
+  assert.equal(page('_N_T_/vendor-dashboard/clients/x'), '/vendor-dashboard', 'an answer in the chat jumps the page to its top');
+  assert.equal(page(''), null);
+});
+
 test('(2) every other request passes with the headers it came with', () => {
   const others: [string, string, Record<string, string>][] = [
     ['a tap that opens a page on top', 'GET', { rsc: '1', 'next-url': '/vendor-dashboard/services' }],
@@ -59,6 +71,9 @@ test('(4) Next still builds that request the way this stands on', () => {
   assert.match(fn, /const forwardedHeaders = getForwardedHeaders\(req, res\);/, 'the page is asked for without the save’s headers: the mark no longer travels');
   assert.match(fn, /forwardedHeaders\.delete\(_approuterheaders\.NEXT_ROUTER_STATE_TREE_HEADER\)/, 'read lib/after-a-save-moves.ts again: Next may no longer need it');
   assert.match(fn, /forwardedHeaders\.delete\(_approuterheaders\.ACTION_HEADER\)/);
+  assert.match(fn, /forwardedHeaders\.set\(_constants\.NEXT_CACHE_REVALIDATED_TAGS_HEADER, workStore\.pendingRevalidatedTags\.join\(','\)\)/);
+  const reducer = createRequire(join(WEB, 'package.json')).resolve('next/dist/client/components/router-reducer/reducers/server-action-reducer.js');
+  assert.match(readFileSync(reducer, 'utf8'), /if \(actionRevalidated\) \{\s*await \(0, \w+\.refreshInactiveParallelSegments\)/, 'Next no longer reads the page underneath again after a save that refreshed something');
 });
 
 test('(4b) the browser sends `next-url` with a save only from a page opened on top', () => {
@@ -104,7 +119,7 @@ test('(7) a risen screen that holds several addresses says so: a sheet closed on
     assert.ok(read(`app/${p}`).includes(`steps="/${folder}"`), `${p}: give RiseRoute steps="/${folder}"`);
   }
   const route = read('app/_components/rise/rise-route.tsx');
-  assert.match(route, /if \(steps && at\.startsWith\(`\$\{steps\}\/`\)\) markEntryForOpenLayer\(\);/);
+  assert.match(route, /if \(steps && at\.startsWith\(`\$\{steps\}\/`\) && markEntryForOpenLayer\(\)\) topRef\.current\?\.scrollIntoView\(\{ block: 'start' \}\);/);
 });
 
 /**

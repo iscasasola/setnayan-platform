@@ -8,9 +8,12 @@
  * button stayed on "Saving…", the sentence that said why never showed, and no other link in the app worked either
  * (shop walk, 360 px, 31 Dec 2026).
  *
- * So the save is marked on its way in; the mark travels with Next's own request for the page; and that request loses
- * `next-url`: the page is drawn whole, with its sentence. A tap that opens a risen page is not a save and carries no
- * mark: it rises as before. A mark a browser sends itself only makes its own answer the whole page.
+ * It happens only when the save refreshed nothing (`revalidatePath`), as a refusal does: after a save that did, Next reads
+ * the page underneath again by itself and the place on the page is kept. That one is left alone.
+ *
+ * So a save from a risen page is marked on its way in; the mark travels with Next's own request for the page; and that
+ * request loses `next-url` when nothing was refreshed: the page is drawn whole, with its sentence. A tap that opens a
+ * risen page is not a save and carries no mark: it rises as before.
  */
 export const AFTER_A_SAVE_HEADER = 'x-sn-after-a-save';
 
@@ -22,5 +25,6 @@ export function markTheMoveAfterASave(method: string, headers: Pick<Headers, 'ge
   }
   if (headers.get(AFTER_A_SAVE_HEADER) === null) return;
   headers.delete(AFTER_A_SAVE_HEADER);
-  headers.delete('next-url');
+  // What the save refreshed, sent along by Next. Missing or empty: nothing was.
+  if (!headers.get('x-next-revalidated-tags')) headers.delete('next-url');
 }

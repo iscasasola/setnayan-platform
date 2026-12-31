@@ -35,12 +35,12 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { manilaTodayISO } from '@/lib/event-board';
 import {
-  parseCostAmountPhp,
   readCostDraft,
   vendorCategoryForCostCategory,
   type CostDraft,
 } from '@/lib/event-costs';
 import { formatPhp } from '@/lib/php';
+import { readExpenseEdit, replacedLine, type ExpenseFigures } from '@/lib/expense-figures';
 import { buildClaimUrl, ensureAutoShareInvite } from '@/lib/vendor-invites';
 import { renderUrlQrSvg } from '@/lib/qr';
 import { limitedHelperRefusal } from '@/lib/host-gate';
@@ -59,6 +59,10 @@ export type RecordCostResult =
       } | null;
       /** True when the supplier was locked but the invite could not be minted. */
       inviteUnavailable: boolean;
+      /** After an edit: both figures as they stand, so the sheet shows the other host's too. */
+      now?: ExpenseFigures;
+      /** After an edit: the line for a figure another screen had just changed (`replacedLine`). */
+      elsewhere?: string | null;
     }
   | { ok: false; error: string };
 
@@ -252,16 +256,8 @@ async function updateRecordedCost(
   costId: string,
   formData: FormData,
 ): Promise<RecordCostResult> {
-  const amountPhp = parseCostAmountPhp(formData.get('amount_php'));
-  if (amountPhp === null || amountPhp <= 0) {
-    return { ok: false, error: 'Enter what it cost, as a number above zero.' };
-  }
-  const paidRaw = formData.get('paid_php');
-  const paidText = typeof paidRaw === 'string' ? paidRaw.trim() : '';
-  const paidPhp = paidText.length === 0 ? 0 : parseCostAmountPhp(paidText);
-  if (paidPhp === null) {
-    return { ok: false, error: 'Enter what you have paid so far, or leave it blank.' };
-  }
+  const edit = readExpenseEdit(formData);
+  if (!edit.ok) return { ok: false, error: edit.error };
 
   const supabase = await createClient();
   const {
@@ -269,20 +265,42 @@ async function updateRecordedCost(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in.' };
 
-  const { data: changed, error } = await supabase
-    .from('event_costs')
-    // No trigger maintains `updated_at` on this table; the edit stamps it.
-    .update({ amount_php: amountPhp, paid_php: paidPhp, updated_at: new Date().toISOString() })
-    .eq('cost_id', costId)
-    .eq('event_id', eventId)
-    .select('cost_id');
-  if (error) return { ok: false, error: error.message };
-  if (!changed || changed.length === 0) {
-    return { ok: false, error: 'That expense could not be changed. Refresh and try again.' };
-  }
+  /* 🔀 Only the figure that was typed in is written (`lib/expense-figures.ts`). It is written over what stands NOW, so a
+     change by the other host in the same moment is seen and said, never replaced without a word. */
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const { data: row, error: readErr } = await supabase
+      .from('event_costs')
+      .select('amount_php, paid_php')
+      .eq('cost_id', costId)
+      .eq('event_id', eventId)
+      .maybeSingle();
+    if (readErr) return { ok: false, error: readErr.message };
+    if (!row) return { ok: false, error: 'That expense could not be changed. Refresh and try again.' };
+    const stood = row as { amount_php: number | string; paid_php: number | string };
 
-  revalidate(eventId);
-  return { ok: true, supplier: null, inviteUnavailable: false };
+    let write = supabase
+      .from('event_costs')
+      // No trigger maintains `updated_at` on this table; the edit stamps it.
+      .update({ ...edit.write, updated_at: new Date().toISOString() })
+      .eq('cost_id', costId)
+      .eq('event_id', eventId);
+    if (edit.write.amount_php !== undefined) write = write.eq('amount_php', stood.amount_php);
+    if (edit.write.paid_php !== undefined) write = write.eq('paid_php', stood.paid_php);
+    const { data: changed, error } = await write.select('amount_php, paid_php');
+    if (error) return { ok: false, error: error.message };
+    const now = (changed ?? [])[0] as { amount_php: number | string; paid_php: number | string } | undefined;
+    if (!now) continue; // it moved in this very moment, or it may not be written: the next read says which
+
+    revalidate(eventId);
+    return {
+      ok: true,
+      supplier: null,
+      inviteUnavailable: false,
+      now: { amountPhp: Number(now.amount_php), paidPhp: Number(now.paid_php) },
+      elsewhere: replacedLine(edit, { amountPhp: Number(stood.amount_php), paidPhp: Number(stood.paid_php) }),
+    };
+  }
+  return { ok: false, error: 'That expense could not be changed. Refresh and try again.' };
 }
 
 /** What a repeated expense sheet answers. */

@@ -507,7 +507,10 @@ test('sent papers are not asked for again; a send-back is asked anew and says so
   const day = at('2027-03-24T09:00:00+08:00');
   assert.equal(renewalNotice({ ...verified, sent: true }, day), null);
   const back = renewalNotice({ ...verified, sentBack: true }, day)!;
-  assert.match(back.detail[0]!, /needs a new copy/);
+  assert.equal(back.title, 'A paper you sent needs a new copy — due 30 March');
+  assert.match(back.detail[0]!, /which one, and why/);
+  const [facts, steps] = ['app/vendor-dashboard/profile/details-data.ts', 'lib/vendor-first-steps.server.ts'].map(code);
+  for (const src of [facts!, steps!]) assert.match(src, /status === 'rejected'\s*\?\s*seedDraftAfterSendBack\(/, 'a paper sent back is counted as in');
   assert.notEqual(back.key, renewalNotice(verified, day)!.key);
   const past = at('2027-04-01T09:00:00+08:00');
   const waiting = renewalNotice({ ...verified, sent: true }, past)!;
@@ -523,4 +526,6 @@ test('a renewal sent back leaves the approval the shop has', () => {
   assert.match(back, /appStatus = 'rejected';/);
   const queue = code('app/admin/verify/page.tsx');
   assert.match(queue, /verification_state === 'verified' \? \([\s\S]{0,120}data-keeps-approval/, 'the reviewer is not told what the press leaves');
+  assert.match(queue, /<RenewalDates dueAt=/);
+  assert.match(queue, /Approve: verified until \{deadlineLabel\(deadlineAtApproval\(now\)\)\}/);
 });

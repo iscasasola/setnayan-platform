@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { handTypedSlots, type RenewalPageFacts } from '@/lib/papers-renewal';
+import { isSlotComplete, sentBackSlotKeys, type DocUploadMap } from '@/lib/vendor-verification';
 
 /**
  * The renewal facts for ONE shop, read for the shop's own pages (Today, the verification page) — the server half of
@@ -43,6 +44,12 @@ export async function countAsksBefore(admin: SupabaseClient, vendorProfileId: st
   return count ?? null;
 }
 
+
+/** A draft started after a send-back, whose named paper has no new copy yet. */
+function wantsNewCopy(uploads: unknown): boolean {
+  const map = (uploads ?? {}) as DocUploadMap;
+  return sentBackSlotKeys(map).some((k) => !isSlotComplete(k, map[k]));
+}
 
 export async function readRenewalView(supabase: SupabaseClient, vendorProfileId: string): Promise<RenewalView | null> {
   try {
@@ -95,7 +102,7 @@ export async function readRenewalView(supabase: SupabaseClient, vendorProfileId:
       renewed: latest?.application_type === 'annual_renewal' && latest.status === 'approved',
       // An unread application says neither: the reminder then stands as it is.
       sent: latest?.status === 'pending_review' || latest?.status === 'in_review',
-      sentBack: latest?.status === 'rejected',
+      sentBack: latest?.status === 'rejected' || (latest?.status === 'draft' && wantsNewCopy(latest.doc_uploads)),
       bookings,
       asksBefore,
       // Only a renewal waiting on a person says why; an unread application says no reason at all.

@@ -99,6 +99,7 @@ import {
   badgeDeadline,
   deadlineAtApproval,
   deadlineLabel,
+  manilaDaysUntil,
   defaultPermitValidUntil,
 } from '@/lib/verified-badge';
 import {
@@ -1072,6 +1073,12 @@ function ApplicationCard({
           <StatusBadge status={application.status} />
         </div>
       </header>
+
+      {(application.status === 'pending_review' || application.status === 'in_review') &&
+      application.vendor.verification_state === 'verified' &&
+      application.vendor.renewalDueAt ? (
+        <RenewalDates dueAt={application.vendor.renewalDueAt} />
+      ) : null}
 
       <FreeBookingMatchNote match={freeBookingMatch} />
 
@@ -2073,7 +2080,7 @@ function ActionRow({
                   ? 'This shop stays verified.'
                   : Date.parse(application.vendor.renewalDueAt) > Date.now()
                     ? `This shop stays verified until ${deadlineLabel(application.vendor.renewalDueAt)}.`
-                    : `This shop’s approval ran to ${deadlineLabel(application.vendor.renewalDueAt)}. A send-back changes nothing else.`}
+                    : `This shop’s approval ran to ${deadlineLabel(application.vendor.renewalDueAt)}.`}
               </p>
             ) : null}
             {/* 📨 A SEND-BACK NAMES ONLY THE PAPER THAT NEEDS A NEW COPY (owner 2026-11-14, "Only the named one"):
@@ -2473,6 +2480,35 @@ function VouchControls({
  * same breath, because the natural misreading of "badge off" on an admin desk
  * is "the shop is down", and it is not.
  */
+/**
+ * A renewal's two days, on its card: the one the shop's approval runs to, and the one an Approve gives. The queue stays
+ * first come, first served (the shop is told its place in it, `lib/verify-queue.ts`), so a near day is marked here.
+ */
+function RenewalDates({ dueAt }: { dueAt: string }) {
+  const dueMs = Date.parse(dueAt);
+  if (!Number.isFinite(dueMs)) return null;
+  const now = new Date();
+  const days = Math.max(1, manilaDaysUntil(dueMs, now));
+  const past = dueMs <= now.getTime();
+  const near = past || days <= RENEWAL_MARK_DAYS;
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/70" data-renewal-dates="">
+      {near ? (
+        <span className="rounded-full border border-warn-300 bg-warn-50 px-2 py-0.5 font-medium text-warn-900">
+          {past ? 'Renewal day passed' : `${formatCount(days)} ${days === 1 ? 'day' : 'days'} left`}
+        </span>
+      ) : null}
+      <span>
+        {past ? 'Was approved until' : 'Approved until'} {deadlineLabel(dueAt)}
+      </span>
+      <span>Approve: verified until {deadlineLabel(deadlineAtApproval(now))}</span>
+    </p>
+  );
+}
+
+/** A waiting renewal is marked with its days left from here on. */
+const RENEWAL_MARK_DAYS = 14;
+
 function BadgeDeadlineLine({
   verificationState,
   deadline,

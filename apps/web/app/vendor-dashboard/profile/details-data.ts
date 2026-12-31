@@ -25,6 +25,7 @@ import {
   PapersAreTheOwners,
   fetchLatestApplication,
   requiredDocsComplete,
+  seedDraftAfterSendBack,
   sentBackSlotKeys,
   verificationSubmitMissing,
   type DocUploadMap,
@@ -346,7 +347,10 @@ export async function loadDetailsData(
   const uploads = (
     app?.status === 'approved' && renewalOpen
       ? seedRenewalDraft(app.doc_uploads as Record<string, unknown> | null, manilaDateKey(new Date()), app.application_id)
-      : (app?.doc_uploads ?? {})
+      : app?.status === 'rejected'
+        ? // 📨 Sent back: the paper that needs a new copy is not in, so it is never "4 of 4" with a Submit under it.
+          seedDraftAfterSendBack(app.doc_uploads as DocUploadMap)
+        : (app?.doc_uploads ?? {})
   ) as DocUploadMap;
   const verify: VerifySummary = {
     // The shop's own state says when its papers are being checked, to the whole team.

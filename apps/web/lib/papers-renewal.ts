@@ -153,7 +153,8 @@ export function renewalNotice(f: RenewalFacts, now: Date, counts: LapseCounts = 
   if (f.sent && at.stage !== 'lapsed') return null;
   // A send-back asks anew, also of a shop that pressed Not now before it sent.
   const again = f.sentBack ? ':sent-back' : '';
-  const back = f.sentBack ? ['A paper you sent needs a new copy. Open your papers to see which one, and why.'] : [];
+  const backTitle = f.sentBack ? `A paper you sent needs a new copy — due ${renewalDayWords(f.dueAt)}` : null;
+  const back = f.sentBack ? ['Open your papers to see which one, and why.'] : [];
   const day = renewalDayWords(f.dueAt);
   const days = `${formatCount(at.daysLeft)} ${at.daysLeft === 1 ? 'day' : 'days'}`;
   const action = { label: RENEW_PAPERS_LABEL, href: RENEW_PAPERS_HREF };
@@ -164,7 +165,7 @@ export function renewalNotice(f: RenewalFacts, now: Date, counts: LapseCounts = 
         key: `papers-renewal:sixty:${f.dueAt}${again}`,
         kind: 'todo',
         closable: true,
-        title: `Your Verified badge is up for renewal on ${day}`,
+        title: backTitle ?? `Your Verified badge is up for renewal on ${day}`,
         detail: [...back, `In ${days} your Verified badge needs your current papers — including this year’s Mayor’s Permit. ${stays}`],
         action,
       };
@@ -173,7 +174,7 @@ export function renewalNotice(f: RenewalFacts, now: Date, counts: LapseCounts = 
         key: `papers-renewal:thirty:${f.dueAt}${again}`,
         kind: 'todo',
         closable: true,
-        title: `${days} left to renew your papers — due ${day}`,
+        title: backTitle ?? `${days} left to renew your papers — due ${day}`,
         detail: [...back, `In ${days} your Verified badge needs your current papers — including this year’s Mayor’s Permit. ${stays}`],
         action,
       };
@@ -183,7 +184,7 @@ export function renewalNotice(f: RenewalFacts, now: Date, counts: LapseCounts = 
         kind: 'live',
         tone: 'warning',
         closable: false,
-        title: `${days} left — renew your papers by ${day}`,
+        title: backTitle ?? `${days} left — renew your papers by ${day}`,
         detail: [...back, `After ${day} new couples can’t find you until your papers are checked. Bookings you already have carry on.`],
         action,
       };
@@ -195,7 +196,7 @@ export function renewalNotice(f: RenewalFacts, now: Date, counts: LapseCounts = 
         tone: 'problem',
         closable: false,
         title: `New couples can’t find you — your papers weren’t renewed by ${day}`,
-        detail: [...back, ...lapsedDetail(since, counts, f.sent === true)],
+        detail: [...(f.sentBack ? ['A paper you sent needs a new copy.'] : []), ...back, ...lapsedDetail(since, counts, f.sent === true)],
         action: f.sent ? null : action,
       };
     }

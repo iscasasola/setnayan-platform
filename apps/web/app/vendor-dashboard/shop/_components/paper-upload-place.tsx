@@ -388,7 +388,8 @@ export function PaperUploadPlace({
   return (
     <div className="space-y-4">
       {dialog}
-      {locked ? null : (
+      {/* A renewal asks only for the paper its row names; "your 4 documents" would ask for all of them. */}
+      {locked || renewing ? null : (
         <p className="text-base font-semibold" style={{ color: 'var(--m-ink)' }}>
           {branch ? 'Please upload this branch’s documents here.' : 'Please upload your 4 documents here.'}
         </p>

@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { canManageVendor, dayReach, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { canManageVendor, dayReach, readVendorStanding, ROLE_NOT_READ_NOTHING_SAVED } from '@/lib/vendor-role';
 import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { saveDayOfOverride } from '@/lib/vendor-dayof-config';
@@ -261,7 +261,9 @@ export async function saveDayOfModules(
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   const booking = bookings.find((b) => b.eventId === eventId);
   if (!booking) return { ok: false, error: 'You are not booked on this event.' };
-  if (!canManageVendor(await resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id).catch(() => null))) {
+  const standing = await readVendorStanding(supabase, user.id, profile.vendor_profile_id).catch(() => 'unread' as const);
+  if (standing === 'unread') return { ok: false, error: ROLE_NOT_READ_NOTHING_SAVED };
+  if (!canManageVendor(standing?.role ?? null)) {
     return { ok: false, error: 'The owner or a Shop Manager chooses these.' };
   }
   // The booking fee unlocks the event (owner, 2026-09-20). No-op while the flag

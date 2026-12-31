@@ -96,7 +96,7 @@ import {
 } from './_components/on-demand';
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, resolveVendorRole, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readVendorStanding, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -594,8 +594,10 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
     }),
     fetchRunOfShowBlocks(booking.eventId),
   ]);
-  // The owner and Shop Managers choose the shop's tools; everybody else on the team sees what is on.
-  const mayChangeTools = canManageVendor(await resolveVendorRoleForProfile(supabase, input.userId, profile.vendor_profile_id).catch(() => null));
+  // The owner and Shop Managers choose the shop's tools; everybody else on the team sees what is on. A role that
+  // couldn't be read says that, never that somebody else decides.
+  const standing = await readVendorStanding(supabase, input.userId, profile.vendor_profile_id).catch(() => 'unread' as const);
+  const toolsClosed = standing === 'unread' ? 'We couldn’t load your role just now. Reload to change these.' : canManageVendor(standing?.role ?? null) ? null : 'The owner or a Shop Manager chooses these.';
   const scheduleHref = run ? `/dashboard/${booking.eventId}/schedule` : `/vendor-dashboard/clients/${booking.eventId}?tab=schedule`;
 
   return (
@@ -606,7 +608,7 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
       {input.kind !== 'coordinator' ? <VendorStatusUpdates eventId={booking.eventId} /> : null}
       <div id="hub-tools" className="scroll-mt-28" data-tour="hub-setup">
         {tools ? (
-          <ModuleConfigurator eventId={booking.eventId} modules={tools} mayChange={mayChangeTools} />
+          <ModuleConfigurator eventId={booking.eventId} modules={tools} closed={toolsClosed} />
         ) : (
           <ShopEmpty>We couldn&rsquo;t load this event&rsquo;s tools just now. Reload in a moment. Nothing was lost.</ShopEmpty>
         )}

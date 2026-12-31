@@ -7,6 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { VENDOR_CATEGORIES } from './vendors';
 import { TAXONOMY_MAP, TILE_PARENT, type WeddingTile } from './taxonomy';
 import { tilesForVendorCategories, tilesOfServiceNames } from './vendor-category-taxonomy';
@@ -93,4 +94,12 @@ test('a saved list stands as saved, also an empty one', () => {
 
 test('every tile keeps its own name', () => {
   for (const t of Object.keys(TILE_PARENT) as WeddingTile[]) if (t !== 'av_production' as WeddingTile) assert.deepEqual(tilesOfServiceNames([t]).slice(0, 1), [t]);
+});
+
+test('a list or a role that could not be read is said, never answered with somebody else’s name or silence', () => {
+  const day = (p: string) => readFileSync(new URL(`../app/vendor-dashboard/on-the-day/${p}`, import.meta.url), 'utf8');
+  assert.match(day('page.tsx'), /standing === 'unread' \? 'We couldn’t load your role just now\. Reload to change these\.'/);
+  assert.match(day('actions.ts'), /if \(standing === 'unread'\) return \{ ok: false, error: ROLE_NOT_READ_NOTHING_SAVED \};\n  if \(!canManageVendor\(/);
+  assert.match(day('live/[eventId]/page.tsx'), /toolsUnread=\{savedTools\.state === 'unread'\}/);
+  assert.match(day('live/[eventId]/_components/event-day-body.tsx'), /\{toolsUnread \? \(\s*<ReadFailedNote mark="tools">/);
 });

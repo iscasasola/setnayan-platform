@@ -1508,7 +1508,8 @@ test('one whole event, both sides', async ({ browser }) => {
     await open(guest, `/${E.slug}/pabuya`);
     await awake(guest);
     await guest.locator('[data-gift-tell]:visible').first().click();
-    const sheet = guest.locator('[data-gift-record]').first();
+    // The sheet is drawn at the end of the page, outside the card that opened it.
+    const sheet = guest.getByRole('dialog').filter({ has: guest.locator('[data-gift-send], [data-gift-back]') }).first();
     await expect(sheet.locator('[data-gift-from="invitation"]')).toContainText(E.guest.lastName, LONG);
     check('it already knows who they are, from their invitation');
     await sheet.locator('[data-gift-amount]').fill('2500');
@@ -1530,16 +1531,18 @@ test('one whole event, both sides', async ({ browser }) => {
 
   // ── L7 · TWO SUPPLIERS LINK UP ──────────────────────────────────────────
   const PARTNERS = 'L7 · Two suppliers link up';
-  await walk.step(PARTNERS, 'The photographer asks the coordinator they served with', () => supplier, async (check) => {
+  await walk.step(PARTNERS, 'The photographer adds the coordinator', () => supplier, async (check) => {
+    // The other way in, "suppliers you've served with", counts finished and paid bookings of real shops only: never these.
     await open(supplier, '/vendor-dashboard/partnerships');
-    const other = supplier.locator('[data-served-with="list"] > li', { hasText: E.shops.coordinator.name }).first();
-    await expect(other).toBeVisible(LONG);
-    check('the coordinator is offered: they served this event together');
     await awake(supplier);
-    await other.getByRole('button', { name: new RegExp(E.shops.coordinator.name) }).first().click();
-    const kind = other.locator('select[name="relationship_type"]');
-    await kind.selectOption({ index: 1 });
-    await other.getByRole('button', { name: 'Send request' }).click();
+    await supplier.locator('[data-preferred-supplier]').first().getByRole('button', { name: 'Add', exact: true }).click();
+    await supplier.getByPlaceholder('Search Setnayan shops').filter({ visible: true }).fill(E.shops.coordinator.name);
+    await supplier.getByRole('button', { name: 'Search', exact: true }).filter({ visible: true }).click();
+    const found = supplier.locator('[data-add-results] > li', { hasText: E.shops.coordinator.name }).first();
+    await expect(found).toBeVisible(LONG);
+    check('found by name');
+    await awake(supplier);
+    await found.locator('button[type="submit"]').click();
     await expect
       .poll(() => lookUp(`SELECT count(*) FROM public.vendor_partnerships WHERE recommending_vendor_id = '${SHOP.id}' AND status = 'proposed' AND is_active`).trim(), LONG)
       .toBe('1');

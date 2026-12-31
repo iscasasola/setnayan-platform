@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { floorRefusalForHosts } from '@/lib/chat-cards';
+import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 
 /**
  * A LINE TAKEN OUT OF A BOOKED PACKAGE IS A CHANGE — recorded beside the agreed total, never over it (owner 2026-09-09,
@@ -39,6 +40,7 @@ export async function takePackageLineOut(
     category: string;
   },
 ): Promise<RemovalAnswer> {
+  await tellIfThePlacesChange(args.eventId);
   const { data, error } = await admin.rpc('take_package_line_out', {
     p_actor: args.actorUserId,
     p_event_id: args.eventId,

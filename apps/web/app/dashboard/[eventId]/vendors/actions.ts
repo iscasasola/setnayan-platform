@@ -451,6 +451,7 @@ async function updateVendorStatus(formData: FormData) {
   // Snapshot the prior state so we can detect the "first-time delivered"
   // transition that triggers the review-request notification below, and
   // the white→BOOKED capacity transition for the schedule-pool gate.
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const { data: prev } = await supabase
     .from('event_vendors')
     .select('status, vendor_name, marketplace_vendor_id, service_id, category, contact_email, event_vendor_package_id')
@@ -530,7 +531,7 @@ async function updateVendorStatus(formData: FormData) {
     }
   }
 
-  await tellIfThisBookingIsAPlace(vendorId);
+  await placesRead;
   const { data: moved, error } = await supabase
     .from('event_vendors')
     .update({ status, updated_at: new Date().toISOString() })
@@ -1201,6 +1202,7 @@ export async function finalizeVendor(
   // OTHER services to cascade in from, so the cascade is gated on the
   // marketplace link being non-null.
   // 🔒 the booking amounts come from event_vendor_money_read (#5936), not the row select.
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const { data: targetVendorRow, error: targetErr } = await supabase
     .from('event_vendors')
     // The change lines ride along (named-FK embed) so the downpayment below is a
@@ -1393,7 +1395,7 @@ export async function finalizeVendor(
     };
   }
 
-  await tellIfThisBookingIsAPlace(vendorId);
+  await placesRead;
   // Switch flow: revert the existing locked vendor to 'considering' so the
   // host's prior research stays on the card but doesn't double-occupy the
   // hard-single slot. We don't delete the row — the host can re-lock the
@@ -4819,6 +4821,7 @@ export async function recordDeposit(
   // 🔒 ONLY A HOST RECORDS A PAYMENT (owner 2026-11-21, `lib/coordinator-money-scope.ts`): the invite-time scopes are
   // retired, so whoever is not a couple member is refused here, whatever they were granted. Recording stamps money and
   // holds the supplier's day, and everything below runs as a host.
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const { data: callerMember } = await supabase
     .from('event_members')
     .select('member_type')
@@ -5046,7 +5049,7 @@ export async function recordDeposit(
   // never reopens the vendor's acknowledgement (we leave deposit_acknowledged_at alone — only the RPC may set it).
   // Update proof_url only when a new file was uploaded.
   const markedAt = new Date().toISOString();
-  await tellIfThisBookingIsAPlace(vendorId);
+  await placesRead;
   const update: Record<string, unknown> = {
     deposit_recorded_at: ev.deposit_recorded_at ?? markedAt,
     updated_at: markedAt,

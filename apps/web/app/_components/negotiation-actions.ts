@@ -24,7 +24,6 @@ import { agree } from '@/lib/client-words';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { fetchThreadById } from '@/lib/chat';
@@ -908,7 +907,6 @@ export async function lockDeal(formData: FormData): Promise<void | Refused> {
   // — two contradictory messages from one press, one of which is false.
   let askedNotBooked = false;
   if (eventVendorId) {
-    await tellIfThisBookingIsAPlace(eventVendorId);
     const outcome = await bookVendorAtChatLock(supabase, createAdminClient(), {
       eventId: ctx.thread.event_id,
       eventVendorId,

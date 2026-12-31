@@ -135,6 +135,7 @@ export async function runBookingEnd(supabase: Client, formData: FormData, side: 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return bookingEndSaid(null, '');
 
+  if (press === 'agree') await tellIfThisBookingIsAPlace((await readAsk(createAdminClient(), askId))?.event_vendor_id);
   const call = () => {
     switch (press) {
       case 'ask': return supabase.rpc('booking_end_ask', { p_event_vendor_id: text('vendor_id'), p_reason: reason });
@@ -145,7 +146,6 @@ export async function runBookingEnd(supabase: Client, formData: FormData, side: 
       default: return null;
     }
   };
-  if (press === 'agree') await tellIfThisBookingIsAPlace((await readAsk(createAdminClient(), askId))?.event_vendor_id);
   const sent = call();
   if (!sent) return bookingEndSaid(null, '');
   const { data, error } = await sent;

@@ -4,6 +4,7 @@ import { onEventDate } from '@/lib/event-date-words';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendVendorInviteEmail } from '@/lib/email';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
@@ -267,6 +268,7 @@ async function connectExistingVendorProfile(
     };
   }
 
+  await tellIfThisBookingIsAPlace(vendorId);
   const { error: linkErr } = await supabase
     .from('event_vendors')
     .update({ marketplace_vendor_id: vendorProfileId })

@@ -30,7 +30,7 @@ import {
   type PlaceStart,
 } from '@/lib/place-moved';
 
-const isPlaceCategory = (c: string | null) => c === RECEPTION_VENUE_CATEGORY || (CEREMONY_VENUE_CATEGORIES as readonly string[]).includes(c ?? '');
+const isPlaceCategory = (c: string | null | undefined) => c === RECEPTION_VENUE_CATEGORY || (CEREMONY_VENUE_CATEGORIES as readonly string[]).includes(c ?? '');
 
 /** The rows of the client's page as the two places the words are about. One row for both is the same place twice. */
 function placesOf(read: EventPlacesRead): EventPlaces {
@@ -39,39 +39,68 @@ function placesOf(read: EventPlacesRead): EventPlaces {
   return { ceremony, event };
 }
 
-/**
- * TELL EACH BOOKED SHOP WHEN THE PLACES ITS PAGE SHOWS CHANGED. One line in every door that can change them, right BEFORE its
- * write: it reads the places as they are, and once the answer is out it reads them again (`after`), however the door ended.
- *
- * News is only a difference between those two reads of what the page shows (`readEventPlaces`): a typed place that stands
- * behind a booked one is none. A read that failed tells nobody anything, and nothing here stops the door. A door
- * that adds one supplier hands its category over: only a place is asked about.
- */
-export async function tellIfThePlacesChange(eventId: string, category?: string | null): Promise<void> {
-  if (category !== undefined && !isPlaceCategory(category)) return;
+/** The longest a door waits for the "before". Not there by then: the door goes on, and nobody is told. */
+const BEFORE_WAITS_MS = 1000;
+
+/** Is there anybody to tell? One row, and the only read where no shop is booked. */
+async function aShopIsBooked(eventId: string): Promise<boolean> {
+  const { data, error } = await createAdminClient()
+    .from('event_vendors')
+    .select('vendor_id')
+    .eq('event_id', eventId)
+    .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
+    .is('archived_at', null)
+    .not('marketplace_vendor_id', 'is', null)
+    .limit(1);
+  if (error) logQueryError('aShopIsBooked', error, { event_id: eventId }, 'graceful_degrade');
+  return ((data ?? []) as unknown[]).length > 0;
+}
+
+/** Reads the places as they stand, for at most a second; what changed is asked and told after the door's answer. */
+async function watchFrom(where: () => Promise<string | null>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const before = await readEventPlaces(eventId);
-    if (!before?.sure) return;
+    const read = where().then(async (eventId) => {
+      const places = eventId && (await aShopIsBooked(eventId)) ? await readEventPlaces(eventId) : null;
+      return eventId && places?.sure ? { eventId, places } : null;
+    });
+    read.catch(() => {}); // Late and failed: nobody waits for it any more.
+    const before = await Promise.race([read, new Promise<null>((late) => (timer = setTimeout(late, BEFORE_WAITS_MS, null)))]);
+    if (!before) return;
     after(async () => {
-      const now = await readEventPlaces(eventId);
-      if (now?.sure) await tellBookedOfPlace({ eventId, before: placesOf(before), after: placesOf(now), shops: now.shops });
+      const now = await readEventPlaces(before.eventId);
+      if (now?.sure) await tellBookedOfPlace({ eventId: before.eventId, before: placesOf(before.places), after: placesOf(now), shops: now.shops });
     });
   } catch (e) {
-    console.error('[tellIfThePlacesChange] not watched:', e);
+    console.error('[place-moved] not watched:', e);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-/** The same for a door that books or ends a booking: nothing more is read unless one of these bookings is a place. */
+/**
+ * TELL EACH BOOKED SHOP WHEN THE PLACES ITS PAGE SHOWS CHANGED. One line in every door that can change them, awaited BEFORE
+ * its write (started beside the door's own first read where that is easy). Comparing and telling happen after the answer
+ * (`after`), however the door ended. `lib/every-door-to-a-place-asks.test.ts` finds the doors; a new one cannot be forgotten.
+ *
+ * News is only a difference between two reads of what the page shows (`readEventPlaces`), never what a door thinks it did:
+ * a typed place behind a booked one is none. A read that failed tells nobody anything, and nothing here stops a door.
+ * A door that adds or moves one supplier hands its categories over: only a place is asked about.
+ */
+export async function tellIfThePlacesChange(eventId: string, ...categories: Array<string | null | undefined>): Promise<void> {
+  if (categories.length > 0 && !categories.some(isPlaceCategory)) return;
+  await watchFrom(async () => eventId);
+}
+
+/** The same for a door that knows one booking: nothing more is read unless that booking is a place. */
 export async function tellIfThisBookingIsAPlace(vendorId: string | null | undefined): Promise<void> {
   if (!vendorId) return;
-  try {
+  await watchFrom(async () => {
     const { data, error } = await createAdminClient().from('event_vendors').select('event_id, category').eq('vendor_id', vendorId).maybeSingle();
     if (error) logQueryError('tellIfThisBookingIsAPlace', error, { vendor_id: vendorId }, 'graceful_degrade');
     const row = data as { event_id: string; category: string | null } | null;
-    if (row && isPlaceCategory(row.category)) await tellIfThePlacesChange(row.event_id);
-  } catch (e) {
-    console.error('[tellIfThisBookingIsAPlace] not read:', e);
-  }
+    return row && isPlaceCategory(row.category) ? row.event_id : null;
+  });
 }
 
 /**

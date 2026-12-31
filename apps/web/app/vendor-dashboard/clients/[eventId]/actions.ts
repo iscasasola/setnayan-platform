@@ -1626,6 +1626,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
+  const placesRead = tellIfThisBookingIsAPlace(eventVendorId);
   const booking = await readBookingAsked(eventVendorId);
   if (!booking || !(await mayChangeClient(supabase, user.id, booking.shopId, booking.eventId))) {
     redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=${booking === undefined ? 'error' : 'not_your_client'}`);
@@ -1777,7 +1778,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   // THE YES IS TO THE PRICE THAT WAS SHOWN: the database compares it with the row it books, in the same transaction, and
   // another price takes the whole yes back (`price_changed`). A page from before the field posts none and goes on as it did.
   const priceSeen = priceSeenOf(formData.get(PRICE_SEEN_FIELD));
-  await tellIfThisBookingIsAPlace(eventVendorId);
+  await placesRead;
   const { data, error } =
     priceSeen === null
       ? await supabase.rpc('vendor_agree_to_lock', {

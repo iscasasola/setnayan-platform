@@ -25,6 +25,7 @@ import {
   dependentSubjects,
   type CreateSubject,
   type DependentSubjectRow,
+  FOR_TWO_TYPE,
 } from '@/lib/create-subjects';
 import { getInPlanningWedding } from './wedding-guard';
 import { readPlanTogether } from '@/lib/plan-together.server';
@@ -199,7 +200,7 @@ export default async function CreateEventPage({ searchParams }: { searchParams: 
       ? (
           await Promise.all(
             eventTypes.map(async (t) =>
-              (await resolveProfile(t.key)).eventClass === 'community_eligible'
+              t.key !== FOR_TWO_TYPE && (await resolveProfile(t.key)).eventClass === 'community_eligible'
                 ? t
                 : null,
             ),

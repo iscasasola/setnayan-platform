@@ -68,6 +68,8 @@ test('1 · a group picked: only what a group may hold, and the For row names the
   for (const personal of ['wedding', 'debut', 'christening', 'birthday', 'graduation', 'gender_reveal', 'wake']) {
     assert.ok(!shown.includes(personal), `${personal} is a personal milestone — a group never holds it`);
   }
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync(join(process.cwd(), 'app/dashboard/(account)/create-event/page.tsx'), 'utf8'), /t\.key !== FOR_TWO_TYPE && \(await resolveProfile\(t\.key\)\)\.eventClass === 'community_eligible'/, '"just the two of you" is no group’s event');
   for (const k of ['reunion', 'tournament', 'anniversary', 'gala_night']) assert.ok(shown.includes(k), `${k} is offered to a group`);
   assert.match(html, /Batch 2010 Alumni/);
   assert.match(html, /Group · members see it in the group/);

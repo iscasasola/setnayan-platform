@@ -175,3 +175,53 @@ test('a part somebody started stays on the clock into the next morning', () => {
   assert.ok(c.mode === 'program');
   assert.deepEqual([c.currentLabel, c.nextLabel], ['Dancing', 'Brunch']);
 });
+
+// ── Whose morning is it? A part before six closes last night or opens today, by what stands around it ──
+const at = (day: string, time: string, end?: string) =>
+  block({ block_id: `${day} ${time}`, label: `${day.slice(8)} ${time}`, start_at: `${day}T${time}:00Z`, end_at: end ? `${day}T${end}:00Z` : null });
+const read = (when: string, ...blocks: RunOfShowBlock[]) => {
+  const c = deriveDayOfClock(blocks, new Date(`${when}:00+08:00`));
+  assert.ok(c.mode === 'program');
+  return [c.nextLabel, c.minutesToNext, c.hoursLeftInProgram];
+};
+const done = (b: RunOfShowBlock): RunOfShowBlock => ({ ...b, run_state: 'done' });
+const [D0, D1, D2] = ['2026-07-15', '2026-07-16', '2026-07-17'];
+
+test('a day that begins at 4 AM is that day’s, all of it', () => {
+  const day = [at(D1, '04:00'), at(D1, '05:00'), at(D1, '08:00'), at(D1, '15:00'), at(D1, '22:00')];
+  assert.deepEqual(read(`${D1}T04:30`, done(day[0]!), ...day.slice(1)), ['16 05:00', 30, 17.5]);
+  assert.deepEqual(read(`${D1}T03:00`, ...day), ['16 04:00', 60, 19]);
+});
+
+test('a send-off at 1 AM closes the evening before it', () => {
+  const night = [at(D1, '15:00'), at(D1, '19:00'), at(D1, '23:00')].map(done);
+  assert.deepEqual(read(`${D2}T00:30`, ...night, at(D2, '01:00')), ['17 01:00', 30, 0.5]);
+  // Running late with nothing after it: still that night, and no hours are made up.
+  assert.deepEqual(read(`${D2}T01:20`, ...night, at(D2, '01:00')), ['17 01:00', -20, 0]);
+});
+
+test('two days: the send-off ends day one, make-up opens day two', () => {
+  const one = [at(D1, '15:00'), at(D1, '19:00', '23:00')].map(done);
+  const two = [at(D2, '04:00'), at(D2, '08:00'), at(D2, '21:00')];
+  assert.deepEqual(read(`${D2}T00:30`, ...one, at(D2, '01:00'), ...two), ['17 01:00', 30, 0.5]);
+  assert.deepEqual(read(`${D2}T04:30`, ...one, done(at(D2, '01:00')), done(two[0]!), ...two.slice(1)), ['17 08:00', 210, 16.5]);
+  // Nobody pressed "done" on the send-off: once day two has begun, day two is what counts.
+  assert.deepEqual(read(`${D2}T04:30`, ...one, at(D2, '01:00'), done(two[0]!), ...two.slice(1)), ['17 08:00', 210, 16.5]);
+});
+
+test('an evening without end times still keeps its send-off, and a crew packing up at 3 stays with the night', () => {
+  const dinner = done(at(D1, '19:00'));
+  assert.deepEqual(read(`${D2}T00:30`, dinner, at(D2, '01:00'), at(D2, '10:00')), ['17 01:00', 30, 0.5]);
+  assert.deepEqual(read(`${D2}T02:50`, dinner, done(at(D2, '01:00', '02:30')), at(D2, '03:00', '04:00'), at(D2, '10:00')), ['17 03:00', 10, 1.2]);
+});
+
+test('a rehearsal the day before does not take the event day’s first parts', () => {
+  const rehearsal = at(D0, '15:00', '17:00');
+  const day = [at(D1, '04:00'), at(D1, '05:00'), at(D1, '08:00'), at(D1, '22:00')];
+  assert.deepEqual(read(`${D1}T03:30`, rehearsal, ...day), ['16 04:00', 30, 18.5]);
+  assert.deepEqual(read(`${D1}T04:30`, rehearsal, done(day[0]!), ...day.slice(1)), ['16 05:00', 30, 17.5]);
+  // The same with nothing planned after the early parts.
+  assert.deepEqual(read(`${D1}T03:30`, rehearsal, day[0]!, day[1]!), ['16 04:00', 30, 1.5]);
+  // On the rehearsal day itself, the event day is not counted into it.
+  assert.deepEqual(read(`${D0}T15:30`, done(rehearsal), ...day)[2], 1.5);
+});

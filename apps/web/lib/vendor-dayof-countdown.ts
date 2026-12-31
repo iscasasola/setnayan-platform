@@ -42,31 +42,78 @@ export type DayOfClock =
       minutesElapsed: number;
     };
 
-/** A part that starts before this hour still belongs to the evening before: a send-off at 1 AM ends that program. */
-const NIGHT_ENDS_AT = 6;
-const DAY_MS = 24 * 3600000;
+const HOUR_MS = 3600000;
+const DAY_MS = 24 * HOUR_MS;
+const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
 
-/** The day whose program a time belongs to, `YYYY-MM-DD` on the venue's wall clock. Null = no readable time. */
-function programDay(wallIso: string): string | null {
-  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2})/.exec(wallIso);
-  if (!m) return null;
-  if (Number(m[2]) >= NIGHT_ENDS_AT) return m[1]!;
-  return new Date(Date.parse(`${m[1]}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
+/**
+ * Does a part this early, this long after the one before it, still belong to last night? Before three it does unless the
+ * evening was long over; from three to six only right after it, because that is when a day of make-up begins.
+ */
+const stillThatNight = (hour: number, pauseMs: number) => (hour < 3 ? pauseMs < 8 * HOUR_MS : hour < 6 && pauseMs <= 2 * HOUR_MS);
+
+type Timed = { part: RunOfShowBlock; day: string; start: number; end: number };
+
+/** The parts on the venue's own wall clock, in order. A part without a readable time belongs to no day. */
+function timed(blocks: ReadonlyArray<RunOfShowBlock>): Timed[] {
+  const wall = (iso: string) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso) ? Date.parse(`${iso.slice(0, 16)}:00Z`) : NaN);
+  return blocks
+    .map((part) => {
+      const start = wall(part.start_at);
+      const end = part.end_at ? wall(part.end_at) : NaN;
+      return { part, day: part.start_at.slice(0, 10), start, end: end > start ? end : start };
+    })
+    .filter((t) => Number.isFinite(t.start))
+    .sort((a, b) => a.start - b.start);
 }
 
 /**
- * The parts this clock counts: today's program, and a part somebody started and nobody finished. A line dated on another
- * day (a fitting in June, a line left behind when a date moved, the second day of a two-day event) says nothing about how
- * long tonight still runs. With nothing today it is tomorrow's program, else the last one that was, else the first to come.
+ * Each day's own program. An early part belongs to the evening before only when there is one and the part follows it
+ * (`stillThatNight`); otherwise it opens its own day. A send-off at 1 AM closes the night, make-up at 4 AM opens the day.
+ */
+function programsByDay(blocks: ReadonlyArray<RunOfShowBlock>): Map<string, Timed[]> {
+  const days = new Map<string, Timed[]>();
+  for (const t of timed(blocks)) days.set(t.day, [...(days.get(t.day) ?? []), t]);
+  for (const day of [...days.keys()].sort()) {
+    const evening = days.get(dayBefore(day));
+    const parts = days.get(day)!;
+    if (!evening) continue;
+    let over = Math.max(...evening.map((t) => t.end));
+    let n = 0;
+    for (; n < parts.length && stillThatNight(new Date(parts[n]!.start).getUTCHours(), parts[n]!.start - over); n++) over = Math.max(over, parts[n]!.end);
+    if (n === 0) continue;
+    days.set(dayBefore(day), [...evening, ...parts.slice(0, n)]);
+    if (n < parts.length) days.set(day, parts.slice(n));
+    else days.delete(day);
+  }
+  return days;
+}
+
+/**
+ * The parts this clock counts: the program being worked now, and a part somebody started and nobody finished. A line
+ * dated on another day (a fitting in June, a line left behind when a date moved, the second day of a two-day event) says
+ * nothing about how long tonight still runs. With nothing today it is tomorrow's program, else the last one that was,
+ * else the first to come.
  */
 function partsOfThisDay(blocks: ReadonlyArray<RunOfShowBlock>, now: Date): { parts: ReadonlyArray<RunOfShowBlock>; today: boolean } {
-  const today = programDay(new Date(venueNowMs(DEFAULT_EVENT_TZ, now)).toISOString())!;
-  const days = [...new Set(blocks.map((b) => programDay(b.start_at)).filter((d): d is string => d !== null))].sort();
+  const wallNow = venueNowMs(DEFAULT_EVENT_TZ, now);
+  const today = new Date(wallNow).toISOString().slice(0, 10);
+  const programs = programsByDay(blocks);
+  const days = [...programs.keys()].sort();
+  // Last night's program goes on past midnight until its last part is over, and a late one until the new day begins.
+  const night = programs.get(dayBefore(today)) ?? [];
+  const pastMidnight = night.some((t) => t.day === today);
+  const newDayBegan = (programs.get(today)?.[0]?.start ?? Infinity) <= wallNow;
+  const late = pastMidnight && !newDayBegan && night.some((t) => t.part.run_state === 'upcoming' || t.part.run_state === 'live');
+  const stillLastNight = late || night.some((t) => t.end > wallNow);
+
+  const current = stillLastNight ? dayBefore(today) : programs.has(today) ? today : null;
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
   const before = days.filter((d) => d < today);
-  const day = [today, tomorrow].find((d) => days.includes(d)) ?? before[before.length - 1] ?? days[0];
+  const day = current ?? (programs.has(tomorrow) ? tomorrow : (before[before.length - 1] ?? days[0]));
   if (!day) return { parts: blocks, today: false };
-  return { parts: blocks.filter((b) => b.run_state === 'live' || programDay(b.start_at) === day), today: day === today };
+  const counted = new Set(programs.get(day)!.map((t) => t.part));
+  return { parts: blocks.filter((b) => b.run_state === 'live' || counted.has(b)), today: current !== null };
 }
 
 function ms(iso: string): number {

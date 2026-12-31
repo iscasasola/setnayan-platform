@@ -122,8 +122,8 @@ export function EventDayBody({
   notes = null,
   counts,
   programUnread,
-  toolsUnread,
-  noTools,
+  toolsUnread = false,
+  noTools = false,
   focal,
   blocks,
   nav,
@@ -150,9 +150,9 @@ export function EventDayBody({
   /** The couple's program could not be read (`fetchRunOfShowBlocks` answered null) — never the same as an empty one. */
   programUnread: boolean;
   /** The tools the shop chose for this event couldn't be read: what stands here is the starting list. */
-  toolsUnread: boolean;
+  toolsUnread?: boolean;
   /** The shop saved a list with nothing on: the heading doesn't stand over nothing. */
-  noTools: boolean;
+  noTools?: boolean;
   /** The dark focal: who, where, and this phone's saved copy. */
   focal: { coupleName: string; place: string | null; viewer: string; eventDate: string | null; checkin: boolean };
   blocks: RunOfShowBlock[];

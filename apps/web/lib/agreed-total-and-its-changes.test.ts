@@ -946,6 +946,8 @@ const NOT_A_PRICE_SHOWN: Record<string, string> = {
     'CLEARS the price a cancelled booking’s accepted quote had written (owner 25 Dec 2026) — it compares the stored headline to that quote’s total and shows nothing',
   'lib/costs-from-base.ts':
     'names the HEADLINE field of the costing form: what it read when it was opened, what is typed, and the other host’s figure it replaced — the figure in that same box, never the agreed total; no table is queried here',
+  'lib/record-save.ts':
+    'names the PRICE field of the record sheet (the headline a couple types for a supplier they added): what the sheet read when it was opened beside what is typed now, to write only what changed; no table is queried here',
   'lib/booking-cost-write.ts':
     'WRITES the headline the costing form posted (updateVendorCosts’ payload rule, #5936) and compares the stored headline to it only to decide whether the pax surcharge re-baselines — shows nothing, and writes no amount at all when the reader hid them',
   'app/dev/suppliers-lab/fixtures.ts':

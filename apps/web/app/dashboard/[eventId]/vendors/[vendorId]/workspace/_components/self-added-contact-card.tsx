@@ -119,18 +119,18 @@ export function SelfAddedContactCard({
         fd.set('contact_number_was', from.number);
         fd.set('address_was', from.address);
         fd.set('payment_method_note_was', from.note);
-        await save.run(() => saveSelfAddedServiceCard(fd), {
+        const refusal = await save.run(() => saveSelfAddedServiceCard(fd), {
           steps: ['Saving their details'],
           hint: 'Saving',
         });
+        if (refusal) {
+          setErr(refusal.message);
+          return;
+        }
         setFrom({ person, number, address, note: methodNote });
         setSaved(true);
-      } catch (e) {
-        // The action throws the couple-facing sentence itself, so the address
-        // rule is worded identically here and in the add modal. A framework
-        // error (a digest with no message) falls back to something true.
-        const msg = e instanceof Error ? e.message : '';
-        setErr(msg && !msg.startsWith('An error occurred') ? msg : 'Could not save — try again.');
+      } catch {
+        setErr('Could not save — try again.');
       }
     });
   }

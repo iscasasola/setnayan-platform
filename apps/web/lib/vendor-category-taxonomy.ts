@@ -292,8 +292,20 @@ export function tilesForVendorCategories(
   categories: readonly string[] | null | undefined,
 ): string[] | null {
   if (!categories) return null;
-  const tiles = tilesOfServiceNames(categories);
-  return tiles.length > 0 ? tiles : null;
+  const table = VENDOR_CATEGORY_CANONICAL as Record<string, CanonicalMapping | undefined>;
+  const out = new Set<string>();
+  for (const raw of categories) {
+    if (typeof raw !== 'string') continue;
+    const mapping = table[raw];
+    if (!mapping) {
+      out.add(raw);
+      continue;
+    }
+    if (mapping.kind === 'tile') out.add(mapping.tile);
+    else if (mapping.kind === 'tiles') for (const t of mapping.tiles) out.add(t);
+    // 'exempt' contributes no tile by design.
+  }
+  return out.size > 0 ? [...out] : null;
 }
 
 /**

@@ -1,4 +1,5 @@
 import 'server-only';
+import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
 import { mainColourSlotsOf } from '@/lib/main-colours';
 import { hubDraftChangeLines } from '@/lib/hub-draft-change-lines';
 import { fixedSceneStylesFromPreferences } from '@/lib/fixed-scene-styles';
@@ -505,6 +506,8 @@ export async function readHubLiveState(supabase: SessionClient, eventId: string)
   return {
     slug: typeof liveSlug === 'string' ? liveSlug : null,
     eventType: typeof liveType === 'string' ? liveType : null,
+    // 🕯 The change notes name a wake's entourage section "The pallbearers" (`entourageNotePlace`).
+    solemn: typeof liveType === 'string' ? (await eventWordsFor(liveType)).solemn : false,
     events: {
       ...(evCols as HubLiveState['events']),
       ceremony_time: ceremonyTime,

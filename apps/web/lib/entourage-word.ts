@@ -16,3 +16,13 @@ export type EntourageWord = {
 export function entourageWord(solemn: boolean | null | undefined): EntourageWord {
   return solemn ? { label: 'Pallbearers', the: 'The pallbearers' } : { label: 'Entourage', the: 'The entourage' };
 }
+
+/**
+ * 🚶 THE MARCH'S NAME BY EVENT (owner 31 Dec 2026: "Match the entourage march name on debuts too"). A wedding's is
+ * the "Wedding March"; every other celebration's is "The entourage march" — the name Guests › March already gives it
+ * (`wholeMarchLabel`, lib/schedule-chapters.ts, pinned equal by test); a wake's is its pallbearers.
+ */
+export function marchWord(eventType: string | null | undefined, solemn: boolean | null | undefined): string {
+  if (solemn) return entourageWord(true).the;
+  return (eventType ?? 'wedding') === 'wedding' ? 'Wedding March' : 'The entourage march';
+}

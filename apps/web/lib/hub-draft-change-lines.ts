@@ -17,6 +17,7 @@
  * pure, no I/O. The client receives the finished strings in
  * `HubDraftSummary.changes`, so none of this reaches the Maker's first-load JS.
  */
+import { marchWord } from '@/lib/entourage-word';
 import { ACCENT_SCENES, ACCENT_SCENE_LABEL, SCENE_ACCENTS_PREF_KEY, sceneAccentsFromPreferences } from '@/lib/art-kit-accents';
 import { WIDGET_CATALOG_BY_TYPE, WIDGET_PHASES, type LifecyclePhase, type WidgetType } from '@/lib/invitation-widgets';
 import { makerSceneLabel } from '@/lib/maker-scene-list';
@@ -48,7 +49,7 @@ import { seededTheme } from '@/lib/theme-colours';
 import { sanitizeRsvpAskConfig } from '@/lib/rsvp-ask';
 import { RSVP_CELEBRATION_LABEL, RSVP_CELEBRATION_NAME, readCelebrationKey } from '@/lib/rsvp-celebration';
 import { PASS_CARD_WORDS } from '@/lib/pass-card';
-import { MARCH_DRAFT_PLACE, marchChangesWord } from '@/lib/march-draft';
+import { marchChangesWord } from '@/lib/march-draft';
 import { HUB_EVENT_COLUMN_GATE, HUB_EVENT_COLUMN_PART, type HubOwnershipLike } from '@/lib/hub-parts';
 import { ceremonyTimeLabel } from '@/lib/ceremony-time-label';
 
@@ -240,9 +241,21 @@ export function partShowWhat(liveConfig: unknown, next: unknown): string {
 }
 
 /** One draft item → where · what. Exhaustive over the item kinds and widget fields. */
+/**
+ * 🕯 THE ENTOURAGE SECTION'S PLACE IN A CHANGE NOTE (owner 31 Dec 2026: "Rename it in the change notes too", then
+ * "Match the entourage march name on debuts too"). The Maker calls the section "Wedding March" (`MAKER_PARTS.march`),
+ * so its moves, its section headings and its style read "Wedding March · …" on every event. Now they read the
+ * event's own march (`marchWord`): "Wedding March" at a wedding, "The entourage march" at a debut or birthday — as
+ * Guests › March names it — and "The pallbearers" at a wake.
+ */
+export function entourageNotePlace(live: Pick<HubLiveState, 'solemn' | 'eventType'>): string {
+  return marchWord(live.eventType, live.solemn);
+}
+
 export function hubDraftChangePlace(item: HubDraftItem, live: HubLiveState, stage?: LifecyclePhase): { place: string; what: string } {
   switch (item.kind) {
     case 'event': {
+      if (item.column === 'role_names') return { place: entourageNotePlace(live), what: HUB_DRAFT_EVENT_PLACE.role_names.what };
       /* 🎨 A theme's colours placed on an empty Mood Board (owner 2026-10-05)
          say which theme they came from — "Mood Board · Colours from Cyber Neon". */
       if (item.column === 'role_palette') {
@@ -298,11 +311,11 @@ export function hubDraftChangePlace(item: HubDraftItem, live: HubLiveState, stag
       return { place: place || 'Post Event', what: what ? what[0]!.toUpperCase() + what.slice(1) : 'Your story' };
     }
     case 'fixed-style':
-      return { place: makerPartWordOfStyle(item.scene) ?? FIXED_STYLE_LABEL[item.scene], what: 'Style' };
+      return { place: item.scene === 'entourage' ? entourageNotePlace(live) : (makerPartWordOfStyle(item.scene) ?? FIXED_STYLE_LABEL[item.scene]), what: 'Style' };
     /* 🚶 The Wedding March's drafted moves, ONE line (owner 2026-10-06, "Wait for
        apply"): "Wedding March · 3 changes" — one per drop the couple made. */
     case 'march':
-      return { place: MARCH_DRAFT_PLACE, what: marchChangesWord(item.value.length) };
+      return { place: entourageNotePlace(live), what: marchChangesWord(item.value.length) };
     /* 💎 A custom address (owner 2026-10-22): "Event Details · Address" — the Address is one fact. */
     case 'address':
       return { place: 'Event Details', what: 'Address' };

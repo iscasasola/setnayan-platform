@@ -1590,7 +1590,7 @@ test('one whole event, both sides', async ({ browser }) => {
     await tracking.fill(orderNumber);
     await card.getByRole('button', { name: 'Save', exact: true }).click();
     await expect
-      .poll(() => lookUp(`SELECT tracking_reference FROM public.event_paperwork WHERE event_id = '${E.eventId}' AND document_type = 'psa_birth_cert_partner_1'`).trim(), LONG)
+      .poll(() => lookUp(`SELECT COALESCE(tracking_reference, 'none yet') FROM public.event_paperwork WHERE event_id = '${E.eventId}' AND document_type = 'psa_birth_cert_partner_1'`).trim(), LONG)
       .toBe(orderNumber);
     await again(couple);
     await expect(card.getByLabel('Tracking reference')).toHaveValue(orderNumber, LONG);

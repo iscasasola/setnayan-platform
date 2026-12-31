@@ -63,7 +63,8 @@ export function NotThroughForm({
   const [refused, setRefused] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   /* The line is the form's last row, under the button just pressed: with that button at the screen's foot the press read
-     as nothing ("Agree and book", walk, 24 Dec 2026). `nearest` moves nothing that already shows it. */
+     as nothing ("Agree and book", walk, 24 Dec 2026). `nearest` moves nothing that already shows it; the scroll margin
+     keeps a refusal clear of a bar floating over the screen's foot (the card maker's Save card). */
   useEffect(() => {
     if (lost || refused) own.current?.querySelector('[data-not-through], [role="alert"]')?.scrollIntoView({ block: 'nearest' });
   }, [lost, refused]);
@@ -105,7 +106,7 @@ export function NotThroughForm({
       <LostContext.Provider value={lost}>{children}</LostContext.Provider>
       <NotThroughLine said={lost && !saidInBar ? NOT_THROUGH : null} className="col-span-full mt-2 basis-full text-left" />
       {refused ? (
-        <p role="alert" data-form-refused="" className="col-span-full mt-2 basis-full text-left text-sn-base font-semibold text-danger-700">
+        <p role="alert" data-form-refused="" className="col-span-full mt-2 basis-full scroll-mb-40 text-left text-sn-base font-semibold text-danger-700">
           {refused}
         </p>
       ) : null}

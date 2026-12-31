@@ -217,12 +217,12 @@ export function StudioEventName({
           </FormRows>
         </OpensRow>
       </FormRows>
-      {/* The still anchor a jump from Stages finds (see above). Not a field: it holds nothing and is never sent. */}
       {elsewhere ? (
         <p role="status" className="text-xs text-ink/65">
           {elsewhere}
         </p>
       ) : null}
+      {/* The still anchor a jump from Stages finds (see above). Not a field: it holds nothing and is never sent. */}
       <input hidden readOnly tabIndex={-1} aria-hidden data-studio-name-anchor="" value="" />
     </div>
   );

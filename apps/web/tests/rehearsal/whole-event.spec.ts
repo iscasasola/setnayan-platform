@@ -870,8 +870,15 @@ test('one whole event, both sides', async ({ browser }) => {
     check('the couple does not see the draft');
     await open(supplier, `/vendor-dashboard/contracts/${contract}`);
     await button(supplier, 'Make visible to couple').click();
-    await expect(supplier.getByText('The couple can see this contract in their dashboard.').filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(supplier.getByText('The hosts can see this contract in their dashboard.').filter({ visible: true }).first()).toBeVisible(LONG);
     check('shared');
+    const names = supplier.locator('main:visible, [role="main"]:visible').first();
+    await expect(names).toContainText(E.eventName);
+    await expect(names).not.toContainText('Unknown event');
+    await open(supplier, '/vendor-dashboard/contracts');
+    const card = supplier.locator(`a[href$="/vendor-dashboard/contracts/${contract}"]:visible`).first();
+    await expect(card).toContainText(E.eventName, LONG);
+    check(`the contract and the list both name the event: ${(await card.innerText()).replace(/\s+/g, ' ')}`);
   }, [BOOK]);
   await walk.step(PAPER, 'The couple opens the contract', () => couple, async (check) => {
     await open(couple, `${event}/contracts`);
@@ -898,6 +905,11 @@ test('one whole event, both sides', async ({ browser }) => {
   }, [PAPER]);
 
   const PARTS = 'G4 · Their event';
+  await walk.step(PARTS, 'A part of the event names whose it is', () => supplier, async (check) => {
+    await open(supplier, `${client}/challenge-photos`);
+    await expect(supplier.locator('[data-their-event-line]:visible').first()).toContainText(E.eventName, LONG);
+    check('Challenge photos opens under the event’s name');
+  }, [BOOK]);
   await walk.step(PARTS, 'The supplier opens their parts of the event', () => supplier, async (check) => {
     const part = (name: string) => open(supplier, `${client}/their-event/${name}`);
     await part('schedule');

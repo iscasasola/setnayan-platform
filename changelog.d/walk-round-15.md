@@ -5,3 +5,10 @@
 - The page counts one photo as "1 photo", and its title no longer runs into the ⓘ's name.
 
 SPEC IMPACT: DECISION_LOG row 2026-12-31 (Download all includes suppliers' photos).
+
+## 2027-01-01 · fix(supplier contracts): a contract names its event
+
+- Every contract a supplier opened said "For Unknown event", on the list and on the contract's page: a supplier's own session cannot read an event. The name is now read the way the other supplier pages read it, only for contracts that belong to the shop. The walk checks it.
+- Challenge photos, Production sheet, Seat plan and Cocktail hour had the same fault: their top line always said only "Their event". It now names the event, taken from the read that proves the booking.
+
+SPEC IMPACT: None

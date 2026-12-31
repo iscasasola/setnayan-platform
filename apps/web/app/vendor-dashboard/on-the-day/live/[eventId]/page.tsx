@@ -19,7 +19,7 @@ import { fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { fetchReviewsForVendorWithCouple } from '@/lib/reviews';
 import { resolveModules, type DayOfModuleId } from '@/lib/vendor-dayof-modules';
 import { liveToolHref } from '@/lib/vendor-dayof-module-href';
-import { fetchDayOfOverride } from '@/lib/vendor-dayof-config';
+import { readSavedDayTools } from '@/lib/vendor-dayof-config';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { resolveVendorSpecializationAccessForVendor } from '@/lib/vendor-specialization-gate.server';
 import { buildDayOfFrame } from '@/lib/vendor-dayof-frame';
@@ -261,11 +261,11 @@ export default async function VendorOnTheDayLivePage({
       }
     | null;
 
-  const [blocksRaw, override, reviews, stageNotes] = await Promise.all([
+  const [blocksRaw, savedTools, reviews, stageNotes] = await Promise.all([
     fetchRunOfShowBlocks(eventId),
     // What the shop switched on for this event, for everybody who works it: the row itself opens only to the owner and Shop
     // Managers, and the booking above is the proof. Under their own session the crew got the default tools instead.
-    fetchDayOfOverride(createAdminClient(), profile.vendor_profile_id, eventId),
+    readSavedDayTools(createAdminClient(), profile.vendor_profile_id, eventId),
     fetchReviewsForVendorWithCouple(supabase, profile.vendor_profile_id, { limit: 20 }),
     // The reader's own session: the table's rule names the shop, and only its people who hold this client.
     readStageNotes(supabase, eventId, profile.vendor_profile_id),
@@ -274,6 +274,8 @@ export default async function VendorOnTheDayLivePage({
      could not be read"). `fetchRunOfShowBlocks` answers `null` for a refused read and `[]` for a program with no moment
      in it — until now both became `[]` here, so the now/next tiles read "—" and the clock read as if nothing was on.
      The measured flag rides to the body, which draws the warn note in place of everything that reads the program. */
+  // The shop's own list couldn't be read: the starting tools stand in, and the page says so.
+  const override = savedTools.state === 'saved' ? savedTools.ids : null;
   const programUnread = blocksRaw === null;
   const blocks = blocksRaw ?? [];
 
@@ -394,6 +396,8 @@ export default async function VendorOnTheDayLivePage({
 
   return (
     <EventDayBody
+      toolsUnread={savedTools.state === 'unread'}
+      noTools={modules.length === 0}
       eventId={eventId}
       view={view}
       bar={{

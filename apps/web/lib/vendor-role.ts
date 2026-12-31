@@ -149,7 +149,7 @@ export async function resolveVendorStandingForProfile(
 }
 
 /** The same answer, with a read that failed told apart from no seat at all: a page must not say one for the other. */
-async function readVendorStanding(
+export async function readVendorStanding(
   supabase: SupabaseClient,
   userId: string,
   vendorProfileId: string,

@@ -18,13 +18,15 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { fetchReviewsForVendorWithCouple } from '@/lib/reviews';
 import { resolveModules, type DayOfModuleId } from '@/lib/vendor-dayof-modules';
-import { dayOfModuleHref } from '@/lib/vendor-dayof-module-href';
+import { liveToolHref } from '@/lib/vendor-dayof-module-href';
 import { fetchDayOfOverride } from '@/lib/vendor-dayof-config';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { resolveVendorSpecializationAccessForVendor } from '@/lib/vendor-specialization-gate.server';
 import { buildDayOfFrame } from '@/lib/vendor-dayof-frame';
 import { vendorDayOfFreeUntilIso, isVendorDayOfStillFree } from '@/lib/vendor-dayof-free-until';
 import { LiveReviews } from '../../_components/live-reviews';
+import { GuestReviewQr, IssuesLog, ShotList } from '../../_components/on-demand';
+import { guestReviewQr } from '@/lib/guest-review-qr.server';
 import { SpecializationSlot } from './_components/specialization-slot';
 import { registeredSpecializationSets } from './_components/specialization-registry';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -116,7 +118,7 @@ export default async function VendorOnTheDayLivePage({
   const ownProfile = await fetchOwnVendorProfile(supabase, user.id);
   // The page only needs the id + services from the profile — a minimal shape so
   // the grantee path (admin-loaded partial row) is assignable too.
-  let profile: { vendor_profile_id: string; services: string[] } | null = ownProfile;
+  let profile: { vendor_profile_id: string; services: string[]; business_name?: string | null; business_slug?: string | null } | null = ownProfile;
   // 🧾 A6-22 (final check 25 Nov): the bookings read's `complete` is kept — "not booked today" is decided only on a read
   // that reached its end; one that did not is said (`DayReadFailed`), never the Hub's "opens on <date>".
   const ownRoom = ownProfile
@@ -261,7 +263,9 @@ export default async function VendorOnTheDayLivePage({
 
   const [blocksRaw, override, reviews, stageNotes] = await Promise.all([
     fetchRunOfShowBlocks(eventId),
-    fetchDayOfOverride(supabase, profile.vendor_profile_id, eventId),
+    // What the shop switched on for this event, for everybody who works it: the row itself opens only to the owner and Shop
+    // Managers, and the booking above is the proof. Under their own session the crew got the default tools instead.
+    fetchDayOfOverride(createAdminClient(), profile.vendor_profile_id, eventId),
     fetchReviewsForVendorWithCouple(supabase, profile.vendor_profile_id, { limit: 20 }),
     // The reader's own session: the table's rule names the shop, and only its people who hold this client.
     readStageNotes(supabase, eventId, profile.vendor_profile_id),
@@ -348,8 +352,13 @@ export default async function VendorOnTheDayLivePage({
   // counsel-gated Papic capture tool only appears when its Data Privacy control
   // is approved; otherwise it stays dark (the module card shows "Needs setup").
   const papicEnabled = await isVendorPapicCaptureEnabled();
+  // A role without clients, or somebody let in for the day only, has no client pages: no row or chat door leads there.
+  const clientsClosed = await clientsAreClosed(supabase, user.id, profile.vendor_profile_id);
+  const ownShop = ownProfile?.vendor_profile_id === profile.vendor_profile_id;
+  const clientPages = !clientsClosed && ownShop;
+  const reviewQr = has('review_qr') ? await guestReviewQr(profile.business_slug, eventId) : null;
   const linkModules = modules
-    .map((m) => ({ mod: m, href: dayOfModuleHref(m.id, eventId) }))
+    .map((m) => ({ mod: m, href: liveToolHref(m.id, eventId, clientPages) }))
     .filter(
       (x): x is { mod: (typeof modules)[number]; href: string } =>
         x.href != null && !(x.mod.id === 'vendor_papic' && !papicEnabled),
@@ -360,13 +369,11 @@ export default async function VendorOnTheDayLivePage({
   // the run of show's own derivation; Coming is the RSVP headcount (a supplier cannot read arrivals yet — said, not
   // invented). "Events you run" (the Hub's read, cache()d) says whether this person coordinates THIS event: the
   // Check-in desk and Announce are theirs only then.
-  const [{ events: runEvents }, announceOn, deskDoorParts, clientsClosed] = await Promise.all([
+  const [{ events: runEvents }, announceOn, deskDoorParts] = await Promise.all([
     readEventsYouRun(supabase, user.id).catch(() => ({ events: [] as EventYouRun[], measured: false })),
     isCoordinatorP3Enabled().catch(() => false),
     // 🛂 The supplier the hosts picked for the Check-in desk's door (owner 16 Nov) — their way in, beside the coordinator's.
     readMyDeskDoorParts(eventId, user.id).catch(() => null),
-    // A role without clients has no chat to open from here.
-    clientsAreClosed(supabase, user.id, profile.vendor_profile_id),
   ]);
   const run = runEvents.find((e) => e.eventId === eventId) ?? null;
   const ros = deriveRunOfShow(blocks, new Date(), DEFAULT_EVENT_TZ);
@@ -426,6 +433,18 @@ export default async function VendorOnTheDayLivePage({
           attending={brief ? attending : null}
           entourage={entourage}
         />
+      }
+      // The shop's own notes of what comes up, drawn here: it lives on this phone, or in the shared inbox where that is on.
+      issues={has('issues_log') ? <IssuesLog eventId={eventId} /> : null}
+      // The shot list is the shop's own (its saves ask for a seat there), so somebody let in for the day only has none.
+      shotListCard={has('shot_list') && ownShop ? <ShotList eventId={eventId} eventName={coupleName} /> : null}
+      reviewQr={
+        reviewQr ? (
+          <>
+            <h2 className="sn-sec">Instant reviews from guests</h2>
+            <GuestReviewQr {...reviewQr} businessName={profile.business_name ?? ''} />
+          </>
+        ) : null
       }
       reviews={has('live_reviews') ? <LiveReviews vendorProfileId={profile.vendor_profile_id} initial={reviews} /> : null}
       // ── THE SPECIALIZATION SLOT — the only gated section on this page ───

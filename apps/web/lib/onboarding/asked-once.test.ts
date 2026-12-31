@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { BIRTHDAY_NAME_EXAMPLE, eventNameExample, specialtyAskedElsewhere } from './asked-once';
+import { BIRTHDAY_NAME_EXAMPLE, EVENT_NAME_EXAMPLES, eventNameExample, specialtyAskedElsewhere } from './asked-once';
 
 const read = (rel: string) => stripComments(readFileSync(join(process.cwd(), rel), 'utf8'));
 
@@ -49,6 +49,15 @@ test('a birthday’s Event name example is its own, from the name already given'
   for (const t of ['hangout', 'wedding', 'wake', 'debut']) {
     assert.equal(eventNameExample({ eventType: t, name: 'X', age: 3 }), null, `${t} keeps its screen’s own line`);
   }
+});
+
+// SABOTAGE: drop the debut's row → RED (it showed the hangout's line, walk 31 Dec 2026).
+test('every type that is not a small get-together has its own Event name example', () => {
+  const all = Object.values(EVENT_NAME_EXAMPLES);
+  assert.equal(new Set(all).size, all.length);
+  for (const t of ['debut', 'christening', 'corporate', 'tournament', 'grand_opening']) assert.ok(EVENT_NAME_EXAMPLES[t], t);
+  for (const t of ['birthday', 'wake', 'wedding', 'hangout', 'date', 'simple_event']) assert.equal(EVENT_NAME_EXAMPLES[t], undefined, t);
+  assert.match(read('app/onboarding/[type]/_components/generic-onboarding.tsx'), /\}\) \?\? EVENT_NAME_EXAMPLES\[eventType\];/);
 });
 
 // SABOTAGE: drop `answered={askedElsewhere}` from the specialty screen → RED.

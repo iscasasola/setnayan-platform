@@ -10,6 +10,7 @@
  * Pure — the page reads, this decides the words. The database answers the same question for the supplier's yes
  * (`vendor_card_halls_on`) and for the booking path; this is how the screen says it.
  */
+import { BOOKED_DATE_HELD_LINE } from './booking-ask-words';
 import { blockClosesDay, type DayPart, type RepeatRule } from './not-available';
 
 export type Hall = { poolId: string; name: string; capacity: number; seated: number | null; standing: number | null };
@@ -59,6 +60,12 @@ export function hallsOnDay(
     const takenBy: TakenBy | null = full ? 'booked' : closure?.held ? 'held' : closure ? 'not available' : null;
     return { hall, used, closedBy, taken: takenBy !== null, takenBy };
   });
+}
+
+/** 🔢 A hall full from the yes on, with no paid booking on it yet, is booked (`lib/agreed-full-days.ts`): no name is given. */
+export function withAgreedHalls(bookings: readonly HallBooking[], full: readonly { poolId: string }[]): HallBooking[] {
+  const extra = full.filter((f) => !bookings.some((b) => b.poolId === f.poolId)).map((f) => ({ poolId: f.poolId, eventId: `agreed:${f.poolId}`, title: BOOKED_DATE_HELD_LINE }));
+  return [...bookings, ...extra];
 }
 
 /** A day the shop holds is not free: it closes its halls as a day off does, in the hold's own words. */

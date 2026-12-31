@@ -15,6 +15,7 @@ import { formatPhpRounded } from '@/lib/php';
 import { NOT_AVAILABLE_COLUMNS, notAvailableShapeOf, notAvailableWindowFilter } from '@/lib/not-available';
 import { checkDateAnswer, checkDateWindow, checkDateWindowFor, withBookingWindow, type CheckDateInput, type CheckDateService } from '@/lib/check-a-date';
 import { bookingWindowOf, type BookingWindow } from '@/lib/booking-window';
+import { readRefusedCards } from '@/lib/agreed-full-days.server';
 import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
 import { wholeSlug } from '@/lib/whole-slug';
 
@@ -129,14 +130,15 @@ export async function readCheckADateFresh(slug: string, now: Date = new Date()):
   const bookingWindow = bookingWindowOf(row);
   const window = checkDateWindowFor(today, bookingWindow);
 
-  const [read, attrs] = await Promise.all([
+  const [read, refused, attrs] = await Promise.all([
     readShopDateFacts(admin, id, { today, from: window.from, to: window.to }),
+    readRefusedCards(admin, { vendorProfileId: id, from: today, to: window.to }),
     fetchVendorServiceAttributes(admin, id).catch(() => null),
   ]);
-  if (read.kind === 'unreadable') return { kind: 'unreadable' };
+  if (read.kind === 'unreadable' || refused === null) return { kind: 'unreadable' };
   const { pools, bookings, blocks, dayStates, services, serviceRows } = read;
 
-  const answer = withBookingWindow(checkDateAnswer({ pools, bookings, blocks, dayStates, services, months: window.months, today }), today, bookingWindow);
+  const answer = withBookingWindow(checkDateAnswer({ pools, bookings, blocks, dayStates, services, months: window.months, today, refused: refused.byDay }), today, bookingWindow);
 
   // Prices as the shop page shows them: hidden when the shop chose to hide them (a failed read shows — it never hides).
   const hidePrices = Array.isArray(attrs) && attrs.some((a) => payloadHidesPricesPublicly(a.attribute_payload));
@@ -189,14 +191,15 @@ export async function readThisMonthNotBookable(
   const admin = createAdminClient();
   const today = checkDateToday(now);
   const window = checkDateWindow(today, 1);
-  const [read, bookingWindow] = await Promise.all([
+  const [read, refused, bookingWindow] = await Promise.all([
     readShopDateFacts(admin, vendorProfileId, { today, from: window.from, to: window.to }),
+    readRefusedCards(admin, { vendorProfileId, from: today, to: window.to }),
     readBookingWindow(admin, vendorProfileId),
   ]);
-  if (read.kind === 'unreadable' || bookingWindow === null) return { kind: 'unreadable' };
+  if (read.kind === 'unreadable' || refused === null || bookingWindow === null) return { kind: 'unreadable' };
   const { pools, bookings, blocks, dayStates, services } = read;
   // 📅 The shop's "At least" greys this month's too-soon days too, as on the full Check a date.
-  const answer = withBookingWindow(checkDateAnswer({ pools, bookings, blocks, dayStates, services, months: window.months, today }), today, bookingWindow);
+  const answer = withBookingWindow(checkDateAnswer({ pools, bookings, blocks, dayStates, services, months: window.months, today, refused: refused.byDay }), today, bookingWindow);
   return { kind: 'ok', today, to: window.to, notBookable: answer.notBookable };
 }
 

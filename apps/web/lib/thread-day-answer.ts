@@ -64,6 +64,15 @@ export function threadDayAnswerOf(input: {
   return { kind: 'free' };
 }
 
+/**
+ * A day with room on the schedule, asked of the services too (`readAskedCardsAreFull`): the yes refuses a full service,
+ * so the line says Full. An unread one says nothing, never "Free" on a guess. Every other answer stands as it is.
+ */
+export function withAskedCards(answer: ThreadDayAnswer | null, full: boolean | null): ThreadDayAnswer | null {
+  if (!threadDayIsOpen(answer)) return answer;
+  return full === null ? null : full ? { kind: 'full' } : answer;
+}
+
 /** The word and its tone. */
 export function threadDayWords(answer: ThreadDayAnswer): { word: string; tone: ThreadDayTone } {
   switch (answer.kind) {

@@ -73,7 +73,8 @@ test('generic columns map straight through', () => {
   assert.equal(row.estimated_pax, 120);
   assert.equal(row.mood_feel_key, 'romantic');
   assert.equal(row.date_mode, 'specific');
-  assert.deepEqual(row.date_candidates, ['2026-09-01']); // empty string filtered
+  assert.equal(row.event_date, '2026-09-01'); // the empty string is filtered, so this is ONE picked day: the date
+  assert.equal(row.date_candidates, null);
   assert.equal(row.estimated_budget_centavos, 15000000);
 });
 

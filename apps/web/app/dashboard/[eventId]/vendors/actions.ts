@@ -16,6 +16,7 @@ import { SENT_FIELD, repeatWords, savedAlreadyAs } from '@/lib/sent-once-words';
 import { theChangeAlreadyThere } from '@/lib/shop-change-order.server';
 import { AGREED_PRICE_REFUSED, agreedPriceWords } from '@/lib/agreed-price';
 import { readAgreedPriceStands } from '@/lib/agreed-price.server';
+import { NOBODY_ANSWERS_A_CHANGE } from '@/lib/change-order-answer';
 import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
@@ -212,6 +213,7 @@ import { readOneBookingMoney } from '@/lib/event-vendor-money';
 import { bookingCostWrite, totalDiffers } from '@/lib/booking-cost-write';
 import { floorFlagOf, floorFlagWords } from '@/lib/change-floor';
 import { pieceBookingIdsOf } from '@/lib/piece-seats';
+import { moveScheduleWithDate } from '@/lib/ceremony-time.server';
 import { routes } from '@/lib/routes';
 import {
   AGREED_COUNT_FIELD,
@@ -2916,6 +2918,11 @@ export async function finalizeVendor(
         .is('event_date', null)
         .select('event_id');
       dateLockedNow = !dateErr && (dateRows?.length ?? 0) > 0;
+      if (dateLockedNow) {
+        // The Schedule follows this date as it follows a picked one. The booking and the date stand either way.
+        const shifted = await moveScheduleWithDate({ supabase, eventId, fromDay: null, toDay: forcedDateKey });
+        if (!shifted.ok) console.error('[finalizeVendor] the schedule did not follow the date:', shifted.error);
+      }
     }
   }
 
@@ -5400,6 +5407,8 @@ export async function raiseChangeOrder(
     vendor_name: string | null;
     marketplace_vendor_id: string | null;
   };
+  // ✋ A supplier without a shop can't answer, so nothing is asked: the hosts keep that price themselves.
+  if (!ev.marketplace_vendor_id) return { status: 'error', message: NOBODY_ANSWERS_A_CHANGE };
 
   // ⚖ NO HANDSHAKE, NO RECORD (owner 2026-10-07; audit F2). A change order is
   // money against a BOOKED supplier — its own docblock says so — and nothing

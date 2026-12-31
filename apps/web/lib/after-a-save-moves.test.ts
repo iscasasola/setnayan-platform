@@ -128,7 +128,7 @@ test('(7) a risen screen that holds several addresses says so: a sheet closed on
  * save there answers `{ status: 'error', message }` and its form says it (`NotThroughForm`).
  */
 const STILL_MOVE: Record<string, number> = {
-  'app/dashboard/(account)/create-event/actions.ts': 20,
+  'app/dashboard/(account)/create-event/actions.ts': 2,
   'app/dashboard/(account)/profile/actions.ts': 7,
   'app/dashboard/[eventId]/disputes/actions.ts': 1,
   'app/dashboard/[eventId]/guests/[guestId]/actions.ts': 1,

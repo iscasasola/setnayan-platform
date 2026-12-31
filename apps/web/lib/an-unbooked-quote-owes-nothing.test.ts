@@ -75,7 +75,7 @@ describe('R12 · an unbooked quote owes nothing', () => {
     assert.match(CARD, /const owed = \(!recorded \|\| declined\) && !acked && !notBookedYet;/);
     assert.match(CARD, /const firstPaymentOffered = \(!recorded \|\| declined\) && !\(later && !recorded\) && !notBookedYet;/);
     assert.match(CARD, /label=\{notBookedYet \? 'Not booked yet' :/);
-    assert.match(CARD, /data-nothing-owed-yet=""[\s\S]{0,200}Nothing owed yet[\s\S]{0,120}confirms the booking/);
+    assert.match(CARD, /data-nothing-owed-yet=""[\s\S]{0,200}Nothing owed yet[\s\S]{0,160}OWN_PAID_LINE\s*: `[^`]{0,120}confirms the booking/);
     // The Record payment button is offered only when `firstPaymentOffered` — which an unbooked row now fails.
     assert.match(CARD, /\(!recorded \|\| declined\) && !open && firstPaymentOffered \?/);
   });

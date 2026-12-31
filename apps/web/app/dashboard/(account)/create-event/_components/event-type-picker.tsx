@@ -1,6 +1,10 @@
 'use client';
 
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
+import { withArticle } from '@/lib/a-sample-says-what-it-is';
+import { NOT_HEARD_BACK } from '../error-copy';
 import { manilaTodayISO } from '@/lib/event-board';
+import { typeInASentence } from '@/lib/onboarding/asked-once';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -513,9 +517,10 @@ export function EventTypePicker({
           />
         </div>
       ) : selected ? (
-        <form
+        <SafeForm
           ref={formRef}
           action={createWeddingEvent}
+          notSaved={NOT_HEARD_BACK}
           className="mt-10 max-w-lg space-y-6"
           onChange={refreshHorizonAdvisory}
         >
@@ -743,7 +748,7 @@ export function EventTypePicker({
                 Game ka na ba? Tuloy lang — or adjust the date if it was a typo.
               </InfoTip>
               <p>
-                Planning for a {selected.label.toLowerCase()} usually opens about {horizonMonths} months out.
+                Planning for {withArticle(typeInASentence(selected.key, selected.label))} usually opens about {horizonMonths} months out.
               </p>
             </div>
           ) : null}
@@ -781,7 +786,7 @@ export function EventTypePicker({
                 Cancel would land them somewhere they did not ask for. */}
             <ActionButton href="/dashboard?hub=1" tone="neutral" icon={X} label="Cancel" />
           </div>
-        </form>
+        </SafeForm>
       ) : null}
     </>
   );

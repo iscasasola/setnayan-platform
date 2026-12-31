@@ -30,6 +30,7 @@ import {
   type EventStage,
   type ShopPeopleSource,
   nthEventWithShop,
+  typeNamesNobody,
 } from '@/lib/supplier-event-lines';
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -362,6 +363,7 @@ export async function readSupplierEventLines(
       stage,
       read: !eventsRead.error && ev !== null,
       type: ev?.event_type && ev.event_type !== 'unspecified' ? eventTypeLabel(ev.event_type) : null,
+      namesNobody: typeNamesNobody(ev?.event_type),
       celebrant: ev
         ? eventCelebrantWords({
             honorees: honoreesOf.get(eventId) ?? [],

@@ -62,6 +62,7 @@ import {
   validUntilFor,
   type SavedQuoteDraft,
 } from '@/lib/saved-quote';
+import { twoPricesLine } from '@/lib/price-brackets';
 import { applyCardSeedToDraft, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
 import type { QuoteEventBrief } from '@/lib/quote-event-brief';
 import { SITE_CHECK_TRANSPORT_DETAIL, type QuoteRevisionSeed } from '@/lib/quote-revision-seed';
@@ -1898,9 +1899,10 @@ export function ProposalMaker({
                 {c.label}: {COMES_WITH_UNREAD_WORDS}
               </p>
             ))}
-          {cardWarnings.length > 0 ? (
+          {cardWarnings.some((w) => w.kind !== 'two_prices') ? (
             <p data-testid="quote-card-warnings" className="text-[11px] text-warn-900">
               {cardWarnings
+                .filter((w) => w.kind !== 'two_prices')
                 .map((w) =>
                   w.kind === 'lead_time'
                     ? `Their date is ${Math.floor(w.monthsAway)} months out — your card recommends ${w.recommendedMonths}.`
@@ -1961,6 +1963,10 @@ export function ProposalMaker({
         {items.map((l) => {
           const cents = resolveLineCentavos(l, pax, hours);
           const isOpen = lineIsOpen(fold, l.key, firstLineKey);
+          // 👥 On the card's own price line, while it still says the price the first bracket gave it.
+          const twoPrices = cardWarnings.find(
+            (w) => w.kind === 'two_prices' && !l.dropped && l.flatPhp === w.pricesPhp[0] && items.find((x) => x.cardId === w.cardId)?.key === l.key,
+          );
           return (
             /* SWIPE LEFT = DROP, with Undo (house rule 4 Nov; v113 step 4). The drop is the shipped reversible one:
                struck, left out of the total, "Put back" — never deleted. */
@@ -2053,6 +2059,11 @@ export function ProposalMaker({
                 ) : null}
               </div>
 
+              {twoPrices?.kind === 'two_prices' ? (
+                <p role="status" data-quote-two-prices="" className="pl-6 text-sn-sm leading-snug text-warn-900">
+                  {twoPricesLine(twoPrices.pax, twoPrices.pricesPhp)}
+                </p>
+              ) : null}
               {!l.free && !l.dropped && !isOpen ? (
                 <p className="pl-6 text-xs text-ink/50" data-quote-line-caption="">
                   {basisDetail(l, pax, hours) ?? 'Flat price'}

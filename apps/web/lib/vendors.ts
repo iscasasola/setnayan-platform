@@ -302,6 +302,8 @@ export type EventVendorRow = {
    * reads a paid hand-added supplier as booked. Absent otherwise.
    */
   stored_status?: VendorStatus;
+  /** No shop on Setnayan, and the hosts logged a payment (`withBookedByPayment`). */
+  own_paid?: true;
   /**
    * FK to event_vendor_packages (migration 20260604110000_vendor_packages.sql).
    * Populated by the cascade-lock flow when a host locks a vendor's

@@ -392,11 +392,11 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   ) {
     scheduleBlocks = await seedDefaultChapters(eventId);
   }
-  // A first open that just seeded its day reads its chapters again (that read is not the blocks read, so it is not the
-  // memoised GET the seed note above warns about).
+  // A first open that just seeded its day reads its chapters again — `fresh`, because the same read ran above in this
+  // render and Next would hand back its answer from before the insert ("No chapters yet" over the new day).
   const chapterRead =
     chapterReadFirst && scheduleBlocks !== blocks
-      ? await readChapterBook(supabase, eventId).catch(() => ({ ok: false as const }))
+      ? await readChapterBook(supabase, eventId, { fresh: true }).catch(() => ({ ok: false as const }))
       : chapterReadFirst;
   // Iteration 0053 P4 Unit 1: only marriage-profile events get PH statutory
   // milestones in the agenda. Wedding → 'ph_marriage' → statutory true (byte-
@@ -781,11 +781,11 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
             asks: asksRes && !asksRes.error ? ((asksRes.data ?? []) as unknown as HostAsk[]) : null,
             wholeMarch: wholeMarchLabel(eventRow?.event_type),
             picking,
-            eventDay: eventDateKey,
+            eventDay: knownDay,
             lastDay:
-              eventDateKey && eventRow?.event_end_date && eventRow.event_end_date.slice(0, 10) > eventDateKey
+              knownDay && eventRow?.event_end_date && eventRow.event_end_date.slice(0, 10) > knownDay
                 ? eventRow.event_end_date.slice(0, 10)
-                : eventDateKey,
+                : knownDay,
             canEdit: dayRole !== 'view',
             // Putting a chapter on the invitation is the hosts' and the coordinator's — the people who edit the day
             // here; the door checks again (`mayShowToGuests`).

@@ -5,9 +5,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { AFTER_A_SAVE_HEADER, markTheMoveAfterASave } from './after-a-save-moves';
 import { stripComments } from './strip-comments';
 
@@ -27,13 +27,22 @@ test('(1) the page drawn inside a save’s answer is asked for whole; the save i
   assert.equal(page.get(AFTER_A_SAVE_HEADER), null);
 });
 
-test('(2) a tap that opens a risen page still rises, and a plain form post is not a save of ours', () => {
-  const tap = new Headers({ rsc: '1', 'next-url': '/vendor-dashboard/services' });
-  markTheMoveAfterASave('GET', tap);
-  assert.equal(tap.get('next-url'), '/vendor-dashboard/services');
-  const post = new Headers({ 'next-url': '/x' });
-  markTheMoveAfterASave('POST', post);
-  assert.equal(post.get(AFTER_A_SAVE_HEADER), null);
+test('(2) every other request passes with the headers it came with', () => {
+  const others: [string, string, Record<string, string>][] = [
+    ['a tap that opens a page on top', 'GET', { rsc: '1', 'next-url': '/vendor-dashboard/services' }],
+    ['a page opened on top reads itself again', 'GET', { rsc: '1', 'next-url': '/vendor-dashboard/services/x' }],
+    ['a page fetched ahead', 'GET', { rsc: '1', 'next-router-prefetch': '1', 'next-url': '/vendor-dashboard/services' }],
+    ['a plain move', 'GET', { rsc: '1' }],
+    ['a page loaded by its address', 'GET', { accept: 'text/html' }],
+    ['a guest opens an invitation', 'GET', { accept: 'text/html', cookie: 'sn_guest=x' }],
+    ['a save on a page that stands on its own, a guest’s reply too', 'POST', { 'next-action': 'abc', cookie: 'sn_guest=x' }],
+    ['a plain form post', 'POST', { 'next-url': '/x' }],
+  ];
+  for (const [what, method, sent] of others) {
+    const h = new Headers(sent);
+    markTheMoveAfterASave(method, h);
+    assert.deepEqual([...h.entries()].sort(), [...new Headers(sent).entries()].sort(), what);
+  }
 });
 
 test('(3) every request passes it before any page is chosen', () => {
@@ -50,6 +59,11 @@ test('(4) Next still builds that request the way this stands on', () => {
   assert.match(fn, /const forwardedHeaders = getForwardedHeaders\(req, res\);/, 'the page is asked for without the save’s headers: the mark no longer travels');
   assert.match(fn, /forwardedHeaders\.delete\(_approuterheaders\.NEXT_ROUTER_STATE_TREE_HEADER\)/, 'read lib/after-a-save-moves.ts again: Next may no longer need it');
   assert.match(fn, /forwardedHeaders\.delete\(_approuterheaders\.ACTION_HEADER\)/);
+});
+
+test('(4b) the browser sends `next-url` with a save only from a page opened on top', () => {
+  const next = createRequire(join(WEB, 'package.json')).resolve('next/dist/client/components/router-reducer/reducers/server-action-reducer.js');
+  assert.match(readFileSync(next, 'utf8'), /const nextUrl = state\.nextUrl && \(0, _\w+\.hasInterceptionRouteInCurrentTree\)\(state\.tree\) \? state\.nextUrl : null;/);
 });
 
 test('(5) a refused service card is ANSWERED: no refusal moves the open maker to another address', () => {
@@ -91,4 +105,66 @@ test('(7) a risen screen that holds several addresses says so: a sheet closed on
   }
   const route = read('app/_components/rise/rise-route.tsx');
   assert.match(route, /if \(steps && at\.startsWith\(`\$\{steps\}\/`\)\) markEntryForOpenLayer\(\);/);
+});
+
+/**
+ * Refusals that still MOVE the person (`redirect('…?error=…')`), in every file of saves a page opened on top can reach.
+ * They show their sentence (the page comes back whole), but what was typed is gone. The list only gets shorter: a new
+ * save there answers `{ status: 'error', message }` and its form says it (`NotThroughForm`).
+ */
+const STILL_MOVE: Record<string, number> = {
+  'app/dashboard/(account)/create-event/actions.ts': 20,
+  'app/dashboard/(account)/profile/actions.ts': 7,
+  'app/dashboard/[eventId]/disputes/actions.ts': 1,
+  'app/dashboard/[eventId]/guests/[guestId]/actions.ts': 8,
+  'app/dashboard/[eventId]/guests/claims/actions.ts': 1,
+  'app/dashboard/[eventId]/messages/actions.ts': 5,
+  'app/dashboard/[eventId]/sponsors/actions.ts': 1,
+  'app/dashboard/[eventId]/website/colors/actions.ts': 2,
+  'app/dashboard/[eventId]/website/special-message/actions.ts': 1,
+  'app/papic/actions.ts': 2,
+  'app/vendor-dashboard/clients/[eventId]/actions.ts': 3,
+  'app/vendor-dashboard/creators/actions.ts': 1,
+  'app/vendor-dashboard/services/actions.ts': 36,
+  'app/vendor-dashboard/services/addon-actions.ts': 1,
+  'app/vendor-dashboard/services/coverage-actions.ts': 1,
+  'app/vendor-dashboard/services/refinement-actions.ts': 6,
+  'app/vendor-dashboard/subscription/actions.ts': 1,
+  'app/vendor-dashboard/team/actions.ts': 11,
+};
+
+test('(8) a save on a page opened on top answers its refusal; the ones that still move only get fewer', () => {
+  const resolve = (from: string, to: string) => {
+    const base = to.startsWith('@/') ? to.slice(2) : to.startsWith('.') ? join(dirname(from), to) : null;
+    if (!base) return null;
+    return ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map((x) => base + x).find((f) => /\.tsx?$/.test(f) && existsSync(join(WEB, f))) ?? null;
+  };
+  const queue = readdirSync(join(WEB, 'app'), { recursive: true, encoding: 'utf8' })
+    .map((p) => `app/${p}`)
+    .filter((p) => /\/@\w+\/.*\(\.+\).*\/(page|layout)\.tsx$/.test(p));
+  assert.ok(queue.length > 20);
+  const seen = new Set(queue);
+  const found: Record<string, number> = {};
+  while (queue.length > 0) {
+    const file = queue.pop()!;
+    const raw = readFileSync(join(WEB, file), 'utf8');
+    if (raw.includes('use server') && /^\s*['"]use server['"]/.test(stripComments(raw))) {
+      const code = stripComments(raw);
+      const n = /\bredirect\(/.test(code) ? (code.match(/[?&`'"]error=|=error\b/g) ?? []).length : 0;
+      if (n > 0) found[file] = n;
+      continue;
+    }
+    for (const m of raw.matchAll(/(?:from|import\()\s*['"]([^'"]+)['"]/g)) {
+      const to = resolve(file, m[1]!);
+      if (to && !seen.has(to)) {
+        seen.add(to);
+        queue.push(to);
+      }
+    }
+  }
+  assert.ok(seen.size > 1000, 'the walk through the imports no longer reaches the pages');
+  for (const [file, n] of Object.entries(found)) {
+    assert.ok(n <= (STILL_MOVE[file] ?? 0), `${file}: ${n} refusals move the person, ${STILL_MOVE[file] ?? 0} stood. Answer { status: 'error', message } instead.`);
+  }
+  for (const [file, n] of Object.entries(STILL_MOVE)) assert.equal(found[file] ?? 0, n, `${file}: fewer now, lower its number`);
 });

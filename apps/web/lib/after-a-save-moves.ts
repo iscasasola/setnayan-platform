@@ -15,7 +15,8 @@
 export const AFTER_A_SAVE_HEADER = 'x-sn-after-a-save';
 
 export function markTheMoveAfterASave(method: string, headers: Pick<Headers, 'get' | 'set' | 'delete'>): void {
-  if (method === 'POST' && headers.get('next-action') !== null) {
+  // The browser sends `next-url` with a save only from a page opened on top of another; every other save passes untouched.
+  if (method === 'POST' && headers.get('next-action') !== null && headers.get('next-url') !== null) {
     headers.set(AFTER_A_SAVE_HEADER, '1');
     return;
   }

@@ -288,7 +288,7 @@ export function WhatsNewFeed({
   answerDateChange: (formData: FormData) => void | Promise<void>;
   /** The review reply is TAKEN HERE — the desk could name an unanswered review and not accept the answer. */
   postReviewReply: (formData: FormData) => void | Promise<void>;
-  respondMeeting: (formData: FormData) => void | Promise<void>;
+  respondMeeting: (formData: FormData) => void | Promise<unknown>;
   /** The completion mark is TAKEN HERE — CTRL-B2 build 1. A desk that names
    *  an unmarked celebration and cannot accept the mark is the same defect as
    *  naming a review it cannot accept an answer to. */
@@ -462,7 +462,7 @@ export function NothingToAnswerFeed({
   /** 🗓 Move to <date> · Unlock my service — `vendorAnswerDateChange` (owner 2026-10-01). */
   answerDateChange: (formData: FormData) => void | Promise<void>;
   postReviewReply: (formData: FormData) => void | Promise<void>;
-  respondMeeting: (formData: FormData) => void | Promise<void>;
+  respondMeeting: (formData: FormData) => void | Promise<unknown>;
   /**
    * Forwarded because this list renders the SAME `<FeedCard>` — see the docblock
    * above. A `mark_complete` card is an ASK and so never reaches this list, but
@@ -534,7 +534,7 @@ function FeedCard({
   /** Forwarded to MarkCompleteBody — CTRL-B2 build 1. */
   markServiceComplete: (formData: FormData) => void | Promise<void>;
   postReviewReply: (formData: FormData) => void | Promise<void>;
-  respondMeeting: (formData: FormData) => void | Promise<void>;
+  respondMeeting: (formData: FormData) => void | Promise<unknown>;
   payoutReadiness: PayoutReadiness;
   feeForecasts: Record<string, FeeDisclosure | null>;
 }) {
@@ -1468,7 +1468,7 @@ export function MeetingBody({
   respondMeeting,
 }: {
   card: Extract<WhatsNewCard, { kind: 'meeting' }>;
-  respondMeeting: (formData: FormData) => void | Promise<void>;
+  respondMeeting: (formData: FormData) => void | Promise<unknown>;
 }) {
   const when = meetingWhen(card.scheduledAt);
   const hidden = (

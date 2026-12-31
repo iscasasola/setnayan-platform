@@ -22,7 +22,7 @@ export type TodayActions = {
   declineDeletion: Act;
   answerDateChange: Act;
   postReviewReply: Act;
-  respondMeeting: Act;
+  respondMeeting: (formData: FormData) => void | Promise<unknown>;
   markServiceComplete: Act;
 };
 

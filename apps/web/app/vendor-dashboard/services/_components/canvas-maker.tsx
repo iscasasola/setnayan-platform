@@ -17,6 +17,7 @@ import {
   Lock,
   MessageSquare,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   SlidersHorizontal,
@@ -98,6 +99,7 @@ import { PaymentScheduleEditor } from './payment-schedule-editor';
 import type { CardMakerLibrary } from '@/lib/card-maker-library';
 import { DESCRIPTION_MAX, VIDEO_URL_MAX, videoUrlProblem } from '@/lib/card-about';
 import { ServiceCardFace } from './service-card-face';
+import { needsBiggerPlan, needsBiggerPlanLine, type PlanRoom } from '@/lib/plan-room';
 import { LockExplainer } from '@/app/_components/lock/locked-feature';
 import { CARD_EDIT_UNREAD, CARD_IN_USE_LOCK, openBookingLines, type CardEditLock } from '@/lib/card-edit-lock';
 import { commitVendorService, deleteVendorService } from '../actions';
@@ -283,6 +285,7 @@ export function CanvasMaker({
   supplierType = 'other',
   folderOfKind = {},
   coverageAsk = {},
+  planRoom = null,
   schedules = [],
   scheduleOfKind = {},
   branches = [],
@@ -366,6 +369,8 @@ export function CanvasMaker({
   folderOfKind?: Record<string, string>;
   /** 🏷 kinds that would add a leaf to "what you do" → the leaf's label (server-decided). */
   coverageAsk?: Record<string, { leaf: string; label: string }>;
+  /** 🚪 The room left in the plan — a service without room is said when it is picked. `null` says nothing. */
+  planRoom?: PlanRoom;
   /** The shop's schedules (active pools) the Schedule row may share. */
   schedules?: MakerSchedule[];
   /** category → the pool its cards book on today (the category pool), when one exists. */
@@ -963,10 +968,12 @@ export function CanvasMaker({
   /* 📦 CARD MAKER PART 7: "Custom" is a per-unit card that names what it charges per (unit_word). One basis column, so
      the dropdown's fifth choice is this flag beside it. */
   const [customUnit, setCustomUnit] = useState(Boolean(initial?.pricing.unit_word));
-  // A new card follows its kind's default basis until they pick one themselves.
+  // A new card follows its kind's default basis until they pick one themselves, or type a price: each basis has its own
+  // price box, so another service picked then would take the typed price away.
   const basisTouched = useRef(initial !== null || isEdit);
   useEffect(() => {
     if (basisTouched.current || !category) return;
+    if (formRef.current && readCanvasFormSnapshot(new FormData(formRef.current)).hasPrice) return;
     setBasis(defaults.pricingBasis);
   }, [category, defaults.pricingBasis]);
 
@@ -1000,7 +1007,9 @@ export function CanvasMaker({
   const scheduleLine = sharedSchedule ? `Shares ${sharedSchedule.name}` : 'Its own';
 
   // ── 🏷 the one question ───────────────────────────────────────────────────
-  const ask = !isEdit && category ? (coverageAsk[category] ?? null) : null;
+  /** 🚪 The plan has no room for this service: said under it, and the question below is not asked (a "yes" could not work). */
+  const noRoom = !isEdit && category !== '' && needsBiggerPlan(planRoom, category);
+  const ask = !isEdit && !noRoom && category ? (coverageAsk[category] ?? null) : null;
   const [askAnswered, setAskAnswered] = useState<string | null>(null); // the kind it was answered for
   const [askResult, setAskResult] = useState<
     | null
@@ -1033,7 +1042,7 @@ export function CanvasMaker({
         setSubmitNext(true);
       } else if (res.status === 'over_cap') {
         setAskAnswered(category);
-        setAskResult({ tone: 'plan', text: `${res.why} Your card still saves — a bigger plan lists you under ${ask.label} too.` });
+        setAskResult({ tone: 'plan', text: `${res.why} ${ask.label} needs a bigger plan. What you typed stays.` });
       } else {
         setAskAnswered(category);
         setAskResult({ tone: 'bad', text: `${res.message} Your card still saves.` });
@@ -1287,6 +1296,7 @@ export function CanvasMaker({
           id={CARD_FORM_ID}
           ref={formRef}
           action={commitVendorService}
+          saidAbout={category}
           onSubmit={onSubmit}
           onHeldBack={() => formRef.current?.dispatchEvent(new Event('input'))}
           // ⏎ RETURN NEVER SAVES THE CARD (owner 2026-11-04, "after i placed the price, it finished") — it moves to the
@@ -1389,6 +1399,21 @@ export function CanvasMaker({
                     )}
                     <ActionButton tone="neutral" quiet iconOnly icon={Info} label="About this card" onClick={() => setAboutOpen((v) => !v)} aria-expanded={aboutOpen} className="flex-none" />
                   </FormRow>
+                  {noRoom && planRoom ? (
+                    <div role="status" data-maker-no-room="" className="pb-3 text-sn-base leading-snug text-ink/75">
+                      <p>{needsBiggerPlanLine(planRoom.covers, activeCategoryLabel)}</p>
+                      <p className="flex flex-wrap items-center gap-x-5">
+                        <Link href="/vendor-dashboard/subscription" className="inline-flex min-h-11 items-center font-semibold text-sn-accent underline-offset-2 hover:underline">
+                          See plans
+                        </Link>
+                        {canChooseKind ? (
+                          <button type="button" onClick={() => setSheet('kind')} className="sn-press inline-flex min-h-11 items-center font-semibold text-sn-accent underline-offset-2 hover:underline">
+                            Pick another service
+                          </button>
+                        ) : null}
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
                 {/* ── Name — written for them, theirs to change (Q2: editable on an existing card too). ── */}
                 {category || isEdit ? (
@@ -1546,7 +1571,7 @@ export function CanvasMaker({
                   {/* Price · more — the price brackets (Fixed only). Mounted while shut, so its boxes post either way. */}
                   {basis === 'fixed' ? (
                     <div data-maker-price-more="">
-                      <OpensRow name="Price · more" about={{ title: 'Price · more', words: 'Price brackets by guests.' }} answer="" empty="None" data="price-more">
+                      <OpensRow name="Price · more" about={{ title: 'Price · more', words: 'Price brackets by guests.' }} answer={initial?.brackets.length ? `${formatCount(initial.brackets.length)} by guest count` : ''} empty="None" data="price-more">
                         <div className="pb-3 pt-1">
                           <PricingBasisEditor
                             idPrefix="canvas"
@@ -2178,7 +2203,13 @@ export function CanvasMaker({
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2 pt-1">
-            {askResult && askResult.tone !== 'ok' ? (
+            {askResult?.tone === 'plan' ? (
+              canChooseKind ? (
+                <ActionButton tone="neutral" icon={RefreshCw} label="Pick another service" onClick={() => setSheet('kind')} />
+              ) : (
+                <ActionButton tone="neutral" icon={X} label="Back to the card" onClick={() => setSheet(null)} />
+              )
+            ) : askResult && askResult.tone !== 'ok' ? (
               <ActionButton tone="brand" main icon={Check} label={isEdit ? 'Save the card' : 'Create the card'} onClick={() => { setSheet(null); setSubmitNext(true); }} />
             ) : (
               <>

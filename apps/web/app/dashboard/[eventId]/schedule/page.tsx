@@ -781,11 +781,11 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
             asks: asksRes && !asksRes.error ? ((asksRes.data ?? []) as unknown as HostAsk[]) : null,
             wholeMarch: wholeMarchLabel(eventRow?.event_type),
             picking,
-            eventDay: eventDateKey,
+            eventDay: knownDay,
             lastDay:
-              eventDateKey && eventRow?.event_end_date && eventRow.event_end_date.slice(0, 10) > eventDateKey
+              knownDay && eventRow?.event_end_date && eventRow.event_end_date.slice(0, 10) > knownDay
                 ? eventRow.event_end_date.slice(0, 10)
-                : eventDateKey,
+                : knownDay,
             canEdit: dayRole !== 'view',
             // Putting a chapter on the invitation is the hosts' and the coordinator's — the people who edit the day
             // here; the door checks again (`mayShowToGuests`).

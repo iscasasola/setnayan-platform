@@ -132,7 +132,7 @@ export function MyList({
   const router = useRouter();
   const [record, setRecord] = useState<{ prefill: SelfAddedSupplierPrefill; label: string } | null>(null);
   const [opening, startOpening] = useTransition();
-  const opensRecord = (r: ListRow) => r.marketplaceVendorId == null && (r.ownPaid === true || (r.state !== 'booked' && r.state !== 'to_pay'));
+  const opensRecord = (r: ListRow) => r.ownPaid === true || (r.marketplaceVendorId == null && r.state !== 'booked' && r.state !== 'to_pay');
   const openRecord = (r: ListRow, label: string) => {
     if (opening) return;
     startOpening(async () => {

@@ -106,7 +106,7 @@ test('a read that failed never says "not booked"', () => {
   for (const name of ['createAmendmentFromChat', 'counterAmendmentFromChat']) {
     assert.match(action(name), /if \(base === 'unread'\) return refused\(NOT_SENT\)[\s\S]*if \(booking === 'unread'\) return refused\(NOT_SENT\);\s*if \(!booking\.id\) return refused\(notBookedWords/, name);
   }
-  assert.match(action('lockDeal'), /if \(booking === 'unread'\) failBack\(/);
+  assert.match(action('lockDeal'), /if \(booking === 'unread'\) return failBack\(/);
 });
 
 test('a counter is written before the deal it answers is closed, and taken back if that deal was answered', () => {

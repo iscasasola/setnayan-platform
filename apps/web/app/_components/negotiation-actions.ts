@@ -798,11 +798,16 @@ export async function markAmendmentItemDelivered(formData: FormData): Promise<vo
 // crash. RLS + the DB trigger scope every write to the caller's relationship.
 // ============================================================================
 
-export async function lockDeal(formData: FormData): Promise<void> {
+export async function lockDeal(formData: FormData): Promise<void | Refused> {
   const threadId = str(formData.get('thread_id'), 64);
   const amendmentId = str(formData.get('amendment_id'), 64);
   const back = safeReturn(formData.get('return_to'));
   const dest = back ?? '/dashboard';
+  // A refusal is an ANSWER, said under the button (`NotThroughForm`) — the page behind it is read again, as the reload did.
+  const failBack = (msg: string): Refused => {
+    if (back) revalidatePath(revalidationTarget(back));
+    return refused(msg);
+  };
   if (!chatNegotiationEnabled() || !threadId || !amendmentId) redirect(dest);
 
   const supabase = await createClient();
@@ -842,10 +847,7 @@ export async function lockDeal(formData: FormData): Promise<void> {
     eventId: ctx.thread.event_id,
     vendorProfileId: ctx.thread.vendor_profile_id,
   });
-  if (demoRefusal) {
-    if (back) redirect(`${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(demoRefusal)}`);
-    redirect(dest);
-  }
+  if (demoRefusal) return failBack(demoRefusal);
 
   const [{ data: items }, baseTotal] = await Promise.all([
     supabase
@@ -874,14 +876,7 @@ export async function lockDeal(formData: FormData): Promise<void> {
   // sentence the couple can act on. The card hides the button in the same
   // case; this is the backstop for a stale page or a replayed form.
   const readiness = dealLockReadiness(baseTotal, itemAmounts);
-  if (!readiness.lockable) {
-    if (back) {
-      redirect(
-        `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(dealLockRefusal(readiness.reason))}`,
-      );
-    }
-    redirect(dest);
-  }
+  if (!readiness.lockable) return failBack(dealLockRefusal(readiness.reason));
   const newTotal = readiness.totalPhp; // pesos — a real, non-negative total
   const agreedCentavos = readiness.centavos;
 
@@ -893,16 +888,10 @@ export async function lockDeal(formData: FormData): Promise<void> {
   // exact price we also freeze onto the thread below (parity by construction). resolveEventVendorId
   // matches event_vendors.marketplace_vendor_id = thread.vendor_profile_id, so
   // that resolved row's marketplace link IS ctx.thread.vendor_profile_id.
-  const failBack = (msg: string): never => {
-    if (back) {
-      redirect(`${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(msg)}`);
-    }
-    redirect(dest);
-  };
   const booking = await resolveEventVendorId(supabase, ctx, am.base_proposal_id ?? null);
   // A booking we could not read is not "no booking": freezing the price then would record a deal nobody was asked for.
-  if (booking === 'unread') failBack('We could not book this deal just now — please try again.');
-  const eventVendorId = booking === 'unread' ? null : booking.id;
+  if (booking === 'unread') return failBack('We could not book this deal just now — please try again.');
+  const eventVendorId = booking.id;
   // ── DID THIS PRESS BOOK ANYBODY, OR ONLY ASK? ────────────────────────────
   // Under PR-H (live) the usual answer is ASK. The supplier must not then be
   // told "Couple accepted: Deal locked" on top of "A couple wants to book you"
@@ -921,24 +910,24 @@ export async function lockDeal(formData: FormData): Promise<void> {
     // Refuse the lock (no price freeze, no Deal stamp) when the vendor can't be
     // booked — surface a friendly reason instead of a raw error.
     if (outcome.status === 'not_verified') {
-      failBack(VENDOR_NOT_VERIFIED_COUPLE_MESSAGE);
+      return failBack(VENDOR_NOT_VERIFIED_COUPLE_MESSAGE);
     }
     if (outcome.status === 'bookings_closed') {
-      failBack(BOOKINGS_CLOSED_COUPLE_MESSAGE);
+      return failBack(BOOKINGS_CLOSED_COUPLE_MESSAGE);
     }
     if (outcome.status === 'date_closed') {
-      failBack(CLOSED_DAY_COUPLE_MESSAGE);
+      return failBack(CLOSED_DAY_COUPLE_MESSAGE);
     }
     if (outcome.status === 'outside_window') {
-      failBack(outcome.message);
+      return failBack(outcome.message);
     }
     if (outcome.status === 'hard_single_blocked') {
-      failBack(
+      return failBack(
         'You already booked another supplier in this category. Switch them from the supplier page first, then book this deal.',
       );
     }
     if (outcome.status === 'error') {
-      failBack('We could not book this deal just now — please try again.');
+      return failBack('We could not book this deal just now — please try again.');
     }
 
     // ── THE PRICE MUST HAVE LANDED BEFORE WE CALL IT FROZEN ──────────────────
@@ -954,7 +943,7 @@ export async function lockDeal(formData: FormData): Promise<void> {
     // row to write — an off-platform supplier has no budget line either, so the
     // thread freeze IS the whole record and falling through is correct.
     if ('priceLanded' in outcome && !outcome.priceLanded) {
-      failBack(
+      return failBack(
         'We could not apply the agreed price to this booking — nothing has changed. Please try again, or open the supplier from your suppliers page.',
       );
     }
@@ -1043,7 +1032,7 @@ export async function lockDeal(formData: FormData): Promise<void> {
     .eq('event_id', ctx.thread.event_id);
   if (freezeError) {
     console.error(`[lockDeal] price freeze failed for thread_id=${threadId}:`, freezeError.message);
-    failBack('We could not record the agreed price just now — please try again.');
+    return failBack('We could not record the agreed price just now — please try again.');
   }
 
   // ⚠ ONLY WHERE A DEAL WAS ACTUALLY LOCKED. On the handshake path the supplier

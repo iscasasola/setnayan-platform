@@ -276,6 +276,8 @@ test('one whole event, both sides', async ({ browser }) => {
     try {
       await signIn(team, FIXTURE.supplier.email, '/vendor-dashboard', process.env.REHEARSAL_SUPPLIER_PASSWORD ?? '');
       await open(team, `/vendor-dashboard/messages/${refused}`);
+      await team.waitForURL(/\/vendor-dashboard\/clients\//, LONG); // it forwards to the client's page; wait for that one
+      await awake(team);
       await team.locator('[data-inquiry-answers]:visible').first().getByRole('button', { name: 'Decline', exact: true }).click();
       await expect(team.getByText(/You declined this inquiry/).filter({ visible: true }).first()).toBeVisible(LONG);
       check('the shop reads that it declined');

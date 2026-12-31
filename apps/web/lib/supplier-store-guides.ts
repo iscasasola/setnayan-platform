@@ -132,7 +132,7 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
     title: 'Emcee script',
     steps: [
       ON_THE_DAY,
-      step('Read along', 'It shows Your segments, what is On now, the Running script and the Announcements from the couple’s program. There is nothing to press.'),
+      step('Read along', 'It shows Your segments, what is On now, the Running script and the Announcements from the hosts’ program. There is nothing to press.'),
       step('Mind the private notes', 'A note marked Not for the mic is for you only — do not read it out.'),
     ],
   },
@@ -154,7 +154,7 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
     title: 'Run of show',
     steps: [
       ON_THE_DAY,
-      step('Watch Now and Up next', 'It shows what is happening now, what is up next and when it starts, from the couple’s program. There is nothing to press.'),
+      step('Watch Now and Up next', 'It shows what is happening now, what is up next and when it starts, from the hosts’ program. There is nothing to press.'),
     ],
   },
   // event-day-body.tsx headcount row (read-only)
@@ -163,7 +163,7 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
     title: 'Headcount',
     steps: [
       ON_THE_DAY,
-      step('Read the count', 'It shows how many are attending out of how many were invited, pulled live from the couple’s RSVPs. There is nothing to press.'),
+      step('Read the count', 'It shows how many are attending out of how many were invited, pulled live from the hosts’ guest list. There is nothing to press.'),
     ],
   },
   // live_watch has no screen on the event page today (nothing under on-the-day/live draws it) — no steps are invented.
@@ -191,7 +191,7 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
       step('Open a booked event', 'From Clients, open the event you are booked on.'),
       step('Put up your poster', 'In Your booth poster, tap Upload poster. Replace poster changes it.'),
       step('Write on your booth', 'In Words on your booth, fill in the headline and your offer, then tap Save to my booth.'),
-      step('See it in their plan', 'Your booth shows in the couple’s 3D plan, in their colours, with your logo.'),
+      step('See it in their plan', 'Your booth shows in the hosts’ 3D plan, in their colours, with your logo.'),
     ],
   },
   // spaces/_components: add-first-space.tsx · space-sheet.tsx · base-layout-fold.tsx · venue-seat-plan.tsx
@@ -230,7 +230,7 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
     steps: [
       step('Open a booked client', 'In Your widgets, tap Production sheet, then pick a booked event. It is for food services.'),
       step('Add your portion rules', 'Tap Add a portion rule: what you serve per guest and who counts. Save rule.'),
-      step('Read the totals', 'Ingredient totals come from your rules × the couple’s confirmed guests. Print production sheet when you need paper.'),
+      step('Read the totals', 'Ingredient totals come from your rules × the hosts’ confirmed guests. Print production sheet when you need paper.'),
     ],
   },
   // on-the-day/live/[eventId] LiveReviews
@@ -242,11 +242,11 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
   // clients/[eventId] "Your handovers" (vendorPostHandover) · chat handover-card.tsx
   handover: {
     key: 'handover',
-    title: 'Hand over to the couple',
+    title: 'Hand over to the hosts',
     steps: [
-      step('Open a booked client', 'In Your widgets, tap Hand over to the couple, then pick a booked event.'),
+      step('Open a booked client', 'In Your widgets, tap Hand over to the hosts, then pick a booked event.'),
       step('Post what you hand over', 'Under Your handovers, post an Album link, a Sample / proof, a Note, or All delivered.'),
-      step('The couple confirms', 'The couple sees it in your chat and taps I received it.'),
+      step('The hosts confirm', 'The hosts see it in your chat and tap I received it.'),
     ],
   },
   // clients/[eventId]/seat-plan/seat-plan-body.tsx (get_vendor_seat_plan)
@@ -255,7 +255,7 @@ export const WIDGET_GUIDES: Record<SpecializedToolKey, WidgetGuide> = {
     title: 'Seat plan',
     steps: [
       step('Open a booked client', 'In Your widgets, tap Seat plan, then pick a booked event.'),
-      step('Read the floor', 'Once the couple publishes their plan, you see the stage, the dance floor, the entrances and each table with its seated count — never guest names. Your spot shows where you are.'),
+      step('Read the floor', 'Once the hosts publish their plan, you see the stage, the dance floor, the entrances and each table with its seated count — never guest names. Your spot shows where you are.'),
     ],
   },
   // on-the-day/live/[eventId]/papic (counsel-gated: vendor-dayof-flags.ts)

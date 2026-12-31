@@ -139,7 +139,7 @@ export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'headcount', title: 'Headcount', line: 'Who is coming, from the RSVPs', door: { kind: 'per_event' }, hubKeys: ['headcount'], shelves: ['hub'] },
   { key: 'live_watch', title: 'Live Watch', line: 'The day’s live feed', door: { kind: 'per_event' }, hubKeys: ['live_watch'], shelves: ['hub'] },
   { key: 'papic_challenge', title: 'Papic challenge', line: 'Photo games for the guests', door: { kind: 'page', href: BOOKED_EVENT_TOOL_HREF }, hubKeys: ['papic_camera'], shelves: ['hub'] },
-  { key: 'plan_3d', title: '3D plan', line: 'Your booth inside the couple’s 3D plan', door: { kind: 'page', href: BOOKED_EVENT_TOOL_HREF }, hubKeys: ['floor_plan', 'tables_and_seating', 'floor_command'], shelves: ['chat', 'present', 'shop_page'] },
+  { key: 'plan_3d', title: '3D plan', line: 'Your booth inside the hosts’ 3D plan', door: { kind: 'page', href: BOOKED_EVENT_TOOL_HREF }, hubKeys: ['floor_plan', 'tables_and_seating', 'floor_command'], shelves: ['chat', 'present', 'shop_page'] },
   // 🏛 Owner 19 Nov ("SHOP PAGE FINAL + SPACES COMBINED WITH ROOMS & SEATING"): Spaces is a tool inside Specialized tools,
   // AFTER Scanner — halls, rooms and what the shop rents out, set once. It replaces 18 Nov's "Rooms & seating" tile and
   // page, and fills the `floor_plan` + `tables_and_seating` hub keys. Shown only once the shop has a space (the page's
@@ -156,9 +156,9 @@ export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'live_reviews', title: 'Live reviews', line: 'Your reviews as they land, private to you', door: { kind: 'per_event' }, hubKeys: [], shelves: ['hub'] },
   // clients/[eventId] "Your handovers" (vendorPostHandover: Album link · Sample / proof · Note · All delivered) → the
   // couple's "I received it" (chat handover-card.tsx); progress on the On the day console (booking_handovers)
-  { key: 'handover', title: 'Hand over to the couple', line: 'Mark your deliverable done and let the couple acknowledge it', door: { kind: 'client_page', page: 'detail' }, hubKeys: [], shelves: ['hub'] },
+  { key: 'handover', title: 'Hand over to the hosts', line: 'Mark your deliverable done and let the hosts acknowledge it', door: { kind: 'client_page', page: 'detail' }, hubKeys: [], shelves: ['hub'] },
   // clients/[eventId]/seat-plan (read-only: the published floor plan with seated COUNTS; names never cross)
-  { key: 'seat_plan', title: 'Seat plan', line: 'The couple’s published floor plan, with each table’s count', door: { kind: 'client_page', page: 'seatPlan' }, hubKeys: ['tables_and_seating'], shelves: ['hub'] },
+  { key: 'seat_plan', title: 'Seat plan', line: 'The hosts’ published floor plan, with each table’s count', door: { kind: 'client_page', page: 'seatPlan' }, hubKeys: ['tables_and_seating'], shelves: ['hub'] },
   // on-the-day/live/[eventId]/papic — counsel-gated (vendor-dayof-flags.ts)
   { key: 'papic_camera', title: 'Papic camera', line: 'Shoot photos and clips of the event you’re working', door: { kind: 'per_event' }, hubKeys: ['papic_camera'], shelves: ['hub'], gate: 'papic_capture' },
 ];

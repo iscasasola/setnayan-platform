@@ -118,7 +118,7 @@ function useEntries(eventId: string, initial: readonly HubToolEntry[], save: Hub
     });
   }
 
-  return { rows, setRows, error, write, add, patch, remove };
+  return { eventId, save, rows, setRows, error, setError, write, add, patch, remove };
 }
 
 /** The tool's head: its mark, its name, and its one count. */
@@ -385,20 +385,89 @@ export function PerPersonTool({
 /** How long a run of ＋ / − presses waits before it is written as one number. */
 const COUNT_SETTLE_MS = 400;
 
+/** An answer that hasn't come by now counts as "we don't know", and the number is read again. */
+const COUNT_ANSWER_MS = 12_000;
+const COUNT_READ_AGAIN_MS = [1_200, 4_000] as const;
+
 /**
- * ＋ / − on a row's count — the Counter's and a scored Ordered list's: the number moves at once and is written ONCE the
- * presses settle; a refused write puts the last saved number back.
+ * ＋ / − on a row's count — the Counter's and a scored Ordered list's: the number moves at once, and what was pressed is
+ * sent once the presses settle, as "so many more", one send at a time per row. The answer says what stands, with anybody
+ * else's count in it. When a send is refused, or no answer comes (it may have landed all the same), the number is READ
+ * again and what stands is shown: never guessed. Leaving the page sends what still waits.
  */
-function useCountSteps(
-  initial: readonly HubToolEntry[],
-  setRows: (f: (r: HubToolEntry[]) => HubToolEntry[]) => void,
-  write: (input: Record<string, unknown>, undo: () => void) => Promise<HubToolEntryResult>,
-) {
+function useCountSteps({ eventId, save, setRows, setError }: Pick<ReturnType<typeof useEntries>, 'eventId' | 'save' | 'setRows' | 'setError'>) {
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const settled = useRef(new Map<string, number>(initial.map((r) => [r.id, r.qty])));
+  const waiting = useRef(new Map<string, number>());
+  const sending = useRef(new Set<string>());
+
+  /** The dispatcher's answer, or null when none came. */
+  async function ask(id: string, by: number): Promise<HubToolEntryResult | null> {
+    let late: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        save(eventId, { op: 'step', entryId: id, by }),
+        new Promise<null>((r) => {
+          late = setTimeout(() => r(null), COUNT_ANSWER_MS);
+        }),
+      ]);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(late);
+    }
+  }
+
+  /** What stands on the server, plus what this phone has not sent yet. */
+  function show(id: string, qty: number) {
+    const stands = Math.max(0, qty + (waiting.current.get(id) ?? 0));
+    setRows((r) => r.map((x) => (x.id === id ? { ...x, qty: stands } : x)));
+  }
+
+  async function readAgain(id: string): Promise<number | null> {
+    for (const wait of COUNT_READ_AGAIN_MS) {
+      await new Promise((r) => setTimeout(r, wait));
+      const now = await ask(id, 0);
+      if (now?.ok && now.qty !== undefined) return now.qty;
+    }
+    return null;
+  }
+
+  async function send(id: string) {
+    timers.current.delete(id);
+    if (sending.current.has(id)) return;
+    sending.current.add(id);
+    setError(null);
+    for (let by = waiting.current.get(id) ?? 0; by !== 0; by = waiting.current.get(id) ?? 0) {
+      const carried = by;
+      waiting.current.delete(id);
+      const res = await ask(id, carried);
+      if (res?.ok) {
+        if (res.qty !== undefined) show(id, res.qty);
+        continue;
+      }
+      setError(res ? res.error : 'No answer came back. Checking the count…');
+      const stands = await readAgain(id);
+      if (stands !== null) {
+        show(id, stands);
+        if (!res) setError('The signal dropped. The count you see is the one that’s saved.');
+      } else if (res) {
+        setRows((r) => r.map((x) => (x.id === id ? { ...x, qty: Math.max(0, x.qty - carried) } : x)));
+      } else {
+        setError('We couldn’t check this count. Check your signal, then reload before you go on.');
+      }
+    }
+    sending.current.delete(id);
+  }
+  const latest = useRef(send);
+  latest.current = send;
+
   useEffect(() => {
     const t = timers.current;
-    return () => t.forEach((x) => clearTimeout(x));
+    return () =>
+      t.forEach((x, id) => {
+        clearTimeout(x);
+        void latest.current(id);
+      });
   }, []);
 
   return function step(row: HubToolEntry, by: number) {
@@ -406,20 +475,10 @@ function useCountSteps(
     const next = Math.max(0, Math.min(ENTRY_QTY_MAX, row.qty + by));
     if (next === row.qty) return;
     setRows((r) => r.map((x) => (x.id === row.id ? { ...x, qty: next } : x)));
+    waiting.current.set(row.id, (waiting.current.get(row.id) ?? 0) + (next - row.qty));
     const t = timers.current.get(row.id);
     if (t) clearTimeout(t);
-    timers.current.set(
-      row.id,
-      setTimeout(() => {
-        timers.current.delete(row.id);
-        const saved = settled.current.get(row.id) ?? 0;
-        settled.current.set(row.id, next);
-        void write({ op: 'count', entryId: row.id, qty: next }, () => {
-          settled.current.set(row.id, saved);
-          setRows((r) => r.map((x) => (x.id === row.id ? { ...x, qty: saved } : x)));
-        });
-      }, COUNT_SETTLE_MS),
-    );
+    timers.current.set(row.id, setTimeout(() => void send(row.id), COUNT_SETTLE_MS));
   };
 }
 
@@ -439,8 +498,9 @@ export function CounterTool({
   placeholder: string;
   empty: string;
 }) {
-  const { rows, setRows, error, write, add, remove } = useEntries(eventId, initial, save);
-  const step = useCountSteps(initial, setRows, write);
+  const entries = useEntries(eventId, initial, save);
+  const { rows, error, add, remove } = entries;
+  const step = useCountSteps(entries);
 
   return (
     <div data-hub-tool={toolKey} data-hub-template="counter">
@@ -527,8 +587,9 @@ export function OrderedListTool({
   /** Brackets & scoring: each row keeps a score (`qty`) with ＋ / −. */
   scored?: boolean;
 }) {
-  const { rows, setRows, error, write, add, patch, remove } = useEntries(eventId, initial, save);
-  const step = useCountSteps(initial, setRows, write);
+  const entries = useEntries(eventId, initial, save);
+  const { rows, setRows, error, write, add, patch, remove } = entries;
+  const step = useCountSteps(entries);
   const [editing, setEditing] = useState<string | null>(null);
 
   /** One place up or down: the row moves at once; a refused write moves it back. */

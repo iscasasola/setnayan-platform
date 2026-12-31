@@ -56,7 +56,7 @@ import {
   fetchVendorTeam,
   enrichTeamWithUsers,
   isVendorAdminRole,
-  VENDOR_TEAM_ROLE_LABEL,
+  fetchVendorRoleNames,
 } from '@/lib/vendor-team';
 import { fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { forYourServicePages } from '@/lib/supplier-event-lines';
@@ -96,7 +96,7 @@ import {
 } from './_components/on-demand';
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade, onlyCoordinates, shopCoordinatesEvent } from '@/lib/coordinator-trade';
-import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
+import { chatRoleOf, DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
 import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -457,7 +457,7 @@ export default async function VendorOnTheDayPage({
         attending,
         opensClient,
       }),
-      crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, services: profile.services, event: selected, open }),
+      crewBody({ supabase, userId: user.id, ownerUserId: profile.user_id, vendorProfileId: profile.vendor_profile_id, services: profile.services, event: selected, open }),
     ]);
     const blocks = selected.lock == null ? await fetchRunOfShowBlocks(selected.eventId) : null;
     const pages = pagesBody({
@@ -490,7 +490,7 @@ export default async function VendorOnTheDayPage({
 
   let body: ReactNode;
   if (seg === 'crew') {
-    body = await crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, services: profile.services, event: selected, open });
+    body = await crewBody({ supabase, userId: user.id, ownerUserId: profile.user_id, vendorProfileId: profile.vendor_profile_id, services: profile.services, event: selected, open });
   } else if (seg === 'pages') {
     // 📊 The Schedule row's live count — the SAME run-of-show read Set up makes (one read, never one per row). Not asked
     // for a locked event: a locked supplier causes no read of the couple's details.
@@ -874,6 +874,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }, loo
 async function crewBody({
   supabase,
   userId,
+  ownerUserId,
   vendorProfileId,
   services,
   event,
@@ -881,6 +882,7 @@ async function crewBody({
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   userId: string;
+  ownerUserId: string;
   vendorProfileId: string;
   services: readonly string[] | null | undefined;
   event: HubEvent;
@@ -897,18 +899,33 @@ async function crewBody({
       </div>
     );
   }
-  const [crew, teamRows, grantRows] = await Promise.all([
+  const [crew, role] = await Promise.all([
     readCrew({ supabase, userId, vendorProfileId, services, event }),
-    fetchVendorTeam(supabase, vendorProfileId).catch(() => null),
-    supabase
-      .from('vendor_event_access_grants')
-      .select('grantee_user_id, revoked_at')
-      .eq('vendor_profile_id', vendorProfileId)
-      .eq('event_id', event.eventId),
+    resolveVendorRole(supabase, userId).catch(() => null),
   ]);
-  if (teamRows == null || grantRows.error) {
+  // Who switches teammates on: the shop's owner and its Shop Managers, as the table's own rule. Anybody else is told so.
+  if (role && !canManageVendor(role)) {
+    return (
+      <div>
+        <HubEyebrow>Your team on this event</HubEyebrow>
+        <p className="py-3 text-sn-base text-[color:var(--m-slate-2)]">The shop&rsquo;s owner or a Shop Manager chooses who opens this event.</p>
+      </div>
+    );
+  }
+  const [teamRows, grantRows, roleNames] = role
+    ? await Promise.all([
+        fetchVendorTeam(supabase, vendorProfileId).catch(() => null),
+        supabase
+          .from('vendor_event_access_grants')
+          .select('grantee_user_id, revoked_at')
+          .eq('vendor_profile_id', vendorProfileId)
+          .eq('event_id', event.eventId),
+        fetchVendorRoleNames(supabase, vendorProfileId).catch(() => null),
+      ])
+    : [null, null, null];
+  if (teamRows == null || roleNames == null || grantRows == null || grantRows.error) {
     // A refused read is said — never an empty team, which would read as "nobody can help you".
-    if (grantRows.error) logQueryError('VendorOnTheDay.crewGrants', grantRows.error, { eventId: event.eventId }, 'graceful_degrade');
+    if (grantRows?.error) logQueryError('VendorOnTheDay.crewGrants', grantRows.error, { eventId: event.eventId }, 'graceful_degrade');
     return (
       <div>
         {crew}
@@ -922,13 +939,19 @@ async function crewBody({
       .filter((g) => !g.revoked_at)
       .map((g) => g.grantee_user_id),
   );
-  const enriched = await enrichTeamWithUsers(supabase, teamRows);
-  const members: GrantableMember[] = enriched.map((m) => ({
+  // Past RLS: a person's name is their own row. The role above decided first, as on the Team page.
+  const onTheTeam = teamRows.filter((m) => !m.deactivated_at || m.paused_by_plan_at);
+  const people = await enrichTeamWithUsers(createAdminClient(), onTheTeam).catch((err: unknown) => {
+    logQueryError('VendorOnTheDay.crewNames', err, { eventId: event.eventId }, 'graceful_degrade');
+    return onTheTeam.map((m) => ({ ...m, email: null, display_name: null }));
+  });
+  const members: GrantableMember[] = people.map((m) => ({
     userId: m.user_id,
-    name: m.display_name || m.email || 'Teammate',
-    roleLabel: VENDOR_TEAM_ROLE_LABEL[m.role],
+    name: m.display_name?.trim() || m.email?.trim() || null,
+    roleLabel: chatRoleOf(roleNames, m.duty, m.user_id === ownerUserId ? 'owner' : m.role),
     isOwnerAdmin: isVendorAdminRole(m.role),
     granted: grantedIds.has(m.user_id),
+    paused: Boolean(m.deactivated_at),
   }));
   return (
     <div>

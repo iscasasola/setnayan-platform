@@ -501,6 +501,7 @@ export function GovernedFields(props: Props) {
     const firstCount = only.includes('pax') && !(pax != null && pax > 0);
     const held = firstCount ? only.filter((f) => f !== 'pax') : only;
     const names = held.map((f) => labelOf(f).toLowerCase());
+    const heldNames = new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
     return (
       <div className="space-y-2.5" data-governed-only={only.join(' ')}>
         {held.map((f) => (
@@ -528,7 +529,7 @@ export function GovernedFields(props: Props) {
             A supplier is booked on it. One who can&rsquo;t do the new day is asked first.
           </InfoTip>
         ) : (
-          <InfoTip labelAs="p" label="Your set, because a supplier is booked on it. Contact support to change it" labelNode={<>Your {new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} {names.length === 1 ? 'is' : 'are'} set, because a supplier is booked on it.{' '} <Link href="/help" className="font-medium text-terracotta underline-offset-2 hover:underline"> Contact support </Link>{' '} to change it</>} labelClassName="text-xs text-ink/70" align="start">
+          <InfoTip labelAs="p" ariaLabel={`About your ${heldNames}`} label="Your set, because a supplier is booked on it. Contact support to change it" labelNode={<>Your {heldNames} {names.length === 1 ? 'is' : 'are'} set, because a supplier is booked on it.{' '} <Link href="/help" className="font-medium text-terracotta underline-offset-2 hover:underline"> Contact support </Link>{' '} to change it</>} labelClassName="text-xs text-ink/70" align="start">
             we’ll work it out with your booked suppliers.
           </InfoTip>
         )}

@@ -7,9 +7,9 @@ import { payPath } from '@/lib/pay-path';
 import { ActionButton } from '@/components/action-button';
 import { actionButtonClass } from '@/components/action-button-class';
 import { CopyButton } from '@/app/_components/copy-button';
-import { ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL, formatPhp, type OrderRow, type PaymentRow, type PaymentStatus } from '@/lib/orders';
+import { PAYMENT_STATUS_LABEL, formatPhp, type OrderRow, type PaymentRow, type PaymentStatus } from '@/lib/orders';
 import type { PlatformSettingsRow } from '@/lib/platform-settings';
-import { feeOrderDescriptionNow, bookingFeeErrorCopy } from '@/lib/vendor-booking-fees';
+import { feeOrderDescriptionNow, bookingFeeErrorCopy, isFeeOrderPayable } from '@/lib/vendor-booking-fees';
 import { disputeStateLine, type asDisputeStatus } from '@/lib/booking-fee-dispute';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { DisputeNoteField } from '@/app/_components/dispute-note-field';
@@ -22,7 +22,7 @@ import { feeOnHoldWords, BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentRefusedWords
 import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
-import { feeStatusTone } from '../booking-fees-body';
+import { feeStatusTone, feeStatusWord } from '../booking-fees-body';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 const ROUTE = '/vendor-dashboard/booking-fees/[orderId]';
@@ -122,6 +122,8 @@ export function BookingFeeBody({
   const covered = soFar !== null && soFar.leftPhp === 0;
   const asksRest = soFar !== null && soFar.sentPhp === 0 && !covered;
   const toSendPhp = asksRest ? soFar.leftPhp : totals.headlineTotal;
+  // The pill's word: the same four as the list's (`BILL_SENT_WORDS`), else what the bill's own status says.
+  const sent = !isFeeOrderPayable(order.status) ? null : !payable ? (onHold ? 'held' : 'unread') : again ? 'receipt' : soFar && !asksRest ? 'checking' : null;
   const sendLabel = again
     ? BILL_SENT_WORDS.receipt.button
     : topUp
@@ -140,7 +142,7 @@ export function BookingFeeBody({
           paidByCredit ? (
             <ShopPill tone="success">{PAID_BY_CREDIT}</ShopPill>
           ) : (
-            <ShopPill tone={feeStatusTone(order.status)}>{onHold && !payable ? BILL_SENT_WORDS.held.pill : ORDER_STATUS_LABEL[order.status]}</ShopPill>
+            <ShopPill tone={feeStatusTone(order.status)}>{sent ? BILL_SENT_WORDS[sent].pill : feeStatusWord(order.status)}</ShopPill>
           )
         }
       />

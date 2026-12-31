@@ -30,6 +30,7 @@ test('the booth’s poster and words ask the day’s question on the page, in th
   assert.equal(actions.match(/await callerDayRefusal\(supabase, eventId\)/g)?.length, 2);
   assert.match(actions, /case 'not_your_day':\s*return DAY_ONLY_LOOKS;/);
   const page = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
+  assert.match(page, /<OverviewTab[^]*?worksTheDay=\{worksTheDay\}[^]*?\/>/, 'the page never tells the client page who works the day');
   assert.match(page, /isBooked && worksTheDay \? \(\s*<BoothPosterCard/);
   assert.match(page, /isBooked && worksTheDay && boothStudioEnabled\(\)/);
 });

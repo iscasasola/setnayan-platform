@@ -2685,6 +2685,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       foundLine={foundLine}
       isBooked={isBooked}
       mayChange={mayAnswer}
+      worksTheDay={worksTheDay}
       paletteEntries={paletteEntries}
       mealEntries={mealEntries}
       monogramSvg={monogramSvg}
@@ -2794,7 +2795,6 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const noCount = hostNames !== undefined;
   const pickedCtx: PickedPageContext = {
     mayChange: mayAnswer,
-    worksTheDay,
     eventId,
     vendorProfileId: profile.vendor_profile_id,
     viewerUserId: user.id,

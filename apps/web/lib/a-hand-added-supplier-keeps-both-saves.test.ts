@@ -95,7 +95,7 @@ test('the way the price works changed: way, count and total go together, never a
   assert.equal(save(record(), { contact_person: 'Ana' }, perGuest).basis, null, 'untouched here: theirs stays whole');
 });
 
-test('a new total keeps the guests agreed: they are written after it', () => {
+test('the guests agreed never move by themselves: a new total writes them again as they stand', () => {
   const r = record({ basis: 'per_pax', agreedCount: '120', price: '162000' });
   assert.deepEqual(save(r, { total_cost_php: '170,000' }, r).basis, { way: 'per_pax', count: '120' });
 });
@@ -185,6 +185,21 @@ test('costs: transport typed on an older page writes transport alone, and the pr
 test('costs: a crew the provider feeds has no food of its own, whoever said so', () => {
   assert.deepEqual(write(costs({ food_allowance_php: '900' }), true).payload, { food_allowance_php: null });
   assert.deepEqual(write(costs({ crew_meal_covered: 'on' })).payload, { food_allowance_php: null, crew_meal_covered: true });
+});
+
+test('logging an amount from a chat or a quote leaves the crew as it was: its size, and that the event feeds it', () => {
+  const fd = new FormData();
+  fd.set('total_cost_php', '55000');
+  fd.set('transport_php', '1000');
+  const base = { total_cost_php: ['50000'], transport_php: ['1000'], food_allowance_php: [] };
+  const touched = costsTouched(base, fd);
+  assert.deepEqual([...touched], ['total_cost_php']);
+  const w = bookingCostWrite({
+    priceOnly: false, quoteSettlesPrice: false, existing: { total_cost_php: 50000, money_shown: true }, newTotal: 55000, transport: 1000,
+    foodAllowance: null, crewSize: null, crewMealCovered: false, touched, crewFedNow: true,
+  });
+  assert.equal(w.payload.total_cost_php, 55000);
+  assert.ok(!('crew_size' in w.payload) && !('crew_meal_covered' in w.payload));
 });
 
 test('costs: both changed the same one, and the line carries what it replaced', () => {

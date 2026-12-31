@@ -673,6 +673,15 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect.poll(() => lookUp(`SELECT event_date::text FROM public.events WHERE event_id = '${E.eventId}'`), LONG).toBe(picked);
     check(`the wedding moved to ${picked}`);
   }, [BOOK]);
+  await walk.step(DATE, 'Pick your date says the date is set, and where to move it', () => couple, async (check) => {
+    await open(couple, `${event}/date-selection`);
+    const set = couple.locator('[data-date-set]:visible').first();
+    await expect(set).toBeVisible(LONG);
+    await expect(set).not.toContainText(/Contact support/);
+    await set.getByRole('link', { name: 'Suppliers', exact: true }).click();
+    await expect(couple.locator('[data-fact="date"]:visible').first()).toBeVisible(LONG);
+    check('its link opens Suppliers, where the date is');
+  });
   await walk.step(DATE, 'The supplier is told', () => supplier, async (check) => {
     await open(supplier, `/vendor-dashboard/messages/${thread}`);
     await expect(supplier.getByText(/date (changed|moved)|(changed|moved) the date/i).filter({ visible: true }).first()).toBeVisible(LONG);
@@ -1821,6 +1830,21 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(albums).toBeVisible(LONG);
     await expect(albums).not.toContainText(/couldn.t load|could not be read/);
     check(`albums: ${(await albums.innerText()).replace(/\s+/g, ' ').slice(0, 200)}`);
+  });
+
+  await walk.step(WRAP, 'The supplier’s badges, promote, plan and repertoire open', () => supplier, async (check) => {
+    for (const [path, mark] of [
+      ['/vendor-dashboard/shop/badges', '[data-tool-page="badges"]'],
+      ['/vendor-dashboard/shop/promote', '[data-supplier-promote]'],
+      ['/vendor-dashboard/repertoire', '[data-tool-page="repertoire"]'],
+      ['/vendor-dashboard/subscription', 'main'],
+    ] as const) {
+      await open(supplier, path);
+      const page = supplier.locator(`${mark}:visible`).first();
+      await expect(page, path).toBeVisible(LONG);
+      await expect(page, path).not.toContainText(/couldn.t (read|load)|could not be read|something went wrong/i);
+      check(`${path.split('/').pop()}: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 220)}`);
+    }
   });
 
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────

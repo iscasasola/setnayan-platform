@@ -297,7 +297,7 @@ async function completeSetWeddingDateTask(
   if (floorRefusal) throw new Error(floorRefusal);
 
   // Vendor-lock gate · same rule as lockEventDate. Once 1+ confirmed
-  // vendors exist on the event the date cannot be moved without support.
+  // vendors exist on the event the date moves only through the date sheet on Suppliers.
   if (dateChanged) {
     const { count } = await supabase
       .from('event_vendors')
@@ -306,7 +306,7 @@ async function completeSetWeddingDateTask(
       .in('status', CONFIRMED_VENDOR_STATUSES as unknown as string[]);
     if ((count ?? 0) > 0) {
       throw new Error(
-        `Date is booked — ${count} confirmed supplier${count === 1 ? '' : 's'}. Contact support to discuss changes.`,
+        `Your date is set — ${count} confirmed supplier${count === 1 ? ' is' : 's are'} booked on it. To move it, open Suppliers and tap your date.`,
       );
     }
   }

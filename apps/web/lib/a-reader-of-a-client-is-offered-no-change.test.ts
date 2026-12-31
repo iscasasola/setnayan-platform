@@ -101,7 +101,7 @@ test('every action behind a door asks before it writes', () => {
   // A meeting: the side is decided before each of the three writes, and it is where the role is asked.
   const m = read('app/_components/appointments-actions.ts');
   assert.equal((m.match(/await resolveRole\(supabase, user\.id, vendorProfileId, eventId\)/g) ?? []).length, 3);
-  assert.match(m, /if \(!refusal\) return 'vendor';[\s\S]{0,700}\['couple', 'coordinator'\][\s\S]{0,300}return 'couple';\s*\/\/[^\n]*\n\s*throw new Error\(refusal\)/);
+  assert.match(m, /if \(!refusal\) return 'vendor';[\s\S]{0,700}\['couple', 'coordinator'\][\s\S]{0,300}return 'couple';\s*return refused\(refusal\);/);
 });
 
 test('and the page draws none of them for a reader', () => {

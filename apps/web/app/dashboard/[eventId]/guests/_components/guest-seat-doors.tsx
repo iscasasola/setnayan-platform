@@ -1,5 +1,6 @@
 'use client';
 
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 import { useState } from 'react';
 import { Explain } from '@/app/_components/explain';
 import { actionButtonClass } from '@/components/action-button';
@@ -20,12 +21,12 @@ export function GuestSeatDoors({
   name: string;
   /** Only while they have not replied — a guest who answered cannot be swapped. */
   canGive: boolean;
-  releaseAction: (formData: FormData) => void | Promise<void>;
+  releaseAction: (formData: FormData) => void | Promise<unknown>;
 }) {
   const [giving, setGiving] = useState(false);
   return (
     <div className="space-y-2 py-2" data-seat-doors="">
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         {canGive ? (
           <button
             type="button"
@@ -37,11 +38,11 @@ export function GuestSeatDoors({
             Give this spot…
           </button>
         ) : null}
-        <form action={releaseAction} className="flex-1">
+        <SafeForm action={releaseAction} className="flex-1">
           <CardSubmit ariaLabel={`Take back ${name}'s seat — new QR and unlink their account`} pendingLabel="Taking back…">
             Take this seat back
           </CardSubmit>
-        </form>
+        </SafeForm>
         <Explain title="This seat">
           {canGive ? (
             <>
@@ -53,7 +54,7 @@ export function GuestSeatDoors({
         </Explain>
       </div>
       {canGive && giving ? (
-        <form action={releaseAction} className="flex items-end gap-2" data-give-spot="">
+        <SafeForm action={releaseAction} className="flex flex-wrap items-end gap-2" data-give-spot="">
           <label className="block min-w-0 flex-1">
             <span className="text-xs font-medium text-ink/60">Who takes it?</span>
             <input
@@ -71,7 +72,7 @@ export function GuestSeatDoors({
               Give
             </CardSubmit>
           </div>
-        </form>
+        </SafeForm>
       ) : null}
     </div>
   );

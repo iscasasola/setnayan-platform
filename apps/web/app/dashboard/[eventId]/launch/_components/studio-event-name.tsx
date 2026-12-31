@@ -5,7 +5,9 @@ import { ChosenRow, FormRows, OpensRow, TypedRow } from '@/app/_components/form-
 import { sanitizeName } from '@/lib/match-criteria';
 import { NAME_STYLE_CHOICES, type NameStyle } from '@/lib/name-style';
 import { nameStyleDraftPatch } from '@/lib/name-style-save';
-import { coupleNameColumns, joinCoupleNames, nameOrderOf, type NameOrder } from '@/lib/typed-names';
+import { splitStoredName } from '@/lib/details-your-event';
+import { peopleNow, sentFromBase } from '@/lib/sent-from-base';
+import { coupleNameColumns, joinCoupleNames, nameOrderOf, storedPersonName, type NameOrder } from '@/lib/typed-names';
 import type { PersonName } from './details-your-event';
 import { STUDIO_INFO_ROWS, studioDraftKeep } from './studio-info';
 
@@ -69,6 +71,25 @@ export function StudioEventName({
   /* The latest names, for a keep that lands after another row has already changed them. */
   const latest = useRef(names);
   const latestOrder = useRef(order);
+  /* 👥 The other host may rename the other person meanwhile: the save says what it started from, and what stands is shown. */
+  const [from] = useState(() => sentFromBase({ ...coupleNameColumns(initial[0], initial[1], order), ...(storedName ? { display_name: storedName } : {}) }));
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
+  const keep = async (cols: ReturnType<typeof coupleNameColumns>) => {
+    const r = await studioDraftKeep(eventId, 'events:names', cols, from);
+    if (r.ok) setElsewhere(r.elsewhere?.note ?? null);
+    if (r.ok && r.elsewhere) {
+      const next = peopleNow(latest.current, cols, r.elsewhere.events, storedPersonName, splitStoredName);
+      latest.current = next;
+      setNames(next);
+      const line = r.elsewhere.events.display_name;
+      if (typeof line === 'string') {
+        const now = nameOrderOf(line, next[0].first, next[1].first);
+        latestOrder.current = now;
+        setOrder(now);
+      }
+    }
+    return r;
+  };
   const keepName = (who: 0 | 1, part: keyof PersonName) => (text: string) => {
     const next: [PersonName, PersonName] = [{ ...latest.current[0] }, { ...latest.current[1] }];
     next[who][part] = text;
@@ -76,7 +97,7 @@ export function StudioEventName({
     setNames(next);
     setAsStored(null);
     // The Personalization writer's own composition, in the event's order; an all-blank pair leaves the page's names alone.
-    return studioDraftKeep(eventId, 'events:names', coupleNameColumns(next[0], next[1], latestOrder.current));
+    return keep(coupleNameColumns(next[0], next[1], latestOrder.current));
   };
   /* 🔀 Name order ▾ — the one place the order is changed: ONE drafted write of the same name columns, composed in it. */
   const pickOrder = (key: string) => {
@@ -87,7 +108,7 @@ export function StudioEventName({
     setOrder(pick);
     setAsStored(null);
     setOrderProblem(null);
-    void studioDraftKeep(eventId, 'events:names', coupleNameColumns(latest.current[0], latest.current[1], pick)).then((r) => {
+    void keep(coupleNameColumns(latest.current[0], latest.current[1], pick)).then((r) => {
       if (r.ok) return;
       latestOrder.current = before.order;
       setOrder(before.order);
@@ -197,6 +218,11 @@ export function StudioEventName({
         </OpensRow>
       </FormRows>
       {/* The still anchor a jump from Stages finds (see above). Not a field: it holds nothing and is never sent. */}
+      {elsewhere ? (
+        <p role="status" className="text-xs text-ink/65">
+          {elsewhere}
+        </p>
+      ) : null}
       <input hidden readOnly tabIndex={-1} aria-hidden data-studio-name-anchor="" value="" />
     </div>
   );

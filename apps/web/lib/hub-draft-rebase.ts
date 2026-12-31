@@ -11,6 +11,7 @@
  * Pure. `theirs` for a value the draft does not hold is the LIVE value (what the screen showed), passed in by the caller.
  */
 import { mergeFromBase } from './merge-from-base';
+import { mergedCoupleLine } from './typed-names';
 import { sanitizeHubDraftPatch, type HubDraft, type HubDraftPatch, type HubDraftState } from './hub-draft';
 
 /** Set-like lists inside a rebased value (a role the couple painted stays painted when the other host paints another). */
@@ -110,6 +111,15 @@ export function rebaseHubDraftPatch(current: HubDraft, patch: HubDraftPatch, raw
     if (m.moved) {
       moved = true;
       (merged.events ??= {})[col] = m.value;
+    }
+  }
+  // The line of the two names holds BOTH people: composed again where each host renamed one of them.
+  if (clashed.some((c) => c.startsWith('display_name.'))) {
+    const line = mergedCoupleLine(base.events, mine.events, { ...theirsLive.events, ...current.events });
+    if (line && line !== mine.events.display_name) {
+      out.events!.display_name = line;
+      moved = true;
+      (merged.events ??= {}).display_name = line;
     }
   }
   for (const [type, w] of Object.entries(mine.widgets) as Array<[keyof HubDraftState['widgets'], NonNullable<HubDraftState['widgets'][keyof HubDraftState['widgets']]>]>) {

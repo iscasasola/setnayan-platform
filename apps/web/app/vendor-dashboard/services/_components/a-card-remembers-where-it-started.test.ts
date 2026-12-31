@@ -18,8 +18,8 @@ class Node_ {
   heard: Listener[] = [];
   nodeValue: string | null = null;
   constructor(public nodeType: number, public nodeName: string, public ownerDocument: Doc | null) {}
-  get firstChild() { return this.childNodes[0] ?? null; }
-  get lastChild() { return this.childNodes.at(-1) ?? null; }
+  get firstChild(): Node_ | null { return this.childNodes[0] ?? null; }
+  get lastChild(): Node_ | null { return this.childNodes.at(-1) ?? null; }
   get nextSibling(): Node_ | null { const s = this.parentNode?.childNodes ?? []; return s[s.indexOf(this) + 1] ?? null; }
   set textContent(t: string) { this.childNodes = t ? [new Node_(3, '#text', this.ownerDocument)] : []; }
   removeChild(c: Node_) { this.childNodes.splice(this.childNodes.indexOf(c), 1); c.parentNode = null; return c; }

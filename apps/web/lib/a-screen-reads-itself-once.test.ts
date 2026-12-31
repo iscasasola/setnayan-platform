@@ -11,16 +11,17 @@ import { join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { SignJWT } from 'jose';
 import { HUB_BUST_COOKIE, HUB_BUST_EXEMPT_PATHS, isSignedInScreen } from './hub-view-key';
+import { stripComments } from './strip-comments';
 import { forgetHubStampsForTest, hubViewRewritePath } from './hub-view-route';
 
-const MW = readFileSync(join(__dirname, '..', 'middleware.ts'), 'utf8');
+const MW = stripComments(readFileSync(join(__dirname, '..', 'middleware.ts'), 'utf8'));
 
 /** The middleware's own condition, run as it is written. */
 function movesTheCopy(method: string, pathname: string, cookies: string[]): boolean {
   const from = MW.indexOf("  if (\n    request.method !== 'GET' &&");
   const to = MW.indexOf(') {', from);
   assert.ok(from > 0 && to > from, 'premise: the cache-bust condition is found');
-  const condition = MW.slice(MW.indexOf('(', from) + 1, to).replace(/^\s*\/\/.*$/gm, '');
+  const condition = MW.slice(MW.indexOf('(', from) + 1, to);
   const run = new Function(
     'request', 'HUB_BUST_EXEMPT_PATHS', 'isSignedInScreen', 'GUEST_SESSION_COOKIE_NAME', 'GUEST_PASS_BOOK_COOKIE_NAME',
     `return (${condition});`,

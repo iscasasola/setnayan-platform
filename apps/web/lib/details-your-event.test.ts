@@ -14,6 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { placesToSend } from './sent-from-base';
 import { stripComments } from './strip-comments';
 import { eventWordsFromProfile } from '@/app/[slug]/_lib/event-words';
 import { GENERIC_PROFILE, WAKE_PROFILE, WEDDING_PROFILE, type EventTypeProfile } from '@/lib/event-type-profile';
@@ -129,7 +130,7 @@ test('every editor saves through a door that already exists — +0 server action
   // the same draft door, the columns the hub already reads — never a live write.
   assert.doesNotMatch(EDITORS, /saveAllStdContent/, 'venues: a live write from inside the Maker');
   assert.match(EDITORS, /const refused = await draftFacts\(eventId, events\);/, 'venues: the Event Hub draft');
-  assert.match(EDITORS, /events\[s\.columns\.name\] = v\.name\.trim\(\) \|\| null;/, 'venues: the typed names the hub already reads');
+  assert.match(EDITORS, /const \{ events, places: sending \} = placesToSend\(typedSlots, values, kept\.current,/, 'venues: the typed names the hub already reads');
   // "Help me choose" is the shipped finder's ranking and words, in the three parts.
   const finder = read(`${L}details-date-finder.tsx`);
   assert.match(finder, /from '\.\.\/\.\.\/find-date\/_components\/find-your-date'/);
@@ -249,7 +250,14 @@ test('(4) each venue takes a street address — reception reuses venue_address, 
   assert.match(std, /patch\.venue_address = v;/);
   assert.match(std, /patch\.ceremony_venue_address = v;/);
   // Drafted since 2026-10-04 (owner: venues wait for Apply) — into the same two columns.
-  assert.match(EDITORS, /events\[s\.columns\.address\] = v\.address\.trim\(\) \|\| null;/);
+  const at = (slot: string, name: string, address: string) => ({ slot, columns: { name, address, lat: `${slot}_lat`, lng: `${slot}_lng` } });
+  const sent = placesToSend(
+    [at('ceremony', 'std_film_ceremony_name', 'ceremony_venue_address'), at('reception', 'std_film_venue_name', 'venue_address')],
+    { ceremony: { name: 'Old Chapel', address: ' 1 Lab St ', pin: null }, reception: { name: 'Garden Hall', address: ' ', pin: null } },
+    {},
+    () => true,
+  ).events;
+  assert.deepEqual([sent.ceremony_venue_address, sent.venue_address], ['1 Lab St', null]);
   assert.match(LOAD, /columns: CEREMONY_COLUMNS,\s*typed: row\.std_film_ceremony_name \?\? '',\s*address: row\.ceremony_venue_address \?\? ''/);
   assert.match(LOAD, /columns: RECEPTION_COLUMNS,\s*typed: row\.std_film_venue_name \?\? '',\s*address: row\.venue_address \?\? ''/);
   assert.match(LOAD, /address: 'ceremony_venue_address',/);

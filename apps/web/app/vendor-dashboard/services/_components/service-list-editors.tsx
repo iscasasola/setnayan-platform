@@ -546,7 +546,7 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
             >
               <span className="flex-1">From guests</span>
               <span className="flex-1">Up to guests</span>
-              <span className="flex-1">Price (₱)</span>
+              <span className="flex-[1.8]">Price (₱)</span>
               <span className="w-9" />
             </div>
             {rows.map((r) => (
@@ -558,7 +558,7 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
                   min={0}
                   step={1}
                   placeholder="from"
-                  className="input-field flex-1"
+                  className="input-field w-0 flex-1 px-2"
                   aria-label="From guests"
                 />
                 <input
@@ -568,7 +568,7 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
                   min={1}
                   step={1}
                   placeholder="any"
-                  className="input-field flex-1"
+                  className="input-field w-0 flex-1 px-2"
                   aria-label="Up to guests"
                 />
                 <input
@@ -578,7 +578,7 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
                   min={0}
                   step={1}
                   placeholder="₱"
-                  className="input-field flex-1"
+                  className="input-field w-0 flex-[1.8] px-2"
                   aria-label="Bracket price"
                 />
                 <RowRemove onClick={() => remove(r.key)} label="Remove bracket" />

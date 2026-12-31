@@ -1571,7 +1571,7 @@ export function CanvasMaker({
                   {/* Price · more — the price brackets (Fixed only). Mounted while shut, so its boxes post either way. */}
                   {basis === 'fixed' ? (
                     <div data-maker-price-more="">
-                      <OpensRow name="Price · more" about={{ title: 'Price · more', words: 'Price brackets by guests.' }} answer="" empty="None" data="price-more">
+                      <OpensRow name="Price · more" about={{ title: 'Price · more', words: 'Price brackets by guests.' }} answer={initial?.brackets.length ? `${formatCount(initial.brackets.length)} by guest count` : ''} empty="None" data="price-more">
                         <div className="pb-3 pt-1">
                           <PricingBasisEditor
                             idPrefix="canvas"

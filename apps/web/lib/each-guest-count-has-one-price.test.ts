@@ -68,3 +68,9 @@ test('the line stands on the price line of that card, until its price is changed
   assert.match(src, /w\.kind === 'two_prices' && !l\.dropped && l\.flatPhp === w\.pricesPhp\[0\] && items\.find\(\(x\) => x\.cardId === w\.cardId\)\?\.key === l\.key/);
   assert.match(src, /cardWarnings\.some\(\(w\) => w\.kind !== 'two_prices'\)/, 'and is not said twice');
 });
+
+test('a bracket price can be read on a phone, and the shut row says how many there are', () => {
+  const ed = code('app/vendor-dashboard/services/_components/service-list-editors.tsx');
+  assert.match(ed, /className="input-field w-0 flex-\[1\.8\] px-2"\s*aria-label="Bracket price"/);
+  assert.match(code('app/vendor-dashboard/services/_components/canvas-maker.tsx'), /by guest count` : ''\} empty="None" data="price-more"/);
+});

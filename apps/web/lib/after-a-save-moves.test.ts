@@ -74,3 +74,21 @@ test('(6) there are risen pages to hold this for', () => {
   const slots = readdirSync(join(WEB, 'app'), { recursive: true, encoding: 'utf8' }).filter((p) => /@\w+\/.*\(\.+\).*page\.tsx$/.test(p));
   assert.ok(slots.length > 10, String(slots.length));
 });
+
+test('(7) a risen screen that holds several addresses says so: a sheet closed on its second page leaves the screen up', () => {
+  const app = join(WEB, 'app');
+  const all = readdirSync(app, { recursive: true, encoding: 'utf8' });
+  const several = all.filter((p) => {
+    if (!/@\w+\/.*layout\.tsx$/.test(p)) return false;
+    const dir = p.slice(0, -'layout.tsx'.length);
+    return all.filter((q) => q.startsWith(dir) && q.endsWith('page.tsx')).length > 1;
+  });
+  const risen = several.filter((p) => /<RiseRoute\b/.test(read(`app/${p}`)));
+  assert.ok(risen.some((p) => p.includes('services/new/')), 'the card maker is no longer one screen over two pages: read this again');
+  for (const p of risen) {
+    const folder = p.replace(/@\w+\/\(\.\)/, '').replace(/\/layout\.tsx$/, '');
+    assert.ok(read(`app/${p}`).includes(`steps="/${folder}"`), `${p}: give RiseRoute steps="/${folder}"`);
+  }
+  const route = read('app/_components/rise/rise-route.tsx');
+  assert.match(route, /if \(steps && at\.startsWith\(`\$\{steps\}\/`\)\) markEntryForOpenLayer\(\);/);
+});

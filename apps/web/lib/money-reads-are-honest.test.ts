@@ -61,7 +61,7 @@ before(async () => {
 /** Minimal thenable query builder — every chained filter returns itself. */
 function stubClient(result: { data: unknown; error: unknown }, shops: { data: unknown; error: unknown } = { data: [], error: null }): SupabaseClient {
   const builder: Record<string, unknown> = {};
-  for (const m of ['from', 'select', 'eq', 'like', 'in', 'order', 'limit']) {
+  for (const m of ['from', 'select', 'eq', 'like', 'in', 'order', 'limit', 'range']) {
     builder[m] = () => builder;
   }
   let shopPages = 0;
@@ -199,4 +199,25 @@ test('booking fees: a person of two shops reads each shop’s bills in that shop
   // The button carries the bill itself, so it can only pay the one it stands on.
   const { feePayHref } = await import('./vendor-booking-fees');
   assert.match(feePayHref({ orderId: 'run-shop' } as never), /run-shop$/);
+});
+
+test('booking fees: a fee to pay in another shop is named in this one, with the way there', async () => {
+  const bill = (order_id: string, vendor_profile_id: string, status = 'submitted') => ({ order_id, vendor_profile_id, status, service_key: null, requested_total_php: 1000, confirmed_total_php: null, created_at: '2026-12-01T00:00:00Z' });
+  const shops = [{ vendor_profile_id: 'here', business_name: 'Rosal Flowers' }, { vendor_profile_id: 'there', business_name: 'Rosal Catering' }];
+  const run = (bills: unknown[], payments: unknown = { data: [], error: null, count: 0 }, list = shops, ids: { data: unknown; error: unknown } = { data: ['a'], error: null }) =>
+    quiet(() => fees.otherShopsWithAFee(stubClient({ data: bills, error: null }, ids), 'u_1', 'here', list, () => stubClient(payments as { data: unknown; error: unknown })));
+  assert.deepEqual(await run([bill('a', 'there')]), [{ id: 'there', name: 'Rosal Catering' }]);
+  assert.deepEqual(await run([bill('a', 'here')]), [], 'this shop’s own fee is on the list itself');
+  assert.deepEqual(await run([bill('a', 'there', 'paid')]), []);
+  assert.deepEqual(await run([bill('a', 'not-mine')]), [], 'a shop this login does not have is not named');
+  const sent = { order_id: 'a', user_id: 'u_1', status: 'pending', amount_php: 1000, reference_number: 'GC-1', screenshot_url: null, created_at: '2026-12-02T00:00:00Z' };
+  assert.deepEqual(await run([bill('a', 'there')], { data: [sent], error: null, count: 1 }), [], 'a payment we are checking is not one to make');
+  assert.deepEqual(await run([bill('a', 'there')], undefined, shops, REFUSED), [], 'a refused read names no shop');
+  // One shop: nothing is asked at all.
+  const never = new Proxy({}, { get: () => { throw new Error('asked'); } }) as SupabaseClient;
+  assert.deepEqual(await fees.otherShopsWithAFee(never, 'u_1', 'here', shops.slice(0, 1), () => never), []);
+
+  assert.match(src('app/vendor-dashboard/switch-shop/route.ts'), /form\.get\('to'\) === 'booking-fees'/, 'the switch lands on that shop’s fees, a fixed place and never an address from the form');
+  const page = src('app/vendor-dashboard/booking-fees/page.tsx');
+  assert.equal(all(page, 'await elsewhere').length, 2, 'said to somebody who may not open this shop’s fees too');
 });

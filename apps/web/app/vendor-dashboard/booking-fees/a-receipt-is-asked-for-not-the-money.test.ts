@@ -114,6 +114,18 @@ test('the list counts and adds up only what is still to pay', async () => {
   assert.match(readFileSync('app/vendor-dashboard/booking-fees/page.tsx', 'utf8'), /sumFeeOrderTotalsPhp\(due\.filter\(\(o\) => asksToBePaid\(sent\.get\(o\.order_id\)\)\)\)/);
 });
 
+test('a fee to pay in another shop is said over an empty list, with the way there', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { BookingFeesBody } = await import('./booking-fees-body');
+  const html = renderToStaticMarkup(
+    createElement(BookingFeesBody as never, { orders: [], due: [], settled: [], closed: [], totalDue: 0, waived: [], schedule: null, launchLine: null, elsewhere: [{ id: 'there', name: 'Rosal Catering' }] } as never),
+  );
+  assert.ok(html.indexOf('Your other shop <strong>Rosal Catering</strong> has a fee to pay.') < html.indexOf('Nothing to pay yet.'));
+  assert.match(html, /action="\/vendor-dashboard\/switch-shop" method="post"/);
+  assert.match(html, /name="shop" value="there"/);
+  assert.match(html, /name="to" value="booking-fees"/);
+});
+
 test('the payment page opens on the receipt when only that is missing, whatever route is on', () => {
   const page = readFileSync('app/pay/[reference]/page.tsx', 'utf8');
   assert.match(page, /const receiptOnly = pastMaya \|\| heldReceipt \|\| latestStatus === 'resubmit_requested';/);

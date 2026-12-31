@@ -82,11 +82,14 @@ export function bookedByPaymentOnly(row: BookedByPaymentRow, paid: ReadonlySet<s
 export function withBookedByPayment<T extends BookedByPaymentRow>(
   rows: ReadonlyArray<T>,
   payments: ReadonlyArray<PaymentFact> | ReadonlySet<string>,
-): Array<T & { stored_status?: T['status'] }> {
+): Array<T & { stored_status?: T['status']; own_paid?: true }> {
   const paid = payments instanceof Set ? (payments as ReadonlySet<string>) : paidSupplierIds(payments as ReadonlyArray<PaymentFact>);
-  return rows.map((r) =>
-    bookedByPaymentOnly(r, paid) ? { ...r, status: BOOKED_BY_PAYMENT_STATUS as unknown as T['status'], stored_status: r.status } : r,
-  );
+  return rows.map((r) => {
+    // No shop on Setnayan, and a payment is logged: nobody asks for its reservation fee again.
+    const own = !r.marketplace_vendor_id && paid.has(r.vendor_id) ? { own_paid: true as const } : null;
+    if (bookedByPaymentOnly(r, paid)) return { ...r, ...own, status: BOOKED_BY_PAYMENT_STATUS as unknown as T['status'], stored_status: r.status };
+    return own ? { ...r, ...own } : r;
+  });
 }
 
 /** The one word the schedule (and any small label) uses for a supplier's standing. */

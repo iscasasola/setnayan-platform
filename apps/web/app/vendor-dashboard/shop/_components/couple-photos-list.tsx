@@ -94,7 +94,7 @@ export function CouplePhotosList({
                   className="absolute inset-x-1 bottom-1 z-[1] grid gap-0.5 rounded-md bg-cream/95 p-1 [&_.ab]:w-full"
                   data-couple-photo-answer={r.shareId}
                 >
-                  <small className="px-0.5 text-xs font-semibold leading-[1.1] text-ink/70">Shared by the couple</small>
+                  <small className="px-0.5 text-xs font-semibold leading-[1.1] text-ink/70">Shared by the client</small>
                   <ActionButton tone="brand" main icon={Check} label="Approve" name={`Approve the photo for ${r.serviceTitle}`} disabled={busy !== null} onClick={() => void act(r, true)} className="!h-11" />
                 </div>
               ) : (

@@ -71,7 +71,7 @@ import { SUPPLIER_COMPLETION_WORDS, supplierCompletionStage, type SupplierComple
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readEventsYouRun } from '@/lib/events-you-run.server';
-import { OpenTheirEvent } from './_components/open-their-event';
+import { NotOpenToYouYet, OpenTheirEvent } from './_components/open-their-event';
 import { Badge } from '@/app/_components/badge';
 import { getEditorialEligibility } from '@/lib/editorial-vendor-media';
 import { storyAddsClosedWords, storyAddsOpensWords, storyAddsUntilWords } from '@/lib/story-photo-adds';
@@ -149,6 +149,7 @@ import { readMyChangeRequests, readOpenChangeRequests, readProposeTargets } from
 import { proposableOps } from '@/lib/change-requests';
 import { COORDINATOR_TRADE_SERVICES, askIsBookedCoordinator } from '@/lib/coordinator-trade';
 import type { DelegateArea } from '@/lib/delegate-areas';
+import { delegateAccessHasExpired } from '@/lib/delegate-access-window';
 import { holdsSpecialization } from '@/lib/vendor-specialization-gate';
 import { resolveEventFeeGate, resolveFeeEnforcement } from '@/lib/vendor-event-fee-access.server';
 import { redactBriefForStage, reconcileStageWithPayload } from '@/lib/event-access-stage';
@@ -1275,7 +1276,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           vendorProfileId: profile.vendor_profile_id,
           eventDate: payDay,
           viewer: 'vendor',
-          otherName: 'the couple',
+          otherName: 'the hosts',
         })) : null;
   const reviewP = isBooked && isCompleteConfirmed ? startRead(supabase
       .from('vendor_reviews')
@@ -1445,7 +1446,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       // sentence, so neither side is told a payment is owed when it is not.
       supplierMoney.step.kind === 'installment_not_due_yet' ||
       supplierMoney.step.kind === 'paid_in_full')
-      ? moneyStepLine(supplierMoney.step, 'vendor', 'the couple')
+      ? moneyStepLine(supplierMoney.step, 'vendor', 'the hosts')
       : null;
   const supplierPaymentHistory = supplierMoney?.history ?? null;
   const agreedNowPhp = supplierPaymentHistory?.state === 'rows' && supplierPaymentHistory.totalCentavos !== null ? supplierPaymentHistory.totalCentavos / 100 : null;
@@ -2092,6 +2093,19 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // "Open their event" + the seat pill (Coordinator · Co-host) — only with a LIVE seat on THIS event (`seatRunsTheEvent`).
   const runThisEvent = (await eventsYouRunP).events.find((e) => e.eventId === eventId) ?? null;
   const runsThisEvent = runThisEvent !== null;
+  // Booked as the coordinator, no seat (yet): the hosts' address leads back to this page, so this page says why. Only on
+  // seats that were read, and not once a coordinator's access has ended by itself.
+  const waitsForASeat =
+    theBookedCoordinator &&
+    !runsThisEvent &&
+    (await eventsYouRunP).measured &&
+    !delegateAccessHasExpired({
+      isCouple: false,
+      eventDate: completionEvent.event_date,
+      eventEndDate: completionEvent.event_end_date,
+      precision: completionEvent.event_date_precision,
+      now: new Date(),
+    });
   const metaBits = [
     fmtShortDate(saidDate) || null,
     brief.event.venue_name ?? regionLabel(brief.event.region),
@@ -2141,10 +2155,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           ? 'The shop said this never arrived'
           : 'Payment recorded',
       detail: depositAcked
-        ? 'The shop confirmed the couple’s payment. Their date is locked in.'
+        ? 'The shop confirmed the hosts’ payment. Their date is locked in.'
         : depositDeclined
           ? 'They were told, and their own record of paying was kept. If they send it again you’ll be asked once more.'
-          : 'The couple recorded a payment — confirm receipt to lock the date.',
+          : 'The hosts recorded a payment — confirm receipt to lock the date.',
       at:
         completion.deposit_acknowledged_at ??
         completion.deposit_declined_at ??
@@ -2162,7 +2176,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       kind: 'handshake',
       title: isCompleteConfirmed ? 'Delivery confirmed' : 'Marked service complete',
       detail: isCompleteConfirmed
-        ? 'The couple confirmed they received everything.'
+        ? 'The hosts confirmed they received everything.'
         : completionStage === 'auto_confirmed' || completionStage === 'marked_review_open'
           ? SUPPLIER_COMPLETION_WORDS[completionStage]
           : SUPPLIER_COMPLETION_WORDS.waiting,
@@ -2176,7 +2190,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     activityEvents.push({
       id: `pay-${pp.paymentId}`,
       kind: 'payment',
-      title: 'Payment logged by the couple',
+      title: 'Payment logged by the hosts',
       detail: `${fmtPeso(pp.amountPhp)}${pp.installmentLabel ? ` · ${pp.installmentLabel}` : ''} · ${
         awaitsTheSupplier(pp) ? 'awaiting your confirmation' : 'you said it never arrived · Setnayan is checking'
       }`,
@@ -2400,6 +2414,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   );
 
   const badgesRow = (
+    <>
     <div className="mt-2 flex flex-wrap items-center gap-2">
       {runsThisEvent ? (
         <Badge tone="quiet" data="coordinator">{runThisEvent?.seatWord ?? 'Coordinator'}</Badge>
@@ -2442,6 +2457,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </span>
       ))}
     </div>
+    {waitsForASeat ? <NotOpenToYouYet /> : null}
+    </>
   );
 
   // ⏳ WHAT WAITS FOR THE SHOP'S ANSWER, first on Details: the booking ask, then the two answers Today used to own (date
@@ -3561,7 +3578,7 @@ async function VendorCompletionCard({
           role="status"
           className="mb-3 rounded-lg bg-success-50 px-3 py-2 text-xs text-success-900"
         >
-          Marked complete — the couple has been asked to confirm they received everything.
+          Marked complete — the hosts have been asked to confirm they received everything.
         </p>
       ) : null}
       {notice === 'error' ? (
@@ -3572,7 +3589,7 @@ async function VendorCompletionCard({
       {notice === 'notyours' ? (
         <p role="alert" className="mb-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900">
           We couldn&rsquo;t find your booking on this event, so nothing was marked. If you were
-          booked here, open the conversation and tell the couple.
+          booked here, open the conversation and tell the hosts.
         </p>
       ) : null}
       {notice === 'early' ? (
@@ -3588,7 +3605,7 @@ async function VendorCompletionCard({
         <div className="flex items-center gap-3 text-sm" data-completion-stage="confirmed">
           <CheckCircle2 aria-hidden className="h-5 w-5 shrink-0 text-success-600" strokeWidth={1.75} />
           <span className="text-ink/75">
-            <span className="font-medium text-ink">Service complete.</span> The couple confirmed
+            <span className="font-medium text-ink">Service complete.</span> The hosts confirmed
             they received everything.
           </span>
         </div>
@@ -3642,7 +3659,7 @@ async function VendorCompletionCard({
             <span className="font-medium text-ink">Wrapped up this {eventWord}?</span>{' '}
             {stage === 'review_open'
               ? SUPPLIER_COMPLETION_WORDS.review_open
-              : 'Mark your service complete — the couple confirms they got everything, then their review opens.'}
+              : 'Mark your service complete — the hosts confirm they got everything, then their review opens.'}
           </div>
           <NotThroughForm action={vendorMarkServiceComplete}>
             <input type="hidden" name="event_id" value={eventId} />
@@ -3957,7 +3974,7 @@ function OverviewTab(props: {
               <p className="mt-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900">
                 {brief.dietary.restriction_notes}{' '}
                 {brief.dietary.restriction_notes === 1 ? 'guest has' : 'guests have'} dietary
-                restriction notes — ask the couple for the details that matter to your menu.
+                restriction notes — ask the hosts for the details that matter to your menu.
               </p>
             ) : null}
             {isBooked ? (
@@ -4013,7 +4030,7 @@ function OverviewTab(props: {
             </p>
           </div>
           {paletteEntries.length === 0 ? (
-            <p className="mt-3 text-sm text-ink/55">The couple hasn&rsquo;t set their palettes yet.</p>
+            <p className="mt-3 text-sm text-ink/55">The hosts haven&rsquo;t set their palettes yet.</p>
           ) : (
             <ul className="mt-3 space-y-2">
               {paletteEntries.map((p) => (
@@ -4085,7 +4102,7 @@ function OverviewTab(props: {
           </p>
         ) : (
           <p className="mt-2 text-xs text-ink/45">
-            Once the couple publishes their floor plan, you&rsquo;ll be able to view it here.
+            Once the hosts publish their floor plan, you&rsquo;ll be able to view it here.
           </p>
         )}
       </Card>
@@ -4099,7 +4116,7 @@ function OverviewTab(props: {
           <span>
             <span className="block text-sm font-semibold">Add to their editorial ✨</span>
             <span className="mt-0.5 block text-sm text-ink/65">
-              You&rsquo;re the couple&rsquo;s recommended pick — add up to 3 photos and 3 short clips of
+              You&rsquo;re the hosts&rsquo; recommended pick — add up to 3 photos and 3 short clips of
               your work, credited to you on their front-page story. {storyAddsUntilWords(editorialEligibility.gate)}
             </span>
           </span>
@@ -4123,9 +4140,9 @@ function OverviewTab(props: {
             <span className="block text-sm font-semibold">Add to their editorial ✨</span>
             <span className="mt-0.5 block text-sm text-ink/65">
               {editorialEligibility.isDisputed
-                ? `${brief.event.display_name ?? 'The couple'} reported a problem with the delivery. Once that’s sorted out, you can add a photo or a 5-second clip to their story.`
+                ? `${brief.event.display_name ?? 'The hosts'} reported a problem with the delivery. Once that’s sorted out, you can add a photo or a 5-second clip to their story.`
                 : storyAddsOpensWords(editorialEligibility.gate) ??
-                  `Once ${brief.event.display_name ?? 'the couple'} marks your service complete, you can add a photo or a 5-second clip to their story — credited to you on their front-page editorial.`}
+                  `Once ${brief.event.display_name ?? 'the hosts'} marks your service complete, you can add a photo or a 5-second clip to their story — credited to you on their front-page editorial.`}
             </span>
           </span>
         </ShopCard>
@@ -4198,7 +4215,7 @@ function OverviewTab(props: {
                 <CheckCircle2 aria-hidden className="h-5 w-5 shrink-0 text-success-600" strokeWidth={1.75} />
                 <span className="text-ink/75">
                   <span className="font-medium text-ink">Payment confirmed.</span> You&rsquo;ve confirmed
-                  you received the couple&rsquo;s payment — their date is locked in.
+                  you received the hosts&rsquo; payment — their date is locked in.
                 </span>
               </div>
               {/* ── THE RECEIPT, BIG ENOUGH TO JUDGE (owner, live, 2026-09-20) ──
@@ -4351,7 +4368,7 @@ function OverviewTab(props: {
             <Martini aria-hidden className="h-4 w-4 text-terracotta" /> Cocktail area
           </h2>
           <p className="mt-2 text-sm text-ink/65">
-            The couple opened up their cocktail / waiting area for you to arrange — place and move
+            The hosts opened up their cocktail / waiting area for you to arrange — place and move
             booths (and the room itself, if you&rsquo;re the stylist) right on their blueprint.
           </p>
           <Link
@@ -4625,7 +4642,7 @@ function ScheduleTab(props: {
             </ul>
           </ShopCard>
         ) : (
-          <p className="text-sm text-ink/55">The couple hasn&rsquo;t built their run-of-show yet.</p>
+          <p className="text-sm text-ink/55">The hosts haven&rsquo;t built their run-of-show yet.</p>
         )}
         <p className="text-sm text-ink/55">
           Proposing a call time, handovers and change requests open once this couple books you.
@@ -4711,7 +4728,7 @@ function ScheduleTab(props: {
 
         {search.suggest === 'sent' ? (
           <p role="status" className="mt-3 rounded-lg bg-success-50 px-3 py-2 text-xs text-success-900">
-            Request sent — the couple (or their coordinator) will review it.
+            Request sent — the hosts (or their coordinator) will review it.
           </p>
         ) : null}
         {search.suggest === 'error' ? (
@@ -4745,13 +4762,13 @@ function ScheduleTab(props: {
             <PackageCheck aria-hidden className="h-4 w-4 text-terracotta" /> Deliver the handover
           </h3>
           <p className="mt-1 text-xs text-ink/55">
-            Send the couple their finished work — an album link, a sample/proof image, or a closing
+            Send the hosts their finished work — an album link, a sample/proof image, or a closing
             note. They confirm receipt, and can mark your booking delivered when they do.
           </p>
 
           {search.handover === 'sent' ? (
             <p role="status" className="mt-3 rounded-lg bg-success-50 px-3 py-2 text-xs text-success-900">
-              Handover sent — the couple will confirm receipt.
+              Handover sent — the hosts will confirm receipt.
             </p>
           ) : null}
           {search.handover && search.handover !== 'sent' ? (
@@ -4889,7 +4906,7 @@ function ScheduleTab(props: {
 
           {search.change_order === 'sent' || search.change_order_resp === 'ok' ? (
             <p className="mb-3 rounded-lg bg-success-50 px-3 py-2 text-xs text-success-700">
-              Done — the couple has been notified.
+              Done — the hosts have been notified.
             </p>
           ) : null}
           {changeRefused || search.change_order === 'error' || search.change_order_resp === 'error' ? (
@@ -4899,7 +4916,7 @@ function ScheduleTab(props: {
           ) : null}
 
           <p className="mb-3 text-sm text-ink/65">
-            Added or dropped something after booking? Log a change order — the couple accepts or
+            Added or dropped something after booking? Log a change order — the hosts accept or
             declines, and an accepted change updates their budget. Setnayan never holds the money.
           </p>
 
@@ -4959,7 +4976,7 @@ function ScheduleTab(props: {
                   name="description"
                   rows={2}
                   maxLength={2000}
-                  placeholder="Anything the couple should know"
+                  placeholder="Anything the hosts should know"
                   className="mt-1 w-full rounded-lg border border-ink/15 bg-raised px-3 py-2 text-sm text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
                 />
               </label>
@@ -4972,7 +4989,7 @@ function ScheduleTab(props: {
           {!changeOrdersMeasured ? (
             <p role="alert" className="text-xs text-ink/70">
               <strong className="text-ink">We couldn&rsquo;t load change orders.</strong>{' '}
-              If the couple has raised one, it is not shown here — reload before
+              If the hosts have raised one, it is not shown here — reload before
               treating this as settled.
             </p>
           ) : changeOrders.length === 0 ? (

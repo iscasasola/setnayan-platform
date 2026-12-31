@@ -214,7 +214,7 @@ export async function withdrawInspirationSuggestion(eventId: string, suggestionI
     return { status: 'refused', message: 'That photo couldn’t be taken back just now. Please try again.' };
   }
   const status = (data as { status?: string } | null)?.status;
-  if (status === 'decided') return { status: 'refused', message: 'The couple has already answered that photo.' };
+  if (status === 'decided') return { status: 'refused', message: 'The hosts have already answered that photo.' };
   if (status !== 'ok' && status !== 'already') return { status: 'refused', message: 'That photo couldn’t be taken back just now. Please try again.' };
   // 🔗 Its pool copy goes too while still PENDING (an approved one is a library photo by then, managed there).
   await removePendingPoolCopy(suggestionId);

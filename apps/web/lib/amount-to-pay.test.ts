@@ -188,7 +188,7 @@ test('recorded, unconfirmed → waiting on the supplier; nothing more to pay yet
   });
   assert.deepEqual(s, { kind: 'first_payment_sent', recordedCentavos: 335000 });
   assert.equal(moneyStepLine(s, 'couple', 'Saysay'), '₱3,350 recorded — waiting for Saysay to confirm');
-  assert.match(moneyStepLine(s, 'vendor', 'the couple')!, /^₱3,350 recorded by the couple/);
+  assert.match(moneyStepLine(s, 'vendor', 'the couple')!, /^₱3,350 recorded by the hosts/);
 });
 
 test('confirmed → the final balance, named and dated, prefilled but never a minimum', () => {
@@ -458,7 +458,7 @@ test('no schedule to read → no "Amount to pay:" line without a peso, on either
   const couple = moneyStepLine(s, 'couple', 'Tala') ?? '';
   const vendor = moneyStepLine(s, 'vendor', 'Bea') ?? '';
   assert.doesNotMatch(couple, /Amount to pay: Next payment/);
-  assert.doesNotMatch(vendor, /Next from the couple: Next payment/);
+  assert.doesNotMatch(vendor, /Next from the hosts: Next payment/);
   assert.match(couple, /No payment amount is set yet/);
   assert.match(vendor, /No payment amount is set yet/);
 });

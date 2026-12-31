@@ -66,7 +66,7 @@ export function ColourLaneEditor({
         const r = await applyAction(s.domain, s.kind, s.key, s.index, value);
         if (r.status === 'refused') {
           setMessage(
-            'The couple has turned this off, or that colour is outside what they gave you. Reload to see where it stands.',
+            'The hosts have turned this off, or that colour is outside what they gave you. Reload to see where it stands.',
           );
         } else if (r.status === 'frozen') {
           // 🔑 NAMED, NOT SWALLOWED. MB12's freeze trigger reverts the write
@@ -80,7 +80,7 @@ export function ColourLaneEditor({
         } else if (r.status !== 'ok') {
           setMessage('That didn’t go through. Reload and try again.');
         } else {
-          setMessage('Saved. The couple has been told.');
+          setMessage('Saved. The hosts have been told.');
         }
       } catch {
         setMessage('That didn’t go through. Reload and try again.');
@@ -96,7 +96,7 @@ export function ColourLaneEditor({
       data="colour-lane"
       tip={
         <>
-          The couple gave you standing permission for{' '}
+          The hosts gave you standing permission for{' '}
           {domains.map((d) => COLOUR_DOMAIN_LABEL[d].toLowerCase()).join(' and ')}. They are told
           about every change and can put any one back.
         </>

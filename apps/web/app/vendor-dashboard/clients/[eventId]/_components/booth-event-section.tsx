@@ -104,16 +104,16 @@ export async function BoothEventSection({
 
       {included && !cycleActive && orderState !== 'active' ? (
         <p className="mt-1 text-xs text-ink/55" data-booth-included="">
-          Comes with your plan — your logo and poster are on in the couple&rsquo;s room. Nothing to buy.
+          Comes with your plan — your logo and poster are on in the hosts&rsquo; room. Nothing to buy.
         </p>
       ) : cycleActive ? (
         <p className="mt-1 text-xs text-ink/55">
           Your 3D Booth cycle covers this event{cycleUntil ? ` until ${cycleUntil}` : ''} — logo and
-          poster are on in the couple&rsquo;s room. Nothing more to buy here.
+          poster are on in the hosts&rsquo; room. Nothing more to buy here.
         </p>
       ) : orderState === 'active' ? (
         <p className="mt-1 text-xs text-ink/55">
-          Branded at this event — your logo and poster stay in the couple&rsquo;s room for as long as
+          Branded at this event — your logo and poster stay in the hosts&rsquo; room for as long as
           they keep it up. One-time; nothing renews.
         </p>
       ) : orderState === 'unread' || gateUnread ? (
@@ -130,7 +130,7 @@ export async function BoothEventSection({
         /* 🧰 Owner a02673ac (23 Nov): the branded booth is the 3D plan widget, bought once in the Toolkit and working
            only on Plus, Pro or Ultra — the shared 🔒 (Problem → Solution → the one door). The per-event buy is retired. */
         <>
-          <p className="mt-1 text-xs text-ink/55">Right now the couple sees a plain booth with your name.</p>
+          <p className="mt-1 text-xs text-ink/55">Right now the hosts see a plain booth with your name.</p>
           {lock ? (
             <div className="mt-3" data-booth-locked="">
               <LockedFeature

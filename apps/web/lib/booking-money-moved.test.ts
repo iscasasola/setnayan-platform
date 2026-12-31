@@ -1,7 +1,7 @@
 /**
  * A recorded deposit is money that moved (AREA-COUPLE, 2026-09-19).
  *
- * The rosa-ben booking — ₱2,000 GCash deposit recorded by the couple and
+ * The rosa-ben booking — ₱2,000 GCash deposit recorded by the hosts and
  * confirmed by the supplier, status still `contracted`, `deposit_paid_php`
  * NULL — was offered "Cancel booking" on the workspace, and the server then
  * refused the cancel. These tests EXECUTE the one shared decision, then pin

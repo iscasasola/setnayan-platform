@@ -710,7 +710,7 @@ export async function importEditorialMediaToGallery(input: ImportToGalleryInput)
   }
   if (row.hidden_by_couple) {
     throw new Error(
-      'The couple hid this photo on their own story, so it can’t go on other couples’ mood boards.',
+      'The hosts hid this photo on their own story, so it can’t go on other couples’ mood boards.',
     );
   }
 
@@ -718,7 +718,7 @@ export async function importEditorialMediaToGallery(input: ImportToGalleryInput)
   const eligibility = await getEditorialEligibility(admin, row.event_id, profile.vendor_profile_id);
   if (!eligibility.eligible) {
     throw new Error(
-      'You’re no longer the couple’s recommended supplier on that event, so its photos can’t be added.',
+      'You’re no longer the hosts’ recommended supplier on that event, so its photos can’t be added.',
     );
   }
 

@@ -92,7 +92,7 @@ function paddedInline(cls: string[]): boolean {
 const SOLID = /^text-(?:ink|white|cream|terracotta-700|link)$/;
 
 const READ: Array<[string, string]> = [
-  ['everyone/page.tsx', 'The entourage hasn&rsquo;t been shared yet.'],
+  ['everyone/page.tsx', 'The entourage hasn’t been shared yet.'],
   ['everyone/page.tsx', 'No one else has said yes yet.'],
   ['everyone/page.tsx', 'The rest of the guest list is for invited guests.'],
   ['seat/page.tsx', '{body}</p>'],

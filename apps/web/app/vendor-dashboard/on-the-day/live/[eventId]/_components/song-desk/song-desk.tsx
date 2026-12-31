@@ -117,7 +117,7 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName, look = fa
   return (
     <div className="space-y-4">
       {/* The inbox goes FIRST. Everything else on this desk is reference — what
-          the couple chose, what you play, what the night looks like — and none of
+          the hosts chose, what you play, what the night looks like — and none of
           it is waiting on the act. A pending request is the only thing on the
           screen that someone is standing there expecting an answer to. */}
       <RequestsInbox eventId={eventId} requests={guestRequests} paused={paused} dayIsYours={dayIsYours} />
@@ -136,7 +136,7 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName, look = fa
         <Group
           tone="gap"
           title={desk.gaps.length === 1 ? '1 request you don’t play yet' : `${desk.gaps.length} requests you don’t play yet`}
-          caption="Worth a word with the couple before you go on — learn it, swap it, or say so early."
+          caption="Worth a word with the hosts before you go on — learn it, swap it, or say so early."
           entries={desk.gaps}
         />
       ) : null}

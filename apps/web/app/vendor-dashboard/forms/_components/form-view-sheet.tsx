@@ -102,7 +102,7 @@ export function FormViewSheet({
           </h2>
           <p className="text-[13px] text-ink/70">
             {form.sizeLine}
-            {state ? ` · ${state.words}` : ' · as the couple will see it'}
+            {state ? ` · ${state.words}` : ' · as the client will see it'}
           </p>
         </div>
         {items.length === 0 ? (

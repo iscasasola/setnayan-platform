@@ -143,7 +143,7 @@ const CASES: Case[] = [
   },
   {
     reply: "case 'guest_count':",
-    // The two forms, and the fields "Send to the couple" shares with the chat's own card.
+    // The two forms, and the fields "Send to the hosts" shares with the chat's own card.
     formSource: slice(VIEW, "case 'guest_count':") + ASK_FIELDS,
     actionBody: PAX,
     optional: {},

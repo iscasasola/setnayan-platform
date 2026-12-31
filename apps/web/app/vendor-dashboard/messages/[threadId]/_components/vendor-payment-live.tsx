@@ -293,7 +293,7 @@ export function VendorPaymentLive({
       className="rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4"
     >
       <p className="text-[15px] font-semibold text-ink">
-        The couple logged a <span className={TEMPLATE_MONEY}>{peso(p.amountPhp)}</span> payment
+        The hosts logged a <span className={TEMPLATE_MONEY}>{peso(p.amountPhp)}</span> payment
       </p>
       <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>
         {p.installmentLabel ? `For ${p.installmentLabel}${DOT}` : ''}
@@ -406,7 +406,7 @@ export function VendorPaymentLive({
                   {!cleared ? (
                     <Explain title="Mark payment cleared" data="chat-plan-clear">
                       {canClear
-                        ? 'All payments confirmed — mark the plan cleared to let the couple know nothing more is owed.'
+                        ? 'All payments confirmed — mark the plan cleared to let the hosts know nothing more is owed.'
                         : 'Confirm every payment first.'}
                     </Explain>
                   ) : null}

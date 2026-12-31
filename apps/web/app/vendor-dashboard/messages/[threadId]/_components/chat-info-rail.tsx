@@ -249,7 +249,7 @@ function SnapRow({
             <span className="mt-0.5 block text-[13px] font-normal text-[color:var(--m-slate-2)]">{note}</span>
             {noteIsPrivate ? (
               <span className="mt-0.5 block text-[13px] font-normal text-[color:var(--m-slate-3)]">
-                Your pipeline only — the couple never sees this line.
+                Your pipeline only — the hosts never see this line.
               </span>
             ) : null}
           </>

@@ -101,7 +101,7 @@ export async function buyBoothBrandingForEvent(
   const stage = (brief as { stage?: string } | null)?.stage ?? null;
   if (briefErr?.message === NOT_YOUR_CLIENT) return err('This client wasn’t given to you. Ask the owner or a manager of your shop.');
   if (briefErr || stage !== 'booked') {
-    return err('You can brand a booth once the couple has booked you for this event.');
+    return err('You can brand a booth once the hosts have booked you for this event.');
   }
 
   // 4 · the floor — Pro and up AND verified

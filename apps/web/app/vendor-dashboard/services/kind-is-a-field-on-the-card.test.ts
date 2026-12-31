@@ -282,7 +282,11 @@ test('a kept card is offered, never restored behind their back', () => {
 
 test('saving clears the keep, and a copied or existing card never offers one', () => {
   const src = read(MAKER);
-  assert.match(src, /addEventListener\('submit', clearKeep\)/, 'a saved card would keep offering its own draft back');
+  // It goes with a card that is SENT: not when Create only opened a question, and it is back when the save says no.
+  const submit = src.slice(src.indexOf('const onSubmit = ('), src.indexOf('const typeWord ='));
+  assert.match(submit, /setSheet\('ask'\);\s*return;\s*\}\s*(?:\/\/[^\n]*\s*)*if \(!isEdit\) clearKeep\(\);\s*\};/, 'a saved card would keep offering its own draft back');
+  assert.doesNotMatch(src, /addEventListener\('submit', clearKeep\)/, 'Create threw the draft away before the card was sent');
+  assert.match(src, /onHeldBack=\{\(\) => formRef\.current\?\.dispatchEvent\(new Event\('input'\)\)\}/);
   assert.match(src, /if \(initial !== null \|\| isEdit\) return;/, 'a copied or existing card started offering an abandoned one');
 });
 

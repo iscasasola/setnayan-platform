@@ -71,7 +71,8 @@ test('▦ the shop’s own view: the same grid, the answer ON the photo — "Sha
   const plate = block(SHOP, "{r.state === 'waiting' ? (\n                <div");
   assert.match(plate, /absolute inset-x-1 bottom-1\b/, 'the approve plate is not on the photo');
   assert.match(plate, /data-couple-photo-answer=\{r\.shareId\}/);
-  assert.match(plate, />Shared by the couple</, 'the plate lost "Shared by the couple"');
+  // "the client" since 30 Dec 2026 (owner: "Extend the hosts across the supplier dashboard" — the shop's catalog says client).
+  assert.match(plate, />Shared by the client</, 'the plate lost "Shared by the client"');
   assert.match(plate, /<ActionButton tone="brand" main icon=\{Check\} label="Approve"[^>]*onClick=\{\(\) => void act\(r, true\)\}/, 'Approve is not the plate’s filled verb');
   // Decline / Take off stay — the shop never loses the way to say no.
   assert.match(SHOP, /label="Decline"[^>]*onClick=\{\(\) => void act\(r, false\)\}/, 'Decline is gone');

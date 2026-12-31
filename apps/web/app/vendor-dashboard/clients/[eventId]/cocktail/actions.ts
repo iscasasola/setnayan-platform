@@ -29,7 +29,7 @@ function rpcError(message: string | undefined): string {
     case 'not_your_booth':
       return 'You can only move your own booth.';
     case 'vendor_edit_off':
-      return 'The couple has turned off supplier editing for this area.';
+      return 'The hosts have turned off supplier editing for this area.';
     case 'too_many_booths':
       return 'This area is full — remove a booth first.';
     case 'too_many_signs':
@@ -39,7 +39,7 @@ function rpcError(message: string | undefined): string {
     case 'not_booked':
       return 'You’re not booked on this event yet.';
     case 'booth_frozen':
-      return 'Booth designs lock 24 hours before the event, so nothing changes under the couple on the day.';
+      return 'Booth designs lock 24 hours before the event, so nothing changes under the hosts on the day.';
     case 'poster_ref_too_long':
       return 'That upload reference is too long. Please re-upload the poster.';
     case 'poster_content_too_large':

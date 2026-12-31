@@ -1,4 +1,5 @@
 import 'server-only';
+import { getCurrentUser } from '@/lib/auth';
 import { readQueuePlace } from '@/lib/verify-queue.server';
 import { queueLine, ticketLine } from '@/lib/verify-queue';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -82,7 +83,7 @@ export async function fetchVendorFirstStepsState(
   });
   const [applicationRead, serviceRead, customerCount, shopWideDaysOff, library] =
     await Promise.all([
-      fetchLatestApplication(supabase, vendorProfileId).catch((err: unknown) => (err instanceof PapersAreTheOwners ? ('the_owners' as const) : null)),
+      fetchLatestApplication(supabase, vendorProfileId, async () => (await getCurrentUser())?.id ?? null).catch((err: unknown) => (err instanceof PapersAreTheOwners ? ('the_owners' as const) : null)),
       readVendorServiceCards(supabase, vendorProfileId),
       countVendorCustomers(vendorProfileId),
       // Step 4 — a shop-wide day off belongs to no schedule, so Today's schedules read cannot see it. Asked only

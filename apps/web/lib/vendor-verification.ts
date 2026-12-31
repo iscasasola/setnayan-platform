@@ -922,26 +922,28 @@ export class PapersAreTheOwners extends Error {
 }
 
 /** Is this login somebody else than the shop's owner? Asked only when no application came back. */
-async function readBySomebodyElse(supabase: SupabaseClient, vendorProfileId: string): Promise<boolean> {
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return false; // the server's own client: it reads every row, so none is none
+async function readBySomebodyElse(supabase: SupabaseClient, vendorProfileId: string, whoAsks?: () => Promise<string | null>): Promise<boolean> {
+  const userId = whoAsks ? await whoAsks() : ((await supabase.auth.getUser()).data.user?.id ?? null);
+  if (!userId) return false; // the server's own client: it reads every row, so none is none
   const { data: shop, error } = await supabase
     .from('vendor_profiles')
     .select('user_id')
     .eq('vendor_profile_id', vendorProfileId)
     .maybeSingle();
   if (error) throw new Error(`fetchLatestApplication · owner: ${error.message}`);
-  return Boolean(shop) && (shop as { user_id: string | null }).user_id !== data.user.id;
+  return Boolean(shop) && (shop as { user_id: string | null }).user_id !== userId;
 }
 
 /**
  * Returns the most recent application row for a vendor (in any status).
  * Used by the vendor-dashboard surface to resume a draft or show status.
  * Null = none was ever started. Throws when it couldn't be read, and `PapersAreTheOwners` for a teammate.
+ * `whoAsks`: a page that already knows who is signed in says so, instead of the auth server being asked again.
  */
 export async function fetchLatestApplication(
   supabase: SupabaseClient,
   vendorProfileId: string,
+  whoAsks?: () => Promise<string | null>,
 ): Promise<VendorVerificationApplicationRow | null> {
   const { data, error } = await supabase
     .from('vendor_verification_applications')
@@ -954,7 +956,7 @@ export async function fetchLatestApplication(
     .maybeSingle();
   if (error) throw new Error(`fetchLatestApplication: ${error.message}`);
   if (!data) {
-    if (await readBySomebodyElse(supabase, vendorProfileId)) throw new PapersAreTheOwners();
+    if (await readBySomebodyElse(supabase, vendorProfileId, whoAsks)) throw new PapersAreTheOwners();
     return null;
   }
   // The contact-confirmation columns are newer (20270503417266) than this

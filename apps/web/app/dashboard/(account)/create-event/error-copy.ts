@@ -1,5 +1,8 @@
 import { EVENT_DATE_FLOOR_MESSAGE } from '@/lib/event-date-floor';
 
+/** The answer never came: the event may be there, and a second press would make a second one. */
+export const NOT_HEARD_BACK = 'We didn’t hear back. Look at your events before you press again.';
+
 /** Why an event was not created, in words: said under the form's button, and above the picker for a code in the address. */
 export const ERROR_COPY: Record<string, string> = {
   // The two outcomes of a failed write, kept apart on purpose. `create_failed`

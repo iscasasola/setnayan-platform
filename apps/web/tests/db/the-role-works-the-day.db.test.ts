@@ -1,7 +1,7 @@
 /**
  * WHO CHANGES A SHOP'S LISTS ON THE EVENT DAY (migrations 20271417500464, 20271417500465). Whoever may change the client, Event Crew given
- * the event, and a teammate the shop switched on for that event. A Helper and a crew seat without the event read, and
- * change nothing. An Account or Branch Manager
+ * the event, and a teammate the shop switched on for that event. A Helper reads and changes nothing; a crew seat without
+ * the event does neither (20271417500469). An Account or Branch Manager
  * chooses the day's tools for the events given to them. Hosts and the other booked shops keep theirs. Real sessions.
  */
 import { test, before, after } from 'node:test';
@@ -19,8 +19,8 @@ let other = {} as Client;
 
 const GIVEN = ['accountManager', 'branchManager', 'crew'] as const;
 const YES = ['owner', 'manager', ...GIVEN] as const;
-const READS = ['helper', 'helperWithTheCard', 'crewNotGiven'] as const;
-const NO = [...READS, 'otherAccountManager', 'marketing', 'pausedManager', 'pausedCrew', 'anotherShop', 'stranger'] as const;
+const READS = ['helper', 'helperWithTheCard'] as const;
+const NO = [...READS, 'crewNotGiven', 'otherAccountManager', 'marketing', 'pausedManager', 'pausedCrew', 'anotherShop', 'stranger'] as const;
 
 const one = async <T,>(sql: string, args: unknown[] = []) => (await db.query<{ v: T }>(sql, args)).rows[0]?.v ?? null;
 const run = async (sql: string, args: unknown[] = []) => (await db.query(sql, args)).affectedRows ?? 0;
@@ -128,6 +128,7 @@ test('counts, scores and ticks: whoever works the day; a Helper reads', async ()
   await byWhom((c) => run(`INSERT INTO public.vendor_hub_tool_entries (event_id, vendor_profile_id, tool_key, label, qty, position) VALUES ($1,$2,'queue_counter','More',0,1)`, [c.event, shop]));
   await byWhom((c) => run(`DELETE FROM public.vendor_hub_tool_entries WHERE entry_id = $1`, [c.entry]));
   for (const who of READS) assert.equal(await as(who, () => one(`SELECT label AS v FROM public.vendor_hub_tool_entries WHERE entry_id = $1`, [client.entry])), 'yes', who);
+  assert.equal(await as('crewNotGiven', () => one(`SELECT label AS v FROM public.vendor_hub_tool_entries WHERE entry_id = $1`, [client.entry])), 'nothing');
 });
 
 test('the shot list', async () => {
@@ -135,6 +136,7 @@ test('the shot list', async () => {
   await byWhom((c) => run(`INSERT INTO public.event_shot_list_items (event_id, vendor_profile_id, label, position) VALUES ($1,$2,'More',1)`, [c.event, shop]));
   await byWhom((c) => run(`DELETE FROM public.event_shot_list_items WHERE item_id = $1`, [c.shot]));
   for (const who of READS) assert.equal(await as(who, () => one(`SELECT label AS v FROM public.event_shot_list_items WHERE item_id = $1`, [client.shot])), 'yes', who);
+  assert.equal(await as('crewNotGiven', () => one(`SELECT label AS v FROM public.event_shot_list_items WHERE item_id = $1`, [client.shot])), 'nothing');
 });
 
 test('the script', async () => {
@@ -179,7 +181,7 @@ test('a set and its songs: whoever works the day, and somebody lent the day by t
     await db.query(`INSERT INTO public.vendor_event_set_songs (set_id, song_id, position) VALUES ($1,$2,0)`, [theirs, song]);
     for (const [ours, theirsRead] of reads) {
       for (const who of [...YES, ...READS, 'host']) assert.equal(await as(who, ours), 'yes', who);
-      for (const who of ['anotherShop', 'stranger', 'pausedCrew', 'pausedManager']) assert.notEqual(await as(who, ours), 'yes', who);
+      for (const who of ['anotherShop', 'stranger', 'crewNotGiven', 'pausedCrew', 'pausedManager']) assert.notEqual(await as(who, ours), 'yes', who);
       for (const who of [...YES, ...READS]) assert.notEqual(await as(who, theirsRead), 'yes', who);
       await aside(async () => {
         await lent('stranger', shop);
@@ -274,7 +276,7 @@ test('which tools are on: chosen by whoever has the client, seen by the whole te
     await byWhom((c) => run(`UPDATE public.vendor_dayof_configs SET enabled_modules = '["shot_list"]' WHERE event_id = $1 AND vendor_profile_id = $2`, [c.event, shop]), [...NO, 'crew'], chooses);
     const seen = () => one(`SELECT 1 AS v FROM public.vendor_dayof_configs WHERE event_id = $1 AND vendor_profile_id = $2`, [client.event, shop]);
     for (const who of [...YES, ...READS]) assert.equal(await as(who, seen), 'yes', who);
-    for (const who of ['pausedManager', 'pausedCrew', 'anotherShop', 'stranger', 'host']) assert.notEqual(await as(who, seen), 'yes', who);
+    for (const who of ['crewNotGiven', 'pausedManager', 'pausedCrew', 'anotherShop', 'stranger', 'host']) assert.notEqual(await as(who, seen), 'yes', who);
     // The song-request switch stays closed to a direct write, also for them.
     for (const who of chooses) assert.match(await aside(() => as(who, () => run(`UPDATE public.vendor_dayof_configs SET song_requests_open = false WHERE event_id = $1`, [client.event]))), /^refused/, who);
   });
@@ -329,7 +331,7 @@ test('the booth’s poster and words: whoever works the day; each refusal in its
       await byWhom((c) => step(c), NO.filter((w) => w !== 'anotherShop'));
       // Another booked shop dresses its own booth, never this one's.
       assert.equal(await aside(() => as('anotherShop', () => step(client))), 'yes');
-      for (const who of READS) assert.match(await aside(() => as(who, () => step(client))), /not_your_day/, who);
+      for (const who of [...READS, 'crewNotGiven']) assert.match(await aside(() => as(who, () => step(client))), /not_your_day/, who);
       assert.match(await aside(() => as('accountManager', () => step(other))), /not_your_day/);
       assert.match(await aside(() => as('anotherShop', () => step(other))), /not_booked/);
       assert.equal(await aside(async () => (await lent('helper', shop), as('helper', () => step(client)))), 'yes');

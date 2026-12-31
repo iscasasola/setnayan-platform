@@ -1,5 +1,7 @@
 'use client';
 
+import { withArticle } from '@/lib/a-sample-says-what-it-is';
+import { NOT_HEARD_BACK } from '@/app/dashboard/(account)/create-event/error-copy';
 import { START_GUESTS_LINE } from '@/lib/event-size';
 import { withNewInquireEvent } from '@/lib/shop-inquire';
 import { EVENT_DATE_FLOOR_MESSAGE, eventDatesFloorRefusal, isBeforeFirstEventDay } from '@/lib/event-date-floor';
@@ -67,7 +69,7 @@ import type { GenericPersonaReveal } from '@/lib/onboarding/generic-content';
 import type { OnboardingIntro } from '@/lib/onboarding/onboarding-db';
 import type { OnboardingPickChip } from '@/lib/onboarding-refinements';
 import { getSpecialtyFields } from '@/lib/onboarding/specialty-catalog';
-import { EVENT_NAME_EXAMPLES, eventNameExample, otherRunEventName, specialtyAskedElsewhere } from '@/lib/onboarding/asked-once';
+import { EVENT_NAME_EXAMPLES, eventNameExample, otherRunEventName, specialtyAskedElsewhere, typeInASentence } from '@/lib/onboarding/asked-once';
 import { normalizeSpecialtyValues } from '@/lib/onboarding/specialty-values';
 import { EMPTY_PREFILL, partitionOnboardingPrefill, type OnboardingPrefill } from '@/lib/onboarding/prefill';
 import type { ServicesStepView } from '@/lib/onboarding/services-step-data';
@@ -301,6 +303,7 @@ export function GenericOnboarding(props: Props) {
     setupSteps = [],
     vendorFree = false,
   } = props;
+  const noun = typeInASentence(eventType, label);
   const engine = setupView !== null;
   // 🧭 The guided first login's three questions (`firstRun`); a no-account visitor never is on it (step 1 is the You card).
   const run = firstRun && authed;
@@ -1297,7 +1300,8 @@ export function GenericOnboarding(props: Props) {
         payload: { action: 'commitOnboardingEvent', eventType },
       });
       setCommitting(false);
-      setError('Something went wrong saving your plan. Please try again.');
+      // The answer never came, and the event may be there: a second press would make a second one.
+      setError(NOT_HEARD_BACK);
     }
   }
 
@@ -1331,7 +1335,7 @@ export function GenericOnboarding(props: Props) {
     if (screen === 'needs' && setupView && setupAnswers) {
       return (
         <NeedsStep
-          title={`New ${label.toLowerCase()}`}
+          title={`New ${noun}`}
           limitLine={limitLineFor(eventType)}
           solemn={register === 'solemn'}
           namePlaceholder={nameExample ?? undefined}
@@ -1349,14 +1353,14 @@ export function GenericOnboarding(props: Props) {
             blockedBy ? (
               <div className="rounded-[var(--m-r-md)] border border-[color:var(--sn-gold-300)] bg-[color:var(--sn-gold-100)]/70 px-4 py-3 text-left text-sm text-ink/75">
                 <p>
-                  You already have a {label.toLowerCase()} in planning
+                  You already have {withArticle(noun)} in planning
                   {blockedBy.displayName ? ` — “${blockedBy.displayName}”` : ''}.
                 </p>
                 <Link
                   className="mt-2 inline-block font-medium text-mulberry underline underline-offset-2"
                   href={`/dashboard/${blockedBy.eventId}`}
                 >
-                  Go to {blockedBy.displayName || `your ${label.toLowerCase()}`}
+                  Go to {blockedBy.displayName || `your ${noun}`}
                 </Link>
               </div>
             ) : null
@@ -1421,7 +1425,7 @@ export function GenericOnboarding(props: Props) {
           <div className="mb-4 text-5xl" aria-hidden>
             {emoji}
           </div>
-          <Eyebrow>{intro?.eyebrow ?? `Let’s plan your ${label.toLowerCase()}`}</Eyebrow>
+          <Eyebrow>{intro?.eyebrow ?? `Let’s plan your ${noun}`}</Eyebrow>
           <Title>
             {intro?.headline ??
               'A few quick questions and we’ll shape a plan made for your event.'}
@@ -1437,7 +1441,7 @@ export function GenericOnboarding(props: Props) {
           {blockedBy ? (
             <div className="mx-auto mt-6 max-w-md rounded-[var(--m-r-md)] border border-[color:var(--sn-gold-300)] bg-[color:var(--sn-gold-100)]/70 px-4 py-3 text-left text-sm text-ink/75">
               <p>
-                You already have a {label.toLowerCase()} in planning
+                You already have {withArticle(noun)} in planning
                 {blockedBy.displayName ? ` — “${blockedBy.displayName}”` : ''}. If this one is
                 for someone else, name them in a moment and we’ll keep the two apart.
               </p>
@@ -1445,7 +1449,7 @@ export function GenericOnboarding(props: Props) {
                 className="mt-2 inline-block font-medium text-mulberry underline underline-offset-2"
                 href={`/dashboard/${blockedBy.eventId}`}
               >
-                Go to {blockedBy.displayName || `your ${label.toLowerCase()}`}
+                Go to {blockedBy.displayName || `your ${noun}`}
               </Link>
             </div>
           ) : null}
@@ -1456,7 +1460,7 @@ export function GenericOnboarding(props: Props) {
       return (
         <div>
           <Eyebrow>The basics</Eyebrow>
-          <Title>What should we call your {label.toLowerCase()}?</Title>
+          <Title>What should we call your {noun}?</Title>
           <input
             autoFocus
             value={displayName}
@@ -1502,7 +1506,7 @@ export function GenericOnboarding(props: Props) {
             <>
               <Title>This one’s yours</Title>
               <p className="mt-2 text-ink/55">
-                We’ll keep this {label.toLowerCase()} under your name.
+                We’ll keep this {noun} under your name.
               </p>
               {/* 🔒 "FOR · YOU" LOCKS THE CELEBRANT (owner 2026-11-08: "if it's for me, it cannot be
                   edited out … unless they pick someone else"). Their own name in the field, read-only,
@@ -1527,10 +1531,10 @@ export function GenericOnboarding(props: Props) {
               </Title>
               <p className="mt-2 text-ink/55">
                 {businessHonoree
-                  ? `The business name files this ${label.toLowerCase()} on its own page and timeline. It sets no limit — plan as many as you like.`
+                  ? `The business name files this ${noun} on its own page and timeline. It sets no limit — plan as many as you like.`
                   : momentForSelf
-                    ? `Put their first name below — leave it empty and this ${label.toLowerCase()} stays under your name.`
-                    : `Their first name is enough. It keeps each ${label.toLowerCase()} on its own plan, so you can have one for each person.`}
+                    ? `Put their first name below — leave it empty and this ${noun} stays under your name.`
+                    : `Their first name is enough. It keeps each ${noun} on its own plan, so you can have one for each person.`}
               </p>
               <input
                 // Focus the field only when it was OPENED on purpose or was
@@ -1555,7 +1559,7 @@ export function GenericOnboarding(props: Props) {
               was told "try again" on a screen with nothing to change. */}
           {blockedBy ? (
             <p className="mt-4 rounded-[var(--m-r-md)] border border-[color:var(--sn-gold-300)] bg-[color:var(--sn-gold-100)]/70 px-4 py-3 text-sm text-ink/75">
-              You already have a {label.toLowerCase()} in planning
+              You already have {withArticle(noun)} in planning
               {blockedBy.displayName ? ` — “${blockedBy.displayName}”` : ''}. If
               this one is for someone else, put their name above and we’ll keep
               the two apart.
@@ -1651,7 +1655,6 @@ export function GenericOnboarding(props: Props) {
         // The ordinal is the number the Year row was already showing
         // ("Your birthday — turning 40"), carried across rather than re-derived.
         if (!anchorDate && momentDayISO) {
-          const noun = label.toLowerCase();
           if (momentForSelf) {
             return momentAge != null ? `Your ${ordinal(momentAge)} ${noun}` : `Your ${noun}`;
           }
@@ -1881,8 +1884,8 @@ export function GenericOnboarding(props: Props) {
               ) : (
                 <p className="mt-6 text-sm text-ink/50">
                   {vendorFree
-                    ? `We’ll set up your ${label.toLowerCase()} dashboard with a starting look.`
-                    : `We’ll line up the right team and a starting look for your ${label.toLowerCase()}.`}
+                    ? `We’ll set up your ${noun} dashboard with a starting look.`
+                    : `We’ll line up the right team and a starting look for your ${noun}.`}
                 </p>
               )}
             </>
@@ -1939,7 +1942,7 @@ export function GenericOnboarding(props: Props) {
             ? displayName.trim()
               ? `“${displayName.trim()}” is arranged.`
               : 'The arrangements are in one place.'
-            : `${displayName.trim() ? `“${displayName.trim()}”` : `Your ${label.toLowerCase()}`} is ready.`}
+            : `${displayName.trim() ? `“${displayName.trim()}”` : `Your ${noun}`} is ready.`}
         </Title>
         <p className="mt-4 text-ink/60">
           {solemn
@@ -2036,7 +2039,7 @@ export function GenericOnboarding(props: Props) {
                       ? 'Go to my dashboard'
                       : committing
                         ? 'Creating…'
-                        : run ? 'Create my event' : `Create my ${label.toLowerCase()}`,
+                        : run ? 'Create my event' : `Create my ${noun}`,
                   }
                 : { onClick: () => go(1), disabled: !canContinue, label: 'Continue' }
             }

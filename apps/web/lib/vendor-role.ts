@@ -263,6 +263,12 @@ export async function shopDaysAreClosed(supabase: SupabaseClient, userId: string
   return standing !== null && standing !== 'unread' && !dutyMay(standing.duty, 'clients') && !dutyMay(standing.duty, 'event_day');
 }
 
+/** Is this person Event Crew here? Only when the role was read, like {@link clientsAreClosed}. */
+export async function isEventCrewHere(supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<boolean> {
+  const standing = await standingOnce(supabase, userId, vendorProfileId);
+  return standing !== null && standing !== 'unread' && standing.duty === 'event_crew';
+}
+
 /**
  * Is this chat open to this person ONLY through a shop seat without `client_money`? For a door that a host, a
  * coordinator and a shop's seat all use (a chat's file, a receipt's link): whoever is on the event itself keeps what

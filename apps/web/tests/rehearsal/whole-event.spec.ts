@@ -688,9 +688,10 @@ test('one whole event, both sides', async ({ browser }) => {
     check('the new date is in their chat');
     // The balance keeps the day both sides agreed to: the plan's line and the quote card say the same one.
     const words = await supplier.evaluate(() => (document.body.textContent ?? '').replace(/\s+/g, ' '));
-    const day = '([A-Z][a-z]{2} \\d{1,2}, \\d{4})';
+    // The plan leaves out the year when it is this one; the quote always says it.
+    const day = '([A-Z][a-z]{2} \\d{1,2})';
     const onPlan = new RegExp(`₱21,750 · Due ${day}`).exec(words)?.[1];
-    const onQuote = new RegExp(`Final balance ₱21,750 due ${day}`).exec(words)?.[1];
+    const onQuote = new RegExp(`Final balance ₱21,750 due ${day}, \\d{4}`).exec(words)?.[1];
     expect(onPlan, 'the plan says when the balance is due').toBeTruthy();
     expect(onQuote, 'the quote card and the plan name one day').toBe(onPlan);
     check(`the balance is still due ${onPlan}, on the plan and on the quote`);
@@ -869,9 +870,16 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(couple.getByText(paper)).toHaveCount(0);
     check('the couple does not see the draft');
     await open(supplier, `/vendor-dashboard/contracts/${contract}`);
-    await button(supplier, 'Make visible to couple').click();
-    await expect(supplier.getByText('The couple can see this contract in their dashboard.').filter({ visible: true }).first()).toBeVisible(LONG);
+    await button(supplier, 'Make visible to the hosts').click();
+    await expect(supplier.getByText('The hosts can see this contract in their dashboard.').filter({ visible: true }).first()).toBeVisible(LONG);
     check('shared');
+    const names = supplier.locator('main:visible, [role="main"]:visible').first();
+    await expect(names).toContainText(E.eventName);
+    await expect(names).not.toContainText('Unknown event');
+    await open(supplier, '/vendor-dashboard/contracts');
+    const card = supplier.locator(`a[href$="/vendor-dashboard/contracts/${contract}"]:visible`).first();
+    await expect(card).toContainText(E.eventName, LONG);
+    check(`the contract and the list both name the event: ${(await card.innerText()).replace(/\s+/g, ' ')}`);
   }, [BOOK]);
   await walk.step(PAPER, 'The couple opens the contract', () => couple, async (check) => {
     await open(couple, `${event}/contracts`);
@@ -898,6 +906,11 @@ test('one whole event, both sides', async ({ browser }) => {
   }, [PAPER]);
 
   const PARTS = 'G4 · Their event';
+  await walk.step(PARTS, 'A part of the event names whose it is', () => supplier, async (check) => {
+    await open(supplier, `${client}/challenge-photos`);
+    await expect(supplier.locator('[data-their-event-line]:visible').first()).toContainText(E.eventName, LONG);
+    check('Challenge photos opens under the event’s name');
+  }, [BOOK]);
   await walk.step(PARTS, 'The supplier opens their parts of the event', () => supplier, async (check) => {
     const part = (name: string) => open(supplier, `${client}/their-event/${name}`);
     await part('schedule');
@@ -1842,6 +1855,37 @@ test('one whole event, both sides', async ({ browser }) => {
       await open(supplier, path);
       const page = supplier.locator(`${mark}:visible`).first();
       await expect(page, path).toBeVisible(LONG);
+      await expect(page, path).not.toContainText(/couldn.t (read|load)|could not be read|something went wrong/i);
+      check(`${path.split('/').pop()}: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 220)}`);
+    }
+  });
+
+  // ── L16 · KEEPSAKES ─────────────────────────────────────────────────────
+  const KEEP = 'L16 · Keepsakes';
+  await walk.step(KEEP, 'Download all includes the photos the supplier took', () => couple, async (check) => {
+    await open(couple, `${event}/memories/download-all`);
+    await expect(couple.locator('[data-download-all="summary"]:visible').first()).toBeVisible(LONG);
+    await expect(couple.locator('[data-download-part^="suppliers:"]')).toHaveCount(0);
+    check('with no supplier photo there is no zip for them');
+    // One the couple is shown, one that is hidden: only the first is in the zip.
+    const added = lookUp(`WITH added AS (
+      INSERT INTO public.vendor_papic_captures (vendor_profile_id, event_id, r2_object_key, media_type, orig_bytes, consent_basis, nsfw_checked, hidden_at)
+      VALUES ('${SHOP.id}', '${E.eventId}', 'r2://media/rehearsal/supplier-shown.jpg', 'photo', 2097152, 'event_consent', true, NULL),
+             ('${SHOP.id}', '${E.eventId}', 'r2://media/rehearsal/supplier-hidden.jpg', 'photo', 2097152, 'event_consent', true, now())
+      RETURNING 1) SELECT count(*) FROM added`);
+    expect(added.trim()).toBe('2');
+    await again(couple);
+    const theirs = couple.locator('[data-download-part^="suppliers:"]:visible').first();
+    await expect(theirs).toContainText('Your suppliers', LONG);
+    await expect(theirs).toContainText('1 photo · about 2 MB');
+    await expect(couple.locator('[data-download-all="summary"]:visible').first()).toHaveText('1 photo · about 2 MB in 1 zip.');
+    check(`their zip is listed, without the hidden one: ${(await theirs.innerText()).replace(/\s+/g, ' ')}`);
+  });
+  await walk.step(KEEP, 'The countdown and thank-you videos open', () => couple, async (check) => {
+    for (const path of ['memories/countdown', 'memories/thank-you']) {
+      await open(couple, `${event}/${path}`);
+      const page = couple.locator('main:visible, [role="main"]:visible').first();
+      await expect(page, path).toContainText(/video/i, LONG);
       await expect(page, path).not.toContainText(/couldn.t (read|load)|could not be read|something went wrong/i);
       check(`${path.split('/').pop()}: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 220)}`);
     }

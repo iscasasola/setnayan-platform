@@ -103,7 +103,7 @@ export function MeetingStepCard({
       sub: lastDay ? 'From today to the day before the event.' : undefined,
       body: (
         <DateRow
-          name="meeting_day_pick"
+          name="Day"
           value={date}
           today={today}
           min={today}

@@ -275,13 +275,15 @@ export async function readBookedMoney(
       part: parts.get(booking.vendor_id) ?? null,
       ofPackage: booking.package_role === 'anchor',
       terms,
-      booked,
+      // ✍️ No shop to say yes: a payment the hosts logged books them (`lib/booked-by-payment.ts`).
+      booked: booked || (!booking.marketplace_vendor_id && (ledger?.count ?? 0) > 0),
       // TODAY IN MANILA — the one clock that decides "not due yet". Never
       // `new Date()` on a due-date string: that is midnight UTC, the day
       // before in Manila.
       today: manilaToday(),
       deposit: {
-        recordedAt,
+        // ✍️ No shop to confirm the first payment: once it is logged, the next one follows.
+        recordedAt: booking.marketplace_vendor_id || booking.deposit_declined_at ? recordedAt : null,
         acknowledgedAt: booking.deposit_acknowledged_at,
         declinedAt: booking.deposit_declined_at,
       },

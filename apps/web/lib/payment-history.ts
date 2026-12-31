@@ -140,7 +140,9 @@ export function paymentHistory(args: {
         ? viewer === 'couple'
           ? `Confirmed by ${otherName}`
           : `Confirmed${by(r.vendor_confirmed_by)}`
-        : viewer === 'couple'
+        : !args.supplierConfirms
+          ? 'Recorded'
+          : viewer === 'couple'
           ? `Awaiting ${otherName}'s confirmation`
           : 'Not confirmed yet';
     return {

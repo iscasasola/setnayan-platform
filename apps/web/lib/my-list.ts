@@ -75,6 +75,8 @@ export type ListRow = {
   link: { key: string; line: string; tone: 'warn' | 'danger' | 'ok' } | 'unread' | null;
   /** A self-added supplier: what the couple typed is their record, not a booking (owner 2026-10-10). */
   ownRecord: string | null;
+  /** No shop on Setnayan, and a payment is logged: the row still opens the hosts’ record. */
+  ownPaid?: boolean;
   /** Their quote, when one is in (`quoteOf`) — the figure S8 and the set strip read; null = no quote yet. */
   quotePhp: number | null;
 };
@@ -216,6 +218,9 @@ export function buildMyList(args: {
   /** 🔢 Bookings with money still owed, from the ONE money reader (`owedVendorIdsOf`, `lib/event-to-pay.server.ts`):
    *  every payment due, not only a reservation fee (owner 6 Dec 2026). Absent → only the Pay links mark a row. */
   owedVendorIds?: ReadonlySet<string>;
+  /** 🧾 Suppliers with no shop on Setnayan and a payment the hosts logged (`own_paid`) → what is still owed; null = the
+   *  money could not be read. Their row says that, never "Pay the reservation fee", and opens the hosts' own record. */
+  ownPaidOwedPhp?: ReadonlyMap<string, number | null>;
   /** 📦 Lines of a booked package → "part of <package>" (`lib/package-part.ts`). */
   partOfByVendorId?: Readonly<Record<string, string>>;
   /** 🤝 Bookings registered after the event → their review page, or null once it is written (`teamRows`' own answer). */
@@ -246,7 +251,9 @@ export function buildMyList(args: {
         const standing = args.standings[v.vendorId];
         const payHref = args.payHrefByVendorId[v.vendorId] ?? null;
         const pack = args.askedPackages?.get(v.vendorId);
-        const state = listStateOf({ v, standing, inAskedPackage: pack !== undefined, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) });
+        const state = listStateOf({ v, standing, inAskedPackage: pack !== undefined, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) || args.ownPaidOwedPhp?.get(v.vendorId) === null });
+        const owedPhp = args.ownPaidOwedPhp?.get(v.vendorId);
+        const ownPaid = owedPhp !== undefined;
         const locked = state === 'booked' || state === 'to_pay';
         const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
         const inAsk = state === 'asked' ? pack : undefined;
@@ -262,6 +269,7 @@ export function buildMyList(args: {
           // The main row says how the booking ask stands; the package's other lines say whose ask they are in.
           ...(inAsk && v.lockRequestState !== 'requested' ? { line: LIST_WORDS.askedInPackage(inAsk.name) } : {}),
           ...(state === 'to_pay' && payHref === null ? { line: LIST_WORDS.stillToPay } : {}),
+          ...(ownPaid && state === 'to_pay' ? { line: owedPhp === null ? TO_PAY_UNREAD : `${formatPhp(owedPhp)} still to pay` } : {}),
           ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
           starred: locked || args.starredVendorIds.has(v.vendorId),
@@ -274,7 +282,8 @@ export function buildMyList(args: {
           // The card's own predicate (`isUnavailableOnDate`): a couple's own pending ask is never "taken".
           takenOn: state !== 'booked' && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
           link: linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true),
-          ownRecord: v.marketplaceVendorId == null ? ownRecordLine(state === 'booked') : null,
+          ownRecord: v.marketplaceVendorId == null ? ownRecordLine(state === 'booked' || ownPaid) : null,
+          ...(ownPaid ? { ownPaid } : {}),
           quotePhp: quoteOf(standing),
         };
         if (state === 'booked') booked.push(row);

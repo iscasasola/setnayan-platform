@@ -84,7 +84,8 @@ export function AddSponsorModal({
               </div>
             </header>
 
-            <StayForm door="sponsors.addSponsor" action={formAction} onSaved={() => setOpen(false)} className="space-y-4 px-5 py-4">
+            <div className="px-5 pb-[max(env(safe-area-inset-bottom),16px)]">
+            <StayForm door="sponsors.addSponsor" action={formAction} onSaved={() => setOpen(false)} className="space-y-4 py-4">
               <input type="hidden" name="event_id" value={eventId} />
               <input type="hidden" name="sponsor_tier" value={sponsorTier} />
               <input type="hidden" name="side" value={side} />
@@ -101,7 +102,6 @@ export function AddSponsorModal({
                   type="text"
                   name="full_name"
                   required
-                  maxLength={200}
                   placeholder="Marcel Reyes-Santos"
                   className="input-field"
                 />
@@ -114,7 +114,6 @@ export function AddSponsorModal({
                 <input
                   type="text"
                   name="relationship_note"
-                  maxLength={200}
                   placeholder="Tito Mike (Mom's brother)"
                   className="input-field"
                 />
@@ -131,7 +130,6 @@ export function AddSponsorModal({
                   autoComplete="off"
                   type="email"
                   name="email"
-                  maxLength={200}
                   placeholder="marcel@example.com"
                   className="input-field"
                 />
@@ -148,7 +146,6 @@ export function AddSponsorModal({
                   autoComplete="off"
                   type="tel"
                   name="phone"
-                  maxLength={40}
                   placeholder="+63 917 123 4567"
                   className="input-field"
                 />
@@ -164,6 +161,7 @@ export function AddSponsorModal({
                 </SubmitButton>
               </div>
             </StayForm>
+            </div>
           </div>
         </Sheet>
       ) : null}

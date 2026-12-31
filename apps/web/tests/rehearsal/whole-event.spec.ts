@@ -1611,8 +1611,8 @@ test('one whole event, both sides', async ({ browser }) => {
     // The last of the list, so landing at the top of the page is caught.
     await open(couple, `${event}/documents`);
     await couple.locator('a[href*="canonical_interview_complete"]:visible').first().click();
-    await couple.waitForURL(/\/paperwork/, LONG);
-    await expect(couple.locator('#doc-canonical_interview_complete')).toBeInViewport(LONG);
+    // Paperwork opens as a panel over Documents, at that document.
+    await expect(couple.locator('#doc-canonical_interview_complete:visible').first()).toBeInViewport(LONG);
     check('a document in Documents opens its own card');
   }, [PAPERS]);
 

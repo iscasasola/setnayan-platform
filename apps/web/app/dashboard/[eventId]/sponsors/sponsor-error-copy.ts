@@ -14,6 +14,8 @@ export const SPONSOR_ERROR_COPY = {
   not_found: 'That sponsor isn’t on your list any more.',
   still_asking: 'They are still asking to join. Let them in on your guest list first, then make them a sponsor.',
   reload: SHEET_RELOAD,
+  note_too_long: 'The relationship holds up to 200 letters. Nothing was saved. Make it shorter, then save again.',
+  too_long: 'That is too long for its box. Nothing was saved. Make it shorter, then save again.',
   save_failed: 'Couldn’t save that — nothing was changed. Try again.',
 } as const;
 

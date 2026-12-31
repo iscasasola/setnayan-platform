@@ -4,16 +4,21 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
-import { sponsorEditPatch } from './sponsor-guests';
+import { sponsorEdit, sponsorOverNote } from './sponsor-guests';
 
-const HELD = { first_name: 'Maria Clara', last_name: 'Santos' };
+const HELD = { first_name: 'Maria Clara', last_name: 'Santos', display_name: null, notes: 'Aunt', email: 'a@four.test', mobile: '0918 222 2222' };
 const READ = { full_name: 'Maria Clara Santos', relationship_note: 'Aunt', email: 'a@four.test', phone: '0918 222 2222' };
 
-const patch = (typed: Partial<typeof READ>, held = HELD, read = READ) => {
+const edit = (typed: Partial<typeof READ>, held = HELD, read = READ) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(read)) f.set(`${k}_was`, v);
   for (const [k, v] of Object.entries({ ...read, ...typed })) f.set(k, v);
-  return sponsorEditPatch(f, held);
+  return sponsorEdit(f, held);
+};
+const patch = (...a: Parameters<typeof edit>) => {
+  const e = edit(...a);
+  assert.ok(typeof e === 'object' && 'write' in e);
+  return e.write;
 };
 
 test('only the changed box is written: the name, the e-mail and the phone stay the row’s own', () => {
@@ -26,7 +31,7 @@ test('a changed name keeps the first name it still begins with', () => {
   assert.deepEqual(patch({ full_name: 'Maria Clara Santos-Cruz' }), { first_name: 'Maria Clara', last_name: 'Santos-Cruz' });
   assert.deepEqual(patch({ full_name: 'Marilou Santos' }), { first_name: 'Marilou', last_name: 'Santos' });
   assert.deepEqual(patch({ full_name: 'Maria Clara' }), { first_name: 'Maria Clara', last_name: '—' });
-  assert.deepEqual(patch({ full_name: 'Marian' }, { first_name: 'Maria', last_name: '—' }), { first_name: 'Marian', last_name: '—' });
+  assert.deepEqual(patch({ full_name: 'Marian' }, { ...HELD, first_name: 'Maria', last_name: '—' }), { first_name: 'Marian', last_name: '—' });
 });
 
 test('a note longer than the box is not cut by an edit of something else', () => {
@@ -37,7 +42,22 @@ test('a note longer than the box is not cut by an edit of something else', () =>
 test('a sheet from before the boxes said what they read writes nothing and says to reload', () => {
   const f = new FormData();
   for (const [k, v] of Object.entries(READ)) f.set(k, v);
-  assert.equal(sponsorEditPatch(f, HELD), 'reload');
+  assert.equal(sponsorEdit(f, HELD), 'reload');
+});
+
+test('a changed box that holds too much is refused, never cut', () => {
+  assert.deepEqual(edit({ relationship_note: 'x'.repeat(201) }), { tooLong: 'relationship_note' });
+  assert.deepEqual(patch({ relationship_note: 'x'.repeat(200) }), { notes: 'x'.repeat(200) });
+});
+
+test('the same box on two screens: the later save stands, and one line says so', () => {
+  const moved = { ...HELD, mobile: '0917 111 1111' };
+  assert.deepEqual(edit({ phone: '0999 999 9999' }, moved), { write: { mobile: '0999 999 9999' }, over: ['phone'] });
+  // A box this sheet did not touch keeps the other screen's value, and there is nothing to say.
+  assert.deepEqual(edit({ email: 'b@four.test' }, moved), { write: { email: 'b@four.test' }, over: [] });
+  assert.deepEqual(edit({ phone: '0917 111 1111' }, moved), { write: { mobile: '0917 111 1111' }, over: [] });
+  assert.equal(sponsorOverNote('phone'), 'Phone was changed on another screen a moment ago. It now has yours.');
+  assert.equal(sponsorOverNote('anything.toString'), null);
 });
 
 test('the sheet sends what each box read, and the save writes that patch alone', () => {
@@ -46,7 +66,7 @@ test('the sheet sends what each box read, and the save writes that patch alone',
   for (const name of Object.keys(READ)) assert.match(sheet, new RegExp(`type="hidden" name="${name}_was"`), name);
   const actions = stripComments(readFileSync(join(dir, 'actions.ts'), 'utf8'));
   const body = actions.slice(actions.indexOf('function updateSponsor('), actions.indexOf('function removeSponsor('));
-  assert.match(body, /const patch = sponsorEditPatch\(formData, held\);/);
-  assert.match(body, /\.update\(patch\)/);
+  assert.match(body, /const edit = sponsorEdit\(formData, held\);/);
+  assert.match(body, /\.update\(write\)/);
   assert.doesNotMatch(body, /first_name:|mobile:/);
 });

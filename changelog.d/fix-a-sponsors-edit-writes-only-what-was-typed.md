@@ -2,7 +2,8 @@
 
 - A sponsor is a guest on the list. Changing the relationship used to write the name, e-mail and phone again too, as the sheet had read them, and "Maria Clara · Santos" became "Maria · Clara Santos". They stay now.
 - A changed name keeps the first name it still begins with.
-- A long note is no longer cut when something else is changed.
+- A long note is never cut: unchanged it stays, and one that is too long is refused in words.
+- When another screen changed the same box, the later save stands and one line says so.
 - A sheet left open since before this update asks to reload the page.
 
 SPEC IMPACT: None

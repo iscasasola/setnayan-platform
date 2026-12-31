@@ -46,7 +46,7 @@ export function StayForm({
   /** The form element (a pick that submits it with `requestSubmit()`). */
   ref?: Ref<HTMLFormElement>;
   action: (fd: FormData) => unknown;
-  onSaved?: (saved: { leftOut?: string[] }) => void;
+  onSaved?: (saved: { leftOut?: string[]; note?: string }) => void;
   /** Runs when the save is REFUSED (or cannot be sent) — a control that already drew the new state flips back to what
    *  the server kept (the Online/Offline switch, owner 15 Nov: "pressing online offline takes too long to update"). */
   onRefused?: () => void;
@@ -88,7 +88,7 @@ export function StayConfirmForm({
   ...rest
 }: {
   door: StayDoor;
-  onSaved?: (saved: { leftOut?: string[] }) => void;
+  onSaved?: (saved: { leftOut?: string[]; note?: string }) => void;
   /** Any shipped action — as on `StayForm`: an action may ANSWER (a select batch's counts) yet still serve as the
    *  no-JavaScript form action, whose answer the browser ignores. */
   action: (fd: FormData) => unknown;
@@ -111,7 +111,7 @@ export type StaySave = (door: StayDoor, fd: FormData) => Promise<StayResult>;
 
 export function useStaySubmit(
   door: StayDoor,
-  onSaved?: (saved: { leftOut?: string[] }) => void,
+  onSaved?: (saved: { leftOut?: string[]; note?: string }) => void,
   resetOnSaved = true,
   save: StaySave = saveInPlace,
   onRefused?: () => void,
@@ -173,7 +173,7 @@ export function useStaySubmit(
     </p>
   ) : null;
   const saved = note ? (
-    <p role="status" className="text-[12.5px] leading-snug text-success-800" data-stay-saved={door}>
+    <p role="status" className="whitespace-pre-line text-[12.5px] leading-snug text-success-800" data-stay-saved={door}>
       {note}
     </p>
   ) : null;

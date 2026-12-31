@@ -106,41 +106,66 @@ function fullNameOf(g: Pick<SponsorGuestRow, 'first_name' | 'last_name' | 'displ
   return parts.join(' ') || (g.display_name ?? '').trim();
 }
 
+/** The four boxes of "Edit details", what each is called and how much it holds. */
+export const SPONSOR_BOXES = {
+  full_name: { label: 'Full name', max: 200 },
+  relationship_note: { label: 'Relationship', max: 200 },
+  email: { label: 'Email', max: 200 },
+  phone: { label: 'Phone', max: 40 },
+} as const;
+export type SponsorBox = keyof typeof SPONSOR_BOXES;
+
+export type SponsorEdit = {
+  write: { first_name?: string; last_name?: string; notes?: string | null; email?: string | null; mobile?: string | null };
+  /** Boxes this save changed that another screen had changed too: the later save stands, and one calm line says so. */
+  over: SponsorBox[];
+};
+
 /**
  * ✍️ What "Edit details" on a sponsor writes on their guest row: only the boxes that differ from what the sheet read
  * (`<name>_was`). A sheet from before those were sent answers `reload`: it can't say what was typed and what was not.
  * The name shows in one box and is kept in two columns, so an untouched name is never split again ("Maria Clara" ·
- * "Santos" stays), and a changed one keeps the first name it still begins with.
+ * "Santos" stays), and a changed one keeps the first name it still begins with. A changed box that holds too much is
+ * refused, never cut.
  */
-export function sponsorEditPatch(
+export function sponsorEdit(
   form: { get(name: string): FormDataEntryValue | null },
-  held: { first_name: string | null; last_name: string | null },
-): { first_name?: string; last_name?: string; notes?: string | null; email?: string | null; mobile?: string | null } | 'reload' {
-  const text = (name: string, max: number) => {
+  held: Pick<SponsorGuestRow, 'first_name' | 'last_name' | 'display_name' | 'notes' | 'email' | 'mobile'>,
+): SponsorEdit | 'reload' | { tooLong: SponsorBox } {
+  const text = (name: string) => {
     const v = form.get(name);
-    return typeof v === 'string' ? v.trim().slice(0, max) : null;
+    return typeof v === 'string' ? v.trim() : null;
   };
-  const patch: Exclude<ReturnType<typeof sponsorEditPatch>, 'reload'> = {};
-  const boxes = [['full_name', 200], ['relationship_note', 200], ['email', 200], ['phone', 40]] as const;
-  for (const [name, max] of boxes) {
-    const now = text(name, max);
+  const stands: Record<SponsorBox, string | null> = { full_name: fullNameOf(held), relationship_note: held.notes, email: held.email, phone: held.mobile };
+  const edit: SponsorEdit = { write: {}, over: [] };
+  for (const name of Object.keys(SPONSOR_BOXES) as SponsorBox[]) {
+    const now = text(name);
     if (now === null) continue;
-    const was = text(`${name}_was`, max);
+    const was = text(`${name}_was`);
     if (was === null) return 'reload';
     if (now === was) continue;
-    if (name === 'relationship_note') patch.notes = now || null;
-    else if (name === 'email') patch.email = now || null;
-    else if (name === 'phone') patch.mobile = now || null;
+    if (now.length > SPONSOR_BOXES[name].max) return { tooLong: name };
+    const there = (stands[name] ?? '').trim();
+    if (there !== was && there !== now) edit.over.push(name);
+    if (name === 'relationship_note') edit.write.notes = now || null;
+    else if (name === 'email') edit.write.email = now || null;
+    else if (name === 'phone') edit.write.mobile = now || null;
     else {
       const full = now.replace(/\s+/g, ' ');
       const first = (held.first_name ?? '').trim().replace(/\s+/g, ' ');
       const [head = full, ...tail] = full.split(' ');
       const keeps = first !== '' && (full === first || full.startsWith(`${first} `));
-      patch.first_name = keeps ? first : head;
-      patch.last_name = (keeps ? full.slice(first.length).trim() : tail.join(' ')) || '—';
+      edit.write.first_name = keeps ? first : head;
+      edit.write.last_name = (keeps ? full.slice(first.length).trim() : tail.join(' ')) || '—';
     }
   }
-  return patch;
+  return edit;
+}
+
+/** "Phone was changed on another screen a moment ago. It now has yours." From the address, so only our own box names. */
+export function sponsorOverNote(raw: string | null | undefined): string | null {
+  const labels = (raw ?? '').split('.').flatMap((k) => (Object.hasOwn(SPONSOR_BOXES, k) ? [SPONSOR_BOXES[k as SponsorBox].label] : []));
+  return labels.length ? labels.map((l) => `${l} was changed on another screen a moment ago. It now has yours.`).join('\n') : null;
 }
 
 /**

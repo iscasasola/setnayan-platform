@@ -7,7 +7,7 @@ import { SPONSOR_ERROR_COPY, sponsorErrorKey } from './sponsor-error-copy';
 import { parseWalk } from '@/lib/sponsor-walks';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parseSponsorTier, parseSponsorSide, sponsorGuestSide } from '@/lib/event-sponsors';
-import { SPONSOR_ROLE_BY_TIER, sponsorEditPatch, sponsorTierOfRole, takeSponsorRole } from '@/lib/sponsor-guests';
+import { SPONSOR_ROLE_BY_TIER, sponsorEdit, sponsorTierOfRole, takeSponsorRole } from '@/lib/sponsor-guests';
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { generateEventConnections } from '@/app/dashboard/(account)/people/actions';
 import { refuseLimitedHelper, requireActingSeatOrThrow } from '@/lib/host-gate';
@@ -166,13 +166,13 @@ export async function updateSponsor(formData: FormData): Promise<void> {
       back(eventId, 'updated=1');
     }
 
-    // ✍️ Only the boxes that were changed are written (`sponsorEditPatch`): the guest's own card and another screen keep theirs.
+    // ✍️ Only the boxes that were changed are written (`sponsorEdit`): the guest's own card and another screen keep theirs.
     const fullName = clean(formData.get('full_name'), 200);
     if (fullName.length === 0) throw new Error(SPONSOR_ERROR_COPY.name_required);
     const admin = createAdminClient();
     const { data: held, error: heldErr } = await admin
       .from('guests')
-      .select('first_name, last_name')
+      .select('first_name, last_name, display_name, notes, email, mobile')
       .eq('guest_id', guestId)
       .eq('event_id', eventId)
       .is('deleted_at', null)
@@ -181,14 +181,16 @@ export async function updateSponsor(formData: FormData): Promise<void> {
       if (heldErr) logQueryError('updateSponsor (guests read)', heldErr, { event_id: eventId });
       throw new Error('read refused');
     }
-    const patch = sponsorEditPatch(formData, held);
-    if (patch === 'reload') throw new Error(SPONSOR_ERROR_COPY.reload);
-    if (patch.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.email)) throw new Error(SPONSOR_ERROR_COPY.email_invalid);
-    if (Object.keys(patch).length === 0) back(eventId, 'updated=1');
+    const edit = sponsorEdit(formData, held);
+    if (edit === 'reload') throw new Error(SPONSOR_ERROR_COPY.reload);
+    if ('tooLong' in edit) throw new Error(edit.tooLong === 'relationship_note' ? SPONSOR_ERROR_COPY.note_too_long : SPONSOR_ERROR_COPY.too_long);
+    const { write, over } = edit;
+    if (write.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(write.email)) throw new Error(SPONSOR_ERROR_COPY.email_invalid);
+    if (Object.keys(write).length === 0) back(eventId, 'updated=1');
 
     const { data, error } = await admin
       .from('guests')
-      .update(patch)
+      .update(write)
       .eq('guest_id', guestId)
       .eq('event_id', eventId)
       .is('deleted_at', null)
@@ -199,7 +201,7 @@ export async function updateSponsor(formData: FormData): Promise<void> {
     }
 
     revalidateSponsors(eventId);
-    back(eventId, 'updated=1');
+    back(eventId, `updated=1${over.length ? `&over=${over.join('.')}` : ''}`);
   } catch (e) {
     refused(eventId, e);
   }

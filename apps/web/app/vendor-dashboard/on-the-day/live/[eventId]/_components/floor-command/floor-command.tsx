@@ -48,7 +48,7 @@ import { StageNoteCompose } from '../stage-note-compose';
  * through the caller's own RLS; the seat lookup is a SECURITY DEFINER RPC with
  * its own five gates. Hiding a panel is presentation, never a boundary.
  */
-export async function FloorCommand({ eventId, coupleName }: SpecializationSurfaceProps) {
+export async function FloorCommand({ eventId, coupleName, look = false }: SpecializationSurfaceProps) {
   const supabase = await createClient();
 
   const [blocksRaw, grants, pendingAsk, seatingPublished, requestsActive, requests] =
@@ -74,6 +74,8 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
       })),
     ]);
 
+  // What the hosts lent this person themselves stays theirs, whatever their role at the shop.
+  const mayRun = !look || grants.schedule === 'edit';
   const panel = decideRequestsPanel(requests);
   const model = buildFloorCommand({
     blocks: blocksRaw ?? [],
@@ -83,7 +85,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
   });
 
   // 🗓 The crew's open skip asks (owner 2026-11-05) — only when the running order is open to this coordinator.
-  const crewAsks = model.schedule.state === 'ready' ? await readCrewSkipAsks(supabase, eventId) : [];
+  const crewAsks = mayRun && model.schedule.state === 'ready' ? await readCrewSkipAsks(supabase, eventId) : [];
 
   // Only offer what the host has not already shared.
   const askable = FLOOR_REQUESTABLE_AREAS.filter((a) => !grants[a]) as DelegateArea[];
@@ -94,7 +96,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
         Running {coupleName}’s floor — call each part, find a guest’s seat, work the requests.
       </p>
 
-      {model.needsHostAccess ? (
+      {model.needsHostAccess && !look ? (
         // The floor console is the coordinator's specialization: their own ask is the hosts' to answer.
         <AskAccess
           eventId={eventId}
@@ -106,7 +108,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
         />
       ) : null}
 
-      {model.schedule.state === 'ready' ? (
+      {!mayRun ? null : model.schedule.state === 'ready' ? (
         <>
           <hr className="border-[color:var(--m-line)]" />
           <ScheduleUpdater
@@ -126,7 +128,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
           ADDRESSED to one supplier — granting the emcee event-member access was
           rejected, because a member can read the couple's private schedule
           notes. Renders only when this event actually has a host booked. */}
-      <StageNoteCompose eventId={eventId} />
+      {look ? null : <StageNoteCompose eventId={eventId} />}
 
       <hr className="border-[color:var(--m-line)]" />
 
@@ -202,6 +204,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
                 eventId={eventId}
                 initialRows={requests.rows}
                 side={requests.side}
+                look={look}
               />
               <ActionButton tone="neutral" quiet icon={<ArrowRight aria-hidden />} label="Open the full desk" href="/vendor-dashboard/on-the-day" />
             </>

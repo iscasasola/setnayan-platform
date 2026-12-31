@@ -25,6 +25,7 @@ function client(seat: { role: string; duty: string } | null, opts: { owns?: bool
       select: () => q,
       eq: () => q,
       is: () => q,
+      limit: () => q,
       maybeSingle: async () => ({ data: table === 'vendor_profiles' && opts.owns ? { vendor_profile_id: SHOP } : null, error: null }),
       then: (ok: (v: unknown) => unknown) =>
         Promise.resolve({ data: table === 'vendor_team_members' && seat ? [{ ...seat, branch_id: null }] : [], error: null }).then(ok),

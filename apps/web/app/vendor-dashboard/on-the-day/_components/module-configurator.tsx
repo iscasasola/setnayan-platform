@@ -35,7 +35,7 @@ export function ModuleConfigurator({
 }: {
   eventId: string;
   modules: ConfiguratorModule[];
-  /** Why the switches don't turn: a teammate who doesn't choose the shop's tools, or a role that couldn't be read. */
+  /** For a teammate who works the event but doesn't choose its tools: the switches show, and don't turn; this says why. */
   closed?: string | null;
 }) {
   const [state, setState] = useState<Record<string, boolean>>(

@@ -96,7 +96,8 @@ import {
 } from './_components/on-demand';
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readVendorStanding, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
+import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -584,7 +585,7 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
     );
   }
 
-  const [tools, blocks] = await Promise.all([
+  const [tools, blocks, dayPart] = await Promise.all([
     readEventTools({
       supabase,
       vendorProfileId: profile.vendor_profile_id,
@@ -593,11 +594,12 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
       bookedCategories: input.brief?.booked_categories ?? null,
     }),
     fetchRunOfShowBlocks(booking.eventId),
+    readDayReach(supabase, input.userId, profile.vendor_profile_id, booking.eventId),
   ]);
-  // The owner and Shop Managers choose the shop's tools; everybody else on the team sees what is on. A role that
-  // couldn't be read says that, never that somebody else decides.
-  const standing = await readVendorStanding(supabase, input.userId, profile.vendor_profile_id).catch(() => 'unread' as const);
-  const toolsClosed = standing === 'unread' ? 'We couldn’t load your role just now. Reload to change these.' : canManageVendor(standing?.role ?? null) ? null : 'The owner or a Shop Manager chooses these.';
+  // Who may change the day's lists; everybody else sees them, with one line that says who does.
+  const look = dayPart === null || dayPart === 'unread' ? (dayPart === 'unread' ? DAY_ROLE_NOT_READ : DAY_ONLY_LOOKS) : null;
+  // Which tools are on is chosen by whoever has the client; everybody else on the team sees what is on.
+  const toolsClosed = dayPart === 'change' ? null : dayPart === 'unread' ? 'We couldn’t load your role just now. Reload to change these.' : TOOLS_ARE_CHOSEN_BY;
   const scheduleHref = run ? `/dashboard/${booking.eventId}/schedule` : `/vendor-dashboard/clients/${booking.eventId}?tab=schedule`;
 
   return (
@@ -605,7 +607,7 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
       {/* 📣 Post an update (cut 6, 2026-11-14) — the shipped status presets, as ONE button on top of every booked event's
           page and every day (it was drawn only on the day, under the tools). Renders itself away when its control is
           dark, or for the coordinator, who reads the inbox instead. */}
-      {input.kind !== 'coordinator' ? <VendorStatusUpdates eventId={booking.eventId} /> : null}
+      {input.kind !== 'coordinator' ? <VendorStatusUpdates eventId={booking.eventId} look={look !== null} /> : null}
       <div id="hub-tools" className="scroll-mt-28" data-tour="hub-setup">
         {tools ? (
           <ModuleConfigurator eventId={booking.eventId} modules={tools} closed={toolsClosed} />
@@ -615,7 +617,7 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
       </div>
       <HubRunOfShow blocks={blocks} moreHref={input.opensClient || run ? scheduleHref : null} all={!input.opensClient && !run} />
       {coordinatorDoors}
-      {isToday ? await onTheDayBody(input, booking) : null}
+      {isToday ? await onTheDayBody(input, booking, look) : null}
     </div>
   );
 }
@@ -681,8 +683,9 @@ async function readEventTools({
  * and delivery for a photo trade (else the trade's own door), the shot list, reporting to the coordinator, capture for
  * the website and recap, and the guest-review QR. Read only on the day.
  */
-async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Promise<ReactNode> {
+async function onTheDayBody(input: SetupInput, booking: { eventId: string }, lookLine: string | null): Promise<ReactNode> {
   const { profile, kind, coupleName, invited, attending, opensClient } = input;
+  const look = lookLine !== null;
   const admin = createAdminClient();
   // Delivery-to-the-couple + editorial-media counts — both keyed on today's event. Admin reads (couple-scoped
   // tables); the vendor is already booked-gated by the RPC / room read above.
@@ -753,6 +756,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
       <HubEyebrow about={`Today's tools, open ${HUB_OPEN_WINDOW_PLAIN}. The Hub has the run of the day itself.`}>
         The Day
       </HubEyebrow>
+      {lookLine ? <p className="text-sm text-[color:var(--m-slate-2)]" data-day-look="">{lookLine}</p> : null}
       {/* 🪑 Find a guest's seat — today's booked event's shipped scanner, one row (S9, owner 2026-10-29). */}
       <SeatFinderRow eventId={booking.eventId} name={coupleName} />
 
@@ -771,7 +775,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
             <div className="mt-3 h-2 overflow-hidden rounded-full" style={{ background: 'var(--m-line-soft)' }}>
               <div className="h-full rounded-full transition-all" style={{ width: `${deliveryUnread ? 0 : DELIVERY_PCT}%`, background: 'var(--m-sage-deep)' }} />
             </div>
-            <p className="mt-3 text-xs text-[color:var(--m-slate-2)]">They see these updates live. Post your album link + mark complete from the brief.</p>
+            <p className="mt-3 text-xs text-[color:var(--m-slate-2)]">They see these updates live.{look ? null : ' Post your album link + mark complete from the brief.'}</p>
           </div>
           <div className="sn-tile">
             <div className="flex items-center gap-2">
@@ -790,16 +794,16 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
           </div>
         </div>
       ) : opensClient || kind === 'caterer' ? (
-        <NonPhotoConsole kind={kind} eventId={booking.eventId} />
+        <NonPhotoConsole kind={kind} eventId={booking.eventId} look={look} />
       ) : null}
 
       {/* Shot list — saved to event_shot_list_items (DAY-10) and read by the couple on their vendor workspace. */}
       {kind === 'photo' ? (
-        <ShotListSection eventId={booking.eventId} eventName={coupleName} />
+        <ShotListSection eventId={booking.eventId} eventName={coupleName} look={look} />
       ) : null}
 
-      {/* Capture for your website + their recap. */}
-      <div>
+      {/* Capture for your website + their recap — work, so not drawn for somebody who only looks. */}
+      {look ? null : <div>
         <h2 className="sn-sec">Capture for your website + their recap</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <CaptureCard
@@ -831,7 +835,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
             />
           ) : null}
         </div>
-      </div>
+      </div>}
 
       {/* Instant reviews from guests — the review QR. */}
       <div>
@@ -1087,9 +1091,11 @@ const BOOKED_PAGE_ICON: Record<string, typeof Users> = {
 function ShotListSection({
   eventId,
   eventName,
+  look,
 }: {
   eventId: string | null;
   eventName: string | null;
+  look: boolean;
 }) {
   if (!eventId) {
     return (
@@ -1114,7 +1120,7 @@ function ShotListSection({
     <div>
       <h2 className="sn-sec">Shot list · the couple can follow along</h2>
       <div className="mt-3">
-        <ShotList eventId={eventId} eventName={eventName ?? 'this event'} />
+        <ShotList eventId={eventId} eventName={eventName ?? 'this event'} look={look} />
       </div>
     </div>
   );
@@ -1179,9 +1185,11 @@ function CaptureCard({
 function NonPhotoConsole({
   kind,
   eventId,
+  look,
 }: {
   kind: Exclude<DayOfConsoleKind, 'photo'>;
   eventId: string | null;
+  look: boolean;
 }) {
   // "Your event brief" · "Run the floor … from the couple's brief" · "Your
   // setlist". All three are the BRIEF, so the section is named — a bare client
@@ -1246,7 +1254,7 @@ function NonPhotoConsole({
       {/* Coordinators get their day-of issues log inline (device-local, offline
           tolerant) — the shipped command-center tool, preserved through the
           reskin. */}
-      {kind === 'coordinator' && eventId ? <IssuesLog eventId={eventId} /> : null}
+      {kind === 'coordinator' && eventId ? <IssuesLog eventId={eventId} look={look} /> : null}
     </div>
   );
 }

@@ -52,7 +52,7 @@ function makeId(): string {
  * The switch. Renders the shipped local log until the server says the shared
  * stream is live for this caller, then swaps to the one inbox.
  */
-export function IssuesLog({ eventId }: { eventId: string }) {
+export function IssuesLog({ eventId, look = false }: { eventId: string; look?: boolean }) {
   const [inbox, setInbox] = useState<
     { rows: DayRequestRow[]; side: 'coordinator' | 'vendor' } | null
   >(null);
@@ -75,8 +75,10 @@ export function IssuesLog({ eventId }: { eventId: string }) {
   }, [eventId]);
 
   if (inbox) {
-    return <RequestsInbox eventId={eventId} initialRows={inbox.rows} side={inbox.side} />;
+    return <RequestsInbox eventId={eventId} initialRows={inbox.rows} side={inbox.side} look={look} />;
   }
+  // The log kept on this phone is written by whoever works the day; somebody who only looks has none.
+  if (look) return null;
   return <LocalIssuesLog eventId={eventId} />;
 }
 

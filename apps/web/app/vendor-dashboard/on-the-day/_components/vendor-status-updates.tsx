@@ -70,8 +70,11 @@ function timeOf(iso: string): string {
 export function VendorStatusUpdates({
   eventId,
   initial,
+  look = false,
 }: {
   eventId: string | null;
+  /** This person reads the day and changes nothing in it: nothing to post, so nothing is drawn. */
+  look?: boolean;
   /** The labs' fixtures (`/dev/supplier-lab`): drawn as read, with no read of their own. Never passed by a real page. */
   initial?: DayRequestRow[];
 }) {
@@ -171,7 +174,7 @@ export function VendorStatusUpdates({
   }
 
   // Dark control, no booking, or still resolving → render nothing at all.
-  if (!ready || !active || !eventId) return null;
+  if (look || !ready || !active || !eventId) return null;
 
   const mine = rows.filter((r) => r.origin === 'vendor').slice(0, 5);
 

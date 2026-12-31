@@ -8,6 +8,7 @@ import { fetchSongRequestsPaused } from '@/lib/vendor-dayof-config';
 import { buildVendorSets, fetchVendorEventSets } from '@/lib/vendor-sets';
 import { groupPicksBySlot } from '@/lib/playlist';
 import { SetsPanel } from './sets-panel';
+import { LookSets } from '../hub-tools/look-tool';
 import { fetchActSongRequests } from '../../../../actions';
 import { RequestsInbox } from './requests-inbox';
 import {
@@ -75,7 +76,7 @@ import { ActionButton } from '@/components/action-button';
  * one of that same user's booked music acts. Worth knowing before this read is
  * copied somewhere the mounting rules differ.
  */
-export async function SongDesk({ eventId, vendorProfileId, coupleName }: SpecializationSurfaceProps) {
+export async function SongDesk({ eventId, vendorProfileId, coupleName, look = false }: SpecializationSurfaceProps) {
   const supabase = await createClient();
 
   // Independent reads → one parallel batch, matching the repertoire page's own
@@ -163,7 +164,7 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName }: Special
           the gaps; a setlist is what you built beforehand and open when you want
           it. A band mid-set should not scroll past six expanded sets to reach a
           pending request. */}
-      <SetsPanel eventId={eventId} sets={sets} repertoire={repertoire} />
+      {look ? <LookSets title="Your sets" icon={Music} sets={sets} /> : <SetsPanel eventId={eventId} sets={sets} repertoire={repertoire} />}
 
       <ConsoleRule />
       <ActionButton

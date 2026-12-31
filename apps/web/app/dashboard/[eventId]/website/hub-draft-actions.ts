@@ -68,6 +68,8 @@ import { deleteOwnScene } from '@/lib/own-scene-delete';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { placeOf } from '@/lib/place-moved';
+import { tellBookedOfPlace } from '@/lib/place-moved.server';
 import { parsePrintDetails } from '@/lib/print-pieces';
 import { updatePrintDetails } from '@/lib/print-details-write';
 import { updateJsonColumn, type JsonColumnClient } from '@/lib/update-json-column';
@@ -701,6 +703,10 @@ export async function hubDraftAction(
         .select('event_id');
       if (evErr || !Array.isArray(evRows) || evRows.length === 0) {
         return { ok: false, intent, error: 'Could not apply your changes. Nothing was changed.' };
+      }
+      if ('std_film_venue_name' in eventsPatch || 'venue_address' in eventsPatch) {
+        const now = { ...live.events, ...eventsPatch };
+        await tellBookedOfPlace({ eventId, before: placeOf(live.events), after: placeOf(now) });
       }
       // 🎁 Turning Papic back on arms no free pool any more (owner 16 Nov 2026, "Free 50 Papic credits REMOVED").
     }

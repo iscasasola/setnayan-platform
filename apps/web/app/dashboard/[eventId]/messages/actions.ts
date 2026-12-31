@@ -64,6 +64,9 @@ export async function withdrawInquiry(formData: FormData) {
   redirect(`/dashboard/${eventId}/messages`);
 }
 
+/** A refusal is an ANSWER: the form says it under its button and keeps the address typed (`SafeForm`). */
+const notStarted = (message: string) => ({ status: 'error' as const, message });
+
 export async function startThreadByVendorEmail(formData: FormData) {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
   const eventId = formData.get('event_id');
@@ -73,9 +76,7 @@ export async function startThreadByVendorEmail(formData: FormData) {
   }
   const email = vendorEmail.trim().toLowerCase();
   if (email.length === 0) {
-    return redirect(
-      `/dashboard/${eventId}/messages?error=${encodeURIComponent('Supplier email is required')}`,
-    );
+    return notStarted('Supplier email is required');
   }
 
   const supabase = await createClient();
@@ -95,9 +96,7 @@ export async function startThreadByVendorEmail(formData: FormData) {
   // exactly (no ILIKE wildcards) and answers only the shop's id and name.
   const vendor = await lookupExistingVendorByEmail(createAdminClient(), email);
   if (!vendor) {
-    return redirect(
-      `/dashboard/${eventId}/messages?error=${encodeURIComponent('No Setnayan supplier with that contact email.')}`,
-    );
+    return notStarted('No Setnayan supplier with that contact email.');
   }
 
   // 🧪 A real couple never messages a demo shop; a demo event messages only demo shops (owner 2026-11-06,
@@ -107,7 +106,7 @@ export async function startThreadByVendorEmail(formData: FormData) {
     vendorProfileId: vendor.vendor_profile_id,
   });
   if (demoRefusal) {
-    return redirect(`/dashboard/${eventId}/messages?error=${encodeURIComponent(demoRefusal)}`);
+    return notStarted(demoRefusal);
   }
 
   // Iteration 0019 § Gate — a couple must FOLLOW before a thread can be
@@ -141,11 +140,7 @@ export async function startThreadByVendorEmail(formData: FormData) {
     // by RLS, and a swallowed failure here would surface as an unexplained
     // "could not start the thread" one step later.
     if (!followed.ok) {
-      return redirect(
-        `/dashboard/${eventId}/messages?error=${encodeURIComponent(
-          `Could not start a thread with ${vendor.business_name}: ${followed.message}`,
-        )}`,
-      );
+      return notStarted(`Could not start a thread with ${vendor.business_name}: ${followed.message}`);
     }
   }
 
@@ -169,9 +164,8 @@ export async function startThreadByVendorEmail(formData: FormData) {
     .single();
 
   if (insertErr || !thread) {
-    return redirect(
-      `/dashboard/${eventId}/messages?error=${encodeURIComponent(demoRefusalFromDbError(insertErr) ?? insertErr?.message ?? 'Could not start thread')}`,
-    );
+    if (insertErr) console.error('[messages] start chat failed:', insertErr.message);
+    return notStarted(demoRefusalFromDbError(insertErr) ?? 'Could not start this chat just now. Please try again.');
   }
 
   revalidatePath(`/dashboard/${eventId}/messages`);

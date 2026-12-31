@@ -5878,7 +5878,7 @@ export async function addManualSupplier(
       detailsFd.set('inclusions', typeof inclusions === 'string' ? inclusions : '');
       for (const c of covers) detailsFd.append('covers', c);
       detailsFd.set(DETAILS_START_FIELD, detailsStart({ inclusions: [], covers: [] }, {}));
-      await updateHostServiceDetails(detailsFd);
+      if (await updateHostServiceDetails(detailsFd)) warnings.push('what they cover');
     } catch {
       warnings.push('what they cover');
     }
@@ -6350,7 +6350,8 @@ export async function updateSelfAddedSupplier(
       for (const k of ['address', 'address_was']) cardFd.set(k, now.address);
     }
     cardFd.set(PAY_WAYS_START_FIELD, JSON.stringify({ was: start.opened.payWays ?? [], base: start.base }));
-    await saveSelfAddedServiceCard(cardFd);
+    const refusal = await saveSelfAddedServiceCard(cardFd);
+    if (refusal) return refusal;
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';
     return { status: 'error', message: msg || 'Could not save their details.' };
@@ -6442,7 +6443,7 @@ export async function updateSelfAddedSupplier(
         if (typeof c === 'string') detailsFd.append('covers', c);
       }
       detailsFd.set(DETAILS_START_FIELD, detailsStart({ inclusions: typedLines(start.opened.inclusions), covers: start.opened.covers }, start.base));
-      await updateHostServiceDetails(detailsFd);
+      if (await updateHostServiceDetails(detailsFd)) failed('what they cover', DETAIL_BOXES);
     } catch {
       failed('what they cover', DETAIL_BOXES);
     }

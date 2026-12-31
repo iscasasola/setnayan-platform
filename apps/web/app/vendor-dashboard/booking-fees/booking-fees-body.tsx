@@ -1,7 +1,7 @@
 import { feeOnHoldWords, asksToBePaid, BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
 import { Check, Info, ReceiptText } from 'lucide-react';
 import { ORDER_STATUS_LABEL, formatPhp, type OrderRow, type OrderStatus } from '@/lib/orders';
-import { feeOrderDescriptionNow, feeOrderTotalPhp, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { feeOrderDescriptionNow, feeOrderTotalPhp, isFeeOrderPayable, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
 import type { WaivedFeeCharge } from '@/lib/booking-fee-disclosure';
 import { carryWaitingLine } from '@/lib/booking-fee-carry';
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
@@ -22,6 +22,11 @@ export function feeStatusTone(status: OrderStatus): Exclude<ShopPillTone, 'actio
   if (status === 'awaiting_payment' || status === 'submitted') return 'warn';
   if (status === 'paid' || status === 'fulfilled') return 'success';
   return 'ink';
+}
+
+/** What the pill says. A bill nobody has paid is "To pay"; one with money on its way has words of its own (`BILL_SENT_WORDS`). */
+export function feeStatusWord(status: OrderStatus): string {
+  return isFeeOrderPayable(status) ? 'To pay' : ORDER_STATUS_LABEL[status];
 }
 
 function fmtDate(s: string) {
@@ -199,7 +204,7 @@ function FeeGroup({ title, tone, orders, sent, say, unpaid = false }: { title: s
               </>
             }
             sub={say ? say(o) : `${feeOrderDescriptionNow(o.description, o.status, { nothingSent: unpaid }) || 'Setnayan booking fee'} · ${fmtDate(o.created_at)}`}
-            end={<ShopPill tone={feeStatusTone(o.status)}>{said(o) ?? ORDER_STATUS_LABEL[o.status]}</ShopPill>}
+            end={<ShopPill tone={feeStatusTone(o.status)}>{said(o) ?? feeStatusWord(o.status)}</ShopPill>}
           />
         ))}
       </PartList>

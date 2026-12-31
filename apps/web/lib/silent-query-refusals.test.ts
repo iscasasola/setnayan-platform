@@ -251,7 +251,7 @@ test('the song-desk probe passes the tiles it already holds', () => {
   const probe = src.slice(src.indexOf("key: 'song-desk-narrowing'"));
   assert.match(
     probe,
-    /resolveSongDeskAccess\([\s\S]*?tilesForVendorCategories\(pair\.bookedCategories\)/,
+    /const here = bookedForOf\(\{ categories: pair\.bookedCategories \}\);[\s\S]*?resolveSongDeskAccess\([\s\S]*?here,\s*\)/,
     'The probe is asking the gate to fetch the narrowing itself again. That ' +
       'fetch reads get_vendor_event_brief, which refuses service_role with ' +
       '42501 not_a_vendor — so the narrowing arrives null, both calls become ' +
@@ -264,18 +264,12 @@ test('the gate still fetches the narrowing for every vendor-facing caller', () =
   const gate = code(read('lib/song-desk-gate.ts'));
   assert.match(
     gate,
-    /knownEventTiles !== undefined \? knownEventTiles : await fetchBookedTiles\(/,
+    /known \?\? \(await readBookedFor\(/,
     'The pre-resolved tiles must be an OPT-IN. If the fetch is gone, a vendor ' +
       'session silently stops narrowing and the paywall reads wrong for them.',
   );
-  // `undefined` means "fetch"; `null` means "decline to narrow" and is a real,
-  // documented value. Collapsing them with `??` would make an explicit null
-  // trigger a fetch the caller was trying to avoid.
-  assert.doesNotMatch(
-    gate,
-    /knownEventTiles \?\? await fetchBookedTiles\(/,
-    '`??` conflates the caller saying "do not narrow" with saying nothing',
-  );
+  // There is no "do not narrow" value to hand over any more: a booking that couldn't be read is refused, not widened.
+  assert.match(gate, /if \(booked === 'unread'\) return \{ ok: false, error: BOOKING_NOT_READ \};/);
 });
 
 /* ══════════════════════════════════════════════════════════════════════════

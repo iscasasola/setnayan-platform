@@ -79,6 +79,12 @@ import { routes } from '@/lib/routes';
 /** Where a vendor starts an upgrade. The one canonical route (the same href the
  *  subscription surfaces and every other vendor upsell already point at). */
 export const SPECIALIZATION_UPGRADE_HREF = '/vendor-dashboard/subscription';
+/** The booking says "Other", and the shop has more than one desk: none opens until it names the service. */
+export const BOOKING_NAMES_NO_SERVICE =
+  'This booking doesn’t say which of your services it’s for, so your desk isn’t open. The hosts can name it: they ask for the service on your shop page.';
+/** The booking couldn't be read. Never "you have no desk". */
+export const DESK_NOT_READ = 'We couldn’t load what you’re booked for, so your desk isn’t open yet. Reload in a moment.';
+
 /** Where a shop gets Verified — the door for a free desk held back until then. */
 export const SPECIALIZATION_VERIFY_HREF = routes.vendorDashboard.verify();
 
@@ -161,6 +167,8 @@ export type DayOfFrameModel = {
   genericDomId: string;
   specialization: DayOfFrameSpecialization | null;
   upsell: DayOfFrameUpsell | null;
+  /** Why no desk is here, when the booking is the reason: one line in the desk's place. */
+  deskNote: string | null;
   /**
    * Jump-nav items, in render order. EMPTY when there is only one section —
    * a one-item nav is chrome with no job. Every `href` points at a section this
@@ -216,7 +224,9 @@ export function buildDayOfFrame(input: {
   // No set for this category → generic kit is the whole kit, and there is
   // nothing to upsell. One section, so no nav.
   if (!access.eligibleSet) {
-    return { ...base, specialization: null, upsell: null, nav: [], roleChoices: [] };
+    const deskNote =
+      access.reason === 'booking_unread' ? DESK_NOT_READ : access.reason === 'booking_names_no_service' ? BOOKING_NAMES_NO_SERVICE : null;
+    return { ...base, specialization: null, upsell: null, deskNote, nav: [], roleChoices: [] };
   }
 
   // ── Which desk is mounted ────────────────────────────────────────────────
@@ -271,6 +281,7 @@ export function buildDayOfFrame(input: {
     ...base,
     specialization,
     upsell,
+    deskNote: null,
     nav: [
       { id: GENERIC_DOM_ID, label: 'Your tools', href: `#${GENERIC_DOM_ID}` },
       { id: SPECIALIZATION_DOM_ID, label: def.label, href: `#${SPECIALIZATION_DOM_ID}` },

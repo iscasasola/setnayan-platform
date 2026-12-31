@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveSongDeskAccess } from '@/lib/song-desk-gate';
-import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
+import { bookedForOf } from '@/lib/vendor-event-roles';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { BOOKED_VENDOR_STATUSES } from '@/lib/vendors';
 import type { SongRequestDoor } from '@/lib/guest-song-request-rule';
@@ -99,7 +99,7 @@ export async function eventSongRequestDoor(
       Array.isArray(p.services) ? p.services : [],
       eventId,
       booked.map((b) => b.eventId),
-      tilesForVendorCategories(cats.length > 0 ? cats : null),
+      bookedForOf({ categories: cats }),
     );
     if (access.ok) {
       anActCanRead = true;

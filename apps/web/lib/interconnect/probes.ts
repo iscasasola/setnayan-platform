@@ -1,9 +1,11 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
+import { tilesForVendorCategories, tilesOfServiceNames } from '@/lib/vendor-category-taxonomy';
 import { resolveSongDeskAccess } from '@/lib/song-desk-gate';
 import { resolveVendorSpecializationAccessForVendor } from '@/lib/vendor-specialization-gate.server';
-import { holdsSpecialization } from '@/lib/vendor-specialization-gate';
+import { desksForBooking, holdsAnySpecialization } from '@/lib/vendor-specialization-gate';
+import { bookedForOf } from '@/lib/vendor-event-roles';
+import { MUSIC_CANONICALS } from '@/lib/songs';
 import { eventSkuActive } from '@/lib/entitlements';
 import { fetchVendorPoolBookings } from '@/lib/vendor-schedule';
 import { fetchGuestsByEvent } from '@/lib/guests';
@@ -94,7 +96,9 @@ async function fetchBookedPairs(): Promise<BookedPair[]> {
 function deskIsReachable(pair: BookedPair): boolean {
   const tiles = tilesForVendorCategories(pair.bookedCategories);
   if (tiles === null) return true; // declined to narrow — access unaffected
-  return tiles.some((t) => pair.services.includes(t));
+  // The shop's list holds categories and services, not tiles: both sides go through the one translation.
+  const own = tilesOfServiceNames(pair.services);
+  return tiles.some((t) => own.includes(t));
 }
 
 /**
@@ -254,16 +258,19 @@ const songDeskNarrowingLockout: Probe = {
 
     for (const pair of pairs) {
       const booked = [pair.eventId]; // this row IS the booking
+      // Booked for something else than music: no desk is the right answer, not a lockout.
+      const here = bookedForOf({ categories: pair.bookedCategories });
+      if (here !== 'unread' && !here.other && !here.tiles.some((t) => MUSIC_CANONICALS.has(t))) continue;
+      if (desksForBooking(pair.services, here).none === 'booking_names_no_service') continue;
 
       // Entitlement alone — narrowing suppressed by asking about an event the
       // brief cannot classify is not reliable, so ask the specialization
-      // resolver directly with eventTiles = null (its documented "do not
+      // resolver directly with no booking at all (its documented "do not
       // narrow" input).
       const bare = await resolveVendorSpecializationAccessForVendor(admin, pair.vendorProfileId, {
         services: pair.services,
-        eventTiles: null,
       });
-      if (!holdsSpecialization(bare, 'song_desk')) continue; // honest paywall
+      if (!holdsAnySpecialization(bare, 'song_desk')) continue; // honest paywall
       entitled += 1;
 
       /*
@@ -293,7 +300,7 @@ const songDeskNarrowingLockout: Probe = {
         pair.services,
         pair.eventId,
         booked,
-        tilesForVendorCategories(pair.bookedCategories),
+        here,
       );
       if (real.ok) reaching += 1;
     }

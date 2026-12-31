@@ -27,6 +27,7 @@ const NEED_NOT_ASK: Record<string, string> = {
   'app/(shell)/explore/actions.ts · saveVendorToPicks': 'adds a supplier that is only being considered',
   'app/dashboard/[eventId]/vendors/_actions/unlock-category.ts · unlockCategoryWithInquiry': 'adds suppliers that are only being considered',
   'app/dashboard/[eventId]/vendors/actions.ts · updateVendorCosts': 'writes amounts and counts only',
+  'app/dashboard/[eventId]/vendors/actions.ts · addManualSupplier': 'adds a supplier no shop holds yet; its payments book nothing in the database',
   'app/dashboard/[eventId]/vendors/actions.ts · attachManualVendorToCategory': 'adds a supplier that is only being considered',
   'app/dashboard/[eventId]/vendors/actions.ts · attachMarketplaceVendorToCategory': 'adds a supplier that is only being considered',
   'app/dashboard/[eventId]/vendors/actions.ts · saveSelfAddedPriceBasis': 'writes amounts only',
@@ -72,11 +73,13 @@ const notReadable = (arg: string) => /^\s*[\w.]+\s*(,|$)/.test(arg) || /\.\.\.\w
 /** Where in this text a place, or the booking behind it, is written. */
 function placeWrites(text: string, functions: Set<string>): number[] {
   const at: number[] = [];
-  for (const m of text.matchAll(/\.from\('(event_vendors|event_manual_vendors|events)'\)\s*\.(insert|upsert|update|delete)\(/g)) {
+  for (const m of text.matchAll(/\.from\('(event_vendors|event_manual_vendors|event_vendor_payments|events)'\)\s*\.(insert|upsert|update|delete)\(/g)) {
     const arg = inBrackets(text, m.index + m[0].length - 1);
     const [, table, verb] = m;
     if (table === 'events') {
       if (verb === 'update' && (TYPED.test(arg) || (notReadable(arg) && TYPED.test(text)))) at.push(m.index);
+    } else if (table === 'event_vendor_payments') {
+      if (verb === 'insert') at.push(m.index); // A payment books a supplier that joined by the hosts' link, in the database.
     } else if (verb === 'delete') at.push(m.index);
     else if (table === 'event_manual_vendors') {
       if (verb === 'update' && (notReadable(arg) || CARD.test(arg))) at.push(m.index);
@@ -138,7 +141,7 @@ test('no excuse outlives its door, and none is added by accident', () => {
   assert.deepEqual(Object.keys(NEED_NOT_ASK).filter((k) => !quiet.has(k)), [], 'This door is gone, renamed, or asks now: take it off the list.');
   assert.deepEqual(Object.keys(FUNCTIONS_THAT_NEED_NOT).filter((f) => !FUNCTIONS.has(f)), [], 'This function is gone or writes no such column now: take it off the list.');
   // Only down. Raise it on purpose, with the reason beside the new name.
-  assert.ok(Object.keys(NEED_NOT_ASK).length <= 11, 'A new door that does not ask');
+  assert.ok(Object.keys(NEED_NOT_ASK).length <= 12, 'A new door that does not ask');
   assert.ok(Object.keys(FUNCTIONS_THAT_NEED_NOT).length <= 4, 'A new database function that is not asked about');
   for (const why of [...Object.values(NEED_NOT_ASK), ...Object.values(FUNCTIONS_THAT_NEED_NOT)]) assert.ok(why.length > 15, 'Say why.');
 });
@@ -153,6 +156,7 @@ test('the finder sees each kind of write, and an ask that comes too late', () =>
     "await db.from('event_manual_vendors').update({ address });",
     "await db.from('events').update({ venue_name: name });",
     "patch.std_film_venue_name = name; await db.from('events').update(patch);",
+    "await db.from('event_vendor_payments').insert({ amount });",
     "await db.rpc('book_it', { id });",
   ]) {
     assert.equal(seen(write), false, write);

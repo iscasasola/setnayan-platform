@@ -34,6 +34,7 @@ import {
   type MakeQuoteExtraLine,
   makeQuoteOfferStart,
   makeQuoteRefusal,
+  cardsForGuests,
   type MakeQuoteCardOption,
   openingQuoteNote,
   QUOTE_NOTE_MAX,
@@ -46,6 +47,7 @@ import { LowestRow, UnderLowestLine } from './lowest-price';
 import { QuoteReceipt, ReceiptPlanRow, receiptPlanProblem, receiptSchedule } from './quote-receipt';
 import type { JewelSetQuoteGroup } from '@/lib/jewel-set';
 import { heardOrLeft } from '@/lib/heard';
+import { useQuoteGuests } from '../quote-guests';
 import { typedCentavos } from '@/lib/read-pesos';
 
 export const MAKE_A_QUOTE_TITLE = 'Make a quote';
@@ -83,6 +85,9 @@ export function MakeQuoteCard({
     if (!seed) load();
   }, [load, seed]);
 
+  const guests = useQuoteGuests();
+  const cards = useMemo(() => (read.at === 'ok' ? cardsForGuests(read.data, guests) : []), [read, guests]);
+
   const shell = (body: React.ReactNode) => (
     <EditorShell frame={frame} topic="quote" title={MAKE_A_QUOTE_TITLE} onClose={onClose}>
       {body}
@@ -98,7 +103,7 @@ export function MakeQuoteCard({
       </div>
     ) : (
       <MakeQuoteForm
-        cards={read.data}
+        cards={cards}
         threadId={threadId}
         eventDate={eventDate}
         onClose={onClose}
@@ -299,6 +304,11 @@ function MakeQuoteForm({
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
                 {c.fromCentavos != null ? <span className="font-mono text-[12px] text-ink/55">{formatCentavosPhp(c.fromCentavos)}</span> : null}
               </button>
+              {on && c.priceNote ? (
+                <p className="px-3 pt-1 text-sn-base text-ink/70" data-make-quote-price-note="">
+                  {c.priceNote}
+                </p>
+              ) : null}
             </li>
           );
         })}

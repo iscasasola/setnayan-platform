@@ -147,6 +147,7 @@ export default async function NewServicePage({
     loadMakerContext(supabase, profile.vendor_profile_id, {
       fixedCategory: category,
       withKindList: false,
+      kindListWithoutRoom: true,
     }),
     // 📚 Card Maker HYBRID part 2 — saved pay plans, the shop's other cards, Setnayan's starting lists for this service.
     loadCardMakerLibrary(supabase, profile.vendor_profile_id, canonicalServiceForVendorCategory(category)),
@@ -222,7 +223,12 @@ export default async function NewServicePage({
       <TellUsHost groups={requestTree?.groups ?? null} retry={`/vendor-dashboard/services/new/${category}`}>
       {canvas ? (
         <CanvasMaker
-          library={library}
+          // 🚪 No room in the plan for this kind: another can be picked here, and what is typed stays. Its starting lines
+          // then follow the pick, as on the blank card.
+          library={ctx.categoryOptions.length > 0 && !initial ? undefined : library}
+          categoryOptions={ctx.categoryOptions}
+          tradeOptions={ctx.tradeOptions}
+          coverageNames={ctx.coverageNames}
           categoryValue={cat}
           categoryLabel={kindLabel(cat)}
           categoryPath={ctx.kindPath(cat)}
@@ -238,6 +244,7 @@ export default async function NewServicePage({
           supplierType={ctx.supplierType}
           folderOfKind={ctx.folderOfKind}
           coverageAsk={ctx.coverageAsk}
+          planRoom={ctx.planRoom}
           schedules={ctx.schedules}
           scheduleOfKind={ctx.scheduleOfKind}
           branches={ctx.branches}

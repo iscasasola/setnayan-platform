@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import type { QuoteGuestCount } from '@/lib/make-a-quote';
 import { ChatReadOnly } from './chat-read-only';
+import { QuoteGuests } from './quote-guests';
 
 /**
  * ONE BORDERED FRAME AROUND THE WHOLE CONVERSATION — header, notice, the
@@ -60,6 +62,7 @@ export function ChatBox({
   composer,
   tray,
   readOnly = false,
+  quoteGuests = null,
 }: {
   /** ‹ · avatar · name · the event line · ⓘ. */
   header: ReactNode;
@@ -75,6 +78,8 @@ export function ChatBox({
   tray?: ReactNode;
   /** The reader reads and does not write: every card inside keeps its words and drops its buttons. */
   readOnly?: boolean;
+  /** The guest count "Make a quote" prices against (the shop's side). */
+  quoteGuests?: QuoteGuestCount;
 }) {
   /*
     💬 MESSENGER-SHAPED (chat prototype 2026-10-28, frame B · owner 2026-10-27 "full screen", "look and feel like
@@ -90,6 +95,7 @@ export function ChatBox({
   */
   return (
     <ChatReadOnly value={readOnly}>
+    <QuoteGuests value={quoteGuests}>
     <div data-chat-box data-chat-takeover="" className="flex min-w-0 flex-1 flex-col [&>*:not([data-chat-stream-area])]:shrink-0">
       {/* Inside a picked page the shell's pinned row IS the head (`header={null}`): no empty 52 px band, no stray line. */}
       {header ? (
@@ -104,6 +110,7 @@ export function ChatBox({
       <div className="relative border-t border-ink/10 px-4 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)]" data-chat-composer-gutter="">{composer}</div>
       {tray}
     </div>
+    </QuoteGuests>
     </ChatReadOnly>
   );
 }

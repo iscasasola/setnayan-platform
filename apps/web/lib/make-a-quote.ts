@@ -6,6 +6,7 @@
  *
  * Pure: no I/O, no clock of its own (today is handed in, Manila's, as the send path counts it).
  */
+import { flatPriceFor, twoPricesLine, type PriceBracket } from './price-brackets';
 import { addDaysIso, validUntilRefusal } from './quote-valid-until';
 
 /** How long a quote made here is good for unless the supplier changes it (owner's cut 7: "14 days"). */
@@ -27,7 +28,31 @@ export function openingQuoteNote(text: string, max: number = QUOTE_NOTE_MAX): { 
 }
 
 /** A shop card as the short card lists it — its own name and its own "from" price. */
-export type MakeQuoteCardOption = { id: string; name: string; fromCentavos: number | null };
+export type MakeQuoteCardOption = {
+  id: string;
+  name: string;
+  fromCentavos: number | null;
+  /** 👥 Its prices by guest count, when it is sold at one price (`flatPriceFor`). */
+  brackets?: readonly PriceBracket[];
+  /** Said under the card once it is picked: two prices fit the count, or the count is not known. */
+  priceNote?: string;
+};
+
+/** The event's guest count as the chat's page read it. null = nobody gave one yet. */
+export type QuoteGuestCount = number | 'unread' | null;
+
+/** 👥 Each card at the price of THIS guest count, by the full quotation's own reading. No count → its "from" price, and why. */
+export function cardsForGuests(cards: readonly MakeQuoteCardOption[], guests: QuoteGuestCount): MakeQuoteCardOption[] {
+  return cards.map((c) => {
+    if (!c.brackets?.length) return c;
+    const pax = typeof guests === 'number' ? guests : null;
+    const { php, fits } = flatPriceFor(c.fromCentavos == null ? null : c.fromCentavos / 100, c.brackets, pax);
+    const priceNote = fits.length > 0 ? twoPricesLine(pax!, fits) : pax == null ? (guests === 'unread' ? COUNT_UNREAD : NO_COUNT) : undefined;
+    return { ...c, fromCentavos: php == null ? null : Math.round(php * 100), priceNote };
+  });
+}
+const NO_COUNT = 'No guest count yet, so this is the card’s starting price.';
+const COUNT_UNREAD = 'We couldn’t read the guest count, so this is the card’s starting price.';
 
 /**
  * The Good until the card opens on: 14 days from today — or the event day, when that comes sooner (a quote is good

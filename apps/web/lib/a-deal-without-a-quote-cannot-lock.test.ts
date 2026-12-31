@@ -172,8 +172,7 @@ test('lockDeal refuses a Deal with no price BEFORE any write', () => {
   assert.ok(body.includes('dealLockReadiness('), 'lockDeal no longer asks the price rule');
   assert.ok(gateAt > 0, 'lockDeal no longer refuses an unpriced Deal');
 
-  const refusal = body.slice(gateAt, body.indexOf('}', body.indexOf('redirect(dest)', gateAt)) + 1);
-  assert.match(refusal, /dealLockRefusal\(readiness\.reason\)/, 'the refusal is silent — the couple must be told why');
+  assert.match(body.slice(gateAt), /^if \(!readiness\.lockable\) return failBack\(dealLockRefusal\(readiness\.reason\)\);/, 'the refusal is silent — the couple must be told why');
 
   // Every write and every "locked" message must come AFTER the refusal.
   const after: Array<[string, RegExp]> = [

@@ -97,7 +97,7 @@ import {
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade, onlyCoordinates, shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { chatRoleOf, DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -901,7 +901,7 @@ async function crewBody({
   }
   const [crew, role] = await Promise.all([
     readCrew({ supabase, userId, vendorProfileId, services, event }),
-    resolveVendorRole(supabase, userId).catch(() => null),
+    resolveVendorRoleForProfile(supabase, userId, vendorProfileId).catch(() => null), // the role in THIS shop
   ]);
   // Who switches teammates on: the shop's owner and its Shop Managers, as the table's own rule. Anybody else is told so.
   if (role && !canManageVendor(role)) {
@@ -986,7 +986,7 @@ async function readCrew({
   services: readonly string[] | null | undefined;
   event: HubEvent;
 }): Promise<ReactNode> {
-  if (!canManageVendor(await resolveVendorRole(supabase, userId).catch(() => null))) return null;
+  if (!canManageVendor(await resolveVendorRoleForProfile(supabase, userId, vendorProfileId).catch(() => null))) return null;
   const [coordinates, codeRes, passRes] = await Promise.all([
     shopCoordinatesEvent(createAdminClient(), { eventId: event.eventId, vendorProfileId }),
     supabase

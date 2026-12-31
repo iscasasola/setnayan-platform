@@ -196,9 +196,9 @@ export async function fetchPlanProgressForCouple(opts: {
       .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}, created_at`)
       .eq('event_id', eventId)
       .eq('vendor_id', eventVendorId),
-    authedClient.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
+    authedClient.from('event_vendors').select(`vendor_id, marketplace_vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
   ]);
-  const row = booking as unknown as (PackageLineFacts & { deposit_declined_at: string | null }) | null;
+  const row = booking as unknown as (PackageLineFacts & { marketplace_vendor_id: string | null; deposit_declined_at: string | null }) | null;
   const declinedAt = row?.deposit_declined_at ?? null;
   // 📦 What was logged on the lines its package covers pays the plan down too.
   const fromLines = row ? await readLinePayments<PlanPaymentRow & { vendor_id: string }>(authedClient, row, 'schedule_instance_seq, amount_php, created_at') : [];
@@ -206,7 +206,8 @@ export async function fetchPlanProgressForCouple(opts: {
   const payments: PaymentSeqState[] = [
     ...(paid ?? []).map((p) => planPaymentOf(p, declinedAt)),
     ...(fromLines ?? []).map((p) => planPaymentOf(p, null)),
-  ];
+    // ✍️ No shop to confirm it: what the hosts logged is what was paid (the paid rule, `lib/paid-to-vendor.ts`).
+  ].map((p) => (row && !row.marketplace_vendor_id && !p.refused ? { ...p, vendor_confirmed: true } : p));
 
   // A refused payments read folds as "nothing paid" — every installment would read 'due'. Said, not hidden.
   const asks = isDefaultSeeded || payments.some((p) => p.before_refund) ? ((await readAsks(authedClient, [eventVendorId])).get(eventVendorId) ?? []) : [];

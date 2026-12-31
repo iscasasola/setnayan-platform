@@ -1102,7 +1102,10 @@ export async function hubToolEntry(eventId: string, input: unknown): Promise<Hub
         logQueryError('hubToolEntry', stepErr, { event_id: eventId, op: op.op }, 'graceful_degrade');
         return { ok: false, error: 'That didn’t save — try again.' };
       }
-      if (hit && hit.length > 0) return { ...done(), qty: next };
+      if (hit && hit.length > 0) {
+        done();
+        return { ok: true, qty: next };
+      }
     }
     return { ok: false, error: 'That didn’t save — try again.' };
   }

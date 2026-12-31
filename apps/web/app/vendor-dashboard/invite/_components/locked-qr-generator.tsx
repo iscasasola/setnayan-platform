@@ -793,7 +793,7 @@ function LockedQrForm({
       {/* What the couple availed — the scope of work frozen onto the couple's plan. */}
       <div className="space-y-1.5 border-t border-[color:var(--m-line)] pt-5">
         <label htmlFor="service_description" className="block text-sm font-medium text-ink">
-          What the couple availed <span className="text-terracotta-700">*</span>
+          What the client availed <span className="text-terracotta-700">*</span>
         </label>
         <textarea
           id="service_description"
@@ -806,7 +806,7 @@ function LockedQrForm({
           onChange={(e) => setServiceDescription(e.target.value)}
         />
         <p className="text-xs text-[color:var(--m-slate-2)]">
-          Frozen onto their plan — the couple sees this as their scope of work.
+          Frozen onto their plan — the client sees this as their scope of work.
         </p>
       </div>
 
@@ -814,7 +814,7 @@ function LockedQrForm({
       <div className="border-t border-[color:var(--m-line)] pt-5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">Payment schedule</h2>
-          <span className="text-xs text-[color:var(--m-slate-2)]">Frozen onto the couple&apos;s plan at scan</span>
+          <span className="text-xs text-[color:var(--m-slate-2)]">Frozen onto the client&apos;s plan at scan</span>
         </div>
         <div className="mt-3 space-y-3">
           {rows.map((r, i) => {
@@ -926,7 +926,7 @@ function LockedQrForm({
               className="w-full"
             />
             <p className="text-xs text-[color:var(--m-slate-2)]">
-              A copy is attached to the couple&apos;s booking for e-signature when they scan.
+              A copy is attached to the client&apos;s booking for e-signature when they scan.
             </p>
           </>
         ) : (

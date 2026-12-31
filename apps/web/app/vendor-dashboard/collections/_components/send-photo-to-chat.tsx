@@ -36,7 +36,7 @@ export const PhotoChatContext = createContext<PhotoChatShare | null>(null);
 
 export const PHOTO_CHAT_WORDS = {
   title: 'Send to a chat',
-  line: 'This photo · the couple sees it in the chat',
+  line: 'This photo · the hosts see it in the chat',
   fetchFailed: 'We couldn’t get the photo just now — nothing was sent. Try again.',
   tooLarge: 'This photo is too large to send from here — nothing was sent.',
 } as const;

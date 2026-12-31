@@ -662,7 +662,7 @@ function FileUnder({
   onFile: (serviceId: string) => void;
 }) {
   if (!viewer.fromChat?.bySupplier) {
-    return <p className="text-[13px] text-ink/65">Sent by the couple — only your own photos are filed under a service.</p>;
+    return <p className="text-[13px] text-ink/65">Sent by the hosts — only your own photos are filed under a service.</p>;
   }
   if (quoted.length === 0) {
     return <p className="text-[13px] text-ink/65">Nothing is in this event&rsquo;s quote yet — photos are filed under a quoted service.</p>;

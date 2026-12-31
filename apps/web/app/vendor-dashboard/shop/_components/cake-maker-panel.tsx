@@ -263,7 +263,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
               </div>
             </div>
           ) : null}
-          <Note>It is the event’s own monogram — the couple never uploads one.</Note>
+          <Note>It is the event’s own monogram — the client never uploads one.</Note>
         </Part>
         <Part id="topper" title="Topper" line={o.toppers.length ? `${countNoun(o.toppers.length, 'topper', 'toppers')} · none in the price` : 'None yet'} chip="Optional" open={open === 'topper'} onToggle={() => toggle('topper')}>
           <TickList catalog={CAKE_TOPPERS.filter((t) => t.id !== 'none')} list={o.toppers} onChange={(toppers) => patch({ toppers: toppers as CakeShopOptions['toppers'] })} />

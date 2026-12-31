@@ -167,7 +167,7 @@ export function AutoReplyCard({
       <div className="flex items-center justify-between gap-3 py-3" data-autoreply-control="auto-accept">
         <div className="min-w-0">
           <InfoTip label="Auto-accept" labelAs="h4" labelClassName="text-sm font-semibold text-ink" align="start">
-            Accepts an inquiry for you when the couple’s match score reaches your threshold — the same as
+            Accepts an inquiry for you when the client’s match score reaches your threshold — the same as
             pressing Accept yourself. It only opens the chat; it never books you. When it cannot accept, the
             assistant keeps answering and the inquiry waits for you.
           </InfoTip>

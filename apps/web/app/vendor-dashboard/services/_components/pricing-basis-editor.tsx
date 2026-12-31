@@ -379,7 +379,7 @@ export function IncludedFlags({
             {mealIncluded ? <input type="hidden" name="crew_meal_included" value="on" /> : null}
             <ChosenRow
               name="Crew meal"
-              about={{ title: 'Crew meal', words: 'Client provides = the couple feeds your crew (added to their budget).' }}
+              about={{ title: 'Crew meal', words: 'Client provides = the client feeds your crew (added to their budget).' }}
               value={mealIncluded ? 'included' : 'client'}
               options={[
                 { key: 'client', label: 'Client provides' },

@@ -37,7 +37,7 @@ export function GuestCountChange({ change: p, threadId, eventId, mayAnswer, retu
       {p.state === 'waiting' && p.waiting ? (
         <>
           <p className={LINE}>
-            You sent <span className={`whitespace-nowrap ${TEMPLATE_MONEY}`}>{signed(p.waiting.deltaPhp)}</span> for {formatCount(p.waiting.pax)} guests. The couple has not answered yet.
+            You sent <span className={`whitespace-nowrap ${TEMPLATE_MONEY}`}>{signed(p.waiting.deltaPhp)}</span> for {formatCount(p.waiting.pax)} guests. The hosts have not answered yet.
           </p>
           {p.waiting.pax === p.livePax ? null : <p className={LINE}>They are at {live} now: take it back to send a new one.</p>}
         </>
@@ -58,7 +58,7 @@ export function GuestCountChange({ change: p, threadId, eventId, mayAnswer, retu
             At {formatPhp(p.ratePhp)} for {per}{p.agreedBefore === 0 ? null : <>, with {formatPhp(p.agreedBefore)} agreed before</>}, the difference is{' '}
             <span className={`whitespace-nowrap ${TEMPLATE_MONEY}`}>{signed(p.delta)}</span>.
           </p>
-          <p className={LINE}>The total changes only when the couple says yes.</p>
+          <p className={LINE}>The total changes only when the hosts say yes.</p>
         </>
       )}
       {!mayAnswer ? (
@@ -78,7 +78,7 @@ export function GuestCountChange({ change: p, threadId, eventId, mayAnswer, retu
             <NotThroughForm action={acceptPaxSurcharge}>
               <GuestCountAskFields eventVendorId={p.eventVendorId} threadId={threadId} livePax={p.livePax} deltaPhp={p.delta} />
               {/* Rule 3 · outlined — the composer's Send stays the screen's one filled button. */}
-              <SupplierSubmit tone="ok" icon={<Send aria-hidden strokeWidth={1.9} />} label={`Send to the couple · ${signed(p.delta)}`} pendingLabel="Sending…" className="!min-h-11" />
+              <SupplierSubmit tone="ok" icon={<Send aria-hidden strokeWidth={1.9} />} label={`Send to the hosts · ${signed(p.delta)}`} pendingLabel="Sending…" className="!min-h-11" />
             </NotThroughForm>
           ) : null}
           {/* A booked quote cannot be changed: a booking changes through its change order. */}

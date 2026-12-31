@@ -66,11 +66,11 @@ test('not_verified says WHY and what to do about it', () => {
 });
 
 test('resolve_others_first names how many people are waiting when we know', () => {
-  assert.match(lockAgreeNotice('resolve_others_first', { competing: 3 })!.text, /3 other couples/i);
-  assert.match(lockAgreeNotice('resolve_others_first', { competing: 1 })!.text, /1 other couple is/i);
+  assert.match(lockAgreeNotice('resolve_others_first', { competing: 3 })!.text, /3 other clients/i);
+  assert.match(lockAgreeNotice('resolve_others_first', { competing: 1 })!.text, /1 other client is/i);
   // Unknown count still refuses, without inventing a number.
   const vague = lockAgreeNotice('resolve_others_first', { competing: null })!;
-  assert.match(vague.text, /Other couples/i);
+  assert.match(vague.text, /Other clients/i);
   assert.doesNotMatch(vague.text, /\d/);
 });
 

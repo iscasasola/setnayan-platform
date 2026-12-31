@@ -192,7 +192,7 @@ export function EventDayBody({
   const tilesBlock = (
     <>
       {programUnread ? (
-        <ReadFailedNote mark="program">We couldn&rsquo;t load the couple&rsquo;s program right now.</ReadFailedNote>
+        <ReadFailedNote mark="program">We couldn&rsquo;t load the hosts&rsquo; program right now.</ReadFailedNote>
       ) : null}
       <EventHubCounts tiles={shownCounts} />
     </>

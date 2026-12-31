@@ -413,7 +413,7 @@ export function ReplyControls({ reply, ctx }: { reply: DecisionReply; ctx: Reply
             <NotThroughForm action={apply}>
               <GuestCountAskFields eventVendorId={reply.eventVendorId} threadId={ctx.threadId} livePax={reply.livePax} deltaPhp={s} />
               <SubmitButton className={PRIMARY} pendingLabel="Sending…">
-                {`Send to the couple · ${s > 0 ? '+' : '−'}${formatPhp(Math.abs(s))}`}
+                {`Send to the hosts · ${s > 0 ? '+' : '−'}${formatPhp(Math.abs(s))}`}
               </SubmitButton>
             </NotThroughForm>
           ) : null}

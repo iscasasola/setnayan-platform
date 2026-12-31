@@ -52,13 +52,13 @@ export default async function VendorContractsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Contracts</h1>
           <InfoTip
-            label="Upload a contract PDF and make it visible to the couple for reference."
+            label="Upload a contract PDF and make it visible to the hosts for reference."
             labelAs="p"
             className="mt-1"
             labelClassName="text-sm text-[color:var(--m-slate-2)]"
             align="start"
           >
-            Signing happens between you and the couple externally — Setnayan hosts the file but does not facilitate
+            Signing happens between you and the hosts externally — Setnayan hosts the file but does not facilitate
             signatures.
           </InfoTip>
         </div>

@@ -409,7 +409,7 @@ export function FormMaker({
         <div className="flex items-center justify-between gap-3 border-t border-ink/10 pt-3">
           <div className="min-w-0">
             <InfoTip label="Link to service card" labelAs="p" labelClassName="text-[15px] font-medium text-ink" align="start">
-              Sent to the couple automatically when they book this service — once their first payment is confirmed.
+              Sent to the client automatically when they book this service — once their first payment is confirmed.
             </InfoTip>
             <p className="text-xs text-ink/70">Pick as many</p>
           </div>

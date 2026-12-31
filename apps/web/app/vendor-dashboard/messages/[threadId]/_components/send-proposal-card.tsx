@@ -267,7 +267,7 @@ export function SendProposalCard({
           />
 
           <p className="text-[13px] text-[color:var(--m-slate-2)]">
-            The quote appears in this chat. The couple reviews + accepts it — accepting just adds it to
+            The quote appears in this chat. The hosts review + accept it — accepting just adds it to
             their plan, never a payment.
           </p>
 

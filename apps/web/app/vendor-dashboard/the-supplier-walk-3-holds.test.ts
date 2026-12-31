@@ -37,8 +37,8 @@ test('2 · the floor clock never says "~0h left"', () => {
   assert.equal(programLeftWords(0), null);
   assert.equal(programLeftWords(0.004), null);
   assert.equal(programLeftWords(null), null);
-  assert.equal(programLeftWords(0.3), '~18m left in the couple’s program');
-  assert.equal(programLeftWords(4.5), '~4.5h left in the couple’s program');
+  assert.equal(programLeftWords(0.3), '~18m left in the hosts’ program');
+  assert.equal(programLeftWords(4.5), '~4.5h left in the hosts’ program');
   const clock = code('on-the-day/live/[eventId]/_components/floor-clock.tsx');
   assert.match(clock, /programLeftWords\(clock\.hoursLeftInProgram\)/);
   assert.doesNotMatch(clock, /~\{clock\.hoursLeftInProgram\}h|`~\$\{clock\.hoursLeftInProgram\}h/, 'the raw hours are printed again');

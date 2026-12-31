@@ -30,7 +30,7 @@ const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf8
 
 test('the tile stops waiting after 7 days, in the card’s own words', () => {
   const inside = supplierReviewTile(supplierCompletionStage(marked(3), on('2026-12-12'), '2026-12-20', NOW));
-  assert.deepEqual(inside, { value: 'Awaiting couple', sub: SUPPLIER_COMPLETION_WORDS.waiting, open: false });
+  assert.deepEqual(inside, { value: 'Awaiting hosts', sub: SUPPLIER_COMPLETION_WORDS.waiting, open: false });
   const after = supplierReviewTile(supplierCompletionStage(marked(8), on('2026-12-12'), '2026-12-20', NOW));
   assert.deepEqual(after, { value: 'Ready', sub: SUPPLIER_COMPLETION_WORDS.auto_confirmed, open: true });
   assert.equal(supplierReviewTile(null).value, 'Couldn’t load', 'a refused read is never "Not yet"');

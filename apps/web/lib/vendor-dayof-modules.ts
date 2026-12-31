@@ -98,7 +98,7 @@ export const DAY_OF_FAMILY_META: Record<
   capture: {
     label: 'Capture the day',
     blurb:
-      'Your shot list against the couple’s live timeline, and a quick way to hand albums over as you go.',
+      'Your shot list against the hosts’ live timeline, and a quick way to hand albums over as you go.',
   },
   serve: {
     label: 'Serve the guests',
@@ -107,7 +107,7 @@ export const DAY_OF_FAMILY_META: Record<
   },
   perform: {
     label: 'Run your set',
-    blurb: 'Your set against the couple’s run-of-show, so you go on knowing the room.',
+    blurb: 'Your set against the hosts’ run-of-show, so you go on knowing the room.',
   },
   setup: {
     label: 'Set the room',
@@ -273,7 +273,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'run_of_show',
     label: 'Run of show & countdown',
-    blurb: 'The couple’s live timeline, with the next moment counting down.',
+    blurb: 'The hosts’ live timeline, with the next moment counting down.',
     defaultOnFor: ['coordinate', 'capture', 'serve', 'perform', 'setup'],
     alwaysAvailable: true,
     requiresGrant: false,
@@ -281,15 +281,15 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'pax_headcount',
     label: 'Headcount',
-    blurb: 'Attending of invited, live from the couple’s RSVPs.',
+    blurb: 'Attending of invited, live from the hosts’ guest list.',
     defaultOnFor: ['coordinate', 'serve', 'capture'],
     alwaysAvailable: true,
     requiresGrant: false,
   },
   {
     id: 'delivery_handover',
-    label: 'Hand over to the couple',
-    blurb: 'Mark your deliverable done and let the couple acknowledge it.',
+    label: 'Hand over to the hosts',
+    blurb: 'Mark your deliverable done and let the hosts acknowledge it.',
     defaultOnFor: ['coordinate', 'capture', 'serve', 'perform', 'setup'],
     alwaysAvailable: true,
     requiresGrant: false,
@@ -451,7 +451,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'entourage',
     label: 'Entourage',
-    blurb: 'The couple’s entourage, one row per person, with their role.',
+    blurb: 'The hosts’ entourage, one row per person, with their role.',
     defaultOnFor: [],
     alwaysAvailable: true,
     requiresGrant: false,
@@ -497,7 +497,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'proofs_and_approval',
     label: 'Proofs & approval',
-    blurb: 'Each proof you send, ticked when the couple approves it.',
+    blurb: 'Each proof you send, ticked when the hosts approve it.',
     defaultOnFor: [],
     alwaysAvailable: true,
     requiresGrant: false,

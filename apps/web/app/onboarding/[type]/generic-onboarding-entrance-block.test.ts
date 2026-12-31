@@ -211,9 +211,10 @@ test('client shell: the welcome screen (the actual FIRST screen) renders the not
   );
   assert.match(
     welcomeBlock,
-    /already have a \{label\.toLowerCase\(\)\} in planning/,
+    /already have a \{noun\} in planning/,
     'the notice must say which kind of event is blocked, using the real type label',
   );
+  assert.match(src, /const noun = typeInASentence\(eventType, label\);/, 'the word comes from the type’s own label');
 
   // ⚠ THIS IS NOT A DEAD END — pin that the wizard keeps rendering everything
   // else on this screen regardless of blockedBy (no early return, no replaced

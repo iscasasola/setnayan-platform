@@ -430,13 +430,13 @@ export async function saveAllStdContent(
     : { data: null };
   const { error } = await supabase.from('events').update(patch).eq('event_id', eventId);
   if (error) return { ok: false, error: 'db-error' };
-  if (placeRow) await tellBookedOfPlace({ eventId, before: placeOf(placeRow), after: placeOf({ ...placeRow, ...patch }) });
   // 🧹 The film's background just CHANGED live — a "Same as theme" drafted
   // earlier must not put itself back over it at Apply. An untouched background
   // (a venue-only save) keeps the drafted choice (`stdBackgroundChanged`).
   if ('std_background' in patch && stdBackgroundChanged(bgBefore, patch.std_background)) {
     await forgetDraftedEventColumn(supabase, eventId, 'std_background');
   }
+  if (placeRow) await tellBookedOfPlace({ eventId, before: placeOf(placeRow), after: placeOf({ ...placeRow, ...patch }) });
 
   if (data.venueChoice) {
     const slot = data.venueChoice.slot;

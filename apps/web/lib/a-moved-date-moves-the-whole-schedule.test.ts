@@ -63,7 +63,7 @@ test('a SAVED date moves the WHOLE Schedule — in the date’s one door; Apply 
   assert.ok(write > 0, 'anti-vacuity: the date door writes the date');
   assert.ok(move > write, 'the date door does not move the whole Schedule after it writes the date');
   // A failed move is SAID beside a saved date — never "the date did not save".
-  assert.match(body.slice(move), /if \(!shifted\.ok\) \{[\s\S]{0,300}?your Schedule stayed on the old day/);
+  assert.match(body.slice(move), /if \(!shifted\.ok\) \{[\s\S]{0,600}?your Schedule stayed on the old day/);
   // Apply: the ceremony time stands on the LIVE day (one exact-day rule), and nothing there moves the Schedule.
   const apply = stripComments(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/website/hub-draft-actions.ts'), 'utf8'));
   assert.match(apply, /const nextDay = exactDayOf\(live\.events\.event_date, live\.events\.event_date_precision\);/);
@@ -92,6 +92,8 @@ test('every door that settles the date moves the Schedule, and a month is no day
   assert.match(src('app/vendor/lock/[token]/actions.ts'), /if \(verdict === 'ok'\) await scheduleFollowsTheClaim\(supabase, eventId\);/);
   // Lines on several old days have their own sentence.
   assert.match(src('app/dashboard/[eventId]/actions.ts'), /shifted\.error === SCHEDULE_ON_OLD_DAYS\s*\? 'Your Schedule is still on its old days\. Change them on the Schedule\.'/);
+  // A first date says neither.
+  assert.match(src('app/dashboard/[eventId]/actions.ts'), /const hadADate = Boolean\(prior\.date \|\| priorRow\.date_window_start \|\| priorRow\.date_candidates\?\.length\);\s*if \(hadADate\) \{/);
   // The first of a month is not the event's day: no chapter is "before" it and no new one starts on it.
   assert.match(src('app/dashboard/[eventId]/schedule/page.tsx'), /\n\s*eventDay: knownDay,/);
   assert.match(src('app/dashboard/[eventId]/schedule/_components/chapter-sheets.tsx'), /useState<string>\(lastDay \?\? standsOn \?\? todayDay\(\)\)/);

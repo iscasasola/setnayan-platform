@@ -241,6 +241,10 @@ test('each switched-on tool opens itself, for this event', () => {
   assert.match(read(`${LIVE}/page.tsx`), /has\('review_qr'\) \? await guestReviewQr/);
 });
 
+test('everybody who works the event sees the tools the shop switched on, not the default ones', () => {
+  assert.match(read(`${LIVE}/page.tsx`), /fetchDayOfOverride\(createAdminClient\(\), profile\.vendor_profile_id, eventId\)/);
+});
+
 test('Set list reuses Song Desk’s sets, open, with ▲ ▼ through the folded set action', () => {
   const view = read(`${LIVE}/_components/hub-tools/hub-tool-panels-view.tsx`);
   assert.match(view, /<SetsPanel eventId=\{eventId\} sets=\{sl\.sets\} repertoire=\{sl\.repertoire\} open \/>/);

@@ -263,7 +263,9 @@ export default async function VendorOnTheDayLivePage({
 
   const [blocksRaw, override, reviews, stageNotes] = await Promise.all([
     fetchRunOfShowBlocks(eventId),
-    fetchDayOfOverride(supabase, profile.vendor_profile_id, eventId),
+    // What the shop switched on for this event, for everybody who works it: the row itself opens only to the owner and Shop
+    // Managers, and the booking above is the proof. Under their own session the crew got the default tools instead.
+    fetchDayOfOverride(createAdminClient(), profile.vendor_profile_id, eventId),
     fetchReviewsForVendorWithCouple(supabase, profile.vendor_profile_id, { limit: 20 }),
     // The reader's own session: the table's rule names the shop, and only its people who hold this client.
     readStageNotes(supabase, eventId, profile.vendor_profile_id),
@@ -436,7 +438,14 @@ export default async function VendorOnTheDayLivePage({
       issues={has('issues_log') ? <IssuesLog eventId={eventId} /> : null}
       // The shot list is the shop's own (its saves ask for a seat there), so somebody let in for the day only has none.
       shots={has('shot_list') && ownShop ? <ShotList eventId={eventId} eventName={coupleName} /> : null}
-      reviewQr={reviewQr ? <GuestReviewQr {...reviewQr} businessName={profile.business_name ?? ''} /> : null}
+      reviewQr={
+        reviewQr ? (
+          <>
+            <h2 className="sn-sec">Instant reviews from guests</h2>
+            <GuestReviewQr {...reviewQr} businessName={profile.business_name ?? ''} />
+          </>
+        ) : null
+      }
       reviews={has('live_reviews') ? <LiveReviews vendorProfileId={profile.vendor_profile_id} initial={reviews} /> : null}
       // ── THE SPECIALIZATION SLOT — the only gated section on this page ───
       desk={

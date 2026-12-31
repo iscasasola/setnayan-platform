@@ -64,7 +64,7 @@ test('rule 1 · the couple’s program read carries a measured flag — failed i
   const note = body.indexOf('<ReadFailedNote mark="program">');
   assert.ok(note > -1, 'the unread program has no note of its own');
   assert.match(body.slice(note, note + 160), COULDNT);
-  assert.match(body.slice(note, note + 160), /the couple&rsquo;s program right now\./);
+  assert.match(body.slice(note, note + 160), /the hosts&rsquo; program right now\./);
   const clockGuard = body.indexOf('{programUnread ? null : (');
   assert.ok(clockGuard > -1 && clockGuard < body.indexOf('<FloorClock blocks={blocks} />'), 'the floor clock is drawn over an unread program');
   assert.match(body, /\{showRunOfShow && !programUnread \? \(\s*<DayRunOfShow eventId=\{eventId\} blocks=\{blocks\} \/>/, 'the Now / Up next card is drawn over an unread program');

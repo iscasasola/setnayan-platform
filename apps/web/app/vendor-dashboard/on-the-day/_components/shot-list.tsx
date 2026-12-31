@@ -390,7 +390,7 @@ function ShotListStatus({
     return (
       <p className="mt-3 flex items-center gap-1.5 text-xs text-success-700" role="status">
         <Users aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-        {saving ? 'Saving…' : 'Saved — the couple can see this list on their supplier page.'}
+        {saving ? 'Saving…' : 'Saved — the hosts can see this list on their supplier page.'}
       </p>
     );
   }
@@ -403,8 +403,8 @@ function ShotListStatus({
       <CloudOff aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
       <span className="flex-1">
         {offline
-          ? 'Not saved to Setnayan — changes are on this device only, and the couple may be seeing an older list.'
-          : 'Not shared yet — this list is only on this device. The couple sees it once you save it.'}
+          ? 'Not saved to Setnayan — changes are on this device only, and the hosts may be seeing an older list.'
+          : 'Not shared yet — this list is only on this device. The hosts see it once you save it.'}
         {error ? ` (${error})` : null}
       </span>
       <ActionButton
@@ -412,7 +412,7 @@ function ShotListStatus({
         onClick={onSave}
         disabled={saving}
         icon={offline ? CloudOff : Users}
-        label={saving ? 'Saving…' : offline ? 'Save again' : 'Share with the couple'}
+        label={saving ? 'Saving…' : offline ? 'Save again' : 'Share with the hosts'}
       />
     </div>
   );

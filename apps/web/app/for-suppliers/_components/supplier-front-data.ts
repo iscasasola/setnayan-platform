@@ -587,7 +587,7 @@ export function feeRowWords(schedule: BookingFeeSchedule): { setnayan: string; c
   const f = bookingFeeFigures(schedule);
   return {
     setnayan: `${f.head}, ${f.tail} above ${f.band}`,
-    cap: `Never more than ${bookingFeeCapAmount(schedule)}. Your couple never pays it.`,
+    cap: `Never more than ${bookingFeeCapAmount(schedule)}. Your client never pays it.`,
   };
 }
 

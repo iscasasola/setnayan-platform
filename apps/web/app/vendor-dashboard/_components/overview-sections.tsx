@@ -650,7 +650,7 @@ export function MarkCompleteBody({
     <div className="space-y-3">
       <div className="text-[15px] text-ink">
         <InfoTip label={`${card.eventName} has finished. Confirm you delivered your service`} align="start">
-          That lets the couple confirm they received it, which is what opens your review.
+          That lets the hosts confirm they received it, which is what opens your review.
         </InfoTip>
       </div>
       <p className="text-xs text-ink/70">{metaLine([card.eventDate ? formatLongDate(card.eventDate) : null])}</p>
@@ -947,7 +947,7 @@ export function DeleteRequestBody({
       <p className="mt-0.5 text-sm text-ink/70">{detail}</p>
       <div className="mt-2 text-[13px] font-semibold text-ink">
         <InfoTip label="Your booking record, your reviews and your figures stay with your shop" align="start">
-          Their records show a payment to you. If you agree, the couple&rsquo;s event is removed — your booking record,
+          Their records show a payment to you. If you agree, the hosts&rsquo; event is removed — your booking record,
           your reviews and your figures stay with your shop. Nothing is removed until you answer, and there is no time limit.
         </InfoTip>
       </div>

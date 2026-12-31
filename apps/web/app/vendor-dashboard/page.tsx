@@ -464,7 +464,7 @@ export default async function VendorOverviewPage({
                 : 'bad',
         }
       : search.completed === '1'
-        ? { text: 'Marked as delivered. The couple can now confirm they received it — that opens your review.', tone: 'ok' as const }
+        ? { text: 'Marked as delivered. The hosts can now confirm they received it — that opens your review.', tone: 'ok' as const }
       : depositAnswer
         ? {
             text: depositAnswer,

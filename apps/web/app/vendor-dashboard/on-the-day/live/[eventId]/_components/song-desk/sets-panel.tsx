@@ -190,7 +190,7 @@ export function SetsPanel({
             />
             <div className="flex min-h-14 items-center justify-between gap-3">
               <InfoTip label="Which moment does it cover?" labelClassName="text-sm text-ink">
-                Naming the moment is what lets us show you anything the couple asked for there and you haven’t placed yet.
+                Naming the moment is what lets us show you anything the hosts asked for there and you haven’t placed yet.
               </InfoTip>
               <PickMenu
                 label="Which moment the new set covers"

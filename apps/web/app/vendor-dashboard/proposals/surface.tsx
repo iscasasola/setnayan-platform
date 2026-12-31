@@ -362,7 +362,7 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
               ))}
             </ul>
             <p className="mt-2 text-[11px] text-ink/45">
-              Anything the couple hasn&rsquo;t shared yet renders as
+              Anything the hosts haven&rsquo;t shared yet renders as
               &ldquo;⟨not yet shared by couple⟩&rdquo; — nothing is ever guessed.
             </p>
           </div>

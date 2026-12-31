@@ -98,7 +98,8 @@ test('ONE implementation: nothing outside the shared function writes the snapsho
   for (const abs of [...walk(join(WEB, 'app')), ...walk(join(WEB, 'lib'))]) {
     const src = stripComments(readFileSync(abs, 'utf8'));
     const rel = relative(WEB, abs).split(sep).join('/');
-    if (/from\('event_vendor_payment_plan'\)\s*\.upsert\(/.test(src)) writers.push(rel);
+    // …or keeps the table in a name first, then writes through it (the couple's own plan: over the plan it read, or new).
+    if (/from\('event_vendor_payment_plan'\)\s*(?:\.(?:upsert|insert)\(|;)/.test(src)) writers.push(rel);
     if (/type: 'payment_info_sent'/.test(src)) tellers.push(rel);
   }
   console.log(`# plan upserts: ${writers.join(', ')} · payment_info_sent: ${tellers.join(', ')}`);

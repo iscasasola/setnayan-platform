@@ -61,7 +61,7 @@ describe('1 · the thumb row is the drawing’s `.bbar`', () => {
   });
 
   it('Cancel is neutral grey; the save is brand terracotta and filled; nothing here is green', () => {
-    assert.match(row, /tone="neutral"[^/]*label="Cancel"/);
+    assert.match(row, /tone="neutral"[^/]*label=\{note \? 'Close' : 'Cancel'\}/);
     const save = between(row, 'type="submit"', '/>', 'save button');
     const saveOpen = row.slice(Math.max(0, row.indexOf('type="submit"') - 120), row.indexOf('type="submit"'));
     assert.match(saveOpen + save, /tone="brand"/, 'the save is not terracotta');

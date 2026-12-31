@@ -73,7 +73,7 @@ function RunOfDay({
 
       {run.empty ? (
         <p className="mt-2 text-sm leading-relaxed text-[color:var(--m-slate-2)]">
-          This trade has no booked moment on this programme — you are seeing the couple’s full night for
+          This trade has no booked moment on this programme — you are seeing the hosts’ full night for
           context.
         </p>
       ) : (

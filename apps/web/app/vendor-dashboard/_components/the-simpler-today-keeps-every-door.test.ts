@@ -267,7 +267,7 @@ test('4 · every unpaid fee has its Pay and its introduced line; the lock is sai
   const t = text(html);
   // Five tabs (owner 1 Dec 2026): each bill is a row of the one list — its title, its level and amount on the line; the
   // card holds the introduced line and the lock's sentence (said in each open bill's card while the gate holds).
-  assert.match(t, /Booking fee · Lim & Tan wedding Soon · due Tue 20 Oct ₱4,250\.00 · due Tue 20 Oct Setnayan introduced this couple to you on Oct 12, 2026\./);
+  assert.match(t, /Booking fee · Lim & Tan wedding Soon · due Tue 20 Oct ₱4,250\.00 · due Tue 20 Oct Setnayan introduced this client to you on Oct 12, 2026\./);
   assert.match(rows[1]!, /data-fee-introduced=""/, 'the introduced line is not in the bill’s card');
   assert.match(t, /Booking fee · Cruz wedding Overdue · since Sat 10 Oct ₱4,250\.00 · overdue since Sat 10 Oct/);
   assert.doesNotMatch(rows[0]!.split('data-fee-bill-today=""')[0]!, /data-fee-introduced/, 'a bill with no introduced date said one');
@@ -291,16 +291,16 @@ test('5 · after Agree with the news held: the shipped sentence and "Pay the boo
   const said = lockAgreeNotice('ok', { feeHeld: true })!;
   // RW-38 (walk 13 Nov 2026): the couple is never hurt by the fee — the booking stands; the gate is named only when on.
   // ⏳ 9 Dec 2026, decision 4 (option B): the couple is told at the yes.
-  assert.equal(said.text, 'You took the booking — it stands for the couple whatever happens. The couple has been told. Your Setnayan booking fee for it is due. It falls due 7 days after the couple’s first payment.');
+  assert.equal(said.text, 'You took the booking — it stands for the hosts whatever happens. The hosts have been told. Your Setnayan booking fee for it is due. It falls due 7 days after the hosts’ first payment.');
   assert.equal(
     lockAgreeNotice('ok', { feeHeld: true, feeLocksEvent: true })!.text,
-    'You took the booking — it stands for the couple whatever happens. The couple has been told. Your Setnayan booking fee for it is due. It falls due 7 days after the couple’s first payment. Paying it opens this event’s details and day-of tools.',
+    'You took the booking — it stands for the hosts whatever happens. The hosts have been told. Your Setnayan booking fee for it is due. It falls due 7 days after the hosts’ first payment. Paying it opens this event’s details and day-of tools.',
   );
   const { html } = await draw({ desk: [INQUIRY], outcome: { text: said.text, tone: 'ok', door: said.door ?? null } });
   const at = html.indexOf('role="status" data-supplier-outcome="ok"');
   assert.ok(at > 0 && at < html.indexOf('data-today-needs='), 'the status line is not above Needs you today');
   const line = html.slice(at, html.indexOf('data-today-needs='));
-  assert.match(text(line), /You took the booking — it stands for the couple whatever happens\. The couple has been told\. Your Setnayan booking fee for it is due\./);
+  assert.match(text(line), /You took the booking — it stands for the hosts whatever happens\. The hosts have been told\. Your Setnayan booking fee for it is due\./);
   assert.match(line, /href="\/vendor-dashboard\/booking-fees"[\s\S]*Pay the booking fee/);
   assert.match(code('app/vendor-dashboard/page.tsx'), /door: lockAnswer\.door \?\? null,/);
   assert.match(code('app/vendor-dashboard/page.tsx'), /feeHeld: lockAgreeFeeHeld\(search\.fee\)/);

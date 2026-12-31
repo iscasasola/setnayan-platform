@@ -462,7 +462,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           ) : null}
           {board.mood_board_updated_at ? (
             <p className={TEMPLATE_SUBLINE}>
-              Last updated by the couple{' '}
+              Last updated by the hosts{' '}
               {new Date(board.mood_board_updated_at).toLocaleDateString('en-PH', {
                 dateStyle: 'medium',
                 timeZone: MANILA_TZ,
@@ -505,7 +505,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           {hasReception ? (
             <TemplateSection
               label="Reception design"
-              tip="The couple’s chosen materials and treatments — ceiling, backdrop, stage, tables, entrance — in their palette."
+              tip="The hosts’ chosen materials and treatments — ceiling, backdrop, stage, tables, entrance — in their palette."
             >
               <div className="relative overflow-hidden rounded-xl">
                 <div dangerouslySetInnerHTML={{ __html: receptionSvg }} />
@@ -542,7 +542,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           {hasInspiration ? (
             <TemplateSection
               label="More inspirations"
-              tip="Reference images the couple uploaded — venues, backdrops, florals, styling they love."
+              tip="Reference images the hosts uploaded — venues, backdrops, florals, styling they love."
             >
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {otherInspirations.map((item) => (

@@ -159,8 +159,8 @@ function Answer({ outcome }: { outcome: SeatScanOutcome }) {
   }
 
   const copy: Record<Exclude<SeatScanOutcome['kind'], 'seated'>, string> = {
-    unseated: 'They’re on the guest list but haven’t been given a table yet — the couple’s seating plan is where that gets fixed.',
-    not_this_event: 'That card isn’t for this event. Worth checking with the couple.',
+    unseated: 'They’re on the guest list but haven’t been given a table yet — the hosts’ seating plan is where that gets fixed.',
+    not_this_event: 'That card isn’t for this event. Worth checking with the hosts.',
     table_sign: 'That’s a table sign, not a guest card. Scan the card the guest is carrying.',
     unreadable: 'Couldn’t read that code.',
   };

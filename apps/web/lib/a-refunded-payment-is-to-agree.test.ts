@@ -141,7 +141,7 @@ test('the money step beside the quote: nothing due now, to agree; asked for, it 
   const step = (reopened: { asked: boolean; dayISO: string | null } | null) =>
     moneyStep({ terms, booked: true, today: TODAY, deposit: { recordedAt: 'x', acknowledgedAt: 'x', declinedAt: null }, ledger: { count: 1, paidCentavos: 0, recordedFirstCentavos: 1_500_000 }, reopened });
   assert.equal(moneyStepLine(step({ asked: false, dayISO: null }), 'couple', 'A shop'), 'Nothing due now · First payment ₱15,000 · to agree');
-  assert.equal(moneyStepLine(step({ asked: false, dayISO: null }), 'vendor', 'the couple'), 'Nothing due from the couple now · First payment ₱15,000 · to agree');
+  assert.equal(moneyStepLine(step({ asked: false, dayISO: null }), 'vendor', 'the couple'), 'Nothing due from the hosts now · First payment ₱15,000 · to agree');
   assert.match(moneyStepLine(step({ asked: true, dayISO: '2027-01-15' }), 'couple', 'A shop')!, /Nothing due now · First payment ₱15,000 due Jan 15, 2027/);
   assert.match(moneyStepLine(step(null), 'couple', 'A shop')!, /^Overdue/, 'a payment that was never paid lost its day');
 });

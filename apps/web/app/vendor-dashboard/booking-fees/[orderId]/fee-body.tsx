@@ -231,7 +231,7 @@ export function BookingFeeBody({
                   ? 'Your quote rose, so your booking fee grows by this top-up. Nothing closes before the event day — you may settle it early.'
                   : topUp.stage === 'due_today'
                     ? 'Due today. Nothing closes today; settle it before tomorrow to keep the event open.'
-                    : 'Overdue. The event stays closed until it is settled — your chat with the couple stays open.'}
+                    : 'Overdue. The event stays closed until it is settled — your chat with the hosts stays open.'}
               </span>
             </PartNote>
           ) : null}

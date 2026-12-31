@@ -1554,6 +1554,8 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
         ownsPro: printPro,
         storeShell,
         previewVersion: printInputs ? printPreviewVersion({ printInputs, ownsPro: printPro, storeShell }) : null,
+        // 🕯 A wake's poster names its rolls "The pallbearers" (`entourageWord`).
+        solemn: eventWordsFromProfile(detailsProfile).solemn,
         /* ✍ The drafted facts the previews draw (names, date, 🕒 ceremony time) —
            named in each preview's address, so the invitation shows them before Apply. */
         draftVersion: (() => {

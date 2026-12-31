@@ -33,7 +33,7 @@ export function MarchRead({ sections, unread }: { sections: readonly MarchSectio
         </span>
         <ChevronDown aria-hidden className="ml-auto h-4 w-4 text-[color:var(--m-slate-2)] transition-transform duration-sn-control ease-sn group-open:rotate-180" strokeWidth={1.75} />
       </summary>
-      <p className="mt-1 text-sm leading-relaxed text-[color:var(--m-slate-2)]">The order the couple set. Only they can change it.</p>
+      <p className="mt-1 text-sm leading-relaxed text-[color:var(--m-slate-2)]">The order the hosts set. Only they can change it.</p>
       <div className="mt-3 space-y-4">
         {sections.map((section) => (
           <section key={section.key} aria-label={section.label}>

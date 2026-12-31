@@ -348,7 +348,7 @@ export function OfferEditor({
           <Hint>
             12 = a year ahead.{' '}
             <InfoTip label="" ariaLabel="About a ladder of early birds" align="start">
-              For a ladder add another Early bird (12 months and 6 months); the couple gets the best one.
+              For a ladder add another Early bird (12 months and 6 months); the client gets the best one.
             </InfoTip>
           </Hint>
         </>

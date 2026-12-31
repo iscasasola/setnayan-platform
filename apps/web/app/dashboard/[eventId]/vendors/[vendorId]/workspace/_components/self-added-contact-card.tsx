@@ -88,6 +88,8 @@ export function SelfAddedContactCard({
   const [address, setAddress] = useState(initialAddress ?? '');
   const [methodNote, setMethodNote] = useState(initialPaymentMethodNote ?? '');
   const [saved, setSaved] = useState(false);
+  // 🔀 What this card started from, and after a save what was saved: only a box changed here is written.
+  const [from, setFrom] = useState({ person: person, number: number, address: address, note: methodNote });
   const [err, setErr] = useState<string | null>(null);
   const save = useSaveLoader();
 
@@ -113,12 +115,15 @@ export function SelfAddedContactCard({
         fd.set('address', address);
         fd.set('payment_method_note', methodNote);
         // A7-22: what this card READ, so the save writes only what the couple changed.
-        fd.set('address_was', initialAddress ?? '');
-        fd.set('payment_method_note_was', initialPaymentMethodNote ?? '');
+        fd.set('contact_person_was', from.person);
+        fd.set('contact_number_was', from.number);
+        fd.set('address_was', from.address);
+        fd.set('payment_method_note_was', from.note);
         await save.run(() => saveSelfAddedServiceCard(fd), {
           steps: ['Saving their details'],
           hint: 'Saving',
         });
+        setFrom({ person, number, address, note: methodNote });
         setSaved(true);
       } catch (e) {
         // The action throws the couple-facing sentence itself, so the address

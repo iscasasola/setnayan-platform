@@ -353,7 +353,7 @@ export function DiscountsEditor({ initial }: { initial: DiscountDraft[] }) {
           Couples are shown the single best discount they qualify for. A Limited-Time Promo needs an expiry date.
         </InfoTip>
         <InfoTip label="Add more than one Early Booking row to build a ladder." labelAs="p" labelClassName="text-xs text-[color:var(--m-slate-2)]" align="start">
-          For example, a bigger discount the further ahead they book. The couple&rsquo;s event date
+          For example, a bigger discount the further ahead they book. The client&rsquo;s event date
           picks their tier automatically and names it on your card
           (&ldquo;Booked 6+ months ahead · −10%&rdquo;); you still confirm the
           final price in your reply.
@@ -406,7 +406,7 @@ export function DiscountsEditor({ initial }: { initial: DiscountDraft[] }) {
                       min={1}
                       step={1}
                       className="input-field w-24"
-                      aria-label="Months ahead the couple must book for this tier"
+                      aria-label="Months ahead the client must book for this tier"
                     />
                     <span className="text-[11px]" style={{ color: 'var(--m-slate)' }}>
                       months ahead

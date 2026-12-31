@@ -40,7 +40,7 @@ export function EditorialMediaBody({
   /** Event Crew come from the Hub and go back to it: the client's page is not part of their role. */
   backTo?: { href: string; label: string } | null;
 }) {
-  const who = eventName ?? 'this wedding';
+  const who = eventName ?? 'this event';
   return (
     <TheirEventPart
       column="mx-auto w-full tab:max-w-3xl"
@@ -52,7 +52,7 @@ export function EditorialMediaBody({
       backTo={backTo}
       end={
         <InfoTip label="" ariaLabel="About From your camera" align="end">
-          They appear in a “From your suppliers” strip on the couple’s Story, credited to you. Clips loop as a seamless
+          They appear in a “From your suppliers” strip on the hosts’ Story, credited to you. Clips loop as a seamless
           boomerang.
         </InfoTip>
       }
@@ -97,7 +97,7 @@ export function EditorialMediaBody({
       ) : (
         <PartNote icon={Lock}>
           <strong className="block">Not available for this event yet</strong>
-          “From your suppliers” is open to the couple’s recommended supplier for a category. Once you’re the couple’s
+          “From your suppliers” is open to the hosts’ recommended supplier for a category. Once you’re the hosts’
           confirmed pick here, you’ll be able to add your photos and clips to their Story.
         </PartNote>
       )}

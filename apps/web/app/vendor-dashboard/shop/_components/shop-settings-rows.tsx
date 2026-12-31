@@ -51,6 +51,8 @@ export function ShopSettingsRows({
     docsIn: number;
     docsTotal: number;
     measured: boolean;
+    /** Not the shop's owner: the owner sends the papers. */
+    ownersOnly?: boolean;
     row: Pick<DetailsRow, 'state' | 'badge'>;
     section: ReactNode;
     /** 🗓 The Mayor's Permit renewal line (`shopPermitLine`, THE ONE BUILD) — where Today's "permit renews" row lands. */
@@ -96,7 +98,11 @@ export function ShopSettingsRows({
             ? 'Setnayan is checking your documents'
             : docs.isVerified
               ? 'Verified · kept private'
-              : `${formatCount(docs.docsIn)} of ${formatCount(docs.docsTotal)} required in · DTI or SEC · BIR 2303 · permit · owner’s ID`
+              : docs.ownersOnly
+                ? 'The shop’s owner sends these'
+              : !docs.measured
+                ? 'Couldn’t load just now'
+                : `${formatCount(docs.docsIn)} of ${formatCount(docs.docsTotal)} required in · DTI or SEC · BIR 2303 · permit · owner’s ID`
         }
         aside={
           docsChecking ? (
@@ -107,7 +113,7 @@ export function ShopSettingsRows({
         }
       >
         <div className="space-y-3 pb-4" data-shop-gear="docs">
-          {!docs.measured ? (
+          {!docs.measured && !docs.ownersOnly ? (
             <p role="status" className="text-[13.5px] text-ink/70" data-shop-gear-docs-unread="">
               Your documents couldn&rsquo;t load just now — nothing was lost. Close and open this again.
             </p>

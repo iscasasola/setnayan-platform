@@ -80,6 +80,8 @@ export type DetailsInput = {
   docs: {
     /** The application read. False = it failed; the row says "Not read". */
     measured: boolean;
+    /** Not the shop's owner: the owner sends the papers. */
+    ownersOnly?: boolean;
     /** The shop is verified (`public_visibility = 'verified'`). */
     isVerified: boolean;
     status: DocsStatus;
@@ -115,10 +117,10 @@ export function docsRow(docs: DetailsInput['docs']): DetailsRow {
   if (docs.isVerified || docs.status === 'approved') {
     return { ...base, state: 'done', badge: { tone: 'ok', word: 'Verified' } };
   }
-  if (!docs.measured) return { ...base, state: 'unknown', badge: { tone: 'quiet', word: 'Not read' } };
-  if (docs.status === 'pending_review' || docs.status === 'in_review') {
-    return { ...base, state: 'checking', badge: { tone: 'wait', word: 'Checking' } };
-  }
+  const checking = docs.status === 'pending_review' || docs.status === 'in_review';
+  if (docs.ownersOnly && !checking) return { ...base, state: 'unknown', badge: { tone: 'quiet', word: 'The owner’s' } };
+  if (!docs.measured && !docs.ownersOnly) return { ...base, state: 'unknown', badge: { tone: 'quiet', word: 'Not read' } };
+  if (checking) return { ...base, state: 'checking', badge: { tone: 'wait', word: 'Checking' } };
   if (docs.status === 'rejected') return { ...base, state: 'fix', badge: { tone: 'no', word: 'Needs a fix' } };
   const left = Math.max(0, docs.requiredTotal - docs.requiredIn);
   return {

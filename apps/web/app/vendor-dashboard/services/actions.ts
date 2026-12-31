@@ -1,5 +1,6 @@
 'use server';
 
+import { planCoversLine } from '@/lib/plan-room';
 import { shopRefusal } from '@/lib/shop-refusal';
 import { withoutAlbumRefs } from '@/lib/put-photo-on-my-page';
 import { revalidatePath } from 'next/cache';
@@ -860,7 +861,7 @@ export async function createVendorService(formData: FormData) {
     const wouldBe = new Set(existingParents);
     newParents.forEach((p) => wouldBe.add(p));
     if (introducesNew && wouldBe.size > caps.parentCategories) {
-      const msg = `Your plan covers ${caps.parentCategories} categor${caps.parentCategories === 1 ? 'y' : 'ies'}. Upgrade to list under more.`;
+      const msg = `${planCoversLine(caps.parentCategories)} This service needs a bigger plan.`;
       return redirect(
         `${await servicesReturnBase()}?error=${encodeURIComponent(msg)}`,
       );
@@ -1761,7 +1762,7 @@ export async function commitVendorService(posted: FormData, attempt = 0): Promis
       newParents.forEach((p) => wouldBe.add(p));
       if (introducesNew && wouldBe.size > caps.parentCategories) {
         return back(
-          `Your plan covers ${caps.parentCategories} categor${caps.parentCategories === 1 ? 'y' : 'ies'}. Upgrade to list under more.`,
+          `${planCoversLine(caps.parentCategories)} This service needs a bigger plan.`,
         );
       }
     }

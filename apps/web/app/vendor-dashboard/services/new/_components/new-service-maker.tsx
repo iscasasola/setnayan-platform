@@ -63,6 +63,7 @@ export function NewServiceMaker({
         supplierType={ctx.supplierType}
         folderOfKind={ctx.folderOfKind}
         coverageAsk={ctx.coverageAsk}
+        planRoom={ctx.planRoom}
         schedules={ctx.schedules}
         scheduleOfKind={ctx.scheduleOfKind}
         branches={ctx.branches}
@@ -92,5 +93,5 @@ export function NewServiceMaker({
       />
   );
   if (!picker) return maker;
-  return <AddServicePicker tree={picker.tree} specialties={picker.specialties ?? {}} onShop={ctx.ownKinds} maker={maker} startOnMaker={quoteReturn !== null || hallsPicked.length > 0} />;
+  return <AddServicePicker tree={picker.tree} specialties={picker.specialties ?? {}} onShop={ctx.ownKinds} planRoom={ctx.planRoom} maker={maker} startOnMaker={quoteReturn !== null || hallsPicked.length > 0} />;
 }

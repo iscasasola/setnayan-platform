@@ -190,7 +190,8 @@ import { readAskFacts } from '@/lib/agree-gifts.server';
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { myShopsWayToBePaid, shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { readThreadDayAnswer } from '@/lib/thread-day-answer.server';
-import { threadDayIsOpen, type ThreadDayAnswer } from '@/lib/thread-day-answer';
+import { readAskedCardsAreFull } from '@/lib/agreed-full-days.server';
+import { threadDayIsOpen, withAskedCards, type ThreadDayAnswer } from '@/lib/thread-day-answer';
 import { manilaDate } from '@/lib/vendor-schedule';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
 import { Badge } from '@/app/_components/badge';
@@ -1131,12 +1132,13 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
     // Only a month is known: there is no day to be free on, so nothing is answered.
     if (!knownEventDay(ev.event_date, ev.event_date_precision)) return null;
-    return readThreadDayAnswer(supabase, {
-      vendorProfileId: profile.vendor_profile_id,
-      date: String(ev.event_date).slice(0, 10),
-      todayIso,
-      eventId: thread.event_id,
-    });
+    const day = { vendorProfileId: profile.vendor_profile_id, eventId: thread.event_id, date: String(ev.event_date).slice(0, 10) };
+    const [answer, full] = await Promise.all([
+      readThreadDayAnswer(supabase, { ...day, todayIso }),
+      // 🔢 The services they asked for, by the yes's own rule: an agreed client counts before their first payment.
+      readAskedCardsAreFull(paxAdmin, day),
+    ]);
+    return withAskedCards(answer, full);
   })();
 
   /* ── THE LEFT COLUMN: every conversation, beside the one being read ────────

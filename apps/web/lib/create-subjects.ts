@@ -172,6 +172,9 @@ export function forWhomHiddenTypes(
     .map((t) => t.key);
 }
 
+/** "Just the two of you" is no group's event (walk 31 Dec 2026): the group's tiles leave it out. */
+export const FOR_TWO_TYPE = 'date';
+
 /**
  * What a GROUP may not hold (owner 2026-10-28: "groups … narrows the tiles to
  * group-suitable types"). `groupTypeKeys` = the types whose profile is

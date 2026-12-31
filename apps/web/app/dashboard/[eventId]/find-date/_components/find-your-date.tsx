@@ -84,9 +84,19 @@ export function rankWithPin(dates: MatrixDate[], pinnedKey: string | null): Matr
   return ranked.map((d, i) => ({ ...d, isBest: i === 0 && d.totalCategories > 0 }));
 }
 
+/** How many of the suppliers this date leans on have no calendar we can see: covered, but never "free" (walk, 31 Dec 2026). */
+export function toConfirm(date: MatrixDate): number {
+  return date.categories.filter((c) => c.covered && c.vendors.find((v) => v.state === 'open' || v.state === 'unknown')?.state === 'unknown').length;
+}
+
 export function coverageHeadline(date: MatrixDate): string {
   // Only reachable in Details (`find-date-in-parts.tsx`): with no suppliers picked there is nothing to count.
   if (date.totalCategories === 0) return 'No suppliers to check yet';
+  if (date.totalCategories === 1) {
+    if (date.coveredCount === 0) return 'No supplier on your list is free';
+    if (toConfirm(date) > 0) return 'No conflict on file, confirm';
+    return date.topPicksKept === 1 ? 'Your supplier is free' : 'Free with another supplier on your list';
+  }
   const swaps = date.coveredCount - date.topPicksKept;
   if (date.coveredCount === date.totalCategories) {
     if (date.topPicksKept === date.totalCategories) {
@@ -102,6 +112,10 @@ export function comboSummary(date: MatrixDate): string {
   const missing = date.totalCategories - date.coveredCount;
   if (missing > 0) {
     return `${missing} categor${missing === 1 ? 'y has' : 'ies have'} no free option on this date.`;
+  }
+  const ask = toConfirm(date);
+  if (ask > 0) {
+    return `No conflict on file. Confirm this date with ${formatCount(ask)} supplier${ask === 1 ? '' : 's'} whose calendar we can’t see.`;
   }
   if (swaps === 0) return 'This date works — your full team is free.';
   return `This date works — ${swaps} swap${swaps === 1 ? '' : 's'} to assemble your full team.`;

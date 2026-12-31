@@ -45,7 +45,6 @@ import { SupplierThumbRow } from '../../../_components/supplier-thumb-row';
 import { BookingMoneySummary } from '../_components/booking-money-summary';
 import { customerLandingHref } from '../../../customers/anchors';
 import type { ClientRefundView } from '../_components/client-refunds';
-import { refundedTotalPhp } from '@/lib/client-refunds';
 import type { PickedPageProps } from './context';
 
 /** "Oct 3" — the Manila day the couple logged it (the money fold's own words). */
@@ -90,7 +89,7 @@ export type PaymentPageProps = PickedPageProps & {
   /** The shipped `PaymentAsksPanel`, drawn by the page (it posts the shipped `vendorAskForPayment`). */
   asks?: ReactNode;
   /** 💸 B2-E: the refunds this shop recorded for this booking (one read by the page). Absent → no refunds section. */
-  refunds?: { eventVendorId: string; clientName: string; measured: boolean; rows: ClientRefundView[] };
+  refunds?: { eventVendorId: string; clientName: string; measured: boolean; rows: ClientRefundView[]; whoRecords?: string | null };
 };
 
 const H = 'home-k2 !mt-0 !mb-0';
@@ -144,8 +143,8 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
   }
   const view = clientPaymentView({
     ...money,
-    // Paid is what they paid LESS what the shop gave back; a refused refunds read is "part of this couldn't load".
-    refundedPhp: refunds ? (refunds.measured ? refundedTotalPhp(refunds.rows) : null) : 0,
+    // What the shop gave back is off the steps already; a refused list of it is "part of this couldn't load".
+    refundsUnread: refunds ? !refunds.measured : false,
   });
   const nothing = view.plan === null && !view.partial && money.ledgerMoney.rows.length === 0;
   return (
@@ -196,7 +195,7 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
                     dueText: view.next.dueText,
                     late: view.next.late,
                     // ⏰ Said the same way as Details and the chat (owner screenshot 17 Nov: "Next ₱5,350 · Nov 13" on the 17th).
-                    overdue: isPastDue(view.next.dueDate, money.todayIso ?? null),
+                    overdue: !view.next.estimated && isPastDue(view.next.dueDate, money.todayIso ?? null),
                     action: view.next.check ? (
                       <BudgetNextLink href="#payment-logged" mark="check">
                         Check ›
@@ -232,6 +231,7 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
           clientName={refunds.clientName}
           refunds={refunds.rows}
           measured={refunds.measured}
+          whoRecords={refunds.whoRecords}
         />
       ) : null}
 

@@ -18,7 +18,10 @@ export function RequiredRowsHold() {
     const form = ref.current?.closest('form');
     if (!form) return;
     const hold = (e: Event) => {
-      if (nudgeFormRows(form) > 0) e.preventDefault();
+      if (nudgeFormRows(form) === 0) return;
+      e.preventDefault();
+      // A form that saves in place posts from React's own handler, above this one: it must not hear a held press.
+      e.stopPropagation();
     };
     form.addEventListener('submit', hold);
     return () => form.removeEventListener('submit', hold);

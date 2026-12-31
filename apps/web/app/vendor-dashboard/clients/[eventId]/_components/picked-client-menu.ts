@@ -12,6 +12,9 @@
  * The chat's (+) rows (`lib/chat-plus.ts`) follow this same order, and `lib/chat-plus.test.ts` derives the (+)'s order
  * from THIS list so the two can never drift.
  *
+ * **Private notes** (`notes`) is a page, not an eighth tab: ⚙ opens it. The notes are for the shop's own team and a report
+ * is for Setnayan, so the two are never on one page (30 Dec 2026).
+ *
  * Every page is a body under `clients/[eventId]/_pages/<page>.tsx`, rendered by the ONE route
  * `/vendor-dashboard/clients/[eventId]` and switched on the client with `history.replaceState(?tab=)` — a page
  * switch costs no request (the Vercel route ceiling is why it is one segment, not seven routes).
@@ -21,9 +24,10 @@
  *   • `payments` / `payment` → Book & Budget at `#payments` · `quotation` → Book & Budget
  *   • `forms` / `form`       → Details at `#forms`
  *   • `script`   → Schedule (the Script is a fold at the END of Schedule, `#script` — 7 Nov ruling)
+ *   • `changes`  → Schedule at `#change-orders`, the "Propose a change" form open
  *   • `call`     → Chat (the chat has no calls)
  *   • `overview` → Details (the flag-off card's word for the brief)
- *   • `activity` → Report (the activity feed + private notes live on Report)
+ *   • `activity` → Report (the history lives there; the team's private notes are their own page, `notes`)
  *   • anything unknown or missing → Chat (the page's first tab, owner 11 Nov)
  */
 import { BOOK_AND_BUDGET_LABEL } from '@/lib/book-and-budget';
@@ -50,6 +54,7 @@ export const PICKED_CLIENT_PAGES: readonly PickedClientMenuEntry[] = [
   { id: 'schedule', label: 'Schedule', bookedOnly: false },
   { id: 'files', label: 'Files', bookedOnly: false },
   { id: 'hub', label: 'Hub', bookedOnly: true },
+  { id: 'notes', label: 'Private notes', bookedOnly: false },
   { id: 'report', label: 'Report', bookedOnly: false },
 ] as const;
 
@@ -79,6 +84,7 @@ export const LEGACY_PAGE_ALIASES: Readonly<Record<string, PickedClientPage>> = {
   book: 'quote',
   budget: 'quote',
   decisions: 'details',
+  changes: 'schedule',
 };
 
 /** The part of its page a raw `?tab=` lands on (`#payments`, `#forms`), or null for the page's top. */
@@ -88,6 +94,7 @@ export function pickedAnchorOf(rawTab: string | null | undefined): string | null
   if (t === 'forms' || t === 'form') return 'forms';
   if (t === 'decisions') return 'decisions';
   if (t === 'script') return SCRIPT_FOLD_ID;
+  if (t === 'changes') return CHANGE_ORDERS_ID;
   return null;
 }
 
@@ -110,19 +117,27 @@ export function pickedPageNamed(raw: string): PickedClientPage | null {
   return pickedPageOf(t);
 }
 
-/** The menu a client of this stage sees. */
-export function pickedMenuFor(isBooked: boolean): PickedClientMenuEntry[] {
-  return PICKED_CLIENT_PAGES.filter((p) => isBooked || !p.bookedOnly);
+/** The menu a client of this stage sees. `money` = the reader's role sees what a client pays (`client_money`). */
+export function pickedMenuFor(isBooked: boolean, money = true): PickedClientMenuEntry[] {
+  return PICKED_CLIENT_PAGES.filter((p) => (isBooked || !p.bookedOnly) && (money || p.id !== 'quote'));
 }
 
 /**
  * The page actually drawn: the asked page if this client's menu has it. Payment and Forms are parts of Book & Budget
- * and Details now (`pickedPageOf` already folds them); asked for Hub before booking, the default page (Chat).
+ * and Details now (`pickedPageOf` already folds them); asked for Hub before booking, the default page (Chat). A reader
+ * whose role has no Book & Budget lands on Details.
  */
-export function visiblePickedPage(rawTab: string | null | undefined, isBooked: boolean): PickedClientPage {
+export function visiblePickedPage(rawTab: string | null | undefined, isBooked: boolean, money = true): PickedClientPage {
   const p = pickedPageOf(rawTab);
-  if (pickedMenuFor(isBooked).some((e) => e.id === p)) return p;
+  if (pickedMenuFor(isBooked, money).some((e) => e.id === p)) return p;
+  if (p === 'quote') return 'details';
   return DEFAULT_PICKED_PAGE;
+}
+
+/** `?tab=changes` lands on Schedule at the Change orders card, its "Propose a change" form open. */
+export const CHANGE_ORDERS_ID = 'change-orders';
+export function wantsChangeForm(rawTab: string | null | undefined): boolean {
+  return pickedAnchorOf(rawTab) === CHANGE_ORDERS_ID;
 }
 
 /** `?tab=script` lands on Schedule scrolled to the Script fold. */

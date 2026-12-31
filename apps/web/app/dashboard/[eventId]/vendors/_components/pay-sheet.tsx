@@ -193,6 +193,7 @@ export function PaySheet({
                 depositRecordedAt={state.data.depositRecordedAt}
                 depositAcknowledgedAt={state.data.depositAcknowledgedAt}
                 dayHeld={state.data.dayHeld}
+                dayChosen={state.data.dayChosen}
                 mayPay={state.data.mayPay}
                 depositProofUrl={state.data.depositProofUrl}
                 depositDeclinedAt={state.data.depositDeclinedAt}
@@ -204,10 +205,12 @@ export function PaySheet({
                 requestedFirstPaymentCentavos={state.data.requestedFirstPaymentCentavos}
                 requestedFirstPaymentSentence={state.data.requestedFirstPaymentSentence}
                 requestedTermsUnreadable={state.data.requestedTermsUnreadable}
+                asked={state.data.asked}
                 step={state.data.step}
                 planShown={state.data.scheduleSource === 'plan'}
                 mainLineHref={state.data.mainLineHref ?? null}
                 history={state.data.history}
+                onRemoved={() => void load()}
                 compact
               />
             </section>

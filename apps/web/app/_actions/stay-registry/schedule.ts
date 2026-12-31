@@ -4,6 +4,8 @@ import { eventScreen, type StayWords } from '@/lib/save-in-place';
 import { applyActivityPicks, toggleActivityPick } from '@/app/dashboard/[eventId]/schedule/activity-picks-actions';
 import { saveHostAnswers } from '@/app/dashboard/[eventId]/schedule/question-answers-actions';
 import { sendStageNoteFromEvent } from '@/app/dashboard/[eventId]/schedule/stage-note-actions';
+import { parseNoteFlash } from '@/app/dashboard/[eventId]/schedule/_components/note-flash';
+import { STAGE_NOTE_SAID } from '@/lib/stage-notes';
 import { kind, type Door } from './_door';
 
 /** Schedule's refusals in the page's own words (`host-questions.tsx` · `tell-the-host.tsx`'s banners). */
@@ -13,8 +15,13 @@ const SCHEDULE_WORDS: StayWords = {
     q.get('host_answers') === 'error'
       ? 'We couldn’t save every answer. Nothing you typed before was lost — please try again.'
       : q.get('note') === 'error'
-        ? 'That didn’t send. Nothing reached your host — please try again.'
+        ? STAGE_NOTE_SAID.error
         : null,
+  // A sent note says so under its box: the sheet stays open, and nothing else on it answers the press.
+  note: (q) => {
+    const sent = parseNoteFlash(q.get('note'));
+    return sent ? STAGE_NOTE_SAID[sent] : null;
+  },
 };
 const schedule = kind(SCHEDULE_WORDS, 'schedule');
 

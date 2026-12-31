@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useRef, useState } from 'react';
 import { notThrough } from '@/lib/not-through';
 import { Check } from 'lucide-react';
 import { Explain } from '@/app/_components/explain';
@@ -31,41 +31,60 @@ export type ConfiguratorModule = {
 export function ModuleConfigurator({
   eventId,
   modules,
+  closed = null,
 }: {
   eventId: string;
   modules: ConfiguratorModule[];
+  /** For a teammate who works the event but doesn't choose its tools: the switches show, and don't turn; this says why. */
+  closed?: string | null;
 }) {
   const [state, setState] = useState<Record<string, boolean>>(
     () => Object.fromEntries(modules.map((m) => [m.id, m.enabled])),
   );
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** What the switches show after the last press, what the server holds, and the list still to send. */
+  const shown = useRef(state);
+  const held = useRef(state);
+  const queued = useRef<Record<string, boolean> | null>(null);
+  const sending = useRef(false);
 
-  function persist(next: Record<string, boolean>, before: Record<string, boolean>) {
-    const enabledIds = Object.entries(next)
-      .filter(([, on]) => on)
-      .map(([id]) => id);
-    startTransition(async () => {
-      const res = await saveDayOfModules(eventId, enabledIds).catch(notThrough);
+  /** One save at a time, each the whole list as last pressed, so an older list never lands after a newer one. */
+  async function send() {
+    if (sending.current) return;
+    sending.current = true;
+    setPending(true);
+    while (queued.current) {
+      const next = queued.current;
+      queued.current = null;
+      const res = await saveDayOfModules(eventId, modules.filter((m) => next[m.id]).map((m) => m.id)).catch(notThrough);
       if (res.ok) {
+        held.current = next;
         setError(null);
         setSavedAt(Date.now());
       } else {
-        // 📶 The switch goes back to what is saved, so pressing it again is the retry (not the opposite change).
-        setState(before);
+        // 📶 The switches go back to what is saved, so pressing again is the retry (not the opposite change).
+        queued.current = null;
+        shown.current = held.current;
+        setState(held.current);
+        setSavedAt(null);
         setError(res.error ?? 'Could not save.');
       }
-    });
+    }
+    sending.current = false;
+    setPending(false);
   }
 
+  // The save starts at the press, never inside `setState((prev) => …)`: React may run that function again while a save
+  // is on its way, and each run would send another one.
   function toggle(id: string, gated: boolean | undefined) {
-    if (gated) return;
-    setState((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      persist(next, prev);
-      return next;
-    });
+    if (gated || closed) return;
+    const next = { ...shown.current, [id]: !shown.current[id] };
+    shown.current = next;
+    queued.current = next;
+    setState(next);
+    void send();
   }
 
   return (
@@ -88,6 +107,7 @@ export function ModuleConfigurator({
           </Explain>
         </span>
       </div>
+      {closed === null ? null : <p className="py-2 text-sn-md text-[color:var(--m-slate-2)]">{closed}</p>}
       {error ? (
         <p role="alert" className="py-2 text-[13px] font-semibold text-[rgb(var(--color-danger))]">
           {error}
@@ -111,7 +131,7 @@ export function ModuleConfigurator({
                 aria-checked={on && !gated}
                 aria-label={m.label}
                 onClick={() => toggle(m.id, gated)}
-                disabled={gated || pending}
+                disabled={gated || closed !== null}
                 className={SWITCH_BUTTON}
               >
                 <SwitchTrack on={on && !gated} />

@@ -30,8 +30,8 @@ export type NextStepInputs = {
   isBooked: boolean;
   /** Not booked: a sent (non-draft) quote exists, and nobody has accepted it or asked to book. null = the read failed. */
   quoteWaiting: boolean | null;
-  /** Booked: the next unpaid installment, in pay order — `undefined` when the plan read failed. */
-  nextDue: { amountPhp: number; dueDate: string | null } | null | undefined;
+  /** Booked: the next unpaid installment, in pay order — `undefined` when the plan read failed. An estimate asks nobody. */
+  nextDue: { amountPhp: number; dueDate: string | null; estimated?: true; toAgree?: true } | null | undefined;
   /** This supplier's earliest crew call on the event day ("YYYY-MM-DDTHH:MM…", the venue's wall clock); undefined = unread. */
   crewCallAt: string | null | undefined;
   /** At least one handover was delivered; undefined = unread. */
@@ -63,8 +63,8 @@ export function clientNextStep(i: NextStepInputs): ClientNextStep | null {
   }
   // Booked, before or in the event week: an unpaid due outranks everything.
   if (i.nextDue === undefined) return null;
-  if (i.nextDue) {
-    const when = i.nextDue.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(i.nextDue.dueDate) ? ` due ${dayHeading(i.nextDue.dueDate)}` : ' to collect';
+  if (i.nextDue && !i.nextDue.estimated) {
+    const when = i.nextDue.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(i.nextDue.dueDate) ? ` due ${dayHeading(i.nextDue.dueDate)}` : i.nextDue.toAgree ? ' to agree' : ' to collect';
     return { line: `${formatPhp(i.nextDue.amountPhp)}${when}`, page: 'quote', anchor: 'payments' };
   }
   if (eventWeek && day) {
@@ -82,7 +82,7 @@ export type CoupleNextStepInputs = {
   /** Not booked: the supplier sent a quote nobody has answered. null = the proposals read failed. */
   quoteToDecide: boolean | null;
   /** Booked: the next installment still to pay, in pay order — `undefined` when the plan or its payments were unread. */
-  nextDue: { amountPhp: number | null; dueDate: string | null } | null | undefined;
+  nextDue: { amountPhp: number | null; dueDate: string | null; toAgree?: true } | null | undefined;
   /** After the event: the supplier delivered a handover the host has not confirmed. undefined = unread. */
   handoverWaiting: boolean | undefined;
 };
@@ -115,7 +115,7 @@ export function coupleNextStep(i: CoupleNextStepInputs): ClientNextStep | null {
       ? dated
         ? `Next payment · due ${dated}`
         : 'Next payment'
-      : `Next payment ${formatPhp(i.nextDue.amountPhp)}${dated ? ` · due ${dated}` : ''}`;
+      : `Next payment ${formatPhp(i.nextDue.amountPhp)}${dated ? ` · due ${dated}` : i.nextDue.toAgree ? ' · to agree' : ''}`;
   return { line, page: 'quote', anchor: 'payments' };
 }
 

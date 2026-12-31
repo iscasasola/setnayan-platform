@@ -8,6 +8,12 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import type { BookingEndOutcome } from '@/lib/booking-end';
+import { runBookingEnd } from '@/lib/booking-end.server';
+import { formatPhp } from '@/lib/php';
+import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
+import { SENT_FIELD, repeatWords, savedAlreadyAs } from '@/lib/sent-once-words';
+import { theChangeAlreadyThere } from '@/lib/shop-change-order.server';
 import { AGREED_PRICE_REFUSED, agreedPriceWords } from '@/lib/agreed-price';
 import { readAgreedPriceStands } from '@/lib/agreed-price.server';
 import { keepsDateReasons } from '@/lib/date-reasons.server';
@@ -25,6 +31,7 @@ import {
   manualCostingEditorShown,
   type AcceptedQuoteRow,
 } from '@/lib/accepted-quote-terms';
+import { firstPaymentThereWords, saveFirstPayment } from '@/lib/first-payment-once';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { ANSWER_IN_PLACE_FIELD, answersInPlace } from '@/lib/answer-in-place';
@@ -42,6 +49,7 @@ import { packageLinePaymentRefusal, readPackagePrice } from '@/lib/package-part.
 import { refusalWords } from '@/lib/safe-form';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
 import { supplierChatHref, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { uploadPublicAsset } from '@/lib/storage';
@@ -169,7 +177,7 @@ import { lastPlanReplot } from '@/lib/plan-replot';
 import { PLAN_PAYMENT_COLUMNS, planMoney, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
 import { budgetPaymentProofPolicy, parseClientRef } from '@/lib/r2-client-ref';
-import { readPayWaysForRecord, writePayWaysToContactCard } from '@/lib/self-added-pay-ways.server';
+import { contactCardHasPayWays, readPayWaysForRecord, writePayWaysToContactCard } from '@/lib/self-added-pay-ways.server';
 import {
   PAY_WAYS_PRESENT_FIELD,
   PAY_WAY_NEEDED_WORDS,
@@ -990,7 +998,7 @@ async function resolveLockImpact(args: {
       await Promise.all([
         args.supabase
           .from('events')
-          .select('event_date, event_date_precision, date_candidates')
+          .select('event_date, event_date_precision, date_candidates, date_mode, date_months')
           .eq('event_id', args.eventId)
           .maybeSingle(),
         args.supabase
@@ -1046,6 +1054,7 @@ async function resolveLockImpact(args: {
             (c): c is string => typeof c === 'string',
           ))
         : null,
+      months: { mode: (evRow as { date_mode?: string | null } | null)?.date_mode, list: (evRow as { date_months?: unknown[] | null } | null)?.date_months },
     });
 
     let sunkBefore: ReturnType<typeof sunkVendors> = [];
@@ -2316,8 +2325,10 @@ export async function finalizeVendor(
       if (vendorUserId) {
         const who =
           (evRow as { display_name: string } | null)?.display_name ?? 'A couple';
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: targetVendor.marketplace_vendor_id as string,
           userId: vendorUserId,
+          holderUrl: routes.vendorDashboard.clients.detail(eventId),
           type: 'lock_request_received',
           title: `${who} ${agree(who, 'wants', 'want')} to book you`,
           body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,
@@ -2429,7 +2440,8 @@ export async function finalizeVendor(
           'A couple';
         const threadId =
           (threadRow as { thread_id: string } | null)?.thread_id ?? null;
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: targetVendor.marketplace_vendor_id,
           userId: vendorUserId,
           type: 'booking_confirmed',
           // ⚠ THE COUPLE'S SIDE ONLY — the vendor has not agreed to anything at
@@ -2750,7 +2762,8 @@ export async function finalizeVendor(
             for (const t of openThreads) {
               const uid = userByVpid.get(t.vendor_profile_id);
               if (!uid) continue;
-              await emitNotification({
+              await emitShopNotice({
+                vendorProfileId: t.vendor_profile_id,
                 userId: uid,
                 type: 'inquiry_displaced',
                 title: 'An inquiry was released',
@@ -2965,10 +2978,11 @@ export async function finalizeVendor(
       // (two tabs / a server-action retry race here since the generic-write
       // status precondition doesn't exclude 'contracted'). Only the winner logs
       // the ledger row + notifies — no double-log, no duplicate notification.
+      const markedAt = new Date().toISOString();
       const { data: stampWon } = await supabase
         .from('event_vendors')
         .update({
-          deposit_recorded_at: new Date().toISOString(),
+          deposit_recorded_at: markedAt,
           deposit_method_id: dpChosen.payment_method_id,
           deposit_method_label: methodLabel,
           ...(proofUrl ? { deposit_proof_url: proofUrl } : {}),
@@ -3001,8 +3015,17 @@ export async function finalizeVendor(
             `[finalizeVendor] downpayment ledger insert failed for vendor_id=${vendorId}:`,
             payErr.message,
           );
+          // The mark never stands without its payment: it goes again, with the day it held, and the shop is asked nothing.
+          const { error: unmarkErr } = await supabase
+            .from('event_vendors')
+            .update({ deposit_recorded_at: null, updated_at: new Date().toISOString() })
+            .eq('vendor_id', vendorId)
+            .eq('event_id', eventId)
+            .eq('deposit_recorded_at', markedAt);
+          if (unmarkErr) console.error(`[finalizeVendor] the mark could not be taken off for vendor_id=${vendorId}:`, unmarkErr.message);
+          await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
         }
-        if (targetVendor.marketplace_vendor_id) {
+        if (!payErr && targetVendor.marketplace_vendor_id) {
           const { data: vp } = await createAdminClient()
             .from('vendor_profiles')
             .select('user_id')
@@ -3010,7 +3033,8 @@ export async function finalizeVendor(
             .maybeSingle();
           const vendorUserId = (vp as { user_id?: string } | null)?.user_id ?? null;
           if (vendorUserId) {
-            await emitNotification({
+            await emitShopNotice({
+              vendorProfileId: targetVendor.marketplace_vendor_id,
               userId: vendorUserId,
               type: 'payment_logged',
               title: 'First payment submitted — please confirm',
@@ -3540,7 +3564,7 @@ export async function revertVendorToConsidering(
 // ============================================================================
 
 export type ManualVendorResult =
-  | { status: 'ok'; manualVendorId: string }
+  | { status: 'ok'; manualVendorId: string; userId: string; /** The same sheet a second time: the card was already there. */ again?: 'same' | 'partly' }
   | { status: 'not_signed_in' }
   | { status: 'error'; message: string };
 
@@ -3684,14 +3708,16 @@ async function createManualVendor(
     photoR2Key = uploadResult.key;
   }
 
+  const main = { business_name: businessName.value };
+  const rest = { contact_person: contactPerson.value, contact_number: contactNumber.value, address: address.value };
+  const cardId = sentRowId({ kind: 'own_supplier', userId: user.id, place: eventIdRaw, form: formData });
   const { data: inserted, error } = await supabase
     .from('event_manual_vendors')
     .insert({
+      ...(cardId ? { manual_vendor_id: cardId } : {}),
       event_id: eventIdRaw,
-      business_name: businessName.value,
-      contact_person: contactPerson.value,
-      contact_number: contactNumber.value,
-      address: address.value,
+      ...main,
+      ...rest,
       address_latitude: hasPin ? pinLat : null,
       address_longitude: hasPin ? pinLng : null,
       photo_r2_key: photoR2Key,
@@ -3700,6 +3726,18 @@ async function createManualVendor(
     .select('manual_vendor_id')
     .single();
 
+  // 🧾 The same sheet a second time (`lib/sent-once.ts`): the card is there, so `addManualSupplier` finishes the rest.
+  if (cardId && isTheSameRow(error, 'event_manual_vendors')) {
+    const { data: first } = await supabase
+      .from('event_manual_vendors')
+      .select('event_id, business_name, contact_person, contact_number, address')
+      .eq('manual_vendor_id', cardId)
+      .maybeSingle();
+    const repeat = repeatOf(first, (r) => r.event_id === eventIdRaw, main, rest, () => ({ amountPhp: 0 }));
+    if (repeat.state === 'other') return { status: 'error', message: savedAlreadyAs(first!.business_name) };
+    if (repeat.state === 'unread') return { status: 'error', message: repeatWords(repeat)! };
+    return { status: 'ok', manualVendorId: cardId, userId: user.id, again: repeat.state };
+  }
   if (error || !inserted) {
     return { status: 'error', message: error?.message ?? 'Insert failed' };
   }
@@ -3709,7 +3747,7 @@ async function createManualVendor(
     revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
     revalidatePath(`/dashboard/${eventIdRaw}/vendors`, 'layout');
   }
-  return { status: 'ok', manualVendorId: inserted.manual_vendor_id };
+  return { status: 'ok', manualVendorId: inserted.manual_vendor_id, userId: user.id };
 }
 
 /**
@@ -3847,6 +3885,7 @@ async function attachManualVendorToCategory(
   }
 
   // The row it was added from, when the enum cannot name it (Food Truck).
+  const rowId = sentRowId({ kind: 'own_supplier_row', userId: user.id, place: eventIdRaw, form: formData });
   const categoryKey = await categoryKeyFromAdd(formData, categoryRaw);
   const { data: inserted, error: insertErr } = await supabase
     .from('event_vendors')
@@ -3854,6 +3893,7 @@ async function attachManualVendorToCategory(
       event_id: eventIdRaw,
       category: categoryRaw,
       ...(categoryKey ? { category_key: categoryKey } : {}),
+      ...(rowId ? { vendor_id: rowId } : {}),
       vendor_name: manualVendor.business_name,
       manual_vendor_id: manualVendorIdRaw,
       status: 'considering',
@@ -3863,6 +3903,13 @@ async function attachManualVendorToCategory(
     })
     .select('vendor_id')
     .single();
+  // 🧾 The same sheet a second time: the supplier is under its category already.
+  if (rowId && isTheSameRow(insertErr, 'event_vendors')) {
+    const { data: first } = await supabase.from('event_vendors').select('event_id, manual_vendor_id').eq('vendor_id', rowId).maybeSingle();
+    return first?.event_id === eventIdRaw && first.manual_vendor_id === manualVendorIdRaw
+      ? { status: 'ok', eventVendorId: rowId, manualVendorId: manualVendorIdRaw }
+      : { status: 'error', message: repeatWords({ state: 'unread' })! };
+  }
   if (insertErr || !inserted) {
     return { status: 'error', message: insertErr?.message ?? 'Insert failed' };
   }
@@ -4520,6 +4567,8 @@ export type CancelBookingAsHostResult =
   // SUP-67: money is logged against this supplier. Not a dispute — the couple
   // may simply have recorded it on the budget page — so it carries the words.
   | { status: 'has_logged_payments'; message: string }
+  // A booking with a confirmed payment ends by two people (`lib/booking-end.server.ts`); the outcome carries its own words.
+  | { status: 'booking_end'; outcome: BookingEndOutcome }
   | { status: 'error'; message: string };
 
 const DOWNPAID_STATUSES = new Set<VendorStatus>([
@@ -4565,6 +4614,13 @@ export async function cancelBookingAsHost(
   } = await supabase.auth.getUser();
   if (!user) {
     return { status: 'not_signed_in' };
+  }
+
+  // Ask to end it, take that back, agree or refuse: the database decides, nothing below runs.
+  if (formData.get('booking_end')) {
+    const outcome = await runBookingEnd(supabase, formData, 'couple');
+    if (outcome.ok) revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
+    return { status: 'booking_end', outcome };
   }
 
   // Read the target row — RLS gates this to host-on-event members. A
@@ -4619,12 +4675,13 @@ export async function cancelBookingAsHost(
   // host-on-event membership. If the row vanished between our read and
   // this delete (multi-host race), the delete affects 0 rows but doesn't
   // throw — we still return 'ok' because the desired state (row gone) is
-  // achieved.
-  const { error: deleteErr } = await supabase
+  // achieved. Only the press that took the row away tells the shop, so two at once tell it once.
+  const { data: taken, error: deleteErr } = await supabase
     .from('event_vendors')
     .delete()
     .eq('vendor_id', vendorIdRaw)
-    .eq('event_id', eventIdRaw);
+    .eq('event_id', eventIdRaw)
+    .select('vendor_id');
   if (deleteErr) {
     await insertFaultLog({
       event_type: 'SUPABASE_SAVE_ERROR',
@@ -4645,7 +4702,7 @@ export async function cancelBookingAsHost(
   // The accepted quote is retired with the booking, so it reads "Cancelled" and its price books nothing (owner, 25 Dec 2026).
   await retireQuoteOfCancelledBooking(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id, cancelled: true });
 
-  if (ev.marketplace_vendor_id) {
+  if (ev.marketplace_vendor_id && (taken ?? []).length > 0) {
     await tellShopBookingCancelled(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id, hostUserId: user.id });
   }
 
@@ -4747,7 +4804,7 @@ export async function recordDeposit(
   const { data: row, error: readErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, vendor_name, marketplace_vendor_id, service_id, category, deposit_recorded_at, deposit_declined_at, contact_email',
+      'vendor_id, vendor_name, marketplace_vendor_id, service_id, category, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, updated_at, contact_email',
     )
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
@@ -4762,7 +4819,9 @@ export async function recordDeposit(
     service_id: string | null;
     category: string | null;
     deposit_recorded_at: string | null;
+    deposit_acknowledged_at: string | null;
     deposit_declined_at: string | null;
+    updated_at: string | null;
     contact_email: string | null;
   };
 
@@ -4834,25 +4893,29 @@ export async function recordDeposit(
   // the ledger's RLS is couple-only, and a coordinator is held to the same rule.
   let ledgerCount: number | null = null;
   let ledgerPhp: number | null = null;
-  if (!ev.deposit_recorded_at) {
+  // 💳 A mark that nobody confirmed, with no payment behind it, is not a recorded payment: this record writes the row,
+  // and keeps the first moment and the picture that is there (a new picture replaces it).
+  let markAlone = false;
+  if (!ev.deposit_acknowledged_at) {
     const { data: ledgerRows, error: ledgerErr } = await createAdminClient()
       .from('event_vendor_payments')
-      .select('amount_php')
+      .select(PLAN_PAYMENT_COLUMNS)
       .eq('event_id', eventId)
-      .eq('vendor_id', vendorId)
-      // A payment that was "Not received" is not money on the ledger, and it can't be deleted either.
-      .is('payment_refused_at', null);
+      .eq('vendor_id', vendorId);
     if (ledgerErr) {
       // eslint-disable-next-line no-console
       console.error(`[recordDeposit] ledger read failed for vendor_id=${vendorId}:`, ledgerErr.message);
     } else {
-      const rows = (ledgerRows ?? []) as { amount_php: number | string | null }[];
+      const all = (ledgerRows ?? []) as { amount_php: number | string | null; is_deposit_record: boolean | null; payment_refused_at: string | null }[];
+      markAlone = Boolean(ev.deposit_recorded_at) && !all.some((r) => r.is_deposit_record);
+      // A payment that was "Not received" is not money on the ledger, and it can't be deleted either.
+      const rows = all.filter((r) => !r.payment_refused_at);
       ledgerCount = rows.length;
       ledgerPhp = rows.reduce((sum, r) => sum + (Number(r.amount_php) || 0), 0);
     }
   }
   const depositRecord = decideDepositRecord({
-    depositRecordedAt: ev.deposit_recorded_at,
+    depositRecordedAt: markAlone ? null : ev.deposit_recorded_at,
     paymentsOnLedger: ledgerCount,
     paymentsLoggedPhp: ledgerPhp,
     vendorName: ev.vendor_name,
@@ -4860,6 +4923,26 @@ export async function recordDeposit(
   if (!depositRecord.ok) {
     return { status: 'error', message: depositRecord.message };
   }
+
+  /** The booking's mark and the one first payment on it, read past the ledger's own rule only after the read above. */
+  const readFirstPayment = async () => {
+    const [mark, row] = await Promise.all([
+      createAdminClient().from('event_vendors').select('deposit_recorded_at').eq('vendor_id', vendorId).eq('event_id', eventId).maybeSingle(),
+      createAdminClient().from('event_vendor_payments').select('amount_php').eq('vendor_id', vendorId).eq('event_id', eventId).eq('is_deposit_record', true).maybeSingle(),
+    ]);
+    if (mark.error || row.error) {
+      console.error('[recordDeposit] the first payment could not be read', vendorId, mark.error?.message ?? row.error?.message);
+      return null;
+    }
+    return { marked: Boolean(mark.data?.deposit_recorded_at), savedPhp: row.data ? Number(row.data.amount_php) : null };
+  };
+  /** Already there, and not by this post: nothing is written, nobody is told again. */
+  const alreadyThere = (savedPhp: number | null): { status: 'ok' | 'error'; message?: string } => {
+    const words = firstPaymentThereWords(savedPhp, amountPhp);
+    return words ? { status: 'error', message: words } : { status: 'ok' };
+  };
+  // The same record sent a second time. Only "Not received" opens it again.
+  if (!depositRecord.insertLedgerRow && !ev.deposit_declined_at) return alreadyThere((await readFirstPayment())?.savedPhp ?? null);
 
   // Optional proof artifact — to the PRIVATE bucket under this event's deposit
   // folder, stored as a ref and read back only through a short-lived signed
@@ -4915,30 +4998,81 @@ export async function recordDeposit(
     }
   }
 
-  // Stamp the orthogonal markers. COALESCE keeps the ORIGINAL recorded moment
-  // on a re-record (the date was held then); a re-record never reopens the
-  // vendor's acknowledgement (we leave deposit_acknowledged_at alone — only the
-  // RPC may set it). Update proof_url only when a new file was uploaded.
+  // Stamp the orthogonal markers. The ORIGINAL recorded moment stays on a re-record (the date was held then); a re-record
+  // never reopens the vendor's acknowledgement (we leave deposit_acknowledged_at alone — only the RPC may set it).
+  // Update proof_url only when a new file was uploaded.
+  const markedAt = new Date().toISOString();
   const update: Record<string, unknown> = {
-    deposit_recorded_at: ev.deposit_recorded_at ?? new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    deposit_recorded_at: ev.deposit_recorded_at ?? markedAt,
+    updated_at: markedAt,
   };
   if (proofUrl !== null) update.deposit_proof_url = proofUrl;
 
-  const { data: stamped, error: updateErr } = await supabase
-    .from('event_vendors')
-    .update(update)
-    .eq('vendor_id', vendorId)
-    .eq('event_id', eventId)
-    .select('vendor_id');
-  if (updateErr || (stamped ?? []).length === 0) {
-    // The acquire above may have held a date for a record that never landed —
-    // free it so the date isn't phantom-held (only when WE just acquired it,
-    // i.e. this is the first record).
-    if (!ev.deposit_recorded_at) {
-      await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
+  // FIRST RECORD: the mark, then the money on the couple's ledger (their own record — not a charge through Setnayan).
+  // FAIL-CONSISTENT (2026-07-19): a ledger insert that fails takes this post's mark off and gives the day back, so deposit
+  // state and ledger never diverge. ONE WINNER (30 Dec 2026): of two posts at once only the one that sets the mark writes,
+  // and only it may undo (`lib/first-payment-once.ts`).
+  if (depositRecord.insertLedgerRow) {
+    // Only a host is here (above), so this is their own session; the other arm is never taken.
+    const ledgerClient =
+      !callerIsCouple && (await isCoordinatorConsentGateEnabled())
+        ? createAdminClient()
+        : supabase;
+    const instalmentSeq = await installmentForPayment(ledgerClient, eventId, vendorId, amountPhp);
+    const first = await saveFirstPayment({
+      mark: async () => {
+        const booking = supabase.from('event_vendors').update(update).eq('vendor_id', vendorId).eq('event_id', eventId);
+        // A mark that stands alone is taken by whoever still finds the booking as it was read.
+        const { data, error } = await (markAlone
+          ? booking.eq('updated_at', ev.updated_at ?? '')
+          : booking.is('deposit_recorded_at', null)
+        ).select('vendor_id');
+        if (error) return { error: error.message };
+        return (data ?? []).length > 0 ? 'mine' : 'taken';
+      },
+      write: async () => {
+        const { error } = await ledgerClient.from('event_vendor_payments').insert({
+          event_id: eventId,
+          vendor_id: vendorId,
+          amount_php: amountPhp,
+          // 🗓 Manila's day: the column's own default is the server's, so before 8 AM a payment read as yesterday's.
+          paid_at: manilaTodayIso(),
+          method: nullIfBlank(formData.get('method')),
+          reference: nullIfBlank(formData.get('reference')),
+          notes: 'Deposit (date held · awaiting vendor confirmation)',
+          schedule_instance_seq: instalmentSeq,
+        });
+        if (error) console.error(`[recordDeposit] ledger insert failed for vendor_id=${vendorId}:`, error.message);
+        return error ? error.message : null;
+      },
+      unmark: async () => {
+        const { error } = await supabase
+          .from('event_vendors')
+          .update({ deposit_recorded_at: null, updated_at: new Date().toISOString() })
+          .eq('vendor_id', vendorId)
+          .eq('event_id', eventId)
+          .eq('deposit_recorded_at', markedAt);
+        if (error) console.error(`[recordDeposit] marker rollback failed for vendor_id=${vendorId}:`, error.message);
+      },
+      read: readFirstPayment,
+      letDayGo: async () => {
+        // A day held since the first record stays with it.
+        if (markAlone) return;
+        await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
+      },
+    });
+    if (first.kind === 'failed') return { status: 'error', message: first.message };
+    if (first.kind === 'there') return alreadyThere(first.savedPhp);
+  } else {
+    const { data: stamped, error: updateErr } = await supabase
+      .from('event_vendors')
+      .update(update)
+      .eq('vendor_id', vendorId)
+      .eq('event_id', eventId)
+      .select('vendor_id');
+    if (updateErr || (stamped ?? []).length === 0) {
+      return { status: 'error', message: updateErr?.message ?? 'Could not record the payment, so nothing was saved. Please try again.' };
     }
-    return { status: 'error', message: updateErr?.message ?? 'Could not record the payment, so nothing was saved. Please try again.' };
   }
 
   /*
@@ -5005,66 +5139,6 @@ export async function recordDeposit(
     }
   }
 
-  // Log the money against the couple's ledger (their own record — not a charge
-  // through Setnayan). FAIL-CONSISTENT (bug fix 2026-07-19, unconditional): the
-  // old best-effort posture let the deposit marker land while the ledger insert
-  // failed silently — which is exactly what happened for coordinators, whose
-  // insert dies under the couple-only event_vendor_payments RLS (migration
-  // 20260513110000) while their event_vendors stamp succeeds. Now a failed
-  // ledger insert rolls back the marker we just stamped + releases the date
-  // hold and returns the error, so deposit state and ledger never diverge.
-  //
-  // IDEMPOTENT WITH THE MARKER: only insert the payment row on the FIRST record.
-  // The deposit_recorded_at marker above is COALESCE-idempotent (a re-record /
-  // double-submit / retry keeps the original moment), so the ledger insert must
-  // match — guarding on the PRE-update marker (ev.deposit_recorded_at) means a
-  // second call lands NO duplicate payment row (which would overstate "paid").
-  // The decision is `decideDepositRecord` (above), executed by its test.
-  if (depositRecord.insertLedgerRow) {
-    // Only a host is here (above), so this is their own session; the other arm is never taken.
-    const ledgerClient =
-      !callerIsCouple && (await isCoordinatorConsentGateEnabled())
-        ? createAdminClient()
-        : supabase;
-    const instalmentSeq = await installmentForPayment(ledgerClient, eventId, vendorId, amountPhp);
-    const { error: payErr } = await ledgerClient.from('event_vendor_payments').insert({
-      event_id: eventId,
-      vendor_id: vendorId,
-      amount_php: amountPhp,
-      // 🗓 Manila's day: the column's own default is the server's, so before 8 AM a payment read as yesterday's.
-      paid_at: manilaTodayIso(),
-      method: nullIfBlank(formData.get('method')),
-      reference: nullIfBlank(formData.get('reference')),
-      notes: 'Deposit (date held · awaiting vendor confirmation)',
-      schedule_instance_seq: instalmentSeq,
-    });
-    if (payErr) {
-      // eslint-disable-next-line no-console
-      console.error(`[recordDeposit] ledger insert failed for vendor_id=${vendorId}:`, payErr.message);
-      // Roll back the marker THIS call stamped (we're in the first-record
-      // branch, so the pre-update value was NULL) and free the date hold the
-      // acquire above may have taken — same unwind the updateErr path does.
-      const { error: rollbackErr } = await supabase
-        .from('event_vendors')
-        .update({ deposit_recorded_at: null, updated_at: new Date().toISOString() })
-        .eq('vendor_id', vendorId)
-        .eq('event_id', eventId);
-      if (rollbackErr) {
-        // eslint-disable-next-line no-console
-        console.error(
-          `[recordDeposit] marker rollback failed for vendor_id=${vendorId}:`,
-          rollbackErr.message,
-        );
-      }
-      await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
-      return {
-        status: 'error',
-        message:
-          'Could not record the payment in your payment ledger — nothing was saved. Please try again.',
-      };
-    }
-  }
-
   // Notify the vendor that a deposit was logged against their booking. Reuses
   // the existing payment_logged type (vendor-recipient). emitNotification fails
   // soft — never rolls back the record above.
@@ -5076,7 +5150,8 @@ export async function recordDeposit(
       .maybeSingle();
     const vendorUserId = (vp as { user_id?: string } | null)?.user_id ?? null;
     if (vendorUserId) {
-      await emitNotification({
+      await emitShopNotice({
+        vendorProfileId: ev.marketplace_vendor_id,
         userId: vendorUserId,
         type: 'payment_logged',
         title: 'Payment recorded — please confirm',
@@ -5312,18 +5387,26 @@ export async function raiseChangeOrder(
     if (demoRefusal) return { status: 'error', message: demoRefusal };
   }
 
+  const main = { delta_amount_php: delta, proposed_due_date: dueDate };
+  const rest = { title: title.slice(0, 120), description };
+  const orderId = sentRowId({ kind: 'change_order', userId: user.id, place: vendorId, form: formData });
   const { error: insertErr } = await supabase.from('vendor_change_orders').insert({
+    ...(orderId ? { change_order_id: orderId } : {}),
     event_vendor_id: vendorId,
     event_id: eventId,
     vendor_profile_id: ev.marketplace_vendor_id,
     raised_by: 'couple',
-    title: title.slice(0, 120),
-    description,
-    delta_amount_php: delta,
-    proposed_due_date: dueDate,
+    ...main,
+    ...rest,
     status: 'proposed',
     proposed_by_user_id: user.id,
   });
+  // 🧾 The same sheet a second time (`lib/sent-once.ts`): nothing was written, so nobody is told again.
+  if (orderId && isTheSameRow(insertErr, 'vendor_change_orders')) {
+    const words = repeatWords(await theChangeAlreadyThere(supabase, orderId, vendorId, main, rest));
+    revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');
+    return words ? { status: 'error', message: words } : { status: 'ok' };
+  }
   if (insertErr) return notSaved('raiseChangeOrder', insertErr, floorFlagWords(floorFlagOf(insertErr.message), 'ask', 'hosts') ?? NOT_SENT);
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
@@ -5350,7 +5433,8 @@ export async function raiseChangeOrder(
         row: asked,
         typedTitle: title,
       });
-      await emitNotification({
+      await emitShopNotice({
+        vendorProfileId: ev.marketplace_vendor_id,
         userId: vendorUserId,
         type: 'change_order_proposed',
         title: notice.title,
@@ -5436,7 +5520,8 @@ export async function respondChangeOrder(
           decision,
           row: (co as ChangeOrderForNotice | null) ?? null,
         });
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: vendorProfileId,
           userId: vendorUserId,
           type: 'change_order_answered',
           title: notice.title,
@@ -5622,6 +5707,30 @@ export type AddManualSupplierResult =
   | { status: 'not_signed_in' }
   | { status: 'error'; message: string };
 
+type AddLeft = { pricePhp: number | null; payWays: boolean; details: boolean; plan: boolean; /** payment id → has a receipt */ payments: ReadonlyMap<string, boolean> };
+const NOTHING_YET: AddLeft = { pricePhp: null, payWays: false, details: false, plan: false, payments: new Map() };
+
+/** What the first press of an "Add a supplier" sheet already wrote. Null = not readable, so nothing more is written. */
+async function whatTheAddLeft(eventId: string, eventVendorId: string, manualVendorId: string): Promise<AddLeft | null> {
+  const supabase = await createClient();
+  const [row, card, plan, payments, money] = await Promise.all([
+    supabase.from('event_vendors').select('host_inclusions, covers_plan_groups').eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
+    contactCardHasPayWays(supabase, eventId, manualVendorId),
+    supabase.from('event_vendor_payment_plan').select('plan_id').eq('event_id', eventId).eq('event_vendor_id', eventVendorId).maybeSingle(),
+    supabase.from('event_vendor_payments').select('payment_id, proof_r2_key').eq('event_id', eventId).eq('vendor_id', eventVendorId),
+    readOneBookingMoney(supabase, eventId, eventVendorId),
+  ]);
+  if (row.error || !row.data || card === null || plan.error || payments.error || !money.money_shown) return null;
+  const some = (v: unknown) => Array.isArray(v) && v.length > 0;
+  return {
+    pricePhp: money.total_cost_php == null ? null : Number(money.total_cost_php),
+    payWays: card,
+    details: some(row.data.host_inclusions) || some(row.data.covers_plan_groups),
+    plan: Boolean(plan.data),
+    payments: new Map((payments.data ?? []).map((p) => [p.payment_id as string, p.proof_r2_key != null])),
+  };
+}
+
 export async function addManualSupplier(
   formData: FormData,
 ): Promise<AddManualSupplierResult> {
@@ -5661,6 +5770,8 @@ export async function addManualSupplier(
   const rowKey = formData.get('category_key');
   if (typeof rowKey === 'string' && rowKey.length > 0) attachFd.set('category_key', rowKey);
   if (answersInPlace(formData)) attachFd.set(ANSWER_IN_PLACE_FIELD, '1');
+  const sentId = formData.get(SENT_FIELD);
+  if (typeof sentId === 'string') attachFd.set(SENT_FIELD, sentId);
   const attached = await attachManualVendorToCategory(attachFd);
   if (attached.status !== 'ok') return attached;
 
@@ -5682,11 +5793,18 @@ export async function addManualSupplier(
   const basis = parseSelfAddedBasis(formData.get(PRICE_BASIS_FIELD));
   const priceRaw = formData.get('total_cost_php');
   const priceNum = typeof priceRaw === 'string' ? Number(priceRaw.replace(/,/g, '')) : NaN;
-  if (basis === 'per_pax' || basis === 'per_hour') {
-    const priced = await saveSelfAddedPriceBasis(eventId, eventVendorId, basis, formData.get(AGREED_COUNT_FIELD));
-    if (!priced.ok) warnings.push('how the price works');
+  // 🧾 The same sheet a second time: what is there stays as it is, what is missing is written now.
+  const there = created.again ? await whatTheAddLeft(eventId, eventVendorId, created.manualVendorId) : NOTHING_YET;
+  if (!there) return { status: 'error', message: repeatWords({ state: 'unread' })! };
+  if (there.pricePhp !== null && Number.isFinite(priceNum) && priceNum > 0 && Math.round(there.pricePhp * 100) !== Math.round(priceNum * 100)) {
+    return { status: 'error', message: savedAlreadyAs(formatPhp(there.pricePhp)) };
   }
-  if (Number.isFinite(priceNum) && priceNum > 0) {
+  const priced = there.pricePhp !== null;
+  if (!priced && (basis === 'per_pax' || basis === 'per_hour')) {
+    const kept = await saveSelfAddedPriceBasis(eventId, eventVendorId, basis, formData.get(AGREED_COUNT_FIELD));
+    if (!kept.ok) warnings.push('how the price works');
+  }
+  if (!priced && Number.isFinite(priceNum) && priceNum > 0) {
     try {
       const costFd = new FormData();
       costFd.set('event_id', eventId);
@@ -5705,7 +5823,7 @@ export async function addManualSupplier(
   //      RLS, exactly where the record card writes them.
   //      Written by the pay-ways module, never here: this file writes the event's money, and a way to pay is inert
   //      (`the-payment-note-is-inert.test.ts`).
-  if (payWays?.ok && payWays.ways.length > 0) {
+  if (!there.payWays && payWays?.ok && payWays.ways.length > 0) {
     const wrote = await writePayWaysToContactCard(await createClient(), eventId, created.manualVendorId, payWays.ways);
     if (!wrote) warnings.push('how to pay them');
   }
@@ -5713,7 +5831,7 @@ export async function addManualSupplier(
   // 4 · Services covered + inclusions, through the shipped host-authored path.
   const covers = formData.getAll('covers').filter((c): c is string => typeof c === 'string');
   const inclusions = formData.get('inclusions');
-  if (covers.length > 0 || (typeof inclusions === 'string' && inclusions.trim().length > 0)) {
+  if (!there.details && (covers.length > 0 || (typeof inclusions === 'string' && inclusions.trim().length > 0))) {
     try {
       const detailsFd = new FormData();
       detailsFd.set('event_id', eventId);
@@ -5740,8 +5858,8 @@ export async function addManualSupplier(
   const hasPlanRows = planLabels.some(
     (l, i) => typeof l === 'string' && l.trim().length > 0 && (filledAt('plan_value', i) || filledAt('plan_anchor', i)),
   );
-  let planSaved = false;
-  if (hasPlanRows) {
+  let planSaved = there.plan;
+  if (hasPlanRows && !planSaved) {
     try {
       const planFd = new FormData();
       planFd.set('event_id', eventId);
@@ -5792,6 +5910,11 @@ export async function addManualSupplier(
       const logged: Array<PaidAtAdd & { withProof: boolean }> = [];
       let proofLost = false;
       for (const line of lines) {
+        const paymentId = sentRowId({ kind: 'own_supplier_payment', userId: created.userId, place: eventId, form: formData, part: line.seq });
+        if (paymentId && there.payments.has(paymentId)) {
+          logged.push({ ...line, withProof: there.payments.get(paymentId)! });
+          continue;
+        }
         let proofR2Key: string | null = null;
         const file = formData.get(planProofField(line.index));
         if (file && typeof file !== 'string' && file.size > 0) {
@@ -5800,6 +5923,7 @@ export async function addManualSupplier(
           else proofLost = true;
         }
         const { error: payErr } = await supabase.from('event_vendor_payments').insert({
+          ...(paymentId ? { payment_id: paymentId } : {}),
           event_id: eventId,
           vendor_id: eventVendorId,
           line_item_id: null,
@@ -5811,7 +5935,8 @@ export async function addManualSupplier(
           proof_r2_key: proofR2Key,
           schedule_instance_seq: line.seq,
         });
-        if (payErr) throw new Error(payErr.message);
+        // The same line from the same sheet, written a moment ago by its first press.
+        if (payErr && !(paymentId && isTheSameRow(payErr, 'event_vendor_payments'))) throw new Error(payErr.message);
         logged.push({ ...line, withProof: proofR2Key != null });
       }
       paid = logged;
@@ -5867,7 +5992,7 @@ export async function addManualSupplier(
     r.status === 'ok'
       ? { ...r, ...(invite !== undefined ? { invite } : {}), ...(paid && paid.length > 0 ? { paid } : {}) }
       : r;
-  if (warnings.length === 0) return withLink(ok());
+  if (warnings.length === 0) return withLink(ok(created.again === 'partly' ? repeatWords({ state: 'partly' })! : undefined));
   return withLink(
     ok(`Added — but we could not save ${warnings.join(' and ')}. Open their page to finish.`),
   );

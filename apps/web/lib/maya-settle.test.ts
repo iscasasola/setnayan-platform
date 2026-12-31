@@ -283,3 +283,12 @@ test('💸 a checkout closed by the clock that Maya later calls PAID is still se
   await settleMayaPayment(f.deps, { reference: REF });
   assert.equal(f.log.verifies, asked);
 });
+
+test('a booking fee whose bank receipt is being checked: a Maya payment is kept beside it and a person decides', async () => {
+  const w = world({ owed: { amountPhp: 1499.5, status: 'awaiting_payment', needsAdminToActivate: false, receiptWaiting: true } });
+  const out = await settleMayaPayment(w.deps, { reference: REF });
+  assert.equal(out.outcome, 'queued');
+  assert.match((out as { reason: string }).reason, /a bank receipt for this bill is already being checked/);
+  assert.equal(w.log.approves, 0);
+  assert.equal(w.log.notices, 1);
+});

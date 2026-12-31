@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import { Check, Clock, Flag, Info, Send } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { namesPhrase, openAccounts } from '@/lib/payment-channels';
@@ -17,7 +18,7 @@ import { TOP_UP_WORDS, topUpPayLabel, type TopUpStage } from '@/lib/booking-fee-
 import { formatDueDate } from '@/lib/booking-fee-disclosure';
 import { manilaToday } from '@/lib/std-views';
 import { PAID_BY_CREDIT } from '@/lib/booking-fee-carry';
-import { BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentRefusedWords, paymentSoFar, paymentSoFarWords, RECEIPT_AGAIN, receiptAskedAgain, REST_WORDS } from '@/lib/payment-so-far';
+import { feeOnHoldWords, BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentRefusedWords, paymentSoFar, paymentSoFarWords, RECEIPT_AGAIN, receiptAskedAgain, REST_WORDS } from '@/lib/payment-so-far';
 import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
@@ -66,8 +67,11 @@ export function BookingFeeBody({
   canDispute,
   loggedPayments,
   screenshots,
+  sentBy = {},
   search,
   mayaOpen = false,
+  onHold = false,
+  holdUnread = false,
 }: {
   orderId: string;
   order: OrderRow;
@@ -80,6 +84,10 @@ export function BookingFeeBody({
   lastDayLine?: string | null;
   /** ♻ A late credit paid the whole open bill (`billPaidByCredit`): it reads paid, not cancelled. */
   paidByCredit?: boolean;
+  /** The booking ended and Setnayan checks that it is off: nothing to pay now (owner 30 Dec 2026). */
+  onHold?: boolean;
+  /** Whether it is on hold could not be read: nothing is asked for until it can. */
+  holdUnread?: boolean;
   topUp: { stage: TopUpStage; dueOn: string | null } | null;
   /** The resolver's own sentence about what the payment page's code carries (`qrWords(...).pointer`). */
   pointer: ReactNode;
@@ -88,8 +96,10 @@ export function BookingFeeBody({
   disputeViewCount: number | null;
   decisionNote: string | null;
   canDispute: boolean;
-  loggedPayments: readonly PaymentRow[];
+  loggedPayments: readonly (PaymentRow & { sent_by_other?: boolean })[];
   screenshots: Readonly<Record<string, string>>;
+  /** Payments somebody else in the shop sent for this bill: their name, by account. */
+  sentBy?: Readonly<Record<string, string>>;
   search: { logged?: string; error?: string; dispute?: string };
   /**
    * 💳 Maya is the route for this fee (`mayaRailOpen`, the pay page's own answer). Then the bill says nothing about a
@@ -130,12 +140,22 @@ export function BookingFeeBody({
           paidByCredit ? (
             <ShopPill tone="success">{PAID_BY_CREDIT}</ShopPill>
           ) : (
-            <ShopPill tone={feeStatusTone(order.status)}>{ORDER_STATUS_LABEL[order.status]}</ShopPill>
+            <ShopPill tone={feeStatusTone(order.status)}>{onHold && !payable ? BILL_SENT_WORDS.held.pill : ORDER_STATUS_LABEL[order.status]}</ShopPill>
           )
         }
       />
 
       {/* First on the page: under the payment details it sat below the pinned button, out of sight on a phone. */}
+      {onHold ? (
+        <PartNote tone="plain" icon={Clock} role="status">
+          <span data-fee-on-hold="">{feeOnHoldWords(headlineTotal)}</span>
+        </PartNote>
+      ) : null}
+      {holdUnread && !payable ? (
+        <PartNote tone="warn" icon={Info} role="alert">
+          <span data-fee-hold-unread="">We couldn’t check this bill just now. Please don’t send anything yet. Open this page again in a moment.</span>
+        </PartNote>
+      ) : null}
       {soFar ? (
         <PartNote tone={covered ? 'ok' : 'warn'} icon={covered ? Check : Clock} role="status">
           <span data-paid-so-far={covered ? 'covers' : asksRest ? 'received' : 'sent'}>{paymentSoFarWords(soFar)}</span>
@@ -258,8 +278,8 @@ export function BookingFeeBody({
         </div>
 
         <div className={setTwo.col}>
-          {/* ── SENDING THE MONEY LIVES ON THE ONE PAYMENT PAGE (owner 2026-08-21). ⚖ The owner's 2026-08-06 rule — a
-              reference is REQUIRED on this lane — travels with it: `requiresReference` makes it mandatory there. */}
+          {/* ── SENDING THE MONEY LIVES ON THE ONE PAYMENT PAGE (owner 2026-08-21). ⚖ Nothing is typed there: the receipt is
+              uploaded and its reference is read off it (owner 2026-11-17, over the 2026-08-06 typed reference). */}
           {payable && !soFar ? (
             <section>
               <PartSec>{again ? 'Your receipt' : 'Paying this fee'}</PartSec>
@@ -271,7 +291,7 @@ export function BookingFeeBody({
               ) : (
                 <PartText>
                   {feeWords.pointer} Have your {namesPhrase(openAccounts(settings).map((a) => a.label), 'bank or e-wallet')}{' '}
-                  confirmation to hand — we need its reference number to match your payment.
+                  receipt to hand — you upload a screenshot of it there, and we read the rest.
                 </PartText>
               )}
               <PartFoot mark="booking-fee-pay" label={again ? 'Send the receipt' : 'Pay this fee'}>
@@ -343,7 +363,8 @@ export function BookingFeeBody({
                     sub={
                       <>
                         Paid {p.paid_at}
-                        {p.reviewed_at ? ` · reviewed ${p.reviewed_at.slice(0, 10)}` : ''}
+                        {p.sent_by_other ? ` · sent by ${sentBy[p.user_id] ?? 'someone in your shop'}` : ''}
+                        {p.reviewed_at ? ` · reviewed ${manilaDayKey(p.reviewed_at)}` : ''}
                         {p.screenshot_url && paymentScreenshotMap[p.payment_id] ? (
                           <>
                             {' · '}

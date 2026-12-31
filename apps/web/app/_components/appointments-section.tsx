@@ -34,7 +34,6 @@ import {
   MapPin,
   Plus,
   Video,
-  Users as UsersIcon,
   X,
 } from 'lucide-react';
 import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
@@ -304,12 +303,14 @@ function AppointmentCard({
   eventId,
   vendorProfileId,
   returnPath,
+  counterpartyName,
 }: {
   a: AppointmentView;
   role: Role;
   eventId: string;
   vendorProfileId: string;
   returnPath: string;
+  counterpartyName: string;
 }) {
   const readOnly = useChatReadOnly();
   const [proposingNew, setProposingNew] = useState(false);
@@ -344,8 +345,7 @@ function AppointmentCard({
             <span className="truncate">{a.label}</span>
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink/60">
-            <span>{isOnline ? virtualSummary(parseVirtualLocation(a.location)) : MEETING_MODE_LABEL.in_person}</span>
-            <span aria-hidden>·</span>
+            <span className="basis-full">{isOnline ? virtualSummary(parseVirtualLocation(a.location)) : MEETING_MODE_LABEL.in_person}</span>
             <span className="inline-flex items-center gap-1">
               <Clock3 aria-hidden className="h-3 w-3" /> {formatWhen(a.scheduled_at)}
             </span>
@@ -478,7 +478,7 @@ function AppointmentCard({
       {/* Your own pending proposal — waiting + withdraw. */}
       {a.status === 'proposed' && iMadeIt ? (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2.5">
-          <span className="text-[11px] text-ink/55">Waiting for the other side to confirm.</span>
+          <span className="text-[11px] text-ink/55">Waiting for {counterpartyName} to confirm.</span>
           {readOnly ? null : <NotThroughForm action={respondAppointment}>
             {hidden}
             <input type="hidden" name="decision" value="cancel" />
@@ -550,8 +550,7 @@ export function AppointmentsSection({
         />}
       </header>
 
-      <p className="flex items-center gap-1.5 text-[11px] text-ink/55">
-        <UsersIcon aria-hidden className="h-3 w-3" />
+      <p className="text-[11px] text-ink/55">
         Meetings with {counterpartyName} — in-person or virtual. Either side can propose; the other
         confirms.
       </p>
@@ -570,6 +569,7 @@ export function AppointmentsSection({
               eventId={eventId}
               vendorProfileId={vendorProfileId}
               returnPath={returnPath}
+              counterpartyName={counterpartyName}
             />
           ))}
         </ul>

@@ -38,6 +38,7 @@ import {
   writePlanId,
   SEAT_DRAFT_VERSION,
   type PendingSeatChange,
+  type PendingSeatOp,
 } from './seat-plan-pending';
 
 type G = { guest_id: string; seated_table_id: string | null; seat_number: number | null; seat_locked: boolean; seat_placed_by?: string | null };
@@ -129,6 +130,25 @@ test('7 · the draft on this device comes back only onto the plan it was made on
   assert.equal(seatDraftKey('e1'), 'seating:draft:e1');
   assert.equal(draftLine(3, '9:41 PM', 'restore'), '3 changes from 9:41 PM, not saved yet.');
   assert.equal(draftLine(1, '9:41 PM', 'stale'), 'Your 1 change from 9:41 PM wasn’t kept: the plan was saved since.');
+});
+
+test('7b · a draft holding every kind of change comes back whole (a priority change used to lose the entire list)', () => {
+  // Keyed by kind, so a new op kind does not compile here until it has a sample.
+  const samples: { [T in PendingSeatOp['type']]: Array<Extract<PendingSeatOp, { type: T }>> } = {
+    seat: [{ type: 'seat', guestId: 'g1', tableId: 't1', seat: 3 }, { type: 'seat', guestId: 'g1', tableId: 't1', seat: null }],
+    unseat: [{ type: 'unseat', guestId: 'g1' }],
+    lock: [{ type: 'lock', guestId: 'g1', locked: true }],
+    priority: [{ type: 'priority', guestId: 'g1', value: 2 }, { type: 'priority', guestId: 'g1', value: null }],
+    seatGroup: [{ type: 'seatGroup', ids: ['g1', 'g2'], tableId: 't1' }],
+  };
+  const changes = Object.values(samples)
+    .flat()
+    .map((op, i) => ({ id: `c${i}`, at: i, label: 'Ana Reyes', detail: op.type, calls: [{ call: 'setGuestSeatingPriority' as const, fields: [['guest_id', 'g1']] as Array<[string, string]> }], ops: [op] }));
+  const kept = { v: SEAT_DRAFT_VERSION, eventId: 'e1', stamp: 's', keptAt: 1, changes };
+  assert.deepEqual(parseSeatDraft(JSON.stringify(kept), 'e1'), kept);
+  const withOp = (op: unknown) => JSON.stringify({ ...kept, changes: [{ ...changes[0], ops: [op] }] });
+  assert.equal(parseSeatDraft(withOp({ type: 'priority', guestId: 'g1', value: 'high' }), 'e1'), null, 'a malformed priority was read');
+  assert.equal(parseSeatDraft(withOp({ type: 'toString', guestId: 'g1' }), 'e1'), null, 'an unknown kind was read');
 });
 
 test('8 · an accepted plan reads in the browser, and draws its clears then its seats', () => {

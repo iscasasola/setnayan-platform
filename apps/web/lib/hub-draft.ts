@@ -1485,6 +1485,9 @@ export function overlayHubDraftEvent<T extends Record<string, unknown>>(
   const picks = draft.fixedStyles && Object.keys(draft.fixedStyles).length > 0 ? draft.fixedStyles : null;
   if (Object.keys(draft.events).length === 0 && !picks) return row;
   const out: Record<string, unknown> = { ...row, ...draft.events };
+  /* 📍 The place is one name (migration 20271417500484 keeps the two columns equal once saved): a drafted one, or one
+     taken out, is what every preview reads, whichever column it asks. */
+  if ('std_film_venue_name' in draft.events && 'venue_name' in row) out.venue_name = draft.events.std_film_venue_name || null;
   /* 🎨 A Mood Board the couple PAINTED wins over a theme's drafted fill — the
      owner's rule is "the priority palette will always be based on the mood
      board". (A theme-written board is re-seeded by the next pick.) */
@@ -3426,7 +3429,18 @@ export type HubDraftBarLive = {
   owned: HubDraftSummary;
   proEffects: HubProEffectView[];
   priceLabel: string | null;
+  /** When the save had landed (ms) — a render that read the draft before this never replaces it (`renderReadAfterSave`). */
+  at?: number;
 };
+
+/**
+ * Did this render read the draft after the save landed? Only then does its count replace the save's own. Answers do not
+ * come back in the order they set out: a render that read before ✓ Done, arriving after it, put "1 waiting" back beside
+ * "now live". Kept by WHEN IT READ, never by when it arrived.
+ */
+export function renderReadAfterSave(readAt: number | undefined, savedAt: number | undefined): boolean {
+  return readAt !== undefined && savedAt !== undefined && readAt > savedAt;
+}
 
 /**
  * 📣 WHAT AN ACTION SAYS BACK — in the toolbar's own status line, never by

@@ -18,7 +18,9 @@
 import type { MoneyStep, QuoteScheduleRow } from './accepted-quote-terms';
 import { pesoFromCentavos } from './accepted-quote-terms';
 import { paymentReminder, stackPins, type PinFact } from './chat-pins';
+import { dateChangeWhen } from './date-change';
 import { formatPhp } from './php';
+import { clockWords } from './schedule-chapters';
 import { scheduleChangeFromLine } from './chat-card-lines';
 import { scheduleChangeHeadline, scheduleChangePinned } from './schedule-hand-in-hand';
 import type { BlockerKind } from '@/app/_components/chat/blocker-show';
@@ -39,7 +41,8 @@ export type PinFactInputs = {
   /** `readBookedMoney().step` + its schedule; null = not read. */
   money: { step: MoneyStep; schedule: readonly QuoteScheduleRow[] } | null;
   /** Booked + the call time read: `at` null = none set. Null = not booked or not read. */
-  callTime: { at: string | null } | null;
+  callTime: { at: string | null; asked?: { suggestionId: string; at: string; since: string } | null } | null;
+  // `asked`: the time this shop already asked the hosts for, still open on their Schedule.
   /** The event's day (yyyy-mm-dd); null when none is set, or only its month or year. */
   eventDay?: string | null;
   /** This shop's pending access asks on the event. */
@@ -58,6 +61,9 @@ export type PinFactInputs = {
    * (`adjustment:<amendment_id>` — the same key the stream's Decisions use) and its shows count like every blocker.
    */
   changes?: readonly { amendmentId: string; createdAt: string; deltaPhp: number | null }[] | null;
+  /** 🗓 The hosts' open ask to move their date, for this shop to answer; and the meetings they proposed. Supplier side only. */
+  dateAsk?: { requestId: string; day: string; precision: 'day' | 'month' | 'year'; askedAt: string; dueAt: string | null } | null;
+  meetingAsks?: readonly { appointmentId: string; label: string; at: string | null; askedAt: string }[] | null;
   /** Manila today, 'YYYY-MM-DD'. */
   todayPh: string;
   /** The hosts' side: is this reader one of the hosts (`may_answer_quotes`), and may they write here? Absent = yes. */
@@ -93,16 +99,23 @@ function dayWords(isoDay: string): string {
   );
 }
 
+/** "Thu, Feb 11, 2:00 PM" in Manila, for a proposed meeting. */
+function meetingWhen(iso: string): string {
+  return new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Manila' }).format(new Date(iso));
+}
+
 function paymentDuePin(i: PinFactInputs): PinFact | null {
   if (!i.money) return null;
   const step = i.money.step;
   const payer = i.side === 'couple' ? 'you' : 'them';
   if (step.kind === 'first_payment_due') {
     const amount = step.amountCentavos ?? step.minimumCentavos;
+    // No amount anywhere: nothing was asked, so nobody waits for anything.
+    if (amount == null) return null;
     return {
       key: 'payment_due:first',
       kind: 'payment_due',
-      title: `${step.label}${amount != null ? ` · ${pesoFromCentavos(amount)}` : ''}`,
+      title: `${step.label} · ${pesoFromCentavos(amount)}`,
       answerer: payer,
       themName: i.themName,
       sinceMs: i.nowMs,
@@ -110,6 +123,8 @@ function paymentDuePin(i: PinFactInputs): PinFact | null {
     };
   }
   if (step.kind === 'installment_due') {
+    // No amount and no day anywhere: nothing was asked, so nobody waits for anything.
+    if (step.amountCentavos === null && step.dueOn === null) return null;
     const row = i.money.schedule.find((r) => r.label === step.installmentLabel && r.dueOnISO);
     const due = row?.dueOnISO ?? null;
     const reminder = due ? paymentReminder(due, i.nowMs) : null;
@@ -144,7 +159,22 @@ export function buildPinFacts(i: PinFactInputs): PinFact[] {
 
   // Once the day has passed there is no call time left to set: nothing to ask of either side.
   const dayPassed = i.eventDay != null && i.eventDay.slice(0, 10) < i.todayPh;
-  if (i.callTime && i.callTime.at == null && !dayPassed) {
+  const asked = i.callTime?.at == null ? i.callTime?.asked : null;
+  if (asked && !dayPassed) {
+    // The shop has done its part, so it is not asked again (the full screen came back after the ask, walk 30 Dec 2026).
+    // The hosts answer it on their Schedule and on its card here: no second line on their side.
+    if (i.side === 'vendor') {
+      push({
+        key: `call_time:asked:${asked.suggestionId}`,
+        kind: 'call_time',
+        title: `You asked for ${clockWords(asked.at)}`,
+        answerer: 'them',
+        themName: i.themName,
+        sinceMs: ms(asked.since, i.nowMs),
+        dueMs: null,
+      });
+    }
+  } else if (i.callTime && i.callTime.at == null && !dayPassed) {
     push({
       key: 'call_time:unset',
       kind: 'call_time',
@@ -234,6 +264,28 @@ export function buildPinFacts(i: PinFactInputs): PinFact[] {
       themName: i.themName,
       sinceMs: ms(sc.at, i.nowMs),
       ...(sc.unseen && sc.unseen > 1 ? { olderCount: sc.unseen - 1 } : {}),
+    });
+  }
+
+  if (i.side === 'vendor' && i.dateAsk) {
+    push({
+      key: `date_ask:${i.dateAsk.requestId}`,
+      kind: 'date_ask',
+      title: `They ask to move to ${dateChangeWhen(i.dateAsk.day, i.dateAsk.precision)}`,
+      answerer: 'you',
+      themName: i.themName,
+      sinceMs: ms(i.dateAsk.askedAt, i.nowMs),
+      dueMs: i.dateAsk.dueAt ? ms(i.dateAsk.dueAt, i.nowMs) : null,
+    });
+  }
+  for (const m of i.side === 'vendor' ? i.meetingAsks ?? [] : []) {
+    push({
+      key: `meeting_ask:${m.appointmentId}`,
+      kind: 'meeting_ask',
+      title: `They propose ${m.label}${m.at ? ` · ${meetingWhen(m.at)}` : ''}`,
+      answerer: 'you',
+      themName: i.themName,
+      sinceMs: ms(m.askedAt, i.nowMs),
     });
   }
 

@@ -5,13 +5,15 @@ import { vendorQrGuardRejects } from '@/lib/vendor-qr-media-guard';
 import { VENDOR_QR_MEDIA_ERROR } from '@/lib/vendor-qr-guard-shared';
 import { sanitizeBoothStudioContent, type BoothStudioContent } from '@/lib/booth-studio';
 import { boothStudioEnabled } from '@/lib/booth-studio-flag';
+import { callerClientRefusal } from '@/lib/caller-client-refusal.server';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 
 /**
  * Vendor cocktail-area write actions — thin wrappers over the SECURITY DEFINER
  * RPCs that carry ALL the authorization (booked + eligible category + couple
  * revoke switch + own-booth-only for the booth tier). Nothing here is trusted
- * to gate; the database does. Each returns { ok } or { error } so the client
+ * to gate; the database does. Who of the shop may change this client is asked first
+ * (`callerClientRefusal`): a seat that only looks at clients writes nothing. Each returns { ok } or { error } so the client
  * can roll back an optimistic update.
  */
 
@@ -61,6 +63,8 @@ export async function upsertCocktailBooth(
   offerings: string | null = null,
 ): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { data, error } = await supabase.rpc('vendor_upsert_cocktail_booth', {
@@ -84,6 +88,8 @@ export async function moveCocktailBooth(
   y: number,
 ): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_move_cocktail_booth', {
@@ -97,6 +103,8 @@ export async function moveCocktailBooth(
 
 export async function deleteCocktailBooth(eventId: string, boothId: string): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_delete_cocktail_booth', {
@@ -115,6 +123,8 @@ export async function upsertSign(
   rotation: number,
 ): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { data, error } = await supabase.rpc('vendor_upsert_sign', {
@@ -138,6 +148,8 @@ export async function moveSign(
   rotation: number,
 ): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_move_sign', {
@@ -152,6 +164,8 @@ export async function moveSign(
 
 export async function deleteSign(eventId: string, signId: string): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_delete_sign', {
@@ -189,6 +203,8 @@ export async function setBoothPoster(
   }
 
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_set_booth_poster', {
@@ -224,6 +240,8 @@ export async function setBoothStudioContent(
   }
   const clean = content ? sanitizeBoothStudioContent(content) : null;
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_set_booth_studio_content', {

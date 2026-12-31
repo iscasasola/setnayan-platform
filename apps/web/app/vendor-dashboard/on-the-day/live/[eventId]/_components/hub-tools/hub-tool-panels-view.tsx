@@ -41,6 +41,7 @@ import { ReadFailedNote } from '@/app/vendor-dashboard/_components/set-two/read-
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
 import { ChecklistTool, CounterTool, DatedPlanTool, LiveTimelineTool, OrderedListTool, PerPersonTool, type HubToolSave } from './entry-tools';
 import type { EntourageSheetSection } from '@/lib/supplier-march';
+import { LookSets, LookTool } from './look-tool';
 import { DietarySheet } from './dietary-sheet';
 import { EntourageSheet } from './entourage-sheet';
 import { SetsPanel } from '../song-desk/sets-panel';
@@ -254,6 +255,7 @@ export function HubToolPanelsView({
   attending,
   reads,
   save,
+  look = false,
 }: {
   eventId: string;
   /** Enabled day-of modules carrying a hub tool, in the registry's order. */
@@ -263,6 +265,8 @@ export function HubToolPanelsView({
   reads: HubToolReads;
   /** The lab's in-memory saver; the live page leaves it to the dispatcher. */
   save?: HubToolSave;
+  /** This person reads the day and changes nothing in it: `look-tool.tsx` draws the rows. */
+  look?: boolean;
 }) {
   const panels: ReactNode[] = [];
   for (const id of modules) {
@@ -283,6 +287,8 @@ export function HubToolPanelsView({
           <h3>{title}</h3>
           <ReadFailedNote mark="set-list">We couldn&rsquo;t load your sets right now.</ReadFailedNote>
         </div>
+      ) : look ? (
+        <LookSets title={title} icon={icon} sets={sl.sets} />
       ) : (
         <div data-hub-tool="set_list" data-hub-template="ordered_list">
           <SetsPanel eventId={eventId} sets={sl.sets} repertoire={sl.repertoire} open />
@@ -300,6 +306,8 @@ export function HubToolPanelsView({
             <ReadFailedNote mark={`hub-tool:${key}`}>We couldn&rsquo;t load your {title.toLowerCase()} right now.</ReadFailedNote>
           </div>
         );
+      } else if (look) {
+        body = <LookTool toolKey={key} title={title} icon={icon} entries={read.entries} />;
       } else if (template === 'checklist') {
         body = <ChecklistTool eventId={eventId} toolKey={key} title={title} icon={icon} initial={read.entries} save={save} placeholder={words.placeholder} empty={words.empty} />;
       } else if (template === 'per_person') {

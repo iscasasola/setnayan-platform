@@ -57,15 +57,35 @@ test('every supplier read of the date carries the candidates and the window', ()
 
 test('the opening message names the candidate day instead of "no date yet"', async () => {
   const { supplierInquiryBody } = await import('@/lib/supplier-inquiry-opening');
-  const { eventCandidateDays } = await import('@/lib/event-chat-title');
+  const { eventDaysConsidered } = await import('@/lib/event-chat-title');
   const profile = { terminology: { eventWord: 'birthday', register: 'celebratory' } } as never;
-  const days = eventCandidateDays(walk);
+  const days = eventDaysConsidered(walk);
   assert.equal(days, 'May 22, 2027');
   const body = supplierInquiryBody(profile, { dated: false, candidateDays: days });
-  assert.match(body, /we're considering May 22, 2027/);
+  // One person's own birthday: "I'm planning a birthday", never "We're planning our birthday" (walk 31 Dec 2026).
+  assert.match(body, /^Hi! I'm planning a birthday — I'm considering May 22, 2027 — /);
   assert.doesNotMatch(body, /no date yet/);
   assert.match(supplierInquiryBody(profile, { dated: false }), /no date yet/, 'truly no date still says so');
   const read = (p: string) => stripComments(readFileSync(join(import.meta.dirname, '..', p), 'utf8'));
-  assert.match(read('app/v/[slug]/inquiry-actions.ts'), /candidateDays: theEvent\?\.event_date \? null : eventCandidateDays\(/);
-  assert.match(read('app/dashboard/[eventId]/vendors/_actions/unlock-category.ts'), /candidateDays: \(ev as/);
+  for (const door of ['app/v/[slug]/inquiry-actions.ts', 'app/dashboard/[eventId]/vendors/_actions/unlock-category.ts']) {
+    assert.match(read(door), /supplierInquiryBody\(await resolveProfileByEvent\(eventId\), \{\s*\.\.\.\(await datesAskedFor\(supabase, eventId\)\)/, door);
+  }
+});
+
+test('a couple who knows only the month: the message, the chat head and the ask all say it', async () => {
+  const { eventDaysConsidered } = await import('@/lib/event-chat-title');
+  const none = { eventDate: null, precision: 'year' };
+  assert.equal(eventDaysConsidered({ ...none, months: ['2027-07-01'] }), 'Jul 2027');
+  assert.equal(eventDaysConsidered({ ...none, months: ['2027-02-01', '2027-04-01'] }), 'Feb or Apr 2027');
+  assert.equal(eventDaysConsidered({ eventDate: '2027-07-01', precision: 'month' }), 'July 2027', 'a stand-in day is not "our date"');
+  assert.equal(eventDaysConsidered({ eventDate: null, precision: null, windowStart: '2027-05-01', windowEnd: '2027-05-20' }), 'May 1, 2027 – May 20, 2027');
+  assert.equal(eventDaysConsidered({ eventDate: '2027-05-22', precision: 'day' }), null);
+  assert.equal(eventDaysConsidered(none), null);
+  const read = (p: string) => stripComments(readFileSync(join(import.meta.dirname, '..', p), 'utf8'));
+  const chat = read('app/vendor-dashboard/messages/[threadId]/page.tsx');
+  assert.match(chat, /months: ev\.date_mode === 'months' \?/);
+  // The head says the months; no free or busy is judged for them, and it is never "No date yet".
+  assert.match(chat, /const options = ev && !ev\.event_date \? eventDateOptionWords\(chatDateOptions\(ev\)\) : null;\s*if \(options\) return \{ kind: 'options', words: options \};\s*if \(!ev\?\.event_date\) return \{ kind: 'no_date' \};/);
+  assert.match(chat, /dayAnswer\.kind === 'options' \|\|[^?]*\? null : threadDayIsOpen/);
+  assert.match(read('lib/supplier-event-lines.server.ts'), /location: ev\?\.venue_name\?\.trim\(\) \|\| regionLabel\(ev\?\.region\)/);
 });

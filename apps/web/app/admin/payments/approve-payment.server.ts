@@ -758,7 +758,7 @@ async function issueReceiptForOrder(args: {
 
   const { data: order, error: orderErr } = await admin
     .from('orders')
-    .select('user_id, service_key, confirmed_total_php, requested_total_php, voucher_discount_centavos')
+    .select('user_id, service_key, confirmed_total_php, requested_total_php, voucher_discount_centavos, event_id, shop:vendor_profiles!orders_vendor_profile_id_fkey(business_name)')
     .eq('order_id', orderId)
     .maybeSingle();
   if (orderErr || !order) {
@@ -819,6 +819,8 @@ async function issueReceiptForOrder(args: {
     );
   }
 
+  const shopName = order.event_id || !order.service_key?.startsWith('vendor_') ? null : ((order.shop as { business_name?: string | null } | null)?.business_name?.trim() || null);
+
   // VAT-inclusive vendor orders: back the VAT OUT of the gross so the receipt's
   // pre_vat + vat sum to the ₱999 actually paid (not ₱999 + ₱119.88). Customer
   // orders: build VAT UP from the pre-VAT base, unchanged.
@@ -849,7 +851,8 @@ async function issueReceiptForOrder(args: {
     order_id: orderId,
     user_id: order.user_id ?? null,
     issued_to_email: buyer?.email ?? 'unknown@setnayan.com',
-    issued_to_name: buyer?.display_name ?? guestReceiptFallback,
+    // A shop's own bill (no event) is the shop's, whoever of the team started or paid it.
+    issued_to_name: shopName ?? buyer?.display_name ?? guestReceiptFallback,
     pre_vat_php: preVat,
     vat_rate_pct: vatRatePct,
     vat_amount_php: vat,

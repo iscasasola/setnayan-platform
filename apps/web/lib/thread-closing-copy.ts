@@ -95,16 +95,15 @@ export type ClosingCopy = {
   sentence: string;
   /** Offer alternatives? Only where the reader was actually turned down. */
   showSimilarVendors: boolean;
-  /** Offer Withdraw? Only where there is still something to withdraw. */
-  showWithdraw: boolean;
 };
 
 /**
  * `archived_at` wins over the status, because it is the only record a
  * withdrawal leaves and it is set on a thread whose status is still `pending`.
+ * A refusal stays a refusal: there is nothing to withdraw once the supplier said no (walk, 30 Dec 2026).
  */
 export function resolveClosingKind(input: ClosingInput): ClosingKind {
-  if (input.archived_at != null && String(input.archived_at).length > 0) return 'withdrawn';
+  if (input.archived_at != null && String(input.archived_at).length > 0 && input.inquiry_status !== 'declined') return 'withdrawn';
   switch (input.inquiry_status) {
     case 'accepted':
     case 'pending':
@@ -144,7 +143,7 @@ export function closingCopy(
   const reason = cleanReason(opts.declineReason);
 
   if (kind === 'open') {
-    return { kind, sentence: '', showSimilarVendors: false, showWithdraw: false };
+    return { kind, sentence: '', showSimilarVendors: false };
   }
 
   if (viewer === 'couple') {
@@ -158,16 +157,14 @@ export function closingCopy(
             ? `${other} declined this inquiry. Why: “${reason}” Browse similar suppliers to keep your options open.`
             : `${other} declined this inquiry. Browse similar suppliers to keep your options open.`,
           showSimilarVendors: true,
-          showWithdraw: true,
         };
       case 'withdrawn':
         // NEW WORDING. "Removed" is the owner's word on the list badge; the
         // sentence is this session's, and is flagged as such in the report.
         return {
           kind,
-          sentence: `You withdrew this inquiry. ${other} was told, and the conversation is kept as your record.`,
+          sentence: `You withdrew this inquiry. The conversation is kept as your record.`,
           showSimilarVendors: false,
-          showWithdraw: false,
         };
       case 'displaced':
         // "You booked another" is the owner's word on the list badge.
@@ -175,14 +172,12 @@ export function closingCopy(
           kind,
           sentence: `You booked another supplier for this, so the conversation closed. Nothing was deleted.`,
           showSimilarVendors: false,
-          showWithdraw: false,
         };
       default:
         return {
           kind: 'unrecognised',
           sentence: 'This conversation is closed.',
           showSimilarVendors: false,
-          showWithdraw: false,
         };
     }
   }
@@ -195,14 +190,12 @@ export function closingCopy(
         sentence:
           'You declined this inquiry. The couple has been notified and pointed to other suppliers.',
         showSimilarVendors: false,
-        showWithdraw: false,
       };
     case 'withdrawn':
       return {
         kind,
         sentence: 'The couple withdrew this inquiry. The conversation is kept as the record.',
         showSimilarVendors: false,
-        showWithdraw: false,
       };
     case 'displaced':
       // "Released · booked another" is the owner's word on the supplier's list badge.
@@ -211,14 +204,12 @@ export function closingCopy(
         sentence:
           'Released — the couple booked another supplier. Nothing you need to do.',
         showSimilarVendors: false,
-        showWithdraw: false,
       };
     default:
       return {
         kind: 'unrecognised',
         sentence: 'This conversation is closed.',
         showSimilarVendors: false,
-        showWithdraw: false,
       };
   }
 }

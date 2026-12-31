@@ -12,6 +12,7 @@ import { computeEventMoney, type MoneyInputs } from '@/lib/budget-truth';
 import {
   budgetMeter,
   buildBudgetList,
+  categoryBars,
   firstTwoLetters,
   initialsOf,
   pickNextPayment,
@@ -298,4 +299,13 @@ test('initials never come back empty', () => {
   assert.equal(initialsOf('   '), '·');
   assert.equal(firstTwoLetters('Church offering'), 'CH');
   assert.equal(firstTwoLetters(''), '·');
+});
+
+test('a supplier who isn’t booked and was paid reads as not booked, never as paid in full', () => {
+  const payments = [{ payment_id: 'p', vendor_id: 'c', line_item_id: null, amount_php: 15_000, paid_at: '2026-09-01T00:00:00Z' }];
+  const ended = money({ vendors: [supplier('c', 'Rehearsal Catering', 'considering', 30_000)], payments });
+  assert.equal(buildBudgetList(ended).suppliers?.[0]?.notBooked, true);
+  assert.equal(categoryBars([{ bucketId: ended.lines.find((l) => l.kind === 'committed')!.bucket, label: 'Venue', agreedPhp: 15_000, paidPhp: 15_000, owedPhp: 0, plannedPhp: 0 }], ended.lines).booked[0]?.notBooked, true);
+  const booked = money({ vendors: [supplier('c', 'Rehearsal Catering', 'contracted', 15_000)], payments });
+  assert.ok(!buildBudgetList(booked).suppliers?.[0]?.notBooked);
 });

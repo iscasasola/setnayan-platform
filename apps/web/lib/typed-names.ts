@@ -151,6 +151,13 @@ export function coupleFirstNamesLine(ev: {
   return joinCoupleNames(first(ev.bride_name), first(ev.groom_name), nameOrderOf(ev.display_name, ev.bride_name, ev.groom_name));
 }
 
+const cap = (v: string) => sanitizeName(v).trim().slice(0, MAX_NAME_LEN);
+
+/** One person's name as its column stores it: "First Last", null when nothing is typed. */
+export function storedPersonName(p: { first: string; last: string }): string | null {
+  return [cap(p.first), cap(p.last)].filter(Boolean).join(' ') || null;
+}
+
 /**
  * THE TWO PEOPLE'S NAMES → THE COLUMNS. `bride_name` / `groom_name` store
  * "First Last"; the page's names (`display_name`) are the FIRST names, "Ana &
@@ -165,13 +172,34 @@ export function coupleNameColumns(
   b: { first: string; last: string },
   order: NameOrder = DEFAULT_NAME_ORDER,
 ): { bride_name: string | null; groom_name: string | null; display_name?: string } {
-  const cap = (v: string) => sanitizeName(v).trim().slice(0, MAX_NAME_LEN);
   const aFirst = cap(a.first);
   const bFirst = cap(b.first);
-  const bride = [aFirst, cap(a.last)].filter(Boolean).join(' ') || null;
-  const groom = [bFirst, cap(b.last)].filter(Boolean).join(' ') || null;
+  const bride = storedPersonName(a);
+  const groom = storedPersonName(b);
   const display = joinCoupleNames(aFirst, bFirst, order);
   return { bride_name: bride, groom_name: groom, ...(display ? { display_name: display } : {}) };
+}
+
+type NameColumns = { bride_name?: string | null; groom_name?: string | null; display_name?: string | null };
+
+/**
+ * 👥 THE LINE OF THE TWO NAMES, when two hosts each renamed ONE of the two people (`lib/hub-draft-rebase.ts`). Each
+ * screen composed the line with the other person's old name, so neither line is right: it is composed again, each half
+ * from the save that changed it (this one, where both did), in the order this save changed or else the order that stands.
+ * Null where any of the three lines does not name two people: then the later line stands whole.
+ */
+export function mergedCoupleLine(base: NameColumns, mine: NameColumns, theirs: NameColumns): string | null {
+  const read = (c: NameColumns) => {
+    const halves = nameHalves(c.display_name);
+    if (!halves) return null;
+    const order = nameOrderOf(c.display_name, c.bride_name, c.groom_name);
+    const [a, b] = order === 'b-first' ? [halves[1], halves[0]] : halves;
+    return { order, a, b };
+  };
+  const [was, my, their] = [read(base), read(mine), read(theirs)];
+  if (!was || !my || !their) return null;
+  const pick = <T,>(b: T, m: T, t: T) => (m === b ? t : m);
+  return joinCoupleNames(pick(was.a, my.a, their.a), pick(was.b, my.b, their.b), pick(was.order, my.order, their.order));
 }
 
 /**

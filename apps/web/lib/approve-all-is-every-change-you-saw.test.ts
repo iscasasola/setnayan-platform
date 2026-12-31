@@ -80,7 +80,7 @@ test('3 · the server keeps notes out and approves through the one accept path',
   const out = decide.search(/if \(onlyChanges && isNoteOnlySuggestion\(suggestion\)\) return 'words';/);
   const firstWrite = decide.search(/\.from\('event_schedule_blocks'\)/);
   assert.ok(out > 0 && out < firstWrite, 'a suggestion in words can be applied by Approve all');
-  assert.match(decide, /emitNotification\(/, 'an approved supplier is not told');
+  assert.match(decide, /emitShopNotice\(/, 'an approved supplier is not told');
   const one = body(actions, 'resolveScheduleSuggestion');
   assert.match(one, /if \(formData\.get\('decision'\) === 'accept_all'\) return approveAllScheduleSuggestions\(formData\);/, 'Approve all is not reachable');
   assert.match(one, /decideSuggestion\(supabase, user\.id, eventId, suggestionId, decision\)/, 'one Approve left the shared path');

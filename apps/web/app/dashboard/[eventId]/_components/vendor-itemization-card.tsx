@@ -41,6 +41,8 @@
 //     when the per-vendor VendorBudgetSummary loads.
 // ============================================================================
 
+import { givenBackPhp } from '@/lib/refunds-taken-off';
+import { SentOnceField } from '@/app/_components/sent-once-field';
 import { WORKED_YOUR_EVENT_LINE } from '@/lib/registered-after';
 import { DOT } from '@/lib/dot';
 import Link from 'next/link';
@@ -66,6 +68,7 @@ import { formatPhp } from '@/lib/orders';
 import { formatLongDate, formatLongTimestamp } from '@/lib/format-date';
 import { paymentNoteLabel, paymentNoteWords } from '@/lib/payment-note-words';
 import { paymentRemovable, paymentStanding, standingWords } from '@/lib/budget-page-view';
+import { removePaymentWords } from '@/lib/first-payment-once';
 import {
   VENDOR_CATEGORY_LABEL,
   VENDOR_STATUS_LABEL,
@@ -996,6 +999,7 @@ function PaymentSection({
   const hasVendorControlled = vendorControlledItems.length > 0;
   const planInstallments = installments ?? [];
   const hasInstallments = planInstallments.length > 0;
+  const givenBack = givenBackPhp(payments);
   return (
     <section className="space-y-3 py-2">
       {/* Off-platform direct-pay surface — the vendor's published payment
@@ -1011,6 +1015,12 @@ function PaymentSection({
           Payments
         </h3>
       </header>
+      {givenBack > 0 ? (
+        <p data-given-back="" className="flex justify-between gap-4 py-2 text-sm text-ink">
+          <span>Given back by {vendorName}</span>
+          <span className="tabular-nums font-semibold">{formatPhp(givenBack)}</span>
+        </p>
+      ) : null}
       {payments.length === 0 ? (
         <p className="py-2 text-sm text-ink/70">
           {notTracked ? WORKED_YOUR_EVENT_LINE : readOnly || paymentDoor === 'main_line' ? 'No payments logged yet.' : 'No payments logged yet — record one below as soon as money moves.'}
@@ -1064,14 +1074,15 @@ function PaymentSection({
             // A confirmed payment stays (3 Dec 2026): no Delete to swipe to, since the save would refuse it.
             if (readOnly) return <li key={p.payment_id} className={rowClass}>{body}</li>;
             if (!paymentRemovable(standing)) return <li key={p.payment_id} className={rowClass}>{body}</li>;
+            const ask = removePaymentWords(p.is_deposit_record === true && standing === 'waiting', vendorName);
             return (
               /* 👈 A logged payment's Delete is its swipe (owner 2026-11-03) — the same ask, then Undo. */
               <ConfirmSwipe
                 key={p.payment_id}
                 action={deletePayment}
                 fields={{ event_id: eventId, payment_id: p.payment_id }}
-                title="Remove this logged payment?"
-                message="The running total updates — log it again if you remove it by mistake."
+                title={ask.title}
+                message={ask.body}
                 confirmLabel="Delete"
                 label={line || fallbackLabel !== 'Payment' ? `Delete the payment ${line ? line.label : fallbackLabel}` : 'Delete this payment'}
                 undoLabel="Payment removed"
@@ -1120,8 +1131,9 @@ function PaymentSection({
         <SafeForm
           action={logScheduledPayment}
           notSaved="We couldn’t confirm the payment was recorded. Check the payments here before recording it again."
-          className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+ className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
+        <SentOnceField />
         <input type="hidden" name="event_id" value={eventId} />
         <input type="hidden" name="vendor_id" value={vendorId} />
         {/* Optional installment attribution (Phase 2 PR-C). Only shown when the

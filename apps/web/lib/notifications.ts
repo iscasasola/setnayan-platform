@@ -132,7 +132,7 @@ export type NotificationType =
   //   dispute_resolved      → couple/vendor: an open dispute flag was closed
   //   vendor_review_reply   → couple: vendor replied to their review
   //   schedule_suggestion   → couple: vendor/coordinator suggested a timeline edit
-  //   pax_surcharge_changed → couple: vendor adjusted the pax-based surcharge
+  //   pax_surcharge_changed → couple: the guest count moved and the supplier asks for the difference
   //   vendor_joined         → couple: an invited vendor claimed their profile
   //   vendor_invite_declined → couple: the supplier they added declined their claim link (in-app only)
   //   editorial_decision    → vendor/couple: editorial/sponsored decision landed
@@ -532,6 +532,7 @@ export type NotificationType =
      the floor's +N (`lib/schedule-shift-notify.server.ts`). In-app only — no email.
      ⚠ ENUM value in 20271284540209. */
   | 'schedule_shifted'
+  | 'control_room_note' // a host, the coordinator or their helper wrote the booked emcee a note on the day
   /* 📸 A COUPLE'S OWN PHOTO, SHARED TO A SUPPLIER'S SERVICE CARD (owner 2026-10-30). `shared` → the shop's owner, to
      Approve or Decline on Shop › Services (`app/_actions/couple-photo-share-actions.ts`, op 'send'); `answered` → the
      uploader, when the shop approves, declines or takes it off (same file, op 'answer'). In-app only — NOT on
@@ -747,7 +748,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   deletion_request_agreed: 'A supplier agreed to the removal',
   deletion_request_declined: 'A supplier would rather keep it for now',
   event_deletion_answered: 'About removing an event',
-  pax_surcharge_changed: 'Guest-count charge updated',
+  pax_surcharge_changed: 'Guest count and price',
   vendor_joined: 'Supplier joined',
   vendor_invite_declined: 'Link declined',
   editorial_decision: 'Editorial decision',
@@ -816,6 +817,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   service_moved_to_event: 'Service moved',
   change_order_proposed: 'Change order',
   change_order_answered: 'Change order answered',
+  control_room_note: 'Control room note',
   schedule_shifted: 'Schedule moved',
   mood_board_changed: 'Mood Board changed',
   access_more_asked: 'A helper asks for more access',
@@ -1084,6 +1086,7 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   change_order_proposed: 'bg-warn-100 text-warn-900',
   change_order_answered: 'bg-warn-100 text-warn-900',
   // News the supplier acts on at the venue (a new time), not a yes or no → the informational sky.
+  control_room_note: 'bg-warn-100 text-warn-900',
   schedule_shifted: 'bg-sky-100 text-sky-800',
   // Already applied; the owner MAY undo it — news, not a yes-or-no ask → the informational sky.
   mood_board_changed: 'bg-sky-100 text-sky-800',
@@ -1336,6 +1339,7 @@ export const NOTIFICATION_TYPE_SHORT_LABEL: Partial<Record<NotificationType, str
   chat_message: 'Message',
   chat_message_in_app: 'Message',
   guest_day_message: 'Message',
+  control_room_note: 'Note',
   samahan_message: 'Message',
   order_quoted: 'Order',
   order_paid: 'Order',
@@ -1411,6 +1415,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   quote_accepted: 'receipt',
   quote_declined: 'receipt',
   change_order_proposed: 'receipt',
+  pax_surcharge_changed: 'receipt',
   change_order_answered: 'receipt',
   booking_fee_waived: 'receipt',
   fee_dispute_opened: 'receipt',
@@ -1439,6 +1444,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   date_moved: 'calendar',
   schedule_suggestion: 'calendar',
   schedule_change_requested: 'calendar',
+  control_room_note: 'message',
   schedule_shifted: 'calendar',
   mood_board_changed: 'image',
   supplier_where_changed: 'calendar',

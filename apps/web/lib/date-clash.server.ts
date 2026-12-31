@@ -29,7 +29,7 @@ export type DatePickClash = { reason: string; clash: DateClash[] };
  * Which booked lines the seat gate would refuse on these days. Each line's schedules come from the gate's own resolver
  * (`poolIdsOfBooking`). Anything unread THROWS: an unread schedule must never pass for "no schedule".
  */
-async function linesRefusedOn(admin: SupabaseClient, eventId: string, booked: readonly EventVendorRow[], days: readonly string[]): Promise<Map<string, Set<string>>> {
+export async function linesRefusedOn(admin: SupabaseClient, eventId: string, booked: readonly EventVendorRow[], days: readonly string[]): Promise<Map<string, Set<string>>> {
   const out = new Map<string, Set<string>>();
   const ids = booked.filter((v) => v.marketplace_vendor_id).map((v) => v.vendor_id);
   if (ids.length === 0 || days.length === 0) return out;
@@ -113,6 +113,7 @@ export async function datePickClash({
       vendorId: c.key,
       name: c.name,
       service: c.service,
+      shop: booked.find((v) => v.vendor_id === c.key)?.marketplace_vendor_id ?? null,
       href: `${routes.dashboard.vendors.workspace(eventId, c.key)}?tab=chat`,
     })),
   };

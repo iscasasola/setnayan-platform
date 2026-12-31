@@ -114,5 +114,5 @@ test('4 · a page switch costs no request', () => {
   // risen screen has landed on <body>; still the ONE function. 24 Dec 2026: a sixth — a pressed link to a part of
   // another page of this client.)
   assert.equal((shell.match(/scrollToPart\(/g) ?? []).length, 6, 'a landing and nav.select no longer share the one scroll path');
-  assert.match(shell, /function scrollToPart\(id: string\): boolean \{[\s\S]{0,400}scroller\.scrollTo\(\{ top,/);
+  assert.match(shell, /function scrollToPart\(id: string\): boolean \{[\s\S]{0,650}scroller\.scrollTo\(\{ top,/);
 });

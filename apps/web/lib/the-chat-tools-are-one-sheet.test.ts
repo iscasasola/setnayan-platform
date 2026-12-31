@@ -96,7 +96,7 @@ test('🔑 2b · every link a row names is written in the sheet (the route keeps
     /hasAgreement: THREAD_STAGE_HAS_AGREEMENT\[railStage\]/,
     /askOpen,/,
     /paymentsToConfirm: pendingPayments\.length/,
-    /guestCountChanges: paxProposals\.length/,
+    /guestCountChanges: paxProposals\.filter\(\(p\) => p\.state !== 'waiting'\)\.length/,
   ]) {
     assert.match(PAGE, fact, `the sheet's state lost ${fact}`);
   }
@@ -126,9 +126,13 @@ test('🔑 3 · the answer line never says "Free" without a schedule, on a close
   // The canned yes rides only on an open day.
   assert.equal(threadDayIsOpen({ kind: 'free' }), true);
   assert.equal(threadDayIsOpen({ kind: 'fits', more: 1 }), true);
-  for (const kind of ['full', 'not_available', 'not_set', 'booked', 'no_date'] as const) {
+  for (const kind of ['full', 'not_available', 'not_set', 'booked', 'no_date', 'options'] as const) {
     assert.equal(threadDayIsOpen({ kind } as never), false, `"Yes po, that day is free" offered on ${kind}`);
   }
+  // Months or days they are still choosing between are said in the head, and never judged free or busy.
+  assert.deepEqual(threadDayWords({ kind: 'options', words: 'Jul or Aug 2027' }), { word: 'Jul or Aug 2027', tone: 'neutral' });
+  assert.match(PAGE, /if \(options\) return \{ kind: 'options', words: options \};/);
+  assert.match(PAGE, /inquiryCalendar=\{dayAnswer === null \|\| dayAnswer\.kind === 'no_date' \|\| dayAnswer\.kind === 'options'/);
   assert.equal(threadDayIsOpen(null), false);
   assert.match(LINE, /\.\.\.\(threadDayIsOpen\(answer\) \? \['Yes po, that day is free'\] : \[\]\)/);
   assert.match(PAGE, /const quickReplies = quickRepliesFor\(dayAnswer\);/, 'the quick replies are not read off the answer line\'s day');

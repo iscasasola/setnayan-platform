@@ -1,9 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withoutWhoSaidNo } from '@/lib/said-no.server';
 import { yourEventDateDisplay, yourEventDateLabel } from '@/lib/details-your-event';
 import { VENUE_ROLE_LABEL, type VenueSlotKey } from '@/lib/event-venues';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { siteMediaServeRef } from '@/lib/site-media-ref';
 import { getConfirmedVendorCount } from '@/lib/events';
+import { askTheirDays } from '@/lib/picks-on-days.server';
 import { buildScheduleMatrix, schedulePicksFromVendors, type ScheduleMatrix } from '@/lib/schedule-matrix';
 import { fetchEventVendors } from '@/lib/vendors';
 import { ChineseSpecialistNudge } from '../../date-selection/_components/chinese-specialist-nudge';
@@ -85,8 +87,9 @@ export async function loadYourEvent({
 
   // The shipped Find your date's own read — the couple's suppliers against the days considered.
   const matrix: Promise<ScheduleMatrix | null> = fetchEventVendors(supabase, eventId)
+    .then((vendors) => withoutWhoSaidNo(supabase, eventId, vendors))
     .then((vendors) =>
-      buildScheduleMatrix({ admin, eventDate: row.event_date, precision, picks: schedulePicksFromVendors(vendors) }),
+      buildScheduleMatrix({ admin, eventDate: row.event_date, precision, picks: schedulePicksFromVendors(vendors) }, askTheirDays(admin, eventId, vendors)),
     )
     .catch((e: unknown) => {
       console.error('[details] the date finder could not be built:', e instanceof Error ? e.message : e);

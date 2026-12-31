@@ -14,6 +14,7 @@
  * The old page is preserved at page.flat-list.bak.tsx.txt (not compiled).
  */
 
+import { askWasTakenBack } from '@/lib/withdrawn-ask';
 import { daysUntilEventDay, manilaTodayISO } from '@/lib/event-board';
 import { routes } from '@/lib/routes';
 import { FINDABLE_SHOP_GATE, shopVerifiedNote, threadShowsNotYetVerified } from '@/lib/findable-shop';
@@ -191,6 +192,7 @@ import {
   computeCandidateWindow,
   formatDayKey,
 } from '@/lib/vendor-availability';
+import { knownEventDay } from '@/lib/event-date-words';
 import { CONFIRMED_VENDOR_STATUSES, formatEventDateWithPrecision, type EventDatePrecision } from '@/lib/events';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ViewerBooksProvider } from './_components/viewer-books';
@@ -780,7 +782,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       // of cards — a per-card `.maybeSingle()` probe is explicitly forbidden.
       supabase
         .from('chat_threads')
-        .select('thread_id, vendor_profile_id, inquiry_status, created_at')
+        .select('thread_id, vendor_profile_id, inquiry_status, created_at, archived_at')
         .eq('event_id', eventId)
         .in('vendor_profile_id', marketplaceIds),
       // INNER / OUTER SERVICE RADIUS (owner 2026-07-27 · spec §17 · migration
@@ -946,8 +948,13 @@ export default async function VendorsPage({ params, searchParams }: Props) {
           vendor_profile_id: string;
           inquiry_status: ChatInquiryStatus;
           created_at: string | null;
+          archived_at: string | null;
         }[]
       | null) ?? []) {
+      if (askWasTakenBack(t)) {
+        inquiryByProfile.set(t.vendor_profile_id, 'withdrawn');
+        continue;
+      }
       inquiryByProfile.set(t.vendor_profile_id, t.inquiry_status);
       if (t.thread_id) threadIdByProfile.set(t.vendor_profile_id, t.thread_id);
       if (t.inquiry_status === 'pending') {
@@ -1147,6 +1154,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       // lib/lock-request-state.ts and nowhere else.
       lock_request_state: v.lock_request_state ?? null,
       lock_request_expires_at: v.lock_request_expires_at ?? null,
+      lock_agreed_at: v.lock_agreed_at ?? null,
+      lock_requested_at: v.lock_requested_at ?? null,
       // The agreed total NOW (lock price + changes since), through the one rule
       // the budget uses. Every price this page derives from a pick — the card,
       // the plan-budget roll-up, "remaining budget", the build guard — reads
@@ -1829,6 +1838,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         eventDate,
         precision: matchPrecision,
         candidates: ev?.date_candidates ?? null,
+        months: { mode: ev?.date_mode, list: ev?.date_months },
       });
       // An ANCHORED window costs NOTHING: the couple has committed to a day, the
       // soft tier stands down for the anchor tier, and the shipped `dateFit`
@@ -2035,7 +2045,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         days:
           eventCtx.error || !ev
             ? null
-            : (resolveProbeWindow({ eventDate, precision: matchPrecision, candidates: ev?.date_candidates ?? null })?.dayKeys ?? []),
+            : (resolveProbeWindow({ eventDate, precision: matchPrecision, candidates: ev?.date_candidates ?? null, months: { mode: ev?.date_mode, list: ev?.date_months } })?.dayKeys ?? []),
         inList: new Set(
           shortlistFolders.flatMap((f) => f.tiles.flatMap((t) => t.vendors.map((v) => v.marketplaceVendorId).filter((id): id is string => Boolean(id)))),
         ),
@@ -2547,7 +2557,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
           .map((c) => ({
             child: c,
             options: c.picks
-              .filter((p) => p.total_cost_php != null)
+              // A shop that declined has no quote to fill the build with (the action asks the same).
+              .filter((p) => p.total_cost_php != null && (isBookedStatus(p.raw_status) || enrichmentByVendorId.get(p.vendor_id)?.inquiry_status !== 'declined'))
               .map((p) => ({
                 vendorId: p.vendor_id,
                 name: p.marketplace_business_name ?? p.vendor_name ?? 'Supplier',
@@ -2863,6 +2874,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
                 filled: shellTally.filled,
                 total: shellTally.total,
                 booked: teamCountsLine(teamRowList).booked,
+                noDayYet: Boolean(ev) && !knownEventDay(ev?.event_date, ev?.event_date_precision),
                 knownPhp: shellTally.knownPhp,
                 unpriced: shellTally.unpriced,
                 budgetPhp: setBudgetPhp,

@@ -90,6 +90,7 @@ import {
 import { ShowcaseClipField } from './showcase-media-fields';
 import { CARD_PHOTOS_TIP, CardPhotoGallery, cardPhotosFullTip } from './card-photo-gallery';
 import { cardPhotoLimit, cardPhotoOrder } from '@/lib/card-photos';
+import { CardStart } from './card-start';
 import { CustomizationStep } from './customization-step';
 import { CustomFormAsk } from './custom-form-ask';
 import { AddonsEditor, type AddonDraft } from './addons-editor';
@@ -213,6 +214,8 @@ export type MakerSchedule = { id: string; name: string; perDay: number | null };
 /** An existing card, opened in the maker (the edit sheet). */
 export type MakerEditing = {
   serviceId: string;
+  /** 🔀 The card as the server held it when this page was read (JSON); the save works its change out from it. */
+  opened: string;
   /** 💳 The saved pay plan this card follows (`vendor_services.pay_plan_id`), or null = its own rows. */
   payPlanId?: string | null;
   isActive: boolean;
@@ -1302,6 +1305,7 @@ export function CanvasMaker({
           {claimToken ? <input type="hidden" name="claim_token" value={claimToken} /> : null}
           <input type="hidden" name="coverage_id" value={coverageId} />
           {editing ? <input type="hidden" name="vendor_service_id" value={editing.serviceId} /> : null}
+          {editing ? <CardStart opened={editing.opened} formRef={formRef} /> : null}
           <input type="hidden" name="publish" value={publishValue} />
           {/* 🎁 THE GIFT ROW posts the card's ONE gift as its two columns: the Setnayan gift's on/off (always posted —
               an absent box would be indistinguishable from "never asked") and the shop pack; `gift_pack_present` =
@@ -1669,11 +1673,11 @@ export function CanvasMaker({
                     <span className="text-[13px] text-ink/60">months</span>
                   </label>
                 </FormRow>
-                <FormRow name="Last-minute" line="ends · surcharge" data="last-minute">
+                <FormRow name="Last-minute" line="closest you still take · extra" data="last-minute">
                   <span className="flex flex-none items-center gap-1.5">
-                    <input id="last_minute_end_months" name="last_minute_end_months" type="number" min={0} step={1} defaultValue={initial?.lastMinuteEndMonths ?? ''} aria-label="Last-minute ends (months)" placeholder="mo" className="input-field !h-11 w-[68px] text-right tabular-nums" />
-                    <span className="text-[13px] text-ink/60">mo ·</span>
-                    <input id="last_minute_surcharge_pct" name="last_minute_surcharge_pct" type="number" min={0} max={100} step={1} defaultValue={initial?.lastMinuteSurchargePct ?? ''} aria-label="Last-minute surcharge (%)" placeholder="+%" className="input-field !h-11 w-[68px] text-right tabular-nums" />
+                    <input id="last_minute_end_months" name="last_minute_end_months" type="number" min={0} step={1} defaultValue={initial?.lastMinuteEndMonths ?? ''} aria-label="Last-minute: how many months before the event you still take it" placeholder="0" className="input-field !h-11 w-[68px] text-right tabular-nums" />
+                    <span className="text-[13px] text-ink/60">months · +</span>
+                    <input id="last_minute_surcharge_pct" name="last_minute_surcharge_pct" type="number" min={0} max={100} step={1} defaultValue={initial?.lastMinuteSurchargePct ?? ''} aria-label="Last-minute surcharge (%)" placeholder="0" className="input-field !h-11 w-[68px] text-right tabular-nums" />
                     <span className="text-[13px] text-ink/60">%</span>
                   </span>
                 </FormRow>
@@ -2189,7 +2193,7 @@ export function CanvasMaker({
           {deleteGate?.refusal ? (
             // An open booking: no Delete at all — the same words the list's swipe and the server say.
             <>
-              <p role="alert" className="whitespace-pre-line text-[15px] leading-snug text-terracotta-700" data-maker-delete-refusal="">
+              <p role="alert" className="whitespace-pre-line text-[15px] leading-snug text-danger-700" data-maker-delete-refusal="">
                 {deleteGate.refusal}
               </p>
               <div className="flex flex-wrap gap-2">

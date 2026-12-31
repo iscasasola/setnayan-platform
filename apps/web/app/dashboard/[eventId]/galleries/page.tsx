@@ -96,7 +96,9 @@ export default async function GalleriesHubPage({ params }: Props) {
     const { count, error } = await supabase
       .from('papic_photos')
       .select('photo_id', { count: 'exact', head: true })
-      .eq('event_id', eventId);
+      .eq('event_id', eventId)
+      // Hidden, or deleted by its own guest: the Recap this card opens leaves it out, so the count does too.
+      .is('hidden_at', null);
     if (error) {
       logQueryError(
         'GalleriesPage.papicPhotoCount',
@@ -120,7 +122,7 @@ export default async function GalleriesHubPage({ params }: Props) {
     // not-owned — an no "Watch the recording" card after their wedding.
     resolveAddOnState(ent, eventId, 'live-studio-roam', 'couple'),
     countPapicPhotos(),
-    countEventGuestCaptures(supabase, eventId),
+    countEventGuestCaptures(supabase, eventId, { shownOnly: true }),
     supabase.from('events').select('our_photos').eq('event_id', eventId).maybeSingle(),
   ]);
 

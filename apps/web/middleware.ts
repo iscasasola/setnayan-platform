@@ -37,7 +37,7 @@ import {
   firstTouchFromSearch,
 } from '@/lib/signup-source';
 import { bareWordIsNoEvent, bareWordIsPerson, hubViewRewritePath } from '@/lib/hub-view-route';
-import { HUB_BUST_COOKIE, HUB_BUST_EXEMPT_PATHS, isHubViewPath } from '@/lib/hub-view-key';
+import { HUB_BUST_COOKIE, HUB_BUST_EXEMPT_PATHS, isHubViewPath, isSignedInScreen } from '@/lib/hub-view-key';
 import { SHOP_VIEW_SEGMENT, isShopViewPath, shopRequestShape } from '@/lib/shop-view';
 import { envFlagEnabled } from '@/lib/env-flag';
 import {
@@ -334,6 +334,8 @@ export async function middleware(request: NextRequest) {
     request.method !== 'OPTIONS' &&
     // 👀 …except a write no guest page shows — the Who's-here beacon fires on every open (lib/hub-view-key.ts).
     !HUB_BUST_EXEMPT_PATHS.includes(request.nextUrl.pathname) &&
+    // 🔁 …nor a write from a signed-in screen: the cookie would make Next draw that whole screen again.
+    !isSignedInScreen(request.nextUrl.pathname) &&
     (request.cookies.has(GUEST_SESSION_COOKIE_NAME) || request.cookies.has(GUEST_PASS_BOOK_COOKIE_NAME))
   ) {
     response.cookies.set({

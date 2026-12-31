@@ -32,6 +32,7 @@
 
 import type { WeddingTile, WeddingFolder } from '@/lib/taxonomy';
 import { TILE_PARENT } from '@/lib/taxonomy';
+import { tilesOfServiceNames } from '@/lib/vendor-category-taxonomy';
 import type { HubToolKey } from '@/lib/hub-tools';
 
 /**
@@ -144,8 +145,8 @@ export function familiesForServices(
   const out = new Set<DayOfFamily>();
   // Empty ≠ "narrow to nothing" — see the same guard in
   // vendor-specialization-gate.ts. An empty array would hide every module.
-  const eventSet = eventTiles && eventTiles.length > 0 ? new Set(eventTiles) : null;
-  for (const s of services ?? []) {
+  const eventSet = eventTiles && eventTiles.length > 0 ? new Set(tilesOfServiceNames(eventTiles)) : null;
+  for (const s of tilesOfServiceNames(services)) {
     if (eventSet && !eventSet.has(s)) continue;
     const folder = TILE_PARENT[s as WeddingTile];
     if (folder) out.add(FOLDER_FAMILY[folder]);
@@ -159,8 +160,8 @@ export function foldersForServices(
   eventTiles?: readonly string[] | null,
 ): Set<WeddingFolder> {
   const out = new Set<WeddingFolder>();
-  const eventSet = eventTiles && eventTiles.length > 0 ? new Set(eventTiles) : null;
-  for (const s of services ?? []) {
+  const eventSet = eventTiles && eventTiles.length > 0 ? new Set(tilesOfServiceNames(eventTiles)) : null;
+  for (const s of tilesOfServiceNames(services)) {
     if (eventSet && !eventSet.has(s)) continue;
     const folder = TILE_PARENT[s as WeddingTile];
     if (folder) out.add(folder);
@@ -289,7 +290,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
   {
     id: 'review_qr',
     label: 'Review QR',
-    blurb: 'A QR that sends your couple to confirm delivery and rate the booking.',
+    blurb: 'A code your guests scan to rate you at this event.',
     defaultOnFor: ['coordinate', 'capture', 'serve', 'perform', 'setup'],
     alwaysAvailable: true,
     requiresGrant: false,
@@ -671,14 +672,32 @@ export type ResolvedModule = DayOfModule & {
  */
 export type HubToolInput = { suggested: ReadonlySet<string>; inactive: ReadonlySet<string> } | null | undefined;
 
+/**
+ * What the shop does on THIS event. A shop that keeps only the exact service (`magician`) and a booking filed under the
+ * broad category (`kids_entertainer`) can name two tiles of one kind: then the kind they share decides.
+ */
+function booked<T>(
+  read: (services: readonly string[] | null | undefined, eventTiles?: readonly string[] | null) => Set<T>,
+  services: readonly string[] | null | undefined,
+  eventTiles: readonly string[] | null | undefined,
+): Set<T> {
+  const same = read(services, eventTiles ?? null);
+  if (same.size > 0 || !eventTiles?.length) return same;
+  const theirs = read(eventTiles);
+  return new Set([...read(services)].filter((x) => theirs.has(x)));
+}
+
 export function resolveModules(
   services: readonly string[] | null | undefined,
   eventTiles: readonly string[] | null | undefined,
   override?: readonly string[] | null,
   hub?: HubToolInput,
 ): ResolvedModule[] {
-  const families = familiesForServices(services, eventTiles ?? null);
-  const folders = foldersForServices(services, eventTiles ?? null);
+  // Services that name no family (an officiant, a kind added later) start as `setup`, as `resolveDayOfFamily` says:
+  // nobody's Hub starts with no tool at all.
+  let families = booked(familiesForServices, services, eventTiles);
+  if (families.size === 0) families = new Set<DayOfFamily>(['setup']);
+  const folders = booked(foldersForServices, services, eventTiles);
   const overrideSet = override ? new Set(override) : null;
   return DAY_OF_MODULES.filter((m) => !(m.hubTool && hub?.inactive.has(m.hubTool))).map((m) => {
     const defaultOn =

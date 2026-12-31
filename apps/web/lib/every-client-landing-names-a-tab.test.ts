@@ -175,7 +175,8 @@ test('the two tab vocabularies are the ones the shells really declare', () => {
   );
   const menuBlock = menuSrc.slice(menuSrc.indexOf('export const PICKED_CLIENT_PAGES'), menuSrc.indexOf('] as const;'));
   const onIds = [...menuBlock.matchAll(/\{\s*id:\s*'([a-z]+)'/g)].map((m) => m[1]);
-  assert.equal(onIds.length, 7, `the picked client's menu declares ${onIds.length} pages: ${onIds.join(' · ')}`);
+  // Seven tabs, and the team's private notes: a page of their own that ⚙ opens (30 Dec 2026).
+  assert.equal(onIds.length, 8, `the picked client's menu declares ${onIds.length} pages: ${onIds.join(' · ')}`);
   assert.deepEqual(
     [...onIds, 'script', 'payments', 'forms'].sort(),
     [...VENDOR_CLIENT_TABS].sort(),

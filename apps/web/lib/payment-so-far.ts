@@ -46,16 +46,53 @@ function newestLogged<P extends PaymentEvidence & { created_at: string }>(paymen
 
 /** The last payment they sent was not confirmed, and nothing newer came: the bill is to pay again, and says why. PURE. */
 export function paymentRefusedWords(
-  payments: ReadonlyArray<PaymentEvidence & { created_at: string; admin_notes?: string | null }>,
+  payments: ReadonlyArray<PaymentEvidence & { created_at: string; admin_notes?: string | null; sent_by_other?: boolean }>,
 ): string | null {
   const newest = newestLogged(payments);
   if (newest?.status !== 'rejected') return null;
+  if (newest.sent_by_other) return RECEIPT_REFUSED_TO_OTHERS;
   const why = newest.admin_notes?.trim();
   return why ? `Your last payment was not confirmed: ${/[.!?]$/.test(why) ? why : `${why}.`}` : 'Your last payment was not confirmed.';
 }
 
-/** Where a bill's payment stands on a list: being checked, a clearer receipt asked for, or it could not be read. */
-export type BillSent = 'checking' | 'receipt' | 'unread';
+/** To somebody who did not send it: Setnayan's note on a receipt goes to its sender alone. */
+export const RECEIPT_REFUSED_TO_OTHERS = 'The receipt was not accepted. Send a new one.';
+
+/**
+ * What the OTHER payer of one bill sent, as the reader may see it: that it was sent, when, how much and how it went. Never the
+ * reference, the picture or what we wrote to them. The reader's own rows are untouched. PURE.
+ */
+export function asSeenByTheOtherPayer<
+  P extends PaymentEvidence & { user_id: string | null; admin_notes?: string | null; admin_resubmit_notice?: string | null },
+>(payments: ReadonlyArray<P>, viewerId: string | null): Array<P & { sent_by_other?: boolean }> {
+  return payments.map((p) =>
+    viewerId !== null && p.user_id === viewerId
+      ? p
+      : {
+          ...p,
+          sent_by_other: true,
+          // Kept as "something was sent" (`paymentWasLogged`), without saying what.
+          screenshot_url: paymentWasLogged(p) ? 'sent' : null,
+          reference_number: null,
+          admin_notes: null,
+          ...('admin_resubmit_notice' in p ? { admin_resubmit_notice: null } : {}),
+        },
+  );
+}
+
+/**
+ * Where a bill stands on a list: its payment is being checked, a clearer receipt was asked for, it could not be read, or the
+ * bill is on hold because its booking ended and Setnayan checks that it is off (owner 30 Dec 2026, "Hold the unpaid fee").
+ */
+export type BillSent = 'checking' | 'receipt' | 'unread' | 'held';
+
+/** Is there anything for the shop to pay now? Not on a payment we are checking, and not on a bill on hold. PURE. */
+export const asksToBePaid = (sent: BillSent | null | undefined): boolean => sent !== 'checking' && sent !== 'held';
+
+/** The sentence of a bill on hold, for who may see fee amounts; without an amount for everybody else in the shop. PURE. */
+export const feeOnHoldWords = (amountPhp: number | null): string =>
+  `${amountPhp === null ? 'The booking fee' : `Your booking fee of ${formatPhp(amountPhp)}`} is on hold. ${FEE_HOLD_REST}`;
+const FEE_HOLD_REST = 'Setnayan checks that this booking is off, then it closes. Nothing to pay now.';
 
 export function billSent(payments: ReadonlyArray<PaymentEvidence & { amount_php: number | string; created_at: string }>, duePhp: number): BillSent | null {
   if ((paymentSoFar(payments, duePhp)?.sentPhp ?? 0) > 0) return 'checking';
@@ -69,6 +106,7 @@ export const DO_NOT_SEND_AGAIN = 'If the money was already sent, don’t send it
 export const BILL_SENT_WORDS: Record<BillSent, { line: string; button: string; pill: string }> = {
   checking: { line: 'Payment sent. We check it within 24 hours.', button: 'Open the bill', pill: 'Being checked' },
   receipt: { line: `${RECEIPT_AGAIN} ${DO_NOT_SEND_AGAIN}`, button: 'Send the receipt', pill: 'Receipt needed' },
+  held: { line: `On hold. ${FEE_HOLD_REST}`, button: 'Open the bill', pill: 'On hold' },
   unread: { line: 'We couldn’t check whether you already sent this. Open the bill before you pay.', button: 'Open the bill', pill: 'Not checked' },
 };
 

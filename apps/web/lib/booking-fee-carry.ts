@@ -11,6 +11,7 @@
  * import this.
  */
 import { feePesos } from '@/lib/booking-fee-disclosure';
+import { manilaDay } from '@/lib/manila-clock';
 
 const php = (centavos: number) => feePesos(centavos / 100);
 
@@ -59,19 +60,20 @@ export function carryBeforeTheYes(args: { feeCentavos: number; waitingCentavos: 
 export type CreditedBill = { takenOffCentavos: number; leftToPayCentavos: number; eventName: string | null };
 
 /** What confirming does (or did), as the database says it: the paid amount, the open bills it pays, and what waits. */
-export type BookingOffPlan = { carriedCentavos: number; bills: CreditedBill[]; waitingCentavos: number };
+export type BookingOffPlan = { carriedCentavos: number; bills: CreditedBill[]; waitingCentavos: number; /** An unpaid fee on hold that closes. */ closedCentavos?: number };
 
 /** The database's JSON → a plan. Null when the amount cannot be read: nothing is claimed about money we did not read. */
 export function readBookingOffPlan(raw: unknown): BookingOffPlan | null {
-  const r = (raw ?? {}) as { carried_centavos?: unknown; waiting_centavos?: unknown; bills?: unknown };
+  const r = (raw ?? {}) as { carried_centavos?: unknown; waiting_centavos?: unknown; closed_centavos?: unknown; bills?: unknown };
   const carriedCentavos = carryCentavos(r.carried_centavos);
-  if (carriedCentavos === 0) return null;
+  const closedCentavos = carryCentavos(r.closed_centavos);
+  if (carriedCentavos === 0 && closedCentavos === 0) return null;
   const bills = (Array.isArray(r.bills) ? r.bills : []).map((b) => ({
     takenOffCentavos: carryCentavos(b?.taken_off_centavos),
     leftToPayCentavos: carryCentavos(b?.left_to_pay_centavos),
     eventName: typeof b?.event_name === 'string' && b.event_name.trim() ? b.event_name : null,
   }));
-  return { carriedCentavos, bills, waitingCentavos: carryCentavos(r.waiting_centavos) };
+  return { carriedCentavos, bills, waitingCentavos: carryCentavos(r.waiting_centavos), ...(closedCentavos > 0 ? { closedCentavos } : {}) };
 }
 
 /** The admin's confirm box: what they paid, which open bills it comes off (owner 25 Dec 2026), and what waits. */
@@ -89,17 +91,50 @@ export function carryConfirmWords(supplier: string, plan: BookingOffPlan): { tit
             ? `The other ${php(plan.waitingCentavos)} comes off their next booking fee.`
             : 'That amount comes off their next booking fee.',
         ];
+  const closes = plan.closedCentavos ? [`The unpaid booking fee of ${php(plan.closedCentavos)} closes. ${supplier} pays nothing for it.`] : [];
   return {
     title: 'Is this booking off?',
     body: [
-      `${supplier} paid ${php(plan.carriedCentavos)} for it. If you confirm:`,
-      ...bills,
-      ...waits,
-      'No cash is sent back, and this cannot be undone here.',
+      ...(plan.carriedCentavos > 0 ? [`${supplier} paid ${php(plan.carriedCentavos)} for it. If you confirm:`, ...bills, ...waits] : ['If you confirm:']),
+      ...closes,
+      plan.carriedCentavos > 0 ? 'No cash is sent back, and this cannot be undone here.' : 'This cannot be undone here.',
     ].join(' '),
     confirmLabel: 'Booking is off',
   };
 }
+
+/** The other answer: before the press, what it does to the fee, with the amount. `newBill` = the second question, when the old bill can't be paid. */
+export function notOffWords(supplier: string, centavos: number, newBill = false): { title: string; body: string; confirmLabel: string } {
+  return newBill
+    ? {
+        title: 'Make a new bill?',
+        body: `The old bill was given back or cancelled, so it can’t be paid. The old payment and its refund stay on record. ${supplier} gets a new bill of ${php(centavos)}, due 7 days from now.`,
+        confirmLabel: 'Make a new bill and set it due',
+      }
+    : {
+        title: 'Is this booking not off?',
+        body: `The booking fee of ${php(centavos)} is due again, 7 days from now, and ${supplier} is told. The amount stays the same. The booking stays ended: the two sides book again if they go on.`,
+        confirmLabel: 'It isn’t off',
+      };
+}
+
+/** What the admin is told after that answer. */
+export function notOffConfirmed(result: string | undefined, dueAt: string | null): { ok: boolean; message: string } {
+  switch (result) {
+    case 'due_again':
+      return { ok: true, message: `Done. The fee is due again${dueAt ? ` by ${manilaDay(dueAt)}` : ''}, and the supplier was told.` };
+    case 'not_waiting':
+      return { ok: false, message: 'This fee is not on hold any more. Reload the page.' };
+    case 'payment_being_checked':
+      return { ok: false, message: PAYMENT_FIRST };
+    case 'order_closed':
+      return { ok: false, message: 'A new bill could not be made, because the shop has no owner to send it to. Nothing was changed.' };
+    default:
+      return { ok: false, message: 'We couldn’t find that fee. Nothing was changed.' };
+  }
+}
+
+const PAYMENT_FIRST = 'A payment was sent for this fee and is not checked yet. Confirm or refuse it on Payments first, then answer here.';
 
 /** What the admin is told after confirming, from the database's own answer. */
 export function carryConfirmed(result: string | undefined, plan: BookingOffPlan | null): { ok: boolean; message: string } {
@@ -114,6 +149,12 @@ export function carryConfirmed(result: string | undefined, plan: BookingOffPlan 
         message: `${php(off)} came off ${plan.bills.length === 1 ? 'the bill they had open' : `${plan.bills.length} bills they had open`}.${rest}`,
       };
     }
+    case 'closed':
+      return { ok: true, message: `Done. The booking fee${plan?.closedCentavos ? ` of ${php(plan.closedCentavos)}` : ''} is closed.` };
+    case 'payment_being_checked':
+      return { ok: false, message: PAYMENT_FIRST };
+    case 'already_answered':
+      return { ok: false, message: 'This was answered already. Reload the page.' };
     case 'already_carried':
       return { ok: true, message: 'This fee was already carried over.' };
     case 'not_paid':

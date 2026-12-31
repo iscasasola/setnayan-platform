@@ -27,7 +27,7 @@ import { readShopsMainLine } from '@/lib/shops-main-line';
 import { revalidatePath } from 'next/cache';
 import { eventIsOver } from '@/lib/event-is-over.server';
 import { inquiryServicesLine, supplierInquiryBody } from '@/lib/supplier-inquiry-opening';
-import { eventCandidateDays } from '@/lib/event-chat-title';
+import { datesAskedFor } from '@/lib/dates-asked-for.server';
 import { cardKindLabeller } from '@/lib/card-kind-labeller';
 import { resolveProfileByEvent } from '@/lib/event-type-profile';
 import * as Sentry from '@sentry/nextjs';
@@ -44,6 +44,7 @@ import {
   isPersistableCanonicalService,
 } from '@/lib/requirements-capture';
 import { sendChatMessageCore } from '@/lib/chat-send';
+import { tellShopAskedAgain } from '@/lib/chat-notify.server';
 import {
   buildNotSentReasonFor,
   formatPackagePicksBlock,
@@ -493,6 +494,21 @@ export async function startServiceInquiry(input: {
   // Owner Add 35: an unread count snapshots nothing (never a guess onto the inquiry).
   const livePax = priceablePax(await resolveLivePax(supabase, eventId));
 
+  // 🔁 A waiting inquiry the hosts had taken back, asked again: taken out of the archive here, on its own, so that of two
+  // presses only the one that found it put away tells the shop (below, when nothing was posted). Asked again after another
+  // withdrawal tells them again. If this fails the write below still opens the conversation, and only the notice is missing.
+  const { data: askedAgain, error: askedAgainErr } = existingThread
+    ? await supabase
+        .from('chat_threads')
+        .update({ archived_at: null })
+        .eq('thread_id', existingThread.thread_id)
+        .eq('inquiry_status', 'pending')
+        .not('archived_at', 'is', null)
+        .select('thread_id')
+        .maybeSingle()
+    : { data: null, error: null };
+  if (askedAgainErr) console.error('[supabase-error] startServiceInquiry · asked again', askedAgainErr);
+
   const { data: thread, error: threadErr } = await supabase
     .from('chat_threads')
     .upsert(
@@ -641,9 +657,8 @@ export async function startServiceInquiry(input: {
       supabase,
       threadId,
       `${supplierInquiryBody(await resolveProfileByEvent(eventId), {
-        dated: Boolean(theEvent?.event_date),
-        // 📅 No date yet, but candidate day(s) → the message names them (walk 13 Nov 2026).
-        candidateDays: theEvent?.event_date ? null : eventCandidateDays({ eventDate: null, precision: null, candidates: theEvent?.date_candidates }),
+        // 📅 No day yet, but candidate days, a window or a month → the message names them (walk 13 Nov 2026).
+        ...(await datesAskedFor(supabase, eventId)),
         over: await eventIsOver(supabase, eventId),
       })}${servicesLine}${requirementsBlock}${packagePicksBlock}${bundleAsk}`,
     );
@@ -712,6 +727,9 @@ export async function startServiceInquiry(input: {
     }
     posted = true;
   }
+
+  // A message tells the shop by itself. Asking again without one posts nothing, so the shop is told here, in the app.
+  if (askedAgain && !posted) after(() => tellShopAskedAgain({ threadId, eventId, vendorProfileId, senderUserId: user.id }));
 
   // ❓ A general question has no card: the shop goes on the event's suppliers through the shipped shop-level save
   // (considering, filed by the shop's own services — never under a card it does not have), and nothing below that

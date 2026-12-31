@@ -169,7 +169,7 @@ export type StageCue = {
   /** The block that is live right now, or null (pre-show / between moments). */
   now: StageCueBlock | null;
   /** The next upcoming block, or null once nothing is left. */
-  next: (StageCueBlock & { minutesAway: number | null }) | null;
+  next: (StageCueBlock & { minutesAway: number | null; startAt: string }) | null;
   /** "12 min behind" / "on time" — from the shared `driftLabel`. */
   drift: string | null;
   /** The single sentence the host reads first. Always present. */
@@ -202,14 +202,22 @@ export type StageScriptOptions = {
  * A running show goes LATE, which makes `minutesAway` negative — the next item
  * was due before now. Suppressing that (the obvious first cut) hides the single
  * most actionable fact on a late floor, so it is stated: "due 15 min ago". Kept
- * here, pure and tested, rather than as a ternary in the renderer.
+ * here, pure and tested, rather than as a ternary in the renderer. Over 60 minutes it says hours, from a day on the date.
  */
-export function nextTimingLabel(minutesAway: number | null): string | null {
+export function nextTimingLabel(minutesAway: number | null, startAt: string | null = null): string | null {
   if (minutesAway === null) return null;
-  if (minutesAway > 0) return `in ${minutesAway} min`;
   if (minutesAway === 0) return 'due now';
-  const late = Math.abs(minutesAway);
-  return `due ${late} min ago`;
+  const away = Math.abs(minutesAway);
+  // Over a day it is the day that helps, not a count. `startAt` is the venue's own clock, so its digits are read as they stand.
+  if (away >= 24 * 60) {
+    const day = startAt ? new Date(`${startAt.slice(0, 10)}T00:00:00Z`) : null;
+    if (!day || Number.isNaN(day.getTime())) return null;
+    const said = day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    return minutesAway > 0 ? `on ${said}` : `was due ${said}`;
+  }
+  const rest = away % 60;
+  const amount = away <= 60 ? `${away} min` : rest === 0 ? `${away / 60} h` : `${Math.floor(away / 60)} h ${rest} min`;
+  return minutesAway > 0 ? `in ${amount}` : `due ${amount} ago`;
 }
 
 /** A note worth surfacing — non-empty after trimming. */
@@ -357,7 +365,7 @@ export function buildStageScript(input: {
 
   const nowCue = currentBlock ? toCueBlock(currentBlock, formatTime) : null;
   const nextCue = nextBlock
-    ? { ...toCueBlock(nextBlock, formatTime), minutesAway: minutesUntil(nextBlock.start_at, now, DEFAULT_EVENT_TZ) }
+    ? { ...toCueBlock(nextBlock, formatTime), minutesAway: minutesUntil(nextBlock.start_at, now, DEFAULT_EVENT_TZ), startAt: nextBlock.start_at }
     : null;
 
   const cue: StageCue = {
@@ -377,7 +385,7 @@ export function buildStageScript(input: {
 function buildHeadline(
   phase: StageScriptPhase,
   now: StageCueBlock | null,
-  next: (StageCueBlock & { minutesAway: number | null }) | null,
+  next: (StageCueBlock & { minutesAway: number | null; startAt: string }) | null,
 ): string {
   if (phase === 'empty') return 'No program yet — the couple has not built their timeline.';
   if (phase === 'wrapped') return 'That’s a wrap — every block is done.';

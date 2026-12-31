@@ -1,5 +1,6 @@
 'use client';
 
+import { sentHeard } from '@/lib/sent-once-words';
 import { useEffect, useRef, useState, useTransition, type ComponentProps, type FormEvent, type FormHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { saveInPlace } from '@/app/_actions/save-in-place';
@@ -146,6 +147,7 @@ export function useStaySubmit(
         if (!r.ok) {
           setError(r.error);
           onRefused?.();
+          sentHeard(form, r.error);
         } else {
           if (r.note) setNote(r.note);
           if (resetOnSaved) form.reset();
@@ -166,7 +168,7 @@ export function useStaySubmit(
   // `app/globals.css` uses to wrap that row and give the line the full width under it — keep the attribute on this `<p>`.
   // 🔒 app/_components/stay-form-refusal-own-line.test.ts
   const refusal = error ? (
-    <p role="alert" ref={said} className="scroll-mb-24 whitespace-pre-line text-[12.5px] leading-snug text-terracotta-700" data-stay-error={door}>
+    <p role="alert" ref={said} className="scroll-mb-24 whitespace-pre-line text-[12.5px] leading-snug text-danger-700" data-stay-error={door}>
       {error}
     </p>
   ) : null;

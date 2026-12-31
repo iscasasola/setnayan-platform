@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import type { DateClash } from '@/lib/date-fits-booked';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { shopsThatClash, type DateClash } from '@/lib/date-fits-booked';
 import { makerSave, requestMakerRefresh } from '@/lib/maker-refresh';
 import { hubDraftAction } from '../../website/hub-draft-actions';
 import { DATE_CHANGE_DUE_DAYS } from '@/lib/rule-constants';
 import { CalendarClock, Send, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
+import { revealAboveChrome } from '@/lib/reveal-above-chrome';
 
 /**
  * 🗓 A PICK A BOOKED SUPPLIER CANNOT DO — said plainly ("Your photographer is
@@ -35,10 +36,17 @@ export function DateClashNote({
   const [confirming, setConfirming] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  /* 👁 The refusal is SEEN: it stands under the picker, below the fold of a half-height sheet, so each new one is brought
+     into view (the shared reveal: above the bars and the keyboard). */
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (box.current) revealAboveChrome(box.current);
+  }, [clash]);
+  const shops = shopsThatClash(clash.list);
   const who =
-    clash.list.length === 1
-      ? clash.list[0]!.name
-      : `${clash.list.slice(0, -1).map((c) => c.name).join(', ')} and ${clash.list[clash.list.length - 1]!.name}`;
+    shops.length === 1
+      ? shops[0]!.name
+      : `${shops.slice(0, -1).map((c) => c.name).join(', ')} and ${shops[shops.length - 1]!.name}`;
 
   const ask = () => {
     setSaid(null);
@@ -59,7 +67,7 @@ export function DateClashNote({
   };
 
   return (
-    <div role="alert" data-date-clash="" className="flex flex-col gap-1.5 rounded-md bg-terracotta/10 px-3 py-2.5">
+    <div ref={box} role="alert" data-date-clash="" className="flex flex-col gap-1.5 rounded-md bg-terracotta/10 px-3 py-2.5">
       <p className="text-[13px] text-ink">{clash.reason} Your date stays as it is.</p>
       {said?.ok ? (
         <p className="text-[13px] font-semibold text-ink" data-date-change-asked="">
@@ -96,7 +104,7 @@ export function DateClashNote({
           {said.text}
         </p>
       ) : null}
-      {clash.list.map((c) => (
+      {shops.map((c) => (
         <a
           key={c.vendorId}
           href={c.href}

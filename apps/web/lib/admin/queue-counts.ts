@@ -184,6 +184,29 @@ export async function countRepostWatch(
 }
 
 /**
+ * FORCE MAJEURE — the reports, and the asks to end a paid booking that came to Setnayan (the section above them on the page).
+ * Null when either was not read.
+ */
+export async function countForceMajeure(
+  admin: SupabaseClient,
+  _nowMs: number,
+): Promise<AdminQueueDigestRow> {
+  const [flags, endAsks] = await Promise.all([
+    countAndOldest(
+      admin.from('force_majeure_flags').select('created_at', { count: 'exact' }).in('status', ['open', 'under_review']),
+      'created_at',
+    ),
+    countAndOldest(
+      admin.from('booking_end_asks').select('with_setnayan_at', { count: 'exact' }).eq('state', 'open').not('with_setnayan_at', 'is', null),
+      'with_setnayan_at',
+    ),
+  ]);
+  if (!flags) logQueryError('countForceMajeure (force_majeure_flags)', null, {}, 'graceful_degrade');
+  if (!endAsks) logQueryError('countForceMajeure (booking_end_asks)', null, {}, 'graceful_degrade');
+  return sumCounts([flags, endAsks]);
+}
+
+/**
  * SOCIAL QUEUE — the two lanes of /admin/studio?tab=social-queue that wait on a
  * PERSON: an auto-post that FAILED (it will not retry itself), and a couple who
  * took back their consent AFTER we posted (the post must come down). Scheduled
@@ -646,7 +669,9 @@ const QUEUE_DEFS: QueueDef[] = [
     table: 'force_majeure_flags',
     lane: 'trust',
     slaHours: 24,
+    // Coarse cut only: the COUNT comes from `digest`, which also counts the asks to end a paid booking.
     filter: (q) => q.in('status', ['open', 'under_review']),
+    digest: countForceMajeure,
   },
   {
     // vendor_review_appeals has no created_at (verified vs prod) — it ages on

@@ -1,12 +1,12 @@
 import { readShopsMainLine } from '@/lib/shops-main-line';
 import { getCurrentUser } from '@/lib/auth';
-import { shopPath } from '@/lib/shop-address';
 import Link from 'next/link';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
 import type { ReactNode } from 'react';
 import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
 import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
+import { QR_COLOURS, guestReviewQr } from '@/lib/guest-review-qr.server';
 import {
   Armchair,
   ArrowRight,
@@ -42,7 +42,7 @@ import { ReadFailedBody } from '../_components/set-two/read-failed';
 import { resolveDayOfConsoleKind, type DayOfConsoleKind } from '@/lib/vendor-day-of';
 import { resolveModules } from '@/lib/vendor-dayof-modules';
 import { readHubToolSuggestions } from '@/lib/hub-tool-suggestions.server';
-import { fetchDayOfOverride } from '@/lib/vendor-dayof-config';
+import { readSavedDayTools } from '@/lib/vendor-dayof-config';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import {
   vendorDayOfFreeUntilIso,
@@ -95,8 +95,9 @@ import {
   VendorStatusUpdates,
 } from './_components/on-demand';
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
-import { isCoordinatorTrade } from '@/lib/coordinator-trade';
-import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
+import { isCoordinatorTrade, onlyCoordinates, shopCoordinatesEvent } from '@/lib/coordinator-trade';
+import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -152,8 +153,6 @@ export const metadata = { title: 'Hub · Supplier' };
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/$/, '');
 // A6-19: the media cap is the one in lib/editorial-vendor-media — never a second constant here.
 const MAX_MEDIA_PER_TYPE = MAX_PER_TYPE;
-/** A printed QR's ink and paper — the review QR and the crew QR, one pair. */
-const QR_COLOURS = { dark: '#1B1A17', light: '#FBFBFA' } as const;
 
 type Brief = {
   event: {
@@ -242,7 +241,12 @@ export default async function VendorOnTheDayPage({
   // per (event, date).
   // 🧾 A6-17 (final check 25 Nov): the read's `complete` is kept — an empty list from a read that did not reach the
   // end is not "No events yet" (below, `eventsUnread`).
-  const { events: bookings, complete: bookingsComplete } = await fetchVendorRoomEventsDetailed(supabase, profile.vendor_profile_id);
+  // A role without clients and without event days (Marketing) has none of the shop's days here; what they run for the hosts stays.
+  const [{ events: shopDays, complete: bookingsComplete }, daysClosed] = await Promise.all([
+    fetchVendorRoomEventsDetailed(supabase, profile.vendor_profile_id),
+    shopDaysAreClosed(supabase, user.id, profile.vendor_profile_id),
+  ]);
+  const bookings = daysClosed ? [] : shopDays;
 
   // ONE ROW PER DAY YOU ARE ON, never one per event. The rule (and the bug
   // it replaces) lives in `lib/vendor-day-picker.ts`, pure and tested; this file
@@ -276,6 +280,7 @@ export default async function VendorOnTheDayPage({
 
   // 🗓 THE HUB'S ONE LIST — booked days + events you run, one row per event (`lib/hub-events.ts`).
   const [{ events: runEvents, measured: runsMeasured }, announceOn] = await Promise.all([eventsYouRunP, announceOnP]);
+  if (daysClosed && runsMeasured && runEvents.length === 0) redirect(CLIENTS_CLOSED_HREF);
   const eventsUnread = !bookingsComplete || !runsMeasured;
   const hub = hubEvents({
     days: pickerBookings,
@@ -432,6 +437,8 @@ export default async function VendorOnTheDayPage({
   // ↩ ONE Undo toast for the console, whichever way it is drawn (full screen, or inside the client's Hub page).
   const undoHost = <UndoToastHost />;
 
+  const opensClient = !(await clientsAreClosed(supabase, user.id, profile.vendor_profile_id));
+
   if (embedHub && selected) {
     const [setup, crew] = await Promise.all([
       setupBody({
@@ -448,8 +455,9 @@ export default async function VendorOnTheDayPage({
         coupleName,
         invited,
         attending,
+        opensClient,
       }),
-      crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, coordinator: isCoordinatorTrade(profile.services), event: selected, open }),
+      crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, services: profile.services, event: selected, open }),
     ]);
     const blocks = selected.lock == null ? await fetchRunOfShowBlocks(selected.eventId) : null;
     const pages = pagesBody({
@@ -482,7 +490,7 @@ export default async function VendorOnTheDayPage({
 
   let body: ReactNode;
   if (seg === 'crew') {
-    body = await crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, coordinator: isCoordinatorTrade(profile.services), event: selected, open });
+    body = await crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, services: profile.services, event: selected, open });
   } else if (seg === 'pages') {
     // 📊 The Schedule row's live count — the SAME run-of-show read Set up makes (one read, never one per row). Not asked
     // for a locked event: a locked supplier causes no read of the couple's details.
@@ -510,6 +518,7 @@ export default async function VendorOnTheDayPage({
       coupleName,
       invited,
       attending,
+      opensClient,
     });
   }
 
@@ -540,6 +549,8 @@ type SetupInput = {
   coupleName: string;
   invited: number | null;
   attending: number | null;
+  /** False for a role without clients: the Hub stays, and no door in it leads to the client's page. */
+  opensClient: boolean;
 };
 
 /**
@@ -574,7 +585,7 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
     );
   }
 
-  const [tools, blocks] = await Promise.all([
+  const [tools, blocks, dayPart] = await Promise.all([
     readEventTools({
       supabase,
       vendorProfileId: profile.vendor_profile_id,
@@ -583,7 +594,12 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
       bookedCategories: input.brief?.booked_categories ?? null,
     }),
     fetchRunOfShowBlocks(booking.eventId),
+    readDayReach(supabase, input.userId, profile.vendor_profile_id, booking.eventId),
   ]);
+  // Who may change the day's lists; everybody else sees them, with one line that says who does.
+  const look = dayPart === null || dayPart === 'unread' ? (dayPart === 'unread' ? DAY_ROLE_NOT_READ : DAY_ONLY_LOOKS) : null;
+  // Which tools are on is chosen by whoever has the client; everybody else on the team sees what is on.
+  const toolsClosed = dayPart === 'change' ? null : dayPart === 'unread' ? 'We couldn’t load your role just now. Reload to change these.' : TOOLS_ARE_CHOSEN_BY;
   const scheduleHref = run ? `/dashboard/${booking.eventId}/schedule` : `/vendor-dashboard/clients/${booking.eventId}?tab=schedule`;
 
   return (
@@ -591,13 +607,17 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
       {/* 📣 Post an update (cut 6, 2026-11-14) — the shipped status presets, as ONE button on top of every booked event's
           page and every day (it was drawn only on the day, under the tools). Renders itself away when its control is
           dark, or for the coordinator, who reads the inbox instead. */}
-      {input.kind !== 'coordinator' ? <VendorStatusUpdates eventId={booking.eventId} /> : null}
+      {input.kind !== 'coordinator' ? <VendorStatusUpdates eventId={booking.eventId} look={look !== null} /> : null}
       <div id="hub-tools" className="scroll-mt-28" data-tour="hub-setup">
-        <ModuleConfigurator eventId={booking.eventId} modules={tools} />
+        {tools ? (
+          <ModuleConfigurator eventId={booking.eventId} modules={tools} closed={toolsClosed} />
+        ) : (
+          <ShopEmpty>We couldn&rsquo;t load this event&rsquo;s tools just now. Reload in a moment. Nothing was lost.</ShopEmpty>
+        )}
       </div>
-      <HubRunOfShow blocks={blocks} moreHref={scheduleHref} />
+      <HubRunOfShow blocks={blocks} moreHref={input.opensClient || run ? scheduleHref : null} all={!input.opensClient && !run} />
       {coordinatorDoors}
-      {isToday ? await onTheDayBody(input, booking) : null}
+      {isToday ? await onTheDayBody(input, booking, look) : null}
     </div>
   );
 }
@@ -620,13 +640,16 @@ async function readEventTools({
   /** The brief's `booked_categories`, already read by the page (one brief per render). Null = refused or not read —
    *  the tile set then falls back to the shop's whole service list, as the shipped configurator did. */
   bookedCategories: string[] | null;
-}): Promise<ConfiguratorModule[]> {
+}): Promise<ConfiguratorModule[] | null> {
   const eventTiles = tilesForVendorCategories(bookedCategories);
   // 🧰 With Admin › Categories › Hub tools for this booking: suggested hub tools start ON (never a gate).
-  const [override, hubSuggestions] = await Promise.all([
-    fetchDayOfOverride(supabase, vendorProfileId, eventId),
+  const [saved, hubSuggestions] = await Promise.all([
+    // The booking is this shop's (the Hub's own list), and the row opens only to the owner and Shop Managers.
+    readSavedDayTools(createAdminClient(), vendorProfileId, eventId),
     readHubToolSuggestions(supabase, eventTiles),
   ]);
+  if (saved.state === 'unread') return null;
+  const override = saved.state === 'saved' ? saved.ids : null;
   const modules: ConfiguratorModule[] = resolveModules(services, eventTiles, override, hubSuggestions).map((m) => ({
     id: m.id,
     label: m.label,
@@ -660,8 +683,9 @@ async function readEventTools({
  * and delivery for a photo trade (else the trade's own door), the shot list, reporting to the coordinator, capture for
  * the website and recap, and the guest-review QR. Read only on the day.
  */
-async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Promise<ReactNode> {
-  const { profile, kind, coupleName, invited, attending } = input;
+async function onTheDayBody(input: SetupInput, booking: { eventId: string }, lookLine: string | null): Promise<ReactNode> {
+  const { profile, kind, coupleName, invited, attending, opensClient } = input;
+  const look = lookLine !== null;
   const admin = createAdminClient();
   // Delivery-to-the-couple + editorial-media counts — both keyed on today's event. Admin reads (couple-scoped
   // tables); the vendor is already booked-gated by the RPC / room read above.
@@ -717,22 +741,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
     else if (m.media_type === 'photo') photoCount += 1;
   }
 
-  // Guest-review QR (owner, 6 Nov · prototype § 8 Door 1) — opens THE GUEST FORM for this shop at THIS event:
-  // `/v/<slug>/guest-review?event=<id>`. The event rides the code because a shop serves many events and a guest at two
-  // of them must never be guessed wrong. Encoded server-side; the fullscreen/print actions are a small client component.
-  const reviewSlug = profile.business_slug;
-  const reviewUrl = reviewSlug
-    ? `${SITE_URL}${shopPath(reviewSlug)}/guest-review?event=${encodeURIComponent(booking.eventId)}`
-    : null;
-  const reviewQrSvg = reviewUrl
-    ? await QRCode.toString(reviewUrl, {
-        type: 'svg',
-        errorCorrectionLevel: 'M',
-        margin: 2,
-        width: 200,
-        color: QR_COLOURS,
-      })
-    : null;
+  const reviewQr = await guestReviewQr(profile.business_slug, booking.eventId);
   // 🧾 A6-18 (final check 25 Nov): the three reads above bind their errors now — a refused read draws "—" and
   // "couldn't load", never "0% done · Not started yet", "0 clips" or "Not yet".
   const deliveryUnread = Boolean(completionRes.error || handoverRes.error);
@@ -747,6 +756,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
       <HubEyebrow about={`Today's tools, open ${HUB_OPEN_WINDOW_PLAIN}. The Hub has the run of the day itself.`}>
         The Day
       </HubEyebrow>
+      {lookLine ? <p className="text-sm text-[color:var(--m-slate-2)]" data-day-look="">{lookLine}</p> : null}
       {/* 🪑 Find a guest's seat — today's booked event's shipped scanner, one row (S9, owner 2026-10-29). */}
       <SeatFinderRow eventId={booking.eventId} name={coupleName} />
 
@@ -765,7 +775,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
             <div className="mt-3 h-2 overflow-hidden rounded-full" style={{ background: 'var(--m-line-soft)' }}>
               <div className="h-full rounded-full transition-all" style={{ width: `${deliveryUnread ? 0 : DELIVERY_PCT}%`, background: 'var(--m-sage-deep)' }} />
             </div>
-            <p className="mt-3 text-xs text-[color:var(--m-slate-2)]">They see these updates live. Post your album link + mark complete from the brief.</p>
+            <p className="mt-3 text-xs text-[color:var(--m-slate-2)]">They see these updates live.{look ? null : ' Post your album link + mark complete from the brief.'}</p>
           </div>
           <div className="sn-tile">
             <div className="flex items-center gap-2">
@@ -783,17 +793,17 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
             </p>
           </div>
         </div>
-      ) : (
-        <NonPhotoConsole kind={kind} eventId={booking.eventId} />
-      )}
+      ) : opensClient || kind === 'caterer' ? (
+        <NonPhotoConsole kind={kind} eventId={booking.eventId} look={look} />
+      ) : null}
 
       {/* Shot list — saved to event_shot_list_items (DAY-10) and read by the couple on their vendor workspace. */}
       {kind === 'photo' ? (
-        <ShotListSection eventId={booking.eventId} eventName={coupleName} />
+        <ShotListSection eventId={booking.eventId} eventName={coupleName} look={look} />
       ) : null}
 
-      {/* Capture for your website + their recap. */}
-      <div>
+      {/* Capture for your website + their recap — work, so not drawn for somebody who only looks. */}
+      {look ? null : <div>
         <h2 className="sn-sec">Capture for your website + their recap</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <CaptureCard
@@ -812,25 +822,27 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
             href={`/vendor-dashboard/clients/${booking.eventId}/editorial-media`}
             hint={!mediaUnread && photoCount >= MAX_MEDIA_PER_TYPE ? 'Limit reached' : null}
           />
-          <CaptureCard
-            icon={reviewTile.open ? Star : Circle}
-            title="Review the hosts"
-            value={reviewTile.value}
-            sub={reviewTile.sub}
-            // "Opens once you mark complete" — and Mark complete is VendorCompletionCard, at the top of the card's
-            // Details section. Bare, this landed on the chat (#5614).
-            href={`/vendor-dashboard/clients/${booking.eventId}?tab=details`}
-            hint={null}
-          />
+          {opensClient ? (
+            <CaptureCard
+              icon={reviewTile.open ? Star : Circle}
+              title="Review the hosts"
+              value={reviewTile.value}
+              sub={reviewTile.sub}
+              // "Opens once you mark complete" — and Mark complete is VendorCompletionCard, at the top of the card's
+              // Details section. Bare, this landed on the chat (#5614).
+              href={`/vendor-dashboard/clients/${booking.eventId}?tab=details`}
+              hint={null}
+            />
+          ) : null}
         </div>
-      </div>
+      </div>}
 
       {/* Instant reviews from guests — the review QR. */}
       <div>
         <h2 className="sn-sec">Instant reviews from guests</h2>
         <div className="mt-3">
-          {reviewQrSvg && reviewUrl ? (
-            <GuestReviewQr qrSvg={reviewQrSvg} reviewUrl={reviewUrl} businessName={profile.business_name} />
+          {reviewQr ? (
+            <GuestReviewQr {...reviewQr} businessName={profile.business_name} />
           ) : (
             <div className="sn-tile flex items-start gap-3">
               <Star aria-hidden className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--m-slate-3)' }} strokeWidth={1.75} />
@@ -863,15 +875,14 @@ async function crewBody({
   supabase,
   userId,
   vendorProfileId,
-  coordinator,
+  services,
   event,
   open,
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   userId: string;
   vendorProfileId: string;
-  /** Is this shop the coordinator trade? Only its crew's scanner opens — the crew's words say so. */
-  coordinator: boolean;
+  services: readonly string[] | null | undefined;
   event: HubEvent;
   open: boolean;
 }): Promise<ReactNode> {
@@ -887,7 +898,7 @@ async function crewBody({
     );
   }
   const [crew, teamRows, grantRows] = await Promise.all([
-    readCrew({ supabase, userId, vendorProfileId, coordinator, event }),
+    readCrew({ supabase, userId, vendorProfileId, services, event }),
     fetchVendorTeam(supabase, vendorProfileId).catch(() => null),
     supabase
       .from('vendor_event_access_grants')
@@ -943,17 +954,18 @@ async function readCrew({
   supabase,
   userId,
   vendorProfileId,
-  coordinator,
+  services,
   event,
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   userId: string;
   vendorProfileId: string;
-  coordinator: boolean;
+  services: readonly string[] | null | undefined;
   event: HubEvent;
 }): Promise<ReactNode> {
   if (!canManageVendor(await resolveVendorRole(supabase, userId).catch(() => null))) return null;
-  const [codeRes, passRes] = await Promise.all([
+  const [coordinates, codeRes, passRes] = await Promise.all([
+    shopCoordinatesEvent(createAdminClient(), { eventId: event.eventId, vendorProfileId }),
     supabase
       .from('vendor_crew_codes')
       .select('token, ends_at')
@@ -967,6 +979,9 @@ async function readCrew({
       .eq('event_id', event.eventId)
       .order('requested_at', { ascending: true }),
   ]);
+  // 🧭 Is the shop the coordinator HERE? Only then does its crew's scanner open, and the crew's words say so. What the
+  // hosts booked answers; not read, only a shop that does nothing else is taken for one.
+  const coordinator = coordinates ?? onlyCoordinates(services);
   const unreadable = Boolean(codeRes.error || passRes.error);
   if (codeRes.error) logQueryError('VendorOnTheDay.crewCode', codeRes.error, { eventId: event.eventId }, 'graceful_degrade');
   if (passRes.error) logQueryError('VendorOnTheDay.crewPasses', passRes.error, { eventId: event.eventId }, 'graceful_degrade');
@@ -1079,9 +1094,11 @@ const BOOKED_PAGE_ICON: Record<string, typeof Users> = {
 function ShotListSection({
   eventId,
   eventName,
+  look,
 }: {
   eventId: string | null;
   eventName: string | null;
+  look: boolean;
 }) {
   if (!eventId) {
     return (
@@ -1106,7 +1123,7 @@ function ShotListSection({
     <div>
       <h2 className="sn-sec">Shot list · the hosts can follow along</h2>
       <div className="mt-3">
-        <ShotList eventId={eventId} eventName={eventName ?? 'this event'} />
+        <ShotList eventId={eventId} eventName={eventName ?? 'this event'} look={look} />
       </div>
     </div>
   );
@@ -1171,9 +1188,11 @@ function CaptureCard({
 function NonPhotoConsole({
   kind,
   eventId,
+  look,
 }: {
   kind: Exclude<DayOfConsoleKind, 'photo'>;
   eventId: string | null;
+  look: boolean;
 }) {
   // "Your event brief" · "Run the floor … from the couple's brief" · "Your
   // setlist". All three are the BRIEF, so the section is named — a bare client
@@ -1238,7 +1257,7 @@ function NonPhotoConsole({
       {/* Coordinators get their day-of issues log inline (device-local, offline
           tolerant) — the shipped command-center tool, preserved through the
           reskin. */}
-      {kind === 'coordinator' && eventId ? <IssuesLog eventId={eventId} /> : null}
+      {kind === 'coordinator' && eventId ? <IssuesLog eventId={eventId} look={look} /> : null}
     </div>
   );
 }

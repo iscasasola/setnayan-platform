@@ -647,6 +647,17 @@ export function privateBucketRootIsAllowed(
 }
 
 /**
+ * A shop's uploaded contract: the private contracts bucket, and only that shop's folder (`<shop>/<stamp>/<file>`,
+ * `vendor-dashboard/contracts/actions.ts`). The shop id MUST come from the contract row the reader was allowed to read.
+ */
+export function vendorContractFilePolicy(vendorProfileId: string): ClientRefPolicy {
+  return {
+    bucket: 'setnayan-vendor-contracts',
+    prefixes: [`${vendorProfileId}/`],
+  };
+}
+
+/**
  * A couple's scanned legal paperwork — PSA / CENOMAR / marriage licence.
  *
  * ⚠ TARGETS A PRIVATE BUCKET, so it names it explicitly. The uploader writes to

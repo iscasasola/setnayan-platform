@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { mayChangeClient } from '@/lib/vendor-role';
 import { r2Upload, R2_BUCKETS } from '@/lib/r2';
+import { encodeR2Ref } from '@/lib/uploads';
 import { validateContractFile } from '@/lib/contracts';
 import { revalidateContractViews } from '@/lib/contract-views';
 
@@ -141,12 +142,14 @@ export async function uploadVendorContract(formData: FormData) {
 
   let fileUrl: string;
   try {
-    fileUrl = await r2Upload({
+    await r2Upload({
       bucket: R2_BUCKETS.vendorContracts,
       key,
       body: buffer,
       contentType: 'application/pdf',
     });
+    // The REF, never an address: this bucket is private, so every page signs its own link (`lib/contract-file.ts`).
+    fileUrl = encodeR2Ref(R2_BUCKETS.vendorContracts, key);
   } catch (e) {
     console.error('[contracts] r2Upload failed:', e);
     throw new Error('Could not upload the file. Try again.');

@@ -4,6 +4,7 @@ import { formatCount } from '@/lib/format-number';
 import { claimAsksDoorwayTitle } from '@/lib/claim-access-asks';
 import { changesTodayWords, suggestionsTodayWords } from '@/lib/mood-board-changes';
 import { dateChangeHomeLine, dateChangeWhen } from '@/lib/date-change';
+import { manilaDay } from '@/lib/manila-clock';
 import { dateFinderHref } from '@/lib/home-date-finder';
 import { deadlineUrgency, type EventTodayAsk } from '@/lib/event-today';
 import type { PutOffRecord } from '@/lib/today-put-off';
@@ -33,6 +34,8 @@ export function eventTodayAsks(i: {
   access: AccessAsksRead;
   mood: MoodBoardAsksRead;
   dateChange: DateChangeRead;
+  /** Asks by a shop to end a paid booking, that a host may answer now. Null = could not be read. */
+  endAsks?: readonly { askId: string; eventVendorId: string; shop: string; answerUntil: string }[] | null;
   /** "Prepare for event day" is on offer (`isInPrepWindow`, and the day has not been). */
   prep: { eventDate: string | null } | null;
   now: number;
@@ -93,6 +96,24 @@ export function eventTodayAsks(i: {
       urgency: view.ready ? null : deadlineUrgency(waitingOn, i.now),
     });
     bodies['ask:date-change'] = <DateChangeBody eventId={e} view={view} />;
+  }
+
+  /* A shop asks to end a booking: read and answered on that supplier's page, where the terms stand beside it. */
+  if (i.endAsks === null) {
+    asks.push({ key: 'ask:booking-end', title: 'We couldn’t check whether a supplier asked to end a booking', line: 'Reload', icon: 'warn', href: null, unread: true, reload: true });
+  } else {
+    for (const a of i.endAsks ?? []) {
+      const href = `${routes.dashboard.vendors.workspace(e, a.eventVendorId)}?tab=details`;
+      asks.push({
+        key: `ask:booking-end:${a.askId}`,
+        title: `${a.shop} asks to end your booking`,
+        line: `Answer by ${manilaDay(a.answerUntil)}`,
+        icon: 'warn',
+        href,
+        door: { label: 'Read and answer', href },
+        urgency: deadlineUrgency(a.answerUntil, i.now),
+      });
+    }
   }
 
   /* 📱 Event day soon — an offer, not a task. */

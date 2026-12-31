@@ -60,6 +60,7 @@ export function paymentsFoldLine(payments: readonly { amountPhp: number; dispute
  * The plan's next payment in a few words — "next ₱1,750 Nov 15", or "₱5,350 overdue since Nov 13" once its day has
  * passed (owner screenshot 17 Nov: "next ₱5,350 Nov 13" on the 17th). `todayIso` is Manila's today from the server;
  * null (unknown) keeps the plain "next" — never a guessed "overdue". Null when nothing is left to pay.
+ * An estimate says so and is never late: nobody asked for it yet.
  * One source for the chat's plan row and the client's Details numbers.
  */
 /**
@@ -73,6 +74,9 @@ export function isPastDue(dueDate: string | null | undefined, todayIso: string |
 export function planNextWords(rollup: PlanRollup, todayIso: string | null): string | null {
   if (!rollup.next) return null;
   const when = planShortDate(rollup.next.dueDate);
+  // Open again after a refund: it has no day until both sides agree one, and it is no guess.
+  if (rollup.next.toAgree) return `next ${peso(rollup.next.amountPhp)} to agree`;
+  if (rollup.next.estimated) return `next estimated ${peso(rollup.next.amountPhp)}${when ? ` ${when}` : ''}`;
   if (when && isPastDue(rollup.next.dueDate, todayIso)) {
     return `${peso(rollup.next.amountPhp)} overdue since ${when}`;
   }

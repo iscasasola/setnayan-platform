@@ -6,6 +6,7 @@ import { gearReturn } from '@/lib/gear-return.server';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { payPath } from '@/lib/pay-path';
+import { keepFirstTwin, openTwinReference } from '@/lib/one-press-one-order';
 import { railForNewOrder } from '@/lib/rail-for-new-order';
 import { PAYMENTS_PAUSED_MESSAGE } from '@/lib/payment-channels';
 import { after } from 'next/server';
@@ -49,7 +50,7 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { MAIN_BRANCH_KEY, keyOfBranchId } from '@/lib/branch-copy';
 import { manilaTodayISO } from '@/lib/event-board';
 import { ACTIVE_SHOP_COOKIE } from '@/lib/active-shop';
-import { teamInvitePath } from '@/lib/team-invites';
+import { cleanPersonName, hasNoName, yesWaitsForAName, teamInvitePath } from '@/lib/team-invites';
 import { isInviteId, readTeamInvite, sendTeamInvite, takeBackTeamInvite } from '@/lib/team-invites.server';
 
 const ROLE_SET: ReadonlySet<string> = new Set(VENDOR_TEAM_ROLES);
@@ -270,8 +271,8 @@ export async function inviteVendorTeamMember(formData: FormData) {
   if (refused) return refuse(refused);
 
   revalidatePath(shopBack ?? TEAM);
-  if (shopBack) redirect(`${shopBack}?invited=1`);
-  return back('invited=1');
+  if (shopBack) redirect(`${shopBack}?invited=${duty}`);
+  return back(`invited=${duty}`);
 }
 
 /** The invited person's yes or no. The database holds who may answer; this counts the shop's seats for a yes. */
@@ -290,6 +291,9 @@ async function answerTeamInvite(formData: FormData, yes: boolean): Promise<never
   const invite = await readTeamInvite(inviteId);
   if (invite === 'unread') return said('failed');
   if (!invite) return said('over');
+  const typedName = cleanPersonName(formData.get('display_name'));
+  // An account without a name joins with one: the page holds the press, and this holds it again.
+  if (await yesWaitsForAName(supabase, { yes, mine: user.email?.toLowerCase() === invite.email, userId: user.id, typedName })) return said('name');
 
   const admin = createAdminClient();
   let answer = '';
@@ -332,6 +336,15 @@ async function answerTeamInvite(formData: FormData, yes: boolean): Promise<never
     if (answer !== 'count_again') break;
   }
   if (answer === 'joined' || answer === 'already_on_team') {
+    // The page asked for a name only when the account had none; one they already have is never replaced.
+    // The same rule that asked for it: a name of spaces is no name.
+    if (typedName && (await hasNoName(supabase, user.id))) {
+      const { error: nameErr } = await supabase
+        .from('users')
+        .update({ display_name: typedName })
+        .eq('user_id', user.id);
+      if (nameErr) logQueryError('answerTeamInvite: name', nameErr, {}, 'graceful_degrade');
+    }
     revalidateShopPage(invite.shopId);
     // Their supplier pages open on this shop (`switch-shop/route.ts` writes the same cookie; every read checks the seat).
     (await cookies()).set(ACTIVE_SHOP_COOKIE, invite.shopId, {
@@ -629,6 +642,16 @@ export async function buyExtraSeat(formData: FormData) {
   const feePhp = await fetchSeatFeePhp(supabase);
   // 💰 No readable catalogue price ⇒ no order: never mint a seat at a remembered figure.
   if (feePhp === null) return err('We couldn’t read the seat price just now. Please try again.');
+  // ONE PRESS, ONE BILL: a second equal press lands on the unpaid bill the first one made (lib/one-press-one-order.ts).
+  const twin = {
+    vendorProfileId: ctx.vendorProfileId,
+    userId: currentUserId,
+    serviceKey: seatServiceKey(ctx.vendorProfileId),
+    amountPhp: feePhp,
+    description: 'Extra Team Seat (28-day)',
+  };
+  const unpaid = await openTwinReference(createAdminClient(), twin);
+  if (unpaid) redirect(payPath(unpaid));
   const referenceCode = generateSeatReferenceCode();
 
   // ── SEC-4b · service-role mint ─────────────────────────────────────────────
@@ -651,9 +674,9 @@ export async function buyExtraSeat(formData: FormData) {
       orderRowFor(
         { userId: currentUserId, eventId: null, vendorProfileId: ctx.vendorProfileId },
         {
-          service_key: seatServiceKey(ctx.vendorProfileId),
-          description: 'Extra Team Seat (28-day)',
-          requested_total_php: feePhp,
+          service_key: twin.serviceKey,
+          description: twin.description,
+          requested_total_php: twin.amountPhp,
           status: 'submitted',
           reference_code: referenceCode,
         },
@@ -665,6 +688,8 @@ export async function buyExtraSeat(formData: FormData) {
     return err('Could not start the seat order. Please try again.');
   }
   const orderId = (orderRow as { order_id: string }).order_id;
+  const kept = await keepFirstTwin(createAdminClient(), moneyWriter, twin, { orderId, referenceCode });
+  if (!kept.keptMine) redirect(payPath(kept.reference));
 
   const { error: pErr } = await moneyWriter.from('payments').insert(
     paymentRowFor(
@@ -856,7 +881,7 @@ export async function setVendorRoleNames(formData: FormData) {
 // NOT an exported action: the server-action budget is a ceiling (`lint-server-action-budget.mjs`) and main sits on it,
 // so these ride `setVendorRoleNames` (a form with an `op` field). `op` names the write; each op checks its own caller.
 
-const ROLES_RETURN = ['/vendor-dashboard/customers', '/vendor-dashboard/team'];
+const ROLES_RETURN = ['/vendor-dashboard/customers', '/vendor-dashboard/clients', '/vendor-dashboard/team'];
 // Who gets new inquiries opens in place inside the Team layer (final check B14); both sections live on Team's path.
 const TEAM_SECTIONS_PATH = '/vendor-dashboard/team';
 

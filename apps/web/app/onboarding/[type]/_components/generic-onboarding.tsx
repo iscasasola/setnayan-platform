@@ -67,7 +67,7 @@ import type { GenericPersonaReveal } from '@/lib/onboarding/generic-content';
 import type { OnboardingIntro } from '@/lib/onboarding/onboarding-db';
 import type { OnboardingPickChip } from '@/lib/onboarding-refinements';
 import { getSpecialtyFields } from '@/lib/onboarding/specialty-catalog';
-import { eventNameExample, otherRunEventName, specialtyAskedElsewhere } from '@/lib/onboarding/asked-once';
+import { EVENT_NAME_EXAMPLES, eventNameExample, otherRunEventName, specialtyAskedElsewhere } from '@/lib/onboarding/asked-once';
 import { normalizeSpecialtyValues } from '@/lib/onboarding/specialty-values';
 import { EMPTY_PREFILL, partitionOnboardingPrefill, type OnboardingPrefill } from '@/lib/onboarding/prefill';
 import type { ServicesStepView } from '@/lib/onboarding/services-step-data';
@@ -1037,12 +1037,12 @@ export function GenericOnboarding(props: Props) {
       }),
     [specialtyValues, derivedSpecialty, screens],
   );
-  /** The Event name example — the birthday's own, from the name (and age) this flow already holds. */
+  /** The Event name example: the birthday's own, from the name (and age) this flow already holds; else the type's. */
   const nameExample = eventNameExample({
     eventType,
     name: typeof derivedSpecialty.celebrant_name === 'string' ? derivedSpecialty.celebrant_name : null,
     age: knownBirthdayAge,
-  });
+  }) ?? EVENT_NAME_EXAMPLES[eventType];
 
   // 👆 CYC-04 (walk 13 Nov): "Use a theme picture for now" answers AND moves on, and the next card ("Pick a look") opens
   // with its own quick answer in the same spot — so the phone's one tap could land twice and "Pick a look" went by

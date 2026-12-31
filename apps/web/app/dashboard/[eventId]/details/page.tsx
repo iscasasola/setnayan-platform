@@ -465,7 +465,7 @@ export default async function EventDetailsPage({
   const receptionSheetRow = venueRow(
     'reception',
     venuesWon.reception,
-    shownStr('venue_name') ?? shownStr('std_film_venue_name'),
+    shownStr('std_film_venue_name') ?? shownStr('venue_name'),
     str('venue_setting'),
   );
   const venuesWaiting = waiting('std_film_ceremony_name', 'std_film_venue_name', 'venue_name');
@@ -532,7 +532,7 @@ export default async function EventDetailsPage({
       eventDateShown,
       ceremonyTime,
       ceremonySheetRow.value ?? shownStr('std_film_ceremony_name'),
-      receptionSheetRow.value ?? shownStr('venue_name') ?? shownStr('std_film_venue_name'),
+      receptionSheetRow.value ?? shownStr('std_film_venue_name') ?? shownStr('venue_name'),
     ]),
     'guests-money': foldSummary([
       stats ? `${formatCount(stats.total)} listed` : null,

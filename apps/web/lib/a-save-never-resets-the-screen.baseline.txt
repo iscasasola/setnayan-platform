@@ -76,9 +76,7 @@ app/vendor-dashboard/on-the-day/live/[eventId]/_components/stage-notes-actions.t
 app/vendor-dashboard/recommendations/share-actions.ts › suggestToCouple
 app/vendor-dashboard/services/actions.ts › addServiceTimeSlot
 app/vendor-dashboard/services/actions.ts › deleteServiceTimeSlot
-app/vendor-dashboard/services/actions.ts › setServiceLinks
 app/vendor-dashboard/services/actions.ts › setServicePaymentSchedule
-app/vendor-dashboard/services/actions.ts › updateVendorService
 lib/account-security-actions.ts › changePassword
 lib/account-security-actions.ts › signOutOtherDevices
 lib/chat-actions.ts › acceptInquiry

@@ -69,3 +69,5 @@ export const quoteDraftKey = (threadId: string) => `sn-quote-draft:${threadId}`;
 export const quoteSentKey = (threadId: string) => `sn-quote-sent:${threadId}`;
 /** The notices that mean the quote DID go — the kept copy is then forgotten. */
 export const QUOTE_SENT_NOTICES: ReadonlySet<string> = new Set(['proposal_sent', 'proposal_sent_no_card']);
+/** May a quote kept at Send be put back? Only while the maker opens on the same quote it was to replace (or on none, as then). */
+export const sendStillOpen = (keptReplaces: string | null | undefined, onTheTable: string | null | undefined): boolean => (keptReplaces ?? null) === (onTheTable ?? null);

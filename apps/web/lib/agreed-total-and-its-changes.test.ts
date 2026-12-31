@@ -710,6 +710,11 @@ const FOLD_ROWS = /\bwithAgreedTotalNow\s*\(/;
  * NEW raw read added to one of these files must be looked at, not waved past.
  */
 const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column: number; what: string }> = {
+  'lib/vendor-payday-read.ts': {
+    what: 'what a booking with no plan still has to pay once some of its money was given back',
+    needles: [[AGREED_NOW, 1], [EMBED, 1], [/agreedTotalNow\(b\.total_cost_php, b\.change_lines\)/, 1]],
+    column: 3,
+  },
   'lib/claimed-per-guest-shop.server.ts': {
     what: 'RW-08 — a claimed per-guest booking as its supplier reads it (Clients row · the client card)',
     needles: [[AGREED_NOW, 1], [EMBED, 1], [/const total = agreedTotalNow\(r\.total_cost_php, r\.change_lines\)/, 1]],
@@ -796,7 +801,9 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     // 11 since #5936 (PR #7560, Fix A): the three reads inside updateVendorCosts' payload — the hidden-total
     // compare and the two `total_cost_php: newTotal` writes — moved to lib/booking-cost-write.ts.
     // 12: `updateVendorCosts` asks whether the FORM posted a total at all, for a price that stands (lib/agreed-price.ts).
-    column: 12,
+    // 14 since 2026-12-30: `whatTheAddLeft` reads the price the SAME add sheet wrote a moment before (null test + value),
+    // to compare it with what that sheet sends again — what was typed, so not one for agreedTotalNow either.
+    column: 14,
   },
   'lib/booking-payment-plan.server.ts': {
     what: 'the payment plan amounts — frozen at the direct lock and at the supplier’s yes',
@@ -806,6 +813,11 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
   'app/dashboard/[eventId]/vendors/build-3state-actions.ts': {
     what: 'build-from-quotes — the price each quote is ranked at',
     needles: [[AGREED_NOW, 1], [EMBED, 1], [/const rolled = \(r: VRow\) =>\s*\(agreedTotalNow\(/, 1]],
+    column: 3,
+  },
+  'lib/booking-end.server.ts': {
+    what: 'Admin › Force majeure, "Is this booking over?" — what the two sides agreed, beside what was paid',
+    needles: [[AGREED_NOW, 1], [/agreedTotalNow\(\(main\.data as/, 1]],
     column: 3,
   },
   'lib/claim-door.server.ts': {
@@ -949,7 +961,7 @@ const NOT_A_PRICE_SHOWN: Record<string, string> = {
   'app/dashboard/[eventId]/budget/actions.ts':
     'suggest-a-split runs only when the supplier has NO line item at all, so there is no change line to add',
   'app/vendor-dashboard/messages/[threadId]/pax-actions.ts':
-    'WRITES a guest-count surcharge into the headline it adjusts',
+    'reads the total it HOLDS, for the audit row of a held price; it writes no amount',
   'lib/chat-lock-booking.server.ts':
     'WRITES the lock price; a post-lock Deal goes through record_agreed_price_change, never over it',
   'lib/reusable-bookings.server.ts': 'WRITES a reused quote as a new booking’s headline',

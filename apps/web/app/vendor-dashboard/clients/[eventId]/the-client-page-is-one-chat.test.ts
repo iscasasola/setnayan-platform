@@ -86,7 +86,7 @@ test('3 · every old ?tab= door still opens — the chat, with that page risen',
     assert.equal(pickedPageNamed(door), page, `?tab=${door}`);
     assert.equal(pickedAnchorOf(door), anchor, `?tab=${door} lands on its part`);
   }
-  assert.match(PAGE, /initialPage=\{visiblePickedPage\(rawTab, isBooked\)\}/);
+  assert.match(PAGE, /initialPage=\{visiblePickedPage\(rawTab, isBooked, money\)\}/);
   assert.match(SHELL, /const scroller = part\?\.closest<HTMLElement>\('\[data-picked-body\],\[data-rise-body\]'\);/, 'a part of a risen page cannot be scrolled to');
   // A page named by the address rises the moment the page is awake (it was painted in place by the server).
   assert.match(SHELL, /const risenPage: P \| null = rises && page !== homePage \? page : null;/);
@@ -98,12 +98,12 @@ test('4 · the summary strip is FIRST in the chat’s one pinned stack, fed only
   assert.match(fixed, /\{oneChat \? <ChatHomeTop \/> : null\}\s*\{hosts !== undefined \? <ChatHostStrip/, 'the strip is not first in the pinned stack (above the who’s-here strip and the pins)');
   assert.equal((STREAM.match(/<ChatHomeTop \/>/g) ?? []).length, 1);
   assert.equal((STREAM.match(/<ChatPinnedStack\b/g) ?? []).length, 1, 'a second pinned stack — the 4/9 cap no longer holds everything pinned');
-  assert.match(PAGE, /strip=\{<ClientChatStrip boxes=\{stripBoxes\} threadId=\{threadId\} agenda=\{stripAgenda\} \/>\}/);
+  assert.match(PAGE, /strip=\{<ClientChatStrip boxes=\{stripBoxes\} threadId=\{threadId\} agenda=\{stripAgenda\} decides=\{money\} \/>\}/);
   assert.match(PAGE, /const stripBoxes = chatStrip\(\{/);
   // Its two own reads are said when refused (null → "Couldn't load"), never drawn as none.
   assert.match(PAGE, /theirAsk: !threadId \? undefined : stripAsks === null \? null : /, 'a refused asks read reads as "nobody countered"');
   assert.match(PAGE, /forms: stripForms && stripForms\.status === 'ok' \? \{ open: stripForms\.open, sent: stripForms\.sent \} : null,/, 'a refused forms read reads as a count');
-  assert.match(PAGE, /quote: proposalRowsError \? null : sentQuote \? /, 'a refused quotes read reads as "not sent"');
+  assert.match(PAGE, /quote: proposalRowsError \|\| !money \? null : sentQuote \? /, 'a refused quotes read reads as "not sent"');
   assert.match(PAGE, /const stripMeetings = isBooked\s*\? appointmentsReadFailed\s*\? null/, 'a refused meetings read reads as "nothing set"');
   // A failed box retries where it failed; a shut box is not a press.
   assert.match(STRIP, /if \(b\.failed\) return retry\(\(\) => router\.refresh\(\)\);/);

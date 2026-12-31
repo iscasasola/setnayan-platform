@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from './supabase/admin';
-import { emitNotification } from './notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { logQueryError } from './supabase/error-detect';
 import { fromDatetimeLocalValue } from './schedule-datetime-local';
 import { clockWords } from './schedule-chapters';
@@ -104,7 +104,9 @@ export async function askSupplierToChange(
       .maybeSingle();
     const ownerId = (owner as { user_id: string | null } | null)?.user_id;
     if (ownerId) {
-      await emitNotification({
+      await emitShopNotice({
+        vendorProfileId: booking.marketplace_vendor_id,
+        eventId,
         userId: ownerId,
         type: 'schedule_ask',
         title: `${askedAs === 'coordinator' ? 'The coordinator' : 'The host'} asks you to move “${moment}” to ${clock}`,

@@ -1,7 +1,7 @@
 /**
- * The words of two Setnayan lines the chat gained (chat gaps, owner 8 Nov 2026). Pure, so the guard reads one rule.
+ * The words of the Setnayan lines the chat gained (chat gaps, owner 8 Nov 2026). Pure, so the guard reads one rule.
  *
- * Neither carries the free-text note a supplier typed: a Setnayan line is written by the service role and is not
+ * None carries the free-text note a supplier typed: a Setnayan line is written by the service role and is not
  * screened by the chat's contact rules the way a person's message is (`tg_chat_messages_guard_end_user_write` checks
  * end users), so only words this file builds go in. The note still reaches the couple through the notice and the
  * ask itself.
@@ -17,6 +17,11 @@ export function paymentAskedLine(args: { amountPhp: number; dueDate: string | nu
     parts.push(`due ${due.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })}`);
   }
   return parts.join(' · ');
+}
+
+/** "Payment taken back · ₱15,000" — the hosts removed a payment the supplier had not answered, so nobody waits for it. */
+export function paymentTakenBackLine(amountPhp: number): string {
+  return `Payment taken back · ${formatPhp(amountPhp)}`;
 }
 
 /** "Sol Studio asked to open: Seat plan, Guest list — the hosts answer in Access requests." (the house labels) */

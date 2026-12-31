@@ -44,7 +44,16 @@ export function ChatPage({ ctx }: PickedPageProps) {
         {/* 💬 The summary strip still stands with no conversation yet (the chat that would draw it is not here). */}
         <ChatHomeTop />
         <div className="px-4 py-6 text-sm text-ink/70">
-        <p>No conversation with this client yet.</p>
+        {/* A package can be asked for before anyone has written: the ask covers a chat, and there is none to cover. */}
+        {ctx.stage === 'requested' && ctx.money ? (
+          <p className="mb-4 text-ink" data-ask-without-chat="">
+            They asked to book you.{' '}
+            <Link href={`/vendor-dashboard/clients/${ctx.eventId}?tab=details`} className="inline-flex min-h-11 items-center font-semibold text-terracotta-700 underline">
+              See it and answer ›
+            </Link>
+          </p>
+        ) : null}
+        <p>{ctx.threadMayBeHidden ? 'No conversation with this client is open to you. Ask a Shop Manager if you need to read it.' : 'No conversation with this client yet.'}</p>
         <Link href={SUPPLIER_CHATS_HREF} className="mt-2 inline-flex min-h-11 items-center text-terracotta-700 underline">
           Your chats ›
         </Link>

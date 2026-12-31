@@ -274,6 +274,13 @@ export async function fetchOwnPaymentMethods(
   return (await fetchOwnPaymentMethodsMeasured(client, vendorProfileId)).methods;
 }
 
+const TYPE_WORD: Readonly<Record<PaymentMethodType, string>> = { bank: 'Bank / e-wallet', qr: 'QR code', link: 'Payment link' };
+
+/** The name of a way to pay. The shop's own label is optional; without one it is the bank, the link's site or the kind. */
+export function payMethodName(m: { label?: string | null; provider?: string | null; link_domain?: string | null; method_type: PaymentMethodType }): string {
+  return m.label?.trim() || m.provider?.trim() || m.link_domain?.trim() || TYPE_WORD[m.method_type];
+}
+
 export type CoupleFacingMethod = {
   payment_method_id: string;
   method_type: PaymentMethodType;

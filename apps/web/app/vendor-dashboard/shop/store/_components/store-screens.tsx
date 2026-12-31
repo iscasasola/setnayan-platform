@@ -17,6 +17,7 @@ import {
   renewalPrice,
   type MakerSubscription,
 } from '@/lib/maker-subscription';
+import { cardAddedByWords, cardIsLeftAlone, cardNotChargedWords } from '@/lib/saved-card-holder';
 import { MAKER_GRACE_DAYS, nextTryWords, triedDaysWords } from '@/lib/maker-renewals';
 import {
   GRAPH_GROUPS,
@@ -815,7 +816,10 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
   const cardSub: MakerSubscription | null = maker ? (d.tools.makerSubs?.[tool.key as MakerStoreTool] ?? null) : null;
   const grace = s.kind === 'owned' && s.grace ? s.grace.until : null;
   const tries = cardSub?.tries ?? [];
-  const pausedCard = !grace && s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && cardSub !== null && tries.length > 0;
+  // 💳 The card belongs to somebody who no longer looks after the shop's payments: never charged, and said as that.
+  const leftAlone = cardSub?.cardState === 'verified' && cardIsLeftAlone(cardSub.holder);
+  const notCharged = leftAlone && cardSub?.holder ? cardNotChargedWords(cardSub.holder, cardSub.card) : null;
+  const pausedCard = !grace && s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && cardSub !== null && (tries.length > 0 || (leftAlone && cardSub.autoRenew));
   const declined = grace !== null || pausedCard;
   const lastTry = tries.length ? manilaDayWords(tries[tries.length - 1]!.attemptedAt) : '';
   const nextTry = grace && cardSub?.renewingFrom ? nextTryWords(Date.parse(cardSub.renewingFrom), tries.map((t) => ({ ...t }))) : '';
@@ -824,13 +828,13 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <>
         <ToolChip tone="wait">{grace ? 'Payment needed' : 'Paused'}</ToolChip>
         <b className="mt-2 block text-sn-xl font-semibold leading-tight text-ink" data-store-renewal-declined={grace ? 'grace' : 'paused'}>
-          {grace ? 'Your card was declined' : 'We couldn’t charge your card'}
+          {notCharged ? 'This needs another card' : grace ? 'Your card was declined' : 'We couldn’t charge your card'}
         </b>
         <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">
-          {grace ? `We tried ${cardSub.card} on ${lastTry}. Your bank said no.` : `We tried on ${triedDaysWords(tries.map((t) => ({ ...t })))}.`}
+          {notCharged ? notCharged : grace ? `We tried ${cardSub.card} on ${lastTry}. Your bank said no.` : `We tried on ${triedDaysWords(tries.map((t) => ({ ...t })))}.`}
         </span>
         <span className="mt-1 block text-sn-base font-semibold text-ink">
-          {grace ? `Open to ${manilaDayWords(grace)}.${nextTry ? ` We try again on ${nextTry}.` : ''}` : 'Pay to open it again. Your designs are kept.'}
+          {grace ? `Open to ${manilaDayWords(grace)}.${nextTry && !notCharged ? ` We try again on ${nextTry}.` : ''}` : 'Pay to open it again. Your designs are kept.'}
         </span>
       </>
     ) : trialOpen && s.kind === 'buy' ? (
@@ -853,7 +857,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
           {sub.autoRenew ? `Runs to ${runsTo}` : `Open to ${runsTo}`}
         </b>
         <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">
-          {sub.autoRenew ? (subPrice ? `Renews on ${runsTo} for ${subPrice}.` : `Renews on ${runsTo}.`) : RENEWAL_OFF_LINE}
+          {sub.autoRenew && notCharged ? `${notCharged} Use another card before ${runsTo}.` : sub.autoRenew ? (subPrice ? `Renews on ${runsTo} for ${subPrice}.` : `Renews on ${runsTo}.`) : RENEWAL_OFF_LINE}
         </span>
         {sub.autoRenew && sub.notice ? (
           <span className="mt-1 block text-sn-base font-semibold text-ink" data-store-price-notice="">
@@ -1007,7 +1011,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
               {declined && cardSub ? (
                 // 🔁 Three ways, at any point in grace or pause (frames 9, 10). 🍎 Web-only like every Toolkit price.
                 <span className="flex flex-wrap items-center gap-3" data-web-only="" data-store-declined-ways="">
-                  <StoreOp op="card" fields={{ act: 'retry', tool: tool.key }} tone="brand" main icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label="Try again" data="maker-renewal-retry" />
+                  {notCharged ? null : <StoreOp op="card" fields={{ act: 'retry', tool: tool.key }} tone="brand" main icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label="Try again" data="maker-renewal-retry" />}
                   <MakerCardChange tool={tool.key} rail={rail} label="Use another card" />
                   <MakerKeepIt
                     tool={tool.key}
@@ -1046,18 +1050,22 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
               </div>
             ) : null}
           </Card>
-          {sub ? (
+          {cardSub && (sub || (declined && notCharged)) ? (
             // 💳 The card row (frames 7, 8): which card, what happens next, and Change (renewing) or Remove (renewal off).
-            <div className="sn-frame mt-3 flex items-center gap-3 px-4 py-3" data-store-card="">
-              <span className="min-w-0 flex-1">
-                <b className="block text-sn-lg font-semibold leading-tight text-ink">{sub.card}</b>
-                <span className="block text-sn-md text-[color:var(--m-slate-2)]">{sub.autoRenew ? `Next charge ${runsTo}` : 'Not charged again'}</span>
+            <div className="sn-frame mt-3 flex flex-wrap items-center gap-3 px-4 py-3" data-store-card="">
+              <span className="min-w-0 grow basis-40">
+                <b className="block text-sn-lg font-semibold leading-tight text-ink">{cardSub.card}</b>
+                {cardAddedByWords(cardSub.holder) ? <span className="block text-sn-md text-[color:var(--m-slate-2)]">{cardAddedByWords(cardSub.holder)}</span> : null}
+                <span className="block text-sn-md text-[color:var(--m-slate-2)]">{cardSub.autoRenew && !notCharged ? `Next charge ${runsTo}` : 'Not charged again'}</span>
               </span>
-              {sub.autoRenew ? (
+              <span className="flex items-center gap-3">
+                {sub?.autoRenew ? (
                 <MakerCardChange tool={tool.key} rail={rail} label="Change" />
-              ) : (
+              ) : null}
+              {!cardSub.autoRenew || notCharged ? (
                 <StoreOp op="card" fields={{ act: 'remove', tool: tool.key }} tone="neutral" quiet icon={<MinusCircle aria-hidden strokeWidth={1.8} />} label="Remove" data="maker-card-remove" />
-              )}
+              ) : null}
+              </span>
             </div>
           ) : null}
           <ItemStrip cells={[{ k: 'Price', v: isMakerStoreTool(tool.key) ? makerCatalogPriceWords(tool.key, d.tools, php, false) : priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
@@ -1080,7 +1088,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
                 ...(declined && cardSub
                   ? [
                       { k: 'Status', v: grace ? `Open to ${manilaDayWords(grace)}, payment needed` : cardSub.renewingFrom ? `Paused since ${manilaDayWords(new Date(Date.parse(cardSub.renewingFrom) + MAKER_GRACE_DAYS * 86_400_000).toISOString())}` : 'Paused' },
-                      { k: 'Renewal', v: tries.length > 1 ? `${cardSub.card}, declined ${tries.length} times` : `${cardSub.card}, declined ${lastTry}` },
+                      { k: 'Renewal', v: notCharged ? `${cardSub.card}, not charged` : tries.length > 1 ? `${cardSub.card}, declined ${tries.length} times` : `${cardSub.card}, declined ${lastTry}` },
                     ]
                   : []),
                 ...(sub
@@ -1088,7 +1096,9 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
                       { k: 'Status', v: sub.autoRenew ? `Paid to ${runsTo}` : `Paid to ${runsTo}, renewal off` },
                       {
                         k: 'Renewal',
-                        v: sub.autoRenew
+                        v: sub.autoRenew && notCharged
+                          ? 'Needs another card'
+                          : sub.autoRenew
                           ? `${sub.card}, ${sub.period === 'year' ? 'yearly' : 'monthly'}. ${RENEWAL_POLICY_WORDS}`
                           : sub.renewalOffAt
                             ? `Off since ${manilaDayWords(sub.renewalOffAt)}`

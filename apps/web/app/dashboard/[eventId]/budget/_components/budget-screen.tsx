@@ -78,6 +78,8 @@ export type SupplierPayment = {
   method: string | null;
   /** Confirmed · waiting · refused · own (`paymentStanding`). A refused one does not count as Paid. */
   standing: PaymentStanding;
+  /** The first payment, still waiting for the supplier: removing it stops asking them, so that is asked first. */
+  asksTheSupplier: boolean;
   /** The receipt document (`routes.receipts.payment`) — a supplier on Setnayan only; null elsewhere. */
   receiptHref: string | null;
 };
@@ -601,6 +603,10 @@ function CategoryRow({ bar }: { bar: CategoryBar }) {
           <>
             <Peso value={bar.paidPhp} /> paid · {bar.count > 1 ? 'one has no agreed total yet' : 'no agreed total yet'}
           </>
+        ) : bar.notBooked ? (
+          <>
+            <Peso value={bar.paidPhp} /> paid
+          </>
         ) : bar.agreedPhp > 0 && bar.owedPhp === 0 ? (
           'paid in full'
         ) : (
@@ -715,7 +721,7 @@ function SupplierGroup({
   return (
     <>
       <GroupHead
-        title="Booked suppliers"
+        title="Suppliers"
         count={rows === null ? null : rows.length}
         sum={owedPhp !== null && owedPhp > 0 ? <><Peso value={owedPhp} /> owed</> : null}
       />
@@ -754,9 +760,12 @@ function SupplierGroup({
                     WORKED_YOUR_EVENT
                   ) : s.noAgreedTotal ? (
                     <span data-budget-no-total="">No agreed total yet</span>
+                  ) : s.notBooked ? (
+                    'not booked'
                   ) : s.owedPhp > 0 ? (
                     <>
                       <Peso value={s.paidPhp} /> paid
+                      {s.givenBackPhp ? <> · <Peso value={s.givenBackPhp} /> given back</> : null}
                     </>
                   ) : (
                     'paid in full'

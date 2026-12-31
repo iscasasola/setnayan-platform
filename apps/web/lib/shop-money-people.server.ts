@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
-import { SHOP_MONEY_PEOPLE, type ClientFeeState } from '@/lib/shop-money-people';
+import { SHOP_FEE_PAYER, SHOP_MONEY_PEOPLE, type ClientFeeState } from '@/lib/shop-money-people';
 
 /**
  * WHO DOES THE SHOP'S MONEY STEPS, BY NAME, for a teammate who may not: buying a gift, paying a booking fee, adding a way to
@@ -32,6 +32,21 @@ export async function shopMoneyPeople(vendorProfileId: string): Promise<string> 
   const named = new Map(((data ?? []) as Array<{ user_id: string; display_name: string | null }>).map((u) => [u.user_id, u.display_name?.trim() || null]));
   const names = [...new Set(ids.map((id) => named.get(id)).filter((n): n is string => Boolean(n)))].slice(0, 3);
   return names.length === 0 ? SHOP_MONEY_PEOPLE : names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
+}
+
+/**
+ * WHO A SHOP'S BOOKING FEES ARE BILLED TO: the shop row's own account (`mintBookingFeeOrder`'s payer), the only one the
+ * fee's pay page opens for. A read that fails names the role and no id, so nobody is sent to a page that may not open.
+ */
+export async function shopFeePayer(vendorProfileId: string): Promise<{ userId: string | null; name: string }> {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', vendorProfileId).maybeSingle();
+  if (error) logQueryError('shopFeePayer', error, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
+  const userId = (data as { user_id: string | null } | null)?.user_id ?? null;
+  if (!userId) return { userId: null, name: SHOP_FEE_PAYER };
+  const { data: person, error: nameErr } = await admin.from('users').select('display_name').eq('user_id', userId).maybeSingle();
+  if (nameErr) logQueryError('shopFeePayer.name', nameErr, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
+  return { userId, name: (person as { display_name: string | null } | null)?.display_name?.trim() || SHOP_FEE_PAYER };
 }
 
 /** Can this shop be paid at all? Yes or no, asked of the database for the person signed in; a refused read says nothing. */

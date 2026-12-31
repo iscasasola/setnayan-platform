@@ -22,7 +22,7 @@
 import { withQuery } from '@/lib/papic-home-href';
 import { useState, useTransition, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Check, Plus, RotateCw, UserPlus } from 'lucide-react';
+import { Check, MessageCircle, Plus, RotateCw, UserPlus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ServiceFace } from '@/app/_components/service-face';
 import { SearchBox } from '@/app/_components/search-box';
@@ -31,6 +31,7 @@ import { PeekToast } from '@/app/_components/toast/peek-toast';
 import { SetnayanGiftLine } from '@/app/_components/setnayan-gift-line';
 import { saveVendorToPicks } from '@/app/(shell)/explore/actions';
 import { mallPrice } from '@/lib/mall-card';
+import { routes } from '@/lib/routes';
 import { PRICE_ON_REQUEST } from '@/lib/bench-service-card';
 import { LIST_ADDED_EVENT, addYourselfWords, findCountWords, findSearchPlaceholder, type FindGridItem, type FindGridRead, type FindScopeTile } from '@/lib/find-grid';
 import { goToBuildTab } from '@/lib/budget-build';
@@ -204,6 +205,13 @@ export function FindGrid({
                           data-find-in-list=""
                           onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.list)}
                         />
+                      ) : item.saidNoThreadId ? (
+                        <>
+                          <p className="pb-1 text-center text-sn-sm text-ink/70" data-find-said-no="">
+                            They said no to this event
+                          </p>
+                          <ActionButton tone="neutral" icon={MessageCircle} label="See the chat" className="w-full" href={routes.dashboard.messages.detail(eventId, item.saidNoThreadId)} />
+                        </>
                       ) : closed ? null : (
                         <ActionButton
                           tone="neutral"

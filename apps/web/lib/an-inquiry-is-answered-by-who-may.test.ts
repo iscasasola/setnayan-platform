@@ -52,7 +52,7 @@ test('that one question stands before both answers, and a no is said in words wh
 test('the couple is told only when a row changed', () => {
   for (const [name, answer] of Object.entries({ accept, decline })) {
     const stop = answer.search(/if \(!answered\?\.length\) (?:fail|sayAtTheInquiry)\(/);
-    assert.match(answer, /\.eq\('thread_id', thread\.thread_id\)\s*\.select\('thread_id'\);/, name);
+    assert.match(answer, /\.eq\('thread_id', thread\.thread_id\)\s*\.is\('archived_at', null\)\s*\.select\('thread_id'\);/, name);
     assert.ok(stop > 0 && stop < answer.indexOf('await notifyCoupleOfInquiryOutcome('), `${name}: told before it is known`);
   }
 });
@@ -63,5 +63,5 @@ test('the buttons are drawn for whoever may press them; the others read who answ
   assert.match(chat, /\{askLines \|\| !mayAnswer \? null : \(\s*<div [^>]*>\s*<NotThroughForm action=\{acceptInquiry\}>/);
   assert.equal((chat.match(/=\{acceptInquiry\}/g) ?? []).length, 2, 'a third Accept in the chat');
   // Today is the owner's and the managers' own page: everybody else gets their own home before its list is read.
-  assert.match(code('app/vendor-dashboard/page.tsx'), /if \(vendorRole && !canManageVendor\(vendorRole\)\) \{[\s\S]{0,160}return <AgentHome/);
+  assert.match(code('app/vendor-dashboard/page.tsx'), /if \(vendorRole && !canManageVendor\(vendorRole\)\) \{[\s\S]{0,1000}return <AgentHome/);
 });

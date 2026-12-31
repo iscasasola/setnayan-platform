@@ -25,6 +25,7 @@ import type { AskSender } from '@/lib/ask-sender';
 import { askKindOf, quoteLinesOf } from '@/lib/chat-deal';
 import { logPayment } from '@/app/dashboard/[eventId]/budget/actions';
 import { loadCatalogueExtrasForQuote } from '@/app/vendor-dashboard/messages/[threadId]/proposal-actions';
+import { isRepeatWords, repeatFlagWords } from '@/lib/sent-once-words';
 import { vendorAskForPayment, type PaymentAskOutcome } from '@/app/vendor-dashboard/clients/[eventId]/actions';
 import { seedScheduleFromStored } from '@/lib/quote-revision-seed';
 import { formLockOf, quoteLocksOf, type ItemLocks } from '@/lib/quote-locks';
@@ -296,7 +297,7 @@ export type ChangeAskRow = {
   subject: AskSubject;
   note: string;
   askedAt: string;
-  status: 'open' | 'revised' | 'declined' | 'accepted' | 'countered';
+  status: 'open' | 'revised' | 'declined' | 'accepted' | 'countered' | 'closed';
   proposalId: string | null;
   /** 🤝 A counter's price (the whole quote, or `scopeLabel`'s line); null = not a counter. */
   amountCentavos?: number | null;
@@ -555,8 +556,9 @@ export async function logPaymentFromChat(formData: FormData): Promise<AskResult>
     // A limited helper's refusal or a lapsed sign-in is the action's own redirect; the router follows it.
     await logPayment(formData);
   } catch (e) {
-    console.error('[chat-cards] logPayment refused:', (e as Error).message);
-    return { ok: false, message: "Couldn't log that payment. Check the amount and try again." };
+    const said = (e as Error).message;
+    console.error('[chat-cards] logPayment refused:', said);
+    return { ok: false, message: isRepeatWords(said) ? said : "Couldn't log that payment. Check the amount and try again." };
   }
   return { ok: true };
 }
@@ -718,7 +720,7 @@ export async function askForPaymentFromChat(formData: FormData): Promise<AskResu
   if (res.ok) {
     return { ok: true };
   }
-  return { ok: false, message: ASK_PAYMENT_WORDS[res.code] ?? ASK_PAYMENT_WORDS.error! };
+  return { ok: false, message: ASK_PAYMENT_WORDS[res.code] ?? repeatFlagWords(res.code) ?? ASK_PAYMENT_WORDS.error! };
 }
 
 // ── 🗓 The schedule card (SCHEDULES HAND-IN-HAND part (b), 2026-11-12) ────────────────────────────────────────────

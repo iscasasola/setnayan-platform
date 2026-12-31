@@ -15,7 +15,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { YES_LANDS_PARAM, YES_LANDS_WORDS, payLaterHref, yesLandsOnPayHref } from './yes-lands-on-pay';
-import { lockAgreePayHref } from './lock-answer-notice';
+import { LOCK_AGREE_FEE_THEIRS, lockAgreeFeeHeld, lockAgreeNotice, lockAgreePayHref, lockAnswerFor } from './lock-answer-notice';
+import { SHOP_FEE_PAYER } from './shop-money-people';
 import { stripComments } from './strip-comments';
 
 const WEB = join(import.meta.dirname, '..');
@@ -65,4 +66,34 @@ test('3 · the pay page: the note and "Pay later" only for a booking fee awaitin
   assert.match(page, /YES_LANDS_WORDS\.stands/);
   assert.match(page, /href=\{payLater\}/);
   assert.match(page, /yes: search\.yes/, 'the way back is lost on the BDO stages');
+});
+
+test('4 · somebody the fee is not billed to never lands on its pay page: the client’s page says it is booked and who pays', () => {
+  const actions = read('app/vendor-dashboard/clients/[eventId]/actions.ts');
+  const agree = actions.slice(actions.indexOf('export async function vendorAgreeToLock'), actions.indexOf('export async function vendorDeclineLock'));
+  const theirs = agree.indexOf('fee=${LOCK_AGREE_FEE_THEIRS}');
+  const pay = agree.indexOf('redirect(yesLandsOnPayHref(');
+  assert.ok(theirs > 0 && theirs < pay, 'the payer must be asked before the pay page');
+  assert.match(agree, /if \(feePayer && !paysIt && eventId\) \{\s*redirect\(`\$\{routes\.vendorDashboard\.clients\.detail\(eventId\)\}\?tab=details&lock_agree=ok/);
+  assert.match(agree, /const paysIt = feePayer === user\.id \|\| Boolean\(feePayer && feeOrder && \(await paysThisFeeForTheShop\(supabase, feeOrder\)\)\);/, 'the account billed, or who runs the shop');
+  assert.match(agree, /feeBilledUnpaid && paysIt && /, 'only who may open the bill goes to the pay page');
+  // The page asks who that is itself: a name never travels in the address.
+  const page = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
+  assert.match(page, /search\.fee === LOCK_AGREE_FEE_THEIRS \? \(await shopFeePayer\(profile\.vendor_profile_id\)\)\.name : null/);
+  assert.match(page, /\{clientFeeWords && !feePayer \?/, 'who pays is said once');
+  // …and says it first: on a phone the ask it answers is several screens down.
+  const details = read('app/vendor-dashboard/clients/[eventId]/_pages/details.tsx');
+  assert.ok(details.indexOf('{ctx.answerSaid ?? null}') > 0 && details.indexOf('{ctx.answerSaid ?? null}') < details.indexOf('<AgreedNow'));
+  assert.match(page, /data-answer-said=""[\s\S]*<LockAnswerLine notice=\{lockNotice\} \/>/);
+});
+
+test('5 · what that answer says: booked, with whom, who pays, and no door to pay', () => {
+  const said = lockAnswerFor(lockAgreeNotice('ok', { feePayer: 'Nena Cruz', bookedWith: 'Ana & Miguel', feeHeld: lockAgreeFeeHeld(LOCK_AGREE_FEE_THEIRS) }), false);
+  assert.equal(said?.tone, 'ok');
+  assert.equal(said?.text, 'You’re booked with Ana & Miguel. The hosts have been told. Nena Cruz pays the booking fee, not you.');
+  assert.equal(said?.door, undefined);
+  // No name to read: the role.
+  assert.match(lockAgreeNotice('ok', { feePayer: SHOP_FEE_PAYER, bookedWith: null })?.text ?? '', /^You’re booked\. .* The shop’s owner pays the booking fee, not you\.$/);
+  // The account it is billed to reads what it always read.
+  assert.ok(lockAgreeNotice('ok', { feeHeld: true })?.door);
 });

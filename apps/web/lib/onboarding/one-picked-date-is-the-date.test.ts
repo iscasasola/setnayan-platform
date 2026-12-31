@@ -71,10 +71,23 @@ test('two picks keep the candidate flow (the date-selection lock)', () => {
   assert.deepEqual(row.date_candidates, ['2026-11-14', '2026-11-21']);
 });
 
-test('a type whose date is not a fixed input keeps its candidates (birthday)', () => {
-  const row = buildGenericEventInsert(payload({ eventType: 'birthday' }), OPTS);
-  assert.equal(row.event_date, null);
-  assert.deepEqual(row.date_candidates, ['2026-11-14']);
+// Until 31 Dec 2026 this said a birthday KEEPS its one pick as an option. Its host then read the date everywhere
+// (`withPickedDate`) while the shop's side, which reads the stored date, had no day to check.
+test('one pick is stored as the date for every type, as it is read; two stay options', () => {
+  for (const eventType of Object.keys(ANCHOR_BY_TYPE)) {
+    const one = buildGenericEventInsert(payload({ eventType } as Partial<GenericOnboardingPayload>), OPTS);
+    assert.equal(one.event_date, '2026-11-14', eventType);
+    assert.equal(one.event_date_precision, 'day', eventType);
+    assert.equal(one.date_candidates, null, eventType);
+    assert.equal(one.event_date, withPickedDate({ event_type: eventType, event_date: null, date_candidates: ['2026-11-14'] }).event_date);
+    const two = buildGenericEventInsert(payload({ eventType, dateCandidates: ['2026-11-14', '2026-11-21'] } as Partial<GenericOnboardingPayload>), OPTS);
+    assert.equal(two.event_date, null, eventType);
+    assert.deepEqual(two.date_candidates, ['2026-11-14', '2026-11-21'], eventType);
+  }
+});
+
+test('a birthday’s birth date is never written: the picked day is the party’s', () => {
+  assert.equal(buildGenericEventInsert(payload({ eventType: 'birthday' }), OPTS).anchor_date, null);
 });
 
 test('a wedding is never a fixed-date input type — its date comes from booking a venue', () => {

@@ -19,12 +19,13 @@ import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { routes } from '@/lib/routes';
 import { revalidatePath } from 'next/cache';
 import { quotedWords } from '@/lib/quoted-words';
+import { NO_FIRST_PAYMENT_WORDS } from '@/lib/first-payment-once';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { mayOnProfile } from '@/lib/vendor-role';
+import { mayOnProfile, seesClientMoney } from '@/lib/vendor-role';
 import { fetchThreadById } from '@/lib/chat';
 import { lockAnswerReturnTo } from '@/lib/lock-answer-notice';
 import { parseClientRef, lockedQrProofPolicy } from '@/lib/r2-client-ref';
@@ -58,8 +59,14 @@ function redrawToday(raw: FormDataEntryValue | null): void {
 }
 /** An answer that did not go through is said under the button that was pressed (`NotThroughForm`), never silent. */
 type PaymentAnswer = { status: 'error'; message: string } | void;
-const ANSWER_IS_THE_OWNERS: PaymentAnswer = { status: 'error', message: 'Nothing was saved. The shop’s owner says a payment arrived. Ask them.' };
+const ANSWER_IS_NOT_YOURS: PaymentAnswer = { status: 'error', message: 'Nothing was saved. The owner, a Shop Manager or whoever handles this client says a payment arrived. Ask them.' };
 const ANSWER_NOT_SAVED: PaymentAnswer = { status: 'error', message: 'Your answer was not saved. Try again.' };
+/** No row to answer: the hosts removed the payment. A read that failed says so, and nothing is saved either way. */
+function noPaymentToAnswer(error: { message: string } | null): PaymentAnswer {
+  if (!error) return { status: 'error', message: NO_FIRST_PAYMENT_WORDS.takenBack };
+  console.error('[pay-confirm] the payment could not be read:', error.message);
+  return { status: 'error', message: NO_FIRST_PAYMENT_WORDS.unread };
+}
 
 /**
  * Confirm a couple-logged payment was received. The DB guard
@@ -85,12 +92,12 @@ export async function confirmVendorPayment(formData: FormData): Promise<PaymentA
   // here so we never call the RPC for a booking that isn't ours and so we can
   // resolve the couple + amount for the notification.
   const admin = createAdminClient();
-  const { data: pay } = await admin
+  const { data: pay, error: payError } = await admin
     .from('event_vendor_payments')
     .select('payment_id, event_id, vendor_id, amount_php, vendor_confirmed_at, is_deposit_record')
     .eq('payment_id', paymentId)
     .maybeSingle();
-  if (!pay) return;
+  if (!pay) return noPaymentToAnswer(payError);
 
   const { data: ev } = await admin
     .from('event_vendors')
@@ -110,7 +117,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<PaymentA
   });
   if (error) {
     console.error('[pay-confirm] confirm_vendor_payment failed:', error.message);
-    if (error.code === '42501') return ANSWER_IS_THE_OWNERS;
+    if (error.code === '42501') return ANSWER_IS_NOT_YOURS;
     return ANSWER_NOT_SAVED;
   }
 
@@ -198,12 +205,12 @@ export async function refuseVendorPayment(formData: FormData): Promise<PaymentAn
   if (!profile) return;
 
   const admin = createAdminClient();
-  const { data: pay } = await admin
+  const { data: pay, error: payError } = await admin
     .from('event_vendor_payments')
     .select('payment_id, event_id, vendor_id, amount_php')
     .eq('payment_id', paymentId)
     .maybeSingle();
-  if (!pay) return;
+  if (!pay) return noPaymentToAnswer(payError);
   const { data: ev } = await admin
     .from('event_vendors')
     .select('vendor_id, marketplace_vendor_id')
@@ -402,6 +409,7 @@ export async function getVendorPaymentState(threadId: string): Promise<{
   if (!profile) return null;
   const thread = await fetchThreadById(supabase, threadId);
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) return null;
+  if (!(await seesClientMoney(supabase, user.id, profile.vendor_profile_id))) return null;
 
   const admin = createAdminClient();
   try {

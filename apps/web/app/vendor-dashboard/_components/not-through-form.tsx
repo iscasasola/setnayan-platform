@@ -56,8 +56,9 @@ export function NotThroughForm({
   ref,
   saidInBar = false,
   savedWords,
+  onHeldBack,
   ...rest
-}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean; /** Said under the button once the action answered without a refusal, until the next press or change. */ savedWords?: string }) {
+}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean; /** The form stays with what was typed: refused, or never through. */ onHeldBack?: () => void; /** Said under the button once the action answered without a refusal, until the next press or change. */ savedWords?: string }) {
   const own = useRef<HTMLFormElement | null>(null);
   const [lost, setLost] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -68,6 +69,8 @@ export function NotThroughForm({
   useEffect(() => {
     if (lost || refused) own.current?.querySelector('[data-not-through], [role="alert"]')?.scrollIntoView({ block: 'nearest' });
   }, [lost, refused]);
+  const heldBack = useRef(onHeldBack);
+  heldBack.current = onHeldBack;
   const guarded = useCallback(
     (formData: FormData) => {
       let landed = true;
@@ -78,6 +81,7 @@ export function NotThroughForm({
         keepWhatWasTyped(own.current);
         setLost(true);
         showItsRowAgain(own.current);
+        heldBack.current?.();
         landed = false;
       }, (words) => {
         // The action answered no, with its reason: it stays here, under the button, until the next press.
@@ -85,6 +89,7 @@ export function NotThroughForm({
         keepWhatWasTyped(own.current);
         setRefused(words);
         showItsRowAgain(own.current);
+        heldBack.current?.();
       })(formData).then(() => {
         if (landed) setSaved(true);
       });

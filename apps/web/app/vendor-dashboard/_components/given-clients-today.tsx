@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight, RotateCw, Users } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { CREW_NO_DAY_YET } from '@/lib/crew-days';
 import type { GivenClientsToday } from '@/lib/given-clients-today.server';
 import { nextHref, RowIcon } from './supplier-today-first-screen';
 
@@ -36,7 +37,7 @@ export function GivenClientsTodayList({ today, crew = false }: { today: GivenCli
       ) : rows.length === 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 py-3" data-given-today-empty="">
           <p className="text-sn-base text-ink">
-            {crew ? 'No event day is with you yet. The shop’s owner or a Shop Manager gives you events.' : clients > 0 ? 'Nothing waits with your clients right now.' : 'No client is with you yet. The shop’s owner or a Shop Manager gives you clients.'}
+            {crew ? CREW_NO_DAY_YET : clients > 0 ? 'Nothing waits with your clients right now.' : 'No client is with you yet. The shop’s owner or a Shop Manager gives you clients.'}
           </p>
           {clients > 0 && !crew ? (
             <ActionButton tone="brand" icon={<Users aria-hidden className="h-4 w-4" strokeWidth={1.9} />} label="Open Clients" href="/vendor-dashboard/customers" />

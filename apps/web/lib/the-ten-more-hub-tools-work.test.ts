@@ -121,5 +121,5 @@ test('each of the ten is drawn by its template with its own words and mark; the 
   const tools = web(TOOLS);
   assert.match(tools, /export function OrderedListTool/);
   assert.match(tools, /write\(\{ op: 'move', entryId: row\.id, dir \}/, 'the ▲ ▼ writes through the dispatcher');
-  assert.match(tools, /const step = useCountSteps\(initial, setRows, write\);[\s\S]*export function OrderedListTool[\s\S]*const step = useCountSteps\(initial, setRows, write\);/, 'the Counter and the score share ONE stepper');
+  assert.match(tools, /const step = useCountSteps\(setRows, write\);[\s\S]*export function OrderedListTool[\s\S]*const step = useCountSteps\(setRows, write\);/, 'the Counter and the score share ONE stepper');
 });

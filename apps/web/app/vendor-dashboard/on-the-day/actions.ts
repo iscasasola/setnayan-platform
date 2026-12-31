@@ -26,7 +26,7 @@ import {
 } from '@/lib/day-requests';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
-import { ENTRY_ROWS_MAX, nextPosition, parseHubToolEntryOp, swapWithNeighbour } from '@/lib/hub-tool-entries';
+import { ENTRY_QTY_MAX, ENTRY_ROWS_MAX, nextPosition, parseHubToolEntryOp, swapWithNeighbour } from '@/lib/hub-tool-entries';
 
 /** The eleven canonical moments — a set's anchor must be one of them. */
 const VALID_PLAYLIST_SLOTS = new Set<string>(PLAYLIST_SLOT_TYPES);
@@ -994,10 +994,10 @@ async function editSetSongs(
 
 // ── HUB TOOLS — the one writer for every tool drawn with the Checklist, Per-person, Counter, Ordered list, Live timeline or dated Plan template
 
-export type HubToolEntryResult = { ok: true; entryId?: string } | { ok: false; error: string };
+export type HubToolEntryResult = { ok: true; entryId?: string; /** What the row stands at after a `step`. */ qty?: number } | { ok: false; error: string };
 
 /**
- * ONE dispatcher for the hub tools' rows (`vendor_hub_tool_entries`): add · edit · tick · count · move · remove.
+ * ONE dispatcher for the hub tools' rows (`vendor_hub_tool_entries`): add · edit · tick · count · step · move · remove.
  * A live-timeline row's time and a Wellness plan row's day are its `qty` (written by `add` and `count`; read only through
  * `rowMinute` / `rowDay`); "Next ›" is a `tick`.
  * `move` is the Ordered list's ▲ ▼ (24 Nov: Chair schedule · Reservation slots · Brackets & scoring): the row swaps
@@ -1074,6 +1074,37 @@ export async function hubToolEntry(eventId: string, input: unknown): Promise<Hub
       .eq('vendor_profile_id', vendorProfileId)
       .select('entry_id');
     return counted(data, error) ?? done();
+  }
+
+  if (op.op === 'step') {
+    // Written only over the number it was worked out from: another phone's count in between is read again, never lost.
+    for (let go = 0; go < 6; go += 1) {
+      const { data: now, error: readErr } = await supabase
+        .from('vendor_hub_tool_entries')
+        .select('qty')
+        .eq('entry_id', op.entryId)
+        .eq('event_id', eventId)
+        .eq('vendor_profile_id', vendorProfileId)
+        .maybeSingle();
+      if (readErr) return { ok: false, error: 'That didn’t save — try again.' };
+      if (!now) return { ok: false, error: 'That row is gone — refresh.' };
+      const stands = (now as { qty: number }).qty;
+      const next = Math.max(0, Math.min(ENTRY_QTY_MAX, stands + op.by));
+      const { data: hit, error: stepErr } = await supabase
+        .from('vendor_hub_tool_entries')
+        .update({ qty: next })
+        .eq('entry_id', op.entryId)
+        .eq('event_id', eventId)
+        .eq('vendor_profile_id', vendorProfileId)
+        .eq('qty', stands)
+        .select('entry_id');
+      if (stepErr) {
+        logQueryError('hubToolEntry', stepErr, { event_id: eventId, op: op.op }, 'graceful_degrade');
+        return { ok: false, error: 'That didn’t save — try again.' };
+      }
+      if (hit && hit.length > 0) return { ...done(), qty: next };
+    }
+    return { ok: false, error: 'That didn’t save — try again.' };
   }
 
   if (op.op === 'move') {

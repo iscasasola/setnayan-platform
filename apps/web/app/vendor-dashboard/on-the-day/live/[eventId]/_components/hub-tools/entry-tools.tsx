@@ -386,19 +386,44 @@ export function PerPersonTool({
 const COUNT_SETTLE_MS = 400;
 
 /**
- * ＋ / − on a row's count — the Counter's and a scored Ordered list's: the number moves at once and is written ONCE the
- * presses settle; a refused write puts the last saved number back.
+ * ＋ / − on a row's count — the Counter's and a scored Ordered list's: the number moves at once, and what was pressed is
+ * sent once the presses settle, as "so many more", one send at a time per row. The answer says what stands, with anybody
+ * else's count in it. A refused send takes back only what it carried. Leaving the page sends what still waits.
  */
 function useCountSteps(
-  initial: readonly HubToolEntry[],
   setRows: (f: (r: HubToolEntry[]) => HubToolEntry[]) => void,
   write: (input: Record<string, unknown>, undo: () => void) => Promise<HubToolEntryResult>,
 ) {
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const settled = useRef(new Map<string, number>(initial.map((r) => [r.id, r.qty])));
+  const waiting = useRef(new Map<string, number>());
+  const sending = useRef(new Set<string>());
+
+  async function send(id: string) {
+    timers.current.delete(id);
+    if (sending.current.has(id)) return;
+    sending.current.add(id);
+    for (let by = waiting.current.get(id) ?? 0; by !== 0; by = waiting.current.get(id) ?? 0) {
+      const carried = by;
+      waiting.current.delete(id);
+      const res = await write({ op: 'step', entryId: id, by: carried }, () =>
+        setRows((r) => r.map((x) => (x.id === id ? { ...x, qty: Math.max(0, x.qty - carried) } : x))),
+      );
+      if (!res.ok || res.qty === undefined) continue;
+      const stands = res.qty + (waiting.current.get(id) ?? 0);
+      setRows((r) => r.map((x) => (x.id === id ? { ...x, qty: Math.max(0, stands) } : x)));
+    }
+    sending.current.delete(id);
+  }
+  const latest = useRef(send);
+  latest.current = send;
+
   useEffect(() => {
     const t = timers.current;
-    return () => t.forEach((x) => clearTimeout(x));
+    return () =>
+      t.forEach((x, id) => {
+        clearTimeout(x);
+        void latest.current(id);
+      });
   }, []);
 
   return function step(row: HubToolEntry, by: number) {
@@ -406,20 +431,10 @@ function useCountSteps(
     const next = Math.max(0, Math.min(ENTRY_QTY_MAX, row.qty + by));
     if (next === row.qty) return;
     setRows((r) => r.map((x) => (x.id === row.id ? { ...x, qty: next } : x)));
+    waiting.current.set(row.id, (waiting.current.get(row.id) ?? 0) + (next - row.qty));
     const t = timers.current.get(row.id);
     if (t) clearTimeout(t);
-    timers.current.set(
-      row.id,
-      setTimeout(() => {
-        timers.current.delete(row.id);
-        const saved = settled.current.get(row.id) ?? 0;
-        settled.current.set(row.id, next);
-        void write({ op: 'count', entryId: row.id, qty: next }, () => {
-          settled.current.set(row.id, saved);
-          setRows((r) => r.map((x) => (x.id === row.id ? { ...x, qty: saved } : x)));
-        });
-      }, COUNT_SETTLE_MS),
-    );
+    timers.current.set(row.id, setTimeout(() => void send(row.id), COUNT_SETTLE_MS));
   };
 }
 
@@ -440,7 +455,7 @@ export function CounterTool({
   empty: string;
 }) {
   const { rows, setRows, error, write, add, remove } = useEntries(eventId, initial, save);
-  const step = useCountSteps(initial, setRows, write);
+  const step = useCountSteps(setRows, write);
 
   return (
     <div data-hub-tool={toolKey} data-hub-template="counter">
@@ -528,7 +543,7 @@ export function OrderedListTool({
   scored?: boolean;
 }) {
   const { rows, setRows, error, write, add, patch, remove } = useEntries(eventId, initial, save);
-  const step = useCountSteps(initial, setRows, write);
+  const step = useCountSteps(setRows, write);
   const [editing, setEditing] = useState<string | null>(null);
 
   /** One place up or down: the row moves at once; a refused write moves it back. */

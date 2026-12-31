@@ -131,6 +131,7 @@ export function EventDayBody({
   headcount,
   tools,
   hubTools = null,
+  issues = null,
   reviews,
   desk,
   otherView,
@@ -159,6 +160,8 @@ export function EventDayBody({
   tools: readonly DayTool[];
   /** The hub tools switched on for this booking, drawn inline by their templates (23 Nov), or null for none. */
   hubTools?: ReactNode;
+  /** The issues log, or null when the module is off. */
+  issues?: ReactNode;
   /** Live reviews, or null when the module is off. */
   reviews: ReactNode;
   /** The specialization slot (Song Desk · Emcee script · Floor Command) — its own contents, unchanged; null = none. */
@@ -254,6 +257,8 @@ export function EventDayBody({
               ) : null}
 
               {hubTools}
+
+              {issues ? <PartCard>{issues}</PartCard> : null}
 
               {reviews ? <PartCard>{reviews}</PartCard> : null}
             </section>

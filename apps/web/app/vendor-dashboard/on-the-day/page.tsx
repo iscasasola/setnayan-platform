@@ -801,7 +801,9 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
 
       {/* Shot list — saved to event_shot_list_items (DAY-10) and read by the couple on their vendor workspace. */}
       {kind === 'photo' ? (
-        <ShotListSection eventId={booking.eventId} eventName={coupleName} />
+        <div id="shot-list" className="scroll-mt-24">
+          <ShotListSection eventId={booking.eventId} eventName={coupleName} />
+        </div>
       ) : null}
 
       {/* Capture for your website + their recap. */}
@@ -840,7 +842,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
       </div>
 
       {/* Instant reviews from guests — the review QR. */}
-      <div>
+      <div id="review-qr" className="scroll-mt-24">
         <h2 className="sn-sec">Instant reviews from guests</h2>
         <div className="mt-3">
           {reviewQrSvg && reviewUrl ? (

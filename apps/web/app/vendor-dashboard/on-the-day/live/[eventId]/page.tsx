@@ -18,13 +18,14 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { fetchReviewsForVendorWithCouple } from '@/lib/reviews';
 import { resolveModules, type DayOfModuleId } from '@/lib/vendor-dayof-modules';
-import { dayOfModuleHref } from '@/lib/vendor-dayof-module-href';
+import { liveToolHref } from '@/lib/vendor-dayof-module-href';
 import { fetchDayOfOverride } from '@/lib/vendor-dayof-config';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { resolveVendorSpecializationAccessForVendor } from '@/lib/vendor-specialization-gate.server';
 import { buildDayOfFrame } from '@/lib/vendor-dayof-frame';
 import { vendorDayOfFreeUntilIso, isVendorDayOfStillFree } from '@/lib/vendor-dayof-free-until';
 import { LiveReviews } from '../../_components/live-reviews';
+import { IssuesLog } from '../../_components/on-demand';
 import { SpecializationSlot } from './_components/specialization-slot';
 import { registeredSpecializationSets } from './_components/specialization-registry';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -348,8 +349,11 @@ export default async function VendorOnTheDayLivePage({
   // counsel-gated Papic capture tool only appears when its Data Privacy control
   // is approved; otherwise it stays dark (the module card shows "Needs setup").
   const papicEnabled = await isVendorPapicCaptureEnabled();
+  // A role without clients, or somebody let in for the day only, has no client pages: no row or chat door leads there.
+  const clientsClosed = await clientsAreClosed(supabase, user.id, profile.vendor_profile_id);
+  const clientPages = !clientsClosed && ownProfile?.vendor_profile_id === profile.vendor_profile_id;
   const linkModules = modules
-    .map((m) => ({ mod: m, href: dayOfModuleHref(m.id, eventId) }))
+    .map((m) => ({ mod: m, href: liveToolHref(m.id, eventId, clientPages) }))
     .filter(
       (x): x is { mod: (typeof modules)[number]; href: string } =>
         x.href != null && !(x.mod.id === 'vendor_papic' && !papicEnabled),
@@ -360,13 +364,11 @@ export default async function VendorOnTheDayLivePage({
   // the run of show's own derivation; Coming is the RSVP headcount (a supplier cannot read arrivals yet — said, not
   // invented). "Events you run" (the Hub's read, cache()d) says whether this person coordinates THIS event: the
   // Check-in desk and Announce are theirs only then.
-  const [{ events: runEvents }, announceOn, deskDoorParts, clientsClosed] = await Promise.all([
+  const [{ events: runEvents }, announceOn, deskDoorParts] = await Promise.all([
     readEventsYouRun(supabase, user.id).catch(() => ({ events: [] as EventYouRun[], measured: false })),
     isCoordinatorP3Enabled().catch(() => false),
     // 🛂 The supplier the hosts picked for the Check-in desk's door (owner 16 Nov) — their way in, beside the coordinator's.
     readMyDeskDoorParts(eventId, user.id).catch(() => null),
-    // A role without clients has no chat to open from here.
-    clientsAreClosed(supabase, user.id, profile.vendor_profile_id),
   ]);
   const run = runEvents.find((e) => e.eventId === eventId) ?? null;
   const ros = deriveRunOfShow(blocks, new Date(), DEFAULT_EVENT_TZ);
@@ -427,6 +429,8 @@ export default async function VendorOnTheDayLivePage({
           entourage={entourage}
         />
       }
+      // The shop's own notes of what comes up, drawn here: it lives on this phone, or in the shared inbox where that is on.
+      issues={has('issues_log') ? <IssuesLog eventId={eventId} /> : null}
       reviews={has('live_reviews') ? <LiveReviews vendorProfileId={profile.vendor_profile_id} initial={reviews} /> : null}
       // ── THE SPECIALIZATION SLOT — the only gated section on this page ───
       desk={

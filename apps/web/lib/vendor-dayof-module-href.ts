@@ -75,5 +75,30 @@ export function dayOfModuleHref(id: DayOfModuleId, eventId: string): string | nu
   }
 }
 
+/**
+ * The rows of the LIVE page itself: each opens its own tool, for THIS event (never the picker, which may stand on another
+ * one). Null = drawn on the live page. `clientPages: false` — somebody whose role has no client pages, or who was let in
+ * for the day only — drops the rows that open one.
+ */
+export function liveToolHref(id: DayOfModuleId, eventId: string, clientPages: boolean): string | null {
+  const client = `/vendor-dashboard/clients/${eventId}`;
+  const setUp = `${DAY_OF_CONSOLE_HREF}?event=${encodeURIComponent(eventId)}`;
+  switch (id) {
+    case 'pax_headcount':
+    case 'issues_log':
+      return null;
+    case 'run_of_show':
+      return clientPages ? `${client}?tab=schedule` : null;
+    case 'delivery_handover':
+      return clientPages ? `${client}?tab=details` : null;
+    case 'shot_list':
+      return `${setUp}#shot-list`;
+    case 'review_qr':
+      return `${setUp}#review-qr`;
+    default:
+      return dayOfModuleHref(id, eventId);
+  }
+}
+
 /** The floor console's own picker — the one destination five modules share. */
 export const DAY_OF_CONSOLE_HREF = '/vendor-dashboard/on-the-day';

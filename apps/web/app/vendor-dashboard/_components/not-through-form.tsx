@@ -57,8 +57,9 @@ export function NotThroughForm({
   saidInBar = false,
   savedWords,
   onHeldBack,
+  saidAbout,
   ...rest
-}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean; /** The form stays with what was typed: refused, or never through. */ onHeldBack?: () => void; /** Said under the button once the action answered without a refusal, until the next press or change. */ savedWords?: string }) {
+}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean; /** The form stays with what was typed: refused, or never through. */ onHeldBack?: () => void; /** What the answer was about (the service picked): once it changes, the old refusal goes. */ saidAbout?: string; /** Said under the button once the action answered without a refusal, until the next press or change. */ savedWords?: string }) {
   const own = useRef<HTMLFormElement | null>(null);
   const [lost, setLost] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -69,6 +70,7 @@ export function NotThroughForm({
   useEffect(() => {
     if (lost || refused) own.current?.querySelector('[data-not-through], [role="alert"]')?.scrollIntoView({ block: 'nearest' });
   }, [lost, refused]);
+  useEffect(() => setRefused(null), [saidAbout]);
   const heldBack = useRef(onHeldBack);
   heldBack.current = onHeldBack;
   const guarded = useCallback(

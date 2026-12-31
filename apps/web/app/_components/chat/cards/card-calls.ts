@@ -44,6 +44,7 @@ import type { AutoBalanceMeta, InstallmentDraft } from '@/lib/proposal-payment-s
 import { openDecision } from '@/lib/chat-decisions';
 import { formsAction } from '@/app/vendor-dashboard/forms/actions';
 import type { MakeQuoteCardOption } from '@/lib/make-a-quote';
+import type { PriceBracket } from '@/lib/price-brackets';
 import { noNewQuoteOf, type NoNewQuote } from '@/lib/no-new-quote-words';
 import { isAvailabilityStyle, type AvailabilityStyle } from '@/lib/availability-styles';
 import type { ProposalLineItem } from '@/lib/vendor-proposals';
@@ -202,16 +203,18 @@ export async function loadCardsForMakeQuote(threadId: string): Promise<{ ok: tru
   if (tErr || !thread) return refused('make quote · thread', tErr);
   const { data, error } = await supabase
     .from('vendor_services')
-    .select('vendor_service_id, title, category, starting_price_php')
+    .select('vendor_service_id, title, category, starting_price_php, pricing_basis, brackets:vendor_service_price_brackets(min_pax, max_pax, price_php)')
     .eq('vendor_profile_id', (thread as { vendor_profile_id: string }).vendor_profile_id)
     .eq('is_active', true)
     .order('created_at', { ascending: true });
   if (error) return refused('make quote · cards', error);
   return {
     ok: true,
-    cards: ((data ?? []) as { vendor_service_id: string; title: string | null; category: string | null; starting_price_php: number | null }[]).map((r) => ({
+    cards: ((data ?? []) as { vendor_service_id: string; title: string | null; category: string | null; starting_price_php: number | null; pricing_basis: string | null; brackets: PriceBracket[] | null }[]).map((r) => ({
       id: r.vendor_service_id,
       name: r.title?.trim() || 'Service card',
+      // Only a card sold at one price has prices by guest count (the full quotation's rule).
+      brackets: r.pricing_basis === 'per_pax' || r.pricing_basis === 'per_hour' ? [] : (r.brackets ?? []),
       fromCentavos: r.starting_price_php == null ? null : Math.round(Number(r.starting_price_php) * 100),
     })),
   };

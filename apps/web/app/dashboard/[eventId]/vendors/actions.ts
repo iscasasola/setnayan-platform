@@ -213,6 +213,7 @@ import { readOneBookingMoney } from '@/lib/event-vendor-money';
 import { bookingCostWrite, totalDiffers } from '@/lib/booking-cost-write';
 import { floorFlagOf, floorFlagWords } from '@/lib/change-floor';
 import { pieceBookingIdsOf } from '@/lib/piece-seats';
+import { moveScheduleWithDate } from '@/lib/ceremony-time.server';
 import { routes } from '@/lib/routes';
 import {
   AGREED_COUNT_FIELD,
@@ -2917,6 +2918,11 @@ export async function finalizeVendor(
         .is('event_date', null)
         .select('event_id');
       dateLockedNow = !dateErr && (dateRows?.length ?? 0) > 0;
+      if (dateLockedNow) {
+        // The Schedule follows this date as it follows a picked one. The booking and the date stand either way.
+        const shifted = await moveScheduleWithDate({ supabase, eventId, fromDay: null, toDay: forcedDateKey });
+        if (!shifted.ok) console.error('[finalizeVendor] the schedule did not follow the date:', shifted.error);
+      }
     }
   }
 

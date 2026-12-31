@@ -3,6 +3,8 @@ import { Plus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { readInChunks } from '@/lib/read-all-pages';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorContracts } from '@/lib/contracts';
@@ -24,16 +26,17 @@ export default async function VendorContractsPage() {
   // Pull joined event display names for the list.
   const eventIds = Array.from(new Set(contracts.map((c) => c.event_id)));
   const eventMap = new Map<string, { display_name: string }>();
+  let namesFailed = false;
   if (eventIds.length > 0) {
-    const { data: eventRows, error: eventRowsError } = await supabase
-      .from('events')
-      .select('event_id, display_name')
-      .in('event_id', eventIds);
-    // ⚠ the CLIENT NAME on each contract. Refused, `event?.display_name ??
-    // ⚠ 'Unknown event'` renders every contract as being "For Unknown event" —
-    // ⚠ and "Unknown event" is also what a genuinely missing event shows, so the
-    // ⚠ two are indistinguishable on a page about signed agreements.
+    // 🔑 A supplier holds no `events` RLS: read with their own session this is always no rows, and every contract said
+    // "For Unknown event". The ids come from this shop's own contracts (read above), so the names use the service role.
+    const { rows: eventRows, error: eventRowsError } = await readInChunks<{ event_id: string; display_name: string }>(eventIds, (part) =>
+      createAdminClient().from('events').select('event_id, display_name').in('event_id', part),
+    );
+    // ⚠ the CLIENT NAME on each contract. A refused read is said as that — never "Unknown event", which is what a
+    // ⚠ genuinely missing event shows, on a page about signed agreements.
     if (eventRowsError) {
+      namesFailed = true;
       logQueryError(
         'VendorContractsSurface.eventRows',
         eventRowsError,
@@ -42,7 +45,7 @@ export default async function VendorContractsPage() {
       );
     }
     for (const e of eventRows ?? []) {
-      eventMap.set(e.event_id as string, { display_name: e.display_name as string });
+      eventMap.set(e.event_id, { display_name: e.display_name });
     }
   }
 
@@ -87,7 +90,7 @@ export default async function VendorContractsPage() {
                 createdAt={c.created_at}
                 href={`/vendor-dashboard/contracts/${c.contract_id}`}
                 subtitlePrefix="For"
-                subtitleName={event?.display_name ?? 'Unknown event'}
+                subtitleName={event?.display_name ?? (namesFailed ? 'an event we couldn’t load just now' : 'Unknown event')}
               />
             );
           })}

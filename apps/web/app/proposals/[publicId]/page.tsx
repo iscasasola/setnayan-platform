@@ -312,7 +312,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     });
     if (read.step.kind !== 'not_booked') bookedMoney = read;
   }
-  const noteShown = quoteNoteShown(proposal.rendered_body, bookedMoney !== null);
+  const noteShown = quoteNoteShown(proposal.rendered_body, proposal.status === 'accepted');
 
   /**
    * THE WAY BACK (owner, live, 2026-09-20: *"when i click view proposal, it
@@ -819,7 +819,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
           <p className="text-sm font-semibold text-success-800">
             {isVendorSide
               ? 'Booked — this quote is your agreement with the couple.'
-              : `Booked — this quote is your agreement with ${businessName}.`}
+              : `Booked — this quote is your agreement with ${businessName.replace(/\.$/, '')}.`}
           </p>
           <p className="mt-1 text-sm text-ink/80">
             {moneyStepLine(bookedMoney.step, isVendorSide ? 'vendor' : 'couple', businessName, { records: mayAnswer })}

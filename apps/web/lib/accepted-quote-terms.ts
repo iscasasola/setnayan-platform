@@ -981,7 +981,10 @@ export function moneyStepLine(
       }
       // ✍ Live walk M9 (9 Dec 2026): with no amount read, "Waiting for the the payment first payment". The amount sits
       // in the line only when there is one.
-      if (step.amountCentavos === null) return couple ? 'First payment — due now' : 'Waiting for the first payment';
+      if (step.amountCentavos === null) {
+        // Nothing says when it is due either: Budget counts it under "Nothing is due" (walk 31 Dec 2026).
+        return couple ? `The first payment comes next.${beside.planShown ? '' : ' No amount is set yet.'}` : 'Waiting for the first payment';
+      }
       return couple
         ? `First payment ${pesoFromCentavos(step.amountCentavos)} — due now`
         : `Waiting for the ${pesoFromCentavos(step.amountCentavos)} first payment`;
@@ -1044,11 +1047,11 @@ export const DEFAULT_QUOTE_NOTE_TAIL =
 
 /**
  * The quote's note as the page should show it. A supplier's own words are
- * always shown; the DEFAULT note's pre-booking sentence is dropped once the
- * booking is real, because it is no longer true.
+ * always shown; the DEFAULT note's sentence about accepting is dropped once the
+ * quote is accepted: there is nothing left to accept.
  */
-export function quoteNoteShown(body: string | null | undefined, booked: boolean): string {
+export function quoteNoteShown(body: string | null | undefined, accepted: boolean): string {
   const text = (body ?? '').trim();
-  if (!booked || !text.endsWith(DEFAULT_QUOTE_NOTE_TAIL)) return text;
+  if (!accepted || !text.endsWith(DEFAULT_QUOTE_NOTE_TAIL)) return text;
   return text.slice(0, text.length - DEFAULT_QUOTE_NOTE_TAIL.length).trim();
 }

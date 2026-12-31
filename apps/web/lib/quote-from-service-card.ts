@@ -51,7 +51,7 @@
  * caller reads it and the screen says so. Nothing here pretends to.
  */
 
-import { bracketsFor } from '@/lib/price-brackets';
+import { bracketsFor, flatPriceFor } from '@/lib/price-brackets';
 import { computeAddedPaxSurcharge } from '@/lib/added-pax-surcharge';
 import type { InstallmentDraft, AutoBalanceMeta } from '@/lib/proposal-payment-schedule';
 import { pickBestDiscount, type BestDiscount } from '@/lib/vendor-service-public';
@@ -235,12 +235,11 @@ export function bracketFor(
 
 function priceLine(card: ServiceCardForQuote, label: string, brackets: readonly VendorServicePriceBracket[], pax: number): QuoteSeedLine {
   const basis = card.pricing_basis === 'per_pax' || card.pricing_basis === 'per_hour' ? card.pricing_basis : 'flat';
-  const bracket = basis === 'flat' ? bracketFor(brackets, pax) : null;
   return {
     label,
     basis,
     free: false,
-    flatPhp: bracket ? num(bracket.price_php) : num(card.starting_price_php),
+    flatPhp: basis === 'flat' ? num(flatPriceFor(card.starting_price_php, brackets, pax).php) : num(card.starting_price_php),
     ratePhp: num(card.per_pax_price_php),
     minPax: num(card.min_pax),
     basePhp: num(card.hour_base_php),
@@ -259,8 +258,7 @@ export function discountAnchorPhp(card: ServiceCardForQuote, brackets: readonly 
     const base = num(card.hour_base_php);
     return base > 0 ? base : null;
   }
-  const bracket = bracketFor(brackets, pax);
-  const flat = bracket ? num(bracket.price_php) : num(card.starting_price_php);
+  const flat = num(flatPriceFor(card.starting_price_php, brackets, pax).php);
   return flat > 0 ? flat : null;
 }
 
@@ -324,8 +322,8 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
     // 1 · the price, as the card sells it (bracket for the count when it has one)
     const base: QuoteSeedLine = { ...priceLine(card, label, c.brackets, pax), cardId: card.vendor_service_id };
     lines.push(base);
-    const fits = base.basis === 'flat' ? bracketsFor(c.brackets, pax).map((b) => num(b.price_php)) : [];
-    if (new Set(fits).size > 1) warnings.push({ kind: 'two_prices', cardId: card.vendor_service_id, pax, pricesPhp: fits });
+    const { fits } = base.basis === 'flat' ? flatPriceFor(null, c.brackets, pax) : { fits: [] };
+    if (fits.length > 0) warnings.push({ kind: 'two_prices', cardId: card.vendor_service_id, pax, pricesPhp: fits });
 
     // 2 · guests above the base the price covers (the card's own added-pax rule)
     const surcharge = computeAddedPaxSurcharge({

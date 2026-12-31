@@ -95,6 +95,11 @@ export function EditSponsorModal({
             <StayForm door="sponsors.updateSponsor" action={formAction} onSaved={() => setOpen(false)} className="space-y-4 px-5 py-4">
               <input type="hidden" name="event_id" value={eventId} />
               <input type="hidden" name="sponsor_id" value={sponsorId} />
+              {/* What each box read: only a box that was changed is written. */}
+              <input type="hidden" name="full_name_was" value={fullName} />
+              <input type="hidden" name="relationship_note_was" value={relationshipNote ?? ''} />
+              <input type="hidden" name="email_was" value={email ?? ''} />
+              <input type="hidden" name="phone_was" value={phone ?? ''} />
 
               <label className="flex flex-col gap-1">
                 <span className={SHEET_LABEL}>

@@ -107,6 +107,43 @@ function fullNameOf(g: Pick<SponsorGuestRow, 'first_name' | 'last_name' | 'displ
 }
 
 /**
+ * ✍️ What "Edit details" on a sponsor writes on their guest row: only the boxes that differ from what the sheet read
+ * (`<name>_was`). A sheet from before those were sent answers `reload`: it can't say what was typed and what was not.
+ * The name shows in one box and is kept in two columns, so an untouched name is never split again ("Maria Clara" ·
+ * "Santos" stays), and a changed one keeps the first name it still begins with.
+ */
+export function sponsorEditPatch(
+  form: { get(name: string): FormDataEntryValue | null },
+  held: { first_name: string | null; last_name: string | null },
+): { first_name?: string; last_name?: string; notes?: string | null; email?: string | null; mobile?: string | null } | 'reload' {
+  const text = (name: string, max: number) => {
+    const v = form.get(name);
+    return typeof v === 'string' ? v.trim().slice(0, max) : null;
+  };
+  const patch: Exclude<ReturnType<typeof sponsorEditPatch>, 'reload'> = {};
+  const boxes = [['full_name', 200], ['relationship_note', 200], ['email', 200], ['phone', 40]] as const;
+  for (const [name, max] of boxes) {
+    const now = text(name, max);
+    if (now === null) continue;
+    const was = text(`${name}_was`, max);
+    if (was === null) return 'reload';
+    if (now === was) continue;
+    if (name === 'relationship_note') patch.notes = now || null;
+    else if (name === 'email') patch.email = now || null;
+    else if (name === 'phone') patch.mobile = now || null;
+    else {
+      const full = now.replace(/\s+/g, ' ');
+      const first = (held.first_name ?? '').trim().replace(/\s+/g, ' ');
+      const [head = full, ...tail] = full.split(' ');
+      const keeps = first !== '' && (full === first || full.startsWith(`${first} `));
+      patch.first_name = keeps ? first : head;
+      patch.last_name = (keeps ? full.slice(first.length).trim() : tail.join(' ')) || '—';
+    }
+  }
+  return patch;
+}
+
+/**
  * One guest → one sponsor per sponsor tier they hold (a guest may be a principal sponsor and carry the candle too).
  * Pure: the page's whole picture is decided here, so it is held by behaviour (`lib/sponsors-come-from-the-guest-list.test.ts`).
  */

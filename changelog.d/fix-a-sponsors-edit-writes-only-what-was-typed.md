@@ -1,0 +1,8 @@
+## 2026-12-31 · fix(sponsors): "Edit details" writes only the boxes that were changed
+
+- A sponsor is a guest on the list. Changing the relationship used to write the name, e-mail and phone again too, as the sheet had read them, and "Maria Clara · Santos" became "Maria · Clara Santos". They stay now.
+- A changed name keeps the first name it still begins with.
+- A long note is no longer cut when something else is changed.
+- A sheet left open since before this update asks to reload the page.
+
+SPEC IMPACT: None

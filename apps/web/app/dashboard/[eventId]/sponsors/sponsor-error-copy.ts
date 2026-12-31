@@ -1,3 +1,5 @@
+import { SHEET_RELOAD } from '@/lib/record-save';
+
 /**
  * The ONLY words the Sponsors page prints for a failed action (A2-I18, SW-RAWDB, final check 25 Nov 2026).
  *
@@ -11,6 +13,7 @@ export const SPONSOR_ERROR_COPY = {
   email_invalid: 'Email looks invalid.',
   not_found: 'That sponsor isn’t on your list any more.',
   still_asking: 'They are still asking to join. Let them in on your guest list first, then make them a sponsor.',
+  reload: SHEET_RELOAD,
   save_failed: 'Couldn’t save that — nothing was changed. Try again.',
 } as const;
 

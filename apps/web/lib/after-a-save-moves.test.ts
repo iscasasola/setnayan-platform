@@ -131,7 +131,7 @@ const STILL_MOVE: Record<string, number> = {
   'app/dashboard/(account)/create-event/actions.ts': 2,
   'app/dashboard/(account)/profile/actions.ts': 7,
   'app/dashboard/[eventId]/disputes/actions.ts': 1,
-  'app/dashboard/[eventId]/guests/[guestId]/actions.ts': 8,
+  'app/dashboard/[eventId]/guests/[guestId]/actions.ts': 1,
   'app/dashboard/[eventId]/guests/claims/actions.ts': 1,
   'app/dashboard/[eventId]/messages/actions.ts': 5,
   'app/dashboard/[eventId]/sponsors/actions.ts': 1,

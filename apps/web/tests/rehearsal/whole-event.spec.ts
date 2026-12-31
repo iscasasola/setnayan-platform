@@ -1663,6 +1663,61 @@ test('one whole event, both sides', async ({ browser }) => {
     check('given again, and still counted after a reload');
   });
 
+  // ── L11 · THE PLAYLIST ──────────────────────────────────────────────────
+  const SONGS = 'L11 · The playlist';
+  await walk.step(SONGS, 'The couple picks a first dance, its feel, and a song never to play', () => couple, async (check) => {
+    await open(couple, `${event}/studio/playlist`);
+    const part = (slot: string) => couple.locator(`section[aria-labelledby="playlist-slot-${slot}-heading"]`).first();
+    const add = async (slot: string, opener: string, song: string) => {
+      await part(slot).getByRole('button', { name: opener }).click();
+      await couple.locator(`#playlist-${slot}-song`).fill(song);
+      await part(slot).getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(part(slot).getByRole('button', { name: `Edit ${song}` })).toBeVisible(LONG);
+    };
+    await add('first_dance', 'Add a song', 'Ikaw');
+    await add('banned_songs', 'Add a no-play', 'Macarena');
+    check('both songs are on their lists');
+    const feel = part('first_dance').locator('button[aria-pressed]').first();
+    await feel.click();
+    await expect(feel).toHaveAttribute('aria-pressed', 'true', LONG);
+    await expect(feel).toBeEnabled(LONG);
+    await part('first_dance').getByRole('button', { name: 'Edit Ikaw' }).click();
+    await part('first_dance').getByPlaceholder('Note for the DJ (optional)').fill('The slow one');
+    await expect(part('first_dance').locator('[data-pick-save="saved"]')).toBeVisible(LONG);
+    await part('first_dance').getByRole('button', { name: 'Done', exact: true }).click();
+    await again(couple);
+    await expect(part('first_dance')).toContainText('The slow one', LONG);
+    await expect(part('first_dance').locator('button[aria-pressed="true"]')).toHaveCount(1);
+    await expect(part('banned_songs')).toContainText('Macarena');
+    check('the note, the feel and the no-play are kept after a reload');
+  });
+
+  // ── L12 · A PHOTO THE COUPLE HIDES ──────────────────────────────────────
+  const HIDE = 'L12 · A photo the couple hides';
+  await walk.step(HIDE, 'The couple hides a guest’s photo, brings it back, and stops that camera', () => couple, async (check) => {
+    // The photo itself is put in the database: taking one needs a real camera.
+    const photo = lookUp(`WITH one AS (INSERT INTO public.papic_guest_captures (event_id, guest_id, r2_object_key, moderation_state)
+      SELECT '${E.eventId}', guest_id, 'r2://media/test-fixtures/service-cover.webp', 'clean' FROM public.guests
+      WHERE event_id = '${E.eventId}' AND last_name = '${E.guest.lastName}' AND deleted_at IS NULL ORDER BY id LIMIT 1 RETURNING capture_id) SELECT capture_id FROM one`).trim();
+    const hidden = () => lookUp(`SELECT (hidden_at IS NOT NULL)::text FROM public.papic_guest_captures WHERE capture_id = '${photo}'`).trim();
+    await open(couple, `${event}/studio/papic/moderation`);
+    const card = couple.locator('li', { has: couple.locator(`input[name="capture_id"][value="${photo}"]`) }).first();
+    await card.getByRole('button', { name: 'Hide from Memories' }).click();
+    await expect(card.getByRole('button', { name: 'Unhide' })).toBeVisible(LONG);
+    await expect.poll(hidden, LONG).toBe('true');
+    check('hidden');
+    await card.getByRole('button', { name: 'Unhide' }).click();
+    await expect(card.getByRole('button', { name: 'Hide from Memories' })).toBeVisible(LONG);
+    await expect.poll(hidden, LONG).toBe('false');
+    check('and brought back');
+    await card.getByRole('button', { name: /^Block / }).click();
+    await expect(card.getByRole('button', { name: /^Unblock / })).toBeVisible(LONG);
+    check('their camera is stopped');
+    await card.getByRole('button', { name: /^Unblock / }).click();
+    await expect(card.getByRole('button', { name: /^Block / })).toBeVisible(LONG);
+    check('and allowed again');
+  });
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

@@ -1778,6 +1778,19 @@ test('one whole event, both sides', async ({ browser }) => {
     check(`they hold: ${(await rows.first().innerText()).trim()}`);
   }, [LOOK]);
 
+  // ── L14 · THE DATE FINDER ───────────────────────────────────────────────
+  const FINDER = 'L14 · The date finder';
+  await walk.step(FINDER, 'The coordinator checks the suppliers on the day', () => coordinator, async (check) => {
+    await open(coordinator, `${event}/find-date`);
+    await expect(coordinator.getByRole('heading', { name: 'Find your date' }).filter({ visible: true }).first()).toBeVisible(LONG);
+    const day = coordinator.locator('main li:visible', { has: coordinator.locator('button[aria-expanded="true"]') }).first();
+    await expect(day).toBeVisible(LONG);
+    const said = (await day.innerText()).replace(/\s+/g, ' ');
+    const unseen = /no conflict on file, confirm|· confirm/i.test(said);
+    if (unseen) expect(said, 'nobody is called free over a calendar we cannot see').not.toMatch(/full team is free|Your supplier is free/);
+    check(`${unseen ? 'one to confirm, and the day never says all are free' : 'every calendar could be read'}: ${said.slice(0, 200)}`);
+  });
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

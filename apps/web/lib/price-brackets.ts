@@ -51,6 +51,16 @@ export function bracketsFor<B extends { min_pax: number | null; max_pax: number 
   return rows.filter((b) => pax >= (b.min_pax ?? 0) && pax <= (b.max_pax ?? Infinity));
 }
 
+/**
+ * What a card sold at one price costs this many guests: the bracket that holds them, else its starting price. `fits` = the
+ * different prices of every bracket that holds them (two or more: the first was taken, and the shop is told).
+ * THE ONE READING — the full quotation and the chat's "Make a quote" both ask it.
+ */
+export function flatPriceFor(startingPhp: number | null, rows: readonly PriceBracket[], pax: number | null): { php: number | null; fits: number[] } {
+  const held = pax == null ? [] : bracketsFor(rows, pax).map((b) => Number(b.price_php) || 0);
+  return { php: held[0] ?? startingPhp, fits: new Set(held).size > 1 ? held : [] };
+}
+
 /** The quote's line beside the price. */
 export function twoPricesLine(pax: number, prices: readonly number[]): string {
   const p = prices.map((x) => formatPhp(x));

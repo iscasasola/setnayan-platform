@@ -85,3 +85,14 @@ test('the whole-Schedule move is the ONE SQL function — never a loop of per-bl
   assert.match(fn, /if \(\(answer\.status === 'moved' \|\| answer\.status === 'aligned'\) && Number\.isInteger\(moved\) && moved >= 0\) \{/);
   assert.doesNotMatch(fn, /\.from\('event_schedule_blocks'\)|\.update\(|for \(/, 'the Schedule is moved block by block again — a failure part-way leaves half a day');
 });
+
+test('every door that settles the date moves the Schedule, and a month is no day on the page', () => {
+  const src = (f: string) => stripComments(readFileSync(join(process.cwd(), f), 'utf8'));
+  assert.match(src('app/dashboard/[eventId]/vendors/actions.ts'), /if \(dateLockedNow\) \{\s*const shifted = await moveScheduleWithDate\(\{ supabase, eventId, fromDay: null, toDay: forcedDateKey \}\);/);
+  assert.match(src('app/vendor/lock/[token]/actions.ts'), /if \(verdict === 'ok'\) await scheduleFollowsTheClaim\(supabase, eventId\);/);
+  // Lines on several old days have their own sentence.
+  assert.match(src('app/dashboard/[eventId]/actions.ts'), /shifted\.error === SCHEDULE_ON_OLD_DAYS\s*\? 'Your Schedule is still on its old days\. Change them on the Schedule\.'/);
+  // The first of a month is not the event's day: no chapter is "before" it and no new one starts on it.
+  assert.match(src('app/dashboard/[eventId]/schedule/page.tsx'), /\n\s*eventDay: knownDay,/);
+  assert.match(src('app/dashboard/[eventId]/schedule/_components/chapter-sheets.tsx'), /useState<string>\(lastDay \?\? standsOn \?\? todayDay\(\)\)/);
+});

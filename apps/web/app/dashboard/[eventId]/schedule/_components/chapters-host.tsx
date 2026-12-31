@@ -760,6 +760,7 @@ export function ChaptersHost({
       {sheet === 'new' ? (
         <NewChapterSheet
           lastDay={input.lastDay}
+          standsOn={wallDay(sorted[sorted.length - 1]?.start_at) || null}
           venues={input.venues}
           onClose={() => setSheet(null)}
           onCreate={async ({ label, day, start, end, venue }) => {

@@ -36,7 +36,7 @@ import type { DateClash } from '@/lib/date-fits-booked';
 import { clashStillOpen, dateApplyClearance, afterDateApplied } from '@/lib/date-change.server';
 import { knownEventDay } from '@/lib/event-date-words';
 import { holdPickedDay } from '@/lib/picked-day-seats.server';
-import { moveScheduleWithDate } from '@/lib/ceremony-time.server';
+import { SCHEDULE_ON_OLD_DAYS, moveScheduleWithDate } from '@/lib/ceremony-time.server';
 import { exactDayOf } from '@/lib/schedule-datetime-local';
 import { revalidateGuestSite } from '@/lib/revalidate-site';
 import {
@@ -294,7 +294,11 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
   });
   if (!shifted.ok) {
     console.error('[event-date] the schedule did not follow the date:', shifted.error);
-    notes.push('Your new date is saved, but your Schedule stayed on the old day. Open your Schedule to move it.');
+    notes.push(
+      shifted.error === SCHEDULE_ON_OLD_DAYS
+        ? 'Your Schedule is still on its old days. Change them on the Schedule.'
+        : 'Your new date is saved, but your Schedule stayed on the old day. Open your Schedule to move it.',
+    );
   }
 
   revalidatePath(`/dashboard/${eventId}`, 'layout');

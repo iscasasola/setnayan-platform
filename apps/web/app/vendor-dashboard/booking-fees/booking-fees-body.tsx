@@ -143,7 +143,7 @@ export function BookingFeesBody({
         </PartNote>
       ) : (
         <>
-          <FeeGroup title="Due" tone="warn" orders={toPay} sent={sent} />
+          <FeeGroup title="Due" tone="warn" orders={toPay} sent={sent} unpaid />
           <FeeGroup title="Being checked" tone="warn" orders={checking} sent={sent} />
           <FeeGroup title="On hold" orders={onHold} sent={sent} say={(o) => feeOnHoldWords(feeOrderTotalPhp(o))} />
           <FeeGroup title="Paid" tone="ok" orders={settled} />
@@ -177,7 +177,7 @@ export function BookingFeesBody({
   );
 }
 
-function FeeGroup({ title, tone, orders, sent, say }: { title: string; tone?: 'warn' | 'ok'; orders: readonly OrderRow[]; sent?: ReadonlyMap<string, BillSent>; say?: (o: OrderRow) => string }) {
+function FeeGroup({ title, tone, orders, sent, say, unpaid = false }: { title: string; tone?: 'warn' | 'ok'; orders: readonly OrderRow[]; sent?: ReadonlyMap<string, BillSent>; say?: (o: OrderRow) => string; unpaid?: boolean }) {
   const said = (o: OrderRow) => {
     const at = sent?.get(o.order_id);
     return at ? BILL_SENT_WORDS[at].pill : null;
@@ -198,7 +198,7 @@ function FeeGroup({ title, tone, orders, sent, say }: { title: string; tone?: 'w
                 <PartRef>{o.reference_code}</PartRef>
               </>
             }
-            sub={say ? say(o) : `${feeOrderDescriptionNow(o.description, o.status) || 'Setnayan booking fee'} · ${fmtDate(o.created_at)}`}
+            sub={say ? say(o) : `${feeOrderDescriptionNow(o.description, o.status, { nothingSent: unpaid }) || 'Setnayan booking fee'} · ${fmtDate(o.created_at)}`}
             end={<ShopPill tone={feeStatusTone(o.status)}>{said(o) ?? ORDER_STATUS_LABEL[o.status]}</ShopPill>}
           />
         ))}

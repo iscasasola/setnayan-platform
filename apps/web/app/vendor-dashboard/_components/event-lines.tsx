@@ -43,7 +43,7 @@ export function EventLinesBody({ lines }: { lines: EventLines }) {
       <Facts
         cells={[
           { k: 'Event type', v: unread ? null : (lines.type ?? 'Not set yet') },
-          { k: 'Celebrant', v: unread ? null : (lines.celebrant ?? 'Not named yet') },
+          ...(lines.namesNobody && !lines.celebrant && !unread ? [] : [{ k: 'Celebrant', v: unread ? null : (lines.celebrant ?? 'Not named yet') }]),
         ]}
       />
 

@@ -15,6 +15,7 @@
  *     section's own title, its first line, and its ground (colour or photo).
  *     No iframe per tile — the words and the picture the section already has.
  */
+import { entourageWord } from '@/lib/entourage-word';
 import { isWidgetType, widgetInPhase, type InvitationWidgetRow, type LifecyclePhase, type WidgetType } from '@/lib/invitation-widgets';
 import { stageRowOrder, stdShows, storedStdLead, type StdLead } from '@/lib/stage-scenes';
 import { PUBLIC_STAGE_ORDER } from '@/lib/public-site-stage-labels';
@@ -131,7 +132,8 @@ export function buildMakerNavigatorData(input: {
   minis['f:editorial'] = { eyebrow: 'After the day', title: 'The story after the day', line: facts.names ?? undefined };
   minis['f:entourage'] = {
     eyebrow: 'Standing with us',
-    title: 'The entourage',
+    // 🕯 A wake's role-holders are its pallbearers (`entourageWord`).
+    title: entourageWord(input.plan.solemn).the,
     line: facts.entourageCount && facts.entourageCount > 0 ? `${formatCount(facts.entourageCount)} with a role` : undefined,
   };
   minis['f:story'] = { eyebrow: 'Our story', title: 'How it began', line: undefined };

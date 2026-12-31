@@ -97,7 +97,8 @@ test('every write of the day asks before it writes', () => {
 });
 
 test('no row of the day leads somebody who only looks to a page that turns them away', () => {
-  assert.match(read(`${LIVE}/page.tsx`), /!\(look && \(x\.mod\.id === 'vendor_papic' \|\| x\.mod\.id === 'delivery_handover'\)\)/);
+  assert.match(read(`${LIVE}/page.tsx`), /!\(look && workOnly\(x\.mod\.id\)\)/);
+  assert.match(read(`${LIVE}/page.tsx`), /const workOnly = \(id: string\) => id === 'vendor_papic' \|\| id === 'delivery_handover';/);
   const page = read(`${DAY}/page.tsx`);
   assert.match(page, /\{look \? null : <div>\s*<h2 className="sn-sec">Capture for your website/);
 });

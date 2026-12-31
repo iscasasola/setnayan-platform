@@ -103,4 +103,6 @@ test('a list or a role that could not be read is said, never answered with someb
   assert.match(day('live/[eventId]/page.tsx'), /toolsUnread=\{savedTools\.state === 'unread'\}/);
   assert.match(day('live/[eventId]/_components/event-day-body.tsx'), /\{toolsUnread \? \(\s*<ReadFailedNote mark="tools">/);
   assert.match(day('live/[eventId]/page.tsx'), /noTools=\{modules\.length === 0\}/);
+  // Somebody who only looks, with nothing on but tools for working with, reads that and never an empty heading.
+  assert.match(day('live/[eventId]/page.tsx'), /workToolsOnly=\{look && modules\.length > 0 && modules\.every\(\(m\) => workOnly\(m\.id\)\)\}/);
 });

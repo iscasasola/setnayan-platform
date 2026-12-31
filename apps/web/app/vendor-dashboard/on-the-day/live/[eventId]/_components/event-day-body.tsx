@@ -126,6 +126,7 @@ export function EventDayBody({
   programUnread,
   toolsUnread = false,
   noTools = false,
+  workToolsOnly = false,
   focal,
   blocks,
   nav,
@@ -157,6 +158,8 @@ export function EventDayBody({
   toolsUnread?: boolean;
   /** The shop saved a list with nothing on: the heading doesn't stand over nothing. */
   noTools?: boolean;
+  /** Somebody who only looks, and every tool that is on is one for working with (handing over, taking photos). */
+  workToolsOnly?: boolean;
   /** The dark focal: who, where, and this phone's saved copy. */
   focal: { coupleName: string; place: string | null; viewer: string; eventDate: string | null; checkin: boolean };
   blocks: RunOfShowBlock[];
@@ -257,6 +260,7 @@ export function EventDayBody({
                 <ReadFailedNote mark="tools">We couldn&rsquo;t load the tools the shop chose for this event. These are the usual ones.</ReadFailedNote>
               ) : null}
               {noTools ? <PartCard><PartText>No tools are on for this event.</PartText></PartCard> : null}
+              {workToolsOnly ? <PartCard><PartText>The tools on for this event are for the people who work the day.</PartText></PartCard> : null}
 
               {lookLine ? (
                 <PartNote icon={Lock} mark="day-look">

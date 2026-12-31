@@ -30,7 +30,7 @@ export default async function VendorContractsPage() {
   if (eventIds.length > 0) {
     // 🔑 A supplier holds no `events` RLS: read with their own session this is always no rows, and every contract said
     // "For Unknown event". The ids come from this shop's own contracts (read above), so the names use the service role.
-    const { rows: eventRows, error: eventRowsError } = await readInChunks(eventIds, (part) =>
+    const { rows: eventRows, error: eventRowsError } = await readInChunks<{ event_id: string; display_name: string }>(eventIds, (part) =>
       createAdminClient().from('events').select('event_id, display_name').in('event_id', part),
     );
     // ⚠ the CLIENT NAME on each contract. A refused read is said as that — never "Unknown event", which is what a
@@ -45,7 +45,7 @@ export default async function VendorContractsPage() {
       );
     }
     for (const e of eventRows ?? []) {
-      eventMap.set(e.event_id as string, { display_name: e.display_name as string });
+      eventMap.set(e.event_id, { display_name: e.display_name });
     }
   }
 

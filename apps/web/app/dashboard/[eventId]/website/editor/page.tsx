@@ -755,7 +755,7 @@ export default async function WebsiteEditorPage({
       displayName: (event.display_name as string | null) ?? null,
       eventDate: (event.event_date as string | null) ?? null,
       datePrecision: (event as { event_date_precision?: string | null }).event_date_precision ?? null,
-      venueName: (event.venue_name as string | null) ?? null,
+      venueName: (drafted.venue_name as string | null) ?? null,
       occasionNoun: profile.terminology.occasionNoun,
       // 🕊 THE LINE THAT MATTERS MOST. A wake takes the solemn arm; a cheerful
       // auto-draft on a funeral page is precisely the defect the whole solemn
@@ -1243,8 +1243,8 @@ export default async function WebsiteEditorPage({
               eventId={eventId}
               eventDate={(event.event_date as string | null) ?? null}
               datePrecision={(event as { event_date_precision?: string | null }).event_date_precision ?? null}
-              venueName={(event as { venue_name?: string | null }).venue_name ?? null}
-              venueAddress={(event as { venue_address?: string | null }).venue_address ?? null}
+              venueName={(drafted as { venue_name?: string | null }).venue_name ?? null}
+              venueAddress={(drafted as { venue_address?: string | null }).venue_address ?? null}
               blocks={scheduleBlocks}
             />
           ),
@@ -1574,8 +1574,8 @@ export default async function WebsiteEditorPage({
       names: (drafted.display_name as string | null) ?? null,
       dateLabel: eventDateWords(drafted.event_date as string | null, (event as { event_date_precision?: string | null }).event_date_precision) || null,
       daysToGo: countdownMs === null ? null : Math.max(0, Math.ceil((countdownMs - Date.now()) / 86_400_000)),
-      venueName: (event.venue_name as string | null) ?? null,
-      venueAddress: (event.venue_address as string | null) ?? null,
+      venueName: (drafted.venue_name as string | null) ?? null,
+      venueAddress: (drafted.venue_address as string | null) ?? null,
       firstBlock: firstBlock
         ? {
             label: firstBlock.label,
@@ -1761,7 +1761,7 @@ export default async function WebsiteEditorPage({
               words: {
                 names: (drafted.display_name as string | null) ?? null,
                 date: eventDateWords(drafted.event_date as string | null, (event as { event_date_precision?: string | null }).event_date_precision) || null,
-                line: (event.venue_name as string | null) ?? null,
+                line: (drafted.venue_name as string | null) ?? null,
               },
               musicOn: panelMusicOn,
               musicButton: musicButtonNow,

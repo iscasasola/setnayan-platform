@@ -37,9 +37,9 @@ export async function readBookedSupplierFacts(
   const rows = (booked.data ?? []) as Row[];
   const shopIds = [...new Set(rows.map((r) => r.marketplace_vendor_id).filter((v): v is string => !!v))];
   const team = new Map<string, string[]>();
-  // 🧭 Which booking is a coordinator's is the DATABASE's fact (`booking_is_a_coordinators`: the shop's list OR the
-  // booked card — owner 30 Nov 2026), asked once per booked row beside the team read. An unread answer leaves that row
-  // to the shop's own list (`coordinatorBooking` undefined), never wider.
+  // 🧭 Which booking is a coordinator's is the DATABASE's fact (`booking_is_a_coordinators`: what the hosts
+  // booked — owner 30 Nov 2026), asked once per booked row beside the team read. An unread answer leaves that row's
+  // `coordinatorBooking` undefined: only a shop that does nothing but coordination is then taken for one.
   const [members, coordinatorAnswers] = await Promise.all([
     shopIds.length > 0
       ? admin.from('vendor_team_members').select('vendor_profile_id, user_id').in('vendor_profile_id', shopIds)

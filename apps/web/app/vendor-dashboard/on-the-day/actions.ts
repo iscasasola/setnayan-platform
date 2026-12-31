@@ -20,10 +20,10 @@ import { nextSetPosition } from '@/lib/vendor-sets';
 import {
   buildVendorStatusDraft,
   normalizeRequestBody,
-  vendorInboxSide,
   type DayRequestRow,
   type DayRequestStatus,
 } from '@/lib/day-requests';
+import { shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { ENTRY_QTY_MAX, ENTRY_ROWS_MAX, nextPosition, parseHubToolEntryOp, swapWithNeighbour } from '@/lib/hub-tool-entries';
@@ -406,8 +406,19 @@ async function requireBookedVendor(eventId: string, changes = false) {
   const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
   if (feeBlocked) return { error: feeBlocked as string };
 
-  return { supabase, user, profile, side: vendorInboxSide(profile.services) };
+  return { supabase, user, profile };
 }
+
+/**
+ * Which side of the inbox this shop sits on, on THIS event: the coordinator runs it, everybody else reports into it.
+ * What the hosts booked says so (`shopCoordinatesEvent`), never the shop's own list. `null` = not read.
+ */
+async function inboxSideOf(vendorProfileId: string, eventId: string): Promise<'coordinator' | 'vendor' | null> {
+  const coordinates = await shopCoordinatesEvent(createAdminClient(), { eventId, vendorProfileId });
+  return coordinates === null ? null : coordinates ? 'coordinator' : 'vendor';
+}
+
+const SIDE_NOT_READ = 'We couldn’t check this booking just now, so nothing was sent. Try again in a moment.';
 
 export type DayRequestsView = {
   /** Whether the activation control is ON. `false` ⇒ the caller renders the
@@ -454,6 +465,7 @@ export async function getDayRequestsView(eventId: string): Promise<DayRequestsVi
   const ctx = await requireBookedVendor(eventId);
   if ('error' in ctx) return { active: true, side: null, rows: [], unreadable: false };
 
+  const sideP = inboxSideOf(ctx.profile.vendor_profile_id, eventId);
   const { data, error } = await ctx.supabase
     .from('event_day_requests')
     .select(
@@ -473,13 +485,15 @@ export async function getDayRequestsView(eventId: string): Promise<DayRequestsVi
       'graceful_degrade',
     );
   }
+  const side = await sideP;
   return {
     active: true,
-    side: ctx.side,
+    // Not read: the narrower side, and the list says it could not be loaded.
+    side: side ?? 'vendor',
     rows: error || !data ? [] : (data as DayRequestRow[]),
     // Not `!data` alone: PostgREST returns null data WITH an error, and an
     // absent-but-errorless result is a genuinely empty table.
-    unreadable: Boolean(error),
+    unreadable: Boolean(error) || side === null,
   };
 }
 
@@ -545,7 +559,9 @@ export async function submitDayRequest(
   const ctx = await requireBookedVendor(eventId, true);
   if ('error' in ctx) return { ok: false, error: ctx.error };
 
-  const isCoordinator = ctx.side === 'coordinator';
+  const side = await inboxSideOf(ctx.profile.vendor_profile_id, eventId);
+  if (side === null) return { ok: false, error: SIDE_NOT_READ };
+  const isCoordinator = side === 'coordinator';
   const { error } = await ctx.supabase.from('event_day_requests').insert({
     event_id: eventId,
     origin: isCoordinator ? 'coordinator' : 'vendor',
@@ -612,7 +628,9 @@ export async function setDayRequestStatus(
   // Somebody who also sits on the event's side keeps what that seat gives; the shop's role is asked of everybody else.
   const ctx = await requireBookedVendor(eventId, host === null);
   if ('error' in ctx) return { ok: false, error: ctx.error };
-  if (ctx.side !== 'coordinator') {
+  const side = await inboxSideOf(ctx.profile.vendor_profile_id, eventId);
+  if (side === null) return { ok: false, error: 'We couldn’t check this booking just now, so nothing changed. Try again in a moment.' };
+  if (side !== 'coordinator') {
     return { ok: false, error: 'Only the coordinator can clear items.' };
   }
 

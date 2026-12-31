@@ -126,10 +126,10 @@ test('6 · 🚪 the scanner is drawn only for a coordinator shop’s crew; any o
   assert.deepEqual(crewRoleOpens('member', false), { runOfShow: true, scanner: false });
   assert.equal(crewRowLine('waiting', 'helper', false), 'Wants to join · Helper · day and place only');
   assert.doesNotMatch(crewRowLine('allowed', 'member', false), /scanner/);
-  // The page asks the shop's trade with the one list, and a refused shop read keeps the scanner (its door decides).
+  // The page asks what the hosts booked the shop for, and a refused read keeps the scanner (its door decides).
   const page = src(PAGE);
-  assert.match(page, /select\('business_name, services'\)/, 'the shop’s trade is not read');
-  assert.match(page, /const coordinator = shopRes\.error \? true : isCoordinatorTrade\(shop\?\.services\);/);
+  assert.match(page, /shopCoordinatesEvent\(admin, \{ eventId, vendorProfileId: pass\.vendor_profile_id \}\)/, 'the booking is not asked');
+  assert.match(page, /const coordinator = coordinates \?\? true;/);
   assert.match(page, /coordinator=\{coordinator\}/);
   const { CrewEventHub } = await import('./[token]/_components/crew-screens');
   const draw = (role: 'member' | 'helper', coordinator: boolean) =>

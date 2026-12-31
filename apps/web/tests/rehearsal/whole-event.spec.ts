@@ -653,6 +653,12 @@ test('one whole event, both sides', async ({ browser }) => {
 
   // ── F · THE DATE MOVES ──────────────────────────────────────────────────
   const DATE = 'F · Change the date';
+  await walk.step(DATE, 'Closing out the day is not offered before the day', () => couple, async (check) => {
+    await open(couple, `${event}/clearance`);
+    await expect(couple.locator('[data-close-out-not-yet]:visible').first()).toBeVisible(LONG);
+    await expect(couple.getByRole('button', { name: 'Close out the day' })).toHaveCount(0);
+    check('it says it opens on the day, and there is no button');
+  });
   await walk.step(DATE, 'The couple moves the date', () => couple, async (check) => {
     await open(couple, `${event}/vendors`);
     await couple.locator('[data-fact="date"]:visible').first().click();
@@ -1791,19 +1797,23 @@ test('one whole event, both sides', async ({ browser }) => {
     check(`${unseen ? 'one to confirm, and the day never says all are free' : 'every calendar could be read'}: ${said.slice(0, 200)}`);
   });
 
-  // ── L15 · BEFORE THE DAY ────────────────────────────────────────────────
-  const EARLY = 'L15 · Before the day';
-  await walk.step(EARLY, 'Closing out the day is not offered before the day', () => couple, async (check) => {
+  // ── L15 · AFTER THE DAY ─────────────────────────────────────────────────
+  const WRAP = 'L15 · After the day';
+  await walk.step(WRAP, 'Closing out the day is offered now, and asks first', () => couple, async (check) => {
     await open(couple, `${event}/clearance`);
-    await expect(couple.locator('[data-close-out-not-yet]:visible').first()).toBeVisible(LONG);
-    await expect(couple.getByRole('button', { name: 'Close out the day' })).toHaveCount(0);
-    check('it says it opens on the day, and there is no button');
+    await button(couple, 'Close out the day').click();
+    await expect(couple.getByText('Close out the day?').filter({ visible: true }).first()).toBeVisible(LONG);
+    await couple.getByRole('button', { name: 'Cancel' }).filter({ visible: true }).first().click();
+    await expect(couple.getByText('Close out the day?').filter({ visible: true })).toHaveCount(0, LONG);
+    expect(lookUp(`SELECT (cleared_at IS NULL)::text FROM public.events WHERE event_id = '${E.eventId}'`).trim(), 'Cancel changes nothing').toBe('true');
+    check('it asks first, and Cancel changes nothing');
   });
-  await walk.step(EARLY, 'The supplier’s track record and albums say what is there', () => supplier, async (check) => {
+  await walk.step(WRAP, 'The supplier’s track record and albums say what is there', () => supplier, async (check) => {
     await open(supplier, '/vendor-dashboard/track-record');
     const record = supplier.locator('main:visible, [role="main"]:visible').first();
-    await expect(record).toContainText('No completed events yet', LONG);
-    check('no event is counted before it is delivered');
+    await expect(record).toContainText(/Across life events/i, LONG);
+    await expect(record).not.toContainText(/couldn.t read/);
+    check(`track record: ${(await record.innerText()).replace(/\s+/g, ' ').slice(0, 160)}`);
     await open(supplier, '/vendor-dashboard/collections/albums');
     const albums = supplier.locator('[data-supplier-albums]:visible').first();
     await expect(albums).toBeVisible(LONG);

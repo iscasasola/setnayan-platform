@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createElement } from 'react';
+import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MoodBoardRead, type MoodBoardReadFacts } from './_components/mood-board-read';
+
+(globalThis as unknown as { React: unknown }).React = React;
 
 /** Who doesn't host reads the Mood Board: what was chosen, one line that says who can change it, and no field. */
 const facts: MoodBoardReadFacts = {

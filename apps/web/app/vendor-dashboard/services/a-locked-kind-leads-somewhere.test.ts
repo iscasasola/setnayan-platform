@@ -177,7 +177,7 @@ test('the return survives the submit — the intent is carried through the redir
   // the AI's "you already have this" silently drops the way back.
   const fn = actions.slice(
     actions.indexOf('export async function proposeCategory'),
-    actions.indexOf('export async function updateVendorService'),
+    actions.indexOf('export async function setServicePaymentSchedule'),
   );
   const redirects = fn.match(/redirect\(\s*`[^`]*`/g) ?? [];
   assert.ok(redirects.length >= 3, `proposeCategory has ${redirects.length} redirects — the scan is blind`);

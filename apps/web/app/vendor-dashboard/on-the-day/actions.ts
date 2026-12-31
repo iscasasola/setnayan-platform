@@ -1,5 +1,6 @@
 'use server';
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
 import { shopRefusal, someRefused } from '@/lib/shop-refusal';
 import { BOOKING_NOT_READ, readBookedFor, resolveSongDeskAccess } from '@/lib/song-desk-gate';
@@ -7,7 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { notBookedWords } from '@/lib/crew-days.server';
+import { NOT_BOOKED_HERE, notBookedWords } from '@/lib/crew-days.server';
 import { dayReach, dayChangeRefusal, readDayReach, ROLE_NOT_READ_NOTHING_SAVED } from '@/lib/vendor-role';
 import { DAY_IS_NOT_YOURS, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
@@ -835,7 +836,7 @@ export async function createVendorEventSet(
     name: trimmed,
     slot_type: slotType,
   });
-  if (error) return { ok: false, error: shopRefusal('createVendorEventSet', error) };
+  if (error) return { ok: false, error: await setNotSaved(supabase, eventId, shopRefusal('createVendorEventSet', error)) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -883,7 +884,7 @@ export async function updateVendorEventSet(
     .eq('event_id', eventId)
     .select('set_id');
   if (error) return { ok: false, error: shopRefusal('updateVendorEventSet', error) };
-  if (!data || data.length === 0) return { ok: false, error: SET_NOT_CHANGED };
+  if (!data || data.length === 0) return { ok: false, error: await setNotSaved(supabase, eventId, SET_NOT_CHANGED) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -891,6 +892,17 @@ export async function updateVendorEventSet(
 
 /** A write that changed no row: the set is gone, or somebody else at the shop changes it. */
 const SET_NOT_CHANGED = 'That set didn’t change. Refresh and try again.';
+
+/** Why nothing was written: the event isn't with this login any more (or that couldn't be read), else `otherwise`. */
+async function setNotSaved(supabase: SupabaseClient, eventId: string, otherwise: string): Promise<string> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const profile = user ? await fetchOwnVendorProfile(supabase, user.id) : null;
+  if (!profile) return otherwise;
+  const said = await notBookedWords(supabase, profile.vendor_profile_id, eventId);
+  return said === NOT_BOOKED_HERE ? otherwise : said;
+}
 
 /** Delete a set. Its songs cascade — the set is the unit, not the songs. */
 export async function deleteVendorEventSet(
@@ -907,7 +919,7 @@ export async function deleteVendorEventSet(
     .eq('event_id', eventId)
     .select('set_id');
   if (error) return { ok: false, error: shopRefusal('deleteVendorEventSet', error) };
-  if (!data || data.length === 0) return { ok: false, error: SET_NOT_CHANGED };
+  if (!data || data.length === 0) return { ok: false, error: await setNotSaved(supabase, eventId, SET_NOT_CHANGED) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -969,7 +981,7 @@ export async function addSongToVendorEventSet(
     // The UNIQUE (set_id, song_id) constraint speaking: twice in one set is
     // always a mistake, and saying so beats a raw Postgres string.
     if (error.code === '23505') return { ok: false, error: 'That song is already in this set.' };
-    return { ok: false, error: shopRefusal('addSongToVendorEventSet', error) };
+    return { ok: false, error: await setNotSaved(supabase, eventId, shopRefusal('addSongToVendorEventSet', error)) };
   }
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
@@ -996,7 +1008,7 @@ async function editSetSongs(
       .eq('set_id', setId)
       .select('set_song_id');
     if (error) return { ok: false, error: shopRefusal('editSetSongs', error) };
-    if (!data || data.length === 0) return { ok: false, error: 'That song is already gone — refresh.' };
+    if (!data || data.length === 0) return { ok: false, error: await setNotSaved(supabase, eventId, 'That song is already gone — refresh.') };
   } else if (moveSong) {
     if (moveSong.dir !== 'up' && moveSong.dir !== 'down') return { ok: false, error: 'Nothing to move.' };
     const { data: rows, error } = await supabase
@@ -1004,6 +1016,8 @@ async function editSetSongs(
       .select('set_song_id, position')
       .eq('set_id', setId);
     if (error || !rows) return { ok: false, error: 'We couldn’t read this set — try again.' };
+    // A song that isn't in what came back was taken out, or the set is no longer this login's to read: never "saved".
+    if (!rows.some((r) => r.set_song_id === moveSong.setSongId)) return { ok: false, error: await setNotSaved(supabase, eventId, SET_NOT_CHANGED) };
     const swap = swapWithNeighbour(
       (rows as { set_song_id: string; position: number }[]).map((r) => ({ id: r.set_song_id, position: r.position })),
       moveSong.setSongId,
@@ -1020,7 +1034,7 @@ async function editSetSongs(
       // The first song has already moved when the second write is refused.
       if (side === swap.b && (wErr || !hit?.length)) return { ok: false, error: someRefused('editSetSongs', wErr ?? new Error('no row was moved')) };
       if (wErr) return { ok: false, error: shopRefusal('editSetSongs', wErr) };
-      if (!hit || hit.length === 0) return { ok: false, error: 'That move didn’t save — refresh and try again.' };
+      if (!hit || hit.length === 0) return { ok: false, error: await setNotSaved(supabase, eventId, 'That move didn’t save — refresh and try again.') };
     }
   }
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);

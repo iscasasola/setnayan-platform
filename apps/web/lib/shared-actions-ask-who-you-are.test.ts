@@ -211,7 +211,7 @@ test('a photo’s mark and its clean copy: the shop page’s people and an event
 });
 
 const ASKS: ReadonlyArray<readonly [file: string, fn: string, asks: string, before: string]> = [
-  ['app/vendor-dashboard/services/actions.ts', 'commitVendorService', "dutyMay(standing?.duty, 'shop_page')", "'save_vendor_service'"],
+  ['app/vendor-dashboard/services/actions.ts', 'commitVendorService', "dutyMay(standing?.duty, 'shop_page')", "'save_vendor_card'"],
   ['app/dashboard/[eventId]/actions.ts', 'setPlanningMode', 'await requireActingSeatOrThrow(eventId)', 'createAdminClient()'],
   ['app/dashboard/[eventId]/date-selection/actions.ts', 'setCeremonyTypeFromFlow', 'await getHostUserId(eventId)', 'createAdminClient()'],
   ['app/dashboard/[eventId]/studio/patiktok/actions.ts', 'matchPatiktokFace', 'await viewerHostsThisEvent(input.eventId)', 'createAdminClient()'],

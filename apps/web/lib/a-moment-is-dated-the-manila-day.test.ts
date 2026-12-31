@@ -21,6 +21,7 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** Read on purpose as they are stored, each with its reason. */
 const AS_STORED: Readonly<Record<string, string>> = {
   'app/dashboard/[eventId]/budget/page.tsx': '`paid_at` is a plain date',
+  'lib/card-merge.ts': 'a discount’s last day: the date typed on the form is saved as its own UTC midnight',
   'lib/vendor-service-drafts.ts': 'the date typed on the form is saved as its own UTC midnight',
   'lib/life-event-gate.ts': 'compared with a fixed launch day, never shown',
 };

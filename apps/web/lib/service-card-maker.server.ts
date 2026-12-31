@@ -34,6 +34,7 @@ import {
 } from '@/lib/service-card-maker';
 import { fetchVendorBranches, branchIsUsable } from '@/lib/vendor-branches';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isCardState } from '@/lib/card-merge';
 import { liveKindGroups } from '@/lib/service-card-kind-groups';
 import { fetchShopGiftPacks, fetchShopGiftStock } from '@/lib/shop-gifts.server';
 import { freeByKind, type FreeByKind, type ShopGiftPack } from '@/lib/shop-gifts';
@@ -463,6 +464,17 @@ export async function loadCardForEdit(
   serviceId: string,
 ): Promise<CardForEdit | null | 'unread'> {
   if (!isServiceCardId(serviceId)) return null;
+  // 🔀 What the server holds, looked at BEFORE the boxes are read: a change in between is then somebody else's, and the
+  // save keeps it (`lib/card-merge.ts`). Unread = the page says so, as for the card itself.
+  const { data: opened, error: openedError } = await createAdminClient().rpc('vendor_card_as_it_stands', {
+    p_vendor_profile_id: vendorProfileId,
+    p_service_id: serviceId,
+  });
+  if (openedError) {
+    console.error('[supabase-error] lib/service-card-maker.server.ts · rpc:vendor_card_as_it_stands', openedError);
+    return 'unread';
+  }
+  if (!isCardState(opened)) return null;
   const { data: row, error } = await supabase
     .from('vendor_services')
     .select(
@@ -598,6 +610,8 @@ export async function loadCardForEdit(
   };
   const editing: MakerEditing = {
     serviceId,
+    // The worth a line once carried is shown nowhere (owner 11 Nov 2026), so it is not sent to the page either.
+    opened: JSON.stringify({ ...opened, inclusions: opened.inclusions.map((i) => ({ label: i.label })) }),
     payPlanId: typeof c.pay_plan_id === 'string' ? c.pay_plan_id : null,
     isActive: c.is_active === true,
     coverUrl: c.primary_photo_r2_key ? (mediaDisplayUrls[c.primary_photo_r2_key] ?? null) : null,

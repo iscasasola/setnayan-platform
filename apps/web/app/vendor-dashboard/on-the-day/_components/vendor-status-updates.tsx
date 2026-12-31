@@ -174,7 +174,8 @@ export function VendorStatusUpdates({
   }
 
   // Dark control, no booking, or still resolving → render nothing at all.
-  if (look || !ready || !active || !eventId) return null;
+  if (look) return null;
+  if (!ready || !active || !eventId) return null;
 
   const mine = rows.filter((r) => r.origin === 'vendor').slice(0, 5);
 

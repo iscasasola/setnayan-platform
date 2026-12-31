@@ -22,7 +22,7 @@
  * a heading for.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Camera, Check, CloudOff, Plus, RotateCcw, Users } from 'lucide-react';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { ActionButton } from '@/components/action-button';
@@ -87,21 +87,19 @@ function ShotListLook({ eventId, eventName }: ShotListProps) {
     };
   }, [eventId]);
   const list = Array.isArray(shots) ? shots : [];
+  let line: ReactNode = (
+    <>
+      The must-get shots for <span className="font-medium text-ink">{eventName}</span>.
+    </>
+  );
+  if (shots === 'loading') line = 'Loading the saved list…';
+  else if (shots === 'unread') line = 'We couldn’t load the shot list just now. Reload in a moment.';
+  else if (list.length === 0) line = 'No shot list is saved for this event yet.';
   return (
     <div data-shot-list-look="">
       <ShotListHead done={list.filter((s) => s.done).length} all={list.length} />
       <p className="mt-1 text-sn-md text-[color:var(--m-slate-2)]">
-        {shots === 'loading' ? (
-          'Loading the saved list…'
-        ) : shots === 'unread' ? (
-          'We couldn’t load the shot list just now. Reload in a moment.'
-        ) : list.length === 0 ? (
-          'No shot list is saved for this event yet.'
-        ) : (
-          <>
-            The must-get shots for <span className="font-medium text-ink">{eventName}</span>.
-          </>
-        )}
+        {line}
       </p>
       <ul className="mt-4 [&>li+li]:border-t [&>li+li]:border-[color:var(--m-line)]">
         {list.map((s) => (

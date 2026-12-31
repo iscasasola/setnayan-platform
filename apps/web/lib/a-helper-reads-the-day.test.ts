@@ -62,7 +62,7 @@ test('every list on the live page is told, and the page says it once', () => {
     assert.match(page, new RegExp(`<${part}\\b[^]*?look=\\{look\\}[^]*?/>`), part);
   assert.match(page, /lookLine=\{look \? \(dayPart === 'unread' \? DAY_ROLE_NOT_READ : DAY_ONLY_LOOKS\) : null\}/);
   const floor = read(`${LIVE}/_components/floor-command/floor-command.tsx`);
-  assert.match(floor, /const mayRun = !look \|\| grants\.schedule === 'edit';/, 'what the hosts lent the person stays');
+  assert.match(floor, /look && model\.schedule\.state !== 'ready' \? null : model\.schedule\.state === 'ready' \?/, 'what the hosts lent the person stays');
   assert.match(floor, /look \? null : <StageNoteCompose/);
 });
 

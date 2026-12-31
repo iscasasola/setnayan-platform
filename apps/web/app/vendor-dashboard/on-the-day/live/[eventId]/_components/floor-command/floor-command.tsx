@@ -74,8 +74,6 @@ export async function FloorCommand({ eventId, coupleName, look = false }: Specia
       })),
     ]);
 
-  // What the hosts lent this person themselves stays theirs, whatever their role at the shop.
-  const mayRun = !look || grants.schedule === 'edit';
   const panel = decideRequestsPanel(requests);
   const model = buildFloorCommand({
     blocks: blocksRaw ?? [],
@@ -85,7 +83,7 @@ export async function FloorCommand({ eventId, coupleName, look = false }: Specia
   });
 
   // 🗓 The crew's open skip asks (owner 2026-11-05) — only when the running order is open to this coordinator.
-  const crewAsks = mayRun && model.schedule.state === 'ready' ? await readCrewSkipAsks(supabase, eventId) : [];
+  const crewAsks = model.schedule.state === 'ready' ? await readCrewSkipAsks(supabase, eventId) : [];
 
   // Only offer what the host has not already shared.
   const askable = FLOOR_REQUESTABLE_AREAS.filter((a) => !grants[a]) as DelegateArea[];
@@ -108,7 +106,8 @@ export async function FloorCommand({ eventId, coupleName, look = false }: Specia
         />
       ) : null}
 
-      {!mayRun ? null : model.schedule.state === 'ready' ? (
+      {/* `ready` is what the hosts lent this person themselves: theirs, whatever their role at the shop. */}
+      {look && model.schedule.state !== 'ready' ? null : model.schedule.state === 'ready' ? (
         <>
           <hr className="border-[color:var(--m-line)]" />
           <ScheduleUpdater

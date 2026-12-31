@@ -107,7 +107,7 @@ export function ModuleConfigurator({
           </Explain>
         </span>
       </div>
-      {mayChange ? null : <p className="py-2 text-[13px] text-[color:var(--m-slate-2)]">The owner or a Shop Manager chooses these.</p>}
+      {mayChange ? null : <p className="py-2 text-sn-md text-[color:var(--m-slate-2)]">The owner or a Shop Manager chooses these.</p>}
       {error ? (
         <p role="alert" className="py-2 text-[13px] font-semibold text-[rgb(var(--color-danger))]">
           {error}

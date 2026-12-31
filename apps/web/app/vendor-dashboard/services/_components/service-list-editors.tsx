@@ -1,5 +1,6 @@
 'use client';
 
+import { bracketsRefusal } from '@/lib/price-brackets';
 import { useRef, useState } from 'react';
 import { ChevronDown, Gift, Layers, Plus, Tag, X } from 'lucide-react';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
@@ -496,7 +497,18 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
       ...cur,
       { key: nextKey.current++, min_pax: '', max_pax: '', price: '' },
     ]);
-  const remove = (key: number) => setRows((cur) => cur.filter((r) => r.key !== key));
+  const remove = (key: number) => {
+    setRows((cur) => cur.filter((r) => r.key !== key));
+    setSaid(null);
+  };
+  /** 👥 Two prices for one guest count, said as soon as a box is left — the save refuses it in the same words. */
+  const [said, setSaid] = useState<string | null>(null);
+  const check = (box: HTMLElement) => {
+    const values = (name: string) => Array.from(box.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`), (i) => i.value.trim());
+    const [mins, maxes] = [values('bracket_min_pax'), values('bracket_max_pax')];
+    const whole = (v: string | undefined) => (v ? Number(v) : null);
+    setSaid(bracketsRefusal(values('bracket_price').flatMap((p, i) => (p ? [{ min_pax: whole(mins[i]), max_pax: whole(maxes[i]), price_php: Number(p) }] : []))));
+  };
 
   return (
     <details className="border-t" style={{ borderColor: line }} open={rows.length > 0}>
@@ -526,7 +538,7 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
         </InfoTip>
 
         {rows.length > 0 ? (
-          <div className="space-y-2">
+          <div className="space-y-2" onChange={() => setSaid(null)} onBlur={(e) => { if (e.target instanceof HTMLInputElement && e.target.value !== e.target.defaultValue) check(e.currentTarget); }}>
             {/* Header row for clarity on the three number fields. */}
             <div
               className="hidden gap-2 px-1 text-[10px] font-medium uppercase tracking-[0.1em] sm:flex"
@@ -573,6 +585,12 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
               </div>
             ))}
           </div>
+        ) : null}
+
+        {said ? (
+          <p role="alert" data-bracket-said="" className="text-sn-base font-medium text-danger-700">
+            {said}
+          </p>
         ) : null}
 
         <AddRowButton onClick={add}>Add price bracket</AddRowButton>

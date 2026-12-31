@@ -1,6 +1,7 @@
 'use server';
 
 import { planCoversLine } from '@/lib/plan-room';
+import { bracketsRefusal, sameBrackets } from '@/lib/price-brackets';
 import { shopRefusal } from '@/lib/shop-refusal';
 import { withoutAlbumRefs } from '@/lib/put-photo-on-my-page';
 import { revalidatePath } from 'next/cache';
@@ -245,8 +246,8 @@ type BracketDraft = { min_pax: number | null; max_pax: number | null; price_php:
 /**
  * Parse the price-bracket rows (Phase 3b · Fixed basis only). Field arrays:
  * bracket_min_pax[] · bracket_max_pax[] · bracket_price[]. A row with a blank
- * price is skipped. Validates: price ≥ 0, min/max ≥ 0 whole, max ≥ min when both
- * set. Returns [] for non-Fixed callers (they don't render the editor).
+ * price is skipped. Validates: price ≥ 0, min/max ≥ 0 whole. That each guest count has
+ * ONE price is asked beside it (`bracketsRefusal`). Returns [] for non-Fixed callers.
  */
 function parseBracketRows(formData: FormData): BracketDraft[] {
   const mins = formData.getAll('bracket_min_pax');
@@ -278,9 +279,6 @@ function parseBracketRows(formData: FormData): BracketDraft[] {
         throw new Error('Bracket guest counts must be non-negative whole numbers.');
       }
       max_pax = m;
-    }
-    if (min_pax !== null && max_pax !== null && max_pax < min_pax) {
-      throw new Error('A bracket’s "up to" guests must be at least its "from" guests.');
     }
     out.push({ min_pax, max_pax, price_php: price });
   }
@@ -733,6 +731,8 @@ export async function createVendorService(formData: FormData) {
     inclusionRows = parseInclusionRows(formData);
     bracketRows =
       pricing.pricing_basis === 'fixed' ? parseBracketRows(formData) : [];
+    const bracketWords = bracketsRefusal(bracketRows);
+    if (bracketWords) throw new Error(bracketWords);
     includes_setnayan_gift = parseSetnayanGift(formData);
   } catch (e) {
     return redirect(
@@ -1385,6 +1385,9 @@ export async function commitVendorService(posted: FormData, attempt = 0): Promis
     inclusionRows = parseInclusionRows(formData);
     bracketRows =
       pricing.pricing_basis === 'fixed' ? parseBracketRows(formData) : [];
+    // 👥 Each guest count has one price. Brackets nobody touched in this save go through as they stand.
+    const bracketWords = stands && sameBrackets(bracketRows, stands.brackets as unknown as BracketDraft[]) ? null : bracketsRefusal(bracketRows);
+    if (bracketWords) return back(bracketWords);
     // Fixed basis WITH brackets → the "from ₱X" anchor is the lowest bracket
     // price (Explore/budget read starting_price_php); else keep the parsed one.
     if (pricing.pricing_basis === 'fixed' && bracketRows.length > 0) {

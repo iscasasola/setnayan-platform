@@ -1716,6 +1716,16 @@ test('one whole event, both sides', async ({ browser }) => {
     await card.getByRole('button', { name: /^Unblock / }).click();
     await expect(card.getByRole('button', { name: /^Block / })).toBeVisible(LONG);
     check('and allowed again');
+    // Papic switched off afterwards: the photo is still theirs to hide.
+    const was = lookUp(`SELECT coalesce(papic_on::text, 'null') FROM public.events WHERE event_id = '${E.eventId}'`).trim();
+    lookUp(`UPDATE public.events SET papic_on = false WHERE event_id = '${E.eventId}' RETURNING event_id`);
+    try {
+      await open(couple, `${event}/studio/papic/moderation`);
+      await expect(card.getByRole('button', { name: 'Hide from Memories' })).toBeVisible(LONG);
+      check('with Papic switched off, the photo is still there to hide');
+    } finally {
+      lookUp(`UPDATE public.events SET papic_on = ${was} WHERE event_id = '${E.eventId}' RETURNING event_id`);
+    }
   });
 
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────

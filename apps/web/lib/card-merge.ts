@@ -23,6 +23,7 @@
  */
 import { CARD_BASE_FIELD, CARD_OPENED_FIELD, boxesOf, type Boxes } from './card-merge-fields';
 import { mergeFromBase, sameValue } from './merge-from-base';
+import { formatCount } from './format-number';
 import { formatPhp } from './php';
 import { rowToDraft, type PaymentScheduleItemRow } from './vendor-service-payment-schedules';
 
@@ -121,7 +122,7 @@ type List = {
   now: (c: CardState) => Record<string, string>[];
 };
 const peso = (v: string | undefined): string => (v ? formatPhp(Number(v)) : 'no price');
-const guests = (r: Record<string, string>): string => `${r.bracket_min_pax || '0'} to ${r.bracket_max_pax || 'any'} guests`;
+const guests = (r: Record<string, string>): string => `${formatCount(Number(r.bracket_min_pax || 0))} to ${r.bracket_max_pax ? formatCount(Number(r.bracket_max_pax)) : 'any'} guests`;
 const DISCOUNT: Record<string, string> = { early_booking: 'Early booking', off_peak: 'Off-peak', bundle: 'Bundle', promo: 'Promo', returning: 'Returning client' };
 
 const LISTS = {

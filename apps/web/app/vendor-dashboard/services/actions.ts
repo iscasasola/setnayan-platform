@@ -1247,8 +1247,7 @@ async function titleForCard(
  * `enforce_service_publish_gate` trigger, which is the actual fence.
  * Time-slots are NOT handled here —
  * they keep addServiceTimeSlot/deleteServiceTimeSlot (Enterprise + booking lock).
- */
-/**
+ *
  * `attempt`: how often this save was worked out again because the card moved while it was being written. The form posts
  * one argument; only the save itself passes the second.
  */
@@ -1260,8 +1259,8 @@ export async function commitVendorService(posted: FormData, attempt = 0): Promis
   const serviceId =
     typeof idRaw === 'string' && idRaw.length > 0 ? idRaw : null;
   const isCreate = serviceId === null;
-  let publish: boolean;
   // `let`: a NEW card asked to go live past the plan's live total is saved hidden instead (see `heldHidden`).
+  let publish: boolean;
 
   // A create opened from a couple's link carries its token; the made card is registered to that couple's plan (below).
   const claimTokenRaw0 = formData.get('claim_token');

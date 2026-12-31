@@ -155,7 +155,7 @@ export function InfoTip({
       <button
         ref={btnRef}
         type="button"
-        id={btnId}
+        id={labelNode && !ariaLabel ? btnId : undefined}
         aria-label={ariaLabel ?? (labelNode ? 'About' : `About ${label}`)}
         aria-labelledby={labelNode && !ariaLabel ? `${btnId} ${labelId ?? ownLabelId}` : undefined}
         aria-expanded={state.open}

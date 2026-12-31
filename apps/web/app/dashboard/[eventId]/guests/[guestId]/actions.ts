@@ -1,5 +1,6 @@
 'use server';
 
+import { guestCardErrorCopy } from '../_components/guest-card-error-copy';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { checkExtraSeats, syncExtraSeats } from '@/lib/extra-seats-sync';
@@ -320,6 +321,10 @@ async function syncCardTable(
   return error ? { ok: false, error: 'seat_failed' } : { ok: true };
 }
 
+/** A refused seat press is an ANSWER: the card says it under its button and keeps what was typed (`SafeForm`). */
+type SeatAnswer = { status: 'error'; message: string } | void;
+const seatRefused = (code: string): { status: 'error'; message: string } => ({ status: 'error', message: guestCardErrorCopy(code) });
+
 /**
  * ✉ Since 2026-09-30 (owner, the Fable guest card: "no email to guests") this is
  * offered ONLY on the bride's and groom's own rows — the one way the partner's
@@ -357,7 +362,7 @@ export async function inviteGuestByEmailAction(eventId: string, guestId: string)
 
   const admin = createAdminClient();
   const asking = await letInFirstRefusal(admin, eventId, [guestId], 'send them the link');
-  if (asking) return redirect(`${backTo}?error=${encodeURIComponent(asking)}`);
+  if (asking) return seatRefused(asking);
   const { data: guest } = await admin
     .from('guests')
     .select('email, deleted_at, passed_away')
@@ -1066,10 +1071,7 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
  *   · Allowed after the final-count lock (the count does not change) — up to
  *     the day, never after it.
  */
-async function giveSpotToSomeoneElse(eventId: string, guestId: string, newName: string): Promise<void> {
-  const back = (error: string): never =>
-    redirect(`/dashboard/${eventId}/guests/${guestId}?error=${encodeURIComponent(error)}`);
-
+async function giveSpotToSomeoneElse(eventId: string, guestId: string, newName: string): Promise<SeatAnswer> {
   // Authorisation is RLS: a caller who is not a host of this event reads nothing.
   const supabase = await createClient();
   const { data: row, error: readErr } = await supabase
@@ -1079,21 +1081,21 @@ async function giveSpotToSomeoneElse(eventId: string, guestId: string, newName: 
     .eq('guest_id', guestId)
     .is('deleted_at', null)
     .maybeSingle();
-  if (readErr || !row) back('swap_failed');
-  if ((row as { rsvp_status: string }).rsvp_status !== 'pending') back('swap_replied');
+  if (readErr || !row) return seatRefused('swap_failed');
+  if ((row as { rsvp_status: string }).rsvp_status !== 'pending') return seatRefused('swap_replied');
 
   const parsed = parsePersonName(newName);
-  if (!parsed.firstName) back('swap_needs_name');
+  if (!parsed.firstName) return seatRefused('swap_needs_name');
 
   const admin = createAdminClient();
   const { data: ev } = await admin.from('events').select('event_date').eq('event_id', eventId).maybeSingle();
   const day = ((ev?.event_date as string | null) ?? '').slice(0, 10);
-  if (day && manilaTodayISO() > day) back('swap_after_day');
+  if (day && manilaTodayISO() > day) return seatRefused('swap_after_day');
 
   // 1. A NEW KEY FIRST. If this fails nothing else happens.
   const { data: rpcData, error: rpcError } = await supabase.rpc('rotate_guest_qr_token', { p_guest_id: guestId });
   const rotated = rpcData as { ok?: boolean; qr_token?: string } | null;
-  if (rpcError || !rotated?.ok || typeof rotated.qr_token !== 'string') back('swap_failed');
+  if (rpcError || !rotated?.ok || typeof rotated.qr_token !== 'string') return seatRefused('swap_failed');
 
   // 2. The old person's account lets go of the seat.
   const { error: memberErr } = await admin
@@ -1102,11 +1104,11 @@ async function giveSpotToSomeoneElse(eventId: string, guestId: string, newName: 
     .eq('event_id', eventId)
     .eq('guest_id', guestId)
     .eq('member_type', 'guest');
-  if (memberErr) back('swap_failed');
+  if (memberErr) return seatRefused('swap_half');
 
   // 3. The row becomes the new person's. Seat, table, side, role, groups and
   //    count are untouched; everything that was the old person's is cleared.
-  const { error: updErr } = await admin
+  const { data: given, error: updErr } = await admin
     .from('guests')
     .update({
       first_name: parsed.firstName,
@@ -1136,8 +1138,9 @@ async function giveSpotToSomeoneElse(eventId: string, guestId: string, newName: 
     })
     .eq('guest_id', guestId)
     .eq('event_id', eventId)
-    .eq('rsvp_status', 'pending');
-  if (updErr) back('swap_failed');
+    .eq('rsvp_status', 'pending')
+    .select('guest_id');
+  if (updErr || !given?.length) return seatRefused('swap_half');
 
   revalidatePath(`/dashboard/${eventId}/guests/${guestId}`);
   revalidatePath(`/dashboard/${eventId}/guests`);
@@ -1156,7 +1159,7 @@ async function giveSpotToSomeoneElse(eventId: string, guestId: string, newName: 
  * included). Then the Sent ✓ goes back to "Not sent", through the column's ONE
  * writer, because what they were sent no longer opens: "Send them the new one".
  */
-async function newGuestQr(eventId: string, guestId: string, requestedReturn: string): Promise<void> {
+async function newGuestQr(eventId: string, guestId: string, requestedReturn: string): Promise<SeatAnswer> {
   const back =
     requestedReturn.startsWith(`/dashboard/${eventId}/guests`) && isSafeNext(requestedReturn)
       ? requestedReturn
@@ -1166,7 +1169,7 @@ async function newGuestQr(eventId: string, guestId: string, requestedReturn: str
   const { data, error } = await supabase.rpc('rotate_guest_qr_token', { p_guest_id: guestId });
   const rotated = data as { ok?: boolean; reason?: string } | null;
   if (error || !rotated?.ok) {
-    redirect(`${back}${join}error=${rotated?.reason === 'rate_limited' ? 'new_qr_rate_limited' : 'new_qr_failed'}`);
+    return seatRefused(rotated?.reason === 'rate_limited' ? 'new_qr_rate_limited' : 'new_qr_failed');
   }
   await setGuestInvitationSent(eventId, guestId, false);
   revalidatePath(`/dashboard/${eventId}/guests`);
@@ -1182,7 +1185,7 @@ async function newGuestQr(eventId: string, guestId: string, requestedReturn: str
  * owns), called AS the session so `auth.uid()` is the person who tapped.
  * A refusal comes back as a word and lands on the card as a sentence.
  */
-async function thisIsMe(eventId: string, guestId: string, requestedReturn: string): Promise<void> {
+async function thisIsMe(eventId: string, guestId: string, requestedReturn: string): Promise<SeatAnswer> {
   const back =
     requestedReturn.startsWith(`/dashboard/${eventId}/guests`) && isSafeNext(requestedReturn)
       ? requestedReturn
@@ -1197,19 +1200,19 @@ async function thisIsMe(eventId: string, guestId: string, requestedReturn: strin
   revalidatePath(`/dashboard/${eventId}`);
   if (error || !word) {
     if (error) console.error('[supabase-error] guests/[guestId]/actions.ts · rpc:claim_my_couple_row', error);
-    redirect(`${back}${join}error=this_is_me_failed`);
+    return seatRefused('this_is_me_failed');
   }
-  if (word !== 'linked' && word !== 'already_yours') redirect(`${back}${join}error=this_is_me_${word}`);
+  if (word !== 'linked' && word !== 'already_yours') return seatRefused(`this_is_me_${word}`);
   redirect(back);
 }
 
-async function unlinkSeatAccount(eventId: string, guestId: string): Promise<void> {
+async function unlinkSeatAccount(eventId: string, guestId: string): Promise<SeatAnswer> {
   const supabase = await createClient();
   const result = await unlinkSeatFromAccount(supabase, { eventId, guestId });
   revalidatePath(`/dashboard/${eventId}/guests/${guestId}`);
   revalidatePath(`/dashboard/${eventId}/guests`);
   if (!result.ok) {
-    redirect(`/dashboard/${eventId}/guests/${guestId}?error=${encodeURIComponent(`unlink_${result.reason}`)}`);
+    return seatRefused(`unlink_${result.reason}`);
   }
   redirect(`/dashboard/${eventId}/guests/${guestId}?unlinked=1`);
 }
@@ -1248,10 +1251,10 @@ export async function releaseGuestClaim(
   eventId: string,
   guestId: string,
   formData: FormData,
-): Promise<void> {
+): Promise<SeatAnswer> {
   await refuseLimitedHelper(eventId, 'guest_list');
   const asking = await letInFirstRefusal(await createClient(), eventId, [guestId]);
-  if (asking) redirect(`/dashboard/${eventId}/guests/${guestId}?error=${encodeURIComponent(asking)}`);
+  if (asking) return seatRefused(asking);
   // "Give this spot to someone else" rides this door (+0 exports): a release
   // that also hands the seat to a named new person. See giveSpotToSomeoneElse.
   const swapName = String(formData.get('swap_name') ?? '').trim().slice(0, 120);
@@ -1280,9 +1283,7 @@ export async function releaseGuestClaim(
     .maybeSingle();
 
   if (readErr || !row) {
-    redirect(
-      `/dashboard/${eventId}/guests/${guestId}?error=${encodeURIComponent('release_failed')}`,
-    );
+    return seatRefused('release_failed');
   }
 
   const admin = createAdminClient();
@@ -1294,9 +1295,7 @@ export async function releaseGuestClaim(
   });
   const rotated = rpcData as { ok?: boolean; qr_token?: string } | null;
   if (rpcError || !rotated?.ok || typeof rotated.qr_token !== 'string') {
-    redirect(
-      `/dashboard/${eventId}/guests/${guestId}?error=${encodeURIComponent('release_failed')}`,
-    );
+    return seatRefused('release_failed');
   }
 
   // 2 + 3. Only now detach the claim. One statement, scoped to this event.
@@ -1307,9 +1306,7 @@ export async function releaseGuestClaim(
     .eq('event_id', eventId);
 
   if (error) {
-    redirect(
-      `/dashboard/${eventId}/guests/${guestId}?error=${encodeURIComponent('release_failed')}`,
-    );
+    return seatRefused('release_half');
   }
 
   revalidatePath(`/dashboard/${eventId}/guests/${guestId}`);

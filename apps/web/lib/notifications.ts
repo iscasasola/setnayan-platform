@@ -556,7 +556,8 @@ export type NotificationType =
      PICK THEIR CHAPTERS; COORDINATORS ARE EVERYWHERE"; plan §12 Step 4: "a change after booking sends the supplier an
      in-app notice (no email), and the price never changes by itself"). → the booked shop's owner, one notice per change,
      opening their client page. Written by the DATABASE (`set_supplier_where`, 20271300598766) in the same statement
-     that changes the set — never emitNotification. ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271301389353. */
+     that changes the set — never emitNotification. ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271301389353.
+     Also: the hosts changed the PLACE of the event (`lib/place-moved.server.ts`), in the app only too. */
   | 'supplier_where_changed'
   /* 🔗 THE COUPLE ANSWERED A SUPPLIER WHO JOINED FROM THEIR LINK (supplier gate audit G3, 2026-11-02). → the supplier
      who claimed, one notice per answer: "<event> let you in" (opens their client page) or "… did not let you in".

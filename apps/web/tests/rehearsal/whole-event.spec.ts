@@ -227,6 +227,8 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(ask).toBeVisible(LONG);
     await expect(supplier.getByText(/Elena|Marco/).filter({ visible: true }).first()).toBeVisible();
     check('the ask names the couple');
+    // The chat's address leads a supplier on to the client's own page: that one has to wake too.
+    await awake(supplier);
     await supplier.locator('[data-inquiry-answers]:visible').first().getByRole('button', { name: 'Accept', exact: true }).click();
     await expect(supplier.locator('[data-chat-inquiry-card]:visible')).toHaveCount(0, LONG);
     check('accepted: the ask is answered');
@@ -1502,6 +1504,71 @@ test('one whole event, both sides', async ({ browser }) => {
     expect((await stranger.content()).replace(/\D/g, ''), 'in no other spelling either').not.toContain('09170000123');
     check('the stranger’s page does not carry it at all');
   }, [GIFT]);
+
+  const wish = `Mabuhay kayong dalawa! ${run}`;
+  await walk.step(GIFT, 'The guest tells the couple they sent one', () => guest, async (check) => {
+    await open(guest, `/${E.slug}/pabuya`);
+    await awake(guest);
+    await guest.locator('[data-gift-tell]:visible').first().click();
+    // The sheet is drawn at the end of the page, outside the card that opened it.
+    const sheet = guest.getByRole('dialog').filter({ has: guest.locator('[data-gift-send], [data-gift-back]') }).first();
+    await expect(sheet.locator('[data-gift-from="invitation"]')).toContainText(E.guest.lastName, LONG);
+    check('it already knows who they are, from their invitation');
+    await sheet.locator('[data-gift-amount]').fill('2500');
+    await sheet.locator('[data-gift-message]').fill(wish);
+    await sheet.locator('[data-gift-send]').click();
+    await expect(sheet.locator('[data-gift-thanks]')).toBeVisible(LONG);
+    check('they are thanked');
+  }, [GIFT]);
+  await walk.step(GIFT, 'The couple reads the gift and the words', () => couple, async (check) => {
+    await open(couple, `${event}/pabuya`);
+    await couple.locator('[data-gifts-sent-door]:visible').first().click();
+    const row = couple.locator('[data-gift-row="counted"]:visible', { hasText: E.guest.lastName }).first();
+    await expect(row).toBeVisible(LONG);
+    await expect(row).toBeInViewport(LONG);
+    check('the list opens, with no hunting for it');
+    await expect(row).toContainText('2,500');
+    await row.locator('[data-gift-open]').click();
+    await expect(couple.getByText(wish).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('₱2,500, from the guest, with what they wrote');
+  }, [GIFT]);
+
+  // ── L7 · TWO SUPPLIERS LINK UP ──────────────────────────────────────────
+  const PARTNERS = 'L7 · Two suppliers link up';
+  await walk.step(PARTNERS, 'The photographer adds the coordinator', () => supplier, async (check) => {
+    // The other way in, "suppliers you've served with", counts finished and paid bookings of real shops only: never these.
+    await open(supplier, '/vendor-dashboard/partnerships');
+    await awake(supplier);
+    await supplier.locator('[data-preferred-supplier]').first().getByRole('button', { name: 'Add', exact: true }).click();
+    await supplier.getByPlaceholder('Search Setnayan shops').filter({ visible: true }).fill(E.shops.coordinator.name);
+    await supplier.getByRole('button', { name: 'Search', exact: true }).filter({ visible: true }).click();
+    const found = supplier.locator('[data-add-results] > li', { hasText: E.shops.coordinator.name }).first();
+    await expect(found).toBeVisible(LONG);
+    check('found by name');
+    await awake(supplier);
+    await found.locator('button[type="submit"]').click();
+    await expect
+      .poll(() => lookUp(`SELECT count(*) FROM public.vendor_partnerships WHERE recommending_vendor_id = '${SHOP.id}' AND status = 'proposed' AND is_active`).trim(), LONG)
+      .toBe('1');
+    check('the request is sent');
+  });
+  await walk.step(PARTNERS, 'The coordinator accepts, and both see it', () => coordinator, async (check) => {
+    await open(coordinator, '/vendor-dashboard/partnerships');
+    await coordinator.locator('li', { hasText: SHOP.name }).getByRole('button', { name: 'Accept', exact: true }).first().click();
+    await expect
+      .poll(() => lookUp(`SELECT count(*) FROM public.vendor_partnerships WHERE recommending_vendor_id = '${SHOP.id}' AND status = 'accepted' AND is_active`).trim(), LONG)
+      .toBe('1');
+    // "Trusted" waits for the event to be done and paid; the couple still owes the coordinator here, so the tie is what is read.
+    const tied = async (page: Page, other: string) => {
+      await open(page, '/vendor-dashboard/partnerships');
+      const list = page.locator('section', { has: page.getByRole('heading', { name: /Partners \(1\)/ }) }).first();
+      await expect(list).toContainText(other, LONG);
+    };
+    await tied(coordinator, SHOP.name);
+    check('the coordinator sees their partner');
+    await tied(supplier, E.shops.coordinator.name);
+    check('and so does the photographer');
+  }, [PARTNERS]);
 
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.

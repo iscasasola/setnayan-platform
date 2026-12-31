@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { notBookedWords } from '@/lib/crew-days.server';
 import { dayReach, dayChangeRefusal, readDayReach, ROLE_NOT_READ_NOTHING_SAVED } from '@/lib/vendor-role';
 import { DAY_IS_NOT_YOURS, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
@@ -93,6 +94,7 @@ async function requireSongDeskAct(eventId: string, changes = false): Promise<Son
   if (changes && !(await dayReach(supabase, user.id, profile.vendor_profile_id, eventId))) return { ok: false, error: DAY_IS_NOT_YOURS };
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
+  if (!bookings.some((b) => b.eventId === eventId)) return { ok: false, error: await notBookedWords(supabase, profile.vendor_profile_id, eventId) };
 
   // The DECISION lives in lib/song-desk-gate.ts with the identity as an
   // argument. Everything above this line is the part that can only happen in a
@@ -260,7 +262,7 @@ export async function saveDayOfModules(
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   const booking = bookings.find((b) => b.eventId === eventId);
-  if (!booking) return { ok: false, error: 'You are not booked on this event.' };
+  if (!booking) return { ok: false, error: await notBookedWords(supabase, profile.vendor_profile_id, eventId) };
   const reach = await readDayReach(supabase, user.id, profile.vendor_profile_id, eventId);
   if (reach === 'unread') return { ok: false, error: ROLE_NOT_READ_NOTHING_SAVED };
   if (reach !== 'change') return { ok: false, error: TOOLS_ARE_CHOSEN_BY };
@@ -401,7 +403,7 @@ async function requireBookedVendor(eventId: string, changes = false) {
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   if (!bookings.some((b) => b.eventId === eventId)) {
-    return { error: 'You are not booked on this event.' as const };
+    return { error: await notBookedWords(supabase, profile.vendor_profile_id, eventId) };
   }
   const onlyLooks = changes ? await dayChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId) : null;
   if (onlyLooks) return { error: onlyLooks };
@@ -1057,7 +1059,7 @@ export async function hubToolEntry(eventId: string, input: unknown): Promise<Hub
   if (!profile) return { ok: false, error: 'No supplier profile.' };
   const vendorProfileId = profile.vendor_profile_id;
   const bookings = await fetchVendorRoomEvents(supabase, vendorProfileId);
-  if (!bookings.some((b) => b.eventId === eventId)) return { ok: false, error: 'You are not booked on this event.' };
+  if (!bookings.some((b) => b.eventId === eventId)) return { ok: false, error: await notBookedWords(supabase, vendorProfileId, eventId) };
   // Reading a count again (`step` by 0) is open to the whole team; everything else changes the day.
   const onlyLooks = op.op === 'step' && op.by === 0 ? null : await dayChangeRefusal(supabase, user.id, vendorProfileId, eventId);
   if (onlyLooks) return { ok: false, error: onlyLooks };

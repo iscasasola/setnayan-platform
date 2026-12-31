@@ -1,6 +1,8 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readClientsGivenToMe } from '@/lib/clients-given-to-me.server';
+import { CREW_DAY_NOT_GIVEN } from '@/lib/crew-days';
+import { ROLE_NOT_READ_NOTHING_SAVED } from '@/lib/vendor-role';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 /**
@@ -24,4 +26,11 @@ export async function onlyMyCrewDays(client: SupabaseClient, vendorProfileId: st
   if (ids.length === 0) return ids;
   const days = await readCrewDaysOf(client, vendorProfileId);
   return days === 'all' ? ids : days === 'unread' ? [] : ids.filter((id) => days.has(id));
+}
+
+/** What a tool answers when the event isn't among the days it was asked for. */
+export async function notBookedWords(client: SupabaseClient, vendorProfileId: string, eventId: string): Promise<string> {
+  const days = await readCrewDaysOf(client, vendorProfileId);
+  if (days === 'unread') return ROLE_NOT_READ_NOTHING_SAVED;
+  return days === 'all' || days.has(eventId) ? 'You are not booked on this event.' : CREW_DAY_NOT_GIVEN;
 }

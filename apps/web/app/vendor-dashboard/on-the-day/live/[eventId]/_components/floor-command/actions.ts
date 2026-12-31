@@ -18,6 +18,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { shownLabelsByStored } from '@/lib/table-auto-name.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { notBookedWords } from '@/lib/crew-days.server';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { advanceScheduleBlock } from '@/app/_actions/run-of-show';
 import { changeTheSchedule } from '@/lib/change-the-schedule.server';
@@ -69,7 +70,7 @@ async function requireCoordinator(eventId: string) {
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   if (!bookings.some((b) => b.eventId === eventId)) {
-    return { error: 'You are not booked on this event.' as const };
+    return { error: await notBookedWords(supabase, profile.vendor_profile_id, eventId) };
   }
   // Booked here, and as the coordinator: a shop that also coordinates runs the floor only where that is the booking.
   const [booked, coordinator] = await Promise.all([

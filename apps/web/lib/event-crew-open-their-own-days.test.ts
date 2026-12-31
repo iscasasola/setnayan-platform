@@ -6,14 +6,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { CREW_DAY_NOT_GIVEN, CREW_NO_DAY_YET } from '@/lib/crew-days';
+import { CREW_DAY_NOT_GIVEN, CREW_NO_DAY_AHEAD, CREW_NO_DAY_YET } from '@/lib/crew-days';
 
 const Mod = require('node:module');
 const load = Mod._load;
 Mod._load = function (request: string, ...rest: unknown[]) {
   return request === 'server-only' ? {} : load.call(this, request, ...rest);
 };
-const { onlyMyCrewDays, readCrewDaysOf } = require('@/lib/crew-days.server') as typeof import('@/lib/crew-days.server');
+const { notBookedWords, onlyMyCrewDays, readCrewDaysOf } = require('@/lib/crew-days.server') as typeof import('@/lib/crew-days.server');
 
 const SHOP = 'shop-1';
 type Answer = { data: unknown; error: { code?: string; message: string } | null };
@@ -39,7 +39,7 @@ test('not read shows nothing, and is told apart from no day', async () => {
 
 test('one line in its place: who switches it on, no event and no date', () => {
   assert.equal(CREW_DAY_NOT_GIVEN, 'This event isn’t with you. The shop’s owner or a Shop Manager can switch it on under Hub, Crew.');
-  assert.doesNotMatch(CREW_DAY_NOT_GIVEN + CREW_NO_DAY_YET, /\d|\$\{/);
+  assert.doesNotMatch(CREW_DAY_NOT_GIVEN + CREW_NO_DAY_YET + CREW_NO_DAY_AHEAD, /\d|\$\{/);
   const page = src('app/vendor-dashboard/on-the-day/page.tsx');
   const line = page.indexOf('if (notWithCrew) {');
   assert.ok(line > 0 && line < page.indexOf('if (!selected) {'), 'the line comes before the empty Hub');
@@ -52,4 +52,16 @@ test('the one list of the shop’s days asks, and so do the reads that go past t
   assert.match(room.slice(from, room.indexOf('async function readRoomEvents', from)), /readCrewDaysOf\(client, vendorProfileId\)[\s\S]*'unread'\) return \{ events: \[\], complete: false \}/);
   assert.equal(src('app/vendor-dashboard/collections/collections-data.ts').split('onlyMyCrewDays(supabase, vendorId').length - 1, 2);
   assert.equal(src('app/vendor-dashboard/moodboard-library/actions.ts').split('onlyMyCrewDays(await createClient()').length - 1, 4);
+});
+
+test('a tool pressed on a page that was open when the switch went off says the same', async () => {
+  assert.equal(await notBookedWords(client(said([SHOP]), said([])), SHOP, 'e1'), CREW_DAY_NOT_GIVEN);
+  assert.equal(await notBookedWords(client(said([])), SHOP, 'e1'), 'You are not booked on this event.');
+  assert.match(await notBookedWords(client(failed), SHOP, 'e1'), /couldn’t check your role/);
+  for (const f of ['actions.ts', 'shot-list-actions.ts', 'live/[eventId]/_components/floor-command/actions.ts']) assert.match(src(`app/vendor-dashboard/on-the-day/${f}`), /await notBookedWords\(/, f);
+});
+
+test('Today tells a day that is over from no day given', () => {
+  assert.match(src('app/vendor-dashboard/_components/given-clients-today.tsx'), /crew \? \(clients > 0 \? CREW_NO_DAY_AHEAD : CREW_NO_DAY_YET\)/);
+  assert.match(src('lib/given-clients-today.server.ts'), /crewDayRows\(ahead, today, shortDay\), clients: given\.size/);
 });

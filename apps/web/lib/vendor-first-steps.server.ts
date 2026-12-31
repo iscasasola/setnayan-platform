@@ -20,6 +20,7 @@ import {
   PapersAreTheOwners,
   fetchLatestApplication,
   countCompleteRequiredSlots,
+  seedDraftAfterSendBack,
   sentBackSlotKeys,
   verificationSubmitMissing,
   REQUIRED_DOC_COUNT,
@@ -98,7 +99,9 @@ export async function fetchVendorFirstStepsState(
   const papersAreTheOwners = applicationRead === 'the_owners';
   const application = applicationRead === 'the_owners' ? null : applicationRead;
   const checking = papersAreTheOwners && (await shopIsBeingChecked(supabase, vendorProfileId));
-  const uploads = (application?.doc_uploads ?? {}) as DocUploadMap;
+  // Sent back, the paper that needs a new copy is not in: counted as the next draft starts (`seedDraftAfterSendBack`).
+  const filed = (application?.doc_uploads ?? {}) as DocUploadMap;
+  const uploads = application?.status === 'rejected' ? seedDraftAfterSendBack(filed) : filed;
 
   // 🖼 The logo is its own step (owner 2026-10-22), so Your details counts the rest.
   const details = profileChecklist.items.filter((i) => i.key !== 'logo');

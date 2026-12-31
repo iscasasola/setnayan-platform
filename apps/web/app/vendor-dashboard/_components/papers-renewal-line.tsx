@@ -23,7 +23,7 @@ export async function PapersRenewalLine({ supabase, vendorProfileId }: { supabas
   if (!view) return null;
   const now = new Date();
   const spec =
-    renewalNotice({ verified: view.verified, dueAt: view.dueAt, lapsedAt: view.lapsedAt }, now, {
+    renewalNotice({ verified: view.verified, dueAt: view.dueAt, lapsedAt: view.lapsedAt, sent: view.sent, sentBack: view.sentBack }, now, {
       bookings: view.bookings,
       asksBefore: view.asksBefore ?? null,
     }) ??

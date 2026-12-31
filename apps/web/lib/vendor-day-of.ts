@@ -106,21 +106,21 @@ export const DAY_OF_CONSOLE_META: Record<
   photo: {
     eyebrow: 'Shot list & run-of-show',
     blurb:
-      'Everything you need behind the lens — your must-get shots for the day, checked off as you go, against the couple’s live timeline.',
+      'Everything you need behind the lens — your must-get shots for the day, checked off as you go, against the hosts’ live timeline.',
   },
   caterer: {
     eyebrow: 'Final headcount',
     blurb:
-      'The numbers that decide your prep — attending pax and meal splits, pulled live from the couple’s RSVPs.',
+      'The numbers that decide your prep — attending pax and meal splits, pulled live from the hosts’ guest list.',
   },
   band: {
     eyebrow: 'Setlist',
     blurb:
-      'Your set for the day — the songs you play, ready against the couple’s requests so you go on knowing the room.',
+      'Your set for the day — the songs you play, ready against the hosts’ requests so you go on knowing the room.',
   },
   general: {
     eyebrow: 'The Day',
     blurb:
-      'Your day-of view — the events you’re booked on, their live run-of-show, and a quick way into each couple’s brief.',
+      'Your day-of view — the events you’re booked on, their live run-of-show, and a quick way into each event’s brief.',
   },
 };

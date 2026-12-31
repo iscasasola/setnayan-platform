@@ -140,3 +140,38 @@ test('before its time a part counts down, and with nothing left there is nothing
   assert.deepEqual(says(ceremony('done'), dinner('10:45')), { lead: 'in 45m', label: 'Dinner', next: null });
   assert.equal(says(ceremony('done')), null);
 });
+
+test('the clock counts this day’s program: a line on another day is not how long tonight runs', () => {
+  const read = (at: Date, ...blocks: RunOfShowBlock[]) => {
+    const c = deriveDayOfClock(blocks, at);
+    assert.ok(c.mode === 'program');
+    return [c.nextLabel, c.hoursLeftInProgram];
+  };
+  const tonight = block({ block_id: 'a', label: 'Dinner', start_at: '2026-07-16T18:00:00Z', end_at: '2026-07-16T20:00:00Z' });
+  const sendOff = block({ block_id: 'b', label: 'Send-off', start_at: '2026-07-17T01:00:00Z', end_at: '2026-07-17T01:30:00Z' });
+  const brunch = block({ block_id: 'c', label: 'Brunch', start_at: '2026-07-17T10:00:00Z', end_at: '2026-07-17T12:00:00Z' });
+  const leftBehind = block({ block_id: 'd', label: 'Old dinner', start_at: '2027-01-19T18:30:00Z', end_at: '2027-01-19T19:15:00Z' });
+  const fitting = block({ block_id: 'e', label: 'Fitting', start_at: '2026-06-01T09:00:00Z' });
+  // The part after midnight still ends tonight; the next day's brunch and the lines of other months don't count.
+  assert.deepEqual(read(now, fitting, tonight, sendOff, brunch, leftBehind), ['Dinner', 15.5]);
+  // After midnight it is still that night.
+  assert.deepEqual(read(new Date('2026-07-17T00:30:00+08:00'), { ...tonight, run_state: 'done' }, sendOff, brunch), ['Send-off', 1]);
+  // The day before: what comes first, and no hours of a program that has not begun.
+  assert.deepEqual(read(new Date('2026-07-15T10:00:00+08:00'), tonight, leftBehind), ['Dinner', null]);
+  // The day after: the program that was, never the line in January.
+  assert.deepEqual(read(new Date('2026-07-19T10:00:00+08:00'), { ...tonight, run_state: 'done' }, leftBehind), [null, 0]);
+  // An end time a week off is a wrong end time, not a program of 170 hours.
+  assert.deepEqual(read(now, { ...tonight, end_at: '2026-07-23T20:00:00Z' }), ['Dinner', null]);
+});
+
+test('a part somebody started stays on the clock into the next morning', () => {
+  const c = deriveDayOfClock(
+    [
+      block({ block_id: 'a', label: 'Dancing', start_at: '2026-07-15T22:00:00Z', run_state: 'live' }),
+      block({ block_id: 'b', label: 'Brunch', start_at: '2026-07-16T11:00:00Z' }),
+    ],
+    now,
+  );
+  assert.ok(c.mode === 'program');
+  assert.deepEqual([c.currentLabel, c.nextLabel], ['Dancing', 'Brunch']);
+});

@@ -20,7 +20,7 @@
  */
 
 import { deriveRunOfShow, plannedInstant, type RunOfShowBlock } from '@/lib/run-of-show';
-import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
+import { DEFAULT_EVENT_TZ, venueNowMs } from '@/lib/schedule';
 
 export type DayOfClock =
   | {
@@ -41,6 +41,33 @@ export type DayOfClock =
       /** Minutes elapsed since the program's implied start (T-band anchor). */
       minutesElapsed: number;
     };
+
+/** A part that starts before this hour still belongs to the evening before: a send-off at 1 AM ends that program. */
+const NIGHT_ENDS_AT = 6;
+const DAY_MS = 24 * 3600000;
+
+/** The day whose program a time belongs to, `YYYY-MM-DD` on the venue's wall clock. Null = no readable time. */
+function programDay(wallIso: string): string | null {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2})/.exec(wallIso);
+  if (!m) return null;
+  if (Number(m[2]) >= NIGHT_ENDS_AT) return m[1]!;
+  return new Date(Date.parse(`${m[1]}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The parts this clock counts: today's program, and a part somebody started and nobody finished. A line dated on another
+ * day (a fitting in June, a line left behind when a date moved, the second day of a two-day event) says nothing about how
+ * long tonight still runs. With nothing today it is tomorrow's program, else the last one that was, else the first to come.
+ */
+function partsOfThisDay(blocks: ReadonlyArray<RunOfShowBlock>, now: Date): { parts: ReadonlyArray<RunOfShowBlock>; today: boolean } {
+  const today = programDay(new Date(venueNowMs(DEFAULT_EVENT_TZ, now)).toISOString())!;
+  const days = [...new Set(blocks.map((b) => programDay(b.start_at)).filter((d): d is string => d !== null))].sort();
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+  const before = days.filter((d) => d < today);
+  const day = [today, tomorrow].find((d) => days.includes(d)) ?? before[before.length - 1] ?? days[0];
+  if (!day) return { parts: blocks, today: false };
+  return { parts: blocks.filter((b) => b.run_state === 'live' || programDay(b.start_at) === day), today: day === today };
+}
 
 function ms(iso: string): number {
   return new Date(iso).getTime();
@@ -64,7 +91,8 @@ export function deriveDayOfClock(
   const nowMs = now.getTime();
 
   if (blocks.length > 0) {
-    const ros = deriveRunOfShow(blocks, now, DEFAULT_EVENT_TZ);
+    const { parts, today } = partsOfThisDay(blocks, now);
+    const ros = deriveRunOfShow(parts, now, DEFAULT_EVENT_TZ);
     let minutesToNext: number | null = null;
     if (ros.next) {
       // The schedule stores the venue's wall clock; `now` is a real instant.
@@ -76,20 +104,21 @@ export function deriveDayOfClock(
     }
 
     // Hours left in the whole program: the latest end_at, else the latest
-    // start_at, minus now. Clamped at 0 (never negative).
+    // start_at, minus now. Clamped at 0 (never negative), and unknown past a day:
+    // no program runs that long, so such a number is a wrong end time.
     // ⚠ THE OTHER HALF. `minutesToNext` above was lifted to real instants on
     // 2026-08-04 and this loop, sixteen lines below it, was left subtracting a
     // wall clock from a real timestamp — so the same phone showed a correct
     // countdown beside "~14h left" on a program with four hours to run.
     // A half-converted function is harder to spot than an unconverted one.
     let lastMs = Number.NEGATIVE_INFINITY;
-    for (const b of blocks) {
+    for (const b of parts) {
       const end = b.end_at ? plannedInstant(b.end_at, DEFAULT_EVENT_TZ) : null;
       const start = plannedInstant(b.start_at, DEFAULT_EVENT_TZ);
       if (end !== null) lastMs = Math.max(lastMs, end);
       else if (start !== null) lastMs = Math.max(lastMs, start);
     }
-    const hoursLeftInProgram = Number.isFinite(lastMs)
+    const hoursLeftInProgram = Number.isFinite(lastMs) && lastMs - nowMs <= DAY_MS && (today || lastMs <= nowMs)
       ? Math.max(0, Math.round(((lastMs - nowMs) / 3600000) * 10) / 10)
       : null;
 
@@ -125,15 +154,15 @@ export function floorClockWords(clock: Extract<DayOfClock, { mode: 'program' }>)
 }
 
 /**
- * "~4.5h left in the couple’s program" · "~20m left…" under an hour · null when under a minute is left (or unknown).
+ * "~4.5h left in the hosts’ program" · "~20m left…" under an hour · null when under a minute is left (or unknown).
  * Never "~0h left" (supplier walk round 3, 20 Dec 2026: the floor clock said "~0h left" with the last block still to
  * come — a number that reads as "over").
  */
 export function programLeftWords(hoursLeft: number | null): string | null {
   if (hoursLeft == null || !Number.isFinite(hoursLeft)) return null;
-  if (hoursLeft >= 1) return `~${hoursLeft}h left in the couple’s program`;
+  if (hoursLeft >= 1) return `~${hoursLeft}h left in the hosts’ program`;
   const minutes = Math.round(hoursLeft * 60);
-  return minutes >= 1 ? `~${minutes}m left in the couple’s program` : null;
+  return minutes >= 1 ? `~${minutes}m left in the hosts’ program` : null;
 }
 
 /** "2h 15m" / "45m" / "0m" — a compact H/M label from a minute count. */

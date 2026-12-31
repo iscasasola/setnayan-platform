@@ -160,11 +160,14 @@ export function newChapter(blockId: string, label: string, startIso: string, tba
  */
 export function NewChapterSheet({
   lastDay,
+  standsOn = null,
   venues = [],
   onClose,
   onCreate,
 }: {
   lastDay: string | null;
+  /** With no exact day yet: the day the other chapters stand on. A new one starts there, and moves with them later. */
+  standsOn?: string | null;
   /** 🏛 The event's booked venues, offered first. */
   venues?: readonly string[];
   onClose: () => void;
@@ -174,7 +177,7 @@ export function NewChapterSheet({
   const headingId = useId();
   const [label, setLabel] = useState('');
   const [typing, setTyping] = useState(0);
-  const [day, setDay] = useState<string>(lastDay ?? todayDay());
+  const [day, setDay] = useState<string>(lastDay ?? standsOn ?? todayDay());
   const [time, setTime] = useState('');
   const [end, setEnd] = useState('');
   const [venue, setVenue] = useState('');

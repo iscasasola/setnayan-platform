@@ -335,6 +335,8 @@ export default async function EventLayout({ children, panel, params }: Props) {
       // 🧭 A supplier booked here has a page for this client; the hosts' address leads there.
       const clientPage = await supplierClientPageFor(supabase, user.id, eventId);
       if (clientPage) redirect(clientPage);
+    }
+    if (!moderator) {
       notFound();
     }
     // 👁 AN ADMIN'S SUPPORT SEAT (View as host, owner 11 Dec 2026 rulings 26 + "view as 30 minutes"): a limited-helper

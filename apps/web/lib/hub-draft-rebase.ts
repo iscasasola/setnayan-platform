@@ -51,6 +51,12 @@ export type HubDraftRebased = {
   merged: HubDraftPatch;
 };
 
+/** The three name columns, read as words. */
+const namesOf = (e: Record<string, unknown>) => {
+  const words = (v: unknown) => (typeof v === 'string' ? v : null);
+  return { bride_name: words(e.bride_name), groom_name: words(e.groom_name), display_name: words(e.display_name) };
+};
+
 /** Which live values a rebase of `patch` on `current` needs (the based values the draft does not hold). */
 export function hubDraftRebaseNeeds(current: HubDraft, patch: HubDraftPatch, base: HubDraftState): { columns: string[]; canvases: string[]; editorial: boolean } {
   const columns = Object.keys(patch.events ?? {}).filter((c) => c in base.events && !(c in current.events));
@@ -115,7 +121,7 @@ export function rebaseHubDraftPatch(current: HubDraft, patch: HubDraftPatch, raw
   }
   // The line of the two names holds BOTH people: composed again where each host renamed one of them.
   if (clashed.some((c) => c.startsWith('display_name.'))) {
-    const line = mergedCoupleLine(base.events, mine.events, { ...theirsLive.events, ...current.events });
+    const line = mergedCoupleLine(namesOf(base.events), namesOf(mine.events), namesOf({ ...theirsLive.events, ...current.events }));
     if (line && line !== mine.events.display_name) {
       out.events!.display_name = line;
       moved = true;

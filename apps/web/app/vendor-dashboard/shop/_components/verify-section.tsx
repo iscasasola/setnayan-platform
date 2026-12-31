@@ -65,6 +65,8 @@ export type VerifySummary = {
   submitMissing: string[];
   /** 📄 The renewal facts (`readRenewalView`) — absent/null = not read, and the page is drawn as it always was. */
   renewal?: RenewalPageFacts | null;
+  /** 🔁 The renewal can be sent now (`renewalOpenOn`): the upload place takes this year's papers. */
+  renewalOpen?: boolean;
   /** 🎫 The ticket and place in line while waiting (owner 2 Dec 2026, `lib/verify-queue.ts`). Absent = not waiting. */
   queue?: QueuePlace | null;
 };
@@ -87,6 +89,7 @@ export function VerifySection({
   verify: VerifySummary;
 }) {
   const submitted = verify.status === 'pending_review' || verify.status === 'in_review';
+  const nothingToSend = verify.status === 'approved' && !verify.renewalOpen;
   // 📄 Papers renewal (approved design §3 · §6): the shop's state on top of the one upload place.
   const renewalCard = isVerified ? renewalPageCard(verify.renewal, submitted, new Date()) : null;
   // The papers step starts OPEN while papers are still missing — the supplier lands on exactly what to do next.
@@ -158,10 +161,12 @@ export function VerifySection({
             <p className="text-xs" style={{ color: 'var(--m-slate)' }}>
               {verify.ownersOnly
                 ? 'The shop’s owner sends the papers. They stay between the owner and Setnayan.'
-                : isVerified
-                ? 'Setnayan keeps the papers behind every badge. Send yours when they’re handy — your badge stays either way.'
                 : submitted
-                  ? 'Clients trust and message verified shops first. Your papers are in, nothing left for you to do.'
+                ? 'Clients trust and message verified shops first. Your papers are in, nothing left for you to do.'
+                : isVerified && verify.renewalOpen
+                  ? 'Upload this year’s papers here.'
+                : isVerified
+                  ? 'Setnayan keeps the papers behind every badge. Send yours when they’re handy — your badge stays either way.'
                   : 'Clients trust and message verified shops first. Add your four documents and press Submit — Setnayan checks them and confirms.'}
             </p>
           </div>
@@ -209,7 +214,8 @@ export function VerifySection({
         </div>
         )}
 
-        {!submitted && !verify.ownersOnly && verify.measured !== false ? <SubmitBlock missing={verify.submitMissing} /> : null}
+        {/* Approved papers are not sent twice: until the renewal opens there is nothing to submit. */}
+        {nothingToSend ? null : !submitted && !verify.ownersOnly && verify.measured !== false ? <SubmitBlock missing={verify.submitMissing} /> : null}
       </div>
     </section>
   );

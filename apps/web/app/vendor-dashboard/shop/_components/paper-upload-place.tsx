@@ -237,19 +237,21 @@ export function PaperUploadPlace({
   const endedSlots = ROWS.filter((_, i) => standings[i]?.kind === 'ended').map((r) => r.slot as RenewalSlotKey);
   const renewLabel = renewing ? renewalButtonLabel(endedSlots) : null;
   // One tap: once every paper of the renewal is in and read clean, the page presses the SAME Submit itself, so clean
-  // papers restore the shop on the spot (§6). Only after an upload made here — never on a page load.
+  // papers go to Setnayan with that upload (§6). Only after an upload made here — never on a page load.
   const uploadedHere = useRef(false);
   const [sending, startSend] = useTransition();
+  /** Why the papers didn't go by themselves: it stays, and Submit below sends them. */
+  const [notGone, setNotGone] = useState<string | null>(null);
   const ready = renewing && payload.editable && payload.status === 'draft' && renewalReadyToSend(ROWS.map((r) => payload.docMap[r.slot]));
   useEffect(() => {
     if (!ready || !uploadedHere.current) return;
     uploadedHere.current = false;
     startSend(async () => {
       const res = await submitInlineForReview(null, new FormData()).catch(notThrough);
-      if (!res.ok) toast.error(res.error);
+      setNotGone(res.ok ? null : res.error);
       onSaved();
     });
-  }, [ready, onSaved, toast]);
+  }, [ready, onSaved]);
   // 🛡 THE PAPER THAT HOLDS THEM BACK (owner 2026-10-29, v13 note 4 — carried over from the retired pairs): an
   // unverified shop's FIRST missing paper is marked, and [Get verified] (`#docs`) brings it into view.
   const firstMissing = isVerified || locked ? null : (ROWS.find((r) => !slots[r.slot]?.r2_key)?.slot ?? null);
@@ -272,6 +274,7 @@ export function PaperUploadPlace({
   const save = (refs: string[], turnedBack: string[]) => {
     if (refs.length === 0) return;
     setNotSent([]);
+    setNotGone(null);
     setChecking(refs.length);
     start(async () => {
       const fd = new FormData();
@@ -388,7 +391,8 @@ export function PaperUploadPlace({
   return (
     <div className="space-y-4">
       {dialog}
-      {locked ? null : (
+      {/* A renewal asks only for the paper its row names; "your 4 documents" would ask for all of them. */}
+      {locked || renewing ? null : (
         <p className="text-base font-semibold" style={{ color: 'var(--m-ink)' }}>
           {branch ? 'Please upload this branch’s documents here.' : 'Please upload your 4 documents here.'}
         </p>
@@ -435,6 +439,11 @@ export function PaperUploadPlace({
           {sending ? (
             <p className="inline-flex items-center gap-1.5 text-sm" role="status" style={{ color: 'var(--m-ink)' }}>
               Checking your papers…
+            </p>
+          ) : null}
+          {notGone && !sending ? (
+            <p className="text-sn-md text-danger-700" role="alert" data-papers-not-gone="">
+              {notGone} Your papers are saved here. Press Submit for review below to send them.
             </p>
           ) : null}
           {pending && checking > 0 ? (
@@ -565,7 +574,8 @@ export function PaperUploadPlace({
           else if (standing?.kind === 'ended' && st.kind === 'reading') status = { icon: 'wait', text: 'Checking…' };
           else if (standing?.kind === 'ended' && st.kind === 'waiting') status = { icon: 'wait', text: standing.line };
           // 🗑 A filed paper can be taken back while the papers are still the supplier's draft (owner 2 Dec 2026).
-          const removable = !locked && st.isIn && Boolean(s?.r2_key);
+          // A renewal not started yet has no draft to take a paper out of: what it keeps is the approved record.
+          const removable = !locked && st.isIn && Boolean(s?.r2_key) && (Boolean(branch) || payload.applicationId !== null);
           // 🔎 What the reader thought this copy was, when it was refused (owner 2 Dec 2026).
           const saw = st.kind === 'refused' ? sawLine(lastSaid[row.slot]?.saw) : null;
           const tip =
@@ -636,7 +646,7 @@ export function PaperUploadPlace({
                       </div>
                     ))}
                   </dl>
-                  {locked ? null : (
+                  {!removable ? null : (
                     <p className="text-xs" style={{ color: MUTE }}>
                       Something wrong? Upload a clearer copy, or slide this paper left to remove it.
                     </p>

@@ -26,7 +26,7 @@ export function GuestSeatDoors({
   const [giving, setGiving] = useState(false);
   return (
     <div className="space-y-2 py-2" data-seat-doors="">
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         {canGive ? (
           <button
             type="button"

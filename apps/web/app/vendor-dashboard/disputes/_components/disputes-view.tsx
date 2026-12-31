@@ -1,6 +1,8 @@
+import Link from 'next/link';
 import { ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { relativeTime } from '@/lib/activity';
 import { formatCount } from '@/lib/format-number';
+import { routes } from '@/lib/routes';
 import type { Paged } from '@/lib/paginate';
 import { Fold } from '@/app/_components/fold';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -62,12 +64,15 @@ export function DisputesView({
   incomplete,
   paged,
   keepParams,
+  openReports = 0,
 }: {
   rows: DisputeRow[];
   /** The read did not reach the end — some (or all) disputes are missing. */
   incomplete: boolean;
   paged: Paged<DisputeRow>;
   keepParams: string;
+  /** Problems the hosts reported to Setnayan about this shop, not settled yet (they stand on Today); null = could not be read. */
+  openReports?: number | null;
 }) {
   const openCount = rows.filter((r) => r.status === 'open').length;
   return (
@@ -105,10 +110,24 @@ export function DisputesView({
         ) : null}
 
         {rows.length === 0 && !incomplete ? (
-          <ToolEmpty data="disputes">
-            <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 flex-none" style={{ color: 'rgb(var(--color-ok))' }} strokeWidth={1.8} />
-            <span>No disputes — nice work. If a couple ever raises one, the team reviews it first.</span>
-          </ToolEmpty>
+          openReports === 0 ? (
+            <ToolEmpty data="disputes">
+              <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 flex-none" style={{ color: 'rgb(var(--color-ok))' }} strokeWidth={1.8} />
+              <span>No disputes — nice work. If a couple ever raises one, the team reviews it first.</span>
+            </ToolEmpty>
+          ) : (
+            // 🤝 Never "nice work" while a reported problem is open, or while we could not look (walk, 31 Dec 2026).
+            <ToolEmpty data="disputes-reported">
+              <span>
+                {openReports === null
+                  ? 'No disputes on this page. We couldn’t check for reported problems just now. '
+                  : `No disputes on this page. Setnayan is looking at ${formatCount(openReports)} reported ${openReports === 1 ? 'problem' : 'problems'} about your bookings. `}
+                <Link href={routes.vendorDashboard.index()} className="font-semibold text-link underline underline-offset-2">
+                  See Today
+                </Link>
+              </span>
+            </ToolEmpty>
+          )
         ) : rows.length > 0 ? (
           <>
             <ul id="disputes-list" className="sn-frame scroll-mt-24 px-4 py-1">

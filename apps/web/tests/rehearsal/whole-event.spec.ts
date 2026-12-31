@@ -1415,6 +1415,10 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(supplier.getByText(/reported a problem/).filter({ visible: true }).first()).toBeVisible(LONG);
     await expect(supplier.getByText(wrong)).toHaveCount(0);
     check('told that there is a problem, and nothing more');
+    await open(supplier, '/vendor-dashboard/disputes');
+    await expect(supplier.getByText(/Setnayan is looking at 1 reported problem about your bookings/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(supplier.getByText(/nice work/)).toHaveCount(0);
+    check('and their Disputes page does not say all is well');
   });
 
   const settled = `The studio prints the album again and brings it to you. ${run}`;
@@ -1631,6 +1635,32 @@ test('one whole event, both sides', async ({ browser }) => {
     check('the rule is saved');
     await expect(kept).toContainText(`${2 * confirmed} cups`);
     check(`2 cups for each of ${confirmed} guests coming`);
+  });
+
+  // ── L10 · THE SOUVENIR TABLE ────────────────────────────────────────────
+  const SOUVENIR = 'L10 · The souvenir table';
+  await walk.step(SOUVENIR, 'The couple hands the guest a souvenir, takes it back, and hands it again', () => couple, async (check) => {
+    const handed = () => Number(lookUp(`SELECT count(*) FROM public.guest_souvenir_claims WHERE event_id = '${E.eventId}'`).trim());
+    await open(couple, `${event}/guests/souvenirs`);
+    const find = couple.getByPlaceholder('…or find a guest by name');
+    const pick = async () => {
+      await find.fill(E.guest.lastName);
+      await couple.locator('ul li button:visible', { hasText: E.guest.lastName }).first().click();
+    };
+    await pick();
+    await button(couple, 'Confirm souvenir given').click();
+    await expect(couple.getByText(/Souvenir given/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect.poll(handed, LONG).toBe(1);
+    check('given, and counted');
+    await button(couple, 'Undo').click();
+    await expect.poll(handed, LONG).toBe(0);
+    check('taken back');
+    await pick();
+    await button(couple, 'Confirm souvenir given').click();
+    await expect.poll(handed, LONG).toBe(1);
+    await again(couple);
+    await expect(couple.getByText(/^1$/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('given again, and still counted after a reload');
   });
 
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────

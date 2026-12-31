@@ -364,13 +364,14 @@ export default async function VendorOnTheDayLivePage({
   const dayPart = ownShop ? await readDayReach(supabase, user.id, profile.vendor_profile_id, eventId) : 'day';
   const look = dayPart === null || dayPart === 'unread';
   const reviewQr = has('review_qr') ? await guestReviewQr(profile.business_slug, eventId) : null;
+  const workOnly = (id: string) => id === 'vendor_papic' || id === 'delivery_handover';
   const linkModules = modules
     .map((m) => ({ mod: m, href: liveToolHref(m.id, eventId, clientPages) }))
     .filter(
       (x): x is { mod: (typeof modules)[number]; href: string } =>
         x.href != null && !(x.mod.id === 'vendor_papic' && !papicEnabled) &&
         // Handing over and taking photos are work: not drawn for somebody who only looks.
-        !(look && (x.mod.id === 'vendor_papic' || x.mod.id === 'delivery_handover')),
+        !(look && workOnly(x.mod.id)),
     );
 
   // ── THE v13 EVENT HUB ROW (owner "Approved." 2026-10-29; prototype `renderEventHub`) ────────────────────────
@@ -405,6 +406,7 @@ export default async function VendorOnTheDayLivePage({
     <EventDayBody
       toolsUnread={savedTools.state === 'unread'}
       noTools={modules.length === 0}
+      workToolsOnly={look && modules.length > 0 && modules.every((m) => workOnly(m.id))}
       eventId={eventId}
       view={view}
       bar={{

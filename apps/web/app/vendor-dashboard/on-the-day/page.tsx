@@ -95,7 +95,7 @@ import {
   VendorStatusUpdates,
 } from './_components/on-demand';
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
-import { isCoordinatorTrade } from '@/lib/coordinator-trade';
+import { isCoordinatorTrade, onlyCoordinates, shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
 import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
@@ -457,7 +457,7 @@ export default async function VendorOnTheDayPage({
         attending,
         opensClient,
       }),
-      crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, coordinator: isCoordinatorTrade(profile.services), event: selected, open }),
+      crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, services: profile.services, event: selected, open }),
     ]);
     const blocks = selected.lock == null ? await fetchRunOfShowBlocks(selected.eventId) : null;
     const pages = pagesBody({
@@ -490,7 +490,7 @@ export default async function VendorOnTheDayPage({
 
   let body: ReactNode;
   if (seg === 'crew') {
-    body = await crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, coordinator: isCoordinatorTrade(profile.services), event: selected, open });
+    body = await crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, services: profile.services, event: selected, open });
   } else if (seg === 'pages') {
     // 📊 The Schedule row's live count — the SAME run-of-show read Set up makes (one read, never one per row). Not asked
     // for a locked event: a locked supplier causes no read of the couple's details.
@@ -875,15 +875,14 @@ async function crewBody({
   supabase,
   userId,
   vendorProfileId,
-  coordinator,
+  services,
   event,
   open,
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   userId: string;
   vendorProfileId: string;
-  /** Is this shop the coordinator trade? Only its crew's scanner opens — the crew's words say so. */
-  coordinator: boolean;
+  services: readonly string[] | null | undefined;
   event: HubEvent;
   open: boolean;
 }): Promise<ReactNode> {
@@ -899,7 +898,7 @@ async function crewBody({
     );
   }
   const [crew, teamRows, grantRows] = await Promise.all([
-    readCrew({ supabase, userId, vendorProfileId, coordinator, event }),
+    readCrew({ supabase, userId, vendorProfileId, services, event }),
     fetchVendorTeam(supabase, vendorProfileId).catch(() => null),
     supabase
       .from('vendor_event_access_grants')
@@ -955,17 +954,18 @@ async function readCrew({
   supabase,
   userId,
   vendorProfileId,
-  coordinator,
+  services,
   event,
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   userId: string;
   vendorProfileId: string;
-  coordinator: boolean;
+  services: readonly string[] | null | undefined;
   event: HubEvent;
 }): Promise<ReactNode> {
   if (!canManageVendor(await resolveVendorRole(supabase, userId).catch(() => null))) return null;
-  const [codeRes, passRes] = await Promise.all([
+  const [coordinates, codeRes, passRes] = await Promise.all([
+    shopCoordinatesEvent(createAdminClient(), { eventId: event.eventId, vendorProfileId }),
     supabase
       .from('vendor_crew_codes')
       .select('token, ends_at')
@@ -979,6 +979,9 @@ async function readCrew({
       .eq('event_id', event.eventId)
       .order('requested_at', { ascending: true }),
   ]);
+  // 🧭 Is the shop the coordinator HERE? Only then does its crew's scanner open, and the crew's words say so. What the
+  // hosts booked answers; not read, only a shop that does nothing else is taken for one.
+  const coordinator = coordinates ?? onlyCoordinates(services);
   const unreadable = Boolean(codeRes.error || passRes.error);
   if (codeRes.error) logQueryError('VendorOnTheDay.crewCode', codeRes.error, { eventId: event.eventId }, 'graceful_degrade');
   if (passRes.error) logQueryError('VendorOnTheDay.crewPasses', passRes.error, { eventId: event.eventId }, 'graceful_degrade');

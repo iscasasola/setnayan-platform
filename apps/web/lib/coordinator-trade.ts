@@ -63,6 +63,11 @@ export function isCoordinatorTrade(services: readonly string[] | null | undefine
   return (services ?? []).some((s) => COORDINATOR_TRADE_SET.has(s));
 }
 
+/** True when the shop lists services and EVERY one of them is the coordinator trade: it does nothing else. */
+export function onlyCoordinates(services: readonly string[] | null | undefined): boolean {
+  return (services ?? []).length > 0 && (services ?? []).every((s) => COORDINATOR_TRADE_SET.has(s));
+}
+
 /** The `event_vendors.status` values that mean BOOKED — the one set in `lib/booked-status.ts` (C2), re-exported so
  *  the coordinator gates keep their names. `current_coordinator_booked_event_ids()` reads the same SQL twin. */
 export { BOOKED_EVENT_VENDOR_STATUSES };
@@ -95,8 +100,8 @@ export type ShopBookingOnEvent = {
   /** The shop owner's and team members' account ids. */
   userIds: readonly (string | null | undefined)[];
   /**
-   * The database's own answer for THIS booking (`booking_is_a_coordinators` — the shop's list OR the booked card,
-   * owner 30 Nov 2026). When given it decides; absent, the shop's own list does (the narrower, older answer).
+   * The database's own answer for THIS booking (`booking_is_a_coordinators` — what the hosts booked,
+   * owner 30 Nov 2026). When given it decides; absent (not read), only a shop that does nothing but coordination is one.
    */
   coordinatorBooking?: boolean;
 };
@@ -112,7 +117,7 @@ export function bookedSupplierFacts(
   const out = new Map<string, { bookedSupplier: boolean; bookedCoordinator: boolean }>();
   for (const row of rows) {
     if (!isBookedStatus(row.status)) continue;
-    const coordinator = row.coordinatorBooking ?? isCoordinatorTrade(row.services);
+    const coordinator = row.coordinatorBooking ?? onlyCoordinates(row.services);
     for (const id of row.userIds) {
       if (!id) continue;
       const prev = out.get(id);
@@ -124,11 +129,11 @@ export function bookedSupplierFacts(
 
 /**
  * 🧭 IS THIS BOOKING A COORDINATOR'S? — the ONE rule, and it is the DATABASE's: `public.booking_is_a_coordinators`
- * (migration 20271370082367), read by RPC so TypeScript holds no second copy. One `event_vendors` row is a
- * coordinator's when the shop's services are the coordinator trade, OR the CARD the couple booked
- * (`event_vendors.service_id` → `vendor_services.category`, a card of that shop) is — owner 30 Nov 2026, "Yes, seat
- * follows card" — OR, for a supplier with no shop, the row's own category is. Every list is
- * `services_make_a_coordinator`, mirrored by `isCoordinatorTrade`.
+ * (migration 20271417500466), read by RPC so TypeScript holds no second copy. It follows what the hosts BOOKED (owner
+ * 30 Nov 2026, "Yes, seat follows card"): the booked card, a service asked for on the line, a line of its package or the
+ * line's own category is coordination; or the hosts already said so for a shop that offers it; or the shop does nothing
+ * but coordination and the booking names no other service. Every list is `services_make_a_coordinator`, mirrored by
+ * `isCoordinatorTrade`.
  * An answer that could not be read is NOT a coordinator (said in the log): access is never opened on a guess.
  */
 export async function bookingIsACoordinators(
@@ -160,9 +165,10 @@ export async function bookingsThatAreACoordinators(
 
 /**
  * 🧭 AM I THE BOOKED COORDINATOR OF THIS EVENT? — the caller's own answer, `public.is_booked_coordinator(event)`, which
- * asks `booking_is_a_coordinators` of each of the caller's booked rows (the shop's list OR the booked card). For the
- * supplier's own screens, which hold only their own session. A refused read falls back to the shop's own list
- * (`isCoordinatorTrade`) — never wider than before the card rule, said in the log. The database re-checks every write.
+ * asks `booking_is_a_coordinators` of each of the caller's booked rows. For the supplier's own screens, which hold only
+ * their own session. A refused read answers yes only for a shop that does nothing but coordination (`onlyCoordinates`) —
+ * a shop with other services may be on the event for one of those — and is said in the log. The database re-checks every
+ * write.
  */
 export async function askIsBookedCoordinator(
   client: SupabaseClient,
@@ -171,8 +177,40 @@ export async function askIsBookedCoordinator(
 ): Promise<boolean> {
   const { data, error } = await client.rpc('is_booked_coordinator', { p_event_id: eventId });
   if (error) {
-    console.error('[askIsBookedCoordinator] unread — the shop list decides:', error.message, { event_id: eventId });
-    return isCoordinatorTrade(shopServices);
+    console.error('[askIsBookedCoordinator] unread — only a shop that does nothing else is one:', error.message, { event_id: eventId });
+    return onlyCoordinates(shopServices);
   }
   return data === true;
+}
+
+/**
+ * 🧭 IS THIS SHOP THE COORDINATOR OF THIS EVENT? — the same fact asked of ONE shop's booked rows on it, for the screens
+ * and actions that act as that shop (a person may own two). `null` when it could not be read: the caller opens nothing
+ * on it and says so. The CALLER has proved the shop is booked here; the admin client reads the rows (no shop reads
+ * `event_vendors`).
+ */
+export async function shopCoordinatesEvent(
+  admin: SupabaseClient,
+  { eventId, vendorProfileId }: { eventId: string; vendorProfileId: string },
+): Promise<boolean | null> {
+  const { data, error } = await admin
+    .from('event_vendors')
+    .select('vendor_id')
+    .eq('event_id', eventId)
+    .eq('marketplace_vendor_id', vendorProfileId)
+    .in('status', [...BOOKED_EVENT_VENDOR_STATUSES]);
+  if (error || !data) {
+    console.error('[shopCoordinatesEvent] the bookings unread:', error?.message, { event_id: eventId });
+    return null;
+  }
+  const answers = await Promise.all(
+    (data as { vendor_id: string }[]).map((r) => admin.rpc('booking_is_a_coordinators', { p_event_vendor_id: r.vendor_id })),
+  );
+  if (answers.some((a) => a.data === true)) return true;
+  const unread = answers.find((a) => a.error);
+  if (unread) {
+    console.error('[shopCoordinatesEvent] the booking fact unread:', unread.error?.message, { event_id: eventId });
+    return null;
+  }
+  return false;
 }

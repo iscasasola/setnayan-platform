@@ -5,14 +5,11 @@ import { withoutAlbumRefs } from '@/lib/put-photo-on-my-page';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { servicesReturnBase } from '@/lib/vendor-services-return';
-import { QUOTE_RETURN_FIELD, QUOTE_RETURN_PARAM, quoteReturnPath, quoteReturnWithCard } from '@/lib/quote-card-return';
+import { QUOTE_RETURN_FIELD, quoteReturnPath, quoteReturnWithCard } from '@/lib/quote-card-return';
 import {
   CARD_QUEUE_FIELD,
-  CARD_QUEUE_PARAM,
   CARD_SPECIALTIES_FIELD,
-  CARD_SPECIALTIES_PARAM,
   cardMakerQueueHref,
-  encodeCardSpecialties,
   parseCardQueue,
   parseCardSpecialties,
 } from '@/lib/card-queue';
@@ -1255,7 +1252,7 @@ async function titleForCard(
  * `attempt`: how often this save was worked out again because the card moved while it was being written. The form posts
  * one argument; only the save itself passes the second.
  */
-export async function commitVendorService(posted: FormData, attempt = 0): Promise<void> {
+export async function commitVendorService(posted: FormData, attempt = 0): Promise<void | { status: 'error'; message: string }> {
   let formData = posted;
   const { supabase, profile, userId } = await ensureProfile();
 
@@ -1266,61 +1263,24 @@ export async function commitVendorService(posted: FormData, attempt = 0): Promis
   let publish: boolean;
   // `let`: a NEW card asked to go live past the plan's live total is saved hidden instead (see `heldHidden`).
 
-  // PR-C — preserve claim context across a validation bounce. When a claim-
-  // driven first-service CREATE fails validation, the plain
-  // `${await servicesReturnBase()}?error=…` redirect would drop the claim_token and
-  // strand the vendor on the generic list (no banner, no registration on retry).
-  // So on the claim-driven CREATE path we route failures back to the guided
-  // /services/new/<category>?claim=<token>&error=… page instead, keeping the
-  // banner + threaded token alive through the retry. The category for the URL is
-  // the form's chosen category (CREATE always carries a valid one); if it's not a
-  // known category we fall back to the generic list rather than build a bad URL.
+  // A create opened from a couple's link carries its token; the made card is registered to that couple's plan (below).
   const claimTokenRaw0 = formData.get('claim_token');
   const claimToken =
     typeof claimTokenRaw0 === 'string' && claimTokenRaw0.length > 0
       ? claimTokenRaw0
       : null;
-  const formCategoryRaw = formData.get('category');
-  const formCategory =
-    typeof formCategoryRaw === 'string' && CATEGORY_SET.has(formCategoryRaw)
-      ? formCategoryRaw
-      : null;
-  // THE MAKER ASKS TO BE RETURNED TO (supplier-easy step 3, 2026-10-14). A refusal used to land on My Shop with
-  // the card's screen gone; the maker now names its own address (`return_to`), allowlisted to the card screens, so
-  // the supplier reads the sentence ON the card — and a new card's typing is offered back from the device keep.
-  const returnToRaw = formData.get('return_to');
-  const returnTo =
-    typeof returnToRaw === 'string' && /^\/vendor-dashboard\/services\/(new(\/[a-z0-9_]+)?|[0-9a-f-]{36})$/i.test(returnToRaw)
-      ? returnToRaw
-      : null;
   // ＋ OPENED FROM A QUOTE (owner 11 Nov 2026, the quote's "Make a new card" door): where the quote is — checked
-  // (`quoteReturnPath`, only the two pages that draw the quote, never an open redirect). A refusal keeps it on the
-  // maker's address; a new card's save returns there with the card (below).
+  // (`quoteReturnPath`, only the two pages that draw the quote, never an open redirect). A new card's save returns there
+  // with the card (below).
   const quoteReturn = quoteReturnPath(formData.get(QUOTE_RETURN_FIELD));
   // ➕ MAKE N CARDS (ruling 5820): the services still to make after this one — checked (`parseCardQueue`), only on a
-  // CREATE. A refusal keeps them on the card's address; a made card opens the next one's maker (below).
+  // CREATE. A made card opens the next one's maker (below).
   const cardQueue = isCreate ? parseCardQueue(formData.get(CARD_QUEUE_FIELD)) : [];
   // 🏷 …and each queued service's own specialties, carried to its card (pre-ticked there, saved only with that card).
   const queuedSpecialties = parseCardSpecialties(formData.get(CARD_SPECIALTIES_FIELD), cardQueue);
-  const back = async (msg: string) => {
-    if (returnTo && !(isCreate && claimToken)) {
-      const keepQuote = quoteReturn ? `&${QUOTE_RETURN_PARAM}=${encodeURIComponent(quoteReturn)}` : '';
-      const keepSp = encodeCardSpecialties(queuedSpecialties, cardQueue);
-      const keepQueue =
-        cardQueue.length > 0
-          ? `&${CARD_QUEUE_PARAM}=${cardQueue.join(',')}${keepSp ? `&${CARD_SPECIALTIES_PARAM}=${encodeURIComponent(keepSp)}` : ''}`
-          : '';
-      return redirect(`${returnTo}?error=${encodeURIComponent(msg)}${keepQuote}${keepQueue}`);
-    }
-    if (isCreate && claimToken && formCategory) {
-      return redirect(
-        `/vendor-dashboard/services/new/${formCategory}?claim=${encodeURIComponent(
-          claimToken,
-        )}&error=${encodeURIComponent(msg)}`,
-      );
-    }
-    return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(msg)}`);
-  };
+  // 🗣 A REFUSAL IS ANSWERED, never a move to another address: the maker says it by its button and everything typed, and
+  // every photo, stays on the open card (`NotThroughForm`).
+  const back = (message: string) => ({ status: 'error' as const, message });
 
   // 🧑‍🤝‍🧑 WHO MAY SAVE A CARD. `save_vendor_service` runs with the service role, so no row policy stands behind this
   // save. A Shop Manager saves everything. Marketing changes a card's words and photos only (owner 19 Nov 2026; the

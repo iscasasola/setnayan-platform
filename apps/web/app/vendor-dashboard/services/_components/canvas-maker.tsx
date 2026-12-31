@@ -596,7 +596,9 @@ export function CanvasMaker({
    * What was typed is held in this browser (never in our database) and OFFERED BACK on return — never restored
    * silently. An existing card and a copy are exempt: they asked for THAT card.
    */
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearKeep = useCallback(() => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
     try {
       window.localStorage.removeItem(keepKey);
     } catch {
@@ -618,10 +620,9 @@ export function CanvasMaker({
   useEffect(() => {
     const form = formRef.current;
     if (!form || isEdit) return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
     const hold = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
+      if (holdTimer.current) clearTimeout(holdTimer.current);
+      holdTimer.current = setTimeout(() => {
         const fields: [string, string][] = [];
         for (const el of Array.from(form.elements)) {
           const node = el as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -648,14 +649,12 @@ export function CanvasMaker({
     };
     form.addEventListener('input', hold);
     form.addEventListener('change', hold);
-    form.addEventListener('submit', clearKeep);
     return () => {
-      if (timer) clearTimeout(timer);
+      if (holdTimer.current) clearTimeout(holdTimer.current);
       form.removeEventListener('input', hold);
       form.removeEventListener('change', hold);
-      form.removeEventListener('submit', clearKeep);
     };
-  }, [keepKey, clearKeep, isEdit]);
+  }, [keepKey, isEdit]);
 
   /**
    * Put a kept card back. React-owned fields (name, kind, coverage) go through state; everything inside the shipped
@@ -1130,7 +1129,10 @@ export function CanvasMaker({
       e.preventDefault();
       setAskResult(null);
       setSheet('ask');
+      return;
     }
+    // The device's copy goes only with a card that is really sent; one that is refused or lost is held again (`onHeldBack`).
+    if (!isEdit) clearKeep();
   };
 
   const typeWord = SUPPLIER_TYPE_WORD[supplierType];
@@ -1286,6 +1288,7 @@ export function CanvasMaker({
           ref={formRef}
           action={commitVendorService}
           onSubmit={onSubmit}
+          onHeldBack={() => formRef.current?.dispatchEvent(new Event('input'))}
           // ⏎ RETURN NEVER SAVES THE CARD (owner 2026-11-04, "after i placed the price, it finished") — it moves to the
           // next field. Create / Save is the only way to save. lib/return-moves-on.ts
           onKeyDown={returnMovesOn}

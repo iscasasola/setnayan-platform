@@ -48,6 +48,7 @@ import {
 } from '@/lib/store-shell';
 import { iapAvailable } from '@/lib/iap/iap-gate';
 import { HOST_PREVIEW_PASS_COOKIE_NAME } from '@/lib/pass-account-rule';
+import { markTheMoveAfterASave } from '@/lib/after-a-save-moves';
 import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/shop-console-path';
 import { DOOR_COOKIE, DOOR_HEADER, DOOR_LABELS, appShellDoor, doorRoute } from '@/lib/doors';
 import { siteOrigin } from '@/lib/site-origin';
@@ -301,6 +302,8 @@ export async function middleware(request: NextRequest) {
   // and back (Next does not hand a layout its URL). ALWAYS overwritten, so a
   // client cannot supply its own; `updateSession` forwards request headers.
   request.headers.set(REQUEST_PATH_HEADER, requestPathOf(request.nextUrl));
+  // ⤴ A save on a risen page that ends in a redirect: the page it names is drawn whole (lib/after-a-save-moves.ts).
+  markTheMoveAfterASave(request.method, request.headers);
   // 🚪 OFF a door host the door flag comes only from an app shell (`appShellDoor`: the `SetnayanBusiness` user agent
   // or the `setnayan-door` cookie, lib/doors.ts) — ALWAYS overwritten, so a browser cannot hand in its own. (A door
   // host's own branch in `middlewareCore` sets the door it serves on top.)

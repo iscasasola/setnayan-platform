@@ -10,7 +10,7 @@ import { RiseRoute } from '@/app/_components/rise/rise-route';
  */
 export default function RisenNewServiceLayout({ children }: { children: ReactNode }) {
   return (
-    <RiseRoute page kind="stack" title="New service" data="service-maker-new">
+    <RiseRoute page kind="stack" title="New service" data="service-maker-new" steps="/vendor-dashboard/services/new">
       {children}
     </RiseRoute>
   );

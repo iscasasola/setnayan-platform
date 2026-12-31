@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { dayReach } from '@/lib/vendor-role';
+import { canManageVendor, dayReach, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { saveDayOfOverride } from '@/lib/vendor-dayof-config';
@@ -261,6 +261,9 @@ export async function saveDayOfModules(
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   const booking = bookings.find((b) => b.eventId === eventId);
   if (!booking) return { ok: false, error: 'You are not booked on this event.' };
+  if (!canManageVendor(await resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id).catch(() => null))) {
+    return { ok: false, error: 'The owner or a Shop Manager chooses these.' };
+  }
   // The booking fee unlocks the event (owner, 2026-09-20). No-op while the flag
   // is off; a refused or missing fee read always returns null (fail open).
   const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
@@ -280,7 +283,7 @@ export async function saveDayOfModules(
     eventId,
     sanitized,
   );
-  if (!res.ok) return { ok: false, error: res.error ?? 'Could not save.' };
+  if (!res.ok) return { ok: false, error: shopRefusal('saveDayOfModules', { message: res.error ?? 'unknown' }) };
 
   revalidatePath('/vendor-dashboard/on-the-day');
   return { ok: true };

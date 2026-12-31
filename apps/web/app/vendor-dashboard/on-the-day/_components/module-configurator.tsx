@@ -31,9 +31,12 @@ export type ConfiguratorModule = {
 export function ModuleConfigurator({
   eventId,
   modules,
+  mayChange = true,
 }: {
   eventId: string;
   modules: ConfiguratorModule[];
+  /** False for a teammate who works the event but doesn't choose the shop's tools: the switches show, and don't turn. */
+  mayChange?: boolean;
 }) {
   const [state, setState] = useState<Record<string, boolean>>(
     () => Object.fromEntries(modules.map((m) => [m.id, m.enabled])),
@@ -76,7 +79,7 @@ export function ModuleConfigurator({
   // The save starts at the press, never inside `setState((prev) => …)`: React may run that function again while a save
   // is on its way, and each run would send another one.
   function toggle(id: string, gated: boolean | undefined) {
-    if (gated) return;
+    if (gated || !mayChange) return;
     const next = { ...shown.current, [id]: !shown.current[id] };
     shown.current = next;
     queued.current = next;
@@ -104,6 +107,7 @@ export function ModuleConfigurator({
           </Explain>
         </span>
       </div>
+      {mayChange ? null : <p className="py-2 text-[13px] text-[color:var(--m-slate-2)]">The owner or a Shop Manager chooses these.</p>}
       {error ? (
         <p role="alert" className="py-2 text-[13px] font-semibold text-[rgb(var(--color-danger))]">
           {error}
@@ -127,7 +131,7 @@ export function ModuleConfigurator({
                 aria-checked={on && !gated}
                 aria-label={m.label}
                 onClick={() => toggle(m.id, gated)}
-                disabled={gated}
+                disabled={gated || !mayChange}
                 className={SWITCH_BUTTON}
               >
                 <SwitchTrack on={on && !gated} />

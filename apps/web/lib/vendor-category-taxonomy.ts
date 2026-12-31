@@ -32,7 +32,7 @@
  * re-keying a tile the couple-side still points to, which types alone can't see.
  */
 import { VENDOR_CATEGORY_LABEL, type VendorCategory } from './vendors';
-import type { WeddingTile } from './taxonomy';
+import { TAXONOMY_MAP, TILE_PARENT, type WeddingTile } from './taxonomy';
 import type { TaxonomySnapshot } from './taxonomy-db';
 
 /** Why a couple-side category has no marketplace tile (bucket C). */
@@ -292,18 +292,35 @@ export function tilesForVendorCategories(
   categories: readonly string[] | null | undefined,
 ): string[] | null {
   if (!categories) return null;
+  const tiles = tilesOfServiceNames(categories);
+  return tiles.length > 0 ? tiles : null;
+}
+
+/**
+ * THE ONE TRANSLATION, for both sides of the day (31 Dec 2026): every name a service is stored under → its tile(s).
+ *
+ * `vendor_profiles.services` does NOT hold tiles, whatever older comments say: sign-up writes the coarse category
+ * (`photographer`) and the service itself (`photography`), Settings writes the service, and a card carries either. The
+ * event's side was translated, the shop's side was not, so a photographer's own names met no tile and their Hub started
+ * with no tool at all. Read a stored name only through here.
+ *
+ * A coarse category gives its tiles; a tile stays itself; a service gives the tile it is filed under. A category without
+ * a tile (`officiant`, `misc`…) gives nothing. A name nobody knows passes through and matches no tool.
+ * 🔒 lib/every-service-name-has-its-tools.test.ts
+ */
+export function tilesOfServiceNames(names: readonly string[] | null | undefined): string[] {
   const table = VENDOR_CATEGORY_CANONICAL as Record<string, CanonicalMapping | undefined>;
   const out = new Set<string>();
-  for (const raw of categories) {
+  for (const raw of names ?? []) {
     if (typeof raw !== 'string') continue;
-    const mapping = table[raw];
-    if (!mapping) {
-      out.add(raw);
-      continue;
+    const mapping = Object.hasOwn(table, raw) ? table[raw] : undefined;
+    if (mapping?.kind === 'tile') out.add(mapping.tile);
+    else if (mapping?.kind === 'tiles') for (const t of mapping.tiles) out.add(t);
+    else if (!mapping) {
+      const filed = !Object.hasOwn(TILE_PARENT, raw) && Object.hasOwn(TAXONOMY_MAP, raw) ? TAXONOMY_MAP[raw]?.tile : null;
+      out.add(filed ?? raw);
     }
-    if (mapping.kind === 'tile') out.add(mapping.tile);
-    else if (mapping.kind === 'tiles') for (const t of mapping.tiles) out.add(t);
     // 'exempt' contributes no tile by design.
   }
-  return out.size > 0 ? [...out] : null;
+  return [...out];
 }

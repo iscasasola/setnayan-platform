@@ -6,8 +6,8 @@
  * on the wedding day (shot list + run-of-show) is different from what a
  * coordinator needs (the command center: run-of-show + vendor check-in +
  * issues + broadcast), a caterer (final pax / headcount), or a music act
- * (setlist). This module maps the vendor's `services[]` (canonical
- * `WeddingTile` keys, lib/taxonomy.ts) to ONE console kind so the page can
+ * (setlist). This module maps the vendor's `services[]` (each name
+ * read through the one translation, `tilesOfServiceNames`) to ONE console kind so the page can
  * switch variants — mirroring the prototype's `odayCat` switch.
  *
  * Free surface — no money, no writes here. Purely a client-side lens over the
@@ -24,6 +24,7 @@
 
 import { COORDINATOR_TRADE_SERVICES } from './coordinator-trade';
 import { isMusicVendor, MUSIC_CANONICALS } from '@/lib/songs';
+import { tilesOfServiceNames } from '@/lib/vendor-category-taxonomy';
 
 /** The console variant a vendor's category maps to. */
 export type DayOfConsoleKind = 'coordinator' | 'photo' | 'caterer' | 'band' | 'general';
@@ -54,12 +55,17 @@ const COORDINATOR_CANONICALS: ReadonlySet<string> = new Set(COORDINATOR_TRADE_SE
 export function resolveDayOfConsoleKind(
   services: readonly string[] | null | undefined,
 ): DayOfConsoleKind {
-  const svc = services ?? [];
+  const svc = namesAndTiles(services);
   if (svc.some((s) => COORDINATOR_CANONICALS.has(s))) return 'coordinator';
   if (svc.some((s) => PHOTO_CANONICALS.has(s))) return 'photo';
   if (svc.some((s) => CATERER_CANONICALS.has(s))) return 'caterer';
   if (isMusicVendor(svc)) return 'band';
   return 'general';
+}
+
+/** The names as stored (the music and coordinator lists know some services by name) and the tiles they stand for. */
+function namesAndTiles(services: readonly string[] | null | undefined): string[] {
+  return [...(services ?? []), ...tilesOfServiceNames(services)];
 }
 
 /**
@@ -72,7 +78,7 @@ export function servicesMatchConsoleKind(
   services: readonly string[] | null | undefined,
   kind: DayOfConsoleKind,
 ): boolean {
-  const svc = services ?? [];
+  const svc = namesAndTiles(services);
   switch (kind) {
     case 'coordinator':
       return svc.some((s) => COORDINATOR_CANONICALS.has(s));

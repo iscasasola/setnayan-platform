@@ -62,7 +62,8 @@ test('the opening message names the candidate day instead of "no date yet"', asy
   const days = eventDaysConsidered(walk);
   assert.equal(days, 'May 22, 2027');
   const body = supplierInquiryBody(profile, { dated: false, candidateDays: days });
-  assert.match(body, /we're considering May 22, 2027/);
+  // One person's own birthday: "I'm planning a birthday", never "We're planning our birthday" (walk 31 Dec 2026).
+  assert.match(body, /^Hi! I'm planning a birthday — I'm considering May 22, 2027 — /);
   assert.doesNotMatch(body, /no date yet/);
   assert.match(supplierInquiryBody(profile, { dated: false }), /no date yet/, 'truly no date still says so');
   const read = (p: string) => stripComments(readFileSync(join(import.meta.dirname, '..', p), 'utf8'));

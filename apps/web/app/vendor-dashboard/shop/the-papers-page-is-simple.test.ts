@@ -214,7 +214,7 @@ test('6 · a read that failed is said, never "none on file": no second draft, no
   assert.doesNotMatch(actions, /fetchLatestApplication\([^)]*\)\.catch\(\(\) => null\)/);
   // …and no screen counts papers it couldn't read, or asks for ones that may be in.
   const section = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
-  assert.match(section, /\{!submitted && !verify\.ownersOnly && verify\.measured !== false \? <SubmitBlock/);
+  assert.match(section, /!submitted && !verify\.ownersOnly && verify\.measured !== false \? <SubmitBlock/);
   assert.match(section, /: failed \? null : requiredIn;/);
   assert.equal(detailsFigures({ verified: false, docsIn: null, docsTotal: 4, done: 2, of: 6 }).find((f) => f.key === 'docs')!.value, null);
 });

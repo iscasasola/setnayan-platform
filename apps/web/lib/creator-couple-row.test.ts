@@ -108,7 +108,7 @@ test('④ wiring: onboarding links the creator, the card offers one "This is me"
   const card = read('app', 'dashboard', '[eventId]', 'guests', '_components', 'guest-card-body.tsx');
   const forms = card.match(/name="this_is_me"/g) ?? [];
   assert.equal(forms.length, 1, `the card draws ${forms.length} "This is me" forms — exactly one`);
-  assert.match(card, /\{offersThisIsMe \? \(\s*<form action=\{releaseAction\}/, '"This is me" is not gated on offersThisIsMe or not on the release door');
+  assert.match(card, /\{offersThisIsMe \? \(\s*<SafeForm action=\{releaseAction\}/, '"This is me" is not gated on offersThisIsMe or not on the release door');
   assert.doesNotMatch(card, /ACCESS_LEVEL_LABEL\[access/, 'the card prints the creator through the level label again ("Co-host")');
   assert.doesNotMatch(card, /'creator' \? 'creator'/, 'the card says "Co-host · creator" again');
 

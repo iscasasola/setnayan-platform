@@ -1,11 +1,11 @@
 import 'server-only';
-import { giftNoticeBody, giftNoticeTitle } from '@/lib/gift-record';
+import { GIFTS_SENT_HASH, giftNoticeBody, giftNoticeTitle } from '@/lib/gift-record';
 import { emitNotification } from '@/lib/notification-emit';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
-/** Where "Gifts sent to you" is: the Maker's E-Gifts item. The notice and the E-Gifts page both open it. */
-export const giftsSentHref = (eventId: string) => `/dashboard/${eventId}/launch?tool=details&item=gifts`;
+/** Where "Gifts sent to you" is: the Maker's E-Gifts item, with the list open (`#gifts-sent`). The notice and the E-Gifts page both open it. */
+export const giftsSentHref = (eventId: string) => `/dashboard/${eventId}/launch?tool=details&item=gifts#${GIFTS_SENT_HASH}`;
 
 /**
  * 🔔 A GUEST SAID THEY SENT A GIFT → THE COUPLE'S BELL (guest walk, 25 Dec 2026). The record was kept and nobody was

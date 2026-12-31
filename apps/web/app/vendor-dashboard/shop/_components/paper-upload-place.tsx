@@ -565,7 +565,8 @@ export function PaperUploadPlace({
           else if (standing?.kind === 'ended' && st.kind === 'reading') status = { icon: 'wait', text: 'Checking…' };
           else if (standing?.kind === 'ended' && st.kind === 'waiting') status = { icon: 'wait', text: standing.line };
           // 🗑 A filed paper can be taken back while the papers are still the supplier's draft (owner 2 Dec 2026).
-          const removable = !locked && st.isIn && Boolean(s?.r2_key);
+          // A renewal not started yet has no draft to take a paper out of: what it keeps is the approved record.
+          const removable = !locked && st.isIn && Boolean(s?.r2_key) && (Boolean(branch) || payload.applicationId !== null);
           // 🔎 What the reader thought this copy was, when it was refused (owner 2 Dec 2026).
           const saw = st.kind === 'refused' ? sawLine(lastSaid[row.slot]?.saw) : null;
           const tip =
@@ -636,7 +637,7 @@ export function PaperUploadPlace({
                       </div>
                     ))}
                   </dl>
-                  {locked ? null : (
+                  {!removable ? null : (
                     <p className="text-xs" style={{ color: MUTE }}>
                       Something wrong? Upload a clearer copy, or slide this paper left to remove it.
                     </p>

@@ -53,7 +53,7 @@ import { MAX_FILES_PER_INTAKE, deletePaperFile, intakePapers, paperSealKey } fro
 import { runAutoVerifyOnSubmit } from '@/lib/auto-verify.server';
 import { REGISTRATION_CLAIM_FAILED_ACTION } from '@/lib/verification-checks';
 import { haversineKm } from '@/lib/geo';
-import { manilaDateKey, renewalUploadOpen } from '@/lib/verified-badge';
+import { manilaDateKey, renewalOpenOn } from '@/lib/verified-badge';
 import { seedRenewalDraft } from '@/lib/papers-renewal';
 import {
   LOCKED_IDENTITY_FIELD_KEYS,
@@ -249,6 +249,27 @@ export async function loadInlineDocs(): Promise<InlineDocsPayload> {
   const app = await fetchLatestApplication(auth.supabase, auth.vendorProfileId);
   const status = (app?.status as ApplicationStatus | undefined) ?? null;
 
+  // 🔁 Approved, and the renewal is open → the same upload place, with last year's good papers kept. Drawn only: the
+  // renewal draft is started by the first upload (`resolveEditableDraft`), never by opening this step.
+  const renewal = status === 'approved' ? await renewalIsOpen(auth.vendorProfileId) : false;
+  // Not read → the screen says it couldn't load the papers, never "Setnayan checked these" over a renewal that is due.
+  if (renewal === null) throw new Error('renewal day not read');
+  if (renewal && app) {
+    const docMap = renewalSeedOf(app);
+    return {
+      ...empty,
+      status: 'draft',
+      editable: true,
+      docMap,
+      seedDisplayUrls: await buildSeedDisplayUrls(docMap, auth.vendorProfileId),
+      vendorComplete: countCompleteVendorSlots(docMap),
+      allComplete: requiredDocsComplete(docMap),
+      registrationNumberRaw: regNumber.raw,
+      registrationNumberNeedsReview: regNumber.needsReview,
+      identityValues: identity.values,
+    };
+  }
+
   // Submitted / approved → read-only view of that application's own docs.
   if (status != null && LOCKED_STATUSES.has(status) && app) {
     const docMap = (app.doc_uploads ?? {}) as DocUploadMap;
@@ -313,8 +334,13 @@ export async function loadInlineDocs(): Promise<InlineDocsPayload> {
   };
 }
 
-/** The shop's badge deadline is within the reminder window or past — or the badge is already gone. */
-async function renewalIsOpen(_supabase: SupabaseClient, vendorProfileId: string): Promise<boolean> {
+/** Last year's papers as the renewal keeps them — what the page draws and what an upload starts from are the same. */
+function renewalSeedOf(app: { application_id: string; doc_uploads?: unknown }): DocUploadMap {
+  return seedRenewalDraft(app.doc_uploads as Record<string, unknown> | null, manilaDateKey(new Date()), app.application_id) as DocUploadMap;
+}
+
+/** Is this shop's renewal open (`renewalOpenOn`, the one rule)? `null` = not read. */
+async function renewalIsOpen(vendorProfileId: string): Promise<boolean | null> {
   // Service role, scoped by the session-proved shop id: the deadline is a trust column.
   const { data, error } = await createAdminClient()
     .from('vendor_profiles')
@@ -322,9 +348,9 @@ async function renewalIsOpen(_supabase: SupabaseClient, vendorProfileId: string)
     .eq('vendor_profile_id', vendorProfileId)
     .maybeSingle();
   if (error) logQueryError('inline-docs-actions.ts: renewalIsOpen vendor_profiles', error, { vendor_profile_id: vendorProfileId });
-  if (error || !data) return false;
+  if (error || !data) return null;
   const row = data as { verification_state: string | null; next_renewal_due_at: string | null };
-  return row.verification_state !== 'verified' || renewalUploadOpen(row.next_renewal_due_at);
+  return renewalOpenOn({ verified: row.verification_state === 'verified', dueAt: row.next_renewal_due_at });
 }
 
 const PAPERS_NOT_READ = 'We couldn’t load your papers just now. Try again in a moment. What you filed is still there.';
@@ -359,7 +385,9 @@ async function resolveEditableDraft(
   // 🔁 RENEWAL (owner 2026-11-14): an APPROVED shop may start a fresh draft —
   // an `annual_renewal` — once its badge deadline is near or past, so the
   // renewed papers go into the same upload place and through the same Submit.
-  if (status === 'approved' && (await renewalIsOpen(supabase, vendorProfileId))) {
+  const renewal = status === 'approved' ? await renewalIsOpen(vendorProfileId) : false;
+  if (renewal === null) return { ok: false, error: PAPERS_NOT_READ };
+  if (renewal) {
     // falls through to the new-draft insert below
   } else if (status != null && LOCKED_STATUSES.has(status)) {
     return {
@@ -397,7 +425,7 @@ async function resolveEditableDraft(
   const seed: DocUploadMap =
     status === 'rejected' ? seedDraftAfterSendBack((app?.doc_uploads ?? {}) as DocUploadMap)
       : status === 'approved' && app
-        ? (seedRenewalDraft(app.doc_uploads as Record<string, unknown> | null, manilaDateKey(new Date()), app.application_id) as DocUploadMap)
+        ? renewalSeedOf(app)
         : {};
   const { data: inserted, error } = await supabase
     .from('vendor_verification_applications')

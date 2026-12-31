@@ -1,6 +1,8 @@
 import { readQueuePlace } from '@/lib/verify-queue.server';
 import 'server-only';
 import { readRenewalView } from '@/lib/papers-renewal.server';
+import { seedRenewalDraft } from '@/lib/papers-renewal';
+import { manilaDateKey, renewalOpenOn } from '@/lib/verified-badge';
 
 import { readLogoFrame } from '@/lib/open-shop-logo';
 import { setupPapers, type SetupPaper } from '@/lib/setup-papers';
@@ -336,7 +338,16 @@ export async function loadDetailsData(
 
 
   const completion = businessProfileChecklist(profile);
-  const uploads = (app?.doc_uploads ?? {}) as DocUploadMap;
+  // 🔁 Approved papers, and the renewal is open: what is in and what is still asked for is read off the renewal, the same
+  // papers the upload place draws (`loadInlineDocs`). The renewal day not read → nothing about the papers is claimed.
+  const renewal = await renewalRead;
+  if (app?.status === 'approved' && renewal === null) verifyMeasured = false;
+  const renewalOpen = renewal !== null && renewalOpenOn(renewal);
+  const uploads = (
+    app?.status === 'approved' && renewalOpen
+      ? seedRenewalDraft(app.doc_uploads as Record<string, unknown> | null, manilaDateKey(new Date()), app.application_id)
+      : (app?.doc_uploads ?? {})
+  ) as DocUploadMap;
   const verify: VerifySummary = {
     // The shop's own state says when its papers are being checked, to the whole team.
     status: papersAreTheOwners ? (own.verification_state === 'pending_review' ? 'pending_review' : null) : ((app?.status as VerifySummary['status']) ?? null),
@@ -349,7 +360,8 @@ export async function loadDetailsData(
     decisionReason: sentBackSlotKeys(uploads).length > 0 ? null : ((app?.decision_reason as string | null) ?? null),
     measured: verifyMeasured,
     submitMissing: verificationSubmitMissing({ uploads }),
-    renewal: await renewalRead,
+    renewal,
+    renewalOpen,
     // 🎫 The ticket and place in line while the papers wait (owner 2 Dec 2026).
     queue: await readQueuePlace(app),
   };

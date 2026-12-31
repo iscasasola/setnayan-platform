@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import { papersDueIn } from './papers-due';
 import { PAPERS_LAPSED_AUDIT_ACTION } from './papers-lapse';
-import { BADGE_REMINDER_STAGES, hasVerifiedBadge } from './verified-badge';
+import { BADGE_REMINDER_STAGES, hasVerifiedBadge, renewalOpenOn } from './verified-badge';
 import { MAX_TRIES } from './paper-intake-shared';
 import * as R from './papers-renewal';
 import {
@@ -471,4 +471,54 @@ test('Today and the admin fold carry the REAL asks from before; the fold has the
   assert.match(fold, /\['Asks from before', asks\]/);
   assert.match(fold, /label="Open the papers"/);
   assert.match(fold, /label="Message the shop" href=\{`mailto:\$\{record\.contactEmail\}`\}/);
+});
+
+/* ── The renewal can be sent, and is asked for once ───────────────────────── */
+
+test('the reminder and the upload place it opens count the same days, at any hour', () => {
+  for (const [day, open] of [['2027-01-28', false], ['2027-01-29', true], ['2027-03-29', true], ['2027-03-30', true], ['2027-03-31', true]] as const) {
+    for (const hour of ['00:01', '09:00', '23:58']) {
+      const now = at(`${day}T${hour}:00+08:00`);
+      assert.equal(renewalOpenOn(verified, now), open, `${day} ${hour}: upload`);
+      assert.equal(renewalNotice(verified, now) !== null, open, `${day} ${hour}: reminder`);
+    }
+  }
+  assert.equal(renewalOpenOn({ verified: true, dueAt: null }, at('2027-02-10T09:00:00+08:00')), false);
+});
+
+test('the page, the upload and the counts ask the one rule, and a day not read claims nothing', () => {
+  const actions = code('app/vendor-dashboard/shop/inline-docs-actions.ts');
+  const details = code('app/vendor-dashboard/profile/details-data.ts');
+  for (const [name, src] of [['actions', actions], ['details', details]] as const) {
+    assert.match(src, /renewalOpenOn\(/, name);
+    assert.doesNotMatch(src, /renewalUploadOpen|BADGE_REMINDER/, `${name}: a second count`);
+  }
+  const load = actions.slice(actions.indexOf('export async function loadInlineDocs'), actions.indexOf('async function renewalIsOpen'));
+  assert.ok(load.indexOf('renewalIsOpen(') < load.indexOf('LOCKED_STATUSES.has('), 'approved papers are locked before the renewal is asked for');
+  assert.match(load, /if \(renewal === null\) throw/);
+  assert.match(actions, /if \(renewal === null\) return \{ ok: false, error: PAPERS_NOT_READ \}/);
+  assert.match(details, /app\?\.status === 'approved' && renewal === null\) verifyMeasured = false/);
+  assert.equal((actions.match(/renewalSeedOf\(app\)/g) ?? []).length, 2, 'the page and the draft start from the same papers');
+  const section = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
+  assert.match(section, /const nothingToSend = verify\.status === 'approved' && !verify\.renewalOpen;[\s\S]*\{nothingToSend \? null : !submitted/, 'approved papers offer a Submit again');
+});
+
+test('sent papers are not asked for again; a send-back is asked anew and says so', () => {
+  const day = at('2027-03-24T09:00:00+08:00');
+  assert.equal(renewalNotice({ ...verified, sent: true }, day), null);
+  const back = renewalNotice({ ...verified, sentBack: true }, day)!;
+  assert.match(back.detail[0]!, /needs a new copy/);
+  assert.notEqual(back.key, renewalNotice(verified, day)!.key);
+  const past = at('2027-04-01T09:00:00+08:00');
+  const waiting = renewalNotice({ ...verified, sent: true }, past)!;
+  assert.equal(waiting.action, null);
+  assert.match(waiting.detail.at(-1)!, /^Your papers are in\./);
+  assert.match(renewalNotice(verified, past)!.detail.at(-1)!, /^Send this year’s papers/);
+});
+
+test('a renewal sent back leaves the approval the shop has', () => {
+  const engine = code('lib/verification-decision.server.ts');
+  const back = engine.slice(engine.indexOf("case 'rejected':"), engine.indexOf("case 'demoted':"));
+  assert.match(back, /toState = fromState === 'verified' \? 'verified' : 'rejected';/);
+  assert.match(back, /appStatus = 'rejected';/);
 });

@@ -93,6 +93,9 @@ export async function readRenewalView(supabase: SupabaseClient, vendorProfileId:
       lapsedAt: row.papers_lapsed_at ?? null,
       lastVerifiedAt: row.last_verified_at ?? null,
       renewed: latest?.application_type === 'annual_renewal' && latest.status === 'approved',
+      // An unread application says neither: the reminder then stands as it is.
+      sent: latest?.status === 'pending_review' || latest?.status === 'in_review',
+      sentBack: latest?.status === 'rejected',
       bookings,
       asksBefore,
       // Only a renewal waiting on a person says why; an unread application says no reason at all.

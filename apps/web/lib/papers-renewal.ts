@@ -23,7 +23,7 @@
 
 import { dayMonth } from '@/lib/format-date';
 import { formatCount } from '@/lib/format-number';
-import { BADGE_REMINDER_STAGES, badgeDeadlineMs, manilaDateKey } from '@/lib/verified-badge';
+import { BADGE_REMINDER_STAGES, badgeDeadlineMs, manilaDateKey, manilaDaysUntil } from '@/lib/verified-badge';
 import { MAX_TRIES } from '@/lib/paper-limits';
 import { isTierAtLeast } from '@/lib/vendor-tier-caps';
 import type { NoticeKind, NoticeTone } from '@/lib/notices';
@@ -40,6 +40,9 @@ export type RenewalPageFacts = {
   renewed: boolean;
   /** Active bookings that carry on through a lapse; null = not read. */
   bookings: number | null;
+  /** The latest papers were sent and wait on Setnayan · were sent back. Absent = not read. */
+  sent?: boolean;
+  sentBack?: boolean;
   /** Booking asks still waiting on the shop that came in before the lapse; null = not read (or not lapsed). */
   asksBefore?: number | null;
   /** The papers typed by hand in the renewal that is waiting on a person; null = not read. */
@@ -66,6 +69,10 @@ export type RenewalFacts = {
   dueAt: string | null | undefined;
   /** `papers_lapsed_at` — stamped by the daily pass the morning after an unrenewed 30 March. */
   lapsedAt: string | null | undefined;
+  /** This year's papers were sent and wait on Setnayan: nothing is asked of the shop meanwhile. Absent = not known. */
+  sent?: boolean;
+  /** This year's papers were sent back for a new copy. Absent = not known. */
+  sentBack?: boolean;
 };
 
 export type RenewalStage = 'sixty' | 'thirty' | 'week' | 'lapsed';
@@ -83,7 +90,7 @@ export function renewalStage(f: RenewalFacts, now: Date): { stage: RenewalStage;
   if (ms - now.getTime() <= 0) return { stage: 'lapsed', daysLeft: 0 };
   // Counted in Manila CALENDAR days, as the drawing counts them: 29 Jan → 60 days, 28 Feb → 30, 23 Mar → 7. The
   // renewal day itself still has its last hours, so it reads "1 day", never "0".
-  const daysLeft = Math.max(1, Math.round((Date.parse(manilaDateKey(new Date(ms))) - Date.parse(manilaDateKey(now))) / DAY_MS));
+  const daysLeft = Math.max(1, manilaDaysUntil(ms, now));
   // The windows are the daily pass's own reminder days (`BADGE_REMINDER_STAGES`, widest first), never typed here.
   if (daysLeft <= RENEWAL_WEEK_DAYS) return { stage: 'week', daysLeft };
   if (daysLeft <= RENEWAL_THIRTY_DAYS) return { stage: 'thirty', daysLeft };
@@ -142,6 +149,11 @@ export type LapseCounts = { bookings: number | null; asksBefore: number | null }
 export function renewalNotice(f: RenewalFacts, now: Date, counts: LapseCounts = { bookings: null, asksBefore: null }): RenewalNoticeSpec | null {
   const at = renewalStage(f, now);
   if (!at || !f.dueAt) return null;
+  // Sent and waiting: "Renew my papers" would ask again for what is already in.
+  if (f.sent && at.stage !== 'lapsed') return null;
+  // A send-back asks anew, also of a shop that pressed Not now before it sent.
+  const again = f.sentBack ? ':sent-back' : '';
+  const back = f.sentBack ? ['A paper you sent needs a new copy. Open your papers to see which one, and why.'] : [];
   const day = renewalDayWords(f.dueAt);
   const days = `${formatCount(at.daysLeft)} ${at.daysLeft === 1 ? 'day' : 'days'}`;
   const action = { label: RENEW_PAPERS_LABEL, href: RENEW_PAPERS_HREF };
@@ -149,49 +161,49 @@ export function renewalNotice(f: RenewalFacts, now: Date, counts: LapseCounts = 
   switch (at.stage) {
     case 'sixty':
       return {
-        key: `papers-renewal:sixty:${f.dueAt}`,
+        key: `papers-renewal:sixty:${f.dueAt}${again}`,
         kind: 'todo',
         closable: true,
         title: `Your Verified badge is up for renewal on ${day}`,
-        detail: [`In ${days} your Verified badge needs your current papers — including this year’s Mayor’s Permit. ${stays}`],
+        detail: [...back, `In ${days} your Verified badge needs your current papers — including this year’s Mayor’s Permit. ${stays}`],
         action,
       };
     case 'thirty':
       return {
-        key: `papers-renewal:thirty:${f.dueAt}`,
+        key: `papers-renewal:thirty:${f.dueAt}${again}`,
         kind: 'todo',
         closable: true,
         title: `${days} left to renew your papers — due ${day}`,
-        detail: [`In ${days} your Verified badge needs your current papers — including this year’s Mayor’s Permit. ${stays}`],
+        detail: [...back, `In ${days} your Verified badge needs your current papers — including this year’s Mayor’s Permit. ${stays}`],
         action,
       };
     case 'week':
       return {
-        key: `papers-renewal:week:${f.dueAt}`,
+        key: `papers-renewal:week:${f.dueAt}${again}`,
         kind: 'live',
         tone: 'warning',
         closable: false,
         title: `${days} left — renew your papers by ${day}`,
-        detail: [`After ${day} new couples can’t find you until your papers are checked. Bookings you already have carry on.`],
+        detail: [...back, `After ${day} new couples can’t find you until your papers are checked. Bookings you already have carry on.`],
         action,
       };
     case 'lapsed': {
       const since = dayAfterWords(f.dueAt);
       return {
-        key: `papers-renewal:lapsed:${f.dueAt}`,
+        key: `papers-renewal:lapsed:${f.dueAt}${f.sent ? ':sent' : again}`,
         kind: 'live',
         tone: 'problem',
         closable: false,
         title: `New couples can’t find you — your papers weren’t renewed by ${day}`,
-        detail: lapsedDetail(since, counts),
-        action,
+        detail: [...back, ...lapsedDetail(since, counts, f.sent === true)],
+        action: f.sent ? null : action,
       };
     }
   }
 }
 
 /** The reason behind the day-after ⓘ: what carries on and what is paused, with this shop's own numbers. */
-export function lapsedDetail(since: string, counts: LapseCounts): string[] {
+export function lapsedDetail(since: string, counts: LapseCounts, sent = false): string[] {
   const n = counts.bookings;
   const bookings =
     n === null
@@ -209,7 +221,7 @@ export function lapsedDetail(since: string, counts: LapseCounts): string[] {
     lines.push(`You can still answer asks that came in before ${since}.`);
   }
   lines.push('You’re out of Find and Discover, so new couples can’t find you.');
-  lines.push('Send this year’s papers and it all comes back once they’re checked — usually on the spot.');
+  lines.push(sent ? 'Your papers are in. It all comes back once they’re checked.' : 'Send this year’s papers and it all comes back once they’re checked — usually on the spot.');
   return lines;
 }
 

@@ -66,7 +66,20 @@ export const BADGE_REMINDER_STAGES: readonly number[] = [BADGE_REMINDER_DAYS, 30
 export function renewalUploadOpen(nextRenewalDueAt: string | null | undefined, now: Date = new Date()): boolean {
   const ms = badgeDeadlineMs(nextRenewalDueAt);
   if (ms === null) return false;
-  return ms - now.getTime() <= BADGE_REMINDER_DAYS * DAY_MS;
+  return manilaDaysUntil(ms, now) <= BADGE_REMINDER_DAYS;
+}
+
+/** May this shop send new papers over approved ones? The one rule the page, the upload and the counts all ask. */
+export function renewalOpenOn(shop: { verified: boolean; dueAt: string | null | undefined }, now: Date = new Date()): boolean {
+  return !shop.verified || renewalUploadOpen(shop.dueAt, now);
+}
+
+/**
+ * Days from today to a deadline in Manila CALENDAR days: 29 January → 60 before 30 March, whatever the hour. The
+ * reminder that says "Renew my papers" and the upload place it opens count the same days, so neither is a day ahead.
+ */
+export function manilaDaysUntil(deadlineMs: number, now: Date): number {
+  return Math.round((Date.parse(manilaDateKey(new Date(deadlineMs))) - Date.parse(manilaDateKey(now))) / DAY_MS);
 }
 
 /** The stage a shop with `daysLeft` is in: the smallest stage it has reached. */

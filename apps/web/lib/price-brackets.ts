@@ -46,9 +46,12 @@ export function sameBrackets(mine: readonly PriceBracket[], stored: readonly Pri
   return mine.length === stored.length && mine.every((b, i) => key(b) === key(stored[i]!));
 }
 
-/** Every bracket that holds this guest count, in the card's own order. */
-export function bracketsFor<B extends { min_pax: number | null; max_pax: number | null }>(rows: readonly B[], pax: number): B[] {
-  return rows.filter((b) => pax >= (b.min_pax ?? 0) && pax <= (b.max_pax ?? Infinity));
+/**
+ * Every bracket that holds this guest count: the lowest "from" first, then the smaller range, then the lower price. Never
+ * the order they were read in, so the full quotation and the short one take the same of two that overlap.
+ */
+export function bracketsFor<B extends PriceBracket>(rows: readonly B[], pax: number): B[] {
+  return rows.filter((b) => pax >= lo(b) && pax <= hi(b)).sort((a, b) => lo(a) - lo(b) || (hi(a) === hi(b) ? 0 : hi(a) - hi(b)) || Number(a.price_php) - Number(b.price_php));
 }
 
 /**

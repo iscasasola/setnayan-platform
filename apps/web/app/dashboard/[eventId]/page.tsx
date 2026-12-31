@@ -1,5 +1,6 @@
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { SafeForm } from './_components/safe-form';
+import { NOT_HEARD_BACK } from '@/app/dashboard/(account)/create-event/error-copy';
 import { partIsClosed } from '@/lib/part-closed.server';
 import { type PapicOutcomes } from './studio/papic/_components/papic-outcome-banners';
 import { withDisplayNames } from '@/lib/table-auto-name';
@@ -855,6 +856,7 @@ export default async function EventHomePage({
       {canRecur ? (
         <SafeForm
           action={planNextYearEvent}
+          notSaved={NOT_HEARD_BACK}
           className="flex flex-wrap items-center gap-3 rounded-xl border border-mulberry/25 bg-mulberry/[0.04] px-4 py-3"
         >
           <input type="hidden" name="event_id" value={eventId} />

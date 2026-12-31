@@ -18,6 +18,7 @@
 import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { notBookedWords } from '@/lib/crew-days.server';
 import { dayChangeRefusal } from '@/lib/vendor-role';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
@@ -52,7 +53,7 @@ async function requireShotListVendor(eventId: string, changes = false): Promise<
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   if (!bookings.some((b) => b.eventId === eventId)) {
-    return { ok: false, error: 'You are not booked on this event.' };
+    return { ok: false, error: await notBookedWords(supabase, profile.vendor_profile_id, eventId) };
   }
   const onlyLooks = changes ? await dayChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId) : null;
   if (onlyLooks) return { ok: false, error: onlyLooks };

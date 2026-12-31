@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cardsForGuests, makeQuoteOfferStart, type MakeQuoteCardOption } from './make-a-quote';
 import { quoteFromServiceCards, type CardForQuoteInput } from './quote-from-service-card';
-import type { PriceBracket } from './price-brackets';
+import { flatPriceFor, type PriceBracket } from './price-brackets';
 import { stripComments } from './strip-comments';
 
 const code = (p: string) => stripComments(readFileSync(join(__dirname, '..', p), 'utf8'));
@@ -69,4 +69,14 @@ test('the count is the page’s own: the one the full quotation opens at', () =>
   assert.match(form, /cardsForGuests\(read\.data, guests\)/);
   assert.match(form, /on && c\.priceNote/);
   assert.doesNotMatch(form, /cards=\{read\.data\}/);
+});
+
+test('two brackets that overlap: the same one is taken in whatever order they were read', () => {
+  const rows = [
+    { min_pax: 80, max_pax: null, price_php: 3 },
+    { min_pax: 50, max_pax: 200, price_php: 2 },
+    { min_pax: 50, max_pax: 100, price_php: 1 },
+    { min_pax: 80, max_pax: null, price_php: 4 },
+  ];
+  for (const r of [rows, [...rows].reverse()]) assert.deepEqual(flatPriceFor(9, r, 90), { php: 1, fits: [1, 2, 3, 4] });
 });

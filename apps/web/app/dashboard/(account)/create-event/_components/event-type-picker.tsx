@@ -2,6 +2,7 @@
 
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 import { withArticle } from '@/lib/a-sample-says-what-it-is';
+import { NOT_HEARD_BACK } from '../error-copy';
 import { manilaTodayISO } from '@/lib/event-board';
 import { typeInASentence } from '@/lib/onboarding/asked-once';
 import { useEffect, useRef, useState } from 'react';
@@ -519,6 +520,7 @@ export function EventTypePicker({
         <SafeForm
           ref={formRef}
           action={createWeddingEvent}
+          notSaved={NOT_HEARD_BACK}
           className="mt-10 max-w-lg space-y-6"
           onChange={refreshHorizonAdvisory}
         >

@@ -16,6 +16,7 @@ import { SENT_FIELD, repeatWords, savedAlreadyAs } from '@/lib/sent-once-words';
 import { theChangeAlreadyThere } from '@/lib/shop-change-order.server';
 import { AGREED_PRICE_REFUSED, agreedPriceWords } from '@/lib/agreed-price';
 import { readAgreedPriceStands } from '@/lib/agreed-price.server';
+import { NOBODY_ANSWERS_A_CHANGE } from '@/lib/change-order-answer';
 import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
@@ -5406,6 +5407,8 @@ export async function raiseChangeOrder(
     vendor_name: string | null;
     marketplace_vendor_id: string | null;
   };
+  // ✋ A supplier without a shop can't answer, so nothing is asked: the hosts keep that price themselves.
+  if (!ev.marketplace_vendor_id) return { status: 'error', message: NOBODY_ANSWERS_A_CHANGE };
 
   // ⚖ NO HANDSHAKE, NO RECORD (owner 2026-10-07; audit F2). A change order is
   // money against a BOOKED supplier — its own docblock says so — and nothing

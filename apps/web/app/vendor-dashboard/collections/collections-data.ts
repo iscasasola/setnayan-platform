@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { onlyMyCrewDays } from '@/lib/crew-days.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
@@ -348,7 +349,7 @@ export async function loadCollectionsData(
     }
     const rows = ((data ?? []) as { portfolio_ref: string | null; event_id: string }[]).filter((r): r is { portfolio_ref: string; event_id: string } => Boolean(r.portfolio_ref));
     if (rows.length === 0) return {};
-    const ids = [...new Set(rows.map((r) => r.event_id))];
+    const ids = await onlyMyCrewDays(supabase, vendorId, rows.map((r) => r.event_id));
     const ev = await createAdminClient().from('events').select('event_id, display_name').in('event_id', ids);
     if (ev.error) {
       logQueryError('VendorCollections.filedNames', ev.error, { vendorId }, 'graceful_degrade');
@@ -394,7 +395,7 @@ export async function loadCollectionsData(
         return null;
       }
       const pairs = (pairsRes.data ?? []) as Array<{ vendor_service_id: string; event_id: string }>;
-      const eventIds = [...new Set([...albumEvents, ...pairs.map((p) => p.event_id)])];
+      const eventIds = await onlyMyCrewDays(supabase, vendorId, [...albumEvents, ...pairs.map((p) => p.event_id)]);
       if (eventIds.length === 0) return { byEvent: new Map<string, EventFacts>(), byService: new Map<string, string>() };
       const evRes = await admin.from('events').select('event_id, venue_name, venue_address').in('event_id', eventIds);
       if (evRes.error) {

@@ -18,6 +18,7 @@
  * NOT `server-only`: it reads fonts with node:fs, which the Node test runner can
  * do, so the tests measure real layouts instead of flags.
  */
+import { entourageWord } from '@/lib/entourage-word';
 import { fitName } from '@/lib/print-name-fit';
 import { loadOtFont, pathData, type OtFont, type PathCmd } from '@/lib/glyph-path';
 import { LOGO_FONT_OUTLINE, pinLogoFaceWeight, type OtFace } from '@/lib/logo-fonts';
@@ -172,6 +173,8 @@ export type PrintSetData = {
   qrShape?: QrShape;
   /** The event type's own word, capitalised ("Wedding", "Debut") — the pass card's when-line. */
   eventWord?: string;
+  /** 🕯 The solemn register (a wake): the Entourage card and the poster's rolls read "The Pallbearers" (`entourageWord`). Absent: not solemn. */
+  solemn?: boolean;
   /**
    * "As of September 29, 2026" — stamped on a PRINTED pass card only (owner
    * 2026-09-29, via the controller: tickets are drawn live from today's data,
@@ -610,6 +613,9 @@ function eyebrow(ops: PrintOp[], look: PrintLook, s: string, x: number, y: numbe
 // ─── The pieces ─────────────────────────────────────────────────────────────
 
 type Ctx = { look: PrintLook; data: PrintSetData; mode: PrintMode; foil: boolean };
+
+/** "Entourage" · "Pallbearers" — the Entourage card's title word, title-cased as the card sets it (`entourageWord`). */
+const entourageCardWord = (solemn: boolean | undefined): string => entourageWord(solemn).label;
 
 function sheet(piece: PrintPieceKey, ctx: Ctx, size?: { w: number; h: number }): PrintDoc {
   const spec = PRINT_PIECES[piece];
@@ -1197,11 +1203,12 @@ function layoutEntourage(ctx: Ctx): PrintDoc[] {
   const { w, h } = front;
   const cx = w / 2;
   if (look.still === 'full' && data.hasStill) still(front.ops, look, data, w, h, front.bleed);
-  const firstTop = cardHead(ctx, front, 'The', 'Entourage');
+  // 🕯 A wake's role-holders are its pallbearers (owner 31 Dec 2026, `entourageWord`).
+  const firstTop = cardHead(ctx, front, 'The', entourageCardWord(ctx.data.solemn));
   const groups = data.entourage;
   if (!groups.length) {
     let y = firstTop;
-    for (const line of wrap('Your entourage prints here once roles are set on the Guest list.', look.bodyFont, 8.4, w - 80)) {
+    for (const line of wrap(ctx.data.solemn ? 'Your pallbearers print here once roles are set on the Guest list.' : 'Your entourage prints here once roles are set on the Guest list.', look.bodyFont, 8.4, w - 80)) {
       text(front.ops, line, cx, y + 20, { font: look.bodyFont, size: 8.4, color: look.muted, align: 'center' });
       y += 11;
     }
@@ -1209,7 +1216,7 @@ function layoutEntourage(ctx: Ctx): PrintDoc[] {
     safeGuide(front, ctx);
     return [front];
   }
-  const backTop = continuedHead(sheet('entourage', ctx), ctx, 'The Entourage');
+  const backTop = continuedHead(sheet('entourage', ctx), ctx, `The ${entourageCardWord(ctx.data.solemn)}`);
   const geo = {
     w,
     h,
@@ -1237,7 +1244,7 @@ function layoutEntourage(ctx: Ctx): PrintDoc[] {
     const doc = i === 0 ? front : sheet('entourage', ctx);
     if (i > 0) {
       if (look.still === 'full' && data.hasStill) still(doc.ops, look, data, w, h, doc.bleed);
-      continuedHead(doc, ctx, 'The Entourage');
+      continuedHead(doc, ctx, `The ${entourageCardWord(ctx.data.solemn)}`);
     }
     p.heads.forEach((hd, k) => {
       if (data.entourageStyle !== 'lines') return sectionHead(doc.ops, look, hd.label, cx, hd.y, (w - 56) / 2);
@@ -3472,7 +3479,7 @@ function dpRolls(
   ops: PrintOp[],
   look: PrintLook,
   rolls: ReturnType<typeof dpRollEntries>,
-  show: { sponsors: boolean; entourage: boolean },
+  show: { sponsors: boolean; entourage: boolean; entourageHead?: string },
   x: number,
   y: number,
   w: number,
@@ -3506,7 +3513,7 @@ function dpRolls(
   }
   if (show.entourage && rolls.others.length) {
     cy += head * 1.6;
-    if (draw) sectionHead(o, look, 'The entourage', cx, cy, w / 2, head);
+    if (draw) sectionHead(o, look, show.entourageHead ?? 'The entourage', cx, cy, w / 2, head);
     cy += head * 0.9;
     const two = w >= 300;
     const gutter = s * 3;
@@ -3622,7 +3629,7 @@ function layoutDayPoster(ctx: Ctx): PrintDoc {
   const heading = onPhoto ? { ...look, heading: '#ffffff', accent: '#ffffff', ink: '#ffffff', muted: '#ffffff' } : look;
   const whenWhere = dpWhenWhere(data, dp);
   const rolls = t.rolls ? dpRollEntries(dp.groups) : { sponsors: [], others: [] };
-  const showRolls = { sponsors: t.rolls && rec.show.sponsors, entourage: t.rolls && rec.show.entourage };
+  const showRolls = { sponsors: t.rolls && rec.show.sponsors, entourage: t.rolls && rec.show.entourage, entourageHead: entourageWord(data.solemn).the };
   const hasRolls = (showRolls.sponsors && rolls.sponsors.length > 0) || (showRolls.entourage && rolls.others.length > 0);
 
   /** The head: OUR DAY · the names · when and where — drawn at `y`, returning where it ends. */

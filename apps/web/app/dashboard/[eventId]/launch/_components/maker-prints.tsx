@@ -102,6 +102,8 @@ import {
 
 export type PrintsInput = {
   eventId: string;
+  /** 🕯 The solemn register (a wake) — the poster's rolls toggle reads "The pallbearers" (`entourageWord`). */
+  solemn?: boolean;
   /** The event's address — names every saved file and draws the event QR. */
   slug: string | null;
   /** The theme these pieces are drawn in — the couple's drafted pick. */
@@ -392,6 +394,7 @@ export function DayPosterEditor({ input, studio = false }: { input: PrintsInput;
           storeShell: input.storeShell,
           previewVersion: input.previewVersion ?? null,
           planName: input.planName ?? PLAN_NAME.pro,
+          solemn: input.solemn === true,
         }}
       />
     </div>

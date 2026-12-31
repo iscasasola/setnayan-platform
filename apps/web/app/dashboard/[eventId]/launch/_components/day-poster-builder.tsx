@@ -1,5 +1,6 @@
 'use client';
 
+import { entourageWord } from '@/lib/entourage-word';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, CircleDot, Gem, Images, LayoutTemplate, ListChecks, Maximize2, Plus, RotateCcw, Sparkles, Trash2, TriangleAlert, Upload } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -85,6 +86,8 @@ export type DayPosterBoot = {
   planName: string;
   /** 🧪 The dev lab's sample-data stand-in for the route (`app/dev/day-poster-lab`). Absent: the shipped route. */
   base?: string;
+  /** 🕯 The solemn register (a wake): the rolls toggle reads "The pallbearers" (`entourageWord`). */
+  solemn?: boolean;
 };
 
 type PhotoPick = { ref: string; thumbUrl: string | null; source: 'memories' | 'supplier' | 'upload'; full: boolean };
@@ -461,7 +464,7 @@ export function DayPosterBuilder({ boot, initial, onClose }: { boot: DayPosterBo
         {DAY_POSTER_SHOW_KEYS.filter((k) => showKeyApplies(k, t)).map((k) => (
           <SwitchRow
             key={k}
-            name={DAY_POSTER_SHOW_LABEL[k]}
+            name={k === 'entourage' ? entourageWord(boot.solemn).the : DAY_POSTER_SHOW_LABEL[k]}
             on={record.show[k]}
             onChange={(on) => change((r) => ({ ...r, show: { ...r.show, [k]: on } }))}
             data={`day-poster-show-${k}`}

@@ -44,6 +44,7 @@ export function ChatPage({ ctx }: PickedPageProps) {
         {/* 💬 The summary strip still stands with no conversation yet (the chat that would draw it is not here). */}
         <ChatHomeTop />
         <div className="px-4 py-6 text-sm text-ink/70">
+        {ctx.notOpenYet ?? null}
         {/* A package can be asked for before anyone has written: the ask covers a chat, and there is none to cover. */}
         {ctx.stage === 'requested' && ctx.money ? (
           <p className="mb-4 text-ink" data-ask-without-chat="">
@@ -76,6 +77,8 @@ export function ChatPage({ ctx }: PickedPageProps) {
         <TheirEventList eventId={ctx.eventId} rows={rows} heading={false} />
       </div>
     </details>
+  ) : ctx.notOpenYet ? (
+    <div className="shrink-0 border-b border-ink/10 px-4 pt-2">{ctx.notOpenYet}</div>
   ) : null;
   const chat = (
     <>

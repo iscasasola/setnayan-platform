@@ -8,7 +8,7 @@
  *
  *   1 · the couple APPROVES FIRST and records the payment AFTER. Their screens read Booked from the payment
  *       (`lib/booked-by-payment.ts`); the scanner and the day-of room read the stored status. Both must agree.
- *   2 · the truck's STAFF scan: a team member scans; the owner scanning the same guest is "already"; a PAUSED seat
+ *   2 · the truck's STAFF scan: a team member the shop switched on scans; the owner scanning the same guest is "already"; a PAUSED seat
  *       (`vendor_team_members.deactivated_at`, "not in the shop until it returns") is refused.
  *   3 · a day-of helper (the launcher's per-event grant) scans; once the grant is revoked, refused.
  *   4 · TWO suppliers on one event: each has its own count; a guest gets one of each; neither scans the other's service.
@@ -315,7 +315,15 @@ test('2b · a payment on a shop the couple found on Setnayan (not hand-added) ne
   await db.query(`DELETE FROM public.event_vendors WHERE vendor_id = $1`, [found]);
 });
 
-test('3 · the truck’s staff scan: a live seat claims; the owner scanning the same guest is "already"; a paused seat is refused', async () => {
+test('3 · the truck’s staff scan: a seat switched on for the event claims; the owner scanning the same guest is "already"; a paused seat is refused', async () => {
+  // A teammate scans once the shop switched them on for this event (Hub, Crew), which its owner can do for an event the
+  // couple added by hand as for any other.
+  assert.match(outcome(await scan(F.staff, F.guests[1]!.token)), /not_your_booking/);
+  await asUser(F.truck);
+  await db.query(
+    `INSERT INTO public.vendor_event_access_grants (vendor_profile_id, event_id, grantee_user_id, granted_by) VALUES ($1, $2, $3, $4)`,
+    [F.shop, F.eventId, F.staff, F.truck],
+  );
   const s = await scan(F.staff, F.guests[1]!.token);
   assert.equal(outcome(s), 'claimed', JSON.stringify(s));
   assert.equal(typeof s === 'object' && s.number, 2);

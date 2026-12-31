@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { ScanLine } from 'lucide-react';
+import { Lock, ScanLine } from 'lucide-react';
 import { AnnounceButton } from '@/app/dashboard/[eventId]/schedule/_components/announce-button';
 import { CheckinDeskRows, checkinDeskHref } from '../../../../_components/events-you-run-rows';
 import { partsWords, type DeskPart } from '@/lib/checkin-desk';
@@ -34,7 +34,10 @@ export function EventHubScanner({
   deskDoorParts = [],
   viewer = null,
   maySetUp = true,
+  closedLine = null,
 }: {
+  /** This person doesn't work this day: who scans, said once in place of the scanner. Null = they do. */
+  closedLine?: string | null;
   /** May this person turn a scanner on (the shop's own page)? If not, they read who does. */
   maySetUp?: boolean;
   /** The dev lab's camera frames (its frames only). */
@@ -53,7 +56,7 @@ export function EventHubScanner({
   /** The dev lab's result line (its frames only). */
   scanAnswer?: ScanAnswer | null;
 }) {
-  const claims = scan !== 'unreadable' && scan.length > 0;
+  const claims = closedLine === null && scan !== 'unreadable' && scan.length > 0;
   // The coordinator's desk row already opens the desk; the door supplier's row shows only when they have no such row.
   const door = run == null && deskDoorParts.length > 0;
   const any = floorIsYours || run != null || claims || door;
@@ -63,7 +66,12 @@ export function EventHubScanner({
         Scanner
       </HubEyebrow>
       {claims ? <SupplierClaimScanner eventId={eventId} services={scan} viewer={viewer} initialAnswer={scanAnswer} labNumbers={scanNumbers} lab={scanLab} /> : null}
-      {scan === 'unreadable' ? (
+      {closedLine ? (
+        <p className="flex items-start gap-3 py-3 text-sm text-[color:var(--m-slate-2)]" data-event-hub-scanner-closed="">
+          <Lock aria-hidden className="mt-0.5 h-5 w-5 flex-none" strokeWidth={1.8} />
+          <span>{closedLine}</span>
+        </p>
+      ) : scan === 'unreadable' ? (
         <p role="alert" className="py-3 text-sm text-[color:var(--m-slate-2)]" data-event-hub-scan-unread="">
           <strong className="text-ink">We couldn&rsquo;t load your scanner just now.</strong> Reload to try again.
         </p>
@@ -75,7 +83,7 @@ export function EventHubScanner({
       {door ? (
         <HubDoorRow href={checkinDeskHref(eventId)} label="Check-in desk" line={`The hosts gave you ${partsWords(deskDoorParts)}`} data="checkin-door" />
       ) : null}
-      {any || scan === 'unreadable' ? null : (
+      {any || closedLine || scan === 'unreadable' ? null : (
         <>
           <div className="flex items-start gap-3 py-3" data-event-hub-no-scanner="">
             <ScanLine aria-hidden className="mt-0.5 h-5 w-5 flex-none text-[color:var(--m-slate-2)]" strokeWidth={1.8} />

@@ -194,7 +194,7 @@ import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } 
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
 import { RoleNotRead } from '../../_components/role-not-read';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
@@ -886,6 +886,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const askableAreas = FLOOR_REQUESTABLE_AREAS.filter((a) => !myGrants[a]) as DelegateArea[];
   // Who answers this client's ask: the same question the answer itself asks.
   const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
+  // The booth is dressed by whoever works the day, as its two writes ask.
+  const worksTheDay = mayAnswer || (isBooked && (await dayReach(supabase, user.id, profile.vendor_profile_id, eventId)) !== null);
   // 🚪 "THEIR EVENT" (owner 2026-11-21): a booked supplier who is NOT the coordinator gets a short list of links to only
   // their parts — here and in the chat. The coordinator has the hosts' dashboard instead ("Open their event").
   const theirEvent =
@@ -2413,8 +2415,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     </>
   );
 
+  const notOpenYet = waitsForASeat ? <NotOpenToYouYet /> : null;
   const badgesRow = (
-    <>
     <div className="mt-2 flex flex-wrap items-center gap-2">
       {runsThisEvent ? (
         <Badge tone="quiet" data="coordinator">{runThisEvent?.seatWord ?? 'Coordinator'}</Badge>
@@ -2457,8 +2459,6 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </span>
       ))}
     </div>
-    {waitsForASeat ? <NotOpenToYouYet /> : null}
-    </>
   );
 
   // ⏳ WHAT WAITS FOR THE SHOP'S ANSWER, first on Details: the booking ask, then the two answers Today used to own (date
@@ -2511,6 +2511,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         {metaBits.length > 0 ? (
           <p className="mt-0.5 truncate text-sm text-ink/55">{metaBits.join(' · ')}</p>
         ) : null}
+        {notOpenYet}
         {answerSaid}
         {askAnswerBlock}
         {badgesRow}
@@ -2684,6 +2685,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       foundLine={foundLine}
       isBooked={isBooked}
       mayChange={mayAnswer}
+      worksTheDay={worksTheDay}
       paletteEntries={paletteEntries}
       mealEntries={mealEntries}
       monogramSvg={monogramSvg}
@@ -2842,6 +2844,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     threadSearch: supplierThreadNoticeSearch(search as Readonly<Record<string, string | string[] | undefined>>),
     // 🧾 Details › Agreed now, as drawn (part G, 20 Nov): Venue · Hosts · Coordinator · Supplier · Stage — every one a
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
+    notOpenYet,
     answerSaid,
     waitsOnYou,
     bookingEnded: !isBooked && endingsRead.some((e) => bookingHasEnded(e.read)),
@@ -2851,6 +2854,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       hosts: hostRows(brief.hosts)?.map((h) => h.name),
       roster: isBooked ? (brief as { vendor_roster?: unknown }).vendor_roster : undefined,
       coordinatorTrade: COORDINATOR_TRADE_SERVICES,
+      supplierCoordinates: theBookedCoordinator,
       supplier: profile.business_name,
       stage: isBooked ? 'Booked' : lockRequest ? ASKED : isAccepted ? 'Quote accepted' : proposalRowsError || !money ? null : isQuoted ? 'Quoted' : 'Inquiry',
     }),
@@ -3742,6 +3746,8 @@ function OverviewTab(props: {
   isBooked: boolean;
   /** This reader may change the client (`mayChangeClient`); others get no form to write a photo challenge and no mood-board door. */
   mayChange: boolean;
+  /** This reader works this event's day (`dayReach`): the booth's poster and words are theirs to change. */
+  worksTheDay: boolean;
   paletteEntries: { key: string; label: string; colors: string[] }[];
   mealEntries: [string, number][];
   monogramSvg: string | null;
@@ -3811,6 +3817,7 @@ function OverviewTab(props: {
     foundLine,
     isBooked,
     mayChange,
+    worksTheDay,
     paletteEntries,
     mealEntries,
     monogramSvg,
@@ -4384,7 +4391,7 @@ function OverviewTab(props: {
           poster belongs to the vendor's presence at the event, not to the
           cocktail room, so a vendor whose booth sits in the reception must be
           able to dress it — matching vendor_set_booth_poster's wider gate. */}
-      {isBooked && mayChange ? (
+      {isBooked && worksTheDay ? (
         <BoothPosterCard
           eventId={eventId}
           vendorProfileId={vendorProfileId}
@@ -4396,7 +4403,7 @@ function OverviewTab(props: {
       {/* Booth Studio — the words on the booth, drawn in the couple's palette.
           Same reach as the poster (any BOOKED vendor, the RPC's own gate) and
           dark behind the same flag the 3D renderer reads. */}
-      {isBooked && mayChange && boothStudioEnabled() ? (
+      {isBooked && worksTheDay && boothStudioEnabled() ? (
         <BoothStudioCard eventId={eventId} initial={boothStudioContent} />
       ) : null}
 

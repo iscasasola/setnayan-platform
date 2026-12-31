@@ -1,5 +1,5 @@
 /**
- * WHO CHANGES A SHOP'S LISTS ON THE EVENT DAY (migration 20271417500464). Whoever may change the client, Event Crew given
+ * WHO CHANGES A SHOP'S LISTS ON THE EVENT DAY (migrations 20271417500464, 20271417500465). Whoever may change the client, Event Crew given
  * the event, and a teammate the shop switched on for that event. A Helper and a crew seat without the event read, and
  * change nothing. An Account or Branch Manager
  * chooses the day's tools for the events given to them. Hosts and the other booked shops keep theirs. Real sessions.
@@ -277,5 +277,66 @@ test('which tools are on: chosen by whoever has the client, seen by the whole te
     for (const who of ['pausedManager', 'pausedCrew', 'anotherShop', 'stranger', 'host']) assert.notEqual(await as(who, seen), 'yes', who);
     // The song-request switch stays closed to a direct write, also for them.
     for (const who of chooses) assert.match(await aside(() => as(who, () => run(`UPDATE public.vendor_dayof_configs SET song_requests_open = false WHERE event_id = $1`, [client.event]))), /^refused/, who);
+  });
+});
+
+test('the guest scanner: whoever works the day; the claims made before stay made', async () => {
+  await aside(async () => {
+    const cov = Number(await one(`INSERT INTO public.vendor_coverages (vendor_profile_id, canonical_service) VALUES ($1,'wedding_coordination') RETURNING id AS v`, [shop]));
+    await db.query(`INSERT INTO public.supplier_scan_settings (coverage_id, vendor_profile_id, enabled, mode) VALUES ($1,$2,TRUE,'once')`, [cov, shop]);
+    const guest = (name: string) => one<string>(`INSERT INTO public.guests (event_id, first_name, last_name, side, group_category, rsvp_status) VALUES ($1,$2,'Sample','bride','friends','attending') RETURNING qr_token AS v`, [client.event, name]);
+    const [first, next] = [await guest('Aurora'), await guest('Benedict')];
+    const claim = (token: string | null) => one<{ outcome: string; number: number }>(`SELECT public.supplier_scan_claim($1,$2,$3,'supplier_qr') AS v`, [client.event, cov, token]);
+    const steps: Record<string, (c: Client) => Promise<unknown>> = {
+      claim: (c) => one(`SELECT public.supplier_scan_claim($1,$2,$3,'supplier_qr')->>'outcome' AS v`, [c.event, cov, next]),
+      find: (c) => one(`SELECT found_first_name AS v FROM public.supplier_scan_find($1,$2,'Aur')`, [c.event, cov]),
+      list: (c) => one(`SELECT 1 AS v FROM public.supplier_scan_services($1)`, [c.event]),
+      tally: (c) => one(`SELECT public.supplier_scan_tally($1,$2) AS v`, [c.event, cov]),
+      camera: (c) => one(`SELECT public.supplier_shot_camera($1,$2)->>'token' AS v`, [c.event, cov]),
+    };
+    for (const [name, step] of Object.entries(steps)) {
+      await byWhom(step);
+      for (const who of ['helper', 'marketing', 'crewNotGiven', 'otherAccountManager', 'stranger'])
+        assert.equal(await aside(async () => (await lent(who, shop), as(who, () => step(client)))), 'yes', `${who} switched on: ${name}`);
+      for (const who of ['pausedCrew', 'pausedManager'])
+        await aside(async () => {
+          await lent(who, shop);
+          assert.notEqual(await aside(() => as(who, () => step(client))), 'yes', `${who}: ${name}`);
+          await db.query(`UPDATE public.vendor_team_members SET deactivated_at = NULL WHERE user_id = $1`, [U[who]]);
+          assert.equal(await aside(() => as(who, () => step(client))), 'yes', `${who} back: ${name}`);
+        });
+    }
+    // Claimed by a Helper while switched on: the switch ends, the claim stands, and the next person reads "already".
+    const answers: Record<string, unknown> = {};
+    const scans = async (who: string, token: string | null) => as(who, async () => (answers[who] = await claim(token)));
+    await lent('helper', shop);
+    assert.equal(await scans('helper', first), 'yes');
+    assert.deepEqual([(answers.helper as { outcome: string }).outcome, (answers.helper as { number: number }).number], ['claimed', 1]);
+    await db.query(`UPDATE public.vendor_event_access_grants SET revoked_at = now() WHERE grantee_user_id = $1`, [U.helper]);
+    assert.match(await scans('helper', next), /not_your_booking/);
+    assert.equal(await scans('crew', first), 'yes');
+    assert.deepEqual([(answers.crew as { outcome: string }).outcome, (answers.crew as { number: number }).number], ['already', 1]);
+    assert.equal(await one(`SELECT count(*)::int AS v FROM public.supplier_scan_claims WHERE event_id = $1`, [client.event]), 1);
+  });
+});
+
+test('the booth’s poster and words: whoever works the day; each refusal in its own words', async () => {
+  await aside(async () => {
+    await db.query(`UPDATE public.events SET event_date = CURRENT_DATE + 90`);
+    const poster = (c: Client) => db.query(`SELECT public.vendor_set_booth_poster($1,'r2://sample/poster.jpg')`, [c.event]).then(() => true);
+    const words = (c: Client) => db.query(`SELECT public.vendor_set_booth_studio_content($1,'{"headline":"Hello"}'::jsonb)`, [c.event]).then(() => true);
+    for (const step of [poster, words]) {
+      await byWhom((c) => step(c), NO.filter((w) => w !== 'anotherShop'));
+      // Another booked shop dresses its own booth, never this one's.
+      assert.equal(await aside(() => as('anotherShop', () => step(client))), 'yes');
+      for (const who of READS) assert.match(await aside(() => as(who, () => step(client))), /not_your_day/, who);
+      assert.match(await aside(() => as('accountManager', () => step(other))), /not_your_day/);
+      assert.match(await aside(() => as('anotherShop', () => step(other))), /not_booked/);
+      assert.equal(await aside(async () => (await lent('helper', shop), as('helper', () => step(client)))), 'yes');
+    }
+    // In two booked shops, working the day at one: that shop's booth is the one dressed.
+    await db.query(`INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role, duty) VALUES ($1,$2,'admin','shop_manager')`, [second, U.helper]);
+    assert.equal(await as('helper', () => poster(client)), 'yes');
+    assert.equal(await one(`SELECT vendor_profile_id AS v FROM public.event_vendor_booth_posters WHERE event_id = $1`, [client.event]), second);
   });
 });

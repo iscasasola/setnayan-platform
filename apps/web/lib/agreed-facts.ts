@@ -23,6 +23,8 @@ export function agreedFacts(i: {
   roster: unknown;
   /** The services that make a shop the coordinator (`COORDINATOR_TRADE_SERVICES`). */
   coordinatorTrade: readonly string[];
+  /** This shop is the event's booked coordinator (the database's fact). */
+  supplierCoordinates?: boolean;
   supplier: string | null;
   stage: string | null;
 }): AgreedFact[] {
@@ -35,6 +37,8 @@ export function agreedFacts(i: {
       .filter((r): r is { vendor_name: string; category: string } => Boolean(r) && typeof r === 'object' && typeof (r as { vendor_name?: unknown }).vendor_name === 'string' && typeof (r as { category?: unknown }).category === 'string')
       .filter((r) => trade.has(r.category))
       .map((r) => r.vendor_name);
+    // The roster names the OTHER suppliers: where this shop is the coordinator, it is one of them.
+    if (i.supplierCoordinates && i.supplier?.trim()) names.unshift(i.supplier.trim());
     rows.push({ label: 'Coordinator', value: names.length > 0 ? [...new Set(names)].join(', ') : 'None booked' });
   }
   if (i.supplier?.trim()) rows.push({ label: 'Supplier', value: i.supplier.trim() });

@@ -32,6 +32,7 @@ import {
   formatLongDate,
   type PaperworkStatus,
   type PaperworkRow,
+  paperworkDocAnchor,
 } from '@/lib/paperwork';
 import {
   ORDER_STATUS_LABEL,
@@ -244,7 +245,6 @@ export default async function EventDocumentsPage({ params }: Props) {
           <PaperworkSection
             eventId={eventId}
             rows={paperworkRows}
-            eventDate={event.event_date}
           />
           <ContractsSection
             eventId={eventId}
@@ -313,11 +313,9 @@ function EmptyState({ eventId }: { eventId: string }) {
 function PaperworkSection({
   eventId,
   rows,
-  eventDate,
 }: {
   eventId: string;
   rows: PaperworkRow[];
-  eventDate: string | null;
 }) {
   return (
     <section aria-labelledby="paperwork-section-heading" className="space-y-3">
@@ -349,7 +347,7 @@ function PaperworkSection({
             return (
               <li key={row.id}>
                 <Link
-                  href={`/dashboard/${eventId}/paperwork#${row.document_type}`}
+                  href={`/dashboard/${eventId}/paperwork#${paperworkDocAnchor(row.document_type)}`}
                   className="flex items-start justify-between gap-3 p-4 transition-colors hover:bg-terracotta/[0.03] sm:p-5"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
@@ -377,11 +375,6 @@ function PaperworkSection({
           })}
         </ul>
       )}
-      {/* Suppress unused-var warning in case eventDate ever becomes
-       *  reference material for a deadline tone column. Keeps the prop
-       *  threaded for forward compat without a wholesale signature
-       *  change later. */}
-      <span className="sr-only">{eventDate ?? ''}</span>
     </section>
   );
 }

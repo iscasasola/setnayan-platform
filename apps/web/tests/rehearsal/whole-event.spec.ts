@@ -1415,6 +1415,10 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(supplier.getByText(/reported a problem/).filter({ visible: true }).first()).toBeVisible(LONG);
     await expect(supplier.getByText(wrong)).toHaveCount(0);
     check('told that there is a problem, and nothing more');
+    await open(supplier, '/vendor-dashboard/disputes');
+    await expect(supplier.getByText(/Setnayan is looking at 1 reported problem about your bookings/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(supplier.getByText(/nice work/)).toHaveCount(0);
+    check('and their Disputes page does not say all is well');
   });
 
   const settled = `The studio prints the album again and brings it to you. ${run}`;
@@ -1569,6 +1573,160 @@ test('one whole event, both sides', async ({ browser }) => {
     await tied(supplier, E.shops.coordinator.name);
     check('and so does the photographer');
   }, [PARTNERS]);
+
+  // ── L8 · PAPERWORK ──────────────────────────────────────────────────────
+  const PAPERS = 'L8 · Paperwork';
+  const orderNumber = `PSA-${run}`;
+  await walk.step(PAPERS, 'The couple starts the checklist and asks for a birth certificate', () => couple, async (check) => {
+    await open(couple, `${event}/paperwork`);
+    await button(couple, 'Build my checklist').click();
+    await expect(button(couple, 'Build my checklist')).toHaveCount(0, LONG);
+    const card = couple.locator('#doc-psa_birth_cert_partner_1');
+    await expect(card.getByRole('button', { name: 'Mark as requested' })).toBeVisible(LONG);
+    check('the documents a church wedding needs are listed');
+    await card.getByRole('button', { name: 'Mark as requested' }).click();
+    const tracking = card.getByLabel('Tracking reference');
+    await expect(tracking).toBeVisible(LONG);
+    await tracking.fill(orderNumber);
+    await card.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect
+      .poll(() => lookUp(`SELECT COALESCE(tracking_reference, 'none yet') FROM public.event_paperwork WHERE event_id = '${E.eventId}' AND document_type = 'psa_birth_cert_partner_1'`).trim(), LONG)
+      .toBe(orderNumber);
+    await again(couple);
+    await expect(card.getByLabel('Tracking reference')).toHaveValue(orderNumber, LONG);
+    check('asked for, and its order number is kept');
+  });
+  await walk.step(PAPERS, 'It arrives, its scan is kept, and Documents opens it', () => couple, async (check) => {
+    const card = couple.locator('#doc-psa_birth_cert_partner_1');
+    await card.getByRole('button', { name: 'Mark as received' }).click();
+    await expect(card.getByRole('button', { name: 'Reset status' })).toBeVisible(LONG);
+    check('received');
+    await card.locator('input[type="file"]').first().setInputFiles({ name: 'birth.png', mimeType: 'image/png', buffer: picture(600, 800, [120, 90, 60]) });
+    await expect(card.locator('input[name="document_r2_key"]').first()).toHaveValue(/paperwork/, LONG);
+    await card.getByRole('button', { name: 'Save scan' }).click();
+    await expect
+      .poll(() => lookUp(`SELECT (document_r2_key IS NOT NULL)::text FROM public.event_paperwork WHERE event_id = '${E.eventId}' AND document_type = 'psa_birth_cert_partner_1'`).trim(), LONG)
+      .toBe('true');
+    check('its scan is kept');
+    // The last of the list, so landing at the top of the page is caught.
+    await open(couple, `${event}/documents`);
+    await couple.locator('a[href*="canonical_interview_complete"]:visible').first().click();
+    // Paperwork opens as a panel over Documents, at that document.
+    await expect(couple.locator('#doc-canonical_interview_complete:visible').first()).toBeInViewport(LONG);
+    check('a document in Documents opens its own card');
+  }, [PAPERS]);
+
+  // ── L9 · THE PRODUCTION SHEET ───────────────────────────────────────────
+  const SHEET = 'L9 · Production sheet';
+  await walk.step(SHEET, 'The coordinator adds rice per guest and reads the total', () => coordinator, async (check) => {
+    const confirmed = Number(lookUp(`SELECT count(*) FROM public.guests WHERE event_id = '${E.eventId}' AND rsvp_status = 'attending' AND deleted_at IS NULL`).trim());
+    await open(coordinator, `/vendor-dashboard/clients/${E.eventId}/production-sheet`);
+    await coordinator.locator('[data-add-portion-rule]:visible').first().click();
+    const rule = coordinator.getByRole('dialog').filter({ has: coordinator.locator('[data-form-row="rule-label"]') }).first();
+    for (const [row, words] of [['rule-label', 'Rice'], ['rule-qty', '2'], ['rule-unit', 'cups']] as const) {
+      const line = rule.locator(`[data-form-row="${row}"]`).first();
+      await line.locator('[data-form-row-pill]').click();
+      await line.locator('input:visible').first().fill(words);
+      await line.locator('input:visible').first().press('Enter');
+    }
+    await rule.getByRole('button', { name: 'Save rule' }).click();
+    const kept = coordinator.locator('[data-production-rules]').first();
+    await expect(kept).toContainText('Rice', LONG);
+    check('the rule is saved');
+    await expect(kept).toContainText(`${2 * confirmed} cups`);
+    check(`2 cups for each of ${confirmed} guests coming`);
+  });
+
+  // ── L10 · THE SOUVENIR TABLE ────────────────────────────────────────────
+  const SOUVENIR = 'L10 · The souvenir table';
+  await walk.step(SOUVENIR, 'The couple hands the guest a souvenir, takes it back, and hands it again', () => couple, async (check) => {
+    const handed = () => Number(lookUp(`SELECT count(*) FROM public.guest_souvenir_claims WHERE event_id = '${E.eventId}'`).trim());
+    await open(couple, `${event}/guests/souvenirs`);
+    const find = couple.getByPlaceholder('…or find a guest by name');
+    const pick = async () => {
+      await find.fill(E.guest.lastName);
+      await couple.locator('ul li button:visible', { hasText: E.guest.lastName }).first().click();
+    };
+    await pick();
+    await button(couple, 'Confirm souvenir given').click();
+    await expect(couple.getByText(/Souvenir given/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect.poll(handed, LONG).toBe(1);
+    check('given, and counted');
+    await button(couple, 'Undo').click();
+    await expect.poll(handed, LONG).toBe(0);
+    check('taken back');
+    await pick();
+    await button(couple, 'Confirm souvenir given').click();
+    await expect.poll(handed, LONG).toBe(1);
+    await again(couple);
+    await expect(couple.getByText(/^1$/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('given again, and still counted after a reload');
+  });
+
+  // ── L11 · THE PLAYLIST ──────────────────────────────────────────────────
+  const SONGS = 'L11 · The playlist';
+  await walk.step(SONGS, 'The couple picks a first dance, its feel, and a song never to play', () => couple, async (check) => {
+    await open(couple, `${event}/studio/playlist`);
+    const part = (slot: string) => couple.locator(`section[aria-labelledby="playlist-slot-${slot}-heading"]`).first();
+    const add = async (slot: string, opener: string, song: string) => {
+      await part(slot).getByRole('button', { name: opener }).click();
+      await couple.locator(`#playlist-${slot}-song`).fill(song);
+      await part(slot).getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(part(slot).getByRole('button', { name: `Edit ${song}` })).toBeVisible(LONG);
+    };
+    await add('first_dance', 'Add a song', 'Ikaw');
+    await add('banned_songs', 'Add a no-play', 'Macarena');
+    check('both songs are on their lists');
+    const feel = part('first_dance').locator('button[aria-pressed]').first();
+    await feel.click();
+    await expect(feel).toHaveAttribute('aria-pressed', 'true', LONG);
+    await expect(feel).toBeEnabled(LONG);
+    await part('first_dance').getByRole('button', { name: 'Edit Ikaw' }).click();
+    await part('first_dance').getByPlaceholder('Note for the DJ (optional)').fill('The slow one');
+    await expect(part('first_dance').locator('[data-pick-save="saved"]')).toBeVisible(LONG);
+    await part('first_dance').getByRole('button', { name: 'Done', exact: true }).click();
+    await again(couple);
+    await expect(part('first_dance')).toContainText('The slow one', LONG);
+    await expect(part('first_dance').locator('button[aria-pressed="true"]')).toHaveCount(1);
+    await expect(part('banned_songs')).toContainText('Macarena');
+    check('the note, the feel and the no-play are kept after a reload');
+  });
+
+  // ── L12 · A PHOTO THE COUPLE HIDES ──────────────────────────────────────
+  const HIDE = 'L12 · A photo the couple hides';
+  await walk.step(HIDE, 'The couple hides a guest’s photo, brings it back, and stops that camera', () => couple, async (check) => {
+    // The photo itself is put in the database: taking one needs a real camera.
+    const photo = lookUp(`WITH one AS (INSERT INTO public.papic_guest_captures (event_id, guest_id, r2_object_key, moderation_state)
+      SELECT '${E.eventId}', guest_id, 'r2://media/test-fixtures/service-cover.webp', 'clean' FROM public.guests
+      WHERE event_id = '${E.eventId}' AND last_name = '${E.guest.lastName}' AND deleted_at IS NULL ORDER BY id LIMIT 1 RETURNING capture_id) SELECT capture_id FROM one`).trim();
+    const hidden = () => lookUp(`SELECT (hidden_at IS NOT NULL)::text FROM public.papic_guest_captures WHERE capture_id = '${photo}'`).trim();
+    await open(couple, `${event}/studio/papic/moderation`);
+    const card = couple.locator('li', { has: couple.locator(`input[name="capture_id"][value="${photo}"]`) }).first();
+    await card.getByRole('button', { name: 'Hide from Memories' }).click();
+    await expect(card.getByRole('button', { name: 'Unhide' })).toBeVisible(LONG);
+    await expect.poll(hidden, LONG).toBe('true');
+    check('hidden');
+    await card.getByRole('button', { name: 'Unhide' }).click();
+    await expect(card.getByRole('button', { name: 'Hide from Memories' })).toBeVisible(LONG);
+    await expect.poll(hidden, LONG).toBe('false');
+    check('and brought back');
+    await card.getByRole('button', { name: /^Block / }).click();
+    await expect(card.getByRole('button', { name: /^Unblock / })).toBeVisible(LONG);
+    check('their camera is stopped');
+    await card.getByRole('button', { name: /^Unblock / }).click();
+    await expect(card.getByRole('button', { name: /^Block / })).toBeVisible(LONG);
+    check('and allowed again');
+    // Papic switched off afterwards: the photo is still theirs to hide.
+    const was = lookUp(`SELECT coalesce(papic_on::text, 'null') FROM public.events WHERE event_id = '${E.eventId}'`).trim();
+    lookUp(`UPDATE public.events SET papic_on = false WHERE event_id = '${E.eventId}' RETURNING event_id`);
+    try {
+      await open(couple, `${event}/studio/papic/moderation`);
+      await expect(card.getByRole('button', { name: 'Hide from Memories' })).toBeVisible(LONG);
+      check('with Papic switched off, the photo is still there to hide');
+    } finally {
+      lookUp(`UPDATE public.events SET papic_on = ${was} WHERE event_id = '${E.eventId}' RETURNING event_id`);
+    }
+  });
 
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.

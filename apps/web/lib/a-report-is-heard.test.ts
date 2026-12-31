@@ -185,6 +185,8 @@ test('what somebody can’t do is not on their list, and a chat they may not ope
 test('a role that cannot read the shop’s list is told so, never "No disputes"', () => {
   const page = file('app/vendor-dashboard/disputes/page.tsx');
   const gate = page.indexOf('!canManageVendor(role)');
-  assert.ok(gate > 0 && gate < page.indexOf('await readVendorDisputes'), 'the role is asked before the list is read');
+  // Both reads run together since 31 Dec 2026, so each CALL is looked for, not the word before it.
+  assert.ok(gate > 0 && gate < page.indexOf('readVendorDisputes<DisputeRow>('), 'the role is asked before the list is read');
+  assert.ok(gate < page.indexOf('readOpenReports(createAdminClient()'), 'and before the open reports are counted');
   assert.match(page, /data-disputes-closed/);
 });

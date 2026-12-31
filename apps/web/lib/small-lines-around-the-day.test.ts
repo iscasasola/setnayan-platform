@@ -15,3 +15,12 @@ test('"A review opens once…" stands only until the review is open, and the flo
   assert.match(src('app/dashboard/[eventId]/_components/vendor-marketplace-info.tsx'), /reviewLinkHref \? null : \(\s*<p[^>]*>\s*A review opens once/);
   assert.match(src('app/vendor-dashboard/on-the-day/live/[eventId]/_components/floor-clock.tsx'), /\{words\.lead\}\{' '\}/);
 });
+
+test('a booked client without a chat or a quote reads what is agreed, not "Couldn’t load"', () => {
+  assert.match(src('app/_components/chat/agreed-now.tsx'), /const onTheEvent = Boolean\(threadId\) \|\| isBooked \|\| ended \|\|/);
+});
+
+test('the papers rows ask for nothing that was sent and promise no badge', () => {
+  assert.match(src('app/vendor-dashboard/shop/_components/shop-settings-rows.tsx'), /badge=\{docsChecking \? null : docs\.permit\.badge/);
+  assert.doesNotMatch(src('app/vendor-dashboard/shop/_components/verify-section.tsx'), /badge stays either way/);
+});

@@ -1864,8 +1864,8 @@ test('one whole event, both sides', async ({ browser }) => {
     await again(couple);
     const theirs = couple.locator('[data-download-part^="suppliers:"]:visible').first();
     await expect(theirs).toContainText('Your suppliers', LONG);
-    await expect(theirs).toContainText(/\b1 photo\b/);
-    await expect(theirs).toContainText('2 MB');
+    await expect(theirs).toContainText('1 photo · about 2 MB');
+    await expect(couple.locator('[data-download-all="summary"]:visible').first()).toHaveText('1 photo · about 2 MB in 1 zip.');
     check(`their zip is listed, without the hidden one: ${(await theirs.innerText()).replace(/\s+/g, ' ')}`);
   });
   await walk.step(KEEP, 'The countdown and thank-you videos open', () => couple, async (check) => {

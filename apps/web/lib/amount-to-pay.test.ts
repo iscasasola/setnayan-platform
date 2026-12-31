@@ -246,11 +246,14 @@ test('the booked quote card no longer reads "Accepted · Accepted · booked"', (
   assert.match(stream, /\{quoteState\.note\?\.startsWith\(statusLabelOf\(card\.status\)\)\s*\? null\s*: ` · \$\{statusLabelOf\(card\.status\)\}`\}/);
 });
 
-test('a booked quote drops the default note\'s "nothing is booked" sentence, and only that', () => {
+test('an accepted quote drops the default note\'s sentence about accepting, and only that', () => {
   const def = `Quote from Saysay. Review the line items below. ${DEFAULT_QUOTE_NOTE_TAIL}`;
   assert.equal(quoteNoteShown(def, false), def);
   assert.equal(quoteNoteShown(def, true), 'Quote from Saysay. Review the line items below.');
   assert.equal(quoteNoteShown('Our own words.', true), 'Our own words.');
+  const page = src('app/proposals/[publicId]/page.tsx');
+  assert.match(page, /quoteNoteShown\(proposal\.rendered_body, proposal\.status === 'accepted'\)/);
+  assert.match(page, /your agreement with \$\{businessName\.replace\(\/\\\.\$\/, ''\)\}\./, 'a name that ends in "Co." reads one dot');
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

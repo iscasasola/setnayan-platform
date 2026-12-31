@@ -116,7 +116,7 @@ export const BOOKED_EVENT_TOOL_HREF = '/vendor-dashboard/customers?tab=clients';
 export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'scanner', title: 'Scanner', line: 'One per service · how each scan counts', door: { kind: 'scanner' }, hubKeys: [], shelves: ['hub'] },
   // 🎂 DECISION_LOG 2026-11-21 "CAKE MAKER v6 = THE BUILD REFERENCE": options set ONCE per shop here; couples design in the chat.
-  { key: 'cake_tool', title: 'Cake Maker', line: 'Couples design their cake in your chat', door: { kind: 'cake_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
+  { key: 'cake_tool', title: 'Cake Maker', line: 'Clients design their cake in your chat', door: { kind: 'cake_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 👗 DECISION_LOG 2026-11-23 "Top-band tools" + 2026-11-27 owner answers: the Toolkit's paid Attire Maker, the wedding
   // gown first. The price list is set ONCE per shop here; brides design in the chat.
   { key: 'attire_tool', title: 'Attire Maker', line: 'Brides design their gown in your chat', door: { kind: 'attire_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
@@ -125,13 +125,13 @@ export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'shoe_tool', title: 'Shoe Maker', line: 'Clients design their shoes in your chat', door: { kind: 'shoe_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 💍 Owner 21 Dec 2026, "make ring maker and other makers live" (specs RING_MAKER_PLAN_2026-12-12 R5): the Jewellery
   // Maker, for jewellers (rings, then earrings, necklaces and headpieces in V2). The library is set once per shop here; couples design their rings in the chat.
-  { key: 'jewelry_tool', title: 'Jewellery Maker', line: 'Couples design their rings and jewellery in your chat', door: { kind: 'jewelry_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
+  { key: 'jewelry_tool', title: 'Jewellery Maker', line: 'Clients design their rings and jewellery in your chat', door: { kind: 'jewelry_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 👜 Specs BAG_MAKER_PLAN_2026-12-12 §2: the library and prices are set ONCE per shop here; brides design in the chat.
   { key: 'bag_tool', title: 'Bag Maker', line: 'Brides design their bag in your chat', door: { kind: 'bag_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 💐 Owner 23 Dec 2026, "Put Bouquet on sale" (specs BOUQUET_MAKER_PLAN_2026-12-22 B3): the Bouquet Maker, for
   // florists. The library and prices are set ONCE per shop here; brides design their bouquet in the chat.
   { key: 'bouquet_tool', title: 'Bouquet Maker', line: 'Brides design their bouquet in your chat', door: { kind: 'bouquet_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
-  { key: 'song_bank', title: 'Song bank', line: 'The songs you play; couples request and preview', door: { kind: 'page', href: '/vendor-dashboard/repertoire' }, hubKeys: [], shelves: ['chat', 'present', 'shop_page'] },
+  { key: 'song_bank', title: 'Song bank', line: 'The songs you play; clients request and preview', door: { kind: 'page', href: '/vendor-dashboard/repertoire' }, hubKeys: [], shelves: ['chat', 'present', 'shop_page'] },
   { key: 'song_desk', title: 'Song Desk', line: 'Requests on the day', door: { kind: 'per_event' }, hubKeys: ['song_desk'], shelves: ['hub'] },
   { key: 'emcee_script', title: 'Emcee script', line: 'The host’s lines, live', door: { kind: 'per_event' }, hubKeys: ['emcee_script'], shelves: ['chat', 'hub'] },
   { key: 'floor_command', title: 'Floor Command + March', line: 'Cue the room and the march', door: { kind: 'per_event' }, hubKeys: ['floor_command', 'march'], shelves: ['hub'] },

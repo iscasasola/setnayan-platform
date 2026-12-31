@@ -181,7 +181,7 @@ export function ServiceMismatchNote({
         <InfoTip label="" ariaLabel="About filing a card" align="end">
           <span className="block font-semibold">One card, one service</span>
           <span className="mt-1 block">
-            Couples find a card under the service it is filed under. Rename it to say what it is
+            Clients find a card under the service it is filed under. Rename it to say what it is
             {onMove ? `, or move it to ${mismatch.says.label}` : `, or make a ${mismatch.says.label} card`}.
           </span>
           {moveWhy ? <span className="mt-1 block text-[color:var(--m-slate-2)]">{moveWhy}</span> : null}

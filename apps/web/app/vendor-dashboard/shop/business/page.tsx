@@ -91,7 +91,7 @@ export default async function ShopBusinessPage() {
           wrap
           lead={<RowIcon icon={ShieldCheck} />}
           title="Track record"
-          line="Your events, reviews and replies, as couples weigh them"
+          line="Your events, reviews and replies, as clients weigh them"
           href={routes.vendorDashboard.trackRecord()}
         />
       </div>

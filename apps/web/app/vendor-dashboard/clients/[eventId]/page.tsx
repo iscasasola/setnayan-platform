@@ -536,7 +536,7 @@ function fmtPesoCentavos(centavos: number | null): string {
 
 /** Initials for the avatar — from the event display name (never a guest name). */
 function coupleNameOrFallback(name: string | null): string {
-  return name?.trim() || 'This couple';
+  return name?.trim() || 'This client';
 }
 
 function initials(name: string | null): string {
@@ -2402,11 +2402,11 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           "nothing owed for this couple". */}
       {clientFeeBillsRead === FEE_BILLS_UNREADABLE ? (
         <ReadFailedNote mark="client-fee-bills">
-          We couldn&rsquo;t load your booking fees for this couple right now. {MONEY_NOT_OWED}
+          We couldn&rsquo;t load your booking fees for this client right now. {MONEY_NOT_OWED}
         </ReadFailedNote>
       ) : null}
       {clientWaivedRead === FEE_BILLS_UNREADABLE ? (
-        <ReadFailedNote mark="client-fee-waived">We couldn&rsquo;t load your waived fees for this couple just now.</ReadFailedNote>
+        <ReadFailedNote mark="client-fee-waived">We couldn&rsquo;t load your waived fees for this client just now.</ReadFailedNote>
       ) : (
         <WaivedFeeRows charges={clientWaived} />
       )}
@@ -3131,7 +3131,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </p>
         <p className="flex items-center gap-2 rounded-lg bg-raised px-3 py-2.5 text-sm text-ink/55">
           <Wallet aria-hidden className="h-4 w-4 shrink-0 text-ink/40" /> A payment
-          schedule and couple-logged payments appear here once they book you
+          schedule and client-logged payments appear here once they book you
           {threadId ? '' : ' and you start a conversation'}.
         </p>
       </div>
@@ -3711,7 +3711,7 @@ function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag
                 .
               </>
             ) : (
-              'This couple has booked you on a previous event.'
+              'This client has booked you on a previous event.'
             )}
           </p>
         </div>
@@ -3854,7 +3854,7 @@ function OverviewTab(props: {
           <div className="min-w-0">
             <p className="text-sm font-semibold">Invite them to Setnayan — free</p>
             <p className="mt-0.5 text-sm text-ink/65">
-              This couple lives in your own book. Invite them and their planning syncs here
+              This client lives in your own book. Invite them and their planning syncs here
               automatically.
             </p>
           </div>
@@ -4230,7 +4230,7 @@ function OverviewTab(props: {
               {completion?.deposit_proof_url ? (
                 <ProofImage
                   url={completion.deposit_proof_url}
-                  alt="The payment proof this couple sent"
+                  alt="The payment proof this client sent"
                   className="pl-8"
                 />
               ) : null}
@@ -4268,7 +4268,7 @@ function OverviewTab(props: {
                 {completion?.deposit_proof_url ? (
                   <ProofImage
                     url={completion.deposit_proof_url}
-                    alt="What this couple sent as proof"
+                    alt="What this client sent as proof"
                     className="mt-2"
                   />
                 ) : null}
@@ -4288,7 +4288,7 @@ function OverviewTab(props: {
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-ink/70">
-                <span className="font-medium text-ink">A couple recorded a payment.</span> The date is
+                <span className="font-medium text-ink">A client recorded a payment.</span> The date is
                 held for you. Confirm that it reached the shop to lock it in.
               {/* ── THE RECEIPT, BIG ENOUGH TO JUDGE (owner, live, 2026-09-20) ──
                   This was the words "View proof" and nothing else, on the one
@@ -4302,7 +4302,7 @@ function OverviewTab(props: {
                 {completion?.deposit_proof_url ? (
                   <ProofImage
                     url={completion.deposit_proof_url}
-                    alt="The payment proof this couple sent"
+                    alt="The payment proof this client sent"
                     className="mt-2"
                   />
                 ) : null}
@@ -4645,7 +4645,7 @@ function ScheduleTab(props: {
           <p className="text-sm text-ink/55">The hosts haven&rsquo;t built their run-of-show yet.</p>
         )}
         <p className="text-sm text-ink/55">
-          Proposing a call time, handovers and change requests open once this couple books you.
+          Proposing a call time, handovers and change requests open once this client books you.
         </p>
       </div>
     );
@@ -4981,7 +4981,7 @@ function ScheduleTab(props: {
                 />
               </label>
               <SubmitButton className="button-primary" pendingLabel="Sending…">
-                Send to couple
+                Send to the hosts
               </SubmitButton>
             </StayForm>
           </details>
@@ -5016,7 +5016,7 @@ function ScheduleTab(props: {
                           </span>
                         </p>
                         <p className="text-[11px] text-ink/50">
-                          {isCoupleRaised ? 'Couple proposed' : 'You proposed'} · {fmtCODate(co.created_at)}
+                          {isCoupleRaised ? 'The hosts proposed' : 'You proposed'} · {fmtCODate(co.created_at)}
                           {co.proposed_due_date ? ` · due ${fmtCODate(co.proposed_due_date)}` : ''}
                         </p>
                         {co.description ? <p className="mt-1 text-xs text-ink/60">{co.description}</p> : null}

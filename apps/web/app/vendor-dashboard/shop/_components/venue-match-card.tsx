@@ -100,7 +100,7 @@ export function VenueMatchCard({
         labelClassName="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]"
         align="start"
       >
-        Couples searching for their kind of wedding see you first. Tick nothing and you
+        Clients searching for their kind of wedding see you first. Tick nothing and you
         show up for <strong className="font-semibold text-ink">every</strong> venue and ceremony —
         ticking is how you narrow, not how you appear.
       </InfoTip>

@@ -508,7 +508,7 @@ export function VendorPaymentLive({
                 ) : (
                   <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
                     All payments confirmed — mark the plan cleared to let the
-                    couple know nothing more is owed.
+                    hosts know nothing more is owed.
                   </p>
                 )}
               </>

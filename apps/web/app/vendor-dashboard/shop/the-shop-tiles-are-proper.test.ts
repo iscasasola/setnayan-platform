@@ -13,7 +13,7 @@
  *       centred column it opened one card off.
  *   5 · PROMOTE'S THREE SCREENS HAVE SIDE ROOM — My QRs · Prints · Gifts were drawn flush to the screen's edge.
  *   6 · "CHOOSE WHAT SHOWS ON YOUR SHOP" DOES SOMETHING, AND CAN BE UNDONE — the pick is what the Shop tab's Badges card
- *       draws; a badge on the Shop has Remove; the picker says what it is (the supplier's own card, not couples').
+ *       draws; a badge on the Shop has Remove; the picker says what it is (the supplier's own card, not clients').
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,6 +100,6 @@ test('6 · the pick is what the Shop tab’s Badges card draws, and it can be un
   const screens = code(`${SHOP}/store/_components/store-screens.tsx`);
   assert.match(screens, /fields=\{\{ row: 'badges', intent: 'remove', key: shown\.filter\(\(k\) => k !== t\.key\) \}\}/, 'a badge on the Shop cannot be taken off');
   assert.match(screens, /fields=\{\{ row: 'badges', intent: 'add', key: \[\.\.\.shown, t\.key\] \}\}/);
-  assert.match(screens, /BADGE_PICK_WHAT = 'These show on the Badges card of your Shop tab once you have earned them\. Your seals always show\. Couples do not see this card\.'/);
-  assert.doesNotMatch(code(`${SHOP}/_components/badges-list.tsx`), /couples see on your Shop/, 'the picker says couples see it; they do not');
+  assert.match(screens, /BADGE_PICK_WHAT = 'These show on the Badges card of your Shop tab once you have earned them\. Your seals always show\. Clients do not see this card\.'/);
+  assert.doesNotMatch(code(`${SHOP}/_components/badges-list.tsx`), /clients see on your Shop/, 'the picker says clients see it; they do not');
 });

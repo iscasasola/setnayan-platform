@@ -231,7 +231,7 @@ export function BookingFeeBody({
                   ? 'Your quote rose, so your booking fee grows by this top-up. Nothing closes before the event day — you may settle it early.'
                   : topUp.stage === 'due_today'
                     ? 'Due today. Nothing closes today; settle it before tomorrow to keep the event open.'
-                    : 'Overdue. The event stays closed until it is settled — your chat with the hosts stays open.'}
+                    : 'Overdue. The event stays closed until it is settled — your chat with the hosts stay open.'}
               </span>
             </PartNote>
           ) : null}
@@ -324,7 +324,7 @@ export function BookingFeeBody({
             <section data-fee-dispute-form="">
               <PartSec>Think this fee is wrong?</PartSec>
               <PartCard>
-                <p>If this couple did not find you through Setnayan, tell us and we will look at it.</p>
+                <p>If this client did not find you through Setnayan, tell us and we will look at it.</p>
                 <NotThroughForm action={bookingFeeDispute} className="space-y-3">
                   <input type="hidden" name="op" value="open" />
                   <input type="hidden" name="order_id" value={order.order_id} />

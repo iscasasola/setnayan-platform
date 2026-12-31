@@ -25,7 +25,7 @@ export function TrackRecordView({ rows }: { rows: VendorTrackRecordRow[] | null 
       ) : (
         <ToolSection label="Across life events" data="track-record">
           <ToolEmpty data="track-record">
-            No completed events yet from couples who found you on Setnayan. A client you brought yourself may not count
+            No completed events yet from clients who found you on Setnayan. A client you brought yourself may not count
             here.
           </ToolEmpty>
         </ToolSection>

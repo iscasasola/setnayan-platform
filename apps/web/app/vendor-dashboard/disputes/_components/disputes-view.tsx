@@ -87,7 +87,7 @@ export function DisputesView({
           <>
             <ShieldCheck aria-hidden className="h-4 w-4 flex-none" style={{ color: 'rgb(var(--color-ok))' }} strokeWidth={1.8} />
             <InfoTip label="An open dispute does not count against you." align="start">
-              Stand up for yourself. If a couple raises a concern about a booking, a neutral Setnayan team reviews the
+              Stand up for yourself. If a client raises a concern about a booking, a neutral Setnayan team reviews the
               record first — and you get to add your side before anything is decided. An open dispute is under review
               only — it does not count against your rating or listing unless the team resolves it in the hosts&rsquo;
               favor. Add your side below while it&rsquo;s still open.
@@ -113,7 +113,7 @@ export function DisputesView({
           openReports === 0 ? (
             <ToolEmpty data="disputes">
               <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 flex-none" style={{ color: 'rgb(var(--color-ok))' }} strokeWidth={1.8} />
-              <span>No disputes — nice work. If a couple ever raises one, the team reviews it first.</span>
+              <span>No disputes — nice work. If a client ever raises one, the team reviews it first.</span>
             </ToolEmpty>
           ) : (
             // 🤝 Never "nice work" while a reported problem is open, or while we could not look (walk, 31 Dec 2026).

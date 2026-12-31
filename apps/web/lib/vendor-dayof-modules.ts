@@ -335,7 +335,7 @@ export const DAY_OF_MODULES: readonly DayOfModule[] = [
     // (`lib/specialized-tools.ts`).
     id: 'setlist',
     label: 'Song bank',
-    blurb: 'The songs you play; couples request and preview.',
+    blurb: 'The songs you play; clients request and preview.',
     defaultOnFor: ['perform'],
     alwaysAvailable: false,
     requiresGrant: false,

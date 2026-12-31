@@ -19,15 +19,15 @@ export const TOOLS_COUPLES_SEE: ShopTool[] = [
   // nav-config entry, no route-builder, no registry key. Its deliberately-
   // identical sibling /vendor-dashboard/repertoire (the line above) had five.
   // A host wrote his segments into a page he could only reach by typing the URL.
-  { href: '/vendor-dashboard/activities', label: 'Your segments', sub: 'The parts of the night you run — couples tick these onto their timeline.' },
+  { href: '/vendor-dashboard/activities', label: 'Your segments', sub: 'The parts of the night you run — clients tick these onto their timeline.' },
   // ❓ EVERY SUPPLIER ASKS (owner 2026-11-04, "Yes, every supplier"). The question set is authored where it always
   // was — the `#questions` section of the segments page — and this is its own doorway for every trade, so a caterer
   // or a photographer does not have to guess that "Your segments" holds it. `questions-for-every-supplier.test.ts`.
-  { href: '/vendor-dashboard/activities#questions', label: 'Questions for the client', sub: 'Write them once — every couple you work with answers them in their event.' },
+  { href: '/vendor-dashboard/activities#questions', label: 'Questions for the client', sub: 'Write them once — every client you work with answers them in their event.' },
 ];
 
 export const TOOLS_WITH_OTHERS: ShopTool[] = [
-  { href: '/vendor-dashboard/recommendations', label: 'Recommend', sub: 'Add-ons you’d recommend to your couples.' }, // controller 21 Nov (tools redraw v3): the old line described Partnerships
+  { href: '/vendor-dashboard/recommendations', label: 'Recommend', sub: 'Add-ons you’d recommend to your clients.' }, // controller 21 Nov (tools redraw v3): the old line described Partnerships
   { href: '/vendor-dashboard/partnerships', label: 'Partnerships', sub: 'Your trusted partners — the shops you work with.' },
   { href: '/vendor-dashboard/creators', label: 'Creators', sub: 'Offer discounts to creators for a credited feature in their story.' },
   // Branches removed 2026-07-16 — the Branch tile above (ManageTiles, inline
@@ -45,7 +45,7 @@ export const TOOLS_PROTECTION: ShopTool[] = [
 // Moodboard library card — MB10/MB11 widened this to every supplying trade
 // (lib/moodboard-library-access.ts), not stylist/decorators alone. It sits on
 // the couples-see shelf because that is what it feeds.
-export const MOODBOARD_LIBRARY_TOOL: ShopTool = { href: '/vendor-dashboard/moodboard-library', label: 'Moodboard library', sub: 'Photos couples browse when picking their look — pulled from your own work.' };
+export const MOODBOARD_LIBRARY_TOOL: ShopTool = { href: '/vendor-dashboard/moodboard-library', label: 'Moodboard library', sub: 'Photos clients browse when picking their look — pulled from your own work.' };
 
 // D2 (2026-09-11): was a fixed row in TOOLS_COUPLES_SEE, listed for every
 // shop regardless of category — a caterer got a "Song bank & setlist" card
@@ -53,7 +53,7 @@ export const MOODBOARD_LIBRARY_TOOL: ShopTool = { href: '/vendor-dashboard/moodb
 // gate would just redirect them back out). Same conditional-card pattern as
 // MOODBOARD_LIBRARY_TOOL above, gated on the shared music rule
 // (isMusicToolCategory, lib/songs.ts) instead of always included.
-export const REPERTOIRE_TOOL: ShopTool = { href: '/vendor-dashboard/repertoire', label: 'Repertoire', sub: 'Your set list / portfolio pieces for couples to browse.' };
+export const REPERTOIRE_TOOL: ShopTool = { href: '/vendor-dashboard/repertoire', label: 'Repertoire', sub: 'Your set list / portfolio pieces for clients to browse.' };
 
 export function shopToolShelves(
   hasMoodboardLibraryAccess: boolean,
@@ -64,8 +64,8 @@ export function shopToolShelves(
     : TOOLS_COUPLES_SEE;
   return [
     {
-      key: 'couples-see',
-      label: 'What couples see',
+      key: 'clients-see',
+      label: 'What clients see',
       tools: hasMoodboardLibraryAccess ? [MOODBOARD_LIBRARY_TOOL, ...couplesSee] : couplesSee,
     },
     { key: 'with-others', label: 'Working with others', tools: TOOLS_WITH_OTHERS },

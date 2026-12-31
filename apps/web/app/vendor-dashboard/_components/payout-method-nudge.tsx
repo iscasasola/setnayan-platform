@@ -58,12 +58,12 @@ export function payoutNudgeCopy(
 
   const inReview = readiness === 'in_review';
   const body = inReview
-    ? 'Your payment method is waiting for Setnayan’s review. Couples will see it as soon as it is approved.'
+    ? 'Your payment method is waiting for Setnayan’s review. Clients will see it as soon as it is approved.'
     : context === 'lock'
-      ? 'Couples pay you directly, and you haven’t added a way to be paid yet. Add your bank, e-wallet or QR so they can send your payment as soon as you agree.'
+      ? 'Clients pay you directly, and you haven’t added a way to be paid yet. Add your bank, e-wallet or QR so they can send your payment as soon as you agree.'
       : context === 'today'
-        ? 'You have bookings, and your couples can’t see anywhere to pay you yet. Add your bank, e-wallet or QR so their payments can reach you.'
-        : 'This couple can’t see anywhere to pay you. Add your bank, e-wallet or QR so their payment can reach you.';
+        ? 'You have bookings, and your clients can’t see anywhere to pay you yet. Add your bank, e-wallet or QR so their payments can reach you.'
+        : 'This client can’t see anywhere to pay you. Add your bank, e-wallet or QR so their payment can reach you.';
   return { body, cta: inReview ? 'View your payment options' : 'Add a payment method' };
 }
 

@@ -322,7 +322,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
             label="View my page"
             onClick={() => setViewOpen(true)}
             className="min-w-0 flex-1"
-            title={d.websiteLive ? 'Your page, as couples see it' : 'Your page — a preview for your team'}
+            title={d.websiteLive ? 'Your page, as clients see it' : 'Your page — a preview for your team'}
           />
         ) : (
           <ActionButton tone="brand" main icon={<ExternalLink aria-hidden strokeWidth={2} />} label="View my page" waiting className="min-w-0 flex-1" />
@@ -491,7 +491,7 @@ function ShareSheet({ url, slug, name, onClose }: { url: string; slug: string | 
         ) : null}
         <div className="flex items-center justify-between gap-3 py-3">
           <span>
-            <b className="block text-[14.5px] font-medium text-ink">Send to a couple</b>
+            <b className="block text-[14.5px] font-medium text-ink">Send to a client</b>
             <span className="block text-[12.5px] text-ink/60">Opens your phone&rsquo;s share sheet</span>
           </span>
           <button
@@ -538,7 +538,7 @@ function ViewShopScreen({ path, live, shareUrl, onClose }: { path: string; live:
   return (
     <ShopDoorScreen
       title="Your page"
-      line={`${where} · ${live ? 'as couples see it' : 'a preview for your team'}`}
+      line={`${where} · ${live ? 'as clients see it' : 'a preview for your team'}`}
       actions={
         <a href={src} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 rounded-full border border-ink/15 bg-raised px-3 text-[13px] font-medium text-ink" data-view-shop-browser="">
           Open in browser
@@ -549,7 +549,7 @@ function ViewShopScreen({ path, live, shareUrl, onClose }: { path: string; live:
       onClose={onClose}
       data="shop-view"
     >
-      <iframe ref={frame} src={src} title={live ? 'Your shop, as couples see it' : 'Your shop, a preview for your team'} className="min-h-0 w-full flex-1 border-0 bg-cream" data-view-shop-frame="" />
+      <iframe ref={frame} src={src} title={live ? 'Your shop, as clients see it' : 'Your shop, a preview for your team'} className="min-h-0 w-full flex-1 border-0 bg-cream" data-view-shop-frame="" />
     </ShopDoorScreen>
   );
 }

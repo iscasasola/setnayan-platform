@@ -151,7 +151,7 @@ export function ContractBody({
                 <PostedFieldRow
                   name="Reason (optional, ≤500 characters)"
                   fieldName="reason"
-                  empty="Couple changed terms / pricing renegotiated / etc."
+                  empty="Client changed terms / pricing renegotiated / etc."
                   long
                   maxLength={500}
                 />
@@ -182,7 +182,7 @@ export function ContractBody({
           <PartFoot mark="contract-publish" label="Contract actions">
             <SubmitButton form={PUBLISH_FORM} className={actionButtonClass('brand', { main: true, extra: 'w-full tab:w-auto' })} pendingLabel="Sharing…">
               <Eye aria-hidden strokeWidth={1.75} />
-              <span>Make visible to couple</span>
+              <span>Make visible to the hosts</span>
             </SubmitButton>
           </PartFoot>
         </StayForm>

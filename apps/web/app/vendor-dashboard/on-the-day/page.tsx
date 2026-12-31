@@ -317,7 +317,7 @@ export default async function VendorOnTheDayPage({
           {/* Rule 6 · empty is one plain line; rule 7 · what lands here sits behind its ⓘ. */}
           <ShopEmpty>
             <InfoTip label="No events yet" align="start" labelClassName="text-[15px] font-medium text-ink">
-              When a couple books you, their event lands here — set up its tools and crew ahead, and its Hub opens
+              When a client books you, their event lands here — set up its tools and crew ahead, and its Hub opens
               on the day, {HUB_OPEN_WINDOW_PLAIN}.
             </InfoTip>
             <div className="mt-3">

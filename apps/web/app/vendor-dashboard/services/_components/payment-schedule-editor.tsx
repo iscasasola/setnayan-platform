@@ -290,7 +290,7 @@ export function PaymentScheduleEditor({
           <div className="flex items-center gap-1.5">
             <CalendarClock aria-hidden className="h-4 w-4 text-[color:var(--m-slate-2)]" strokeWidth={1.75} />
             <InfoTip label="Payment schedule" labelAs="p" labelClassName="text-sm font-semibold text-ink" align="start">
-              Lay out how a couple pays — a first payment plus follow-on payments. Each one can be a % of the total or
+              Lay out how a client pays — a first payment plus follow-on payments. Each one can be a % of the total or
               a fixed peso amount, with a due date anchored to booking or the event.
             </InfoTip>
           </div>

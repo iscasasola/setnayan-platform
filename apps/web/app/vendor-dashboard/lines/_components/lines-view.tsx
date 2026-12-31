@@ -90,7 +90,7 @@ export function LinesView({
       <ToolLine data="lines-footer">
         <span>
           Editing a line here changes what future weddings start from. It never changes a script you have already
-          written for a couple —{' '}
+          written for a client —{' '}
           <Link href="/vendor-dashboard/customers" className="font-semibold text-[rgb(var(--color-link))] underline underline-offset-2">
             those stay as you left them
           </Link>

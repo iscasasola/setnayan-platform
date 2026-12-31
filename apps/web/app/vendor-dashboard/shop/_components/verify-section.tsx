@@ -129,7 +129,7 @@ export function VerifySection({
               You&rsquo;re verified
             </p>
             <p className="text-xs" style={{ color: 'var(--m-slate)' }}>
-              Couples see your Verified badge and message verified shops first. Your business
+              Clients see your Verified badge and message verified shops first. Your business
               profile is locked — ask Setnayan to correct a verified detail.
             </p>
           </div>
@@ -154,7 +154,7 @@ export function VerifySection({
             <p className="text-xs" style={{ color: 'var(--m-slate)' }}>
               {isVerified
                 ? 'Setnayan keeps the papers behind every badge. Send yours when they’re handy — your badge stays either way.'
-                : 'Couples trust and message verified shops first. Add your four documents and press Submit — Setnayan checks them and confirms.'}
+                : 'Clients trust and message verified shops first. Add your four documents and press Submit — Setnayan checks them and confirms.'}
             </p>
           </div>
         </div>
@@ -440,7 +440,7 @@ function SubmitBlock({ missing }: { missing: string[] }) {
         </p>
         <p className="text-xs" style={{ color: 'var(--m-slate-3)' }}>
           {state.verified
-            ? 'Couples see your badge and can book you.'
+            ? 'Clients see your badge and can book you.'
             : 'We’re checking your papers. Nothing for you to do.'}
         </p>
       </div>

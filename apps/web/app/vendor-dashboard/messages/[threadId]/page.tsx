@@ -282,7 +282,7 @@ const PROPOSAL_NOTICE: Record<string, string> = {
   pax_not_sent: 'Not sent. Nothing changed.',
   proposal_failed: 'Couldn’t send that quote. Please try again.',
   proposal_needs_template: 'Pick a template to send a quote.',
-  proposal_tier_free: 'Get your account verified to send quotes to couples.',
+  proposal_tier_free: 'Get your account verified to send quotes to clients.',
   proposal_sent_no_card: 'Quote sent — find it in your Quotes list (the in-chat card didn’t post).',
   // RW-24: it names the way through, and says the quote is kept (`quoteSentKey` in the maker).
   proposal_thread_closed:
@@ -298,7 +298,7 @@ const PROPOSAL_NOTICE: Record<string, string> = {
   proposal_plan_not_in_full: 'The payment plan must pay the whole quote — nothing was sent.',
   // 🧾 OWN-01: a "first N couples" offer is used up once N other couples have it on their quote.
   proposal_offer_taken:
-    'An offer on this quote was for the first couples only, and they already have it. Take the offer off, then send — nothing was sent.',
+    'An offer on this quote was for the first clients only, and they already have it. Take the offer off, then send — nothing was sent.',
   // 🧪 The demo rule (lib/demo-scope.ts) — the same sentences the rule itself uses, plus "nothing was sent".
   proposal_demo_shop: `${DEMO_SHOP_CANNOT_BE_BOOKED} Quotes from a demo shop go only to demo events — nothing was sent.`,
   proposal_demo_event: `${DEMO_EVENT_BOOKS_DEMO_SHOPS_ONLY} Nothing was sent.`,
@@ -1376,7 +1376,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // withheld a name from the one supplier this couple had already written to.
   // Owner ruling 2026-09-08: "we do not need to hide anything, since no more
   // tokens." 'Couple' remains only for a genuinely missing event row.
-  const coupleLabel = event?.display_name ?? 'Couple';
+  const coupleLabel = event?.display_name ?? 'Client';
   const inquiryCity = inquiryCityLabel(event?.region ?? null);
 
   const alreadyOnThread = new Set(
@@ -2535,7 +2535,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               <span className="mr-1.5 inline-block align-middle">
                 <Badge tone="ok">Active planner</Badge>
               </span>
-              An engaged couple who&rsquo;s already deep in planning.
+              A client who&rsquo;s already deep in planning.
             </p>
           ) : null}
           {/* Founder-seat signal — server-asserted (founder_seats definer helper),

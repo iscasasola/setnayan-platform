@@ -81,10 +81,10 @@ export async function BranchPanel({
   // 🔓 Reach is not a plan allowance (owner 2026-11-19): `reachKm` is the verification ceiling — ∞ for a verified shop
   // (no distance limit of the plan's), 0 for an unverified one (whose card shows the locked row, not this note).
   const reachNote = hasRing
-    ? `You reach about ${reachKm} km from ${from}. Couples searching farther still find you under “Show farther,” flagged “travel fee likely.”`
+    ? `You reach about ${reachKm} km from ${from}. Clients searching farther still find you under “Show farther,” flagged “travel fee likely.”`
     : reachHidden
-      ? 'Your shop isn’t shown in couples’ searches yet.'
-      : 'Couples searching anywhere can find you — no plan sets a distance limit.';
+      ? 'Your shop isn’t shown in clients’ searches yet.'
+      : 'Clients searching anywhere can find you — no plan sets a distance limit.';
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">

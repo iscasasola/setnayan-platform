@@ -24,8 +24,8 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
       tl: 'Libreng QR codes para sa card, booth at mesa mo: shortlist, pagtingin ng petsa, page mo, reviews, isang-gamit na booking code at crew code.',
     },
     answer: {
-      en: 'Setnayan gives every supplier a set of free QR codes, each for one moment. Shortlist puts you on a new couple’s event when they sign up. Check a date shows your free days. My page opens your page, and Reviews asks guests for a review at the table. Booked is a one-use code for one client, and Crew lets your own crew join an event.',
-      tl: 'Binibigyan ng Setnayan ang bawat supplier ng libreng QR codes, bawat isa para sa isang sandali. Inilalagay ka ng Shortlist sa event ng bagong couple pag nag-sign up sila. Ipinapakita ng Check a date ang bakante mong araw. Binubuksan ng My page ang page mo, at humihingi ng review ang Reviews sa mesa. Ang Booked ay isang-gamit na code para sa isang kliyente, at pinapasali ng Crew ang team mo sa event.',
+      en: 'Setnayan gives every supplier a set of free QR codes, each for one moment. Shortlist puts you on a new client’s event when they sign up. Check a date shows your free days. My page opens your page, and Reviews asks guests for a review at the table. Booked is a one-use code for one client, and Crew lets your own crew join an event.',
+      tl: 'Binibigyan ng Setnayan ang bawat supplier ng libreng QR codes, bawat isa para sa isang sandali. Inilalagay ka ng Shortlist sa event ng bagong kliyente pag nag-sign up sila. Ipinapakita ng Check a date ang bakante mong araw. Binubuksan ng My page ang page mo, at humihingi ng review ang Reviews sa mesa. Ang Booked ay isang-gamit na code para sa isang kliyente, at pinapasali ng Crew ang team mo sa event.',
     },
     forWho: {
       en: 'Suppliers who meet clients at bazaars, expos, their studio and on the event day.',
@@ -37,13 +37,13 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
     },
     different: {
       en: [
-        'A couple who comes through your one-use Booked code is your own client, and never carries a booking fee. Verified shops only.',
+        'A client who comes through your one-use Booked code is your own client, and never carries a booking fee. Verified shops only.',
         'The Booked code creates the client’s event with you already booked on it, and works once.',
         'Your crew joins an event only after you tap Allow, and the code ends when the event ends.',
         'Every code is free on every plan.',
       ],
       tl: [
-        'Ang couple na dumaan sa isang-gamit na Booked code mo ay sarili mong kliyente, at hindi kailanman may booking fee. Para lang sa verified na shops.',
+        'Ang kliyenteng dumaan sa isang-gamit na Booked code mo ay sarili mong kliyente, at hindi kailanman may booking fee. Para lang sa verified na shops.',
         'Ginagawa ng Booked code ang event ng kliyente na naka-book ka na, at isang beses lang gumagana.',
         'Makakasali lang ang crew mo sa event kapag pinindot mo ang Allow, at natatapos ang code pag tapos na ang event.',
         'Libre ang bawat code sa bawat plan.',
@@ -57,12 +57,12 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
     faq: {
       en: [
         { q: 'Are supplier QR codes free?', a: 'Yes. Every code is free on every plan.' },
-        { q: 'Does a client from my own QR code pay a booking fee?', a: 'No. A couple you bring through your own invite, your Booked code or your own link is your own client, and the booking fee never applies. Verified shops only.' },
+        { q: 'Does a client from my own QR code pay a booking fee?', a: 'No. A client you bring through your own invite, your Booked code or your own link is your own client, and the booking fee never applies. Verified shops only.' },
         { q: 'Where do I find my codes?', a: 'Shortlist, Check a date, My page and Reviews are in Shop › Promote. Booked and Crew are in Customers › QR codes.' },
       ],
       tl: [
         { q: 'Libre ba ang QR codes ng supplier?', a: 'Oo. Libre ang bawat code sa bawat plan.' },
-        { q: 'May booking fee ba ang kliyenteng galing sa sarili kong QR code?', a: 'Wala. Ang couple na dala mo sa sarili mong invite, Booked code o link ay sarili mong kliyente, at hindi kailanman may booking fee. Para lang sa verified na shops.' },
+        { q: 'May booking fee ba ang kliyenteng galing sa sarili kong QR code?', a: 'Wala. Ang kliyenteng dala mo sa sarili mong invite, Booked code o link ay sarili mong kliyente, at hindi kailanman may booking fee. Para lang sa verified na shops.' },
         { q: 'Saan ko makikita ang mga code ko?', a: 'Nasa Shop › Promote ang Shortlist, Check a date, My page at Reviews. Nasa Customers › QR codes ang Booked at Crew.' },
       ],
     },
@@ -86,7 +86,7 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
     group: 'suppliers',
     icon: 'verified',
     name: { en: 'Get Verified', tl: 'Magpa-Verified' },
-    line: { en: 'Free — and couples find you in search.', tl: 'Libre — at mahahanap ka sa search.' },
+    line: { en: 'Free — and clients find you in search.', tl: 'Libre — at mahahanap ka sa search.' },
     title: { en: 'Get Verified as an Event Supplier, Free', tl: 'Magpa-Verified bilang Event Supplier, Libre' },
     description: {
       en: 'Send your DTI or SEC, BIR 2303, Business Permit and the owner’s ID. A Setnayan admin checks them; Verified puts you in search. Free.',
@@ -97,8 +97,8 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
       tl: 'Libre ang Verified. Ipapadala mo ang papeles ng negosyo — DTI o SEC registration, BIR 2303, Mayor’s o Business Permit at ID ng may-ari — at patutunayan mong iyo ang email mo. Susuriin ito ng Setnayan admin at kokontakin ka para sa huling kumpirmasyon. May Verified seal ang Verified na shop at lumalabas ito sa search sa paligid mo.',
     },
     forWho: {
-      en: 'Every supplier who wants couples to trust them, and to be found in Setnayan search.',
-      tl: 'Para sa bawat supplier na gustong pagkatiwalaan ng couples at mahanap sa Setnayan search.',
+      en: 'Every supplier who wants clients to trust them, and to be found in Setnayan search.',
+      tl: 'Para sa bawat supplier na gustong pagkatiwalaan ng clients at mahanap sa Setnayan search.',
     },
     steps: {
       en: ['Finish your business details in your shop.', 'Send your papers and prove your email.', 'A Setnayan admin reviews them and contacts you for your final confirmation.'],
@@ -117,7 +117,7 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
       ],
     },
     worksWith: [
-      { slug: 'marketplace', how: { en: 'Verified shops are the ones couples find in the Marketplace.', tl: 'Ang Verified na shops ang nahahanap ng couples sa Marketplace.' } },
+      { slug: 'marketplace', how: { en: 'Verified shops are the ones clients find in the Marketplace.', tl: 'Ang Verified na shops ang nahahanap ng clients sa Marketplace.' } },
       { slug: 'supplier-plans', how: { en: 'Verified is free, and it is what opens your reach; Plus, Pro and Ultra add a team, branches and tools.', tl: 'Libre ang Verified, at ito ang nagbubukas ng abot mo; nagdadagdag ng team, branches at tools ang Plus, Pro at Ultra.' } },
       { slug: 'supplier-page', how: { en: 'Your page shows the Verified seal.', tl: 'May Verified seal ang page mo.' } },
     ],
@@ -172,13 +172,13 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
     },
     different: {
       en: [
-        'Couples pay you directly to your GCash or bank; Setnayan never takes a cut of the deal.',
+        'Clients pay you directly to your GCash or bank; Setnayan never takes a cut of the deal.',
         `The booking fee applies to every booking, ${FEE_SCOPE}.`,
         FEE_FREE_RULE,
         `${NOTHING_RENEWS}: skip a payment and you are back on Free.`,
       ],
       tl: [
-        'Direkta kang binabayaran ng couples sa GCash o bank mo; hindi kumukuha ang Setnayan ng parte sa deal.',
+        'Direkta kang binabayaran ng clients sa GCash o bank mo; hindi kumukuha ang Setnayan ng parte sa deal.',
         'May booking fee ang bawat booking, maliban kung ikaw ang nagdala ng kliyente.',
         FEE_FREE_RULE_TL,
         'Walang kusang nagre-renew: lumaktaw ng bayad at babalik ka sa Free.',

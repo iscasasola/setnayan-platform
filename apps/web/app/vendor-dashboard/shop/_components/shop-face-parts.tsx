@@ -63,7 +63,7 @@ export function AboutEditor({ initial, words, onSaved }: { initial: string; word
         name="About"
         value={text}
         maxLength={MICROSITE_ABOUT_MAX}
-        placeholder="Two or three sentences on who you are and the couples you work with."
+        placeholder="Two or three sentences on who you are and the clients you work with."
         onType={setText}
         onKeep={(t) => setText(t)}
         data="shop-about"

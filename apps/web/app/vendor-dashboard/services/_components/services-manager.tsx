@@ -833,7 +833,7 @@ export async function VendorServicesManager({
                 everyone {tally.total === 1 ? 'it' : 'they'} could.
               </p>
               <p>
-                {short === 1 ? 'One card has' : `${formatCount(short)} cards have`} no price, so we can’t tell which couples{' '}
+                {short === 1 ? 'One card has' : `${formatCount(short)} cards have`} no price, so we can’t tell which clients{' '}
                 {short === 1 ? 'it' : 'they'} suit.
               </p>
             </div>
@@ -847,7 +847,7 @@ export async function VendorServicesManager({
           // 🧾 The Service cards tab, empty (drawing frame `cards-empty`): the house Empty — what it is, how it fills.
           // The tab's one main button, "Add a service card", is the action (never a second one here).
           <div className="sn-frame" data-service-cards-empty="">
-            <EmptyState Icon={Tag} title="No service cards yet" blurb="Couples book from your cards." readPermitted />
+            <EmptyState Icon={Tag} title="No service cards yet" blurb="Clients book from your cards." readPermitted />
           </div>
         ) : services.length === 0 ? (
           // 🧾 EMPTY LOOKS FINISHED (Lane E): one line + New service — the shared part (`services-empty-card.tsx`).
@@ -1243,7 +1243,7 @@ function AddServiceForm({
       <Field
         label="Cover photo"
         htmlFor={`new-cover-${addCategory}`}
-        help="The first thing couples see on this card. Required to publish."
+        help="The first thing clients see on this card. Required to publish."
       >
         {/* watermark: owner-locked 2026-07-03 — covers carry the SETNAYAN
             watermark like all marketplace photos. */}
@@ -1264,7 +1264,7 @@ function AddServiceForm({
       <Field
         label="Service name (optional)"
         htmlFor={`new-title-${addCategory}`}
-        help="Name this listing so couples can tell your offerings apart — e.g. 'Classic Booth' vs '360 Booth'."
+        help="Name this listing so clients can tell your offerings apart — e.g. 'Classic Booth' vs '360 Booth'."
       >
         <input
           id={`new-title-${addCategory}`}
@@ -1373,7 +1373,7 @@ function LastMinuteFields({
   return (
     <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--m-line)' }}>
       <InfoTip label="Last-minute bookings" labelAs="p" labelClassName="text-sm font-medium text-ink" align="start">
-        Setnayan AI surfaces you to couples close to their date. Set your comfortable lead time, how late you&rsquo;ll
+        Setnayan AI surfaces you to clients close to their date. Set your comfortable lead time, how late you&rsquo;ll
         still take a rush booking, and an optional surcharge for it.
       </InfoTip>
       <Field
@@ -1467,7 +1467,7 @@ const DISCOUNT_TYPE_LABELS: Record<string, string> = {
   off_peak: 'Off-Peak',
   bundle: 'Package Bundle',
   promo: 'Limited-Time Promo',
-  returning: 'Returning Couple',
+  returning: 'Returning Client',
 };
 
 // ── Child-list DB rows → editor drafts (Phase 3b) ────────────────────────────
@@ -1527,7 +1527,7 @@ function SetnayanGiftField({
       </div>
       {/* What it is and what it costs stay on the page; how the count is worked out sits behind the ⓘ. */}
       <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
-        Say yes and every couple who books this card gets free Papic photos for their event.
+        Say yes and every client who books this card gets free Papic photos for their event.
       </p>
       <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
         It is added to your lock bill beside the fee, capped at {cap}% of it.

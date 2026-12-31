@@ -417,7 +417,7 @@ export function hubDraftProEffects(draft: HubDraftState, live: HubLiveState, own
         id: `fixed-style:${item.scene}`,
         part: 'style',
         what: sceneStyleSet(item.scene)?.styles.find((st) => st.id === item.value)?.name ?? 'Look',
-        where: item.scene === 'entourage' ? entourageNotePlace(live, makerPartWordOfStyle(item.scene) ?? FIXED_STYLE_LABEL[item.scene]) : (makerPartWordOfStyle(item.scene) ?? FIXED_STYLE_LABEL[item.scene]),
+        where: item.scene === 'entourage' ? entourageNotePlace(live) : (makerPartWordOfStyle(item.scene) ?? FIXED_STYLE_LABEL[item.scene]),
         jump: null,
         remove: { fixedStyles: { [item.scene]: live.fixedStyles?.[item.scene] ?? null } },
       });

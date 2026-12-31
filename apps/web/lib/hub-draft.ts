@@ -72,7 +72,7 @@
  *           Not a column: Apply REPLAYS them through the shipped march actions,
  *           in order. Free. Never Pro.
  */
-import { entourageWord } from '@/lib/entourage-word';
+import { entourageWord, marchWord } from '@/lib/entourage-word';
 import { coverGroundIsPro } from './cover-scene';
 import { sanitizeStdFollowTheme } from './std-backgrounds';
 import {
@@ -178,7 +178,7 @@ import { cleanDisplayName, cleanPersonName } from '@/lib/typed-names';
 import { NAME_STYLES, nameStyleOfPrintDetails } from '@/lib/name-style';
 import { PASS_CARD_DESIGNS, passCardDesignFrom } from '@/lib/pass-card';
 import type { DateClash } from '@/lib/date-fits-booked';
-import { MARCH_DRAFT_PLACE, sanitizeMarchMoves } from '@/lib/march-draft';
+import { sanitizeMarchMoves } from '@/lib/march-draft';
 import { cleanRoleName, sanitizeDraftedSectionWords, withDraftedSectionWords } from '@/lib/role-names';
 import type { MarchStep } from '@/lib/march-drag';
 import {
@@ -3560,7 +3560,12 @@ export const FIXED_STYLE_LABEL: Record<StyledScene, string> = {
 };
 
 /** A sentence-ready name for one draft key. */
-export function hubDraftItemLabel(item: HubDraftItem, sectionLabel: (t: WidgetType) => string, solemn = false): string {
+/** `who` — the event's type and register, so the march reads the event's own name (`marchWord`). Absent: a wedding's. */
+export function hubDraftItemLabel(
+  item: HubDraftItem,
+  sectionLabel: (t: WidgetType) => string,
+  who: { solemn?: boolean; eventType?: string | null } = {},
+): string {
   if (item.kind === 'event') {
     // 🎫 The drafted print settings say which one they hold — the ticket style, the name style or both.
     if (item.column === 'print_details' && isPlainObject(item.value)) {
@@ -3578,8 +3583,8 @@ export function hubDraftItemLabel(item: HubDraftItem, sectionLabel: (t: WidgetTy
   }
   if (item.kind === 'editorial') return postEventItemLabel(item.item);
   // 🕯 A wake's entourage section is its pallbearers (owner 31 Dec 2026, `entourageWord`).
-  if (item.kind === 'fixed-style') return `${item.scene === 'entourage' ? entourageWord(solemn).the : FIXED_STYLE_LABEL[item.scene]} · its style`;
-  if (item.kind === 'march') return solemn ? entourageWord(true).the : MARCH_DRAFT_PLACE;
+  if (item.kind === 'fixed-style') return `${item.scene === 'entourage' ? entourageWord(who.solemn).the : FIXED_STYLE_LABEL[item.scene]} · its style`;
+  if (item.kind === 'march') return marchWord(who.eventType, who.solemn);
   if (item.kind === 'address') return `Your address · ${item.value}`;
   if (item.field === 'main') return 'Behind every scene';
   if (item.field === 'music') return 'Your music button';

@@ -10,3 +10,5 @@ The print set already read the wake's solemn register to print "In loving memory
 SPEC IMPACT: Wake prints. The Entourage card and the poster's rolls are "The Pallbearers" on a wake.
 
 **Change notes too** (owner: "Rename it in the change notes too"). The Maker calls the entourage section "Wedding March", so on a wake its drafted moves, section headings and style read "Wedding March · …". They now read "The pallbearers · …". That covers the Apply sheet, the change history, the Pro sheet and the held list after a refused Apply. The live state the notes read now carries the solemn register (`HubLiveState.solemn`).
+
+**The march's own name on other events** (owner: "Match the entourage march name on debuts too"). On a debut, birthday or any other celebration, those change notes said "Wedding March · …". They now read "The entourage march · …", the name Guests › March already gives that section. Weddings keep "Wedding March", and a wake reads "The pallbearers". The rule is `marchWord` in `lib/entourage-word.ts`, and a test keeps it equal to `wholeMarchLabel`.

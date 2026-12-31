@@ -1075,7 +1075,7 @@ export async function hubDraftAction(
     };
     // A fact held across several columns (the venues' nine) is said once.
     const heldSaid = held
-      .map(({ item, reason }) => ({ label: hubDraftItemLabel(item, label, live.solemn === true), reason }))
+      .map(({ item, reason }) => ({ label: hubDraftItemLabel(item, label, { solemn: live.solemn === true, eventType: live.eventType ?? null }), reason }))
       .filter((h, i, all) => all.findIndex((o) => o.label === h.label && o.reason === h.reason) === i);
     const applied = done(
       toWrite.length,

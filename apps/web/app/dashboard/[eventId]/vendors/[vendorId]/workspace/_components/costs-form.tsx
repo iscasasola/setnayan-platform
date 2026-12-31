@@ -75,7 +75,7 @@ export function CostsForm({ className, children }: { className?: string; childre
   // 👀 Suppliers is View for this person: the same figures, not to be typed over.
   if (readOnly) return <fieldset disabled className={className}>{children}</fieldset>;
   return (
-    <form ref={formRef} className={className} onSubmit={onSubmit} aria-busy={pending}>
+    <form className={className} onSubmit={onSubmit} ref={formRef} aria-busy={pending}>
       <CostsFormPending.Provider value={{ pending, done }}>{children}</CostsFormPending.Provider>
       {note ? (
         <p role="status" className="text-sm text-ink/75" data-costs-note="">

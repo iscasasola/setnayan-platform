@@ -20,6 +20,7 @@ import {
   VENDOR_DOC_SLOTS,
   countCompleteRequiredSlots,
   countCompleteVendorSlots,
+  PapersAreTheOwners,
   fetchLatestApplication,
   requiredDocsComplete,
   sentBackSlotKeys,
@@ -223,10 +224,13 @@ export async function loadDetailsData(
   const startDateRead = fetchVendorBusinessStartDate(supabase, vendorId);
 
   let verifyMeasured = true;
+  /** This login isn't the shop's owner: the papers are the owner's, so nothing about them is read or asked for here. */
+  let papersAreTheOwners = false;
   // 📄 Papers renewal — the shop's renewal day, lapse and last approval, off its own self view (`readRenewalView`).
   const renewalRead = readRenewalView(supabase, vendorId);
   const appRead = fetchLatestApplication(supabase, vendorId).catch((err) => {
-    logQueryError('VendorDetails.latestApplication', err, { vendorId });
+    papersAreTheOwners = err instanceof PapersAreTheOwners;
+    if (!papersAreTheOwners) logQueryError('VendorDetails.latestApplication', err, { vendorId });
     verifyMeasured = false;
     return null;
   });
@@ -334,13 +338,16 @@ export async function loadDetailsData(
   const completion = businessProfileChecklist(profile);
   const uploads = (app?.doc_uploads ?? {}) as DocUploadMap;
   const verify: VerifySummary = {
-    status: (app?.status as VerifySummary['status']) ?? null,
+    // The shop's own state says when its papers are being checked, to the whole team.
+    status: papersAreTheOwners ? (own.verification_state === 'pending_review' ? 'pending_review' : null) : ((app?.status as VerifySummary['status']) ?? null),
+    ownersOnly: papersAreTheOwners,
     vendorComplete: countCompleteVendorSlots(uploads),
     vendorTotal: VENDOR_DOC_SLOTS.length,
     requiredIn: countCompleteRequiredSlots(uploads),
     requiredDocsIn: requiredDocsComplete(uploads),
     // A send-back that named its papers says its reason on those papers only (owner 2026-11-14, "Only the named one").
     decisionReason: sentBackSlotKeys(uploads).length > 0 ? null : ((app?.decision_reason as string | null) ?? null),
+    measured: verifyMeasured,
     submitMissing: verificationSubmitMissing({ uploads }),
     renewal: await renewalRead,
     // 🎫 The ticket and place in line while the papers wait (owner 2 Dec 2026).
@@ -382,6 +389,7 @@ export async function loadDetailsData(
     checklist: completion.items,
     docs: {
       measured: verifyMeasured,
+      ownersOnly: papersAreTheOwners,
       isVerified,
       status: verify.status,
       requiredIn,

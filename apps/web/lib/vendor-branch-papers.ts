@@ -9,6 +9,7 @@
  * Pure: imported by the supplier's screen, the branch actions and the admin review alike.
  */
 import type { ReadableSlotKey } from '@/lib/verification-paper-read';
+import { WAITING_KEY, waitingPapers } from '@/lib/paper-intake-shared';
 
 /** The two papers a branch sends, in the upload place's order. */
 export const BRANCH_PAPER_SLOTS = ['bir_2303', 'mayors_permit'] as const satisfies readonly ReadableSlotKey[];
@@ -46,7 +47,9 @@ export function branchPapersComplete(docUploads: unknown): boolean {
 
 /** Every file a branch's papers name — what Delete request removes from storage. */
 export function branchPaperKeys(docUploads: unknown): string[] {
-  return BRANCH_PAPER_SLOTS.map((slot) => branchPaperKey(docUploads, slot)).filter((k): k is string => k !== null);
+  // …and the files kept while the reader was away: they go with the request too.
+  const waiting = waitingPapers((docUploads as Record<string, unknown> | null | undefined)?.[WAITING_KEY]).map((w) => w.r2_key);
+  return [...new Set([...BRANCH_PAPER_SLOTS.map((slot) => branchPaperKey(docUploads, slot)).filter((k): k is string => k !== null), ...waiting])];
 }
 
 /**

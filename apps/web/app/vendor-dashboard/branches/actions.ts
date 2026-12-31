@@ -28,8 +28,9 @@ import {
   branchPapersComplete,
   isBranchPaperSlot,
 } from '@/lib/vendor-branch-papers';
-import { casMerge, fileTypedValues, filedFingerprints, openSealedSlot, removeFiledPaper } from '@/lib/paper-intake';
+import { casMerge, dropWaiting, fileTypedValues, filedFingerprints, openSealedSlot, removeFiledPaper } from '@/lib/paper-intake';
 import { MAX_FILES_PER_INTAKE, deletePaperFile, intakePapers, paperSealKey } from '@/lib/paper-intake.server';
+import { WAITING_KEY, waitingPapers } from '@/lib/paper-intake-shared';
 import { haversineKm } from '@/lib/geo';
 import { notifyAdminsBranchSubmitted } from '@/lib/vendor-status-notify';
 
@@ -588,6 +589,20 @@ async function mainShopPaperPrints(vendorProfileId: string): Promise<Map<string,
   return out;
 }
 
+/** 📥 Let a branch's kept, unread files go: one, or all of them (`null`: the request is sent). False = nothing changed. */
+async function dropWaitingFiles(branchId: string, vendorProfileId: string, ref: string | null): Promise<boolean> {
+  const now = await readBranchPapers(branchId);
+  if (now && waitingPapers(now.docUploads[WAITING_KEY]).length === 0) return true;
+  const out = await casMerge({
+    load: () => readBranchPapers(branchId).then((r) => r ?? null),
+    save: (next, version) => saveBranchPapers(branchId, vendorProfileId, next, version),
+    merge: (cur) => dropWaiting(cur, ref),
+  });
+  if (!out) return false;
+  await Promise.all(out.gone.map((k) => deletePaperFile(k, vendorProfileId)));
+  return true;
+}
+
 async function saveBranchPapers(
   branchId: string,
   vendorProfileId: string,
@@ -664,13 +679,15 @@ export async function branchRequest(
     } catch {
       refs = [];
     }
-    if (refs.length === 0) return { ok: false, error: 'Choose a paper to upload.' };
+    const waiting = formData.get('waiting') === '1';
+    if (refs.length === 0 && !waiting) return { ok: false, error: 'Choose a paper to upload.' };
     if (refs.length > MAX_FILES_PER_INTAKE) return { ok: false, error: 'Upload up to four papers at a time.' };
     const res = await intakePapers({
       admin: createAdminClient(),
       branch: { branchId, shopFiled: await mainShopPaperPrints(vendorProfileId) },
       vendorProfileId,
       r2Refs: refs,
+      waiting,
     });
     if (!res.ok) return { ok: false, error: res.error };
     revalidateBranchSurfaces();
@@ -679,6 +696,12 @@ export async function branchRequest(
 
   if (intent === 'typed' || intent === 'remove_paper') {
     const slot = String(formData.get('slot_key') ?? '').trim();
+    // 📥 A file that is kept and not read yet is named by its own key.
+    const waitingRef = intent === 'remove_paper' ? String(formData.get('waiting_ref') ?? '').trim() : '';
+    if (waitingRef) {
+      const left = await dropWaitingFiles(branchId, vendorProfileId, waitingRef);
+      return left ? done() : { ok: false, error: 'That paper couldn’t be removed just now — try again.' };
+    }
     if (!isBranchPaperSlot(slot)) return { ok: false, error: 'Unknown paper.' };
     if (intent === 'typed') {
       const key = paperSealKey();
@@ -759,6 +782,8 @@ export async function branchRequest(
       return { ok: false, error: `Upload this branch’s ${BRANCH_PAPER_SLOTS.map((k) => BRANCH_PAPER_TITLE[k]).join(' and ')} first.` };
     }
     if (!request.branch_city) return { ok: false, error: 'Confirm the address from this branch’s permit first.' };
+    // 📥 Files kept and never read are not part of what is sent.
+    if (!(await dropWaitingFiles(branchId, vendorProfileId, null))) return { ok: false, error: 'This branch couldn’t be sent just now. Please try again.' };
     const { data: sent, error } = await createAdminClient()
       .from('vendor_branches')
       .update({ review_state: 'waiting', review_submitted_at: new Date().toISOString(), review_reason: null })

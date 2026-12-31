@@ -227,15 +227,6 @@ export const APPLICATION_STATUSES = [
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
-export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
-  draft: 'Draft',
-  pending_review: 'Pending review',
-  in_review: 'In review',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  withdrawn: 'Withdrawn',
-};
-
 export function parseApplicationStatus(raw: unknown): ApplicationStatus {
   return typeof raw === 'string' &&
     (APPLICATION_STATUSES as readonly string[]).includes(raw)
@@ -923,9 +914,30 @@ export function formatSlaCountdown(
 // Data access
 // ---------------------------------------------------------------------------
 
+/** The papers are the owner's: the table answers nobody else on the team, which is not the same as "none sent". */
+export class PapersAreTheOwners extends Error {
+  constructor() {
+    super('fetchLatestApplication: only the owner of the shop reads its papers');
+  }
+}
+
+/** Is this login somebody else than the shop's owner? Asked only when no application came back. */
+async function readBySomebodyElse(supabase: SupabaseClient, vendorProfileId: string): Promise<boolean> {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return false; // the server's own client: it reads every row, so none is none
+  const { data: shop, error } = await supabase
+    .from('vendor_profiles')
+    .select('user_id')
+    .eq('vendor_profile_id', vendorProfileId)
+    .maybeSingle();
+  if (error) throw new Error(`fetchLatestApplication · owner: ${error.message}`);
+  return Boolean(shop) && (shop as { user_id: string | null }).user_id !== data.user.id;
+}
+
 /**
  * Returns the most recent application row for a vendor (in any status).
  * Used by the vendor-dashboard surface to resume a draft or show status.
+ * Null = none was ever started. Throws when it couldn't be read, and `PapersAreTheOwners` for a teammate.
  */
 export async function fetchLatestApplication(
   supabase: SupabaseClient,
@@ -941,7 +953,10 @@ export async function fetchLatestApplication(
     .limit(1)
     .maybeSingle();
   if (error) throw new Error(`fetchLatestApplication: ${error.message}`);
-  if (!data) return null;
+  if (!data) {
+    if (await readBySomebodyElse(supabase, vendorProfileId)) throw new PapersAreTheOwners();
+    return null;
+  }
   // The contact-confirmation columns are newer (20270503417266) than this
   // table's original select — merged via a soft probe so a pre-migration
   // database still serves the row (stamps degrade to null).

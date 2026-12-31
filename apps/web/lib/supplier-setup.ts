@@ -397,7 +397,7 @@ export function todaySetupRows(i: {
   // The rail's own word for papers sent back (`buildFirstStepsRail`: rejected → "Send them again").
   const docsBack = docs?.state !== 'done' && !docsSent && docs?.cta === 'Send them again';
   const clientsIn = step('outside_bookings')?.state === 'done' || step('own_customers')?.state === 'done';
-  return [
+  const rows: TodaySetupRow[] = [
     {
       key: 'setup-details',
       label: 'Finish your details',
@@ -439,4 +439,6 @@ export function todaySetupRows(i: {
     { key: 'setup-clients', label: 'Add clients you already have', line: clientsIn ? 'Done' : 'Optional', href: SETUP_ROW_HREF.clients, icon: 'people', done: clientsIn, optional: true },
     { key: 'setup-alerts', label: 'Get an alert for every new inquiry', line: i.alertsOn ? 'Done' : 'Optional', href: SETUP_ROW_HREF.alerts, icon: 'bell', done: i.alertsOn === true, optional: true },
   ];
+  // The papers are the owner's to send: nobody else has them among their things to do.
+  return i.rail.papersAreTheOwners ? rows.filter((r) => r.key !== 'setup-papers' || r.done) : rows;
 }

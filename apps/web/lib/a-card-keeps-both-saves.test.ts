@@ -97,6 +97,13 @@ test('the owner raises the price; an older page then saves a photo: the price st
   assert.deepEqual(r.lines, [], 'nothing was replaced, so nothing is said');
 });
 
+test('an older page saved with nothing changed on it does not bring the old price back', () => {
+  const now = state({ card: { ...state().card, starting_price_php: 35000 } });
+  const r = save(state(), {}, now);
+  assert.deepEqual(r.box.starting_price_php, ['35000']);
+  assert.deepEqual(r.lines, [], 'nothing of hers was replaced, so nothing is said');
+});
+
 test('the other way round: the photo first, the price from the older page: both stand', () => {
   const now = state({ card: { showcase_photo_r2_keys: ['b', 'c', 'd'] } });
   const r = save(state(), { starting_price_php: ['35000'] }, now);

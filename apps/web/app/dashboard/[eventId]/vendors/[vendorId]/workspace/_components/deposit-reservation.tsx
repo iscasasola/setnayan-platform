@@ -71,6 +71,8 @@ import type { CoupleFacingMethod } from '@/lib/vendor-payment-methods';
 import {
   DEPOSIT_ANCHOR_ID,
   noPayMethodsSentence,
+  OWN_PAID_LINE,
+  OWN_PAID_LINE_READ,
   type CouplePayMethodsState,
 } from '@/lib/deposit-pay-step';
 
@@ -121,6 +123,8 @@ type Props = {
   asked?: PaymentAsked | null;
   /** Does this supplier have a payment ask open? Absent = not known here, or nobody will ask: then nothing is said. */
   askOpen?: boolean;
+  /** Added by the hosts, with no shop on Setnayan: nobody there confirms, so nothing here waits for them. */
+  noShop?: boolean;
   /** The accepted-quote read was refused — say so rather than show no request. */
   requestedTermsUnreadable?: boolean;
   /**
@@ -185,6 +189,7 @@ function AmountToPay({
   requestedFirstPaymentCentavos = null,
   requestedFirstPaymentSentence = null,
   askOpen,
+  noShop = false,
   requestedTermsUnreadable = false,
   asked = null,
   step = null,
@@ -430,7 +435,9 @@ function AmountToPay({
           labelClassName="text-[13px] font-bold uppercase tracking-[0.08em] text-[color:var(--m-slate-2)]"
           align="start"
         >
-          {notBookedYet
+          {noShop && !recorded
+            ? `${vendorName} isn’t on Setnayan, so nobody confirms here. Setnayan never holds your money — this is your own record.`
+            : notBookedYet
             ? `Accepting a quote is not a booking. Pay ${vendorName} once they confirm it. Setnayan never holds your money.`
             : recorded
             ? `First payment recorded ${fmtDate(depositRecordedAt)}${dayHeld ? ` — your date is held on ${vendorName}’s schedule` : ''}.`
@@ -441,7 +448,7 @@ function AmountToPay({
           <Badge tone="ok">Confirmed by supplier</Badge>
         ) : declined ? (
           <Badge tone="no">Hasn&rsquo;t reached them</Badge>
-        ) : recorded ? (
+        ) : recorded && !noShop ? (
           <Badge tone="wait">Waiting to confirm</Badge>
         ) : null}
       </div>
@@ -455,7 +462,11 @@ function AmountToPay({
       {notBookedYet ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]" data-nothing-owed-yet="">
           <b className="block text-[15px] font-semibold text-ink">Nothing owed yet</b>
-          {readOnly ? 'The' : 'Your'} first payment starts once {vendorName} confirms the booking.
+          {noShop
+            ? readOnly
+              ? OWN_PAID_LINE_READ
+              : OWN_PAID_LINE
+            : `${readOnly ? 'The' : 'Your'} first payment starts once ${vendorName} confirms the booking.`}
         </p>
       ) : recorded ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
@@ -464,12 +475,14 @@ function AmountToPay({
             ? `Confirmed by ${vendorName} on ${fmtDate(depositAcknowledgedAt)}.`
             : declined
               ? `On ${fmtDate(depositDeclinedAt)} they said it hadn’t reached them. Your record here is kept — a transfer can be slow, or arrive under a different name.`
-              : `Logged ${fmtDate(depositRecordedAt)} · waiting for ${vendorName} to confirm.`}
+              : noShop
+                ? `Logged ${fmtDate(depositRecordedAt)}.`
+                : `Logged ${fmtDate(depositRecordedAt)} · waiting for ${vendorName} to confirm.`}
         </p>
       ) : owed && firstPaymentOffered ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
           <b className="block text-[15px] font-semibold text-ink">{firstLabel}</b>
-          {dayChosen ? `Holds your date on ${vendorName}’s schedule` : `Your date goes on ${vendorName}’s schedule once you pick the day.`}
+          {noShop ? null : dayChosen ? `Holds your date on ${vendorName}’s schedule` : `Your date goes on ${vendorName}’s schedule once you pick the day.`}
         </p>
       ) : null}
 

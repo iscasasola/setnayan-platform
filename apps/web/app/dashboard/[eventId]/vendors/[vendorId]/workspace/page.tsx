@@ -694,7 +694,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const { data: changeOrderRows, error: changeOrderRowsError } = await supabase
     .from('vendor_change_orders')
     .select(
-      'change_order_id, raised_by, title, description, delta_amount_php, proposed_due_date, status, acknowledged_at, decline_reason, created_at',
+      'change_order_id, raised_by, vendor_profile_id, title, description, delta_amount_php, proposed_due_date, status, acknowledged_at, decline_reason, created_at',
     )
     .eq('event_vendor_id', ev.vendor_id)
     .order('created_at', { ascending: false });
@@ -1344,8 +1344,6 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // in the same change, so the key is inert on the POST path too.
   // --------------------------------------------------------------------------
 
-  // Nothing moves the status when a shop confirms the first payment: its own stamp says it (walk, 24 Dec 2026).
-  const stage = inferStage(ev.status === 'contracted' && ev.deposit_acknowledged_at ? 'deposit_paid' : ev.status);
   // "Paid so far" through the ONE paid rule (`lib/paid-to-vendor.ts`): the
   // summary's `paidTotal` already applies it (log wins, legacy
   // `deposit_paid_php` only with no logged payment). Only when the summary
@@ -1355,6 +1353,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     ? vendorBudgetSummary.paidTotal
     : paidToVendorPhp([], ev.deposit_paid_php, ev.marketplace_vendor_id != null);
   const paidSoFarFormatted = paidSoFarPhp > 0 ? formatPHP(paidSoFarPhp) : null;
+  // Nothing moves the status when a shop confirms the first payment: its own stamp says it (walk, 24 Dec 2026).
+  // ✍️ Without a shop the logged payment says it, and books them here as everywhere else (`lib/booked-by-payment.ts`).
+  const firstPaid = ev.marketplace_vendor_id ? ev.status === 'contracted' && Boolean(ev.deposit_acknowledged_at) : paidSoFarPhp > 0;
+  const standing = firstPaid && ev.status !== 'delivered' && ev.status !== 'complete' ? 'deposit_paid' : ev.status;
+  const stage = inferStage(standing);
 
   // 3-line total = Service + Transport + Food allowance (the Costing form).
   // `serviceCostNum` stays the HEADLINE: it is the value the Service price input
@@ -1491,7 +1494,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   }
 
   // The head's state and price, one rule (lib/supplier-page-head.ts).
-  const headState = supplierHeadState(ev.status, awaitingSupplier);
+  const headState = supplierHeadState(standing, awaitingSupplier);
   const beforeBooking = priceBeforeBooking({
     state: headState,
     acceptedQuotePhp,
@@ -2147,6 +2150,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           dayHeld={bookedMoney.deposit?.dayHeld === true}
           dayChosen={bookedMoney.deposit?.dayChosen !== false}
           mayPay={isHost}
+          noShop={!ev.marketplace_vendor_id}
           depositProofUrl={depositProofUrl}
           depositDeclinedAt={depositRefusal?.declinedAt ?? null}
           depositDeclineReason={depositRefusal?.reason ?? null}
@@ -2214,7 +2218,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             label={`Payment plan${planProgress.isDefaultSeeded ? ' (estimated)' : ''}`}
             tip={
               planProgress.steps.length > 0
-                ? planProgress.isDefaultSeeded
+                ? !ev.marketplace_vendor_id
+                  ? planProgress.isDefaultSeeded
+                    ? 'A typical 50/50 split. Change it in your record.'
+                    : 'Your record of what you agreed.'
+                  : planProgress.isDefaultSeeded
                   ? `${displayName} hasn’t set payment terms yet, so this is a typical 50/50 estimate. Confirm the amounts and dates with ${displayName} before paying.`
                   : `${displayName} set up this plan. Pay each payment using the methods above; ${displayName} confirms each as received.`
                 : undefined
@@ -2295,6 +2303,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             floor={changeFloor}
             totalNowPhp={vendorBudgetSummary ? rolledTotalNum : null}
             chatHref={chatThread ? routes.dashboard.messages.detail(eventId, chatThread.thread_id) : null}
+            noShop={!ev.marketplace_vendor_id}
           />
         </ChatReadOnly>
 

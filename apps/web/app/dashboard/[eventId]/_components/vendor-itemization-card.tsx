@@ -94,7 +94,7 @@ import {
   type PaymentDoor,
   type QuoteLine,
 } from '@/lib/accepted-quote-terms';
-import { depositStepHref } from '@/lib/deposit-pay-step';
+import { depositStepHref, noPayMethodsSentence } from '@/lib/deposit-pay-step';
 import {
   addLineItem,
   deleteLineItem,
@@ -1007,7 +1007,12 @@ function PaymentSection({
           disclosure. Rendered just above the payment log so the host sees
           HOW to pay before they record THAT they paid. Methods are fetched
           server-side via the secure helper (see budget/page.tsx). */}
-      {notTracked || readOnly ? null : <VendorDirectPay vendorName={vendorName} methods={directPayMethods} />}
+      {notTracked || readOnly ? null : paymentDoor === 'log' && directPayMethods.length === 0 ? (
+        // ✍️ No shop on Setnayan: there is no chat to ask in.
+        <p className="text-sn-md text-ink/70">{noPayMethodsSentence('off_platform', 0, vendorName)}</p>
+      ) : (
+        <VendorDirectPay vendorName={vendorName} methods={directPayMethods} />
+      )}
 
       <header className="mt-[18px] flex items-center gap-2">
         <Receipt aria-hidden className="h-4 w-4 text-success-700" strokeWidth={1.75} />
@@ -1040,7 +1045,7 @@ function PaymentSection({
             const words = answered ? standingWords(standing, vendorName) : null;
             const fallbackLabel =
               !line && p.notes && p.notes.length > 0
-                ? answered
+                ? answered || standing === 'own'
                   ? paymentNoteLabel(p.notes)
                   : paymentNoteWords(p.notes)
                 : 'Payment';

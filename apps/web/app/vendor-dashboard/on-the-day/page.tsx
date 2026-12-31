@@ -96,9 +96,10 @@ import {
 } from './_components/on-demand';
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade, onlyCoordinates, shopCoordinatesEvent } from '@/lib/coordinator-trade';
+import { CREW_DAY_NOT_GIVEN, CREW_NO_DAY_YET } from '@/lib/crew-days';
 import { chatRoleOf, DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
 import { seatsWithThisClient, worksGivenClients } from '@/lib/seats-with-this-client.server';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, isEventCrewHere, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -243,9 +244,10 @@ export default async function VendorOnTheDayPage({
   // 🧾 A6-17 (final check 25 Nov): the read's `complete` is kept — an empty list from a read that did not reach the
   // end is not "No events yet" (below, `eventsUnread`).
   // A role without clients and without event days (Marketing) has none of the shop's days here; what they run for the hosts stays.
-  const [{ events: shopDays, complete: bookingsComplete }, daysClosed] = await Promise.all([
+  const [{ events: shopDays, complete: bookingsComplete }, daysClosed, crewHere] = await Promise.all([
     fetchVendorRoomEventsDetailed(supabase, profile.vendor_profile_id),
     shopDaysAreClosed(supabase, user.id, profile.vendor_profile_id),
+    isEventCrewHere(supabase, user.id, profile.vendor_profile_id),
   ]);
   const bookings = daysClosed ? [] : shopDays;
 
@@ -301,11 +303,21 @@ export default async function VendorOnTheDayPage({
     );
   }
 
-  if (!selected && eventsUnread) {
+  // Event Crew open the days they were given: the one asked for is drawn, or the line saying who switches it on.
+  const notWithCrew = crewHere && !embedHub && (!selected || (configureId !== null && selected.eventId !== configureId));
+  if ((!selected || notWithCrew) && eventsUnread) {
     // A6-17: the bookings or the events-you-run read did not answer in full — said, never the empty Hub.
     return (
       <section className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6" data-hub-screen="unread">
         <ReadFailedBody mark="hub-events">We couldn&rsquo;t load your events right now.</ReadFailedBody>
+      </section>
+    );
+  }
+
+  if (notWithCrew) {
+    return (
+      <section className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6" data-hub-screen="not-with-you">
+        <ShopEmpty>{configureId ? CREW_DAY_NOT_GIVEN : CREW_NO_DAY_YET}</ShopEmpty>
       </section>
     );
   }

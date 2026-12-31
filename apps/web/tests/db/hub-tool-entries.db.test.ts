@@ -295,12 +295,17 @@ async function teamMember(vendorProfileId: string, email: string, duty: string, 
   return uid;
 }
 
-test('🔒 Dietary & allergies are health data: Event Crew reads them; Marketing, Helper and a removed seat are refused', async () => {
+test('🔒 Dietary & allergies are health data: Event Crew reads them on a day they were given; Marketing, Helper and a removed seat are refused', async () => {
   await asOwner();
   const crew = await teamMember(F.cater, 'crew@hub-tools.test', 'event_crew');
   const marketing = await teamMember(F.cater, 'marketing@hub-tools.test', 'marketing');
   const helper = await teamMember(F.cater, 'helper@hub-tools.test', 'helper');
   const gone = await teamMember(F.cater, 'gone@hub-tools.test', 'event_crew', true);
+
+  await asUser(crew);
+  await assert.rejects(db.query(`SELECT public.vendor_event_dietary_list($1)`, [F.eventId]), /not_your_client/, 'the day was not given');
+  await asOwner();
+  await db.query(`INSERT INTO public.vendor_event_access_grants (vendor_profile_id, event_id, grantee_user_id, granted_by) VALUES ($1, $2, $3, $3)`, [F.cater, F.eventId, crew]);
 
   await asUser(crew);
   const r = await db.query<{ d: Dietary }>(`SELECT public.vendor_event_dietary_list($1) AS d`, [F.eventId]);

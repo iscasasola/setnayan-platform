@@ -71,7 +71,7 @@ import { SUPPLIER_COMPLETION_WORDS, supplierCompletionStage, type SupplierComple
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readEventsYouRun } from '@/lib/events-you-run.server';
-import { OpenTheirEvent } from './_components/open-their-event';
+import { NotOpenToYouYet, OpenTheirEvent } from './_components/open-their-event';
 import { Badge } from '@/app/_components/badge';
 import { getEditorialEligibility } from '@/lib/editorial-vendor-media';
 import { storyAddsClosedWords, storyAddsOpensWords, storyAddsUntilWords } from '@/lib/story-photo-adds';
@@ -149,6 +149,7 @@ import { readMyChangeRequests, readOpenChangeRequests, readProposeTargets } from
 import { proposableOps } from '@/lib/change-requests';
 import { COORDINATOR_TRADE_SERVICES, askIsBookedCoordinator } from '@/lib/coordinator-trade';
 import type { DelegateArea } from '@/lib/delegate-areas';
+import { delegateAccessHasExpired } from '@/lib/delegate-access-window';
 import { holdsSpecialization } from '@/lib/vendor-specialization-gate';
 import { resolveEventFeeGate, resolveFeeEnforcement } from '@/lib/vendor-event-fee-access.server';
 import { redactBriefForStage, reconcileStageWithPayload } from '@/lib/event-access-stage';
@@ -2094,6 +2095,19 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // "Open their event" + the seat pill (Coordinator · Co-host) — only with a LIVE seat on THIS event (`seatRunsTheEvent`).
   const runThisEvent = (await eventsYouRunP).events.find((e) => e.eventId === eventId) ?? null;
   const runsThisEvent = runThisEvent !== null;
+  // Booked as the coordinator, no seat (yet): the hosts' address leads back to this page, so this page says why. Only on
+  // seats that were read, and not once a coordinator's access has ended by itself.
+  const waitsForASeat =
+    theBookedCoordinator &&
+    !runsThisEvent &&
+    (await eventsYouRunP).measured &&
+    !delegateAccessHasExpired({
+      isCouple: false,
+      eventDate: completionEvent.event_date,
+      eventEndDate: completionEvent.event_end_date,
+      precision: completionEvent.event_date_precision,
+      now: new Date(),
+    });
   const metaBits = [
     fmtShortDate(saidDate) || null,
     brief.event.venue_name ?? regionLabel(brief.event.region),
@@ -2402,6 +2416,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   );
 
   const badgesRow = (
+    <>
     <div className="mt-2 flex flex-wrap items-center gap-2">
       {runsThisEvent ? (
         <Badge tone="quiet" data="coordinator">{runThisEvent?.seatWord ?? 'Coordinator'}</Badge>
@@ -2444,6 +2459,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </span>
       ))}
     </div>
+    {waitsForASeat ? <NotOpenToYouYet /> : null}
+    </>
   );
 
   // ⏳ WHAT WAITS FOR THE SHOP'S ANSWER, first on Details: the booking ask, then the two answers Today used to own (date

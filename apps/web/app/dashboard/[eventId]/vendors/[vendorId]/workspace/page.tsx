@@ -1344,8 +1344,6 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // in the same change, so the key is inert on the POST path too.
   // --------------------------------------------------------------------------
 
-  // Nothing moves the status when a shop confirms the first payment: its own stamp says it (walk, 24 Dec 2026).
-  const stage = inferStage(ev.status === 'contracted' && ev.deposit_acknowledged_at ? 'deposit_paid' : ev.status);
   // "Paid so far" through the ONE paid rule (`lib/paid-to-vendor.ts`): the
   // summary's `paidTotal` already applies it (log wins, legacy
   // `deposit_paid_php` only with no logged payment). Only when the summary
@@ -1355,6 +1353,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     ? vendorBudgetSummary.paidTotal
     : paidToVendorPhp([], ev.deposit_paid_php, ev.marketplace_vendor_id != null);
   const paidSoFarFormatted = paidSoFarPhp > 0 ? formatPHP(paidSoFarPhp) : null;
+  // Nothing moves the status when a shop confirms the first payment: its own stamp says it (walk, 24 Dec 2026).
+  // ✍️ Without a shop the logged payment says it, and books them here as everywhere else (`lib/booked-by-payment.ts`).
+  const firstPaid = ev.marketplace_vendor_id ? ev.status === 'contracted' && Boolean(ev.deposit_acknowledged_at) : paidSoFarPhp > 0;
+  const standing = firstPaid && ev.status !== 'delivered' && ev.status !== 'complete' ? 'deposit_paid' : ev.status;
+  const stage = inferStage(standing);
 
   // 3-line total = Service + Transport + Food allowance (the Costing form).
   // `serviceCostNum` stays the HEADLINE: it is the value the Service price input
@@ -1491,7 +1494,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   }
 
   // The head's state and price, one rule (lib/supplier-page-head.ts).
-  const headState = supplierHeadState(ev.status, awaitingSupplier);
+  const headState = supplierHeadState(standing, awaitingSupplier);
   const beforeBooking = priceBeforeBooking({
     state: headState,
     acceptedQuotePhp,

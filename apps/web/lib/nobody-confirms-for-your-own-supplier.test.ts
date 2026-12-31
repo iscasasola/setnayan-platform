@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import Module from 'node:module';
 import { stripComments } from './strip-comments';
 import { withBookedByPayment } from './booked-by-payment';
+import { paymentHistory } from './payment-history';
 import { nobodyWillAnswer } from './change-order-answer';
 import { OWN_PAID_LINE, OWN_PAID_LINE_READ } from './deposit-pay-step';
 
@@ -22,10 +23,10 @@ loader._load = function (id: string, ...rest: unknown[]) {
 type Row = Record<string, unknown>;
 const T = '2027-01-05T02:00:00.000Z';
 
-function db(tables: Record<string, Row[]>) {
+function db(tables: Record<string, Row | Row[]>) {
   return {
     from: (name: string) => {
-      const answer = { data: tables[name] ?? [], error: null };
+      const answer: { data: Row | Row[]; error: null } = { data: tables[name] ?? [], error: null };
       const q: Record<string, unknown> = { then: (ok: (a: unknown) => unknown) => Promise.resolve(answer).then(ok) };
       for (const step of ['select', 'eq', 'in', 'is', 'order', 'limit', 'maybeSingle']) q[step] = () => q;
       q.not = () => ((answer.data = []), q);
@@ -62,6 +63,29 @@ test('a logged payment that is removed again takes the next one’s due with it'
   const own = { vendor_id: 'b1', status: 'considering', marketplace_vendor_id: null };
   assert.equal(withBookedByPayment([own], [{ vendor_id: 'b1' }])[0]!.status, 'contracted');
   assert.equal(withBookedByPayment([own], [])[0]!.status, 'considering');
+});
+
+test('a logged payment reads as recorded and pays the plan down; with a shop it waits for the shop', async () => {
+  const pay = { payment_id: 'p', amount_php: 75000, is_deposit_record: false, vendor_confirmed_at: null, paid_at: '2027-01-02', method: null, payment_refused_at: null };
+  const line = (supplierConfirms: boolean) => {
+    const h = paymentHistory({ rowsOrNull: [pay], totalCentavos: null, viewer: 'couple', otherName: 'Tita Cakes', supplierConfirms });
+    return h.state === 'rows' ? h.rows[0]!.statusLine : h.state;
+  };
+  assert.equal(line(false), 'Recorded');
+  assert.match(line(true), /^Awaiting Tita Cakes/);
+  const { fetchPlanProgressForCouple } = await import('./vendor-service-payment-schedules.server');
+  const plan = [{ seq: 1, label: 'First payment', amount_php: 75000, due_date: '2027-04-01' }, { seq: 2, label: 'Balance', amount_php: 55000, due_date: '2027-05-25' }];
+  const states = async (shop: string | null) =>
+    (await fetchPlanProgressForCouple({
+      authedClient: db({
+        event_vendor_payment_plan: { instances_json: plan, cleared_at: null, is_default_seeded: false, created_at: T },
+        event_vendors: { vendor_id: 'b1', marketplace_vendor_id: shop, deposit_declined_at: null, status: 'considering' },
+        event_vendor_payments: [{ ...pay, vendor_id: 'b1', schedule_instance_seq: null, created_at: T }],
+      }) as never,
+      eventId: 'e1', eventVendorId: 'b1',
+    })).steps?.map((s) => s.state);
+  assert.deepEqual(await states(null), ['paid', 'due']);
+  assert.deepEqual(await states('s1'), ['pending', 'due']);
 });
 
 test('a supplier on Setnayan is as it was: the first payment waits for the shop, and a payment alone books nobody', async () => {

@@ -338,12 +338,12 @@ test('the branch picker offers only branches the rule calls usable', () => {
   assert.match(src, /branchLabelById = new Map\(allBranches\.map/);
 });
 
-test('the server refuses an unpaid branch at every one of the three write paths', () => {
+test('the server refuses an unpaid branch at every one of the write paths', () => {
   const src = read('app/vendor-dashboard/services/actions.ts');
   const resolves = src.match(/await resolveBranchId\(/g) ?? [];
-  assert.equal(resolves.length, 3, 'a fourth write path must be gated too');
+  assert.equal(resolves.length, 2, 'a third write path (the new card and the maker’s save are the two) must be gated too');
   const refusals = src.match(/if \(!branchPick\.ok\)/g) ?? [];
-  assert.equal(refusals.length, 3, 'every resolve must act on a refusal');
+  assert.equal(refusals.length, 2, 'every resolve must act on a refusal');
   // The gate reads the paid status with a client that can see every payer's
   // order — the session client cannot, so a shop's second manager would be
   // refused a branch that is live.

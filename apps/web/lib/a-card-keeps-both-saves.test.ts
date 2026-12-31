@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import { CARD_BASE_FIELD, CARD_OPENED_FIELD, boxesOf } from './card-merge-fields';
+import { parsePricingFields } from './card-price-fields';
 import { cardStart, mergeCard, type CardState } from './card-merge';
 
 const CARD = {
@@ -137,6 +138,30 @@ test('lists merge line by line', () => {
   assert.deepEqual(r.lines, ['Extra “Lights” was changed to ₱2,500 on another screen a moment ago. It now says ₱3,000.']);
 });
 
+test('the same words twice, and a line renamed on one side and taken out on the other', () => {
+  const twice = state({ inclusions: [{ label: 'Tables' }, { label: 'Tables' }] });
+  const added = save(twice, { inclusion_label: ['Tables', 'Tables', 'Chairs'] }, state({ inclusions: [{ label: 'Tables' }, { label: 'Tables' }, { label: 'Ice' }] }));
+  assert.deepEqual(added.box.inclusion_label, ['Tables', 'Tables', 'Chairs', 'Ice']);
+  const one = save(twice, { inclusion_label: ['Tables'] }, state({ inclusions: [{ label: 'Tables' }, { label: 'Tables' }, { label: 'Ice' }] }));
+  assert.deepEqual(one.box.inclusion_label, ['Tables', 'Ice']);
+  const renamedHere = save(state(), { inclusion_label: ['Round tables', 'Waiters'] }, state({ inclusions: [{ label: 'Waiters' }] }));
+  assert.deepEqual(renamedHere.box.inclusion_label, ['Round tables', 'Waiters']);
+  const renamedThere = save(state(), { inclusion_label: ['Waiters'] }, state({ inclusions: [{ label: 'Round tables' }, { label: 'Waiters' }] }));
+  assert.deepEqual([...(renamedThere.box.inclusion_label ?? [])].sort(), ['Round tables', 'Waiters']);
+});
+
+test('what is worked out is worked out from the merged boxes: the “from” price and the crew meal', () => {
+  const was = state({ card: { pricing_basis: 'per_pax', per_pax_price_php: 700, min_pax: 60, starting_price_php: 42000, base_pax: null, added_pax_price_php: null } });
+  const now = state({ card: { ...was.card, per_pax_price_php: 800, starting_price_php: 48000, crew_meal_included: true } });
+  const r = save(was, { min_pax: ['100'] }, now);
+  assert.equal(parsePricingFields(r.form).starting_price_php, 80000, '800 a guest from there, 100 guests from here');
+  assert.deepEqual(r.box.crew_meal_included, ['on']);
+  const src = stripComments(readFileSync(join(__dirname, '../app/vendor-dashboard/services/actions.ts'), 'utf8'));
+  const body = src.slice(src.indexOf('export async function commitVendorService('));
+  assert.ok(body.indexOf('formData = merged.form') < body.indexOf("const crew_meal_included = formData.get('crew_meal_included') === 'on'"));
+  assert.match(body, /crew_meal_required: !crew_meal_included/);
+});
+
 test('a discount is an amount AND its unit: never 10 from one and pesos from the other', () => {
   const now = state({ discounts: [{ ...state().discounts[0], rate: 500, unit: 'php' }] });
   const r = save(state(), { discount_rate: ['15'] }, now);
@@ -210,7 +235,10 @@ test('the save is worked out over what stands, written only if that still stands
   assert.match(body, /if \(!start\) return back\(CARD_RELOAD\);/);
   assert.ok(body.indexOf('mergeCard(start, formData, now)') < body.indexOf("rpc('save_vendor_card'"));
   assert.ok(body.indexOf('formData = merged.form') < body.indexOf('parsePricingFields(formData)'), 'the checks must read the merged card');
+  // Marketing's save is its own; only the owner and Shop Managers reach the one that writes prices and plans.
+  assert.match(body, /const wordsAndPhotosOnly = !canManageVendor\(standing\?\.role\);/);
+  assert.match(body, /const \{ data: savedId, error \} = wordsAndPhotosOnly\s*\? await saveCardWordsAndPhotos\([\s\S]*?\)\s*: await createAdminClient\(\)\.rpc\('save_vendor_card'/);
   assert.match(body, /p_seen: stands\?\.seen \?\? null/);
-  assert.match(body, /error\?\.message === 'card_moved'\) return attempt < 3 \? commitVendorService\(posted, attempt \+ 1\) : back\(CARD_KEEPS_MOVING\)/);
+  assert.match(body, /failure\?\.message === 'card_moved' \|\| failure\?\.code === '40P01'\) return attempt < 3 \? commitVendorService\(posted, attempt \+ 1\) : back\(CARD_KEEPS_MOVING\)/);
   assert.doesNotMatch(body, /\.from\('vendor_services'\)\s*\.update\(/, 'a part of the card written outside its one save');
 });

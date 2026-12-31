@@ -10,8 +10,8 @@
 -- ② save_vendor_card(...): locks the card, asks ① again, and refuses with 'card_moved' when `p_seen` is not what stands
 --    now; the app then reads again and works the save out again. Otherwise it saves through save_vendor_service, which is
 --    NOT redefined here, and writes in the same transaction the parts the app used to write around it: the gift pack, how
---    it books, the description and video link, the extras, and the terms on the first payment. A key missing from
---    p_fields, or p_addons NULL, leaves that part alone.
+--    it books, the description and video link, the extras, the terms on the first payment, and the pay plan the card
+--    follows. A key missing from p_fields, or p_addons / p_plan NULL, leaves that part alone.
 --    An edit with no `p_seen` is refused: it could only be written over something nobody looked at. A new card has none.
 --
 -- No table, column, policy or trigger changes. Both are for the server only (service_role), as save_vendor_service is.
@@ -75,22 +75,39 @@ COMMENT ON FUNCTION public.vendor_card_as_it_stands(uuid, uuid) IS
 
 CREATE OR REPLACE FUNCTION public.save_vendor_card(
   p_vendor_profile_id uuid, p_service_id uuid, p_seen text, p_fields jsonb, p_links jsonb, p_schedule jsonb,
-  p_discounts jsonb, p_brackets jsonb, p_inclusions jsonb, p_publish boolean, p_addons jsonb DEFAULT NULL)
+  p_discounts jsonb, p_brackets jsonb, p_inclusions jsonb, p_publish boolean, p_addons jsonb DEFAULT NULL,
+  -- { pay_plan_id, save_as, items, also }: the plan the card follows (null = none), a new plan's name, a plan's new
+  -- payments (every card on it follows), and other cards of the shop it is put on too.
+  p_plan jsonb DEFAULT NULL)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
 DECLARE
-  v_id uuid;
+  v_id   uuid;
+  v_plan uuid := (p_plan->>'pay_plan_id')::uuid;
+  v_also uuid[] := ARRAY(SELECT jsonb_array_elements_text(COALESCE(p_plan->'also', '[]'::jsonb))::uuid);
 BEGIN
+  IF p_service_id IS NOT NULL AND p_seen IS NULL THEN
+    RAISE EXCEPTION 'This card was open since before an update. Reload it, then change it again.' USING ERRCODE = 'check_violation';
+  END IF;
+
+  -- The plan first, then the cards: nobody starts to follow a plan while it is being changed.
+  PERFORM 1 FROM public.vendor_pay_plans
+    WHERE pay_plan_id = v_plan AND vendor_profile_id = p_vendor_profile_id AND retired_at IS NULL
+    FOR UPDATE;
+  -- This card, and every other card whose payments this save rewrites, always in one order: two saves wait for each other.
+  PERFORM 1 FROM public.vendor_services
+    WHERE vendor_profile_id = p_vendor_profile_id
+      AND (vendor_service_id = p_service_id OR vendor_service_id = ANY (v_also)
+           OR (p_plan ? 'items' AND pay_plan_id = v_plan))
+    ORDER BY vendor_service_id
+    FOR UPDATE;
+
   IF p_service_id IS NOT NULL THEN
-    IF p_seen IS NULL THEN
-      RAISE EXCEPTION 'This card was open since before an update. Reload it, then change it again.' USING ERRCODE = 'check_violation';
-    END IF;
     PERFORM 1 FROM public.vendor_services
-      WHERE vendor_service_id = p_service_id AND vendor_profile_id = p_vendor_profile_id
-      FOR UPDATE;
+      WHERE vendor_service_id = p_service_id AND vendor_profile_id = p_vendor_profile_id;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Service not found.' USING ERRCODE = 'no_data_found';
     END IF;
@@ -135,16 +152,38 @@ BEGIN
     FROM jsonb_array_elements(p_addons) AS e;
   END IF;
 
+  -- The pay plan. apply_vendor_pay_plan copies a plan's payments onto the cards and marks them as following it.
+  IF p_plan IS NOT NULL THEN
+    IF p_plan->>'save_as' IS NOT NULL THEN
+      INSERT INTO public.vendor_pay_plans (vendor_profile_id, name, items)
+        VALUES (p_vendor_profile_id, p_plan->>'save_as', p_plan->'items')
+        RETURNING pay_plan_id INTO v_plan;
+    ELSIF p_plan ? 'items' THEN
+      UPDATE public.vendor_pay_plans SET items = p_plan->'items', updated_at = now()
+        WHERE pay_plan_id = v_plan AND vendor_profile_id = p_vendor_profile_id AND retired_at IS NULL;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'That pay plan is not one of yours.' USING ERRCODE = 'no_data_found';
+      END IF;
+      v_also := v_also || ARRAY(SELECT vendor_service_id FROM public.vendor_services
+                                 WHERE vendor_profile_id = p_vendor_profile_id AND pay_plan_id = v_plan);
+    END IF;
+    IF v_plan IS NULL THEN
+      UPDATE public.vendor_services SET pay_plan_id = NULL WHERE vendor_service_id = v_id AND pay_plan_id IS NOT NULL;
+    ELSE
+      PERFORM public.apply_vendor_pay_plan(p_vendor_profile_id, v_plan, v_id || v_also);
+    END IF;
+  END IF;
+
   RETURN v_id;
 END;
 $function$;
 
-COMMENT ON FUNCTION public.save_vendor_card(uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, boolean, jsonb) IS
+COMMENT ON FUNCTION public.save_vendor_card(uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, boolean, jsonb, jsonb) IS
   'The maker''s one card save, in one transaction: refused with card_moved when the card is not what the save was worked out from (p_seen, from vendor_card_as_it_stands). Server only.';
 
 REVOKE ALL ON FUNCTION public.vendor_card_as_it_stands(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.vendor_card_as_it_stands(uuid, uuid) TO service_role;
-REVOKE ALL ON FUNCTION public.save_vendor_card(uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, boolean, jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.save_vendor_card(uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, boolean, jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.save_vendor_card(uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, boolean, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_vendor_card(uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, boolean, jsonb, jsonb) TO service_role;
 
 COMMIT;

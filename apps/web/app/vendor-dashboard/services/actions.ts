@@ -16,6 +16,7 @@ import {
   parseCardQueue,
   parseCardSpecialties,
 } from '@/lib/card-queue';
+import { parseInt0OrNull, parsePricingFields } from '@/lib/card-price-fields';
 import { CARD_KEEPS_MOVING, CARD_RELOAD, cardStart, isCardState, mergeCard, type CardState } from '@/lib/card-merge';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -73,8 +74,7 @@ import {
   type ParsedScheduleRow,
 } from '@/lib/service-card-save-parts';
 import { readCardAbout } from '@/lib/card-about';
-import { readPlanIntent } from '@/lib/vendor-pay-plans';
-import { writeCardPayPlan } from '@/lib/vendor-pay-plans.server';
+import { cardPlanWrite, readPlanIntent } from '@/lib/vendor-pay-plans';
 import { mergeServiceRefinements } from '@/lib/vendor-service-refinements-write';
 import { registerClaimedServiceToCouple } from '@/lib/vendor-invite-actions';
 import { findVendorTextViolation } from '@/lib/service-text-integrity';
@@ -87,7 +87,6 @@ import {
   unmetForALiveCard,
   unmetPublishRequirements,
 } from '@/lib/service-publish-gate';
-import { SERVICE_UPDATE_MATCHED_NOTHING } from '@/lib/a-write-that-matched-nothing';
 import { serviceCardTitleOrAuto } from '@/lib/service-card-auto-title';
 import { cardKindLabeller } from '@/lib/card-kind-labeller';
 import { humanizeKind } from '@/lib/service-card-kind';
@@ -166,16 +165,6 @@ async function currentLeafIndex(): Promise<LeafIndex> {
   }
 }
 
-function parseInt0OrNull(raw: FormDataEntryValue | null): number | null {
-  if (typeof raw !== 'string') return null;
-  const t = raw.trim();
-  if (t.length === 0) return null;
-  const n = Number(t);
-  if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
-    throw new Error('Numeric fields must be non-negative whole numbers.');
-  }
-  return n;
-}
 
 /** Last-minute surcharge % (Setnayan AI §4): 0–100 whole number, blank → null. */
 function parseSurchargePctOrNull(raw: FormDataEntryValue | null): number | null {
@@ -382,118 +371,6 @@ function parseLeadTimeMonthsOrNull(raw: FormDataEntryValue | null): number | nul
     throw new Error('Recommended lead time must be a non-negative number of months.');
   }
   return n;
-}
-
-/** Positive number, fractional allowed (for min_hours; DB CHECK is > 0). Blank → null. */
-function parsePosNumOrNull(raw: FormDataEntryValue | null): number | null {
-  if (typeof raw !== 'string') return null;
-  const t = raw.trim();
-  if (t.length === 0) return null;
-  const n = Number(t);
-  if (!Number.isFinite(n) || n <= 0) {
-    throw new Error('Minimum hours must be a positive number.');
-  }
-  return n;
-}
-
-type PricingBasis = 'fixed' | 'per_pax' | 'per_hour' | 'per_unit';
-
-/**
- * Parse the pricing-basis fields (service-card redesign · Phase 3a). Only the
- * active basis's inputs are submitted (the client unmounts the others); this
- * nulls the inactive columns and recomputes starting_price_php as the synced
- * "from ₱X" anchor Explore + the couple budget read.
- *   • fixed    → the entered flat price (+ adaptive-pax base/surcharge).
- *   • per_pax  → anchor = per-guest rate × minimum pax.
- *   • per_hour → anchor = the base (which covers the minimum block).
- *   • per_unit → anchor = the base (which covers the initial units) — Card Maker part 7. Custom = per_unit + a word.
- *     Each extra left blank fills in as base ÷ initial units (owner 17 Nov: "fills in by itself · you can change it").
- *   Max (per_pax · per_hour · per_unit): a whole number MORE than the starting number, or blank = no limit. The
- *   database refuses anything else (`vendor_services_price_max_above_the_start`); this says it in words first.
- */
-function parsePricingFields(formData: FormData): {
-  pricing_basis: PricingBasis;
-  starting_price_php: number | null;
-  base_pax: number | null;
-  added_pax_price_php: number | null;
-  per_pax_price_php: number | null;
-  min_pax: number | null;
-  hour_base_php: number | null;
-  min_hours: number | null;
-  extra_hour_php: number | null;
-  unit_word: string | null;
-  unit_base_php: number | null;
-  initial_units: number | null;
-  extra_unit_php: number | null;
-  price_max: number | null;
-} {
-  const rawBasis = String(formData.get('pricing_basis') ?? 'fixed');
-  const pricing_basis: PricingBasis =
-    rawBasis === 'per_pax' || rawBasis === 'per_hour' || rawBasis === 'per_unit' ? rawBasis : 'fixed';
-
-  const out = {
-    pricing_basis,
-    starting_price_php: null as number | null,
-    base_pax: null as number | null,
-    added_pax_price_php: null as number | null,
-    per_pax_price_php: null as number | null,
-    min_pax: null as number | null,
-    hour_base_php: null as number | null,
-    min_hours: null as number | null,
-    extra_hour_php: null as number | null,
-    unit_word: null as string | null,
-    unit_base_php: null as number | null,
-    initial_units: null as number | null,
-    extra_unit_php: null as number | null,
-    price_max: null as number | null,
-  };
-
-  if (pricing_basis === 'fixed') {
-    out.starting_price_php = parseInt0OrNull(formData.get('starting_price_php'));
-    const bp = parseInt0OrNull(formData.get('base_pax'));
-    out.base_pax = bp && bp > 0 ? bp : null;
-    out.added_pax_price_php = parseInt0OrNull(formData.get('added_pax_price_php'));
-  } else if (pricing_basis === 'per_pax') {
-    out.per_pax_price_php = parseInt0OrNull(formData.get('per_pax_price_php'));
-    const mp = parseInt0OrNull(formData.get('min_pax'));
-    out.min_pax = mp && mp > 0 ? mp : null;
-    // "From" price: the rate × the supplier's own minimum; with no minimum it is the per-guest rate itself (no guessed count).
-    out.starting_price_php =
-      out.per_pax_price_php == null ? null : out.min_pax != null ? out.per_pax_price_php * out.min_pax : out.per_pax_price_php;
-  } else if (pricing_basis === 'per_hour') {
-    out.hour_base_php = parseInt0OrNull(formData.get('hour_base_php'));
-    out.min_hours = parsePosNumOrNull(formData.get('min_hours'));
-    out.extra_hour_php = parseInt0OrNull(formData.get('extra_hour_php'));
-    out.starting_price_php = out.hour_base_php;
-  } else {
-    const rawWord = formData.get('unit_word');
-    if (typeof rawWord === 'string' && rawWord.trim() !== '') {
-      const w = rawWord.trim();
-      if (w.length > 24 || /[0-9<>]/.test(w)) throw new Error('What you charge per: up to 24 letters, no numbers.');
-      out.unit_word = w;
-    }
-    const base = parseInt0OrNull(formData.get('unit_base_php'));
-    const initial = parseInt0OrNull(formData.get('initial_units'));
-    if (base == null || base <= 0) throw new Error('Type the base price.');
-    if (initial == null || initial <= 0) throw new Error('Type how many the base price covers.');
-    out.unit_base_php = base;
-    out.initial_units = initial;
-    const extra = parseInt0OrNull(formData.get('extra_unit_php'));
-    out.extra_unit_php = extra ?? Math.round(base / initial);
-    out.starting_price_php = base;
-  }
-  if (pricing_basis !== 'fixed') {
-    const rawMax = formData.get('price_max');
-    if (typeof rawMax === 'string' && rawMax.trim() !== '') {
-      const t = rawMax.trim().replace(/,/g, '');
-      const max = /^\d+$/.test(t) ? Number(t) : Number.NaN;
-      if (!Number.isFinite(max) || max <= 0) throw new Error('Max must be a whole number, or empty for no limit.');
-      const startN = pricing_basis === 'per_pax' ? out.min_pax : pricing_basis === 'per_hour' ? out.min_hours : out.initial_units;
-      if (max <= (startN ?? 0)) throw new Error('Max must be more than the starting number.');
-      out.price_max = max;
-    }
-  }
-  return out;
 }
 
 /**
@@ -1205,343 +1082,6 @@ export async function proposeCategory(formData: FormData) {
     return redirect(`/vendor-dashboard/services/new/${encodeURIComponent(existing)}?fromRequest=1${fromLockedKind}`);
   }
   redirect(`${SERVICE_REQUESTS_HREF}/${created?.request_id ?? ''}?requested=1${fromLockedKind}`);
-}
-
-export async function updateVendorService(formData: FormData) {
-  const { supabase, profile } = await ensureProfile();
-
-  const idRaw = formData.get('vendor_service_id');
-  if (typeof idRaw !== 'string' || idRaw.length === 0) {
-    return redirect(`${await servicesReturnBase()}?error=Missing+service+id`);
-  }
-  // 🔒 A booked client is using this card → refused before anything is parsed or written (owner 19 Nov 2026).
-  const lockedUpdate = await refuseEditOfBookedCard(supabase, createAdminClient(), profile.vendor_profile_id, idRaw);
-  if (lockedUpdate) return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(lockedUpdate)}`);
-
-  let pricing: ReturnType<typeof parsePricingFields>;
-  let transport_flat_fee_php: number | null = null;
-  let coverage_id: number | null = null;
-  let crew_size: number | null;
-  let recommended_lead_time_months: number | null;
-  let last_minute_end_months: number | null;
-  let last_minute_surcharge_pct: number | null;
-  let discountRows: DiscountDraft[];
-  let inclusionRows: InclusionDraft[];
-  let bracketRows: BracketDraft[];
-  let includes_setnayan_gift: boolean;
-  let showcase: ReturnType<typeof parseShowcaseMedia>;
-  try {
-    // Pricing basis (fixed | per_pax | per_hour) + synced starting_price anchor.
-    pricing = parsePricingFields(formData);
-    transport_flat_fee_php = parseInt0OrNull(formData.get('transport_flat_fee_php'));
-    showcase = parseShowcaseMedia(formData);
-    // Which coverage this card belongs to (FK → vendor_coverages; the UI offers
-    // only the vendor's own coverages). Simple parse; strict ownership check is
-    // a follow-up (founder-only marketplace, low harm).
-    coverage_id = await resolveOwnedCoverageId(
-      supabase,
-      profile.vendor_profile_id,
-      formData.get('coverage_id'),
-    );
-    crew_size = parseInt0OrNull(formData.get('crew_size'));
-    // §4 last-minute START (vendor-owned 2026-06-16): recommended lead time.
-    recommended_lead_time_months = parseLeadTimeMonthsOrNull(
-      formData.get('recommended_lead_time_months'),
-    );
-    last_minute_end_months = parseInt0OrNull(formData.get('last_minute_end_months'));
-    last_minute_surcharge_pct = parseSurchargePctOrNull(
-      formData.get('last_minute_surcharge_pct'),
-    );
-    // Phase 3b list editors — multi-discount + free inclusions + Fixed pax
-    // brackets (brackets only for the Fixed basis; dropped otherwise).
-    discountRows = parseDiscountRows(formData);
-    inclusionRows = parseInclusionRows(formData);
-    bracketRows =
-      pricing.pricing_basis === 'fixed' ? parseBracketRows(formData) : [];
-    includes_setnayan_gift = parseSetnayanGift(formData);
-  } catch (e) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent((e as Error).message)}`,
-    );
-  }
-  // Fixed basis WITH brackets → anchor = lowest bracket price (Explore/budget
-  // read starting_price_php); otherwise keep parsePricingFields' anchor.
-  if (pricing.pricing_basis === 'fixed' && bracketRows.length > 0) {
-    pricing.starting_price_php = Math.min(...bracketRows.map((b) => b.price_php));
-  }
-  // What's-included flags (crew_meal_required kept = NOT included for the budget).
-  const crew_meal_included = formData.get('crew_meal_included') === 'on';
-  const transport_included = formData.get('transport_included') === 'on';
-  const crew_meal_required = !crew_meal_included;
-  if (transport_included) transport_flat_fee_php = null;
-
-  // Card-text integrity (owner 2026-07-27 · flag-dark), same gate as create.
-  // No Title entry: this legacy edit form does not submit or write `title`
-  // (the wizard's commitVendorService owns that field) — checking a value the
-  // action never reads would bounce on text it cannot save.
-  {
-    const viol = findVendorTextViolation([
-      // See the create path: the retired free text is no longer submitted, so
-      // checking it could only bounce a save on text this form cannot change.
-      ...inclusionRows.map((n, i) => ({
-        field: `Inclusion ${i + 1}`,
-        value: n.label,
-      })),
-      ...discountRows.map((d, i) => ({
-        field: `Discount ${i + 1} conditions`,
-        value: d.conditions_md,
-      })),
-    ]);
-    if (viol) {
-      return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(viol)}`);
-    }
-  }
-
-  const branchPick = await resolveBranchId(
-    supabase,
-    profile.vendor_profile_id,
-    formData.get('branch_id'),
-    idRaw,
-  );
-  if (!branchPick.ok) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(branchPick.message)}`,
-    );
-  }
-  const branch_id = branchPick.branchId;
-
-  // Per-service daily capacity (#2) — the supplier's own number, inside the plan's bookings per date per card
-  // (owner 2026-11-06; an unchanged number above a lowered cap is grandfathered).
-  let daily_capacity: number | null;
-  try {
-    daily_capacity = parseDailyCapacityOrThrow(formData.get('daily_capacity'));
-  } catch (e) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent((e as Error).message)}`,
-    );
-  }
-  {
-    const overPlan = await bookingsPerDatePlanRefusal(supabase, profile.vendor_profile_id, daily_capacity, idRaw);
-    if (overPlan) return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(overPlan)}`);
-  }
-
-  // QR-in-media guard (owner-locked 2026-07-03): scan only showcase photos NOT
-  // already stored on this row (an unchanged gallery re-save costs nothing).
-  if (showcase.showcase_photo_r2_keys.length > 0) {
-    const { data: curRow } = await supabase
-      .from('vendor_services')
-      .select('showcase_photo_r2_keys')
-      .eq('vendor_service_id', idRaw)
-      .eq('vendor_profile_id', profile.vendor_profile_id)
-      .maybeSingle();
-    const stored = new Set(
-      ((curRow as { showcase_photo_r2_keys?: string[] | null } | null)
-        ?.showcase_photo_r2_keys ?? []).filter(Boolean),
-    );
-    const fresh = showcase.showcase_photo_r2_keys.filter((r) => !stored.has(r));
-    if (fresh.length > 0 && (await vendorQrGuardRejects(fresh))) {
-      return redirect(
-        `${await servicesReturnBase()}?error=${encodeURIComponent(VENDOR_QR_MEDIA_ERROR)}`,
-      );
-    }
-  }
-
-  // 🃏 THE CARD CHECKS — FIX BEFORE CREATE (owner 2026-10-26), on this older edit path too: its name and kind are the
-  // stored ones (this form edits neither), its lines and photos the posted ones.
-  {
-    const { data: cardRow } = await supabase
-      .from('vendor_services')
-      .select('category, title')
-      .eq('vendor_service_id', idRaw)
-      .eq('vendor_profile_id', profile.vendor_profile_id)
-      .maybeSingle();
-    const stored = cardRow as { category?: string | null; title?: string | null } | null;
-    if (stored?.category) {
-      const refusal = await cardCheckRefusal({
-        vendorProfileId: profile.vendor_profile_id,
-        serviceId: idRaw,
-        category: stored.category,
-        categoryLabel: displayServiceLabel(stored.category),
-        title: stored.title ?? '',
-        inclusionLabels: inclusionRows.map((n) => n.label),
-        addonLabels: [],
-        cover: parsePrimaryPhoto(formData),
-        showcase: showcase.showcase_photo_r2_keys,
-      });
-      if (refusal) return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(refusal)}`);
-    }
-  }
-
-  // 🔑 `.select()` IS NOT DECORATION — it is how we learn whether anything was
-  // written. A Supabase `.update()` that matches ZERO rows returns
-  // `error: null`, so without asking for the changed rows back, "saved one
-  // card" and "saved nothing at all" are the same value here, and the redirect
-  // at the end of this function would say `?saved=1` for both. Both ways to
-  // match nothing are live: a stale or wrong `vendor_service_id` in the form,
-  // and an RLS USING clause that excludes the row (`vendor_services_manage`
-  // resolves through `current_vendor_profile_ids()`, so losing a team
-  // membership is enough). Either hands a supplier a green save and an
-  // unchanged card.
-  const { data: updatedRows, error } = await supabase
-    .from('vendor_services')
-    .update({
-      starting_price_php: pricing.starting_price_php,
-      added_pax_price_php: pricing.added_pax_price_php,
-      base_pax: pricing.base_pax,
-      pricing_basis: pricing.pricing_basis,
-      per_pax_price_php: pricing.per_pax_price_php,
-      min_pax: pricing.min_pax,
-      hour_base_php: pricing.hour_base_php,
-      min_hours: pricing.min_hours,
-      extra_hour_php: pricing.extra_hour_php,
-      unit_word: pricing.unit_word,
-      unit_base_php: pricing.unit_base_php,
-      initial_units: pricing.initial_units,
-      extra_unit_php: pricing.extra_unit_php,
-      price_max: pricing.price_max,
-      coverage_id,
-      crew_size,
-      crew_meal_required,
-      crew_meal_included,
-      transport_included,
-      transport_flat_fee_php,
-      showcase_video_r2_key: showcase.showcase_video_r2_key,
-      showcase_photo_r2_keys: showcase.showcase_photo_r2_keys,
-      primary_photo_r2_key: parsePrimaryPhoto(formData),
-      branch_id,
-      recommended_lead_time_months,
-      last_minute_end_months,
-      last_minute_surcharge_pct,
-      daily_capacity,
-      includes_setnayan_gift,
-      // One gift per card (migration a_card_carries_a_shop_gift): the Setnayan gift switched on here drops any shop pack.
-      ...(includes_setnayan_gift ? { gift_pack_code: null } : {}),
-      updated_at: new Date().toISOString(),
-    })
-    .eq('vendor_service_id', idRaw)
-    .eq('vendor_profile_id', profile.vendor_profile_id)
-    .select('vendor_service_id');
-
-  if (error) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(shopRefusal('updateVendorService', error))}`,
-    );
-  }
-  // Matched nothing. Not an error to PostgREST, and a lie to the supplier if we
-  // fall through to `?saved=1`. Say what is true: the card was not written.
-  if (!updatedRows || updatedRows.length === 0) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(SERVICE_UPDATE_MATCHED_NOTHING)}`,
-    );
-  }
-
-  // Phase 3b — replace-all the three child lists (multi-discount + free
-  // inclusions + Fixed pax brackets) for this service (migration 20270502342558).
-  await replaceServiceLists(supabase, idRaw, profile.vendor_profile_id, {
-    discounts: discountRows,
-    inclusions: inclusionRows,
-    brackets: bracketRows,
-  });
-
-  // Repost-watch/NSFW hash-scan on the (possibly new) cover — parity with the
-  // wizard path; already-hashed refs are a cheap no-op.
-  const updatedCover = parsePrimaryPhoto(formData);
-  if (updatedCover) {
-    after(() =>
-      hashAndScanVendorImages({
-        vendorProfileId: profile.vendor_profile_id,
-        refs: [updatedCover],
-        surface: 'service_primary',
-      }),
-    );
-  }
-
-  revalidateShopPage(profile.vendor_profile_id);
-  revalidatePath('/vendor-dashboard/services');
-  revalidatePath('/vendor-dashboard/shop');
-  redirect(`${await servicesReturnBase()}?saved=1`);
-}
-
-/**
- * Linked-services-on-card (locked spec). Set which OTHER categories THIS
- * service "comes with" — the couple's card renders "comes with X · Y · Z" and
- * the linked tiles auto-tag "✓ included with {vendor}". The chosen categories
- * must be ones the vendor actually offers (validated server-side), so a vendor
- * can only advertise coverage they really provide. Replaces the full link set
- * for the anchor service each save. RLS double-scopes every write to the
- * vendor's own profile; we also re-check ownership of the anchor here.
- */
-export async function setServiceLinks(formData: FormData) {
-  const { supabase, profile } = await ensureProfile();
-
-  const anchorId = formData.get('vendor_service_id');
-  if (typeof anchorId !== 'string' || anchorId.length === 0) {
-    return redirect(`${await servicesReturnBase()}?error=Missing+service+id`);
-  }
-
-  // The vendor's own services: validates the anchor + bounds the link choices
-  // to categories this vendor genuinely offers (no advertising coverage they
-  // don't have). category → distinct, excludes the anchor's own category.
-  const { data: ownRows } = await supabase
-    .from('vendor_services')
-    .select('vendor_service_id, category')
-    .eq('vendor_profile_id', profile.vendor_profile_id);
-  const own = (ownRows ?? []) as { vendor_service_id: string; category: string }[];
-  const anchor = own.find((r) => r.vendor_service_id === anchorId);
-  if (!anchor) {
-    return redirect(`${await servicesReturnBase()}?error=Service+not+found`);
-  }
-  // 🔒 A booked client is using this card → its "comes with" links stay as booked (owner 19 Nov 2026).
-  const lockedLinks = await refuseEditOfBookedCard(supabase, createAdminClient(), profile.vendor_profile_id, anchorId);
-  if (lockedLinks) return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(lockedLinks)}`);
-  const offeredCategories = new Set(
-    own.map((r) => r.category).filter((c) => c !== anchor.category),
-  );
-
-  // Submitted checkboxes (name="linked"); keep only categories the vendor
-  // actually offers, dedupe, cap at 6 for a tidy card.
-  const chosen = Array.from(
-    new Set(
-      formData
-        .getAll('linked')
-        .filter((v): v is string => typeof v === 'string')
-        .filter((c) => offeredCategories.has(c)),
-    ),
-  ).slice(0, 6);
-
-  // Replace the anchor's link set atomically-enough for this flow: clear then
-  // re-insert. Both writes are owner-scoped (RLS + explicit profile filter).
-  const del = await supabase
-    .from('vendor_service_links')
-    .delete()
-    .eq('vendor_service_id', anchorId)
-    .eq('vendor_profile_id', profile.vendor_profile_id);
-  if (del.error) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(del.error.message)}`,
-    );
-  }
-
-  if (chosen.length > 0) {
-    const rows = chosen.map((category, i) => ({
-      vendor_service_id: anchorId,
-      vendor_profile_id: profile.vendor_profile_id,
-      linked_canonical_service: category,
-      linked_label: displayServiceLabel(category),
-      display_order: i,
-    }));
-    const ins = await supabase.from('vendor_service_links').insert(rows);
-    if (ins.error) {
-      return redirect(
-        `${await servicesReturnBase()}?error=${encodeURIComponent(ins.error.message)}`,
-      );
-    }
-  }
-
-  revalidateShopPage(profile.vendor_profile_id);
-  revalidatePath('/vendor-dashboard/services');
-  revalidatePath('/vendor-dashboard/shop');
-  redirect(`${await servicesReturnBase()}?saved=1`);
 }
 
 /**
@@ -2294,7 +1834,7 @@ export async function commitVendorService(posted: FormData, attempt = 0): Promis
     }));
 
   // ---- 📝 Description + video link, 💳 the pay plan (Card Maker HYBRID part 2) — read BEFORE the RPC, so a bad
-  // value bounces while a bounce is still free; the words are written with the card (`save_vendor_card`), the plan after it. A screen that does not draw them posts neither marker and leaves the card's values alone.
+  // value bounces while a bounce is still free; the words are written with the card (`save_vendor_card`). A screen that does not draw them posts neither marker and leaves the card's values alone.
   const about = readCardAbout(formData);
   if (about.present && !about.ok) return back(about.error);
   const planIntent = readPlanIntent(formData);
@@ -2310,6 +1850,7 @@ export async function commitVendorService(posted: FormData, attempt = 0): Promis
   } catch (e) {
     return back((e as Error).message);
   }
+  if (planIntent?.kind === 'save' && scheduleRows.length === 0) return back('Your plan has no payments yet. Add one, or save the card without a plan; nothing was saved.');
   const schedule = scheduleRows.map((r) => ({
     seq: r.seq,
     label: r.label,
@@ -2394,9 +1935,13 @@ export async function commitVendorService(posted: FormData, attempt = 0): Promis
         p_inclusions: svcInclusions,
         p_publish: publish,
         p_addons: formData.get('addons_present') === '1' ? parseAddonRows(formData) : null,
+        p_plan: planIntent ? cardPlanWrite(planIntent, scheduleRows) : null,
       });
-  // Somebody saved this card in the moment between our look and our write: work it out again over what stands now.
-  if (error?.message === 'card_moved') return attempt < 3 ? commitVendorService(posted, attempt + 1) : back(CARD_KEEPS_MOVING);
+  const failure = error as { message: string; code?: string } | null;
+  if (failure?.code === '23505' && planIntent?.kind === 'save') return back(`You already have a pay plan named “${planIntent.name}”. Pick another name; nothing was saved.`);
+  // Somebody saved this card in the moment between our look and our write (40P01: two saves waited for each other): work
+  // it out again over what stands now.
+  if (failure?.message === 'card_moved' || failure?.code === '40P01') return attempt < 3 ? commitVendorService(posted, attempt + 1) : back(CARD_KEEPS_MOVING);
   if (error) return back(error.message);
 
   // ---- THE PARTS THAT USED TO NEED THEIR OWN SAVE (supplier-easy step 3, 2026-10-14) ----
@@ -2406,10 +1951,6 @@ export async function commitVendorService(posted: FormData, attempt = 0): Promis
   const partProblems: string[] = [];
   const cardId = typeof savedId === 'string' && savedId.length > 0 ? savedId : null;
   if (cardId && !wordsAndPhotosOnly) {
-    if (planIntent) {
-      const planErr = await writeCardPayPlan(supabase, profile.vendor_profile_id, cardId, planIntent, scheduleRows);
-      if (planErr) partProblems.push(planErr);
-    }
     if (formData.get('refinement_keys') !== null) {
       const refErr = await mergeServiceRefinements(supabase, profile.vendor_profile_id, category, formData, createAdminClient());
       if (refErr) partProblems.push('the details');

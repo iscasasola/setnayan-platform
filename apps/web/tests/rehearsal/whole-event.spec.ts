@@ -1728,6 +1728,42 @@ test('one whole event, both sides', async ({ browser }) => {
     }
   });
 
+  // ── L13 · A SUPPLIER ASKS TO SEE THE PLAN ───────────────────────────────
+  const LOOK = 'L13 · A supplier asks to see the plan';
+  const WHY = 'So we know when to set up';
+  const askBox = () => supplier.locator('[data-ask-access]:visible').first();
+  await walk.step(LOOK, 'The supplier asks for two parts', () => supplier, async (check) => {
+    await open(supplier, `${client}?tab=overview`);
+    await askBox().locator('[data-ask-access-parts], button[aria-haspopup="listbox"]').locator('visible=true').first().click();
+    for (const part of ['schedule', 'seat_plan']) await supplier.locator(`[data-pick-option="${part}"]:visible`).first().click();
+    await supplier.keyboard.press('Escape');
+    await askBox().getByLabel('Why you need it (optional)').fill(WHY);
+    await askBox().getByRole('button', { name: 'Send request' }).click();
+    await expect(askBox().locator('[data-ask-access-waiting]')).toBeVisible(LONG);
+    await again(supplier);
+    await expect(askBox().locator('[data-ask-access-waiting]'), 'still waiting after a reload').toBeVisible(LONG);
+    check('asked, and still waiting after a reload');
+  });
+  await walk.step(LOOK, 'The couple shares one part and declines the other', () => couple, async (check) => {
+    await open(couple, `${event}/access-requests`);
+    const card = couple.locator('li:visible', { has: couple.getByRole('heading', { name: /is asking for access$/ }), hasText: WHY }).first();
+    await card.getByRole('listitem').filter({ hasText: 'The schedule of the day' }).getByRole('button', { name: 'Share' }).click();
+    await card.getByRole('listitem').filter({ hasText: 'Look up where a guest is sitting' }).getByRole('button', { name: 'Decline' }).click();
+    await expect(card).toContainText('2 of 2 decided');
+    await card.getByRole('button', { name: 'Send my answer' }).click();
+    await expect(couple.getByText('you shared some of it').filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(card).toHaveCount(0);
+    check('answered part by part, and it leaves the waiting list');
+  }, [LOOK]);
+  await walk.step(LOOK, 'The supplier has the shared part and not the other', () => supplier, async (check) => {
+    await open(supplier, `${client}?tab=overview`);
+    const rows = askBox().locator('[data-ask-access-held] li');
+    await expect(rows).toHaveCount(1, LONG);
+    await expect(rows.first()).toContainText('Schedule');
+    await expect(askBox().locator('[data-ask-access-answer]')).toBeVisible();
+    check(`they hold: ${(await rows.first().innerText()).trim()}`);
+  }, [LOOK]);
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

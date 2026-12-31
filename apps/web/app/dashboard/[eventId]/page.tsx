@@ -864,7 +864,7 @@ export default async function EventHomePage({
           >
             <CalendarPlus className="h-4 w-4" strokeWidth={1.75} />
           </span>
-          <span className="min-w-0 flex-1">
+          <span className="min-w-[12rem] flex-1">
             <span className="block text-sm font-semibold text-ink">
               Make it an annual tradition
             </span>

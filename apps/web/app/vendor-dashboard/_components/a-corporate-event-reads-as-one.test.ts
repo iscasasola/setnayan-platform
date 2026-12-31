@@ -10,8 +10,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { withArticle } from '@/lib/a-sample-says-what-it-is';
 import { typeInASentence } from '@/lib/onboarding/asked-once';
 import { stripComments } from '@/lib/strip-comments';
+import { feeOrderDescriptionNow } from '@/lib/vendor-booking-fees';
 import { typeNamesNobody, type EventLines } from '@/lib/supplier-event-lines';
 
 (globalThis as { React?: unknown }).React = React;
@@ -87,4 +89,21 @@ test('a guest count nobody gave can be typed once a supplier is booked; one that
   const code = src('app/dashboard/[eventId]/details/_components/governed-fields.tsx');
   assert.match(code, /only=\{\['pax'\]\} proposal=\{null\} embedded=\{false\} firstCount \/>/);
   assert.match(code, /if \(savesAsTyped \|\| !hasConflictPreview\(field\)\) \{/);
+});
+
+test('a type that starts with a vowel is "an"', () => {
+  assert.deepEqual([withArticle('open house'), withArticle('anniversary'), withArticle(typeInASentence('corporate', 'Corporate'))], ['an open house', 'an anniversary', 'a corporate event']);
+  const flow = src('app/onboarding/[type]/_components/generic-onboarding.tsx');
+  assert.equal(flow.split('You already have {withArticle(noun)} in planning').length - 1, 3);
+  assert.doesNotMatch(flow, /\ba \{noun\}/);
+  assert.match(src('app/dashboard/(account)/create-event/_components/event-type-picker.tsx'), /Planning for \{withArticle\(typeInASentence\(selected\.key, selected\.label\)\)\} usually/);
+});
+
+test('the list of fees says "up for verification" only where a payment was sent', () => {
+  const stored = 'Setnayan booking fee (5%) — up for verification, confirmation within 24 hrs';
+  assert.equal(feeOrderDescriptionNow(stored, 'submitted', { nothingSent: true }), 'Setnayan booking fee (5%)');
+  assert.equal(feeOrderDescriptionNow(stored, 'submitted', { nothingSent: false }), stored);
+  const list = src('app/vendor-dashboard/booking-fees/booking-fees-body.tsx');
+  assert.match(list, /title="Due" tone="warn" orders=\{toPay\} sent=\{sent\} unpaid \/>/);
+  assert.equal(list.match(/ unpaid \/>/g)?.length, 1, 'only "Due": a bill being checked keeps the line');
 });

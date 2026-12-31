@@ -283,8 +283,8 @@ export function feeOrderDescriptionNow(
   description: string | null | undefined,
   status: OrderStatus,
   /** 💳 With Maya the route, no hand check follows, so the 24-hour clause goes too (plan #8939 § 8 item 4). */
-  opts: { mayaOpen?: boolean } = {},
+  opts: { mayaOpen?: boolean; /** Nobody has paid it yet, so nothing is being checked. */ nothingSent?: boolean } = {},
 ): string {
   const d = (description ?? '').trim();
-  return isFeeOrderPayable(status) && !opts.mayaOpen ? d : d.replace(WAITING_CLAUSE, '');
+  return isFeeOrderPayable(status) && !opts.mayaOpen && !opts.nothingSent ? d : d.replace(WAITING_CLAUSE, '');
 }

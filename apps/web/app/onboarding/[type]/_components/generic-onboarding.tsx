@@ -1,5 +1,6 @@
 'use client';
 
+import { withArticle } from '@/lib/a-sample-says-what-it-is';
 import { START_GUESTS_LINE } from '@/lib/event-size';
 import { withNewInquireEvent } from '@/lib/shop-inquire';
 import { EVENT_DATE_FLOOR_MESSAGE, eventDatesFloorRefusal, isBeforeFirstEventDay } from '@/lib/event-date-floor';
@@ -1350,7 +1351,7 @@ export function GenericOnboarding(props: Props) {
             blockedBy ? (
               <div className="rounded-[var(--m-r-md)] border border-[color:var(--sn-gold-300)] bg-[color:var(--sn-gold-100)]/70 px-4 py-3 text-left text-sm text-ink/75">
                 <p>
-                  You already have a {noun} in planning
+                  You already have {withArticle(noun)} in planning
                   {blockedBy.displayName ? ` — “${blockedBy.displayName}”` : ''}.
                 </p>
                 <Link
@@ -1438,7 +1439,7 @@ export function GenericOnboarding(props: Props) {
           {blockedBy ? (
             <div className="mx-auto mt-6 max-w-md rounded-[var(--m-r-md)] border border-[color:var(--sn-gold-300)] bg-[color:var(--sn-gold-100)]/70 px-4 py-3 text-left text-sm text-ink/75">
               <p>
-                You already have a {noun} in planning
+                You already have {withArticle(noun)} in planning
                 {blockedBy.displayName ? ` — “${blockedBy.displayName}”` : ''}. If this one is
                 for someone else, name them in a moment and we’ll keep the two apart.
               </p>
@@ -1556,7 +1557,7 @@ export function GenericOnboarding(props: Props) {
               was told "try again" on a screen with nothing to change. */}
           {blockedBy ? (
             <p className="mt-4 rounded-[var(--m-r-md)] border border-[color:var(--sn-gold-300)] bg-[color:var(--sn-gold-100)]/70 px-4 py-3 text-sm text-ink/75">
-              You already have a {noun} in planning
+              You already have {withArticle(noun)} in planning
               {blockedBy.displayName ? ` — “${blockedBy.displayName}”` : ''}. If
               this one is for someone else, put their name above and we’ll keep
               the two apart.

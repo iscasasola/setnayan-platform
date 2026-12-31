@@ -56,17 +56,21 @@ export function NotThroughForm({
   ref,
   saidInBar = false,
   savedWords,
+  onHeldBack,
   ...rest
-}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean; /** Said under the button once the action answered without a refusal, until the next press or change. */ savedWords?: string }) {
+}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean; /** The form stays with what was typed: refused, or never through. */ onHeldBack?: () => void; /** Said under the button once the action answered without a refusal, until the next press or change. */ savedWords?: string }) {
   const own = useRef<HTMLFormElement | null>(null);
   const [lost, setLost] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   /* The line is the form's last row, under the button just pressed: with that button at the screen's foot the press read
-     as nothing ("Agree and book", walk, 24 Dec 2026). `nearest` moves nothing that already shows it. */
+     as nothing ("Agree and book", walk, 24 Dec 2026). `nearest` moves nothing that already shows it; the scroll margin
+     keeps a refusal clear of a bar floating over the screen's foot (the card maker's Save card). */
   useEffect(() => {
     if (lost || refused) own.current?.querySelector('[data-not-through], [role="alert"]')?.scrollIntoView({ block: 'nearest' });
   }, [lost, refused]);
+  const heldBack = useRef(onHeldBack);
+  heldBack.current = onHeldBack;
   const guarded = useCallback(
     (formData: FormData) => {
       let landed = true;
@@ -77,6 +81,7 @@ export function NotThroughForm({
         keepWhatWasTyped(own.current);
         setLost(true);
         showItsRowAgain(own.current);
+        heldBack.current?.();
         landed = false;
       }, (words) => {
         // The action answered no, with its reason: it stays here, under the button, until the next press.
@@ -84,6 +89,7 @@ export function NotThroughForm({
         keepWhatWasTyped(own.current);
         setRefused(words);
         showItsRowAgain(own.current);
+        heldBack.current?.();
       })(formData).then(() => {
         if (landed) setSaved(true);
       });
@@ -105,7 +111,7 @@ export function NotThroughForm({
       <LostContext.Provider value={lost}>{children}</LostContext.Provider>
       <NotThroughLine said={lost && !saidInBar ? NOT_THROUGH : null} className="col-span-full mt-2 basis-full text-left" />
       {refused ? (
-        <p role="alert" data-form-refused="" className="col-span-full mt-2 basis-full text-left text-sn-base font-semibold text-danger-700">
+        <p role="alert" data-form-refused="" className="col-span-full mt-2 basis-full scroll-mb-40 text-left text-sn-base font-semibold text-danger-700">
           {refused}
         </p>
       ) : null}

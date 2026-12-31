@@ -98,9 +98,11 @@ test('every tile keeps its own name', () => {
 
 test('a list or a role that could not be read is said, never answered with somebody else’s name or silence', () => {
   const day = (p: string) => readFileSync(new URL(`../app/vendor-dashboard/on-the-day/${p}`, import.meta.url), 'utf8');
-  assert.match(day('page.tsx'), /standing === 'unread' \? 'We couldn’t load your role just now\. Reload to change these\.'/);
-  assert.match(day('actions.ts'), /if \(standing === 'unread'\) return \{ ok: false, error: ROLE_NOT_READ_NOTHING_SAVED \};\n  if \(!canManageVendor\(/);
+  assert.match(day('page.tsx'), /dayPart === 'unread' \? 'We couldn’t load your role just now\. Reload to change these\.' : TOOLS_ARE_CHOSEN_BY/);
+  assert.match(day('actions.ts'), /if \(reach === 'unread'\) return \{ ok: false, error: ROLE_NOT_READ_NOTHING_SAVED \};\n  if \(reach !== 'change'\) return/);
   assert.match(day('live/[eventId]/page.tsx'), /toolsUnread=\{savedTools\.state === 'unread'\}/);
   assert.match(day('live/[eventId]/_components/event-day-body.tsx'), /\{toolsUnread \? \(\s*<ReadFailedNote mark="tools">/);
   assert.match(day('live/[eventId]/page.tsx'), /noTools=\{modules\.length === 0\}/);
+  // Somebody who only looks, with nothing on but tools for working with, reads that and never an empty heading.
+  assert.match(day('live/[eventId]/page.tsx'), /workToolsOnly=\{look && modules\.length > 0 && modules\.every\(\(m\) => workOnly\(m\.id\)\)\}/);
 });

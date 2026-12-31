@@ -90,6 +90,7 @@ import {
 import { ShowcaseClipField } from './showcase-media-fields';
 import { CARD_PHOTOS_TIP, CardPhotoGallery, cardPhotosFullTip } from './card-photo-gallery';
 import { cardPhotoLimit, cardPhotoOrder } from '@/lib/card-photos';
+import { CardStart } from './card-start';
 import { CustomizationStep } from './customization-step';
 import { CustomFormAsk } from './custom-form-ask';
 import { AddonsEditor, type AddonDraft } from './addons-editor';
@@ -213,6 +214,8 @@ export type MakerSchedule = { id: string; name: string; perDay: number | null };
 /** An existing card, opened in the maker (the edit sheet). */
 export type MakerEditing = {
   serviceId: string;
+  /** 🔀 The card as the server held it when this page was read (JSON); the save works its change out from it. */
+  opened: string;
   /** 💳 The saved pay plan this card follows (`vendor_services.pay_plan_id`), or null = its own rows. */
   payPlanId?: string | null;
   isActive: boolean;
@@ -1302,6 +1305,7 @@ export function CanvasMaker({
           {claimToken ? <input type="hidden" name="claim_token" value={claimToken} /> : null}
           <input type="hidden" name="coverage_id" value={coverageId} />
           {editing ? <input type="hidden" name="vendor_service_id" value={editing.serviceId} /> : null}
+          {editing ? <CardStart opened={editing.opened} formRef={formRef} /> : null}
           <input type="hidden" name="publish" value={publishValue} />
           {/* 🎁 THE GIFT ROW posts the card's ONE gift as its two columns: the Setnayan gift's on/off (always posted —
               an absent box would be indistinguishable from "never asked") and the shop pack; `gift_pack_present` =

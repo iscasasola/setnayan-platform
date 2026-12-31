@@ -142,6 +142,8 @@ export type ServicesManagerSearch = {
    * called them" half of that promise. Absent on every other save.
    */
   autonamed?: string;
+  /** After an edit: one line per part somebody else had changed on another screen (`lib/card-merge.ts`). */
+  elsewhere?: string;
   /**
    * "I clicked the reason a kind was greyed in the maker" — set by
    * `PROPOSE_CATEGORY_HREF` (lib/service-picker-anchor.ts). Lands on Tools,
@@ -683,6 +685,9 @@ export async function VendorServicesManager({
           style={{ borderColor: 'var(--m-sage)', background: 'var(--m-sage)', color: 'var(--m-ink)' }}
         >
           <p className="font-semibold">Services updated.</p>
+          {(search.elsewhere ?? '').split('\n').filter(Boolean).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
           {Number(search.autonamed) > 0 ? (
             <p style={{ color: 'var(--m-slate)' }}>
               {search.autonamed} customization line{Number(search.autonamed) === 1 ? '' : 's'} had no name, so we named{' '}

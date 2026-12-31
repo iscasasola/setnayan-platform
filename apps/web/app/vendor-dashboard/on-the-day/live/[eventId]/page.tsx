@@ -1,7 +1,8 @@
 import { NotYourClient } from '@/app/vendor-dashboard/clients/[eventId]/_components/not-your-client';
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { getCurrentUser } from '@/lib/auth';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
+import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ } from '@/lib/vendor-duties';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 // 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
@@ -17,7 +18,8 @@ import { DayReadFailed } from './_components/papic-desk-body';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { fetchReviewsForVendorWithCouple } from '@/lib/reviews';
-import { resolveModules, type DayOfModuleId } from '@/lib/vendor-dayof-modules';
+import { getModule, resolveModules, type DayOfModuleId } from '@/lib/vendor-dayof-modules';
+import { entryTemplateOf } from '@/lib/hub-tool-entries';
 import { liveToolHref } from '@/lib/vendor-dayof-module-href';
 import { readSavedDayTools } from '@/lib/vendor-dayof-config';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
@@ -358,12 +360,18 @@ export default async function VendorOnTheDayLivePage({
   const clientsClosed = await clientsAreClosed(supabase, user.id, profile.vendor_profile_id);
   const ownShop = ownProfile?.vendor_profile_id === profile.vendor_profile_id;
   const clientPages = !clientsClosed && ownShop;
+  // Who may change the day's lists (`readDayReach`). Somebody let in for the day only has no seat to ask about.
+  const dayPart = ownShop ? await readDayReach(supabase, user.id, profile.vendor_profile_id, eventId) : 'day';
+  const look = dayPart === null || dayPart === 'unread';
   const reviewQr = has('review_qr') ? await guestReviewQr(profile.business_slug, eventId) : null;
+  const workOnly = (id: string) => id === 'vendor_papic' || id === 'delivery_handover';
   const linkModules = modules
     .map((m) => ({ mod: m, href: liveToolHref(m.id, eventId, clientPages) }))
     .filter(
       (x): x is { mod: (typeof modules)[number]; href: string } =>
-        x.href != null && !(x.mod.id === 'vendor_papic' && !papicEnabled),
+        x.href != null && !(x.mod.id === 'vendor_papic' && !papicEnabled) &&
+        // Handing over and taking photos are work: not drawn for somebody who only looks.
+        !(look && workOnly(x.mod.id)),
     );
 
   // ── THE v13 EVENT HUB ROW (owner "Approved." 2026-10-29; prototype `renderEventHub`) ────────────────────────
@@ -398,6 +406,7 @@ export default async function VendorOnTheDayLivePage({
     <EventDayBody
       toolsUnread={savedTools.state === 'unread'}
       noTools={modules.length === 0}
+      workToolsOnly={look && modules.length > 0 && modules.every((m) => workOnly(m.id))}
       eventId={eventId}
       view={view}
       bar={{
@@ -410,6 +419,7 @@ export default async function VendorOnTheDayLivePage({
         about: [place, brief ? `${formatCount(attending)} of ${formatCount(invited)} guests coming` : null, 'Your tools for the day — only this event.'].filter(Boolean).join(' · '),
       }}
       notes={<StageNotesCard eventId={eventId} notes={stageNotes} />}
+      lookLine={look ? (dayPart === 'unread' ? DAY_ROLE_NOT_READ : DAY_ONLY_LOOKS) : null}
       counts={counts}
       programUnread={programUnread}
       focal={{ coupleName, place, viewer: user.id, eventDate: booking.bookedDate, checkin: run != null || (deskDoorParts?.length ?? 0) > 0 }}
@@ -432,16 +442,18 @@ export default async function VendorOnTheDayLivePage({
           eventId={eventId}
           vendorProfileId={profile.vendor_profile_id}
           modules={hubToolModules(modules.map((m) => m.id)).filter(
-            (id) => !(id === 'set_list' && frame.specialization?.set === 'song_desk' && frame.specialization.state === 'ready'),
+            // The rows a tool keeps are the shop's own: somebody let in for the day only reads none of them.
+            (id) => (ownShop || entryTemplateOf(getModule(id).hubTool ?? '') === null) && !(id === 'set_list' && frame.specialization?.set === 'song_desk' && frame.specialization.state === 'ready'),
           )}
           attending={brief ? attending : null}
           entourage={entourage}
+          look={look}
         />
       }
       // The shop's own notes of what comes up, drawn here: it lives on this phone, or in the shared inbox where that is on.
-      issues={has('issues_log') ? <IssuesLog eventId={eventId} /> : null}
+      issues={has('issues_log') ? <IssuesLog eventId={eventId} look={look} /> : null}
       // The shot list is the shop's own (its saves ask for a seat there), so somebody let in for the day only has none.
-      shotListCard={has('shot_list') && ownShop ? <ShotList eventId={eventId} eventName={coupleName} /> : null}
+      shotListCard={has('shot_list') && ownShop ? <ShotList eventId={eventId} eventName={coupleName} look={look} /> : null}
       reviewQr={
         reviewQr ? (
           <>
@@ -462,6 +474,7 @@ export default async function VendorOnTheDayLivePage({
             // Already read above for the floor clock + run-of-show header — passed down rather than re-queried.
             blocks={blocks}
             bookedCategories={brief?.booked_categories ?? null}
+            look={look}
           />
         ) : null
       }

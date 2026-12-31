@@ -18,6 +18,7 @@
 import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { dayChangeRefusal } from '@/lib/vendor-role';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import {
@@ -39,7 +40,7 @@ type Ctx =
 
 const ROW_COLUMNS = 'item_id, vendor_profile_id, label, position, captured_at';
 
-async function requireShotListVendor(eventId: string): Promise<Ctx> {
+async function requireShotListVendor(eventId: string, changes = false): Promise<Ctx> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -53,6 +54,8 @@ async function requireShotListVendor(eventId: string): Promise<Ctx> {
   if (!bookings.some((b) => b.eventId === eventId)) {
     return { ok: false, error: 'You are not booked on this event.' };
   }
+  const onlyLooks = changes ? await dayChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId) : null;
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   // The booking fee unlocks the event (owner, 2026-09-20). No-op while the
   // flag is off; a refused or missing fee read returns null (fail OPEN).
   const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
@@ -93,7 +96,7 @@ export async function replaceShotList(
   eventId: string,
   shots: ReadonlyArray<{ label: string; done: boolean }>,
 ): Promise<{ ok: true; shots: Shot[] } | { ok: false; error: string }> {
-  const ctx = await requireShotListVendor(eventId);
+  const ctx = await requireShotListVendor(eventId, true);
   if (!ctx.ok) return ctx;
 
   const clean = shots
@@ -154,7 +157,7 @@ export async function addShot(
   const label = normalizeShotLabel(rawLabel);
   if (!label) return { ok: false, error: 'Write the shot first.' };
 
-  const ctx = await requireShotListVendor(eventId);
+  const ctx = await requireShotListVendor(eventId, true);
   if (!ctx.ok) return ctx;
 
   const { data, error } = await ctx.supabase
@@ -176,7 +179,7 @@ export async function setShotCaptured(
   itemId: string,
   captured: boolean,
 ): Promise<ShotListWriteResult> {
-  const ctx = await requireShotListVendor(eventId);
+  const ctx = await requireShotListVendor(eventId, true);
   if (!ctx.ok) return ctx;
 
   const { data, error } = await ctx.supabase
@@ -192,7 +195,7 @@ export async function setShotCaptured(
 }
 
 export async function removeShot(eventId: string, itemId: string): Promise<ShotListWriteResult> {
-  const ctx = await requireShotListVendor(eventId);
+  const ctx = await requireShotListVendor(eventId, true);
   if (!ctx.ok) return ctx;
 
   const { data, error } = await ctx.supabase

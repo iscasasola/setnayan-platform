@@ -7,8 +7,8 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { canManageVendor, dayReach, readVendorStanding, ROLE_NOT_READ_NOTHING_SAVED } from '@/lib/vendor-role';
-import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
+import { dayReach, dayChangeRefusal, readDayReach, ROLE_NOT_READ_NOTHING_SAVED } from '@/lib/vendor-role';
+import { DAY_IS_NOT_YOURS, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { saveDayOfOverride } from '@/lib/vendor-dayof-config';
 import { resolveModules } from '@/lib/vendor-dayof-modules';
@@ -20,10 +20,10 @@ import { nextSetPosition } from '@/lib/vendor-sets';
 import {
   buildVendorStatusDraft,
   normalizeRequestBody,
-  vendorInboxSide,
   type DayRequestRow,
   type DayRequestStatus,
 } from '@/lib/day-requests';
+import { shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { ENTRY_QTY_MAX, ENTRY_ROWS_MAX, nextPosition, parseHubToolEntryOp, swapWithNeighbour } from '@/lib/hub-tool-entries';
@@ -261,11 +261,9 @@ export async function saveDayOfModules(
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   const booking = bookings.find((b) => b.eventId === eventId);
   if (!booking) return { ok: false, error: 'You are not booked on this event.' };
-  const standing = await readVendorStanding(supabase, user.id, profile.vendor_profile_id).catch(() => 'unread' as const);
-  if (standing === 'unread') return { ok: false, error: ROLE_NOT_READ_NOTHING_SAVED };
-  if (!canManageVendor(standing?.role ?? null)) {
-    return { ok: false, error: 'The owner or a Shop Manager chooses these.' };
-  }
+  const reach = await readDayReach(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (reach === 'unread') return { ok: false, error: ROLE_NOT_READ_NOTHING_SAVED };
+  if (reach !== 'change') return { ok: false, error: TOOLS_ARE_CHOSEN_BY };
   // The booking fee unlocks the event (owner, 2026-09-20). No-op while the flag
   // is off; a refused or missing fee read always returns null (fail open).
   const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
@@ -389,7 +387,7 @@ export type DayRequestActionResult = {
 };
 
 /** Resolve the caller to a booked vendor on this event, or explain why not. */
-async function requireBookedVendor(eventId: string) {
+async function requireBookedVendor(eventId: string, changes = false) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -403,11 +401,24 @@ async function requireBookedVendor(eventId: string) {
   if (!bookings.some((b) => b.eventId === eventId)) {
     return { error: 'You are not booked on this event.' as const };
   }
+  const onlyLooks = changes ? await dayChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId) : null;
+  if (onlyLooks) return { error: onlyLooks };
   const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
   if (feeBlocked) return { error: feeBlocked as string };
 
-  return { supabase, user, profile, side: vendorInboxSide(profile.services) };
+  return { supabase, user, profile };
 }
+
+/**
+ * Which side of the inbox this shop sits on, on THIS event: the coordinator runs it, everybody else reports into it.
+ * What the hosts booked says so (`shopCoordinatesEvent`), never the shop's own list. `null` = not read.
+ */
+async function inboxSideOf(vendorProfileId: string, eventId: string): Promise<'coordinator' | 'vendor' | null> {
+  const coordinates = await shopCoordinatesEvent(createAdminClient(), { eventId, vendorProfileId });
+  return coordinates === null ? null : coordinates ? 'coordinator' : 'vendor';
+}
+
+const SIDE_NOT_READ = 'We couldn’t check this booking just now, so nothing was sent. Try again in a moment.';
 
 export type DayRequestsView = {
   /** Whether the activation control is ON. `false` ⇒ the caller renders the
@@ -454,6 +465,7 @@ export async function getDayRequestsView(eventId: string): Promise<DayRequestsVi
   const ctx = await requireBookedVendor(eventId);
   if ('error' in ctx) return { active: true, side: null, rows: [], unreadable: false };
 
+  const sideP = inboxSideOf(ctx.profile.vendor_profile_id, eventId);
   const { data, error } = await ctx.supabase
     .from('event_day_requests')
     .select(
@@ -473,13 +485,15 @@ export async function getDayRequestsView(eventId: string): Promise<DayRequestsVi
       'graceful_degrade',
     );
   }
+  const side = await sideP;
   return {
     active: true,
-    side: ctx.side,
+    // Not read: the narrower side, and the list says it could not be loaded.
+    side: side ?? 'vendor',
     rows: error || !data ? [] : (data as DayRequestRow[]),
     // Not `!data` alone: PostgREST returns null data WITH an error, and an
     // absent-but-errorless result is a genuinely empty table.
-    unreadable: Boolean(error),
+    unreadable: Boolean(error) || side === null,
   };
 }
 
@@ -505,7 +519,7 @@ export async function submitVendorStatusPreset(
   const draft = buildVendorStatusDraft(presetKey, typeof note === 'string' ? note : null);
   if (!draft) return { ok: false, error: 'Unknown status.' };
 
-  const ctx = await requireBookedVendor(eventId);
+  const ctx = await requireBookedVendor(eventId, true);
   if ('error' in ctx) return { ok: false, error: ctx.error };
 
   const { error } = await ctx.supabase.from('event_day_requests').insert({
@@ -542,10 +556,12 @@ export async function submitDayRequest(
   const body = normalizeRequestBody(rawBody);
   if (!body) return { ok: false, error: 'Write something first.' };
 
-  const ctx = await requireBookedVendor(eventId);
+  const ctx = await requireBookedVendor(eventId, true);
   if ('error' in ctx) return { ok: false, error: ctx.error };
 
-  const isCoordinator = ctx.side === 'coordinator';
+  const side = await inboxSideOf(ctx.profile.vendor_profile_id, eventId);
+  if (side === null) return { ok: false, error: SIDE_NOT_READ };
+  const isCoordinator = side === 'coordinator';
   const { error } = await ctx.supabase.from('event_day_requests').insert({
     event_id: eventId,
     origin: isCoordinator ? 'coordinator' : 'vendor',
@@ -609,9 +625,12 @@ export async function setDayRequestStatus(
     return { ok: true };
   }
 
-  const ctx = await requireBookedVendor(eventId);
+  // Somebody who also sits on the event's side keeps what that seat gives; the shop's role is asked of everybody else.
+  const ctx = await requireBookedVendor(eventId, host === null);
   if ('error' in ctx) return { ok: false, error: ctx.error };
-  if (ctx.side !== 'coordinator') {
+  const side = await inboxSideOf(ctx.profile.vendor_profile_id, eventId);
+  if (side === null) return { ok: false, error: 'We couldn’t check this booking just now, so nothing changed. Try again in a moment.' };
+  if (side !== 'coordinator') {
     return { ok: false, error: 'Only the coordinator can clear items.' };
   }
 
@@ -853,16 +872,21 @@ export async function updateVendorEventSet(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_event_sets')
     .update(update)
     .eq('set_id', setId)
-    .eq('event_id', eventId);
+    .eq('event_id', eventId)
+    .select('set_id');
   if (error) return { ok: false, error: shopRefusal('updateVendorEventSet', error) };
+  if (!data || data.length === 0) return { ok: false, error: SET_NOT_CHANGED };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
 }
+
+/** A write that changed no row: the set is gone, or somebody else at the shop changes it. */
+const SET_NOT_CHANGED = 'That set didn’t change. Refresh and try again.';
 
 /** Delete a set. Its songs cascade — the set is the unit, not the songs. */
 export async function deleteVendorEventSet(
@@ -872,12 +896,14 @@ export async function deleteVendorEventSet(
   const supabase = await createClient();
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_event_sets')
     .delete()
     .eq('set_id', setId)
-    .eq('event_id', eventId);
+    .eq('event_id', eventId)
+    .select('set_id');
   if (error) return { ok: false, error: shopRefusal('deleteVendorEventSet', error) };
+  if (!data || data.length === 0) return { ok: false, error: SET_NOT_CHANGED };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -1030,6 +1056,9 @@ export async function hubToolEntry(eventId: string, input: unknown): Promise<Hub
   const vendorProfileId = profile.vendor_profile_id;
   const bookings = await fetchVendorRoomEvents(supabase, vendorProfileId);
   if (!bookings.some((b) => b.eventId === eventId)) return { ok: false, error: 'You are not booked on this event.' };
+  // Reading a count again (`step` by 0) is open to the whole team; everything else changes the day.
+  const onlyLooks = op.op === 'step' && op.by === 0 ? null : await dayChangeRefusal(supabase, user.id, vendorProfileId, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await eventFeeBlocksAction(vendorProfileId, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
 

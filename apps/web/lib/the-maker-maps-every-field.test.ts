@@ -72,7 +72,6 @@ const HELPERS = [
   'function parseSetnayanGift(',
   'function parsePrimaryPhoto(',
   'function parseShowcaseMedia(',
-  'function parsePricingFields(',
 ];
 
 /** Read by the save, posted by something other than the maker's own fields — each with its reason. */
@@ -94,6 +93,7 @@ test('the maker reads back, and the save’s reads are found (an empty scan must
 test('1 · every field the one save reads is posted by the maker', () => {
   const reads = new Set<string>([
     ...namesRead(body(ACTIONS, 'export async function commitVendorService(')),
+    ...namesRead(read(join(WEB, 'lib/card-price-fields.ts'))),
     ...HELPERS.flatMap((h) => namesRead(body(ACTIONS, h))),
     ...namesRead(read(join(WEB, 'lib/vendor-discount-rows.ts'))),
     ...namesRead(read(join(WEB, 'lib/service-card-save-parts.ts'))),

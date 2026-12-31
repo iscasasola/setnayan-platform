@@ -179,7 +179,7 @@ test('the collect write happens fire-and-forget, via after(), never awaited inli
 
 test('the collect hook runs strictly after the RPC succeeds, not before', () => {
   const src = read(ACTIONS);
-  const rpcAt = src.indexOf("createAdminClient().rpc('save_vendor_service'");
+  const rpcAt = src.indexOf("createAdminClient().rpc('save_vendor_card'");
   const errAt = src.indexOf('if (error) return back(error.message);');
   const collectAt = src.indexOf('collected_kind_phrase');
   assert.ok(rpcAt >= 0 && errAt >= 0 && collectAt >= 0);

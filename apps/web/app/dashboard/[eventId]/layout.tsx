@@ -15,6 +15,7 @@ import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { isReferralProgramEnabled } from '@/lib/platform-settings';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
 import { eventBoardHref } from '@/lib/event-board';
+import { supplierClientPageFor } from '@/lib/supplier-event-landing.server';
 import { fetchUserEventsOrReconnect } from '@/lib/events';
 import { isTransientReadError, rethrowIfSchemaBlip, schemaBlipError, withSchemaRetry } from '@/lib/read-retry';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
@@ -329,6 +330,11 @@ export default async function EventLayout({ children, panel, params }: Props) {
       const seat = invited.find((e) => e.event_id === eventId);
       const hub = seat ? eventBoardHref(seat) : null;
       if (hub) redirect(hub);
+    }
+    if (!moderator) {
+      // 🧭 A supplier booked here has a page for this client; the hosts' address leads there.
+      const clientPage = await supplierClientPageFor(supabase, user.id, eventId);
+      if (clientPage) redirect(clientPage);
     }
     if (!moderator) {
       notFound();

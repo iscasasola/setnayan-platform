@@ -78,6 +78,8 @@ export type SpecializationSurfaceProps = {
   vendorProfileId: string;
   /** Display name of the couple/event, for headings. Already resolved. */
   coupleName: string;
+  /** This person reads the day and changes nothing in it (`readDayReach`): a desk draws no button they can't press. */
+  look?: boolean;
 };
 
 /**

@@ -13,7 +13,6 @@ import {
   DAY_REQUEST_BODY_MAX,
   DAY_REQUEST_ORIGINS,
   VENDOR_STATUS_PRESETS,
-  vendorInboxSide,
   buildVendorStatusDraft,
   canTriage,
   countsAsOpenWork,
@@ -174,42 +173,10 @@ test('every lane is covered and labelled (the guest lane since 8 Dec 2026)', () 
   assert.equal(statusLabel('weird'), 'weird');
 });
 
-test('a booked vendor carrying the coordinator tile runs the inbox; others report in', () => {
-  assert.equal(vendorInboxSide(['coordinator']), 'coordinator');
-  assert.equal(vendorInboxSide(['photography', 'coordinator']), 'coordinator');
-  assert.equal(vendorInboxSide(['photography']), 'vendor');
-  assert.equal(vendorInboxSide([]), 'vendor');
-  assert.equal(vendorInboxSide(null), 'vendor', 'fail to the narrower side');
-  assert.equal(vendorInboxSide(undefined), 'vendor');
-});
-
 test('the coordinator tile string matches the one the SQL helper filters on', () => {
   // current_coordinator_booked_event_ids() filters `'coordinator' = ANY(services)`.
   // If this constant drifts, the UI renders triage controls the DB refuses.
   assert.equal(COORDINATOR_TILE, 'coordinator');
-});
-
-test('inbox side agrees with the day-of console kind on every service set', () => {
-  // A THREE-WAY coupling on one string: the console decides whether to mount
-  // the inbox at all (kind === 'coordinator'), this file decides whether to
-  // render triage controls, and the SQL helper decides whether the write
-  // lands. Disagreement means the console mounts the inbox for someone it then
-  // renders read-only — or worse, offers triage the DB refuses.
-  const sets: readonly string[][] = [
-    ['coordinator'],
-    ['coordinator', 'photography'],
-    ['photography'],
-    ['catering'],
-    ['live_band'],
-    ['host_mc'],
-    [],
-  ];
-  for (const services of sets) {
-    const consoleIsCoordinator = resolveDayOfConsoleKind(services) === 'coordinator';
-    const inboxIsCoordinator = vendorInboxSide(services) === 'coordinator';
-    assert.equal(inboxIsCoordinator, consoleIsCoordinator,
-      `disagreement on [${services.join(',')}]`);
-  }
 });
 
 // ─── 5. The one-tap presets (§10 #2) ───────────────────────────────────────

@@ -1,10 +1,12 @@
 import 'server-only';
 
 import { createHmac } from 'node:crypto';
+import { after } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { CEREMONY_VENUE_CATEGORIES, RECEPTION_VENUE_CATEGORY } from '@/lib/event-venues';
 import { EVENT_CLOCK_COLUMNS, type EventClockRow } from '@/lib/event-clock';
 import { eventIsOver } from '@/lib/lifecycle-stage';
 import { emitNotification } from '@/lib/notification-emit';
@@ -12,32 +14,75 @@ import { readClientHolders } from '@/lib/shop-notice.server';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
 import { routes } from '@/lib/routes';
 import { resolveGuestSessionSecret } from '@/lib/guest-session';
+import { readEventPlaces, type EventPlacesRead } from '@/lib/shop-places.server';
 import {
   PLACE_NOTICE_WINDOW_MS,
   PLACE_TITLES,
-  placeChange,
+  placeNews,
   placeNoticeBody,
   placeStartParam,
   placeText,
   readPlaceStart,
   standingBecomes,
   type EventPlace,
-  type PlaceChange,
+  type EventPlaces,
+  type PlaceNews,
   type PlaceStart,
 } from '@/lib/place-moved';
 
+const isPlaceCategory = (c: string | null) => c === RECEPTION_VENUE_CATEGORY || (CEREMONY_VENUE_CATEGORIES as readonly string[]).includes(c ?? '');
+
+/** The rows of the client's page as the two places the words are about. One row for both is the same place twice. */
+function placesOf(read: EventPlacesRead): EventPlaces {
+  const event = read.rows.find((r) => r.label !== 'Ceremony') ?? null;
+  const ceremony = read.rows.find((r) => r.label === 'Ceremony') ?? (read.ceremonyKnown ? event : null);
+  return { ceremony, event };
+}
+
 /**
- * TELL EACH BOOKED SHOP THAT THE PLACE CHANGED. The two doors that save the place call it, right after the write landed,
- * with what the row held before (`saveAllStdContent`, `applyHubDraft`).
+ * TELL EACH BOOKED SHOP WHEN THE PLACES ITS PAGE SHOWS CHANGED. One line in every door that can change them, right BEFORE its
+ * write: it reads the places as they are, and once the answer is out it reads them again (`after`), however the door ended.
  *
- * WHO: the shop's owner and whoever holds the client (`readClientHolders`), as for a changed date. In the app only.
- * WHAT: the place's name, only where the shop may read the place on the client's page; the street address never.
- *
- * Best effort: the place is saved already, and a notice that fails never says otherwise.
+ * News is only a difference between those two reads of what the page shows (`readEventPlaces`): a typed place that stands
+ * behind a booked one is none. A read that failed tells nobody anything, and nothing here stops the door. A door
+ * that adds one supplier hands its category over: only a place is asked about.
  */
-export async function tellBookedOfPlace(args: { eventId: string; before: EventPlace; after: EventPlace }): Promise<void> {
-  const change = placeChange(args.before, args.after);
-  if (!change) return;
+export async function tellIfThePlacesChange(eventId: string, category?: string | null): Promise<void> {
+  if (category !== undefined && !isPlaceCategory(category)) return;
+  try {
+    const before = await readEventPlaces(eventId);
+    if (!before?.sure) return;
+    after(async () => {
+      const now = await readEventPlaces(eventId);
+      if (now?.sure) await tellBookedOfPlace({ eventId, before: placesOf(before), after: placesOf(now), shops: now.shops });
+    });
+  } catch (e) {
+    console.error('[tellIfThePlacesChange] not watched:', e);
+  }
+}
+
+/** The same for a door that books or ends a booking: nothing more is read unless one of these bookings is a place. */
+export async function tellIfThisBookingIsAPlace(vendorId: string | null | undefined): Promise<void> {
+  if (!vendorId) return;
+  try {
+    const { data, error } = await createAdminClient().from('event_vendors').select('event_id, category').eq('vendor_id', vendorId).maybeSingle();
+    if (error) logQueryError('tellIfThisBookingIsAPlace', error, { vendor_id: vendorId }, 'graceful_degrade');
+    const row = data as { event_id: string; category: string | null } | null;
+    if (row && isPlaceCategory(row.category)) await tellIfThePlacesChange(row.event_id);
+  } catch (e) {
+    console.error('[tellIfThisBookingIsAPlace] not read:', e);
+  }
+}
+
+/**
+ * WHO: the shop's owner and whoever holds the client (`readClientHolders`), as for a changed date. In the app only.
+ * WHAT: the places' names, only where the shop may read them on the client's page; the street address never. A shop that is
+ * itself booked as a place is not told about that place.
+ *
+ * Best effort: the change is saved already, and a notice that fails never says otherwise.
+ */
+export async function tellBookedOfPlace(args: { eventId: string; before: EventPlaces; after: EventPlaces; shops: { ceremony: string | null; event: string | null } }): Promise<void> {
+  if (!placeNews(args.before, args.after)) return;
   try {
     const admin = createAdminClient();
     const [event, booked] = await Promise.all([
@@ -47,6 +92,7 @@ export async function tellBookedOfPlace(args: { eventId: string; before: EventPl
         .select('marketplace_vendor_id')
         .eq('event_id', args.eventId)
         .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
+        .is('archived_at', null)
         .not('marketplace_vendor_id', 'is', null),
     ]);
     const refused = event.error ?? booked.error;
@@ -57,25 +103,36 @@ export async function tellBookedOfPlace(args: { eventId: string; before: EventPl
     const { data: owners, error } = await admin.from('vendor_profiles').select('vendor_profile_id, user_id').in('vendor_profile_id', shops);
     if (error) return logQueryError('tellBookedOfPlace.owners', error, { event_id: args.eventId }, 'graceful_degrade');
     const hosts = e.display_name?.trim() || 'A client';
-    // One person, one notice: whoever has two booked shops here reads the place if either of them may.
-    const readers = new Map<string, boolean>();
+    // One person, one notice: whoever has two booked shops here reads the places if either of them may.
+    const readers = new Map<string, Reader>();
     for (const shop of (owners ?? []) as Array<{ vendor_profile_id: string; user_id: string | null }>) {
       const [holders, seesIt] = await Promise.all([
         readClientHolders(admin, { vendorProfileId: shop.vendor_profile_id, eventId: args.eventId }).catch((): string[] => []),
         // Not known reads as "not yet": the notice then says that it changed, never where to.
         resolveEventFeeGate(shop.vendor_profile_id, args.eventId).then((g) => g.stage === 'unlocked' && g.access.reason !== 'fee_unreadable', () => false),
       ]);
-      for (const userId of [shop.user_id, ...holders]) if (userId) readers.set(userId, seesIt || readers.get(userId) === true);
+      const is = { ceremony: args.shops.ceremony === shop.vendor_profile_id, event: args.shops.event === shop.vendor_profile_id };
+      for (const userId of [shop.user_id, ...holders]) {
+        if (!userId) continue;
+        const r = readers.get(userId);
+        readers.set(userId, { seesIt: seesIt || r?.seesIt === true, is: { ceremony: is.ceremony || r?.is.ceremony === true, event: is.event || r?.is.event === true } });
+      }
     }
     const mark = placeMarker(args.eventId);
-    for (const [userId, seesIt] of readers) {
+    for (const [userId, reader] of readers) {
+      // Their own place reads as unchanged, on both sides of the question.
+      const theirs = (was: EventPlaces, now: EventPlaces): EventPlaces => ({
+        ceremony: reader.is.ceremony ? now.ceremony : was.ceremony,
+        event: reader.is.event ? now.event : was.event,
+      });
       await sayIt(admin, {
         userId,
         eventId: args.eventId,
-        change,
-        was: mark && markedPlace(args.before, mark),
-        now: mark && markedPlace(args.after, mark),
-        words: (c) => ({ title: PLACE_TITLES[c], body: placeNoticeBody(c, hosts, seesIt ? args.after.name : null) }),
+        news: placeNews(theirs(args.before, args.after), args.after),
+        was: mark && markedPlaces(args.before, mark),
+        now: mark && markedPlaces(args.after, mark),
+        theirs,
+        words: (n) => ({ title: PLACE_TITLES[n.which][n.change], body: placeNoticeBody(n, hosts, reader.seesIt ? args.after : null) }),
       });
     }
   } catch (e) {
@@ -83,6 +140,7 @@ export async function tellBookedOfPlace(args: { eventId: string; before: EventPl
   }
 }
 
+type Reader = { seesIt: boolean; is: { ceremony: boolean; event: boolean } };
 type Marker = (part: string, text: string | null | undefined) => string | null;
 /** Signs a place with the server's own secret, so that the mark on a link tells its reader nothing. Null without a secret. */
 function placeMarker(eventId: string): Marker | null {
@@ -93,12 +151,21 @@ function placeMarker(eventId: string): Marker | null {
     return said ? createHmac('sha256', `setnayan-place-was:${secret.material}`).update(`${eventId}|${part}|${said}`).digest('base64url').slice(0, 16) : null;
   };
 }
-const markedPlace = (p: EventPlace, mark: Marker): EventPlace => ({ name: mark('name', p.name), address: mark('address', p.address) });
+const markedPlace = (p: EventPlace | null, mark: Marker): EventPlace | null => p && { name: mark('name', p.name), address: mark('address', p.address) };
+const markedPlaces = (p: EventPlaces, mark: Marker): EventPlaces => ({ ceremony: markedPlace(p.ceremony, mark), event: markedPlace(p.event, mark) });
 
 /** One notice for several saves: the standing one of the last half hour takes the newest words, or goes away. */
 async function sayIt(
   admin: SupabaseClient,
-  n: { userId: string; eventId: string; change: PlaceChange; was: EventPlace | null; now: EventPlace | null; words: (c: PlaceChange) => { title: string; body: string } },
+  n: {
+    userId: string;
+    eventId: string;
+    news: PlaceNews | null;
+    was: EventPlaces | null;
+    now: EventPlaces | null;
+    theirs: (was: EventPlaces, now: EventPlaces) => EventPlaces;
+    words: (news: PlaceNews) => { title: string; body: string };
+  },
 ): Promise<void> {
   const page = routes.vendorDashboard.clients.detail(n.eventId);
   const link = (s: PlaceStart) => `${page}?place_was=${placeStartParam(s)}`;
@@ -108,7 +175,7 @@ async function sayIt(
     .eq('user_id', n.userId)
     .eq('event_id', n.eventId)
     .eq('type', 'supplier_where_changed')
-    .in('title', Object.values(PLACE_TITLES))
+    .like('related_url', '%place_was=%')
     .gte('created_at', new Date(Date.now() - PLACE_NOTICE_WINDOW_MS).toISOString())
     .order('created_at', { ascending: false })
     .limit(1)
@@ -117,18 +184,19 @@ async function sayIt(
   const standing = data as { notification_id: string; related_url: string | null; read_at: string | null } | null;
   const start = readPlaceStart(standing?.related_url);
   if (standing && start && n.now) {
-    const since = { ...start, read: start.read || standing.read_at !== null };
-    const change = standingBecomes(since, n.now);
+    const since = { was: start.was, read: start.read || standing.read_at !== null };
+    const news = standingBecomes({ ...since, was: n.theirs(since.was, n.now) }, n.now);
     const row = admin.from('notifications');
-    const { error: kept } = await (change ? row.update({ ...n.words(change), related_url: link(since), read_at: null }) : row.delete()).eq('notification_id', standing.notification_id);
+    const { error: kept } = await (news ? row.update({ ...n.words(news), related_url: link(since), read_at: null }) : row.delete()).eq('notification_id', standing.notification_id);
     if (!kept) return;
     logQueryError('tellBookedOfPlace.renew', kept, { event_id: n.eventId }, 'graceful_degrade');
   }
+  if (!n.news) return;
   await emitNotification({
     userId: n.userId,
     eventId: n.eventId,
     type: 'supplier_where_changed',
-    ...n.words(n.change),
+    ...n.words(n.news),
     relatedUrl: n.was ? link({ was: n.was, read: false }) : page,
     inAppOnly: true,
     silent: true,

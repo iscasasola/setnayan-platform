@@ -13,6 +13,7 @@ import { papicCardHref } from '@/lib/papic-home-href';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
@@ -1776,6 +1777,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   // THE YES IS TO THE PRICE THAT WAS SHOWN: the database compares it with the row it books, in the same transaction, and
   // another price takes the whole yes back (`price_changed`). A page from before the field posts none and goes on as it did.
   const priceSeen = priceSeenOf(formData.get(PRICE_SEEN_FIELD));
+  await tellIfThisBookingIsAPlace(eventVendorId);
   const { data, error } =
     priceSeen === null
       ? await supabase.rpc('vendor_agree_to_lock', {

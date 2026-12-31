@@ -46,5 +46,7 @@ test('every guest-facing surface asks entourageWord', () => {
 test('the editor names the scene by the event', () => {
   assert.match(read('lib/maker-scene-list.ts'), /k === 'entourage' \? entourageWord\(input\.solemn\)\.the/);
   assert.match(read('app/dashboard/[eventId]/website/editor/_components/maker-navigator-data.ts'), /title: entourageWord\(input\.plan\.solemn\)\.the/);
-  assert.match(read('app/dashboard/[eventId]/website/editor/_components/editor-shell.tsx'), /fixedScenePanel\(fixed, fixedTileLabel\(fixed\)\)/);
+  assert.match(read('app/dashboard/[eventId]/website/editor/_components/editor-shell.tsx'), /fixedScenePanel\(fixed, fixedLabel\?\.\(fixed\)\)/);
+  // The lookup lives in MakerWork; the Inspector is handed it (a name used across components fails tsc, not this test).
+  assert.match(read('app/dashboard/[eventId]/website/editor/_components/editor-shell.tsx'), /<Inspector\n\s+selection=\{selection\}\n\s+fixedLabel=\{fixedTileLabel\}/);
 });

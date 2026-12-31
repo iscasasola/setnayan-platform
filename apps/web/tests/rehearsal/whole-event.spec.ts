@@ -1608,12 +1608,14 @@ test('one whole event, both sides', async ({ browser }) => {
       .poll(() => lookUp(`SELECT (document_r2_key IS NOT NULL)::text FROM public.event_paperwork WHERE event_id = '${E.eventId}' AND document_type = 'psa_birth_cert_partner_1'`).trim(), LONG)
       .toBe('true');
     check('its scan is kept');
-    // The last of the list, so landing at the top of the page is caught.
-    await open(couple, `${event}/documents`);
-    await couple.locator('a[href*="canonical_interview_complete"]:visible').first().click();
-    // Paperwork opens as a panel over Documents, at that document.
-    await expect(couple.locator('#doc-canonical_interview_complete:visible').first()).toBeInViewport(LONG);
-    check('a document in Documents opens its own card');
+    // From low in the list, so landing at the top of the page is caught; three of them, since the jump once missed by timing.
+    for (const doc of ['canonical_interview_complete', 'banns_posted', 'canonical_interview_complete']) {
+      await open(couple, `${event}/documents`);
+      await couple.locator(`a[href*="${doc}"]:visible`).first().click();
+      // Paperwork opens as a panel over Documents, at that document.
+      await expect(couple.locator(`#doc-${doc}:visible`).first(), doc).toBeInViewport(LONG);
+    }
+    check('a document in Documents opens its own card, three times of three');
   }, [PAPERS]);
 
   // ── L9 · THE PRODUCTION SHEET ───────────────────────────────────────────

@@ -253,7 +253,7 @@ test('the save is worked out over what stands, written only if that still stands
 test('where the page started survives every redraw of the maker', () => {
   // Written straight into a hidden box it was emptied by the next redraw, and a page just opened was told to reload.
   const src = stripComments(readFileSync(join(__dirname, '../app/vendor-dashboard/services/_components/card-start.tsx'), 'utf8'));
-  assert.match(src, /<input type="hidden" name=\{CARD_BASE_FIELD\} value=\{base\} readOnly \/>/);
+  assert.match(src, /<input type="hidden" name=\{CARD_BASE_FIELD\} value=\{after\?\.base \?\? base\} readOnly \/>/);
   assert.match(src, /setBase\(JSON\.stringify\(boxesOf\(fd\)\)\);/);
   assert.doesNotMatch(src, /defaultValue=/);
 });

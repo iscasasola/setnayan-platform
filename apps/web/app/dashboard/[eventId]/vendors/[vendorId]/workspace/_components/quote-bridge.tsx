@@ -30,6 +30,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { Sheet } from '@/app/_components/sheet';
 import { refusalWords } from '@/lib/safe-form';
 import { updateVendorCosts } from '../../../actions';
+import { COSTS_START_FIELD } from '@/lib/costs-from-base';
 import { useSaveLoader } from '@/components/sd-loader';
 import { thrownWords } from '@/lib/thrown-words';
 
@@ -148,6 +149,9 @@ export function QuoteBridge({
     if (service.trim()) form.set('total_cost_php', service.trim());
     if (transport.trim()) form.set('transport_php', transport.trim());
     if (food.trim()) form.set('food_allowance_php', food.trim());
+    // Only what differs from the costs drawn on this page is written; the crew is not on this sheet, so it stays.
+    const drawn = (n: number | null) => (n == null ? [] : [String(n)]);
+    form.set(COSTS_START_FIELD, JSON.stringify({ total_cost_php: drawn(currentServicePesos), transport_php: drawn(currentTransportPesos), food_allowance_php: drawn(currentFoodPesos) }));
     startTransition(async () => {
       try {
         const saveCosts = async () => {

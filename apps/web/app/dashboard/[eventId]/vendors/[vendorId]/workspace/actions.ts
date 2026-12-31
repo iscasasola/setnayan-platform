@@ -16,6 +16,8 @@
 // ============================================================================
 
 import { fieldChanged } from '@/lib/field-changed';
+import { DETAILS_START_FIELD, KEEPS_MOVING, PAY_WAYS_START_FIELD, SHEET_RELOAD, isBoxes, mergedLines, mergedWays, readJson } from '@/lib/record-save';
+import { sameValue } from '@/lib/merge-from-base';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -34,7 +36,7 @@ import {
   type WorkingNoteViewer,
 } from '@/lib/vendor-working-notes';
 import { checkManualVenueAddress } from '@/lib/manual-venue-address';
-import { PAY_WAYS_PRESENT_FIELD, parsePostedPayWays } from '@/lib/self-added-pay-ways';
+import { PAY_WAYS_MAX, PAY_WAYS_PRESENT_FIELD, parsePostedPayWays } from '@/lib/self-added-pay-ways';
 import { budgetPaymentProofPolicy, parseClientRef } from '@/lib/r2-client-ref';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 
@@ -53,6 +55,9 @@ import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 
 const MAX_INCLUSIONS = 20;
 const MAX_INCLUSION_LEN = 120;
+
+/** A list of words as Postgres writes one, to say "only if it still reads like this". */
+const pgList = (xs: readonly string[]) => `{${xs.map((x) => `"${x.replace(/[\\"]/g, (c) => `\\${c}`)}"`).join(',')}}`;
 
 export async function updateHostServiceDetails(formData: FormData): Promise<void> {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
@@ -112,25 +117,46 @@ export async function updateHostServiceDetails(formData: FormData): Promise<void
   // that matches nothing returns NO ERROR: the host pressed save, nothing
   // happened, and nothing said so. The render gate above hid the form from
   // those suppliers too, so the two failures concealed each other.
-  // What it covered BEFORE this save — so a row ticked just now can be put on
-  // the event (below) without re-adding every row on each save.
-  const { data: before } = await supabase
-    .from('event_vendors')
-    .select('covers_plan_groups')
-    .eq('vendor_id', vendorId)
-    .eq('event_id', eventId)
-    .maybeSingle();
-  const coveredBefore = new Set<string>(
-    Array.isArray(before?.covers_plan_groups) ? (before.covers_plan_groups as string[]) : [],
-  );
+  // 🔀 What the form started from (`lib/record-save.ts`): the save is worked out line by line over what stands now, and
+  // written only if nothing moved since that look. A page that does not say is told to reload.
+  const start = readJson(formData.get(DETAILS_START_FIELD)) as { was?: unknown; base?: unknown } | null;
+  if (!start || !isBoxes(start.was) || !isBoxes(start.base)) throw new Error(SHEET_RELOAD);
+  const { was, base } = start;
+  let coveredBefore = new Set<string>();
+  let coversNow: string[] = covers;
+  for (let attempt = 0; ; attempt += 1) {
+    if (attempt === 4) throw new Error(KEEPS_MOVING);
+    // What it covered BEFORE this save — so a row ticked just now can be put on
+    // the event (below) without re-adding every row on each save.
+    const { data: before, error: beforeErr } = await supabase
+      .from('event_vendors')
+      .select('host_inclusions, covers_plan_groups')
+      .eq('vendor_id', vendorId)
+      .eq('event_id', eventId)
+      .is('marketplace_vendor_id', null)
+      .maybeSingle();
+    if (beforeErr) throw new Error(beforeErr.message);
+    if (!before) throw new Error('Could not save — refresh and try again.');
+    const row = before as { host_inclusions: string[] | null; covers_plan_groups: string[] | null };
+    const stands = { inclusions: row.host_inclusions ?? [], covers: row.covers_plan_groups ?? [] };
+    coveredBefore = new Set(stands.covers);
+    // Nobody else moved the list: it is saved as this form has it.
+    const kept = (key: 'inclusions' | 'covers', mine: string[]) =>
+      sameValue(was[key] ?? [], stands[key]) ? mine : mergedLines(base[key] ?? [], mine, stands[key]);
+    coversNow = kept('covers', covers);
 
-  const { error } = await supabase
-    .from('event_vendors')
-    .update({ host_inclusions: inclusions, covers_plan_groups: covers })
-    .eq('vendor_id', vendorId)
-    .eq('event_id', eventId)
-    .is('marketplace_vendor_id', null);
-  if (error) throw new Error(error.message);
+    const { data: written, error } = await supabase
+      .from('event_vendors')
+      .update({ host_inclusions: kept('inclusions', inclusions).slice(0, MAX_INCLUSIONS), covers_plan_groups: coversNow })
+      .eq('vendor_id', vendorId)
+      .eq('event_id', eventId)
+      .is('marketplace_vendor_id', null)
+      .filter('host_inclusions', 'eq', pgList(stands.inclusions))
+      .filter('covers_plan_groups', 'eq', pgList(stands.covers))
+      .select('vendor_id');
+    if (error) throw new Error(error.message);
+    if (written && written.length > 0) break;
+  }
 
   // A ROW TICKED HERE IS ON THE EVENT (owner 2026-10-20: ticking one the plan
   // does not have yet "adds it the same way the Suppliers page adds a row").
@@ -139,7 +165,7 @@ export async function updateHostServiceDetails(formData: FormData): Promise<void
   // second writer of "which rows this event has". Its refusal (flag off, not a
   // host) is not this save's failure: the covers above are already stored, and
   // the card still draws under the row whenever the page shows it.
-  for (const key of covers) {
+  for (const key of coversNow) {
     if (coveredBefore.has(key)) continue;
     const tile = tileForCover(key);
     if (!tile) continue;
@@ -537,6 +563,9 @@ export async function saveSelfAddedServiceCard(formData: FormData): Promise<void
   const contactPerson = readNote(formData, 'contact_person', CONTACT_PERSON_MAX);
   const contactNumber = readNote(formData, 'contact_number', CONTACT_NUMBER_MAX);
   const businessName = readNote(formData, 'business_name', 128);
+  // 🔀 A form that holds the name or the contact says what each read before, so only what was changed is written. A page
+  // from before that is told to reload: it would put an old number back.
+  if (['business_name', 'contact_person', 'contact_number'].some((k) => formData.has(k) && !formData.has(`${k}_was`))) throw new Error(SHEET_RELOAD);
 
   // ── TWO FORMS WRITE THIS ROW, AND NEITHER OWNS EVERY COLUMN (2026-09-21) ──
   // The workspace card posts the payment METHOD note but no map pin; the
@@ -580,26 +609,46 @@ export async function saveSelfAddedServiceCard(formData: FormData): Promise<void
     if (carriesMethodNote && fieldChanged(formData, 'payment_method_note_was', paymentMethodNote)) {
       update.payment_method_note = paymentMethodNote;
     }
-    if (payWays?.ok) update.pay_ways = payWays.ways;
-    if (carriesPin) {
+    // An address and its pin are one place: the pin goes with an address changed here, or when it was moved itself.
+    if (carriesPin && (update.address !== undefined || fieldChanged(formData, 'address_latitude_was', String(pinLat)) || fieldChanged(formData, 'address_longitude_was', String(pinLng)))) {
       update.address_latitude = pinLat;
       update.address_longitude = pinLng;
     }
-    if (businessName) update.business_name = businessName;
+    if (businessName && fieldChanged(formData, 'business_name_was', businessName)) update.business_name = businessName;
     // NOT NULL columns: only overwritten when the card actually sent a value,
     // so clearing the input cannot violate the constraint or wipe a contact.
-    if (contactPerson) update.contact_person = contactPerson;
-    if (contactNumber) update.contact_number = contactNumber;
+    if (contactPerson && fieldChanged(formData, 'contact_person_was', contactPerson)) update.contact_person = contactPerson;
+    if (contactNumber && fieldChanged(formData, 'contact_number_was', contactNumber)) update.contact_number = contactNumber;
 
-    const { data: written, error } = await supabase
-      .from('event_manual_vendors')
-      .update(update)
-      .eq('manual_vendor_id', row.manual_vendor_id)
-      .eq('event_id', eventId)
-      .select('manual_vendor_id');
-    if (error) throw new Error(error.message);
-    if (!written || written.length === 0) {
-      throw new Error('Could not save — refresh and try again.');
+    // Ways to pay are kept way by way over what stands, and written only if the card did not move since that look.
+    const waysStart = payWays?.ok ? (readJson(formData.get(PAY_WAYS_START_FIELD)) as { was?: unknown; base?: unknown } | null) : null;
+    if (payWays?.ok && !(waysStart && Array.isArray(waysStart.was) && isBoxes(waysStart.base))) throw new Error(SHEET_RELOAD);
+    const waysWas = (waysStart?.was ?? []) as object[];
+    const waysBoxes = (waysStart?.base ?? {}) as Record<string, string[]>;
+    const startedWith = parsePostedPayWays({ getAll: (k: string) => waysBoxes[k] ?? [] }, () => true);
+    const waysTouched = payWays?.ok && !(startedWith.ok && sameValue(startedWith.ways, payWays.ways));
+    for (let attempt = 0; ; attempt += 1) {
+      if (attempt === 4) throw new Error(KEEPS_MOVING);
+      let write = supabase.from('event_manual_vendors').update(update).eq('manual_vendor_id', row.manual_vendor_id).eq('event_id', eventId);
+      if (payWays?.ok && waysTouched) {
+        const { data: card, error: cardErr } = await supabase
+          .from('event_manual_vendors')
+          .select('pay_ways, updated_at')
+          .eq('manual_vendor_id', row.manual_vendor_id)
+          .eq('event_id', eventId)
+          .maybeSingle();
+        if (cardErr) throw new Error(cardErr.message);
+        if (!card) throw new Error('Could not save — refresh and try again.');
+        const stands = Array.isArray(card.pay_ways) ? (card.pay_ways as typeof payWays.ways) : [];
+        const ways = mergedWays(waysWas, startedWith.ok ? startedWith.ways : [], payWays.ways, stands);
+        if (ways.length > PAY_WAYS_MAX) throw new Error(`A record can hold at most ${PAY_WAYS_MAX} ways to pay, and some were just added on another screen. Open the record again.`);
+        update.pay_ways = ways;
+        write = write.eq('updated_at', card.updated_at as string);
+      }
+      const { data: written, error } = await write.select('manual_vendor_id');
+      if (error) throw new Error(error.message);
+      if (written && written.length > 0) break;
+      if (update.pay_ways === undefined) throw new Error('Could not save — refresh and try again.');
     }
   } else {
     // No contact card yet. Create one, then link the booking to it.

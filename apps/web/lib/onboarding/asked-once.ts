@@ -49,6 +49,13 @@ export function eventNameExample(input: { eventType: string; name?: string | nul
   return input.age != null && input.age > 0 ? `${name} turns ${input.age}` : `${name}’s birthday`;
 }
 
+/** The type's name inside a sentence: "New corporate event", never "New corporate" (walk, 31 Dec 2026). */
+export function typeInASentence(eventType: string, label: string): string {
+  if (eventType === 'corporate') return 'corporate event';
+  if (eventType === 'travel') return 'trip';
+  return label.toLowerCase();
+}
+
 /**
  * One example per type, where the shared line ("Movie night sa bahay") is another event's. A type that is not here
  * keeps the shared line; the birthday writes its own (`eventNameExample`), and a wake has its own on the screen.

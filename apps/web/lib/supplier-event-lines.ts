@@ -101,6 +101,8 @@ export type EventLines = {
    * onboarding asked for. Null = nobody is named ("Not named yet").
    */
   celebrant: string | null;
+  /** The type celebrates nobody (a company's event, a trip, a cup): with no name given, the line is left out. */
+  namesNobody?: boolean;
   /** The venue, or null when they have not set one ("Not set yet"). */
   location: string | null;
   /** "February 14, 2027", or null when no date is set. */
@@ -303,6 +305,12 @@ export function eventCelebrantWords(input: {
   }
   return realNameOrNull((input.honoreeLabel ?? '').replace(/\s+/g, ' ').trim());
 }
+
+/** 🏢 The types that celebrate no person — "Celebrant · Not named yet" waits for a name nobody will give (31 Dec 2026). */
+const TYPES_THAT_NAME_NOBODY: ReadonlySet<string> = new Set([
+  'corporate', 'gala_night', 'concert', 'grand_opening', 'open_house', 'tournament', 'travel', 'reunion', 'hangout', 'date', 'simple_event',
+]);
+export const typeNamesNobody = (eventType: string | null | undefined): boolean => TYPES_THAT_NAME_NOBODY.has(eventType ?? '');
 
 /** One `thread_service_interests` row, as the requested line reads it. */
 export type AskedInterest = {

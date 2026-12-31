@@ -70,7 +70,7 @@ test('the reveal fallback line does not promise a vendor "team" when vendorFree'
   const s = src();
   assert.match(
     s,
-    /vendorFree\s*\n?\s*\?\s*`We.ll set up your \$\{label\.toLowerCase\(\)\} dashboard/,
+    /vendorFree\s*\n?\s*\?\s*`We.ll set up your \$\{noun\} dashboard/,
     'the no-picks reveal fallback must not say "line up the right team" on a ' +
       'type with no vendor team to line up',
   );

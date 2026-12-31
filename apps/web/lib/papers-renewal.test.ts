@@ -89,7 +89,7 @@ test('§2 · the day after: a live band, problem tone, no close word, with this 
     'Since 31 March your shop is Free · Unverified. Your 4 bookings carry on as normal — chat, payments, schedule, the Event Hub.',
     'You can still answer the 1 ask that came in before 31 March.',
     'You’re out of Find and Discover, so new couples can’t find you.',
-    'Send this year’s papers and it all comes back once they’re checked — usually on the spot.',
+    'Send this year’s papers and it all comes back once they’re checked.',
   ]);
 });
 
@@ -528,4 +528,22 @@ test('a renewal sent back leaves the approval the shop has', () => {
   assert.match(queue, /verification_state === 'verified' \? \([\s\S]{0,120}data-keeps-approval/, 'the reviewer is not told what the press leaves');
   assert.match(queue, /<RenewalDates dueAt=/);
   assert.match(queue, /Approve: verified until \{deadlineLabel\(deadlineAtApproval\(now\)\)\}/);
+});
+
+test('a renewal goes by itself only after an upload made on the page, read clean, and a refusal stays', () => {
+  const place = code('app/vendor-dashboard/shop/_components/paper-upload-place.tsx');
+  const effect = place.slice(place.indexOf('const uploadedHere = useRef(false)'), place.indexOf('const firstMissing ='));
+  assert.match(effect, /const ready = renewing && payload\.editable && payload\.status === 'draft' && renewalReadyToSend\(/);
+  assert.match(effect, /if \(!ready \|\| !uploadedHere\.current\) return;\s*uploadedHere\.current = false;/);
+  assert.match(effect, /setNotGone\(res\.ok \? null : res\.error\)/);
+  assert.equal(place.split('uploadedHere.current = true').length - 1, 2, 'only an upload and a read of kept files');
+  assert.match(place, /role="alert" data-papers-not-gone/);
+  const clean = { r2_key: 'a', evidence: { model: {} } };
+  assert.equal(renewalReadyToSend([clean, clean, clean, clean]), true);
+  for (const bad of [null, { r2_key: 'a' }, { ...clean, manual: true }, { evidence: { model: {} } }]) assert.equal(renewalReadyToSend([clean, clean, clean, bad]), false);
+});
+
+test('no line promises more than a check', () => {
+  const words = [...lapsedDetail('31 March', { bookings: 2, asksBefore: 1 }), ...lapsedDetail('31 March', { bookings: null, asksBefore: null }, true)].join(' ');
+  assert.doesNotMatch(words, /on the spot|at once|right away/i);
 });

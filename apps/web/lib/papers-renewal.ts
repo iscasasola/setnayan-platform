@@ -222,7 +222,7 @@ export function lapsedDetail(since: string, counts: LapseCounts, sent = false): 
     lines.push(`You can still answer asks that came in before ${since}.`);
   }
   lines.push('You’re out of Find and Discover, so new couples can’t find you.');
-  lines.push(sent ? 'Your papers are in. It all comes back once they’re checked.' : 'Send this year’s papers and it all comes back once they’re checked — usually on the spot.');
+  lines.push(sent ? 'Your papers are in. It all comes back once they’re checked.' : 'Send this year’s papers and it all comes back once they’re checked.');
   return lines;
 }
 
@@ -446,7 +446,7 @@ export function paperStanding(slot: RenewalSlotKey, raw: unknown, renewing: bool
 
 /**
  * Renewal is "one tap" (§3 → §6): once every paper of a renewal draft is in, read clean (nothing typed by hand), the
- * page presses Submit itself — the same Submit, the same server checks — so clean papers restore the shop at once.
+ * page presses Submit itself — the same Submit, the same server checks — so the shop isn't asked to send what it just uploaded.
  */
 export function renewalReadyToSend(slots: ReadonlyArray<unknown>): boolean {
   return (

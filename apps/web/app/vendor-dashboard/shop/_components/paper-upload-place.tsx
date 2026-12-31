@@ -237,19 +237,21 @@ export function PaperUploadPlace({
   const endedSlots = ROWS.filter((_, i) => standings[i]?.kind === 'ended').map((r) => r.slot as RenewalSlotKey);
   const renewLabel = renewing ? renewalButtonLabel(endedSlots) : null;
   // One tap: once every paper of the renewal is in and read clean, the page presses the SAME Submit itself, so clean
-  // papers restore the shop on the spot (§6). Only after an upload made here — never on a page load.
+  // papers go to Setnayan with that upload (§6). Only after an upload made here — never on a page load.
   const uploadedHere = useRef(false);
   const [sending, startSend] = useTransition();
+  /** Why the papers didn't go by themselves: it stays, and Submit below sends them. */
+  const [notGone, setNotGone] = useState<string | null>(null);
   const ready = renewing && payload.editable && payload.status === 'draft' && renewalReadyToSend(ROWS.map((r) => payload.docMap[r.slot]));
   useEffect(() => {
     if (!ready || !uploadedHere.current) return;
     uploadedHere.current = false;
     startSend(async () => {
       const res = await submitInlineForReview(null, new FormData()).catch(notThrough);
-      if (!res.ok) toast.error(res.error);
+      setNotGone(res.ok ? null : res.error);
       onSaved();
     });
-  }, [ready, onSaved, toast]);
+  }, [ready, onSaved]);
   // 🛡 THE PAPER THAT HOLDS THEM BACK (owner 2026-10-29, v13 note 4 — carried over from the retired pairs): an
   // unverified shop's FIRST missing paper is marked, and [Get verified] (`#docs`) brings it into view.
   const firstMissing = isVerified || locked ? null : (ROWS.find((r) => !slots[r.slot]?.r2_key)?.slot ?? null);
@@ -272,6 +274,7 @@ export function PaperUploadPlace({
   const save = (refs: string[], turnedBack: string[]) => {
     if (refs.length === 0) return;
     setNotSent([]);
+    setNotGone(null);
     setChecking(refs.length);
     start(async () => {
       const fd = new FormData();
@@ -436,6 +439,11 @@ export function PaperUploadPlace({
           {sending ? (
             <p className="inline-flex items-center gap-1.5 text-sm" role="status" style={{ color: 'var(--m-ink)' }}>
               Checking your papers…
+            </p>
+          ) : null}
+          {notGone && !sending ? (
+            <p className="text-sn-md text-danger-700" role="alert" data-papers-not-gone="">
+              {notGone} Your papers are saved here. Press Submit for review below to send them.
             </p>
           ) : null}
           {pending && checking > 0 ? (

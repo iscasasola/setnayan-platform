@@ -750,7 +750,7 @@ export async function counterAmendmentFromChat(formData: FormData): Promise<void
 
 /** markAmendmentItemDelivered — the VENDOR stamps an accepted 'request' item
  *  done (checklist). */
-export async function markAmendmentItemDelivered(formData: FormData): Promise<void> {
+export async function markAmendmentItemDelivered(formData: FormData): Promise<void | Refused> {
   const threadId = str(formData.get('thread_id'), 64);
   const itemId = str(formData.get('item_id'), 64);
   const back = safeReturn(formData.get('return_to'));
@@ -759,15 +759,24 @@ export async function markAmendmentItemDelivered(formData: FormData): Promise<vo
 
   const supabase = await createClient();
   const ctx = await loadThreadRole(supabase, threadId);
-  if (!ctx || ctx.role !== 'vendor') redirect(dest);
+  if (!ctx || ctx.role !== 'vendor') return refused(NOT_YOURS_TO_SEND);
 
   // Only a 'request' item on an ACCEPTED amendment, not already delivered.
-  await supabase
+  const { data: stamped, error } = await supabase
     .from('proposal_amendment_items')
     .update({ delivered_at: new Date().toISOString() })
     .eq('item_id', itemId)
     .eq('item_kind', 'request')
-    .is('delivered_at', null);
+    .is('delivered_at', null)
+    .select('item_id');
+  if (error) {
+    console.error('[negotiation] item delivered failed:', error.message);
+    return refused(NOT_SENT);
+  }
+  if (!stamped || stamped.length === 0) {
+    if (back) revalidatePath(revalidationTarget(back));
+    return refused('This was already marked, or is no longer part of the deal.');
+  }
 
   if (back) {
     revalidatePath(revalidationTarget(back));

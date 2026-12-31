@@ -38,13 +38,14 @@ import {
   Users,
   UsersRound,
   UtensilsCrossed,
+  Lock,
 } from 'lucide-react';
 import type { DayOfModuleId } from '@/lib/vendor-dayof-modules';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
 import type { EventHubView } from '@/lib/event-hub-views';
 import { formatCount } from '@/lib/format-number';
 import { SupplierSavedStrip } from '@/app/_components/offline-ready/supplier-saved-strip';
-import { PartCard, PartList, PartPage, PartRow, PartSec, PartText, setTwo } from '../../../../_components/set-two/parts';
+import { PartCard, PartList, PartNote, PartPage, PartRow, PartSec, PartText, setTwo } from '../../../../_components/set-two/parts';
 import { ReadFailedNote } from '../../../../_components/set-two/read-failed';
 import { EventHubBar, EventHubCounts } from './event-hub-bar';
 import { FloorClock } from './floor-clock';
@@ -120,6 +121,7 @@ export function EventDayBody({
   view,
   bar,
   notes = null,
+  lookLine = null,
   counts,
   programUnread,
   toolsUnread = false,
@@ -145,6 +147,8 @@ export function EventDayBody({
   bar: ComponentProps<typeof EventHubBar>;
   /** What the control room wrote to this shop, first thing under the bar: it changes what happens next. Null = none. */
   notes?: ReactNode;
+  /** Said once to somebody who reads the day and changes nothing in it, in place of every button. */
+  lookLine?: string | null;
   /** Now · Next · Coming, as the page derived them. */
   counts: readonly DayCount[];
   /** The couple's program could not be read (`fetchRunOfShowBlocks` answered null) — never the same as an empty one. */
@@ -253,6 +257,12 @@ export function EventDayBody({
                 <ReadFailedNote mark="tools">We couldn&rsquo;t load the tools the shop chose for this event. These are the usual ones.</ReadFailedNote>
               ) : null}
               {noTools ? <PartCard><PartText>No tools are on for this event.</PartText></PartCard> : null}
+
+              {lookLine ? (
+                <PartNote icon={Lock} mark="day-look">
+                  {lookLine}
+                </PartNote>
+              ) : null}
 
               {march ? <PartCard>{march}</PartCard> : null}
 

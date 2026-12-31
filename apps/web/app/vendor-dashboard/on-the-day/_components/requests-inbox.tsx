@@ -42,16 +42,18 @@ type Props = {
   eventId: string;
   initialRows: DayRequestRow[];
   side: 'coordinator' | 'vendor';
+  /** This person reads the day and changes nothing in it: the rows, no box and no taps. */
+  look?: boolean;
 };
 
-export function RequestsInbox({ eventId, initialRows, side }: Props) {
+export function RequestsInbox({ eventId, initialRows, side, look = false }: Props) {
   const [rows, setRows] = useState<DayRequestRow[]>(initialRows);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [refreshing, setRefreshing] = useState(false);
 
-  const canTriageHere = side === 'coordinator';
+  const canTriageHere = side === 'coordinator' && !look;
   const ordered = useMemo(() => sortInbox(rows), [rows]);
   const summary = useMemo(() => summarizeInbox(rows), [rows]);
 
@@ -112,11 +114,13 @@ export function RequestsInbox({ eventId, initialRows, side }: Props) {
     <section>
       <div className="flex items-center justify-between gap-3">
         <InfoTip
-          label={canTriageHere ? 'Requests inbox' : 'Your reports'}
+          label={side === 'coordinator' ? 'Requests inbox' : 'Your reports'}
           labelAs="h3"
           labelClassName="text-xs font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]"
         >
-          {canTriageHere
+          {look
+            ? 'What was raised on the day, and how far each one is.'
+            : canTriageHere
             ? 'Everything raised on the day — by the couple, the hosts, your suppliers, or you. Tap an item to move it from open to seen to done.'
             : 'What you have reported to the coordinator today. They clear each one as it is handled.'}
         </InfoTip>
@@ -143,6 +147,7 @@ export function RequestsInbox({ eventId, initialRows, side }: Props) {
         </p>
       ) : null}
 
+      {look ? null : (
       <div className="mt-3 flex items-center gap-2">
         <input
           type="text"
@@ -167,6 +172,7 @@ export function RequestsInbox({ eventId, initialRows, side }: Props) {
           onClick={add}
         />
       </div>
+      )}
 
       <ul className="mt-3 divide-y divide-[color:var(--m-line)]">
         {ordered.length === 0 ? (

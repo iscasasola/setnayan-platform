@@ -47,6 +47,8 @@ import { stylistAssetObjectKey } from '@/lib/moodboard-library-key';
 import { revalidatePath } from 'next/cache';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@/lib/supabase/server';
+import { CREW_DAY_NOT_GIVEN } from '@/lib/crew-days';
+import { onlyMyCrewDays } from '@/lib/crew-days.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parseStoredAsset } from '@/lib/uploads';
 import { R2_BUCKETS, r2GetBytes } from '@/lib/r2';
@@ -616,7 +618,7 @@ export async function listImportableEditorialMedia(): Promise<ImportableEditoria
   if (rows.length === 0) return [];
 
   // Re-check the pick ONCE per event, not once per photo.
-  const eventIds = Array.from(new Set(rows.map((r) => r.event_id)));
+  const eventIds = await onlyMyCrewDays(await createClient(), profile.vendor_profile_id, rows.map((r) => r.event_id));
   const eligibleEvents = new Set<string>();
   for (const eventId of eventIds) {
     const e = await getEditorialEligibility(admin, eventId, profile.vendor_profile_id);
@@ -704,6 +706,7 @@ export async function importEditorialMediaToGallery(input: ImportToGalleryInput)
   if (row.vendor_profile_id !== profile.vendor_profile_id) {
     throw new Error('That photo belongs to another shop.');
   }
+  if ((await onlyMyCrewDays(await createClient(), profile.vendor_profile_id, [row.event_id])).length === 0) throw new Error(CREW_DAY_NOT_GIVEN);
   if (row.media_type !== 'photo') throw new Error('Only photos can join Inspiration.');
   if (row.moderation_state !== 'clean') {
     throw new Error('That photo has not cleared review yet.');
@@ -839,6 +842,7 @@ async function importSuggestionToGallery(
   } | null;
   if (!sugg || !sugg.image_url) throw new Error(SUGGESTION_POOL_REFUSAL.gone);
   if (sugg.vendor_profile_id !== profile.vendor_profile_id) throw new Error('That photo belongs to another shop.');
+  if ((await onlyMyCrewDays(await createClient(), profile.vendor_profile_id, [sugg.event_id])).length === 0) throw new Error(CREW_DAY_NOT_GIVEN);
   if (!(POOLABLE_SUGGESTION_STATES as readonly string[]).includes(sugg.state)) throw new Error(SUGGESTION_POOL_REFUSAL.gone);
   if (!sugg.event_vendor_id) throw new Error(SUGGESTION_POOL_REFUSAL.notBooked);
 
@@ -947,6 +951,7 @@ async function importEventFileToGallery(
   } | null;
   if (!file) throw new Error('That photo is no longer in Files.');
   if (file.vendor_profile_id !== profile.vendor_profile_id) throw new Error('That photo belongs to another shop.');
+  if ((await onlyMyCrewDays(await createClient(), profile.vendor_profile_id, [file.event_id])).length === 0) throw new Error(CREW_DAY_NOT_GIVEN);
   if (file.kind !== 'photo') throw new Error('Only photos can be tagged to an inspiration.');
   if (file.grp !== 'service' || !file.vendor_service_id) {
     throw new Error('File this photo under one of your service cards first — only a filed photo can be tagged.');

@@ -98,7 +98,7 @@ export async function readCrewDays(supabase: SupabaseClient, vendorProfileId: st
   if (given === null || given === 'before') return { rows: [], clients: 0, complete: false };
   const today = manilaToday();
   const ahead = givenAhead(room.events, given, today);
-  return { rows: crewDayRows(ahead, today, shortDay), clients: ahead.length, complete: room.complete };
+  return { rows: crewDayRows(ahead, today, shortDay), clients: given.size, complete: room.complete };
 }
 
 /**

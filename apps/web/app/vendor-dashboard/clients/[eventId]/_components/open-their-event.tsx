@@ -19,3 +19,12 @@ export function OpenTheirEvent({ eventId }: { eventId: string }) {
     </Link>
   );
 }
+
+/** In that door's place, for a booked coordinator the hosts haven't let in: who opens it, and how to ask. */
+export function NotOpenToYouYet() {
+  return (
+    <p className="mt-2 text-sm text-ink/70" data-not-open-to-you-yet="">
+      You&rsquo;re booked as the coordinator, but their event isn&rsquo;t open to you yet. Ask the hosts in the chat.
+    </p>
+  );
+}

@@ -1791,6 +1791,26 @@ test('one whole event, both sides', async ({ browser }) => {
     check(`${unseen ? 'one to confirm, and the day never says all are free' : 'every calendar could be read'}: ${said.slice(0, 200)}`);
   });
 
+  // ── L15 · BEFORE THE DAY ────────────────────────────────────────────────
+  const EARLY = 'L15 · Before the day';
+  await walk.step(EARLY, 'Closing out the day is not offered before the day', () => couple, async (check) => {
+    await open(couple, `${event}/clearance`);
+    await expect(couple.locator('[data-close-out-not-yet]:visible').first()).toBeVisible(LONG);
+    await expect(couple.getByRole('button', { name: 'Close out the day' })).toHaveCount(0);
+    check('it says it opens on the day, and there is no button');
+  });
+  await walk.step(EARLY, 'The supplier’s track record and albums say what is there', () => supplier, async (check) => {
+    await open(supplier, '/vendor-dashboard/track-record');
+    const record = supplier.locator('main:visible, [role="main"]:visible').first();
+    await expect(record).toContainText('No completed events yet', LONG);
+    check('no event is counted before it is delivered');
+    await open(supplier, '/vendor-dashboard/collections/albums');
+    const albums = supplier.locator('[data-supplier-albums]:visible').first();
+    await expect(albums).toBeVisible(LONG);
+    await expect(albums).not.toContainText(/couldn.t load|could not be read/);
+    check(`albums: ${(await albums.innerText()).replace(/\s+/g, ' ').slice(0, 200)}`);
+  });
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

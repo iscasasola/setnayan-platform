@@ -2686,6 +2686,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         ) : null
       }
       saidDate={saidDate}
+      places={places}
       yourBooking={yourBooking}
       eventId={eventId}
       brief={brief}
@@ -3746,6 +3747,8 @@ function OverviewTab(props: {
   handling: React.ReactNode;
   /** The event's date as far as it is known (`knownEventDate`). */
   saidDate: string | null;
+  /** 📍 Where the event is, one row per place (`lib/shop-places.ts`). */
+  places: readonly ShopPlace[];
   eventId: string;
   brief: Brief;
   /** 🧾 Details › Your booking — the supplier's own booking money, decided once on the page. null = not booked. */
@@ -3825,6 +3828,7 @@ function OverviewTab(props: {
     eventId,
     depositReturnTo,
     brief,
+    places,
     headcountRule,
     headcountNames,
     returningFlag,

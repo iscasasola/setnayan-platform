@@ -66,6 +66,13 @@ test('a card opened by its address can take another service, with the typed valu
   assert.match(page, /categoryOptions=\{ctx\.categoryOptions\}/);
 });
 
+test('another service picked keeps the price typed, and drops the refusal said about the first', () => {
+  const src = code('app/vendor-dashboard/services/_components/canvas-maker.tsx');
+  assert.match(src, /if \(basisTouched\.current \|\| !category\) return;\s*if \(formRef\.current && readCanvasFormSnapshot\(new FormData\(formRef\.current\)\)\.hasPrice\) return;\s*setBasis\(defaults\.pricingBasis\);/);
+  assert.match(src, /action=\{commitVendorService\}\s*saidAbout=\{category\}/);
+  assert.match(code('app/vendor-dashboard/_components/not-through-form.tsx'), /useEffect\(\(\) => setRefused\(null\), \[saidAbout\]\);/);
+});
+
 test('the save still counts for itself, both makers', () => {
   const src = code('app/vendor-dashboard/services/actions.ts');
   assert.equal(src.split('wouldBe.size > caps.parentCategories').length - 1, 2);

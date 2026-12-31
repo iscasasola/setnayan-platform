@@ -968,10 +968,12 @@ export function CanvasMaker({
   /* 📦 CARD MAKER PART 7: "Custom" is a per-unit card that names what it charges per (unit_word). One basis column, so
      the dropdown's fifth choice is this flag beside it. */
   const [customUnit, setCustomUnit] = useState(Boolean(initial?.pricing.unit_word));
-  // A new card follows its kind's default basis until they pick one themselves.
+  // A new card follows its kind's default basis until they pick one themselves, or type a price: each basis has its own
+  // price box, so another service picked then would take the typed price away.
   const basisTouched = useRef(initial !== null || isEdit);
   useEffect(() => {
     if (basisTouched.current || !category) return;
+    if (formRef.current && readCanvasFormSnapshot(new FormData(formRef.current)).hasPrice) return;
     setBasis(defaults.pricingBasis);
   }, [category, defaults.pricingBasis]);
 
@@ -1294,6 +1296,7 @@ export function CanvasMaker({
           id={CARD_FORM_ID}
           ref={formRef}
           action={commitVendorService}
+          saidAbout={category}
           onSubmit={onSubmit}
           onHeldBack={() => formRef.current?.dispatchEvent(new Event('input'))}
           // ⏎ RETURN NEVER SAVES THE CARD (owner 2026-11-04, "after i placed the price, it finished") — it moves to the

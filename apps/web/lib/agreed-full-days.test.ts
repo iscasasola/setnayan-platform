@@ -13,6 +13,7 @@ import { checkDateAnswer } from './check-a-date';
 import { buildCustomerCalendarMonth } from './vendor-customers';
 import { dayAnswerOfGroups, dayGroupsOf, seatsByPool } from './vendor-dates';
 import { hallsAnswer, hallsOnDay, withAgreedHalls } from './vendor-halls';
+import { withAskedCards } from './thread-day-answer';
 import { stripComments } from './strip-comments';
 
 {
@@ -68,6 +69,22 @@ test('the day says Full and what the date waits for, never "Free" or "1 more fit
   assert.deepEqual(g!.rows.map((r) => [r.badge?.word, r.line]), [['Full', 'Date held once the first payment is in']]);
   assert.equal(dayAnswerOfGroups([g!], 0)?.word, 'Full');
   assert.equal(read(new Set())[0]!.rows[0]!.badge?.word, 'Free', 'and a free day still says so');
+});
+
+test('a day the shop closed stays closed, though its services are refused and a client is agreed there', () => {
+  const off = { blockId: 'b', poolId: null, source: 'manual' as const, startDate: DAY, endDate: DAY, label: 'Family day', clientName: null, clientTime: null };
+  const m = buildCustomerCalendarMonth([pool], [], [off, ...fullDaysAsBlocks(full)], [], [], '2030-05', '2026-12-31');
+  assert.equal(m.days.find((x) => x.date === DAY)!.state, 'blocked');
+  const [g] = dayGroupsOf(DAY, { today: '2026-12-31', pools: [pool], bookings: [], blocks: [off], holds: [], full: new Set(['P']) });
+  assert.equal(g!.right.word, 'Not available');
+  assert.deepEqual(g!.rows.map((r) => r.kind), ['blocked'], 'its closed row, and no booked one');
+  assert.equal(dayAnswerOfGroups([g!], 0)?.word, 'Not available');
+  // Two halls on a closed day: each is refused, and only a real booking makes one "booked".
+  const halls = ['P', 'Q'].map((poolId) => ({ poolId, name: `Hall ${poolId}`, capacity: 1, seated: null, standing: null }));
+  const refusedHalls = [...full, { poolId: 'Q', day: DAY }];
+  assert.deepEqual(hallsOnDay(DAY, halls, withAgreedHalls([], refusedHalls), [off]).map((h) => [h.takenBy, h.used.length]), [['not available', 0], ['not available', 0]]);
+  assert.deepEqual(hallsOnDay(DAY, halls, withAgreedHalls([], refusedHalls), []).map((h) => h.takenBy), ['booked', 'booked']);
+  assert.deepEqual(withAskedCards({ kind: 'not_available' }, true), { kind: 'not_available' }, 'the chat keeps its own word');
 });
 
 test('the add sheet counts no seat left, and a hall reads booked', () => {

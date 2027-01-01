@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { ShieldCheck, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { TWO_STEP_WORDS as W } from '@/lib/auth/two-step-words';
@@ -9,8 +10,11 @@ export type SecondStep = { kind: 'code' | 'setup'; href: string };
 
 /** 🔐 Said before the form: why a code, what is needed for it, and what a lost phone means. */
 export function PaySecondStep({ kind, href, onNotNow }: SecondStep & { onNotNow?: () => void }) {
+  // It takes the place of the button that was pressed, lower on the page: brought into view, or the press seems to do nothing.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }), []);
   return (
-    <div className="space-y-3 border-t border-[color:var(--m-line)] pt-4" data-pay-second-step={kind}>
+    <div ref={box} className="scroll-mt-24 space-y-3 border-t border-[color:var(--m-line)] pt-4" data-pay-second-step={kind}>
       <h3 className="text-sn-xl font-semibold text-ink">{W.payTitle}</h3>
       <p className="text-sm text-ink/70">{W.payLead}</p>
       {kind === 'setup' ? (

@@ -56,3 +56,15 @@ test('a page closed over an open row saves the row', () => {
 test('the red line goes once its box is answered', () => {
   assert.match(src('app/open-shop/_components/open-shop-wizard.tsx'), /getAttribute\('aria-invalid'\) === 'true'\) setBanner\(null\)/);
 });
+
+test('the step that asks for a code is brought into view, and its door opens on the row that answers it', () => {
+  assert.match(src('app/vendor-dashboard/payment-options/_components/pay-second-step.tsx'), /useEffect\(\(\) => box\.current\?\.scrollIntoView\(/);
+  const row = src('app/dashboard/(account)/profile/_components/two-step-row.tsx');
+  assert.match(row, /if \(askedFor\) row\.current\?\.scrollIntoView\(/);
+  assert.match(row, /<div ref=\{row\}[^>]*data-two-step=/);
+});
+
+test('the first steps say "clients", whatever the event', () => {
+  for (const f of ['lib/vendor-first-steps.ts', 'lib/supplier-setup.ts'])
+    for (const m of src(f).matchAll(/(?:body|title|line|label): (['`])(.*?)\1/g)) assert.doesNotMatch(m[2]!, /\bcouples?\b/i, `${f}: ${m[2]}`);
+});

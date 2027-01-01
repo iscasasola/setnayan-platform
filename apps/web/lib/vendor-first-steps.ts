@@ -204,7 +204,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
       key: 'shop_details',
       n: 1,
       title: 'Your details',
-      body: 'Name · what you do · where · how couples reach you.',
+      body: 'Name · what you do · where · how clients reach you.',
       href: '/vendor-dashboard/shop',
       cta: 'Fill them in',
       meter: profileTotal > 0 ? `${formatCount(profileDone)} of ${formatCount(profileTotal)} in` : null,
@@ -219,7 +219,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
       key: 'logo',
       n: 2,
       title: 'Add your logo',
-      body: 'Couples see it on every card.',
+      body: 'Clients see it on every card.',
       href: '/vendor-dashboard/profile#name',
       cta: 'Add your logo',
       meter: null,
@@ -231,7 +231,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
       key: 'service_card',
       n: 3,
       title: 'Add what you offer',
-      body: 'Your first service — a photo, what it covers and a starting price. Couples see it on your page once you switch it on.',
+      body: 'Your first service — a photo, what it covers and a starting price. Clients see it on your page once you switch it on.',
       // 🔴 THE WORST INSTANCE OF THE DEAD CREATE LINK, because of WHO sees it:
       // this step renders only while `serviceCount === 0`, and a vendor with
       // zero cards is exactly who the services screen lands on the Coverage tab
@@ -314,7 +314,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
     {
       key: 'own_customers',
       n: 7,
-      title: 'Show your QR to the next couple',
+      title: 'Show your QR to the next client',
       body: 'They scan, and they are on your list with their date. Free, and it works before you are approved.',
       // 📣 Shop › Promote (owner 2026-11-05): the Shortlist code moved there from Customers › QR codes.
       href: '/vendor-dashboard/shop/promote',
@@ -333,7 +333,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
       title: 'Setnayan verifies you — Discover lists you',
       // Not "you go live": an unverified shop is not hidden (DECISION_LOG 2026-11-15 "AN UNVERIFIED SHOP HAS THE SAME
       // WEBSITE…") — its page opens by its link and QR and couples message it. Verified adds the check and Discover + Find.
-      body: 'The day Setnayan verifies your shop, it gets the Verified check and shows in Discover and Suppliers › Find. Before that, couples reach your page by its link or QR and can message you.',
+      body: 'The day Setnayan verifies your shop, it gets the Verified check and shows in Discover and Suppliers › Find. Before that, clients reach your page by its link or QR and can message you.',
       // Nothing to press — this one happens TO the vendor, not BY them.
       href: null,
       cta: null,

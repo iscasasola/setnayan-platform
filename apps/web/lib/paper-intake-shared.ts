@@ -4,6 +4,7 @@
  */
 import type { IntakeOutcome, IntakeReport } from '@/lib/paper-intake';
 import { formatCount } from '@/lib/format-number';
+import { manilaDayOf } from '@/lib/papers-due';
 import { isRecognisedRead } from '@/lib/paper-recognised';
 import type { ModelPaperRead } from '@/lib/verification-paper-read';
 
@@ -172,4 +173,17 @@ export function sawLine(saw: string | null | undefined): string | null {
   // "A DTI certificate…" → "a DTI certificate…"; a name ("ICASA ENTERPRISE") keeps its capitals.
   const said = /^(?:A|An|The)\b/.test(rest) ? `${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : rest;
   return `We read this as ${said}.`;
+}
+
+/**
+ * The filed permit as its checks need it: the last day printed on it (read, or typed after three tries) and the Manila
+ * day the shop sent it. Hand it a slot opened through its seal. A paper with no day of its own uses the day the papers
+ * were sent in.
+ */
+export function permitOnFile(slot: IntakeSlot | null, submittedAt: string | null = null): { endsOn: string | null; sentOn: string | null } {
+  const typed = slot?.typed?.valid_until?.trim() ?? '';
+  return {
+    endsOn: slot?.evidence?.model?.expirationDate ?? (/^\d{4}-\d{2}-\d{2}$/.test(typed) ? typed : null),
+    sentOn: manilaDayOf(slot?.evidence?.sent_at ?? slot?.evidence?.read_at) ?? manilaDayOf(submittedAt),
+  };
 }

@@ -45,7 +45,7 @@
  */
 
 import { formatLongDate } from '@/lib/format-date';
-import { nextYearsPapersDue, papersDueIn } from '@/lib/papers-due';
+import { nextYearsPapersDue, papersDueIn, permitEndedOn } from '@/lib/papers-due';
 
 /** The owner's figure (Q5): the reminder goes out this many days ahead. */
 export const BADGE_REMINDER_DAYS = 60;
@@ -187,6 +187,8 @@ export function defaultPermitValidUntil(now: Date = new Date()): string {
   return `${manilaDateKey(now).slice(0, 4)}-12-31`;
 }
 
+export const PERMIT_RUN_OUT = 'That Mayor’s Permit has already run out — ask for the current one.';
+
 export type PermitDateResult =
   | { ok: true; deadlineIso: string }
   | { ok: false; error: string };
@@ -194,9 +196,10 @@ export type PermitDateResult =
 /**
  * The reviewer's `YYYY-MM-DD` as the badge deadline: the END of that day in
  * Manila (23:59:59 +08:00). A permit valid "until December 31" is valid all of
- * December 31; the badge comes off as January 1 begins.
+ * December 31. Last year's permit still counts when the shop sent it by 31 January (`permitEndedOn`, `lib/papers-due.ts`):
+ * `sentOn` is that day, in Manila; unset, the permit is judged as if it were sent now.
  */
-export function permitDeadlineFrom(raw: string, now: Date = new Date()): PermitDateResult {
+export function permitDeadlineFrom(raw: string, now: Date = new Date(), sentOn: string | null = null): PermitDateResult {
   const key = raw.trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
   if (!m) return { ok: false, error: 'Write the permit date as YYYY-MM-DD.' };
@@ -206,8 +209,9 @@ export function permitDeadlineFrom(raw: string, now: Date = new Date()): PermitD
     return { ok: false, error: 'That permit date is not a real day.' };
   }
   const ms = iso.getTime() - now.getTime();
-  if (ms <= 0) {
-    return { ok: false, error: 'That Mayor’s Permit has already run out — ask for the current one.' };
+  const today = manilaDateKey(now);
+  if (permitEndedOn(key, { sentOn: sentOn ?? today, today })) {
+    return { ok: false, error: PERMIT_RUN_OUT };
   }
   if (ms > PERMIT_MAX_DAYS_AHEAD * DAY_MS) {
     return {
@@ -222,10 +226,11 @@ export function permitDeadlineFrom(raw: string, now: Date = new Date()): PermitD
  * The deadline an approval writes: 30 MARCH OF THE NEXT YEAR (owner 12 Nov 2026 — *"Renewal deadline. March 30 …
  * The renewal is for the shops who already submitted their documents last year"*, `lib/papers-due.ts`). Papers approved
  * in 2026 renew by 30 March 2027. Until that day it was the Mayor's Permit's printed date, else one year from approval;
- * the reviewer's permit date is still recorded with the approval, but it no longer sets the badge's day.
+ * the reviewer's permit date is still recorded with the approval. It moves the day in one case only: a shop approved on
+ * LAST YEAR'S permit (`permitEndsOn`) owes this year's by 30 March of this year.
  */
-export function deadlineAtApproval(approvedAt: Date): string {
-  return nextYearsPapersDue(approvedAt);
+export function deadlineAtApproval(approvedAt: Date, permitEndsOn?: string | null): string {
+  return nextYearsPapersDue(approvedAt, permitEndsOn);
 }
 
 // ---------------------------------------------------------------------------

@@ -8,6 +8,8 @@ import { writeHelperLink } from './write-helper-link';
 import { helperLinkAnswer, isHelperLinkSeat, linkUntilWords } from './helper-link';
 import { areasOpenLine, buildPeopleWithAccess, helperCells, seatJoinsLine, type SeatInput } from './people-with-access';
 import { DELEGATE_AREA_DOES } from './delegate-areas';
+import { COUPLE_SUPPLIER_NOTICES } from './couple-supplier-notices';
+import { PUSH_LEVEL } from './push-levels';
 
 const read = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
 const ask = (over: Partial<Parameters<typeof helperLinkAnswer>[0]> = {}) =>
@@ -144,6 +146,19 @@ test('declining asks who it is, as accepting does', () => {
   const ends = decline.indexOf('.update({');
   for (const must of ['isHelperLinkSeat(invite)', 'error=sign_in_first', "answer !== 'open'"]) assert.ok(decline.indexOf(must) > 0 && decline.indexOf(must) < ends, must);
   assert.match(read('app/host/accept/[token]/page.tsx'), /Sign in first\. Nothing has changed\./);
+});
+
+test('a no is told to every host once, in the app, with the name on their list', () => {
+  const src = read('app/host/accept/[token]/actions.ts');
+  const decline = src.slice(src.indexOf('export async function declineHostInvite'));
+  // Only the press that ended the waiting row tells: the update asks its row back.
+  assert.match(decline, /\.eq\('invitation_token', token as string\)\s*\.select\('moderator_id'\);[\s\S]*if \(ended\?\.length\) \{\s*await tellTheHostsSomebodySaidNo\(admin, invite\)/);
+  const tell = read('lib/helper-link.server.ts');
+  const fn = tell.slice(tell.indexOf('export async function tellTheHostsSomebodySaidNo'));
+  assert.match(fn, /said no to helping/);
+  assert.match(fn, /type: 'vendor_invite_declined'/);
+  assert.equal(COUPLE_SUPPLIER_NOTICES.vendor_invite_declined.reach, 'app_only');
+  assert.equal(PUSH_LEVEL.vendor_invite_declined, 'low');
 });
 
 test('Budget says what it shows', () => {

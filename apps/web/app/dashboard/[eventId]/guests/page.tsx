@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { guestListIsClosed } from '@/lib/guest-list-closed';
 import { readNotCountedOnList } from '@/lib/guest-not-counted.server';
 import { paxServicesForList } from '@/lib/guest-pax-rows';
 import { eventNoun } from '@/lib/event-noun';
@@ -123,7 +124,7 @@ import { tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
  *  for "has this happened". Typed out so the held-row guard can read it; `lib/the-event-has-one-clock.test.ts` holds
  *  that it still carries the clock's whole list. */
 const GUESTS_EVENT_COLUMNS =
-  'role_palette, estimated_pax, timezone, slug, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude';
+  'role_palette, estimated_pax, timezone, slug, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude, guest_count_locked_at';
 
 export const metadata = { title: 'Guests' };
 
@@ -1216,6 +1217,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
         ) : null
       }
       initialAsking={search.gshow === 'requests'}
+      listLocked={guestListIsClosed({ lockedAt: eventRow.data?.guest_count_locked_at })}
       oneQr={guestsOneQr}
       titlesWaiting={titlesWaiting}
       papic={viewer.isCouple && !storeShell ? eventPapic : null}

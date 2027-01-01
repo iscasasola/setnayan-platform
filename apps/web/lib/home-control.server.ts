@@ -192,7 +192,7 @@ export async function readHomeChecklist(
     };
   },
 ): Promise<HomeChecklistFacts | 'unread' | null> {
-  const readAgenda = () =>
+  const readAgenda = (fresh = false) =>
     fetchPreparationAgenda({
       supabase,
       eventId,
@@ -202,6 +202,7 @@ export async function readHomeChecklist(
       event: opts.event,
       profile: opts.profile,
       only: 'todo',
+      fresh,
     }).catch(() => null);
   let agenda = await readAgenda();
   if (agenda === null || agenda.unread.length > 0) return 'unread';
@@ -216,7 +217,7 @@ export async function readHomeChecklist(
       return 0;
     });
     if (changed > 0) {
-      agenda = await readAgenda();
+      agenda = await readAgenda(true);
       if (agenda === null || agenda.unread.length > 0) return 'unread';
     }
   }

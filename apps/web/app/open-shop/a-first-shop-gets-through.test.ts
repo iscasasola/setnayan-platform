@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { PapersWaitLine } from '@/app/vendor-dashboard/_components/papers-wait-line';
 import { stripComments } from '@/lib/strip-comments';
 import { ownTradeFirst } from '@/lib/service-picker-order';
 import { TOUR_ATTR, inertBehind } from '@/lib/popup-behind';
@@ -11,6 +14,8 @@ import { TOUR_ATTR, inertBehind } from '@/lib/popup-behind';
  * a page that opens as a sheet, a map never lies over the bar with Continue, and a page closed over an open row keeps what
  * was typed.
  */
+(globalThis as { React?: unknown }).React = React;
+const { createElement } = React;
 const src = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
 
 class El {
@@ -77,4 +82,14 @@ test('the picker of a first card starts with what the shop signed up for', () =>
   ];
   assert.deepEqual(ownTradeFirst(tree, ['catering']).map((p) => [p.label, ...p.branches.map((b) => b.label)]), [['Food', 'Catering', 'Cakes'], ['Venues', 'Halls']]);
   assert.deepEqual(ownTradeFirst(tree, []), tree);
+});
+
+test('once the papers are sent, Today says where they are in line, as the papers page does', () => {
+  const line = (documents: { state: string; body: string } | null) =>
+    renderToStaticMarkup(createElement(PapersWaitLine, { rail: documents ? ({ steps: [{ key: 'documents', ...documents }] } as never) : null }));
+  assert.match(line({ state: 'waiting', body: 'You&#39;re next in line.' }), /data-papers-wait.*Your papers are in/);
+  assert.equal(line({ state: 'current', body: 'x' }), '');
+  assert.equal(line(null), '');
+  assert.match(src('app/vendor-dashboard/page.tsx'), /<PapersWaitLine rail=\{firstSteps\} \/>/);
+  assert.match(src('lib/vendor-first-steps.server.ts'), /queueWords: await readQueuePlace\(application\)/);
 });

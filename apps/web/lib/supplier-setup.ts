@@ -421,7 +421,7 @@ export function todaySetupRows(i: {
       key: 'setup-papers',
       // Owner 2 Dec 2026, "it is now 4 documents": the count is read from the required list, never typed.
       label: `Send your ${formatCount(REQUIRED_DOC_COUNT)} documents`,
-      line: docs?.state === 'done' ? 'Done' : docsSent ? 'Sent · we’re checking them' : docsBack ? 'Sent back · fix and send again' : i.rail.docsIn > 0 && i.rail.docsIn < i.rail.docsTotal ? `${formatCount(i.rail.docsIn)} of ${formatCount(i.rail.docsTotal)} in · then our check` : 'Then wait for our check',
+      line: docs?.state === 'done' ? 'Done' : docsSent ? 'Sent · we’re checking them' : docsBack ? 'Sent back · fix and send again' : i.rail.papers && i.rail.papers.in > 0 && i.rail.papers.in < i.rail.papers.of ? `${formatCount(i.rail.papers.in)} of ${formatCount(i.rail.papers.of)} in · then our check` : 'Then wait for our check',
       href: SETUP_ROW_HREF.papers,
       icon: 'file',
       done: docs?.state === 'done' || docsSent,

@@ -69,6 +69,7 @@ import { buildTodayV2 } from './_components/today-v2-assemble';
 import { readFairSweep } from '@/lib/fair-presentation-sweep.server';
 import { todayHealthRows } from '@/lib/supplier-today-v2';
 import { todaySetupRows } from '@/lib/supplier-setup';
+import { PapersWaitLine } from './_components/papers-wait-line';
 import { SHOP_FEE_PAYER } from '@/lib/shop-money-people';
 import { RoleNotRead } from './_components/role-not-read';
 import { shopFeePayer } from '@/lib/shop-money-people.server';
@@ -529,6 +530,7 @@ export default async function VendorOverviewPage({
       <GiftReturnBanner className="mb-3" />
       <SetnayanShopGiftLines read={await shopGiftsP} now={renderNow} />
       <ClaimWaitLines read={await claimWaitsP} />
+      <PapersWaitLine rail={firstSteps} />
       <StayOnTodayLine supabase={supabase} vendorProfileId={vendorProfileId} />
       <PapersRenewalLine supabase={supabase} vendorProfileId={vendorProfileId} />
       <Suspense fallback={null}>

@@ -166,6 +166,8 @@ export type FirstStepsRail = {
   offer: OfferProgress | null;
   /** How many service cards the shop has authored (any state) — Today's "Make your first service card" row (1 Dec 2026). */
   serviceCount: number;
+  /** The required papers that are in, of how many: Today's papers row. */
+  papers?: { in: number; of: number };
 };
 
 /** Documents are out of the vendor's hands while Setnayan reviews them. */
@@ -377,6 +379,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
     complete: verified,
     offer: input.offer ?? null,
     serviceCount,
+    papers: { in: docsIn, of: docsTotal },
     papersAreTheOwners: input.papersAreTheOwners === true,
   };
 }

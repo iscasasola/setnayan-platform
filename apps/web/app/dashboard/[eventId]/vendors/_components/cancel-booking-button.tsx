@@ -151,6 +151,9 @@ export function CancelBookingButton({
         case 'error':
           setDialog({ kind: 'error', message: result.message });
           return;
+        case 'booking_end':
+        case 'hosts_left':
+          return; // never this button's answer
       }
     });
   };

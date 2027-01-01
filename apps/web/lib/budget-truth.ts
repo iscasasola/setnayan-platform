@@ -2108,6 +2108,12 @@ export function owedPhpOf(money: EventMoney | null, vendorId: string): number | 
   return money.lines.reduce((sum, l) => (l.kind === 'committed' && l.vendorId === vendorId ? sum + l.stillOwedPhp : sum), 0);
 }
 
+/** What was paid to one supplier, booked or not, from the same lines. null = the suppliers' money could not be read. */
+export function paidPhpOf(money: EventMoney | null, vendorId: string): number | null {
+  if (!money || money.reads.suppliers !== 'ok') return null;
+  return money.lines.reduce((sum, l) => (l.kind === 'committed' && l.vendorId === vendorId ? sum + l.paidPhp : sum), 0);
+}
+
 /**
  * 🔢 The bookings with money still owed, from the one resolved ledger: committed lines only (an estimate owes nothing),
  * the same lines `stillOwed` sums. The Suppliers tab marks these "to pay" (owner 6 Dec 2026).

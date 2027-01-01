@@ -36,7 +36,7 @@ test('a person from the guest list who waits: the row says how they get in', () 
       seatGuests: new Map([['g', { guestId: 'g', name: 'Joy Ramos', firstName: 'Joy', role: 'guest', ...guest }]]),
     })[0]!;
   assert.match(seatJoinsLine(row({ reply: 'pending' }))!, /once they say yes to your invitation and save it to their account, after your Invitation goes out/);
-  assert.match(seatJoinsLine(row({ reply: 'attending' }))!, /said yes\. They get in once they save your invitation to their account/);
+  assert.match(seatJoinsLine(row({ reply: 'attending' }))!, /said yes, and gets in with a link you send them, or once they save your invitation to their account/);
   assert.equal(seatJoinsLine(row({ reply: 'attending' }, 'u')), null, 'joined already');
   assert.equal(seatJoinsLine(row({})), null, 'not read: nothing said');
 });

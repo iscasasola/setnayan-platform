@@ -72,6 +72,7 @@ import {
 import type { FinalizationPanelPart } from './part-finalization-panel';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { resolveProfileByEvent, resolveRoleSetForEvent } from '@/lib/event-type-profile';
+import { eventHasSides } from '@/lib/guest-side-question';
 import { womanOrManOf } from '@/lib/guest-title';
 import type { BoardSection, BoardCard } from './moodboard-board';
 import type { CoupleSuggestion } from '@/lib/inspiration-suggestions';
@@ -865,6 +866,7 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
       </header>
       <InspirationBoard
         eventId={eventId}
+        wedding={eventHasSides(await resolveRoleSetForEvent(eventId))}
         initial={inspirations}
         gallerySlots={gallerySlotKeys(parts)}
         fetchGalleryAction={fetchGalleryAssets}
@@ -1045,6 +1047,7 @@ export async function InspirationBoardBody({ eventId }: { eventId: string }) {
   return (
     <InspirationBoard
       eventId={eventId}
+      wedding={eventHasSides(await resolveRoleSetForEvent(eventId))}
       initial={board.studio.inspirations}
       gallerySlots={gallerySlotKeys(parts)}
       fetchGalleryAction={fetchGalleryAssets}
@@ -1284,6 +1287,7 @@ export async function MoodBoardStudioBody({ eventId }: { eventId: string }) {
       /* 🎨 The board as the couple is editing it — the draft over live (step 4c: the palette waits for Apply). */
       palette={draft && ('role_palette' in draft.events || 'main_colours' in draft.events) ? drafted : studio.palette}
       fallbackFive={fallbackFive}
+      wedding={eventHasSides(roleSet)}
       frozenDressing={[...frozenNow(studio.finalizations).dressingFields]}
       changes={changes}
       /* 👯 Named in the couple's own words (owner 2026-09-30) — the honour rows and the crews they renamed. */

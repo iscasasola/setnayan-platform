@@ -47,7 +47,15 @@ import { useSaveLoader } from '@/components/sd-loader';
 const FALLBACK_EXPAND_STEP = 5;
 
 /** One quoted vendor option for a category. Relocated from the deleted grid. */
-export type QuotedOption = { vendorId: string; name: string; pricePhp: number | null };
+export type QuotedOption = {
+  vendorId: string;
+  name: string;
+  pricePhp: number | null;
+  /** What they do, by the name My list shows them under. */
+  service: string;
+  /** The hosts typed this price: the supplier has no shop here, so nobody sent a quote. */
+  typed: boolean;
+};
 
 // (`TaxonomyRow` — the grid's per-row shape, carrying `state` + `pinnedVendorId`
 // — is NOT carried over despite spec §7 listing it beside `QuotedOption`. Its
@@ -146,6 +154,10 @@ export function QuoteFillRow({
       )[0]
     : null;
 
+  const quotesIn = single ? single.options.filter((o) => !o.typed).length : 0;
+  /** Some category holds only prices the hosts typed: those are not called quotes. */
+  const typedOnly = fillable.some((f) => f.options.every((o) => o.typed));
+
   return (
     // 📐 The one next thing on the screen — the only block here that may wear a frame (design template rule 2).
     <div className="space-y-1.5 rounded-2xl bg-[var(--m-paper-2)] px-4 py-3" data-quote-fill="next">
@@ -156,23 +168,28 @@ export function QuoteFillRow({
             strokeWidth={1.9}
             aria-hidden
           />
-          {single && bestQuote ? (
+          {single && bestQuote?.typed ? (
+            <>
+              <span className="font-medium text-ink">{bestQuote.name}</span>
+              {bestQuote.pricePhp != null ? `, ${peso(bestQuote.pricePhp)}` : ''} · you typed this price
+            </>
+          ) : single && bestQuote ? (
             <>
               {/* The spec's sentence, with the count kept HONEST when the one
                   fillable category happens to hold more than one quote. */}
-              {single.options.length} quote{single.options.length === 1 ? ' is' : 's are'} in —{' '}
-              <span className="font-medium text-ink">{bestQuote.name}</span> for {single.label}
+              {quotesIn} quote{quotesIn === 1 ? ' is' : 's are'} in —{' '}
+              <span className="font-medium text-ink">{bestQuote.name}</span> for {bestQuote.service}
               {bestQuote.pricePhp != null ? `, ${peso(bestQuote.pricePhp)}` : ''}.
             </>
           ) : (
-            <>Quotes are in for {fillable.length} categories.</>
+            <>{typedOnly ? 'You have prices' : 'Quotes are in'} for {fillable.length} categories.</>
           )}
         </p>
         <ActionButton
           tone="brand"
           main
           icon={Plus}
-          label={pending ? 'Adding…' : single ? 'Add to your build' : 'Fill your build from your quotes'}
+          label={pending ? 'Adding…' : single ? 'Add to your build' : typedOnly ? 'Fill your build' : 'Fill your build from your quotes'}
           onClick={run}
           disabled={pending}
         />

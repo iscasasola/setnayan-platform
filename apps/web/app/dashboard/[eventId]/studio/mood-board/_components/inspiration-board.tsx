@@ -43,6 +43,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { reorderMoodboardSlot } from '../actions';
 import { GalleryPicker } from './gallery-picker';
 import type { GalleryPage } from '@/lib/moodboard-gallery';
+import { boardIsDrawn } from '@/lib/inspiration-slots';
 
 export type InspirationItem = {
   slot_key: string;
@@ -67,6 +68,8 @@ export type InspirationItem = {
 
 type Props = {
   eventId: string;
+  /** False on an event with no bride and groom: a wedding's own parts are then left out (`boardIsDrawn`). */
+  wedding?: boolean;
   initial: InspirationItem[];
   /**
    * The slots a supplier gallery exists for — GALLERY_SLOT_KEYS, derived from
@@ -143,6 +146,7 @@ export function InspirationBoard({
   gallerySlots,
   fetchGalleryAction,
   applyGalleryAction,
+  wedding = true,
 }: Props) {
   const [tiles, setTilesState] = useState<Record<string, Tile>>(() => {
     const m: Record<string, Tile> = {};
@@ -177,6 +181,11 @@ export function InspirationBoard({
 
   const galleryWired = Boolean(fetchGalleryAction && applyGalleryAction);
   const gallerySlotSet = new Set(gallerySlots ?? []);
+  /** The parts this event has: a wedding's own are left out elsewhere, unless they hold a photo (`boardIsDrawn`). */
+  const drawnGroups = GROUPS.map((g) => ({
+    ...g,
+    slots: g.slots.filter((s) => boardIsDrawn(s.k, wedding, MOODBOARD_SLOT_POSITIONS.some((pos) => tiles[key(s.k, pos)]))),
+  }));
   const labelOf = (slot: string) =>
     GROUPS.flatMap((g) => g.slots).find((s) => s.k === slot)?.label ?? slot;
 
@@ -340,7 +349,7 @@ export function InspirationBoard({
           {error}
         </p>
       ) : null}
-      {GROUPS.map((group) => {
+      {drawnGroups.map((group) => {
         const withPhotos = group.slots.filter((s) => photosOf(s.k).length > 0).length;
         return (
           <Fold
@@ -503,7 +512,7 @@ export function InspirationBoard({
                 label="Move to another part"
                 buttonText={`Move to another part · ${labelOf(viewing.slot)}`}
                 value={viewing.slot}
-                options={GROUPS.flatMap((g) =>
+                options={drawnGroups.flatMap((g) =>
                   g.slots.map((s) => ({
                     key: s.k,
                     label: s.label,

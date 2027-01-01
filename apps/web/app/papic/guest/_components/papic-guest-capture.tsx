@@ -101,6 +101,7 @@ import {
   kwentoInviteOpened,
   kwentoStorySent,
   kwentoWords,
+  type StoryExample,
   type KwentoInviteMemory,
 } from '@/lib/kwento-invite';
 import { Ghost } from '@/components/skeletons';
@@ -245,6 +246,8 @@ function guestWindowRejectMessage(
 // guest records AND consents to their own clip).
 
 type Props = {
+  /** 💌 Which example the story box shows (`storyExampleFor`): a first dance, a party, or a wake. */
+  storyExample?: StoryExample;
   /** Carried, never printed: no casual greetings on a guest's screen (owner, DECISION_LOG 2026-09-30). */
   guestName: string;
   eventName: string;
@@ -494,6 +497,7 @@ export function PapicGuestCapture({
   needsFaceEnroll = false,
   faceTaggingWish = null,
   canKwento = false,
+  storyExample = 'dance',
   capApplies: capAppliesAtOpen,
   poolLow: poolLowAtOpen = false,
   poolEmpty: poolEmptyAtOpen = false,
@@ -2379,7 +2383,7 @@ export function PapicGuestCapture({
 
   // Hoisted before JSX so the sheet's `open` and its busy flag read the same phase.
   const isStorySending = kwentoPhase === 'story_sending';
-  const kwentoSay = kwentoWords(kwentoCelebrant(eventName));
+  const kwentoSay = kwentoWords(kwentoCelebrant(eventName), storyExample);
   const kwentoThumb = kwentoShotId ? (sessionShots.find((s) => s.id === kwentoShotId)?.url ?? null) : null;
 
   /* 🖼 My shots: this visit's (a shot still on the phone marked "waiting"), then
@@ -2691,7 +2695,7 @@ export function PapicGuestCapture({
                 <span className="block truncate text-sn-sm text-cream/70">{kwentoSay.inviteSub}</span>
               </span>
             </button>
-            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={dismissKwento} className="flex-none" />
+            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={dismissKwento} className="flex-none !text-cream" />
           </div>
         ) : null}
         </div>
@@ -3018,7 +3022,7 @@ export function PapicGuestCapture({
                 rows={3}
                 aria-label={kwentoSay.sheetTitle}
                 placeholder={kwentoSay.placeholder}
-                className="input-field w-full resize-none pb-12 pr-14"
+                className="input-field h-auto w-full resize-none pb-12 pr-14 pt-2"
               />
               <ActionButton
                 tone="brand"

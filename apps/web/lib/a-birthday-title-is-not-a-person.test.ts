@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isEventTitle, personInEventName } from '@/lib/person-in-event-name';
 import { eventNameExample, otherRunEventName } from '@/lib/onboarding/asked-once';
-import { kwentoCelebrant, kwentoWords } from '@/lib/kwento-invite';
+import { kwentoCelebrant, kwentoWords, storyExampleFor } from '@/lib/kwento-invite';
 import { inviteEventPhrase, buildGuestInviteMessage } from '@/lib/guest-invite-message';
 import { favoriteEventPhrase } from '@/lib/favorites';
 import { invitationLine } from '@/app/[slug]/_lib/invitation-card';
@@ -52,4 +52,15 @@ test('the camera, the cover, the message and the favorite speak to the person', 
   assert.equal(favoriteEventPhrase({ role: 'guest', hostsName: T, eventWord: 'birthday' }), 'Mika Santos’ birthday');
   const sent = buildGuestInviteMessage({ inviteUrl: 'https://x.test/a', hostsName: T, eventWord: 'birthday' } as Parameters<typeof buildGuestInviteMessage>[0]);
   assert.doesNotMatch(sent ?? '', /turns 7/);
+});
+
+test('the story box gives an example that fits the event, and one person "reads" it', () => {
+  const dance = storyExampleFor({ solemn: false, twoPeople: true });
+  const party = storyExampleFor({ solemn: false, twoPeople: false });
+  const wake = storyExampleFor({ solemn: true, twoPeople: false });
+  assert.match(kwentoWords('Ana & Miguel', dance).placeholder, /first dance/);
+  assert.doesNotMatch(kwentoWords('Mika Santos', party).placeholder, /dance/);
+  assert.doesNotMatch(kwentoWords('Lola Nena', wake).placeholder, /tawa|dance/);
+  assert.match(kwentoWords('Mika Santos').readFirst, /^Mika Santos reads it first/);
+  assert.match(kwentoWords('Ana & Miguel').readFirst, /^Ana & Miguel read it first/);
 });

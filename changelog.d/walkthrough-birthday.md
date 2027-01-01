@@ -7,5 +7,6 @@ Walked a child's birthday ("Mika Santos turns 7") as a guest, from the invitatio
 - **Cover, loading screen and poster:** a title reads "join us to celebrate" instead of "invites you to celebrate".
 - **Invite message and favorites:** "Mika Santos' birthday", not "Mika Santos turns 7's birthday".
 - **E-Gifts and the hosts' note:** named and signed by the person.
+- **The camera's story box:** the 0/280 counter no longer sits on the hint, the invite's close button can be seen, the hint fits the event (no first dance at a child's party, no laughter at a wake), and at 320 px the tag button no longer covers PHOTO.
 
 SPEC IMPACT: None. Couples' names and the words on weddings are unchanged.

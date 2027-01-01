@@ -132,16 +132,30 @@ export function kwentoCelebrant(eventName: string | null | undefined): string {
   return n && n !== 'this event' && !isEventTitle(n) ? n : 'the hosts';
 }
 
+/** Which example the box shows. A seven-year-old's party has no first dance, and nobody laughs in a wake's. */
+export type StoryExample = 'dance' | 'party' | 'solemn';
+const STORY_EXAMPLES: Readonly<Record<StoryExample, string>> = {
+  dance: 'Right after the first dance — hindi mapigil ang tawa…',
+  party: 'Right after the group photo — hindi mapigil ang tawa…',
+  solemn: 'What this photo means to you…',
+};
+export function storyExampleFor(words: { solemn: boolean; twoPeople: boolean }): StoryExample {
+  if (words.solemn) return 'solemn';
+  return words.twoPeople ? 'dance' : 'party';
+}
+
 /** The words of the moment (owner-approved drawing, 1 Dec 2026). */
-export function kwentoWords(celebrant: string) {
+export function kwentoWords(celebrant: string, example: StoryExample = 'dance') {
+  // "Ana & Miguel read it first", "The hosts read it first" — and one person "reads" it.
+  const reads = /&|,|\band\b|\bhosts\b/i.test(celebrant) ? 'read' : 'reads';
   const Celebrant = celebrant === 'the hosts' ? 'The hosts' : celebrant;
   return {
     invite: `Tell ${celebrant} the story?`,
     inviteSub: 'The little story behind this shot',
     sheetTitle: `A story for ${celebrant}`,
     sheetSub: 'About the photo you just took',
-    placeholder: 'Right after the first dance — hindi mapigil ang tawa…',
-    readFirst: `${Celebrant} read it first. They may share it with your name.`,
+    placeholder: STORY_EXAMPLES[example],
+    readFirst: `${Celebrant} ${reads} it first. They may share it with your name.`,
     consent: 'OK to share with my name',
     sent: `Sent to ${celebrant}`,
     held: `Sent. ${Celebrant} will review it first.`,

@@ -2,7 +2,7 @@
 
 import { planCoversLine } from '@/lib/plan-room';
 import { bracketsRefusal, sameBrackets } from '@/lib/price-brackets';
-import { shopRefusal } from '@/lib/shop-refusal';
+import { notLanded, shopRefusal } from '@/lib/shop-refusal';
 import { withoutAlbumRefs } from '@/lib/put-photo-on-my-page';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -2236,17 +2236,16 @@ export async function toggleVendorServiceActive(formData: FormData) {
     if (stillOpen) return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(stillOpen)}`);
   }
 
-  const { error } = await supabase
-    .from('vendor_services')
-    .update({ is_active, updated_at: new Date().toISOString() })
-    .eq('vendor_service_id', idRaw)
-    .eq('vendor_profile_id', profile.vendor_profile_id);
-
-  if (error) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(shopRefusal('toggleVendorServiceActive', error))}`,
-    );
-  }
+  const no = notLanded(
+    'toggleVendorServiceActive',
+    await supabase
+      .from('vendor_services')
+      .update({ is_active, updated_at: new Date().toISOString() })
+      .eq('vendor_service_id', idRaw)
+      .eq('vendor_profile_id', profile.vendor_profile_id)
+      .select('vendor_service_id'),
+  );
+  if (no) return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(no)}`);
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath('/vendor-dashboard/services');
@@ -2341,13 +2340,16 @@ async function deleteOrRetireOwnService(
   if (stillOpen) return { ok: false, error: stillOpen };
 
   if (bookings.picked > 0) {
-    const { error: retireErr } = await supabase
-      .from('vendor_services')
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .eq('vendor_service_id', idRaw)
-      .eq('vendor_profile_id', profile.vendor_profile_id);
-
-    if (retireErr) return { ok: false, error: shopRefusal('deleteOrRetireOwnService', retireErr) };
+    const notRetired = notLanded(
+      'deleteOrRetireOwnService',
+      await supabase
+        .from('vendor_services')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('vendor_service_id', idRaw)
+        .eq('vendor_profile_id', profile.vendor_profile_id)
+        .select('vendor_service_id'),
+    );
+    if (notRetired) return { ok: false, error: notRetired };
 
     revalidateShopPage(profile.vendor_profile_id);
     revalidatePath('/vendor-dashboard/services');
@@ -2355,13 +2357,11 @@ async function deleteOrRetireOwnService(
     return { ok: true, retired: true };
   }
 
-  const { error } = await supabase
-    .from('vendor_services')
-    .delete()
-    .eq('vendor_service_id', idRaw)
-    .eq('vendor_profile_id', profile.vendor_profile_id);
-
-  if (error) return { ok: false, error: shopRefusal('deleteOrRetireOwnService', error) };
+  const notDeleted = notLanded(
+    'deleteOrRetireOwnService',
+    await supabase.from('vendor_services').delete().eq('vendor_service_id', idRaw).eq('vendor_profile_id', profile.vendor_profile_id).select('vendor_service_id'),
+  );
+  if (notDeleted) return { ok: false, error: notDeleted };
 
   revalidatePath('/vendor-dashboard/services');
   revalidatePath('/vendor-dashboard/shop');

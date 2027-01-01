@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { shopRefusal } from '@/lib/shop-refusal';
+import { notLanded, refusedFor } from '@/lib/shop-refusal';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { servicesReturnBase } from '@/lib/vendor-services-return';
@@ -92,11 +93,12 @@ export async function createCoverage(formData: FormData): Promise<void> {
   );
   const faiths = await parseFaiths(formData.getAll('faiths').map(String));
   // The one coverage write (lib/vendor-coverage-write.ts) — the maker's 🏷 Yes runs the same body.
-  const res = await insertCoverage(supabase, profile.vendor_profile_id, {
-    canonicalService: canonical,
-    eventTypes,
-    faiths,
-  });
+  const res = await insertCoverage(
+    supabase,
+    profile.vendor_profile_id,
+    { canonicalService: canonical, eventTypes, faiths },
+    createAdminClient(),
+  );
   if (res.status === 'already') back(base, 'error', 'You already cover that category.');
   if (res.status === 'error') back(base, 'error', res.message);
   revalidatePath(BASE);
@@ -152,13 +154,17 @@ async function writeCoverageServes(formData: FormData): Promise<CoverageServesRe
     leaf?.allowedEventTypes ?? null,
   );
   const faiths = await parseFaiths(formData.getAll('faiths').map(String));
-  const { error } = await supabase
-    .from('vendor_coverages')
-    .update({ event_types: eventTypes, faiths, updated_at: new Date().toISOString() })
-    .eq('id', coverageId)
-    .eq('vendor_profile_id', profile.vendor_profile_id);
-  if (error) return { ok: false, message: shopRefusal('writeCoverageServes', error), savedKey: null };
-  await syncProfileFromCoverages(supabase, profile.vendor_profile_id);
+  const no = notLanded(
+    'writeCoverageServes',
+    await supabase
+      .from('vendor_coverages')
+      .update({ event_types: eventTypes, faiths, updated_at: new Date().toISOString() })
+      .eq('id', coverageId)
+      .eq('vendor_profile_id', profile.vendor_profile_id)
+      .select('id'),
+  );
+  if (no) return { ok: false, message: no, savedKey: null };
+  await syncProfileFromCoverages(createAdminClient(), profile.vendor_profile_id);
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath(BASE);
   revalidatePath('/vendor-dashboard/shop');
@@ -210,13 +216,12 @@ export async function deleteCoverage(formData: FormData): Promise<void> {
   if (!Number.isFinite(coverageId)) back(base, 'error', 'Missing coverage.');
   // The coverage's service cards have coverage_id SET NULL by the FK; the UI
   // confirms this destructive step (and may delete the cards) before calling.
-  const { error } = await supabase
-    .from('vendor_coverages')
-    .delete()
-    .eq('id', coverageId)
-    .eq('vendor_profile_id', profile.vendor_profile_id);
-  if (error) back(base, 'error', error.message);
-  await syncProfileFromCoverages(supabase, profile.vendor_profile_id);
+  const no = notLanded(
+    'deleteCoverage',
+    await supabase.from('vendor_coverages').delete().eq('id', coverageId).eq('vendor_profile_id', profile.vendor_profile_id).select('id'),
+  );
+  if (no) back(base, 'error', no);
+  await syncProfileFromCoverages(createAdminClient(), profile.vendor_profile_id);
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath(BASE);
   revalidatePath('/vendor-dashboard/shop');
@@ -264,12 +269,7 @@ export async function addCoverageForCard(kind: string): Promise<AddCoverageForCa
       ? Infinity
       : (await fetchCapsWithAddOns(supabase, profile.vendor_profile_id, t?.tier_state)).parentCategories;
   const eventTypes = await parseEventTypes([], leaf.allowedEventTypes);
-  const res = await addCoverageForCardKind(supabase, profile.vendor_profile_id, {
-    leaf: leafKey,
-    tree,
-    parentCategories,
-    eventTypes,
-  });
+  const res = await addCoverageForCardKind(supabase, profile.vendor_profile_id, { leaf: leafKey, tree, parentCategories, eventTypes }, createAdminClient());
   if (res.status === 'added') {
     revalidatePath(BASE);
     revalidatePath('/vendor-dashboard/shop');

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { notLanded } from '@/lib/shop-refusal';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import {
   vercelDomainsConfigured,
@@ -217,8 +218,13 @@ export async function removeVendorDomain(domainId: string): Promise<DomainAction
     .maybeSingle();
   if (!row || row.owner_id !== owner.vendorId) return { ok: false, error: 'Domain not found.' };
 
+  // Our own row first: the host lets the address go only once the shop's row is really gone.
+  const no = notLanded(
+    'removeVendorDomain',
+    await supabase.from('custom_domains').delete().eq('domain_id', domainId).eq('owner_id', owner.vendorId).select('domain_id'),
+  );
+  if (no) return { ok: false, error: no };
   if (vercelDomainsConfigured()) await removeProjectDomain(row.domain);
-  await supabase.from('custom_domains').delete().eq('domain_id', domainId).eq('owner_id', owner.vendorId);
 
   revalidatePath('/vendor-dashboard/website');
   return { ok: true };

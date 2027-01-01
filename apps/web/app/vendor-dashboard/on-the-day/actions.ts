@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
-import { shopRefusal, someRefused } from '@/lib/shop-refusal';
+import { notLanded, refusedFor, shopRefusal, someRefused } from '@/lib/shop-refusal';
 import { BOOKING_NOT_READ, readBookedFor, resolveSongDeskAccess } from '@/lib/song-desk-gate';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -757,15 +757,19 @@ export async function setEventAccessGrant(
       },
       { onConflict: 'vendor_profile_id,event_id,grantee_user_id' },
     );
-    if (error) return { ok: false, error: shopRefusal('setEventAccessGrant', error) };
+    if (error) return { ok: false, error: refusedFor('setEventAccessGrant', error) };
   } else {
-    const { error } = await supabase
-      .from('vendor_event_access_grants')
-      .update({ revoked_at: new Date().toISOString() })
-      .eq('vendor_profile_id', profile.vendor_profile_id)
-      .eq('event_id', eventId)
-      .eq('grantee_user_id', granteeUserId);
-    if (error) return { ok: false, error: shopRefusal('setEventAccessGrant', error) };
+    const no = notLanded(
+      'setEventAccessGrant',
+      await supabase
+        .from('vendor_event_access_grants')
+        .update({ revoked_at: new Date().toISOString() })
+        .eq('vendor_profile_id', profile.vendor_profile_id)
+        .eq('event_id', eventId)
+        .eq('grantee_user_id', granteeUserId)
+        .select('grantee_user_id'),
+    );
+    if (no) return { ok: false, error: no };
   }
 
   revalidatePath('/vendor-dashboard/on-the-day');

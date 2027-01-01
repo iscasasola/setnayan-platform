@@ -1533,7 +1533,10 @@ function EventDayView({
           <p className="mx-auto mt-1 max-w-md text-xs text-ink/70">
             {isTravel
               ? 'Add your first one above — a hotel stay covers its nights (check-in to check-out), and each tour or activity takes a time slot on the trip.'
-              : 'Add your first one above — start with the ceremony, then layer cocktails, reception, dinner, dancing, and send-off.'}
+              : eventType === 'wedding'
+                ? 'Add your first one above — start with the ceremony, then layer cocktails, reception, dinner, dancing, and send-off.'
+                : // 🎂 Walkthrough 30 Dec 2026: a birthday or a wake was told to start "with the ceremony … reception".
+                  'Add your first one above — start with the main part of the day, then add what comes before and after it.'}
           </p>
         </div>
       ) : (

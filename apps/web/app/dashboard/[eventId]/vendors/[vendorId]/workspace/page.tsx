@@ -1389,6 +1389,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const coveredByPackage = (vendorBudgetSummary?.vendor as { package_role?: string | null } | undefined)?.package_role === 'covered';
   const heroPriceFormatted = vendorBudgetSummary?.noAgreedTotal
     ? 'No agreed total yet'
+    : vendorBudgetSummary && !ev.marketplace_vendor_id && !ev.event_vendor_package_id && !packageHeader && vendorBudgetSummary.itemizedTotal === 0 && vendorBudgetSummary.lineItems.length === 0
+      ? 'No price set yet'
     : vendorBudgetSummary && !coveredByPackage && (vendorBudgetSummary.itemizedTotal !== 0 || !packageHeader)
       ? formatPHP(vendorBudgetSummary.itemizedTotal)
       : packageHeader?.priceCentavos

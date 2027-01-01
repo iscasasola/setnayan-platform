@@ -459,6 +459,6 @@ test('no schedule to read → no "Amount to pay:" line without a peso, on either
   const vendor = moneyStepLine(s, 'vendor', 'Bea') ?? '';
   assert.doesNotMatch(couple, /Amount to pay: Next payment/);
   assert.doesNotMatch(vendor, /Next from the hosts: Next payment/);
-  assert.match(couple, /No payment amount is set yet/);
+  assert.match(couple, /The next payment has no set amount yet/, 'a price may stand beside this line: it speaks of the next payment alone');
   assert.match(vendor, /No payment amount is set yet/);
 });

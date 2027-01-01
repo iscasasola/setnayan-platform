@@ -59,7 +59,9 @@ import {
   dateLadder,
   dayWords,
   placeLadder,
-  savedDateNote,
+  heldDateLine,
+  listWords,
+  savedDateNoteFor,
   type DateSheetData,
   type FactSheetData,
   type FactSheetKey,
@@ -306,6 +308,7 @@ function DateBody({
   onReload: () => void;
 }) {
   const booked = data.bookedNames.length;
+  const shops = data.bookedShops ?? data.bookedNames;
   /* 📅 "A few dates" is offered while nobody is booked — once a booking holds the day it is gone (owner 2026-11-13). */
   const fewOffered = booked === 0;
   const maxDays = Math.min(MAX_EVENT_DAYS, Math.max(1, data.maxDays ?? 1));
@@ -341,8 +344,9 @@ function DateBody({
     try {
       const r = await doors.date(date, precision, precision === 'day' ? { ...(spans ? { end } : {}), clearOptions: true } : undefined);
       if (r.ok) {
+        const moved = shown.precision === 'day' && Boolean(shown.date) && shown.date !== date;
         setShown({ date, precision, end: spans ? (end && end !== date ? end : null) : shown.end });
-        setNote(r.note ?? savedDateNote(booked));
+        setNote(r.note ?? savedDateNoteFor(data.bookedNames, shops, moved));
         onWrote(precision === 'day' ? `Your date is ${dayWords(date)}` : `Your date is ${dateChangeWhen(date, 'month')} for now`);
         return { ok: true };
       }
@@ -368,8 +372,8 @@ function DateBody({
       <Ladder rungs={ladder} />
       {booked > 0 && shown.precision === 'day' && shown.date ? (
         <p className="text-[12.5px] text-ink/70" data-date-few-gone="">
-          {data.bookedNames[0]} is booked for {shown.end ? `${dayWords(shown.date)} – ${dayWords(shown.end)}` : dayWords(shown.date)}, so that is your
-          date — the dates you were considering are done with. A change asks them first.
+          {shops[0] ?? data.bookedNames[0]} is booked for {shown.end ? `${dayWords(shown.date)} – ${dayWords(shown.end)}` : dayWords(shown.date)}, so that is your
+          date — the dates you were considering are done with.
         </p>
       ) : null}
       {data.change ? <PendingChange data={data} doors={doors} onWrote={onWrote} onFail={onFail} onReload={onReload} /> : null}
@@ -470,8 +474,7 @@ function DateBody({
       ) : null}
       {booked > 0 && shown.precision === 'day' && !clash ? (
         <p className="text-[12.5px] text-ink/70" data-date-held="">
-          A day {listWords(data.bookedNames)} can’t do is never moved quietly — they are asked first, and your date stays until
-          they answer.
+          {heldDateLine(data.bookedNames, shops)}
         </p>
       ) : null}
     </>
@@ -779,9 +782,9 @@ function HelpBody({
         </div>
       ) : null}
       <p className="text-[12.5px] text-ink/70">
-        {data.bookedNames.length > 0
-          ? `Only days ${listWords(data.bookedNames)} can do are offered — ${data.bookedNames.length === 1 ? 'they are' : 'they are all'} booked with you.`
-          : 'Nobody is booked yet, so every Saturday your priced suppliers can take is offered — ranked by who is free.'}
+        {shops.length > 0
+          ? `Only days ${listWords(shops)} can do are offered — ${shops.length === 1 ? 'they are' : 'they are all'} booked with you.`
+          : `${data.bookedNames.length > 0 ? 'E' : 'Nobody is booked yet, so e'}very Saturday your priced suppliers can take is offered — ranked by who is free.`}
       </p>
       {help.offPlatformCount > 0 ? (
         <p className="text-[12.5px] text-ink/70">
@@ -1114,11 +1117,6 @@ function VenueSlotBody({
 const labPinSaved: ManualVenuePinSave = async () => ({ ok: true });
 
 /* ── words ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
-
-function listWords(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
 
 function todayKey(): string {
   return manilaDayKey();

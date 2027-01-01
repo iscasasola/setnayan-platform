@@ -43,7 +43,7 @@ test('the lock columns are written in exactly ONE place: lockDeal, on the servic
     /await createAdminClient\(\)\s*\.from\('chat_threads'\)\s*\.update\(\{\s*agreed_price_centavos: agreedCentavos,\s*locked_at: now,\s*locked_by_user_id: ctx\.userId,\s*\}\)\s*\.eq\('thread_id', threadId\)\s*\.eq\('event_id', ctx\.thread\.event_id\);/,
     'lockDeal no longer freezes the price on the service role, pinned to the proven thread and its event',
   );
-  assert.match(src, /if \(freezeError\) \{[\s\S]{0,200}failBack\(/, 'the freeze’s error is not checked — a refused freeze would read as a lock');
+  assert.match(src, /if \(freezeError\) \{[\s\S]{0,200}return failBack\(/, 'the freeze’s error is not checked — a refused freeze would read as a lock');
   assert.doesNotMatch(
     src,
     /await supabase\s*\.from\('chat_threads'\)\s*\.update\(\{\s*agreed_price_centavos/,

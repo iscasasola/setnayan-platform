@@ -19,6 +19,7 @@
 // mulberry CTAs, hairline rules in ink/10..ink/80.
 // ============================================================================
 
+import { entourageWord } from '@/lib/entourage-word';
 import { publicEventPath } from '@/lib/public-event-url';
 import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 import { Fragment, type CSSProperties, type ReactElement, type ReactNode } from 'react';
@@ -1311,10 +1312,10 @@ export async function EditorialContent({
             entourage:
               isOn('entourage') && entourage.length > 0 && styleOf('entourage') ? (
                 <PostEventSceneFrame key="entourage" scene="entourage" style={styleOf('entourage')!} css={cssOf('entourage')} fx={fxOf('entourage')}>
-                  <EntourageScene style={styleOf('entourage')!} groups={entourage} names={data.firstNames} words={wordsOf('entourage')} myGuestId={own.guestId ?? null} />
+                  <EntourageScene style={styleOf('entourage')!} groups={entourage} names={data.firstNames} words={wordsOf('entourage')} fallbackLabel={entourageWord(w.solemn).the} myGuestId={own.guestId ?? null} />
                 </PostEventSceneFrame>
               ) : (
-                waitingScene('entourage', 'The entourage', isOn('entourage'))
+                waitingScene('entourage', entourageWord(w.solemn).the, isOn('entourage'))
               ),
             // 🎞 BEFORE & AFTER — the Save the Date's cover beside the story's own,
             // only when the couple chose a new cover (one style).

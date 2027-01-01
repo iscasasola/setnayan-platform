@@ -5,6 +5,8 @@ import { ChosenRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { HUB_DRAFT_BAR_FIELD, SUPERSEDED, makerLatestWrite, makerRedrawSave, requestMakerRefresh } from '@/lib/maker-refresh';
 import { OPENING_LINE_TEMPLATES } from '@/lib/opening-lines';
 import { hubDraftAction } from '../../website/hub-draft-actions';
+import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
+import type { FromElsewhere, SentFromBase } from '@/lib/sent-from-base';
 import { PHOTOS_EYEBROW, PHOTOS_HEADING_MAX } from '@/lib/photos-heading';
 
 /**
@@ -50,7 +52,13 @@ export function setStudioDraftDoor(next: StudioDraftDoor | null): void {
  * Keep one drafted answer: ONE request, no render of the Maker. Answers whether it landed and, if not, why.
  * `key` names the fact, so two quick keeps of it never land out of order (the later one wins).
  */
-export async function studioDraftKeep(eventId: string, key: string, events: Record<string, unknown>): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function studioDraftKeep(
+  eventId: string,
+  key: string,
+  events: Record<string, unknown>,
+  /** 👥 A fact made of several boxes: what this screen last knew them to be, so a box it did not change keeps the other host's. */
+  from?: SentFromBase,
+): Promise<{ ok: true; elsewhere?: FromElsewhere } | { ok: false; error: string }> {
   if (Object.keys(events).length === 0) return { ok: true };
   let res: Awaited<ReturnType<typeof hubDraftAction>> | typeof SUPERSEDED;
   try {
@@ -62,6 +70,7 @@ export async function studioDraftKeep(eventId: string, key: string, events: Reco
           const fd = new FormData();
           fd.set('intent', 'save');
           fd.set('patch', JSON.stringify({ events }));
+          if (from) fd.set(MERGE_BASE_FIELD, JSON.stringify({ events: from.base(events) }));
           fd.set(HUB_DRAFT_BAR_FIELD, '1');
           return door(eventId, fd);
         }),
@@ -74,7 +83,9 @@ export async function studioDraftKeep(eventId: string, key: string, events: Reco
   /* A later keep of the same fact took its place: that one answers for both. */
   if (res === SUPERSEDED) return { ok: true };
   if (!res.ok) return { ok: false, error: res.error || 'Please try again.' };
-  return { ok: true };
+  const stands = from && res.elsewhere ? { events: res.elsewhere.merged.events ?? {}, note: res.elsewhere.note } : undefined;
+  from?.landed(events, stands?.events);
+  return stands ? { ok: true, elsewhere: stands } : { ok: true };
 }
 
 /** …the same ONE request for an answer kept on a scene's own row (`{ widgets: { <type>: … } }`) — the Photos heading. */

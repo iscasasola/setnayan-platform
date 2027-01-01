@@ -37,6 +37,7 @@ import type { DateSheetData, FactSheetData, FactSheetKey, PlaceSheetData } from 
 import { loadYourEvent } from '../../launch/_components/details-your-event-load';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
 import { regionLabel } from '@/lib/region-source';
+import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { cleanDateMonths } from '@/lib/event-date-options';
 
 const NOT_OPENED = 'This could not be opened just now. Nothing was changed — close it and try again in a moment.';
@@ -53,7 +54,10 @@ export async function openFactSheet(
     } = await supabase.auth.getUser();
     if (!user) return { ok: false, error: 'Please sign in again.' };
     const [viewer, profile] = await Promise.all([fetchEventViewer(supabase, eventId, user.id), resolveProfileByEvent(eventId)]);
-    if (!viewer.isCouple || !surfaceEnabled(profile, 'website')) return { ok: false, error: 'Only the hosts can change the date and the place.' };
+    if (!viewer.isCouple || !surfaceEnabled(profile, 'website')) {
+      const words = await eventWordsForEvent(eventId).catch(() => null);
+      return { ok: false, error: `Only ${words?.theOrganizer ?? 'the hosts'} can change the date and the place.`, notTheirs: true };
+    }
 
     const draft = await readHubDraft(supabase, eventId).catch(() => null);
     const drafted = (draft?.events ?? {}) as Record<string, unknown>;
@@ -96,6 +100,7 @@ export async function openFactSheet(
                 pinFrom: s.booked.pinFrom ?? null,
                 vendorId: s.booked.vendorId ?? null,
                 pin: s.booked.pin,
+                standsInstead: s.booked.standsInstead ?? null,
               }
             : null,
           choice: s.choice,
@@ -141,7 +146,9 @@ export async function openFactSheet(
     const precision = date ? ((PRECISIONS.has(rawPrecision) ? rawPrecision : 'day') as DateSheetData['precision']) : null;
     const ceremonyTime = typeof drafted.ceremony_time === 'string' ? drafted.ceremony_time : liveTime;
     const confirmed = new Set<string>(CONFIRMED_VENDOR_STATUSES as readonly string[]);
-    const bookedNames = vendors.filter((v) => confirmed.has(v.status)).map((v) => v.vendor_name);
+    const bookedRows = vendors.filter((v) => confirmed.has(v.status));
+    const bookedNames = bookedRows.map((v) => v.vendor_name);
+    const bookedShops = bookedRows.filter((v) => v.marketplace_vendor_id).map((v) => v.vendor_name);
 
     // ── HELP ME CHOOSE — one month's Saturdays, through the calendar truth ─────
     // "Some months" at sign-up keeps no date at all: the first of those months opens, never "which month?" again.
@@ -159,7 +166,9 @@ export async function openFactSheet(
           askTheirDays(admin, eventId, asked),
         );
         const days = fittingDates(daysFreeForPricedPicks(m.dates, priced)).map((d, i) => ({ ...d, isBest: i === 0 && d.totalCategories > 0 }));
-        help = { month, days, pricedCount: priced.size, offPlatformCount: m.offPlatformCount };
+        // Only a shop's calendar was read; one added by hand is counted in `offPlatformCount` alone.
+        const shops = vendors.filter((v) => v.marketplace_vendor_id && priced.has(v.vendor_id)).length;
+        help = { month, days, pricedCount: shops, offPlatformCount: m.offPlatformCount };
       } catch (e) {
         console.error('[suppliers fact sheet] help me choose could not be read:', e instanceof Error ? e.message : e);
         help = 'unread';
@@ -174,6 +183,8 @@ export async function openFactSheet(
         precision,
         ceremonyTime,
         bookedNames,
+        bookedShops,
+        timeWord: profile.eventType === 'wedding' ? 'ceremony' : 'start',
         // The day the bookings hold — the event's date when it is one day.
         bookedDay: bookedNames.length > 0 && live.event_date && (live.event_date_precision ?? 'day') === 'day' ? live.event_date : null,
         change: change.ok ? change.view : null,

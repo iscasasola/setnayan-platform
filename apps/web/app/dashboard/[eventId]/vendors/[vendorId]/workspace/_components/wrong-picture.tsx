@@ -8,7 +8,7 @@ import { removePaymentWords } from '@/lib/first-payment-once';
 import type { PaymentHistory } from '@/lib/payment-history';
 
 /**
- * 🖼 "Wrong picture? Remove it and record again." (30 Dec 2026) — under a payment the supplier has not answered. A picture
+ * 🖼 "Something wrong? Remove it and record again." (30 Dec 2026) — under a payment the supplier has not answered. A picture
  * is not swapped: the payment is removed, as by its swipe, and recorded again. A confirmed or refused one has no line.
  */
 export function WrongPicture({ eventId, vendorName, history, onRemoved }: { eventId: string; vendorName: string; history: PaymentHistory | null; onRemoved?: () => void }) {
@@ -22,7 +22,7 @@ export function WrongPicture({ eventId, vendorName, history, onRemoved }: { even
       {dialog}
       {waiting.map((r) => (
         <div key={r.id} className="text-sn-md leading-snug text-[color:var(--m-slate-2)]">
-          {waiting.length > 1 ? `${pesoFromCentavos(r.amountCentavos)}: wrong` : 'Wrong'} picture?{' '}
+          {waiting.length > 1 ? `${pesoFromCentavos(r.amountCentavos)}: something` : 'Something'} wrong?{' '}
           <button
             type="button"
             disabled={pending}

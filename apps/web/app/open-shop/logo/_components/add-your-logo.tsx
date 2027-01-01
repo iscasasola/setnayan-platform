@@ -164,7 +164,7 @@ export function AddYourLogo({
         </div>
         {/* The title and "<shop> is open." are in the layer's head; the rest of the line stays here. */}
         <p className="text-sm" style={{ color: 'var(--m-slate)' }}>
-          Couples see your logo on every supplier card. Changes save on their own.
+          Clients see your logo on every supplier card. Changes save on their own.
         </p>
         {state && !state.ok ? (
           <p
@@ -185,8 +185,8 @@ export function AddYourLogo({
             onCommit={(f) => saveSoon({ frame: f })}
             status={status}
             savedLabel="Logo saved"
-            alt="Your logo, as couples see it"
-            tipTitle="The circle is what couples see"
+            alt="Your logo, as clients see it"
+            tipTitle="The circle is what clients see"
           />
           <FileUpload
             bucket="media"

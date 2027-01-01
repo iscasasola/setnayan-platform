@@ -15,7 +15,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { businessProfileChecklist, fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readAlertsOn, readCouplePhotosWaiting, readTodaySchedules, readTodayShopRow, type TodaySchedules, type TodayShopRow } from '@/lib/supplier-today.server';
 import { resolveVendorRole, resolveVendorStanding, canManageVendor } from '@/lib/vendor-role';
-import { VENDOR_DUTY_DETAIL, VENDOR_DUTY_LINE, VENDOR_DUTY_NAME, dutyMay, type VendorDuty } from '@/lib/vendor-duties';
+import { VENDOR_DUTY_FOR_YOU, VENDOR_DUTY_NAME, dutyMay, type VendorDuty } from '@/lib/vendor-duties';
 import { fetchVendorOverviewData, cardTimestamp } from '@/lib/vendor-overview';
 import { ServerTimer } from '@/lib/server-timing';
 // ⤴ THE ONE BUILD (8 Nov 2026, owner v112 "Jump"): the date change and delete request are answered on the client's
@@ -91,7 +91,7 @@ export const metadata = { title: 'Today' };
  * Team › Roles — so nobody lands on a page that only says "ask your owner". The per-role Today (each role's own tasks)
  * is the later Today-scoping PR; this says what is true now. With the role unread, the shipped line.
  */
-function AgentHome({ duty, today, askWho }: { duty: VendorDuty | null; today: GivenClientsToday | null; /** A client was opened by a role without clients: whom to ask. */ askWho: string | null }) {
+function AgentHome({ duty, today, askWho, clientsClosed }: { duty: VendorDuty | null; today: GivenClientsToday | null; /** The shop's owner, by name: whom to ask. */ askWho: string; /** A client was opened by a role without clients. */ clientsClosed: boolean }) {
   return (
     <div className="mx-auto w-full max-w-6xl tab:max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <PageMasthead
@@ -101,7 +101,7 @@ function AgentHome({ duty, today, askWho }: { duty: VendorDuty | null; today: Gi
           </>
         }
       />
-      {askWho ? (
+      {clientsClosed ? (
         <p role="status" className="mb-4 text-sm text-ink/75" data-clients-closed="">
           Clients aren&rsquo;t part of your role. Ask {askWho}.
         </p>
@@ -114,9 +114,9 @@ function AgentHome({ duty, today, askWho }: { duty: VendorDuty | null; today: Gi
       <div className="sn-tile p-5 text-sm text-ink/65" data-agent-home-duty={duty ?? ''}>
         {duty ? (
           <>
-            <p className="font-medium text-ink">{VENDOR_DUTY_LINE[duty]}.</p>
-            <p className="mt-1">{VENDOR_DUTY_DETAIL[duty]}</p>
-            <p className="mt-2">Need something your role doesn&apos;t open? Ask a Shop Manager — they can change your role on Team.</p>
+            {/* Can and can't, once: the role's one-line summary says the same and stays where a role is picked. */}
+            <p className="text-ink">{VENDOR_DUTY_FOR_YOU[duty].detail}</p>
+            <p className="mt-2">Need something your role doesn&rsquo;t open? Ask {askWho} — they can change your role on Team.</p>
           </>
         ) : (
           <>
@@ -164,10 +164,10 @@ function todayLabel(): string {
  * and the couple told. Four outcomes, each said plainly.
  */
 const DEPOSIT_ANSWER_NOTICE: Record<string, string> = {
-  ok: 'We told them it never reached you. Their record stays, marked as not received, and they can send it again.',
+  ok: 'We told them it never arrived. Their record stays, marked as not received, and they can send it again.',
   already: 'That was already answered — nothing changed.',
   already_confirmed:
-    'You had already confirmed this payment, so it can no longer be marked as never received. Open the customer if that needs sorting out.',
+    'This payment was already confirmed, so it can no longer be marked as never received. Open the customer if that needs sorting out.',
   not_recorded: 'There was nothing to answer — they have no payment recorded here.',
   error: 'That did not go through. Nothing changed — please try again.',
 };
@@ -264,7 +264,7 @@ export default async function VendorOverviewPage({
           ? await readCrewDays(supabase, profile.vendor_profile_id)
           : null;
     const clientsClosed = search.clients === 'closed' && standing !== null && !dutyMay(standing.duty, 'clients');
-    return <AgentHome duty={standing?.duty ?? null} today={today} askWho={clientsClosed ? (profile ? (await shopFeePayer(profile.vendor_profile_id)).name : SHOP_FEE_PAYER) : null} />;
+    return <AgentHome duty={standing?.duty ?? null} today={today} askWho={profile ? (await shopFeePayer(profile.vendor_profile_id)).name : SHOP_FEE_PAYER} clientsClosed={clientsClosed} />;
   }
 
   // No profile yet (fresh team-member without an owned shop) — a light landing
@@ -315,7 +315,7 @@ export default async function VendorOverviewPage({
     Badges · the setup ROWS here).
   */
   // ⚡ What this shop owes Setnayan and whether the gate holds need only the signed-in id.
-  const feeBillsP = fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE);
+  const feeBillsP = fetchDueFeeBills(supabase, user.id, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE);
   const feeEnforcedP = resolveFeeEnforcement();
   feeEnforcedP.catch(() => undefined);
   // 🔗 Joined from a couple's link and still waiting for their Approve (audit G3) — said on Today, never silent.
@@ -350,6 +350,10 @@ export default async function VendorOverviewPage({
     )
     .catch(() => null);
 
+  const readPay = () => readSupplierPayoutReadiness({ adminClient: admin, vendorProfileId, vendorUserId: profile.user_id }).catch((): PayoutReadiness => 'unreadable');
+  // 💳 The setup row "Add how clients pay you" starts beside the first steps, for the same shops.
+  const setupPayP = shopRowP.then((row) => (row?.verified ? null : readPay())).catch(() => null);
+
   let data;
   let shopRow: TodayShopRow | null;
   let schedules: TodaySchedules;
@@ -381,14 +385,12 @@ export default async function VendorOverviewPage({
   const { whatsNew, upcoming, deskIncomplete } = data;
   // The desk cut in two (`splitDesk`, 2026-09-22): the asks, oldest first, and the closed lines. No second sort.
   const { answer: needsAnswer, news: nothingToAnswer } = splitDesk(whatsNew);
-  // S19 · can a couple see anywhere to pay this shop? Asked only when a booking ask is on screen (Agree needs it).
+  // S19 · can a couple see anywhere to pay this shop? Asked when a booking ask is on screen (Agree needs it) or the setup rows are.
   const hasLockAsk = needsAnswer.some((c) => c.kind === 'lock_request');
 
   const [firstSteps, payoutReadiness, feeBillsRead, feeEnforced]: [FirstStepsRail | null, PayoutReadiness, Awaited<ReturnType<typeof fetchDueFeeBills>>, boolean] = await Promise.all([
     firstStepsP,
-    hasLockAsk
-      ? readSupplierPayoutReadiness({ adminClient: admin, vendorProfileId, vendorUserId: profile.user_id }).catch((): PayoutReadiness => 'unreadable')
-      : Promise.resolve<PayoutReadiness>('unreadable'),
+    setupPayP.then((pay) => pay ?? (hasLockAsk ? readPay() : 'unreadable')),
     feeBillsP,
     feeEnforcedP,
   ]);
@@ -462,7 +464,7 @@ export default async function VendorOverviewPage({
                 : 'bad',
         }
       : search.completed === '1'
-        ? { text: 'Marked as delivered. The couple can now confirm they received it — that opens your review.', tone: 'ok' as const }
+        ? { text: 'Marked as delivered. The hosts can now confirm they received it — that opens your review.', tone: 'ok' as const }
       : depositAnswer
         ? {
             text: depositAnswer,
@@ -514,8 +516,8 @@ export default async function VendorOverviewPage({
     eventsUnread: data.bookingsComplete === false,
     newAsks: data.newAsks ?? 0,
     health: todayHealthRows({ fair: fair?.items ?? null, couplePhotosWaiting: couplePhotos, noCover: v2r?.noCover ?? null }),
-    healthUnread: [...(fair ? fair.unread : ['your shop names']), ...(couplePhotos === null ? ['the photos couples shared'] : []), ...(v2r && !v2r.coversUnread ? [] : ['your card photos'])],
-    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn }) : null,
+    healthUnread: [...(fair ? fair.unread : ['your shop names']), ...(couplePhotos === null ? ['the photos clients shared'] : []), ...(v2r && !v2r.coversUnread ? [] : ['your card photos'])],
+    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn, pay: payoutReadiness }) : null,
   });
 
   return (

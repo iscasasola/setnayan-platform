@@ -201,7 +201,7 @@ export function foldedLines(t: GrowTier): GrowLine[] {
   if (t === SPECIALIZED_TOOLS_PUBLIC_TIERS[0]) out.push({ text: SPECIALIZED_TOOLS_PLAN_LINE, lead: true });
   if (firstBasic === t) out.push({ text: 'AI chatbot, included', tail: ': answers price, dates and what’s included', lead: true });
   if (firstAdvanced === t) {
-    out.push({ text: 'The smarter AI chatbot', tail: ': writes in your voice, replies in the couple’s language', lead: true });
+    out.push({ text: 'The smarter AI chatbot', tail: ': writes in your voice, replies in the hosts’ language', lead: true });
   }
   // 💾 Owner 2026-11-22 "SAME FEATURES IN EVERY SIZE": every feature sits under the first paid size, so Pro and Ultra
   // say what they ADD — their room, and no limits — read from their caps. Nothing is sold on top (no add-ons).
@@ -300,7 +300,7 @@ export function foldGroups(): FoldGroup[] {
         free('Their event opens to you once booked'),
         free('Your moment on their schedule, one tap to approve'),
         free('Headcount live from RSVPs'),
-        free("Your questions travel to the couple's page"),
+        free("Your questions travel to the hosts' page"),
         free('Contract on record, change-order trail'),
         free('Import past clients'),
       ],
@@ -498,21 +498,21 @@ export const FRONT_MEDIA = {
   hero: { src: '/marketing/2026-11-20/for-suppliers/hero.webp', alt: 'A florist setting a long table before a reception' },
   beats: [
     {
-      say: 'A couple picks Sat 19 Dec.',
+      say: 'A client picks Sat 19 Dec.',
       mean: 'Lumen Studio is booked that day. Its card steps aside.',
-      pick: clip('date-pick', 'The couple picks 19 December on the month', 'wide'),
+      pick: clip('date-pick', 'The hosts pick 19 December on the month', 'wide'),
       cards: clip('date-cards', 'One card leaves the row', 'tall'),
     },
     {
       say: 'They invite 120 guests.',
       mean: 'Casa Lirio Catering shows its price for 120 guests by itself.',
-      pick: clip('guests-pick', 'The couple picks 120 guests', 'wide'),
+      pick: clip('guests-pick', 'The hosts pick 120 guests', 'wide'),
       cards: clip('guests-cards', 'The caterer’s price changes', 'tall'),
     },
     {
       say: 'Their venue is in Makati.',
       mean: 'Each card shows how far it is from their venue.',
-      pick: clip('venue-pick', 'The couple picks a venue in Makati', 'wide'),
+      pick: clip('venue-pick', 'The hosts pick a venue in Makati', 'wide'),
       cards: clip('venue-cards', 'Each card’s distance changes', 'tall'),
     },
   ] satisfies readonly CardBeat[],
@@ -562,13 +562,13 @@ export function feeSteps(schedule: BookingFeeSchedule, giftTitle: string | null)
   const share = (v: number) => `${PCT_OF.format(bookingFeePhp(v, schedule) / v)} of the booking`;
   return [
     {
-      say: `A couple you brought books you for ${formatPhpRounded(usual)}.`,
+      say: `A client you brought books you for ${formatPhpRounded(usual)}.`,
       fee: formatPhpRounded(0),
       sub: giftTitle ? `Your gift to them: ${giftTitle}` : '',
       mean: 'Clients you bring carry no fee.',
     },
     {
-      say: `A couple who found you on Setnayan books ${formatPhpRounded(usual)}.`,
+      say: `A client who found you on Setnayan books ${formatPhpRounded(usual)}.`,
       fee: formatPhpRounded(bookingFeePhp(usual, schedule)),
       sub: share(usual),
       mean: `That is ${f.head} of the first ${f.band}.`,
@@ -587,7 +587,7 @@ export function feeRowWords(schedule: BookingFeeSchedule): { setnayan: string; c
   const f = bookingFeeFigures(schedule);
   return {
     setnayan: `${f.head}, ${f.tail} above ${f.band}`,
-    cap: `Never more than ${bookingFeeCapAmount(schedule)}. Your couple never pays it.`,
+    cap: `Never more than ${bookingFeeCapAmount(schedule)}. Your client never pays it.`,
   };
 }
 

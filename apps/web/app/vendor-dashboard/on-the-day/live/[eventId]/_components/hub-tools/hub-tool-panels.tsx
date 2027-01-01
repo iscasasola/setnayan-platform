@@ -30,6 +30,7 @@ export async function HubToolPanels({
   modules,
   attending,
   entourage = null,
+  look = false,
 }: {
   eventId: string;
   vendorProfileId: string;
@@ -39,6 +40,8 @@ export async function HubToolPanels({
   attending: number | null;
   /** The Entourage tool's sheet — the page's march read, reused; null = not read (said, never "no entourage"). */
   entourage?: readonly EntourageSheetSection[] | null;
+  /** This person reads the day and changes nothing in it: the rows are drawn without a button. */
+  look?: boolean;
 }) {
   if (modules.length === 0) return null;
   const supabase = await createClient();
@@ -71,5 +74,5 @@ export async function HubToolPanels({
           };
   }
 
-  return <HubToolPanelsView eventId={eventId} modules={modules} attending={attending} reads={{ entries, dietary, setList, entourage }} />;
+  return <HubToolPanelsView eventId={eventId} modules={modules} attending={attending} reads={{ entries, dietary, setList, entourage }} look={look} />;
 }

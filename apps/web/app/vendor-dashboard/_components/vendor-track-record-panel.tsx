@@ -158,7 +158,7 @@ export function VendorTrackRecordPanel({ rows }: { rows: VendorTrackRecordRow[] 
   return (
     <ToolSection
       label="Across life events"
-      tip="Your track record across life events. Counts include only real, delivered bookings from couples — never your own or your team’s events. Ratings average the reviews left on those events."
+      tip="Your track record across life events. Counts include only real, delivered bookings from clients — never your own or your team’s events, and a client you brought yourself may not count. Ratings average the reviews left on those events."
       right={
         <span className="tabular-nums">
           {formatCount(total)} completed · {formatCount(rows.length)} type{rows.length === 1 ? '' : 's'}

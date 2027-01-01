@@ -11,6 +11,8 @@
  *
  *   · one zip set per chapter, in the chapters' own order, then "Unsorted" (a photo in no chapter — 2 Nov ruling 6);
  *   · a photo in two chapters is in both chapters' zips (each zip is that chapter, whole);
+ *   · then "Your suppliers": the photos the couple's suppliers took, in a folder with each supplier's name (owner
+ *     2026-12-31, "Include them");
  *   · each set is cut into numbered parts of at most `PART_TARGET_BYTES`, in capture order; a single file larger than
  *     a part gets a part of its own (never split, never dropped);
  *   · sizes are the MEASURED bytes of the file that goes in (`orig_bytes` / `display_bytes` / `clip_web_bytes`, or the
@@ -25,6 +27,8 @@ export const PART_TARGET_BYTES = 2 * 1024 * 1024 * 1024;
 
 /** The fixed key of the photos in no chapter. */
 export const UNSORTED_KEY = 'unsorted';
+/** The fixed key of the photos suppliers took. */
+export const SUPPLIERS_KEY = 'suppliers';
 
 export type DownloadFile = {
   /** capture_id / photo_id — stable, so a plan is reproducible. */
@@ -41,6 +45,8 @@ export type DownloadFile = {
   bytes: number;
   /** The chapter ids the host sees this photo in (empty = Unsorted). */
   chapters: readonly string[];
+  /** The supplier who took it: it goes in "Your suppliers", in a folder with this name. Absent = a guest or a camera. */
+  supplier?: string;
 };
 
 export type DownloadChapter = { id: string; label: string };
@@ -73,6 +79,13 @@ function byCaptureTime(a: DownloadFile, b: DownloadFile): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
+/** One supplier's photos stay together, so a folder is split across parts only when it has to be. */
+function bySupplierThenTime(a: DownloadFile, b: DownloadFile): number {
+  const sa = a.supplier ?? '';
+  const sb = b.supplier ?? '';
+  return sa === sb ? byCaptureTime(a, b) : sa < sb ? -1 : 1;
+}
+
 /** Cut one chapter's files into parts of at most `target` bytes, in order. */
 export function cutIntoParts(files: readonly DownloadFile[], target: number = PART_TARGET_BYTES): DownloadFile[][] {
   const parts: DownloadFile[][] = [];
@@ -101,18 +114,24 @@ export function planDownloadAll(
   const groups = new Map<string, DownloadFile[]>();
   for (const c of chapters) groups.set(c.id, []);
   groups.set(UNSORTED_KEY, []);
+  groups.set(SUPPLIERS_KEY, []);
   for (const f of files) {
+    if (f.supplier !== undefined) {
+      groups.get(SUPPLIERS_KEY)!.push(f);
+      continue;
+    }
     const inKnown = f.chapters.filter((id) => known.has(id));
     if (inKnown.length === 0) groups.get(UNSORTED_KEY)!.push(f);
     for (const id of inKnown) groups.get(id)!.push(f);
   }
   const labels = new Map(chapters.map((c) => [c.id, c.label] as const));
   labels.set(UNSORTED_KEY, 'Unsorted');
+  labels.set(SUPPLIERS_KEY, 'Your suppliers');
 
   const parts: DownloadPart[] = [];
   for (const [key, list] of groups) {
     if (list.length === 0) continue;
-    const cut = cutIntoParts([...list].sort(byCaptureTime), target);
+    const cut = cutIntoParts([...list].sort(key === SUPPLIERS_KEY ? bySupplierThenTime : byCaptureTime), target);
     cut.forEach((chunk, i) => {
       parts.push({
         chapterKey: key,
@@ -175,19 +194,28 @@ export function formatFileCount(files: readonly Pick<DownloadFile, 'kind'>[]): s
   return `${files.length.toLocaleString('en-PH')} photos and clips`;
 }
 
+/** A name a phone's or a computer's files app accepts (the characters they refuse, removed). */
+function cleanName(s: string): string {
+  return s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 /** The zip's file name: "Maria & Jose — Ceremony — part 1 of 2.zip" (characters a phone's files app refuses, removed). */
 export function partFileName(eventName: string, part: Pick<DownloadPart, 'chapterLabel' | 'part' | 'of'>): string {
-  const clean = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const name = clean(eventName) || 'Setnayan';
-  const chapter = clean(part.chapterLabel) || 'Photos';
+  const name = cleanName(eventName) || 'Setnayan';
+  const chapter = cleanName(part.chapterLabel) || 'Photos';
   const of = part.of > 1 ? ` — part ${formatCount(part.part)} of ${formatCount(part.of)}` : '';
   return `${name} — ${chapter}${of}.zip`;
 }
 
-/** The name of one file inside a zip: capture day, its place in the part, and its id (never a guest's name). */
-export function entryName(file: Pick<DownloadFile, 'id' | 'at' | 'ext'>, index: number): string {
+/**
+ * The name of one file inside a zip: capture day, its place in the part, and its id (never a guest's name). A supplier's
+ * photo sits in a folder with the supplier's name; dots at either end go, so a name can never climb out of the folder.
+ */
+export function entryName(file: Pick<DownloadFile, 'id' | 'at' | 'ext' | 'supplier'>, index: number): string {
   const day = (file.at ?? '').slice(0, 10) || 'photo';
-  return `${day}-${String(index + 1).padStart(4, '0')}-${file.id}.${file.ext}`;
+  const name = `${day}-${String(index + 1).padStart(4, '0')}-${file.id}.${file.ext}`;
+  if (file.supplier === undefined) return name;
+  return `${cleanName(file.supplier).replace(/^[.\s]+|[.\s]+$/g, '') || 'Supplier'}/${name}`;
 }
 
 /**

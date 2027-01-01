@@ -1,6 +1,7 @@
 import 'server-only';
 import { shopIsVerified } from '@/lib/own-clients';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { BookedFor } from '@/lib/vendor-event-roles';
 import { resolveVendorTier } from '@/lib/vendor-feature-gate';
 import { asVendorTier, tierRank } from '@/lib/vendor-tier-caps';
 import {
@@ -90,8 +91,8 @@ export async function resolveVendorSpecializationAccessForVendor(
   args: {
     /** The vendor's canonical taxonomy tiles — `vendor_profiles.services[]`. */
     services: readonly string[] | null | undefined;
-    /** Optional: narrow to the tiles booked on this event. */
-    eventTiles?: readonly string[] | null;
+    /** What the booking says the shop is here for. Left out only where no event is asked about (the health check). */
+    booked?: BookedFor;
   },
 ): Promise<VendorSpecializationAccess> {
   const subscription = await fetchVendorSpecializationSubscription(
@@ -102,6 +103,6 @@ export async function resolveVendorSpecializationAccessForVendor(
     subscription,
     verified: subscription.verified,
     services: args.services,
-    eventTiles: args.eventTiles ?? null,
+    booked: args.booked,
   });
 }

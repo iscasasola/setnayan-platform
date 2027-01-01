@@ -270,7 +270,7 @@ export function ShopGiftsSection({ data }: { data: ShopGiftsSectionData }) {
   return (
     <section id="gifts" className="mt-8 scroll-mt-24" data-shop-gifts="" aria-labelledby={headingId}>
       <InfoTip label="Your gifts" labelAs="h2" labelClassName="sn-sec" labelId={headingId} align="start">
-        Bought ahead, for your couples. Put them on a quote; they leave your stock only when that couple&rsquo;s first
+        Bought ahead, for your clients. Put them on a quote; they leave your stock only when that client&rsquo;s first
         payment clears, and land on their event. Never cashed out. Every badge you earn adds its reward here too (🏅 on a
         ticket is how much of it is): it never expires and sits outside a booking&rsquo;s gift limit.
       </InfoTip>
@@ -389,7 +389,7 @@ export function ShopGiftsSection({ data }: { data: ShopGiftsSectionData }) {
         ) : null}
 
         <p className="mt-2 text-[13px] text-ink/55">
-          You give them on a quote — they come out of here when the couple&rsquo;s first payment clears.
+          You give them on a quote — they come out of here when the client&rsquo;s first payment clears.
         </p>
       </div>
 

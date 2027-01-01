@@ -41,7 +41,7 @@ const digits = (n: number) => (n > 0 ? String(n) : '');
 const CREW: readonly { key: ReceiptDraft['crew']['mode']; label: string }[] = [
   { key: 'included', label: 'Included' },
   { key: 'charge', label: 'Charge' },
-  { key: 'offset', label: 'Offset — couple provides' },
+  { key: 'offset', label: 'Offset — client provides' },
 ];
 const TRANSPORT: readonly { key: ReceiptDraft['transport']['mode']; label: string }[] = [
   { key: 'included', label: 'Included' },

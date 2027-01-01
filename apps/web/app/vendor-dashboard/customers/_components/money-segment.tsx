@@ -127,7 +127,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
   const [paydayRead, feeBillsRead, waivedRead, earningsRead, payoutRead, feeSchedule, feeEnforced, wallet, firstToConfirm, laterToConfirm] = await Promise.all([
     readVendorPaydayInstallments(supabase, { ledgerAdmin: admin, shop: vendorProfileId, ownLogin: profile.user_id === user.id }),
     // UNREADABLE renders a "couldn't load" row; it must never read as "you owe nothing".
-    wholeShop ? fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE) : null,
+    wholeShop ? fetchDueFeeBills(supabase, user.id, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE) : null,
     wholeShop ? fetchWaivedFeeCharges(admin, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE) : null,
     yearLocked ? Promise.resolve(null) : readVendorEarnings(() => fetchVendorLedgerEarnings(admin, vendorProfileId, theirs)),
     yearLocked || !wholeShop
@@ -262,7 +262,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
           year,
           // 🔴 NAMES THE FEE. "We never take a cut" is only the whole truth WITH the booking fee beside it (owner
           // 2026-08-06); the terms are DERIVED, never typed.
-          lockedLine: `Totals by month start with Plus. Couples pay you directly and we never take a cut — Setnayan bills you a booking fee${feeSchedule ? ` of ${bookingFeeScheduleSummary(feeSchedule)}` : ''}, ${FEE_SCOPE}.`,
+          lockedLine: `Totals by month start with Plus. Clients pay you directly and we never take a cut — Setnayan bills you a booking fee${feeSchedule ? ` of ${bookingFeeScheduleSummary(feeSchedule)}` : ''}, ${FEE_SCOPE}.`,
           legacy,
           wallet: !wallet ? null : {
             read: wallet.balance != null,

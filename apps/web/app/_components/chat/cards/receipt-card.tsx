@@ -10,7 +10,7 @@
  * quote states a total; a refused read says it could not load, and a payment that cannot be found says so — the card
  * never shows another payment's figures and never ₱0.
  *
- * The supplier's side keeps its short line ("You confirmed it reached you"): the payment ledger is the hosts' own
+ * The supplier's side keeps its short line ("The shop confirmed it arrived"): the payment ledger is the hosts' own
  * table, which a supplier does not read.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -55,7 +55,7 @@ export function ReceiptCard({
   if (viewer === 'vendor') {
     return (
       <p className="text-center text-[13px] text-ink/60" data-step-line="payment" data-receipt-line="supplier">
-        You confirmed it reached you · {amountWords}
+        The shop confirmed it arrived · {amountWords}
       </p>
     );
   }

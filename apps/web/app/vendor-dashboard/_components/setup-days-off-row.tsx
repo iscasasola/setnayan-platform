@@ -39,7 +39,7 @@ export function SetupDaysOffRow({ marked, today, lab = false }: { marked: string
       today={today}
       min={today}
       onKeep={keep}
-      note={marked ?? 'Off = couples can’t ask for that day'}
+      note={marked ?? 'Off = clients can’t ask for that day'}
       data="setup-days-off"
     />
   );

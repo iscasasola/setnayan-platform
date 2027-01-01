@@ -164,7 +164,7 @@ function AddTables({ spaceId, run }: { spaceId: string; run: Run }) {
           }
         }}
       />
-      <p className="text-sn-sm text-ink/70">Couples never see which table. You assign it.</p>
+      <p className="text-sn-sm text-ink/70">Clients never see which table. You assign it.</p>
     </div>
   );
 }

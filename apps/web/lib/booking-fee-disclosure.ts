@@ -32,7 +32,7 @@
  * a guess: **"don't guess."** A label on an invention does not make it safe.
  */
 
-import { BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
+import { BILL_SENT_WORDS, feeOnHoldWords, type BillSent } from '@/lib/payment-so-far';
 import {
   bookingFeePhpFor,
   bookingFeeScheduleSummary,
@@ -177,7 +177,12 @@ export type FeeDisclosure = {
  * word): the amount, when, and who never pays. It names no payment route (§ 8 item 4: the words follow the route that
  * is on, and the pay page says it).
  */
-export const BILLABLE_AT_THE_YES = 'You pay it once, after you agree. Your couple never pays it.';
+export const BILLABLE_AT_THE_YES = 'You pay it once, after you agree. Your client never pays it.';
+
+/** The same notice for a teammate who may say yes but not pay: the shop pays it, not the reader. */
+export function feeForATeammate(fee: FeeDisclosure): FeeDisclosure {
+  return fee.detail === BILLABLE_AT_THE_YES ? { ...fee, detail: 'The shop pays it once, after the yes. The hosts never pay it.' } : fee;
+}
 
 /** 🎉 The words on a waived event (owner 13 Dec 2026: "All suppliers for Cale-Ice will have no booking fee"). */
 export const EVENT_WAIVED_WORDS = {
@@ -677,8 +682,8 @@ export function bookingFeeJoinDisclosure(
     tone: 'info',
     headline: 'Opening your shop is free, and running it stays free.',
     detail: schedule
-      ? `You only pay Setnayan a booking fee when a couple books you — ${bookingFeeScheduleSummary(schedule)} of the agreed total. ${FEE_FREE_RULE}`
-      : `You only pay Setnayan a booking fee when a couple books you. We could not load today's booking-fee rate on this page; it is shown in full before you agree to any booking. ${FEE_FREE_RULE}`,
+      ? `You only pay Setnayan a booking fee when a client books you — ${bookingFeeScheduleSummary(schedule)} of the agreed total. ${FEE_FREE_RULE}`
+      : `You only pay Setnayan a booking fee when a client books you. We could not load today's booking-fee rate on this page; it is shown in full before you agree to any booking. ${FEE_FREE_RULE}`,
   };
 }
 
@@ -749,6 +754,8 @@ export type DueFeeBill = {
 /** A bill something was already sent for: the same headline, what we wait for, and no word that asks for the money. */
 function sentCopy(bill: DueFeeBill, headline: string): FeeDisclosure | null {
   if (!bill.sent) return null;
+  if (bill.sent === 'held')
+    return { tone: 'due', headline: bill.coupleName?.trim() ? `Booking fee for ${bill.coupleName.trim()}` : 'Booking fee', detail: feeOnHoldWords(bill.amountPhp), payLabel: BILL_SENT_WORDS.held.button };
   const w = BILL_SENT_WORDS[bill.sent];
   return { tone: 'due', headline, detail: w.line, payLabel: w.button };
 }
@@ -756,14 +763,15 @@ function sentCopy(bill: DueFeeBill, headline: string): FeeDisclosure | null {
 /** The same for Today's row, whose title carries no amount. */
 export function sentRowCopy(bill: DueFeeBill, headline: string): FeeDisclosure | null {
   const copy = sentCopy(bill, headline);
-  return copy && { ...copy, detail: `${feePesos(bill.amountPhp)} · ${copy.detail}` };
+  if (!copy || bill.sent === 'held') return copy;
+  return { ...copy, detail: `${feePesos(bill.amountPhp)} · ${copy.detail}` };
 }
 
 /** The one line that tells a supplier why a booking the couple typed in carries a fee. Null = nothing to say. */
 export function feeIntroducedLine(bill: Pick<DueFeeBill, 'introducedOn'>): string | null {
   const d = bill.introducedOn;
   if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
-  return `Setnayan introduced this couple to you on ${formatDueDate(d)}.`;
+  return `Setnayan introduced this client to you on ${formatDueDate(d)}.`;
 }
 
 /**
@@ -902,21 +910,21 @@ export function feeDueCopy(
         // ⛔ The stop (owner 9 Dec 2026, d6c0c64f (b)) is said beside the lock: an overdue fee refuses the next yes.
         detail:
           `This was due${by ? by.replace(' by ', ' on ') : ''}. ${feeEnforcementSentence({ enforced })} ${OVERDUE_FEE_STOPS_NEW_BOOKINGS} ` +
-          'Pay it the same way your couples pay; it clears within 24 hours of our team confirming it.',
+          'Pay it the same way your clients pay; it clears within 24 hours of our team confirming it.',
       };
     case 'last_day':
       return {
         tone: 'overdue',
         headline: `Booking fee due today — ${amount}${who}`,
         detail:
-          'Today is the due date. Pay it the same way your couples pay — it clears within 24 hours of our team confirming it.',
+          'Today is the due date. Pay it the same way your clients pay — it clears within 24 hours of our team confirming it.',
       };
     case 'soon':
       return {
         tone: 'due',
         headline: `Booking fee due${by} — ${amount}${who}`,
         detail:
-          'Due in the next few days. Pay it the same way your couples pay — it clears within 24 hours of our team confirming it.',
+          'Due in the next few days. Pay it the same way your clients pay — it clears within 24 hours of our team confirming it.',
       };
     case 'due':
       return {
@@ -925,7 +933,7 @@ export function feeDueCopy(
         // the headline does not say "due"; the detail says when it will be.
         headline: bill.dueOn ? `Booking fee due${by} — ${amount}${who}` : `Booking fee — ${amount}${who}`,
         detail:
-          `${BOOKING_FEE_CHARGED_WHEN} Pay it the same way your couples pay — it clears within 24 hours of our team confirming it.`,
+          `${BOOKING_FEE_CHARGED_WHEN} Pay it the same way your clients pay — it clears within 24 hours of our team confirming it.`,
       };
   }
 }
@@ -964,7 +972,7 @@ function topUpDueCopy(bill: DueFeeBill, todayPh: string, enforced: boolean): Fee
         headline: `${TOP_UP_WORDS.overdueHeadline(bill.amountPhp)}${who}`,
         detail:
           `This was due${bill.dueOn ? ` on ${formatDueDate(bill.dueOn)}` : ''}, the event day. ${feeEnforcementSentence({ enforced })} ` +
-          'Pay it the same way your couples pay; it clears within 24 hours of our team confirming it.',
+          'Pay it the same way your clients pay; it clears within 24 hours of our team confirming it.',
         payLabel: TOP_UP_WORDS.settle,
       };
   }
@@ -1011,7 +1019,7 @@ export function withGiftOnTheBill(forecast: FeeDisclosure, feeCentavos: number, 
   return {
     ...forecast,
     detail:
-      `${forecast.detail} This quote includes your Setnayan gift for your couple, so agreeing bills you ` +
+      `${forecast.detail} This quote includes your Setnayan gift for your client, so agreeing bills you ` +
       `${php(feeCentavos)} booking fee + ${php(giftCentavos)} gift = ${php(feeCentavos + giftCentavos)}.`,
   };
 }

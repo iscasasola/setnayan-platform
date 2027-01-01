@@ -39,10 +39,16 @@ function parseAccountType(raw: FormDataEntryValue | null): 'customer' | 'vendor'
  * their retry made a couple account. So every retry path is built here, and
  * a supplier's keeps `as=vendor`. Held by `a-refused-supplier-signup-stays-a-supplier.test.ts`.
  */
-function signupRetryPath(error: string, next: string, accountType: 'customer' | 'vendor'): string {
+function signupRetryPath(error: string, next: string, invite: SignupInvite, accountType: 'customer' | 'vendor'): string {
   const as = accountType === 'vendor' ? '&as=vendor' : '';
-  return `/signup?error=${encodeURIComponent(error)}&next=${encodeURIComponent(next)}${as}`;
+  const ref = invite.ref ? `&ref=${encodeURIComponent(invite.ref)}` : '';
+  const src = invite.srcEvent ? `&src_event=${encodeURIComponent(invite.srcEvent)}` : '';
+  const refc = invite.refc ? `&refc=${encodeURIComponent(invite.refc)}` : '';
+  return `/signup?error=${encodeURIComponent(error)}&next=${encodeURIComponent(next)}${ref}${src}${refc}${as}`;
 }
+
+/** Who sent them, as the link said it: public codes only. A retry that dropped these lost the couple's referral. */
+type SignupInvite = { ref: string; srcEvent: string; refc: string };
 
 /**
  * "Stay signed in" cookie downgrade — mirror of the login/actions.ts
@@ -91,6 +97,7 @@ export async function signUp(formData: FormData) {
   // link. Carried through the form as a hidden input. Only couples can be
   // referred (referrals reward event planning); ignored for vendor signups.
   const referralCode = String(formData.get('refc') ?? '').trim();
+  const invite: SignupInvite = { ref: guestHostRef, srcEvent: String(formData.get('src_event') ?? '').trim(), refc: referralCode };
   // Public Event Summary consent — couples only. Captured at signup per
   // CLAUDE.md decision-log rows 426 + 428 (2026-05-19) + the 8 RA 10173
   // safe-harbor guardrails. Vendors don't get this field (form hides it
@@ -119,7 +126,7 @@ export async function signUp(formData: FormData) {
   const emailFirst = Boolean(existingUser?.is_anonymous) && isEmailVerificationRequired();
 
   if (!email || (!password && !emailFirst)) {
-    return redirect(signupRetryPath('missing', next, accountType));
+    return redirect(signupRetryPath('missing', next, invite, accountType));
   }
   /*
     🔒 THE AGREEMENT IS A GATE, NOT A HINT — CTRL-B3 build 2.
@@ -133,25 +140,25 @@ export async function signUp(formData: FormData) {
     the state that lets everyone through.
   */
   if (!hasAgreedToTerms(formData.get(TERMS_FIELD))) {
-    return redirect(signupRetryPath('terms_required', next, accountType));
+    return redirect(signupRetryPath('terms_required', next, invite, accountType));
   }
   if (!emailFirst && password.length < 8) {
-    return redirect(signupRetryPath('password_too_short', next, accountType));
+    return redirect(signupRetryPath('password_too_short', next, invite, accountType));
   }
   // Refuse a password already published in a breach. Only the first five
   // characters of its hash leave this process — see lib/leaked-password.ts.
   // Fails OPEN if the service is unreachable, on purpose.
   if (!emailFirst && (await isPasswordLeaked(password)).leaked) {
-    return redirect(signupRetryPath('password_leaked', next, accountType));
+    return redirect(signupRetryPath('password_leaked', next, invite, accountType));
   }
 
   if (await isEmailBlacklisted(email)) {
-    return redirect(signupRetryPath('blacklisted', next, accountType));
+    return redirect(signupRetryPath('blacklisted', next, invite, accountType));
   }
 
   if (emailFirst && existingUser) {
     const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
-    if (!(await verifyTurnstileToken(captchaTokenFromForm(formData), ip)).ok) return redirect(signupRetryPath('captcha', next, accountType));
+    if (!(await verifyTurnstileToken(captchaTokenFromForm(formData), ip)).ok) return redirect(signupRetryPath('captcha', next, invite, accountType));
     // Per address (whoever asks), per plan and per connection, kept in the database: nobody floods a stranger's mailbox.
     const limits = await Promise.all([
       enforceRateLimit('plan_link_email', email.toLowerCase(), { limit: 3, windowSecs: 15 * 60 }),
@@ -159,12 +166,12 @@ export async function signUp(formData: FormData) {
       enforceRateLimit('plan_link_plan_day', existingUser.id, { limit: 10, windowSecs: 24 * 60 * 60 }),
       ...(ip ? [enforceRateLimit('plan_link_ip', ip, { limit: 10, windowSecs: 15 * 60 })] : []),
     ]);
-    if (limits.some((l) => !l.ok)) return redirect(signupRetryPath('too_many', next, accountType));
+    if (limits.some((l) => !l.ok)) return redirect(signupRetryPath('too_many', next, invite, accountType));
     let admin: ReturnType<typeof createAdminClient>;
     try {
       admin = createAdminClient();
     } catch {
-      return redirect(signupRetryPath('server_config_error', next, accountType));
+      return redirect(signupRetryPath('server_config_error', next, invite, accountType));
     }
     // The agreement and its date, on the day it was given — as every other door keeps them.
     const { error: termsError } = await saveOnceMore(() =>
@@ -179,11 +186,11 @@ export async function signUp(formData: FormData) {
         .eq('user_id', existingUser.id)
         .select('user_id'),
     );
-    if (termsError) return redirect(signupRetryPath('server_config_error', next, accountType));
+    if (termsError) return redirect(signupRetryPath('server_config_error', next, invite, accountType));
     await recordSignupSource(existingUser.id);
     const { sent, refused } = await askPlanEmail(admin, { userId: existingUser.id, email, next: next === '/' ? '/dashboard' : next, refc: referralCode || undefined });
-    if (refused) return redirect(signupRetryPath('email_refused', next, accountType));
-    if (!sent) return redirect(signupRetryPath('link_not_sent', next, accountType));
+    if (refused) return redirect(signupRetryPath('email_refused', next, invite, accountType));
+    if (!sent) return redirect(signupRetryPath('link_not_sent', next, invite, accountType));
     // Back to the plan itself, still open here: its first notice says where the link went (SecureAccountBanner).
     return redirect(next.startsWith('/dashboard') ? next : `/signup?sent=1&next=${encodeURIComponent(next)}`);
   }
@@ -209,7 +216,7 @@ export async function signUp(formData: FormData) {
         admin = createAdminClient();
       } catch {
         return redirect(
-          signupRetryPath('server_config_error', next, accountType),
+          signupRetryPath('server_config_error', next, invite, accountType),
         );
       }
       const userId = existingUser.id;
@@ -225,7 +232,7 @@ export async function signUp(formData: FormData) {
       });
       if (convertError) {
         return redirect(
-          signupRetryPath(convertError.message, next, accountType),
+          signupRetryPath(convertError.message, next, invite, accountType),
         );
       }
       // Overwrite the placeholder email on the public.users row the trigger
@@ -324,7 +331,7 @@ export async function signUp(formData: FormData) {
 
   if (error) {
     return redirect(
-      signupRetryPath(error.message, next, accountType),
+      signupRetryPath(error.message, next, invite, accountType),
     );
   }
 

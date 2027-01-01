@@ -116,5 +116,5 @@ test('the page asks the server’s own rules, and a check that did not answer dr
   assert.match(page, /const isHost = await mayAnswerQuotes\(supabase, eventId\);/);
   assert.match(page, /const reads = partRefusal !== null && partRefusal !== LIMITED_HELPER_CHECK_FAILED;/);
   assert.equal(page.match(/<ChatReadOnly value=\{reads\}>/g)?.length, 2, 'one of the two layouts does not say who only reads');
-  assert.match(page, /readOnly=\{!isHost\}/, 'the lines and payments are the hosts’ to write');
+  assert.match(page, /readOnly=\{!isHost \|\| left\}/, 'the lines and payments are the hosts’ to write');
 });

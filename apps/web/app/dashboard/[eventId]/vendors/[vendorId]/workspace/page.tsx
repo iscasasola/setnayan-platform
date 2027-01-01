@@ -34,6 +34,13 @@
 // Vendors-tab cards): #conversation · #documents · #payments.
 // ============================================================================
 
+import { CoupleBookingEndPanel, CoupleEndAskDoor } from '@/app/_components/booking-end/for-the-couple';
+import { hostsLeft } from '@/lib/booked-by-payment';
+import { isBookedStatus } from '@/lib/booked-status';
+import { BOOKING_END_WORDS, bookingHasEnded } from '@/lib/booking-end';
+import { LEFT_WORDS } from '@/lib/left-supplier';
+import { LeaveSupplierButton, StillHaveSupplierButton } from './_components/left-supplier-buttons';
+import { readBookingEnd } from '@/lib/booking-end.server';
 import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { limitedHelperRefusal } from '@/lib/host-gate';
@@ -43,6 +50,7 @@ import { readAgreedPriceStands } from '@/lib/agreed-price.server';
 import { AskForAChange } from './_components/ask-for-a-change';
 import { LIMITED_HELPER_CHECK_FAILED } from '@/lib/limited-helper-gate';
 import { mayAnswerQuotes } from '@/lib/quote-answer-right';
+import { contractFileHref } from '@/lib/contract-file';
 import { ContractsEmptyState } from '@/app/_components/contracts/contract-card';
 import { CopyButton } from '@/app/_components/copy-button';
 import { bookedCounterpartyPhone, shopIsBookedOnEvent } from '@/lib/shop-booking.server';
@@ -156,6 +164,8 @@ import { readBookedMoney } from '@/lib/booked-money-step.server';
 import { PACKAGE_PRICE_WORDS, packagePriceOf, pricedInPackageWords } from '@/lib/package-part';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { ColourAccessCard } from './_components/colour-access-card';
+import { isCoordinatorTrade } from '@/lib/coordinator-trade';
+import { SeatsStillStand } from './_components/seats-still-stand';
 import { PromoteCoordinatorCard, type PromoteCoordinatorFlash } from './_components/promote-coordinator-card';
 import {
   laneForVendorCategory,
@@ -166,6 +176,7 @@ import {
   setVendorColourAccess,
   rejectColourChange,
 } from '@/app/dashboard/[eventId]/colour-access-actions';
+import { asksStillOpen } from '@/lib/next-payment-ask';
 import { PaymentAsksCard } from './_components/payment-asks-card';
 
 /** One open payment ask, as PostgREST returns it (NUMERIC arrives as a string). */
@@ -251,7 +262,7 @@ import { ContactShortlistVendorButton } from '../../_components/contact-shortlis
 import { actionButtonClass } from '@/components/action-button-class';
 import { ChangePickButton } from '../../_components/accordion-lock';
 import { CancelRefusalNote } from '../../_components/cancel-refusal-note';
-import { cancelRefusalForHelper, whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
+import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
   deriveBookingContractState,
@@ -272,7 +283,9 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { completionDay, reviewState, type CompletionEvent, type ReviewState } from '@/lib/completion-handshake';
 import { markableFrom } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
-import { coupleConfirmReceived, coupleReportNonDelivery } from '../review/actions';
+import { coupleConfirmReceived } from '../review/actions';
+import { ReportedProblem, ReportStillOpen } from '../review/_components/reported-problem';
+import { SomethingMissing } from '../review/_components/something-missing';
 import { DEPOSIT_DISPUTE_COLUMNS } from '@/lib/payment-refusal';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { HOSTS_ONLY } from '@/lib/money-mask';
@@ -400,7 +413,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const { data: vendorRaw, error: vendorErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, event_id, category, vendor_name, contact_email, contact_phone, status, workspace_status, lock_request_state, lock_request_expires_at, deposit_recorded_at, deposit_acknowledged_at, deposit_proof_url, notes, marketplace_vendor_id, manual_vendor_id, event_vendor_package_id, package_role, host_inclusions, covers_plan_groups, category_key, crew_size, crew_meal_covered, created_at, pricing_basis, pax_quote_base',
+      'vendor_id, event_id, category, vendor_name, contact_email, contact_phone, status, workspace_status, lock_request_state, lock_request_expires_at, deposit_recorded_at, deposit_acknowledged_at, deposit_proof_url, notes, marketplace_vendor_id, manual_vendor_id, event_vendor_package_id, package_role, host_inclusions, covers_plan_groups, category_key, crew_size, crew_meal_covered, created_at, pricing_basis, pax_quote_base, booking_ends:booking_end_asks!booking_end_asks_event_vendor_id_fkey(state)',
     )
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
@@ -572,7 +585,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     created_at: string;
     pricing_basis?: string | null;
     pax_quote_base?: number | null;
+    booking_ends?: { state: string | null }[] | null;
   };
+  // The hosts left this supplier, who has no shop here: booked no more, whatever was paid.
+  const left = hostsLeft(ev);
 
   // 📞 Call · Viber under ⋯ (Unichat v3) — the ONE booking check, started here beside the page's other reads; the
   // shop's number is read only once it says yes (`bookedCounterpartyPhone` answers null without it). Fails closed.
@@ -687,7 +703,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const { data: changeOrderRows, error: changeOrderRowsError } = await supabase
     .from('vendor_change_orders')
     .select(
-      'change_order_id, raised_by, title, description, delta_amount_php, proposed_due_date, status, acknowledged_at, decline_reason, created_at',
+      'change_order_id, raised_by, vendor_profile_id, title, description, delta_amount_php, proposed_due_date, status, acknowledged_at, decline_reason, created_at',
     )
     .eq('event_vendor_id', ev.vendor_id)
     .order('created_at', { ascending: false });
@@ -1060,6 +1076,16 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     fully_signed_at: string | null;
   }>;
 
+  // Each file's own signed link: the column holds a private ref, never an address a browser can open.
+  const contractHrefs = new Map(
+    await Promise.all(
+      contracts.map(
+        async (c) =>
+          [c.contract_id, await contractFileHref({ file_url: c.file_url, vendor_profile_id: ev.marketplace_vendor_id })] as const,
+      ),
+    ),
+  );
+
   // Booking↔contract derived indicator (2026-06-22). The couple's contract
   // fetch above already excludes drafts (RLS + .neq('status','draft')), so from
   // here this resolves to 'none' / 'awaiting' / 'signed' — an honest read of
@@ -1327,8 +1353,6 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // in the same change, so the key is inert on the POST path too.
   // --------------------------------------------------------------------------
 
-  // Nothing moves the status when a shop confirms the first payment: its own stamp says it (walk, 24 Dec 2026).
-  const stage = inferStage(ev.status === 'contracted' && ev.deposit_acknowledged_at ? 'deposit_paid' : ev.status);
   // "Paid so far" through the ONE paid rule (`lib/paid-to-vendor.ts`): the
   // summary's `paidTotal` already applies it (log wins, legacy
   // `deposit_paid_php` only with no logged payment). Only when the summary
@@ -1338,6 +1362,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     ? vendorBudgetSummary.paidTotal
     : paidToVendorPhp([], ev.deposit_paid_php, ev.marketplace_vendor_id != null);
   const paidSoFarFormatted = paidSoFarPhp > 0 ? formatPHP(paidSoFarPhp) : null;
+  // Nothing moves the status when a shop confirms the first payment: its own stamp says it (walk, 24 Dec 2026).
+  // ✍️ Without a shop the logged payment says it, and books them here as everywhere else (`lib/booked-by-payment.ts`).
+  const firstPaid = ev.marketplace_vendor_id ? ev.status === 'contracted' && Boolean(ev.deposit_acknowledged_at) : paidSoFarPhp > 0 && !left;
+  const standing = firstPaid && ev.status !== 'delivered' && ev.status !== 'complete' ? 'deposit_paid' : ev.status;
+  const stage = inferStage(standing);
 
   // 3-line total = Service + Transport + Food allowance (the Costing form).
   // `serviceCostNum` stays the HEADLINE: it is the value the Service price input
@@ -1363,6 +1392,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const coveredByPackage = (vendorBudgetSummary?.vendor as { package_role?: string | null } | undefined)?.package_role === 'covered';
   const heroPriceFormatted = vendorBudgetSummary?.noAgreedTotal
     ? 'No agreed total yet'
+    : vendorBudgetSummary && !ev.marketplace_vendor_id && !ev.event_vendor_package_id && !packageHeader && ev.total_cost_php == null && vendorBudgetSummary.itemizedTotal === 0 && vendorBudgetSummary.lineItems.length === 0
+      ? 'No price set yet'
     : vendorBudgetSummary && !coveredByPackage && (vendorBudgetSummary.itemizedTotal !== 0 || !packageHeader)
       ? formatPHP(vendorBudgetSummary.itemizedTotal)
       : packageHeader?.priceCentavos
@@ -1474,7 +1505,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   }
 
   // The head's state and price, one rule (lib/supplier-page-head.ts).
-  const headState = supplierHeadState(ev.status, awaitingSupplier);
+  const headState = supplierHeadState(standing, awaitingSupplier);
   const beforeBooking = priceBeforeBooking({
     state: headState,
     acceptedQuotePhp,
@@ -1624,9 +1655,24 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const hasWayBack = isHost && moneyMoved && (ev.status === 'contracted' || ev.status === 'deposit_paid') && Boolean(shopId) && !inPackage;
   const wayBack = hasWayBack ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo') : null;
 
-  // CANCEL is offered only where the press would go through: the server's own question, logged payments included.
-  const offersCancel = !moneyMoved && ev.status === 'contracted' && !reads && !inPackage;
+  // CANCEL is offered only where the press would go through: to a host (`onlyTheyCancelABooking`), and by the server's own
+  // question, logged payments included.
+  const offersCancel = isHost && !moneyMoved && ev.status === 'contracted' && !reads && !inPackage;
   const cancelStands = offersCancel ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'remove') : null;
+
+  // A booking with a confirmed payment ends by two people. A line of a package reads where its package stands and asks there.
+  const endRead = shopId ? await readBookingEnd(supabase, { eventVendorId: vendorId, may: isHost }) : null;
+  const endProps = endRead && {
+    read: endRead,
+    reader: { side: 'couple' as const, other: displayName, userId: user.id, mayAnswer: isHost, mayAsk: isHost },
+    eventId,
+    now: Date.now(),
+  };
+  const hasEnded = endRead !== null && bookingHasEnded(endRead);
+  // ✍️ Without a shop nobody could agree, so a host ends it alone; the payment they logged stays.
+  const mayLeave =
+    isHost && !shopId && !left && !inPackage && headState === 'booked' && stage !== 'delivered' && Boolean(vendorBudgetSummary?.payments.some((p) => !p.payment_refused_at));
+  const endUnread = Boolean(shopId) && !endRead && isHost && moneyMoved;
 
   const heroSection = (
       <section
@@ -1687,7 +1733,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               Booked
             </span>
           ) : (
-            <span className="inline-flex shrink-0 items-center rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink/70">Not booked yet</span>
+            <span className="inline-flex shrink-0 items-center rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink/70">{left ? LEFT_WORDS.badge : hasEnded ? 'Booking ended' : 'Not booked yet'}</span>
           )}
         </div>
 
@@ -1740,6 +1786,20 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           ) : null}
         </dl>
 
+        {endProps ? <div className="mt-5 empty:hidden"><CoupleBookingEndPanel {...endProps} /></div> : null}
+        {endUnread ? <p role="status" className="mt-5 text-sn-base text-ink/80">{BOOKING_END_WORDS.unread}</p> : null}
+
+        {left && isHost ? (
+          <div className="mt-5 space-y-2" data-hosts-left="">
+            <p className="text-sn-base text-ink/80">{LEFT_WORDS.kept(paidSoFarPhp)}</p>
+            <StillHaveSupplierButton eventId={eventId} vendorId={vendorId} vendorName={displayName} />
+          </div>
+        ) : null}
+
+        {isHost && isCoordinatorTrade([ev.category]) && headState !== 'booked' ? (
+          <SeatsStillStand eventId={eventId} booking={{ vendor_id: vendorId, vendor_name: ev.vendor_name, contact_email: ev.contact_email }} ended={left || hasEnded} />
+        ) : null}
+
         {/* Action row — All services + (cancel | dispute) per status. */}
         <div className="mt-5 flex flex-wrap gap-2">
           <Link
@@ -1764,6 +1824,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               gone, this page is always a third-party vendor relationship, so the
               affordance is always the right one. */}
           {(() => {
+            if (mayLeave) return <LeaveSupplierButton eventId={eventId} vendorId={vendorId} vendorName={displayName} paidPhp={paidSoFarPhp} />;
             // The SAME helper cancelBookingAsHost gates on — so a recorded
             // deposit (deposit_recorded_at, no deposit_paid_php) offers the
             // dispute, never a "Cancel booking" the server can only refuse.
@@ -1781,8 +1842,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             }
             // A line of a booked package goes with its package: "See the package" stands above.
             if (cancelStands) {
-              if (isHost) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
-              return <p className="text-sm text-ink/70">{cancelRefusalForHelper(cancelStands)}</p>;
+              // While an ask to end it waits, the panel above says how it goes on; the report stays.
+              const endAsked = endRead?.ask?.state === 'open' && cancelStands.way === 'dispute';
+              if (!endAsked) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
+              return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
             }
             if (offersCancel) {
               return (
@@ -1790,13 +1853,16 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                   eventId={eventId}
                   vendorId={ev.vendor_id}
                   vendorName={displayName}
+                  hasShop={Boolean(ev.marketplace_vendor_id)}
                   redirectToHomeOnSuccess
                   variant="cta"
                 />
               );
             }
-            return null;
+            // An ended booking that was paid keeps its report, however the payment was written down.
+            return hasEnded && isHost ? <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" /> : null;
           })()}
+          {endProps?.read.mayAsk && !inPackage ? <CoupleEndAskDoor {...endProps} /> : null}
         </div>
       </section>
   );
@@ -2069,7 +2135,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       acceptedQuoteTotalCentavos={acceptedQuote?.totalCentavos ?? null}
       paymentDoor={itemizationDoor}
       // Its lines and payments are the hosts' to write; everybody else reads them.
-      readOnly={!isHost}
+      // Hosts who left them have nothing more to agree on or to add either.
+      readOnly={!isHost || left}
+      booked={stage !== null}
+      ended={left || hasEnded}
     />
   ) : null;
   // 🤝 Registered after the event: the card says one line; no asks, no schedule, no progress to pay through.
@@ -2090,45 +2159,49 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         <PaymentAsksCard
           vendorName={displayName}
           measured={paymentsNotTracked || paymentAsks.measured}
-          asks={(paymentsNotTracked ? [] : paymentAsks.rows).map((a) => ({
+          asks={asksStillOpen(paymentsNotTracked ? [] : paymentAsks.rows, bookedMoney.counted ?? []).map(({ row: a, left }) => ({
             askId: a.ask_id,
             // PostgREST returns NUMERIC as a STRING, and `Number(null)` is 0 —
             // which would print "₱0", a real-looking figure for a value we do
             // not have. Unreadable becomes null and renders an em dash.
-            amountPhp:
-              a.amount_php == null || Number.isNaN(Number(a.amount_php))
-                ? null
-                : Number(a.amount_php),
+            amountPhp: left === null ? null : left / 100,
+            ofPhp: left === null || left === Math.round(Number(a.amount_php) * 100) ? null : Number(a.amount_php),
             note: a.note,
             dueDate: a.due_date,
             createdAt: a.created_at,
           }))}
         />
-        <DepositReservation
-          eventId={eventId}
-          vendorId={ev.vendor_id}
-          vendorName={displayName}
-          depositRecordedAt={bookedMoney.deposit ? bookedMoney.deposit.recordedAt : ev.deposit_recorded_at}
-          depositAcknowledgedAt={ev.deposit_acknowledged_at}
-          dayHeld={bookedMoney.deposit?.dayHeld === true}
-          dayChosen={bookedMoney.deposit?.dayChosen !== false}
-          mayPay={isHost}
-          depositProofUrl={depositProofUrl}
-          depositDeclinedAt={depositRefusal?.declinedAt ?? null}
-          depositDeclineReason={depositRefusal?.reason ?? null}
-          depositDisputeNote={depositRefusal?.settlementNote ?? null}
-          payMethods={directPayMethods}
-          payMethodsState={directPayState}
-          requestedFirstPaymentCentavos={acceptedQuote?.firstPaymentCentavos ?? null}
-          requestedFirstPaymentSentence={firstPaymentSentence(acceptedQuote)}
-          requestedTermsUnreadable={acceptedQuoteUnreadable}
-          askOpen={ev.marketplace_vendor_id && paymentAsks.measured ? paymentAsks.rows.length > 0 : undefined}
-          step={bookedMoney.step}
-          planShown={scheduleSource === 'plan'}
-          mainLineHref={isHost && paidOnMainLine?.main ? depositStepHref(eventId, paidOnMainLine.main.vendorId) : null}
-          history={bookedMoney.history}
-          logInSheet
-        />
+        {/* The hosts left them: the card's way on, "log the payment and they count as booked", isn't true any more. What was
+            paid is listed below. */}
+        {left ? null : (
+          <DepositReservation
+            eventId={eventId}
+            vendorId={ev.vendor_id}
+            vendorName={displayName}
+            depositRecordedAt={bookedMoney.deposit ? bookedMoney.deposit.recordedAt : ev.deposit_recorded_at}
+            depositAcknowledgedAt={ev.deposit_acknowledged_at}
+            dayHeld={bookedMoney.deposit?.dayHeld === true}
+            dayChosen={bookedMoney.deposit?.dayChosen !== false}
+            mayPay={isHost}
+            noShop={!ev.marketplace_vendor_id}
+            depositProofUrl={depositProofUrl}
+            depositDeclinedAt={depositRefusal?.declinedAt ?? null}
+            depositDeclineReason={depositRefusal?.reason ?? null}
+            depositDisputeNote={depositRefusal?.settlementNote ?? null}
+            payMethods={directPayMethods}
+            payMethodsState={directPayState}
+            requestedFirstPaymentCentavos={acceptedQuote?.firstPaymentCentavos ?? null}
+            requestedFirstPaymentSentence={firstPaymentSentence(acceptedQuote)}
+            requestedTermsUnreadable={acceptedQuoteUnreadable}
+            asked={bookedMoney.asked}
+            askOpen={ev.marketplace_vendor_id && paymentAsks.measured ? paymentAsks.rows.length > 0 : undefined}
+            step={bookedMoney.step}
+            planShown={scheduleSource === 'plan'}
+            mainLineHref={isHost && paidOnMainLine?.main ? depositStepHref(eventId, paidOnMainLine.main.vendorId) : null}
+            history={bookedMoney.history}
+            logInSheet
+          />
+        )}
 
         {/*
           THE ACCEPTED QUOTE'S SCHEDULE — what is owed and when, from the quote the couple accepted. Drawn only when
@@ -2172,6 +2245,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           renders the banner once cleared.
         */}
         {!paymentsNotTracked &&
+        !left &&
         scheduleSource !== 'quote' &&
         planProgress.steps !== null &&
         (planProgress.steps.length > 0 || planProgress.clearedAt) ? (
@@ -2179,7 +2253,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             label={`Payment plan${planProgress.isDefaultSeeded ? ' (estimated)' : ''}`}
             tip={
               planProgress.steps.length > 0
-                ? planProgress.isDefaultSeeded
+                ? !ev.marketplace_vendor_id
+                  ? planProgress.isDefaultSeeded
+                    ? 'A typical 50/50 split. Change it in your record.'
+                    : 'Your record of what you agreed.'
+                  : planProgress.isDefaultSeeded
                   ? `${displayName} hasn’t set payment terms yet, so this is a typical 50/50 estimate. Confirm the amounts and dates with ${displayName} before paying.`
                   : `${displayName} set up this plan. Pay each payment using the methods above; ${displayName} confirms each as received.`
                 : undefined
@@ -2191,7 +2269,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         ) : null}
 
         {/* Order & payment status — 3 truthful stages, as ONE line (the frame's "Progress"). */}
-        {paymentsNotTracked ? null : (
+        {paymentsNotTracked || left ? null : (
         <TemplateSection label="Progress" data="progress">
           <ol aria-label="Order and payment status" className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-[14px]">
             {STAGE_ORDER.map((st, idx) => {
@@ -2211,7 +2289,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             })}
           </ol>
           {stage === null ? (
-            <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet.{isHost ? ' Log a payment above as money moves.' : null}</p>
+            <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet.{isHost && !hasEnded ? ' Log a payment above as money moves.' : null}</p>
           ) : null}
         </TemplateSection>
         )}
@@ -2250,7 +2328,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         */}
         {policyAck ? <ReservationTermsAck ack={policyAck} vendorName={displayName} /> : null}
 
-        <ChatReadOnly value={!isHost}>
+        {left && changeOrders.length === 0 ? null : <ChatReadOnly value={!isHost || left}>
           <ChangeOrderTrail
             eventId={eventId}
             vendorId={ev.vendor_id}
@@ -2260,8 +2338,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             floor={changeFloor}
             totalNowPhp={vendorBudgetSummary ? rolledTotalNum : null}
             chatHref={chatThread ? routes.dashboard.messages.detail(eventId, chatThread.thread_id) : null}
+            noShop={!ev.marketplace_vendor_id}
           />
-        </ChatReadOnly>
+        </ChatReadOnly>}
 
         {/* 📦 The Delivery Handover moved to Files (walk 13 Nov 2026, F-W1-71) — see `pickedBodies.files`. */}
 
@@ -2277,7 +2356,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
 
         {itemization ? (
           itemization
-        ) : !isHost ? (
+        ) : !isHost || left ? (
           <TemplateEmpty data="milestones">No payment milestones added yet.</TemplateEmpty>
         ) : (
           <TemplateEmpty data="milestones">
@@ -2369,7 +2448,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         vendor_name: ev.vendor_name,
         contact_email: ev.contact_email,
         marketplace_vendor_id: ev.marketplace_vendor_id,
-        status: ev.status,
+        booked: headState === 'booked' || (isBookedStatus(ev.status) && !left),
       }}
       flash={{
         invite_sent: search.invite_sent,
@@ -2465,7 +2544,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           ) : (
             <ul className="space-y-2">
               {contracts.map((c) => {
-                const fileHref = safeHttpUrl(c.file_url);
+                const fileHref = contractHrefs.get(c.contract_id) ?? null;
                 return (
                 <li
                   key={c.contract_id}
@@ -2747,7 +2826,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               </>
             ) : null}
             .{serviceNowNum !== serviceCostNum || serviceCostNum * 100 !== acceptedQuote.totalCentavos ? <> With the changes since, it is <span className="font-medium text-ink">{pesoFromCentavos(Math.round(serviceNowNum * 100))}</span>.</> : null}
-            {reads ? null : <> To change it, ask {displayName} to send an updated quote.</>}
+            {reads ? null : <> To change it, ask {displayName} to {stage === null ? 'send an updated quote' : 'propose a change'}.</>}
           </p> : null}
           <CostsForm className="space-y-3">
             <input type="hidden" name="event_id" value={eventId} />
@@ -2761,7 +2840,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         </section>
       ) : null;
 
-  const paymentModeSection = paidOnMainLine || (!showManualCosting && !packagePrice) ? quoteCostingSection : (
+  // The hosts left them: the price stands as it was agreed, and there is nothing to change on it.
+  const paymentModeSection = left ? null : paidOnMainLine || (!showManualCosting && !packagePrice) ? quoteCostingSection : (
         <section
           aria-labelledby="costing-heading"
           className="rounded-2xl border border-ink/10 bg-raised/60 p-5 sm:p-6"
@@ -3068,7 +3148,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // step that nobody would ever take. A waiting-on-them line above a door
   // nobody is walking through is a worse lie than the blank.
   const reviewHref = `/dashboard/${eventId}/vendors/${ev.vendor_id}/review`;
-  const coupleCompletionSection = !runsEvent ? null :
+  const coupleCompletionSection = !runsEvent || hasEnded ? null :
     coupleHandshake === 'awaiting_confirm' ? (
       <section
         aria-labelledby="completion-heading"
@@ -3096,16 +3176,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               Yes, I got everything
             </SubmitButton>
           </StayForm>
-          <StayForm door="vendorReview.coupleReportNonDelivery" action={coupleReportNonDelivery}>
-            <input type="hidden" name="event_id" value={eventId} />
-            <input type="hidden" name="vendor_id" value={ev.vendor_id} />
-            <SubmitButton
-              pendingLabel="Reporting…"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-ink/15 bg-cream px-4 py-2 text-sm font-medium text-ink/70 transition-colors hover:border-ink/30 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
-            >
-              Something&rsquo;s missing
-            </SubmitButton>
-          </StayForm>
+          <SomethingMissing eventId={eventId} vendorId={ev.vendor_id} vendorName={displayName} />
         </div>
         <p className="mt-3 text-[11px] text-ink/55">
           If you don&rsquo;t respond, this auto-confirms after 7 days so your review can still
@@ -3140,12 +3211,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           className="flex items-center gap-2 text-sm font-semibold text-ink"
         >
           <Info aria-hidden className="h-4 w-4 text-warn-700" strokeWidth={1.75} />
-          You reported a problem
+          A problem was reported
         </h2>
-        <p className="mt-1.5 text-xs text-ink/70">
-          We&rsquo;ve noted that something was missing from {displayName}. Your review is on hold
-          while this is sorted out — once it&rsquo;s resolved, you can leave a review.
-        </p>
+        <ReportedProblem eventId={eventId} vendorId={ev.vendor_id} vendorName={displayName} />
       </section>
     ) : coupleHandshake === 'reviewable' &&
       ev.status !== 'delivered' &&
@@ -3164,6 +3232,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         <p className="mt-1.5 text-xs text-ink/70">
           Your service is complete. Leave a public review to help other couples decide.
         </p>
+        <ReportStillOpen eventId={eventId} vendorId={ev.vendor_id} vendorName={displayName} />
         <Link
           href={reviewHref}
           className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-mulberry px-4 py-2 text-sm font-medium text-cream dark:text-cream transition-colors hover:bg-mulberry-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"

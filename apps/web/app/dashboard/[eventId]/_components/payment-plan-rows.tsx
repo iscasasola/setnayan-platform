@@ -13,7 +13,7 @@
  * when a wedding date moves.
  *
  * It is a SIBLING, not an import: that editor posts to
- * `setServicePaymentSchedule` (a vendor's reusable template on a
+ * `commitVendorService` (a vendor's reusable template on a
  * `vendor_services` row) and carries the no-show protection fields, which a
  * couple has no business setting. This one posts the couple's own per-booking
  * plan. The shared part — the date and amount MATH — is genuinely shared:
@@ -64,6 +64,7 @@ import {
 } from '@/lib/record-card-plan';
 import { DATES_SHOW_ONCE_CHOSEN } from '@/lib/payment-day-waits';
 import { replotAmounts } from '@/lib/plan-replot';
+import { PLAN_EDITED_FIELD } from '@/lib/record-save';
 import { keepPesoTyping } from '@/lib/peso-as-you-type';
 import { PESOS_UNCLEAR } from '@/lib/read-pesos';
 import { ActionButton } from '@/components/action-button';
@@ -193,6 +194,8 @@ function DatedPlanRows({
     }),
   );
   const [nextKey, setNextKey] = useState(rows.length);
+  /** Somebody typed in the plan here. The rows a new price re-split by itself are not that. */
+  const [edited, setEdited] = useState(false);
   /** The lines ticked "Already paid" (the add sheet only), by row key. */
   const [paidKeys, setPaidKeys] = useState<ReadonlySet<number>>(() => new Set());
   const paidAtAdd = setup.paidAtAdd === true;
@@ -236,10 +239,12 @@ function DatedPlanRows({
 
   const shown = byDue(rows);
   function patch(key: number, p: Partial<DatedRow>) {
+    setEdited(true);
     setRows((cur) => cur.map((r) => (r.key === key ? { ...r, ...p } : r)));
   }
   function add() {
     if (rows.length >= MAX_ROWS) return;
+    setEdited(true);
     setRows((cur) => [
       ...cur,
       { key: nextKey, label: cur.length ? `Payment ${cur.length + 1}` : 'First payment', dueIso: '', amount: '', seq: null, settled: false, rule: null },
@@ -252,6 +257,7 @@ function DatedPlanRows({
     const at = rows.findIndex((x) => x.key === key);
     const gone = rows[at];
     if (!gone) return;
+    setEdited(true);
     const wasPaid = paidKeys.has(key);
     setRows((cur) => cur.filter((x) => x.key !== key));
     setRemoved({
@@ -278,6 +284,7 @@ function DatedPlanRows({
   return (
     <div className="space-y-2" data-plan-dated="">
       <input type="hidden" name={PLAN_PRESENT_FIELD} value="1" />
+      <input type="hidden" name={PLAN_EDITED_FIELD} value={edited ? '1' : ''} />
       {replot ? (
         <p data-plan-replotted="" className="text-[12.5px] font-medium text-ink/70">
           Price changed {formatPhp(replot.fromPhp)} → {formatPhp(replot.toPhp)} · plan updated
@@ -456,7 +463,10 @@ function DatedPlanRows({
                     icon={X}
                     label={`Remove payment ${i + 1}`}
                     disabled={disabled}
-                    onClick={() => setRows((cur) => cur.filter((x) => x.key !== r.key))}
+                    onClick={() => {
+                      setEdited(true);
+                      setRows((cur) => cur.filter((x) => x.key !== r.key));
+                    }}
                   />
                 )}
               </div>

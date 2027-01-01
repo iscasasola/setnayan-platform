@@ -72,7 +72,8 @@ test('3 · one read, narrowed to this event, and a refusal is said', () => {
 test('4 · the client page mounts it for a booked client, on Details', () => {
   const page = read('page.tsx');
   const waits = page.slice(page.indexOf('const waitsOnYou = ('), page.indexOf('const identityBlock = ('));
-  assert.match(waits, /\{askAnswerBlock\}[\s{}]*\{isBooked \? \(\s*<ClientDayAnswers\b/);
+  // Only the asks to end the booking stand between them (30 Dec 2026).
+  assert.match(waits, /\{askAnswerBlock\}[\s\S]*<ShopBookingEndPanel\b[\s\S]*\{isBooked \? \(\s*<ClientDayAnswers\b/);
   // First on the page, before Agreed now and the locks.
   const details = read('_pages/details.tsx');
   assert.match(details, /\{ctx\.answerSaid \?\? null\}\s*\{ctx\.waitsOnYou \?\? null\}\s*<div className="mb-5">\s*<AgreedNow/);

@@ -68,12 +68,15 @@ export async function ScriptTab({
   vendorProfileId,
   coupleName,
   mayWrite = true,
+  keepsLines = true,
 }: {
   eventId: string;
   vendorProfileId: string;
   coupleName: string;
-  /** This reader may change the client (`mayChangeClient`); others read the saved lines. */
+  /** This reader works this event's day (`dayReach`); others read the saved lines. */
   mayWrite?: boolean;
+  /** What they write is also kept in the shop's My lines (`shopListRefusal`). */
+  keepsLines?: boolean;
 }) {
   const supabase = await createClient();
 
@@ -171,7 +174,7 @@ export async function ScriptTab({
   // reused line, which a written/blank binary misses entirely.
   const unfilledByBlock = new Map<string, readonly string[]>();
   for (const [blockId, m] of matches) {
-    const { unfilled } = fillSlots(m.line.body, { 'the couple': coupleName });
+    const { unfilled } = fillSlots(m.line.body, { 'the hosts': coupleName });
     if (unfilled.length > 0) unfilledByBlock.set(blockId, unfilled);
   }
   const attentionItems = needsAttention({
@@ -209,7 +212,7 @@ export async function ScriptTab({
         )}
       />
 
-      {prefilled > 0 ? (
+      {!mayWrite ? null : prefilled > 0 ? (
         <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-ink" data-script-prefilled="">
           <Sparkles className="h-4 w-4 shrink-0 text-sage-deep" aria-hidden />
           <InfoTip
@@ -223,7 +226,7 @@ export async function ScriptTab({
             My lines ›
           </Link>
         </div>
-      ) : (
+      ) : !keepsLines ? null : (
         <div className="flex min-h-11 flex-wrap items-center gap-x-2 text-[13px] text-ink/70" data-script-saved-to-lines="">
           <InfoTip label="Lines you write here are saved to My lines" align="start">
             Automatically — with {coupleName}&rsquo;s names swapped out — so your next wedding opens already written.
@@ -273,7 +276,7 @@ export async function ScriptTab({
           const match = matches.get(e.blockId);
           const saved = e.script;
           const suggestion = match
-            ? fillSlots(match.line.body, { 'the couple': coupleName })
+            ? fillSlots(match.line.body, { 'the hosts': coupleName })
             : null;
           const isPrivate = !e.publicFacing;
 

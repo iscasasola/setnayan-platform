@@ -36,7 +36,7 @@ test('AutoReplySection is imported exactly once under customers/, by the ⚙ bod
   assert.equal((body.match(/<AutoReplySection\b/g) ?? []).length, 1);
   assert.match(
     body,
-    /\{vendorAutoReplyEnabled\(\) \? \([\s\S]*?<AutoReplySection vendorProfileId=\{vendorProfileId\} \/>[\s\S]*?\) : null\}/,
+    /\{manages && vendorAutoReplyEnabled\(\) \? \([\s\S]*?<AutoReplySection vendorProfileId=\{vendorProfileId\} \/>[\s\S]*?\) : null\}/,
     'still behind its own switch — zero reads when it is off',
   );
   // The ⚙ body is drawn only when the ⚙ is open.

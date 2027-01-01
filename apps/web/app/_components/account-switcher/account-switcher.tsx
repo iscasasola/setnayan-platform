@@ -313,7 +313,7 @@ export function SwitcherPanelBody({
         <span className="min-w-0 flex-1">
           <span className={NAME}>{shop.name}</span>
           <span className={SUB}>
-            <span className="[overflow-wrap:anywhere]">{shop.owned ? 'Your shop' : 'Helper'}</span>
+            <span className="[overflow-wrap:anywhere]">{shop.owned ? 'Your shop' : 'On the team'}</span>
             <NewCount n={unread?.shop} />
           </span>
         </span>

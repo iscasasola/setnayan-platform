@@ -77,7 +77,7 @@ import { countedOnMainLine, mainLinesOf, type CountedPayment } from './package-m
 import { paidToVendorCentavos, paymentCounts, paidOnBookingCentavos } from './paid-to-vendor';
 import { givenBackPhp, keptCentavos, type BeforeRefund } from './refunds-taken-off';
 import { refundsTakenOff } from './refunds-taken-off-read';
-import { withBookedByPayment } from './booked-by-payment';
+import { BOOKING_ENDS_EMBED, bookingEnded, withBookedByPayment, type BookedByPaymentRow } from './booked-by-payment';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -419,6 +419,9 @@ export type VendorMoneyRow = Pick<
   event_vendor_package_id?: string | null;
   marketplace_vendor_id?: string | null;
   manual_vendor_id?: string | null;
+  /** What ended a booking (`BOOKING_ENDS_EMBED`). */
+  booking_ends?: BookedByPaymentRow['booking_ends'];
+  date_answers?: BookedByPaymentRow['date_answers'];
   /** 🤝 Registered after the event (`readRegisteredAfter`). */
   registered_after?: boolean;
 };
@@ -1288,11 +1291,26 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     }
 
     // ── Not booked yet → the money is an ESTIMATE (§18.5 rule 3) ───────────
-    if (!isCommitted || noTotal) {
+    const byHand = isCommitted && !v.marketplace_vendor_id && !(v as { package_role?: string | null }).package_role && !isPackageAnchor && vendorLines.length === 0;
+    const noPriceStored = v.total_cost_php == null;
+    // 🎁 ₱0 typed as the price (a friend's gift) is a price: they stand in the list at ₱0, never as "no agreed total yet".
+    if (byHand && !noPriceStored) {
+      vendorLines.push(
+        pushLine({
+          costKey: `vendor:${v.vendor_id}:price`, label: priceLabel, bucket: bucketId, amountC: 0, kind, paidC: 0, owedC: 0, creditC: 0,
+          source: priceKind, sourceRef: priceRef, vendorId: v.vendor_id, vendorName: v.vendor_name, readOnly: false, dueDate: null,
+        }),
+      );
+    }
+    // ✍️ A supplier added by hand, paid before any price was typed (walk, 1 Jan 2027: "₱5,000 paid past what was agreed"
+    // where nothing was agreed): booked by that payment, with no total yet, as a shop booked without one.
+    const noPriceTyped = byHand && noPriceStored && vendorPaidC > 0;
+    const unpriced = noTotal || noPriceTyped;
+    if (!isCommitted || unpriced) {
       const estC = vendorLines.reduce((acc, l) => acc + l.amountC, 0);
       estimatedC += estC;
       b.estimatedC += estC;
-      if (noTotal) {
+      if (unpriced) {
         warnings.push({
           code: 'committed_without_price',
           message: `${v.vendor_name} is booked, with no agreed total yet.`,
@@ -1327,7 +1345,8 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
         paidC += vendorPaidC;
         b.committedC += vendorPaidC;
         b.paidC += vendorPaidC;
-        if (!noTotal) warnings.push({
+        // A booking that ended says so where it stands; "not yet" would be wrong.
+        if (!unpriced && !bookingEnded(v)) warnings.push({
           code: 'payment_without_commitment',
           message:
             `You've paid ${v.vendor_name} but they aren't marked as booked yet — ` +
@@ -1344,7 +1363,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     // ── Booked → real money. Settle credits, then payments ────────────────
     const vendorCommittedC = vendorLines.reduce((acc, l) => acc + l.amountC, 0);
 
-    if (vendorCommittedC === 0 && vendorPaidC === 0) {
+    if (vendorCommittedC === 0 && vendorPaidC === 0 && vendorLines.length === 0) {
       warnings.push({
         code: 'committed_without_price',
         message: `${v.vendor_name} is booked but has no price recorded yet.`,
@@ -1764,13 +1783,14 @@ export function checkMoneyInvariant(money: EventMoney): string | null {
 
 // ── The I/O wrapper ──────────────────────────────────────────────────────────
 
-const VENDOR_SELECT =
+const VENDOR_BASE_SELECT =
   // 🔒 total_cost_php · transport_php · food_allowance_php · deposit_paid_php are NOT selectable on a user session
   //    (#5936) — they are merged in from event_vendor_money_read (readBookingMoney) below.
   'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,' +
   'covers_plan_groups,' +
   'archived_at,voided_by_fraud,package_role,notes,created_at,marketplace_vendor_id,manual_vendor_id,' +
   'event_vendor_package_id';
+const VENDOR_SELECT = `${VENDOR_BASE_SELECT},${BOOKING_ENDS_EMBED}`;
 
 /** PostgREST's "relation does not exist" — graceful-degrade, same as lib/budget.ts. */
 function isMissingRelation(error: { code?: string } | null | undefined): boolean {
@@ -2094,6 +2114,19 @@ export function knownMoneyTotals(money: EventMoney): KnownMoneyTotals {
     owedAtLeastPhp: money.stillOwed,
     partial,
   };
+}
+
+/** What is still owed to one supplier, from the same lines. null = the suppliers' money could not be read. */
+export function owedPhpOf(money: EventMoney | null, vendorId: string): number | null {
+  // A refused supplier read is unknown, never ₱0 owed.
+  if (!money || money.reads.suppliers !== 'ok') return null;
+  return money.lines.reduce((sum, l) => (l.kind === 'committed' && l.vendorId === vendorId ? sum + l.stillOwedPhp : sum), 0);
+}
+
+/** What was paid to one supplier, booked or not, from the same lines. null = the suppliers' money could not be read. */
+export function paidPhpOf(money: EventMoney | null, vendorId: string): number | null {
+  if (!money || money.reads.suppliers !== 'ok') return null;
+  return money.lines.reduce((sum, l) => (l.kind === 'committed' && l.vendorId === vendorId ? sum + l.paidPhp : sum), 0);
 }
 
 /**

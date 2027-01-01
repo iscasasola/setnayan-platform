@@ -10,6 +10,7 @@
  *
  * 🔒 Round 2 adds **Your locks** under it — the quotation, payment-plan and form switches (`SupplierLocksSection`).
  */
+import { ChevronDown } from 'lucide-react';
 import { AgreedNow } from '@/app/_components/chat/agreed-now';
 import { SupplierLocksSection } from '@/app/vendor-dashboard/clients/[eventId]/_components/supplier-locks-section';
 import { CakeDesignOnOrder } from '@/app/vendor-dashboard/clients/[eventId]/_components/cake-design-on-order';
@@ -21,6 +22,8 @@ export function DetailsPage({ ctx, shipped }: PickedPageProps) {
   // (`a-client-open-draws-the-thread-once.test.ts`) still walks into it and still counts its reads.
   return (
     <>
+      {/* From lg up the chat stands beside this page and says it already. */}
+      {ctx.notOpenYet ? <div className="lg:hidden">{ctx.notOpenYet}</div> : null}
       {ctx.answerSaid ?? null}
       {ctx.waitsOnYou ?? null}
       <div className="mb-5">
@@ -30,9 +33,19 @@ export function DetailsPage({ ctx, shipped }: PickedPageProps) {
           viewerUserId={ctx.viewerUserId}
           threadId={ctx.threadId}
           isBooked={ctx.isBooked}
+          ended={ctx.bookingEnded}
           facts={ctx.agreedFacts}
           money={ctx.money}
         />
+        {ctx.happened ? (
+          <details className="group mt-3 border-t border-ink/10" data-client-happened="">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sn-md font-medium text-ink [&::-webkit-details-marker]:hidden">
+              What happened so far
+              <ChevronDown aria-hidden className="h-4 w-4 flex-none text-ink/40 transition-transform duration-sn-control ease-sn group-open:rotate-180" />
+            </summary>
+            <div className="pb-3 pt-1">{ctx.happened}</div>
+          </details>
+        ) : null}
       </div>
       {/* 🎂 The couple's cake design from the chat, and the order's making time (Cake Maker §03). Nothing when none. */}
       {ctx.money ? <CakeDesignOnOrder ctx={ctx} /> : null}

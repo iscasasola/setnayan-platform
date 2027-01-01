@@ -15,6 +15,7 @@
  * inside the RPC; a failed notify must never roll it back.
  */
 
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { routes } from '@/lib/routes';
 import { revalidatePath } from 'next/cache';
@@ -59,7 +60,7 @@ function redrawToday(raw: FormDataEntryValue | null): void {
 }
 /** An answer that did not go through is said under the button that was pressed (`NotThroughForm`), never silent. */
 type PaymentAnswer = { status: 'error'; message: string } | void;
-const ANSWER_IS_THE_OWNERS: PaymentAnswer = { status: 'error', message: 'Nothing was saved. The shop’s owner says a payment arrived. Ask them.' };
+const ANSWER_IS_NOT_YOURS: PaymentAnswer = { status: 'error', message: 'Nothing was saved. The owner, a Shop Manager or whoever handles this client says a payment arrived. Ask them.' };
 const ANSWER_NOT_SAVED: PaymentAnswer = { status: 'error', message: 'Your answer was not saved. Try again.' };
 /** No row to answer: the hosts removed the payment. A read that failed says so, and nothing is saved either way. */
 function noPaymentToAnswer(error: { message: string } | null): PaymentAnswer {
@@ -112,12 +113,13 @@ export async function confirmVendorPayment(formData: FormData): Promise<PaymentA
   // touch the row, but RPC EXECUTE is granted to authenticated, so call it via
   // the authed client — the function runs as definer + reads auth.uid() = us.
   const wasUnconfirmed = pay.vendor_confirmed_at == null;
+  await tellIfThisBookingIsAPlace(pay.vendor_id);
   const { error } = await supabase.rpc('confirm_vendor_payment', {
     p_payment_id: paymentId,
   });
   if (error) {
     console.error('[pay-confirm] confirm_vendor_payment failed:', error.message);
-    if (error.code === '42501') return ANSWER_IS_THE_OWNERS;
+    if (error.code === '42501') return ANSWER_IS_NOT_YOURS;
     return ANSWER_NOT_SAVED;
   }
 
@@ -218,6 +220,7 @@ export async function refuseVendorPayment(formData: FormData): Promise<PaymentAn
     .maybeSingle();
   if (!ev || ev.marketplace_vendor_id !== profile.vendor_profile_id) return;
 
+  await tellIfThisBookingIsAPlace(pay.vendor_id);
   const { data, error } = await supabase.rpc('refuse_vendor_payment', {
     p_payment_id: paymentId,
     p_reason: reason,

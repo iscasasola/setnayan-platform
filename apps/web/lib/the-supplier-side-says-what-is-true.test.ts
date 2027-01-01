@@ -81,7 +81,10 @@ test('M7 · the Live redirect never says "opens on" a day that is over', () => {
 test('M9 · the first-payment line never says "the the payment"', () => {
   const step = (amountCentavos: number | null) => ({ kind: 'first_payment_due', amountCentavos, resend: false }) as unknown as MoneyStep;
   assert.equal(moneyStepLine(step(null), 'vendor', 'Ana'), 'Waiting for the first payment');
-  assert.equal(moneyStepLine(step(null), 'couple', 'Liwanag'), 'First payment — due now');
+  // With no amount agreed nothing is due yet, as Budget says (it read "First payment — due now" until 31 Dec 2026).
+  assert.equal(moneyStepLine(step(null), 'couple', 'Liwanag'), 'The first payment comes next. No amount is set yet.');
+  assert.equal(moneyStepLine(step(null), 'couple', 'Liwanag', { planShown: true }), 'The first payment comes next.');
+  assert.match(moneyStepLine(step(2_250_000), 'couple', 'Liwanag')!, /^First payment ₱[\d,.]+ — due now$/);
   const withAmount = moneyStepLine(step(2_250_000), 'vendor', 'Ana')!;
   assert.match(withAmount, /^Waiting for the ₱[\d,.]+ first payment$/);
   assert.doesNotMatch(withAmount, /the the|the payment first/);

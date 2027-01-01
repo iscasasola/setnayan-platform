@@ -50,7 +50,7 @@ export function AttributeFieldRenderer({
   // The redraw (v3, 21 Nov 2026): "Required" is the drawing's small blue chip beside the name; Filter and "required if"
   // move into the field's ⓘ — every mark is kept, in fewer words on the row.
   const about = [
-    isFacet ? 'Couples can filter the marketplace by this.' : null,
+    isFacet ? 'Clients can filter the marketplace by this.' : null,
     def.required_if ? `Required if ${def.required_if.replaceAll('_', ' ')}.` : null,
   ].filter(Boolean);
   const hint = (

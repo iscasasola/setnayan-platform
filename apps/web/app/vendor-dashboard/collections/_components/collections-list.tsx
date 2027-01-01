@@ -109,6 +109,7 @@ export function CollectionsList({
   moodboard = null,
   songs = 'off',
   uploadFacts = null,
+  photosBy = null,
   vendorId,
   albumStats = ALBUM_STATS_UNREAD,
   show = 'all',
@@ -137,6 +138,8 @@ export function CollectionsList({
   songs?: { count: number; withVideo: number } | null | 'off';
   /** The ONE uploader's facts (free room, wallet) — the empty On my page's Upload opens the picker in place. */
   uploadFacts?: PortfolioUploadFacts | null;
+  /** Who adds the page's photos, said in place of the doors to somebody who doesn't. */
+  photosBy?: string | null;
   /** The shop — whose album opens are recorded ("Opened by you"). A lab's "lab" records nothing. */
   vendorId: string;
   /** Row 1's numbers — the two shipped counters and the shop's own opens (`lib/portfolio-albums.ts`). */
@@ -209,16 +212,16 @@ export function CollectionsList({
 
   /* ── ON MY PAGE — the page gallery ─────────────────────────────────────────── */
   const pagePhotos: OpenedPhotos = { title: SECTION_NAME.page, sub: rows.page?.line ?? '', urls: allPhotos, total: allPhotos.length, href: null, group: PAGE_GROUP };
-  const pageDoor: Door = uploadFacts ? { kind: 'upload', facts: uploadFacts } : { kind: 'link', label: 'Add photos', href: '#gallery-media', icon: Images };
+  const pageDoor: Door | null = photosBy ? null : uploadFacts ? { kind: 'upload', facts: uploadFacts } : { kind: 'link', label: 'Add photos', href: '#gallery-media', icon: Images };
   const onMyPage = (
     <PortfolioSection
       id="page"
       title={SECTION_NAME.page}
-      pill={allPhotos.length > 0 ? { kind: 'link', label: 'Edit', href: '#gallery-media', icon: Pencil } : null}
+      pill={allPhotos.length > 0 && !photosBy ? { kind: 'link', label: 'Edit', href: '#gallery-media', icon: Pencil } : null}
       rise={riseOf(rows.page?.line, allPhotos.length > 0 ? <PhotoGrid photos={pagePhotos} data="page" /> : null)}
     >
       {allPhotos.length === 0 ? (
-        <EmptyRail id="page" line="Nothing yet · your photos show here and on your page" door={pageDoor} icon={ic(Images)} />
+        <EmptyRail id="page" line={photosBy ?? 'Nothing yet · your photos show here and on your page'} door={pageDoor} icon={ic(Images)} />
       ) : (
         <Rail data="page">
           {allPhotos.slice(0, 12).map((u, i) => (
@@ -306,7 +309,7 @@ export function CollectionsList({
           <EmptyRail
             id="instagram"
             line={ig?.connected ? 'Connected · no posts pulled yet' : 'Not connected'}
-            door={{ kind: 'link', label: ig?.connected ? 'Sync now' : 'Connect', href: '#gallery-media', icon: AtSign }}
+            door={photosBy ? null : { kind: 'link', label: ig?.connected ? 'Sync now' : 'Connect', href: '#gallery-media', icon: AtSign }}
             icon={ic(AtSign)}
             unread={ig === null}
           />
@@ -332,7 +335,7 @@ export function CollectionsList({
         {looks === null || looks.length === 0 ? (
           <EmptyRail
             id="moodboard"
-            line={libraryOpen ? 'No sets yet · couples match your sets to their palette' : 'None approved yet'}
+            line={libraryOpen ? 'No sets yet · clients match your sets to their palette' : 'None approved yet'}
             door={libraryOpen ? libraryDoor : null}
             icon={ic(Palette)}
             unread={looks === null}
@@ -355,7 +358,7 @@ export function CollectionsList({
         {songs === null || songs.count === 0 ? (
           <EmptyRail
             id="songs"
-            line="No songs yet · couples request and preview from it"
+            line="No songs yet · clients request and preview from it"
             door={{ kind: 'link', label: 'Add a song', href: SONG_BANK_HREF, icon: Music }}
             icon={ic(Music)}
             unread={songs === null}
@@ -380,12 +383,12 @@ export function CollectionsList({
   const storiesSection = (
     <PortfolioSection
       id="stories"
-      title="Stories couples published"
+      title="Stories clients published"
       pill={stories && stories.length > 0 ? { kind: 'link', label: 'Share them', href: '/vendor-dashboard/shop/promote#share', icon: Share } : null}
       rise={riseOf(stories && stories.length > 0 ? n(stories.length, 'story', 'stories') : null, null, { title: 'Share them', line: 'Promote', href: '/vendor-dashboard/shop/promote#share' })}
     >
       {stories === null || stories.length === 0 ? (
-        <EmptyRail id="stories" line="None yet · a couple you worked with publishes their event to Stories" door={null} icon={ic(BookOpen)} unread={stories === null} />
+        <EmptyRail id="stories" line="None yet · a client you worked with publishes their event to Stories" door={null} icon={ic(BookOpen)} unread={stories === null} />
       ) : (
         <Rail data="stories">
           {stories.map((s) => (
@@ -411,7 +414,7 @@ export function CollectionsList({
         'albums',
         sorted(groups.events, (a) => a.title),
         '/vendor-dashboard/collections/albums',
-        'Nothing yet · fills when a couple shares their Papic photos with you',
+        'Nothing yet · fills when a client shares their Papic photos with you',
         { kind: 'link', label: 'Open Clients', href: '/vendor-dashboard/customers', icon: Users },
         ic(BookImage),
         groups.events && groups.events.length > 0 ? n(groups.events.length, 'event', 'events') : null,
@@ -427,8 +430,8 @@ export function CollectionsList({
     delivered: countSection(
         'delivered',
         '/vendor-dashboard/customers',
-        delivered && delivered.items > 0 ? n(delivered.couples, 'couple', 'couples') : null,
-        'Nothing yet · what you send a couple lands here',
+        delivered && delivered.items > 0 ? n(delivered.couples, 'client', 'clients') : null,
+        'Nothing yet · what you send a client lands here',
         { kind: 'link', label: 'Open Clients', href: '/vendor-dashboard/customers', icon: Send },
         ic(Send),
       ),
@@ -501,7 +504,7 @@ export function CollectionsList({
       body: (
         <>
           <div className="px-4 pt-3">
-            <VideoLinks initial={videoLinks} initialTitles={videoTitles} />
+            <VideoLinks vendorId={vendorId} initial={videoLinks} initialTitles={videoTitles} />
           </div>
           {sections.songs}
         </>
@@ -538,7 +541,7 @@ export function CollectionsList({
           </p>
         ) : null}
         {show === 'videos' ? null : everyAlbum.length === 0 ? (
-          <EmptyRail id="page" line="Nothing yet · your photos show here and on your page" door={pageDoor} icon={ic(Images)} />
+          <EmptyRail id="page" line={photosBy ?? 'Nothing yet · your photos show here and on your page'} door={pageDoor} icon={ic(Images)} />
         ) : rowAlbums.length === 0 ? nothing ? null : (
           <p className="px-4 pb-2 text-[14px] text-ink/65" data-portfolio-albums-none="">
             {needle ? `No album matches “${words.trim()}”.` : 'No albums of this kind yet.'}

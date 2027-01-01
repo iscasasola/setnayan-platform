@@ -47,7 +47,7 @@ export function RefinementsEditor({
       <div className="space-y-4" data-refinements-bare="">
         <input type="hidden" name="canonical_service" value={canonicalService} />
         <input type="hidden" name="refinement_keys" value={keys.join(',')} />
-        <p className="text-[13px] text-[color:var(--m-slate-2)]">Shared by every {leafLabel} card · couples filter by these.</p>
+        <p className="text-[13px] text-[color:var(--m-slate-2)]">Shared by every {leafLabel} card · clients filter by these.</p>
         {Object.entries(refinements.fields).map(([k, def]) => (
           <AttributeFieldRenderer key={k} fieldKey={k} def={def} initial={initial[k]} isFacet={facetSet.has(k)} />
         ))}
@@ -81,7 +81,7 @@ export function RefinementsEditor({
             Refinements
           </p>
           <p className="mt-0.5 text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
-            Tag your {leafLabel} details — couples filter by these. Applies to
+            Tag your {leafLabel} details — clients filter by these. Applies to
             all your {leafLabel} listings.
           </p>
         </div>

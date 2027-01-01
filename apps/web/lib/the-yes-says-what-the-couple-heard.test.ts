@@ -2,7 +2,7 @@
  * the-yes-says-what-the-couple-heard.test.ts — AFTER AGREE, THE SUPPLIER IS TOLD WHAT THE COUPLE WAS ACTUALLY TOLD.
  *
  * Batch-5 supplier-needs audit (`SUPPLIER_NEEDS_CHECKLIST_2026-10-14.md` § B, F9, 2026-10-14): after Agree the
- * supplier always read "The couple has been told…" — but when the yes leaves a BILLED, UNPAID booking fee,
+ * supplier always read "The hosts have been told…" — but when the yes leaves a BILLED, UNPAID booking fee,
  * `vendorAgreeToLock` HOLDS the couple's "said yes" / "your booking is confirmed" back until the fee settles
  * (#6511, owner 2026-10-07). The sentence was false, and the supplier was never told that paying the fee is what
  * lets the couple know.
@@ -28,15 +28,15 @@ test('1 · a billed yes says the couple was told (decision 4, option B), that th
   const held = lockAgreeNotice('ok', { feeHeld: true })!;
   assert.equal(held.tone, 'ok');
   // ⏳ 9 Dec 2026, decision 4 (option B): the couple hears the yes at once, so the supplier is told exactly that.
-  assert.match(held.text, /The couple has been told/);
+  assert.match(held.text, /The hosts have been told/);
   assert.doesNotMatch(held.text, /once it is paid/, 'the old held-back sentence survived the ruling');
-  assert.match(held.text, /it stands for the couple whatever happens/);
-  assert.match(held.text, /7 days after the couple’s first payment/);
+  assert.match(held.text, /it stands for the hosts whatever happens/);
+  assert.match(held.text, /7 days after the hosts’ first payment/);
   assert.deepEqual(held.door, { label: 'Pay the booking fee', href: '/vendor-dashboard/booking-fees' });
   // 💳 With the fee named on the way back, Pay opens THAT fee's pay page (plan #8939 § 8 item 1).
   assert.deepEqual(lockAgreeNotice('ok', { feeHeld: true, payHref: '/pay/SN4K7P2M9Q' })!.door, { label: 'Pay the booking fee', href: '/pay/SN4K7P2M9Q' });
   for (const told of [lockAgreeNotice('ok', { feeHeld: false })!, lockAgreeNotice('ok')!]) {
-    assert.match(told.text, /The couple has been told/);
+    assert.match(told.text, /The hosts have been told/);
     assert.equal(told.door, undefined);
   }
   assert.equal(lockAgreeFeeHeld(LOCK_AGREE_FEE_HELD), true);

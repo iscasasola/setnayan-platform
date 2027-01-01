@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { reportAbout, reportMovesUpWords } from './force-majeure';
+import { reportAbout, reportMovesUpWords, reportSettledWords } from './force-majeure';
 import { givenTodayRows } from './given-clients-today';
 import { isTodayNeed } from './supplier-today-v2';
 import { todayNeedOf } from './supplier-today';
@@ -84,6 +84,26 @@ test('the owner, the Shop Managers and the holder are told once each, only the o
     assert.deepEqual(sent.map((n) => n.userId).sort(), ['both', 'manager']);
     assert.ok(sent.every((n) => n.inAppOnly === true));
     assert.match(String(sent[0]!.body), /^They sent it to Setnayan/);
+    // Settled: the same people hear the outcome and the note the hosts read, in the app alone.
+    const { tellShopReportSettled } = need('./shop-notice.server') as typeof import('./shop-notice.server');
+    sent.length = 0;
+    handler = 'm3';
+    await tellShopReportSettled({ vendorProfileId: 'shop1', eventId: 'e1', outcome: 'Dismissed', note: ' Nothing was cancelled. ' });
+    assert.deepEqual(sent.map((n) => n.userId).sort(), ['both', 'holder', 'manager', 'owner']);
+    assert.ok(sent.every((n) => n.inAppOnly === true && n.type === 'dispute_resolved'));
+    assert.equal(sent[0]!.title, 'Bea & Sam: the reported problem is settled');
+    assert.equal(sent[0]!.body, 'Setnayan’s answer: Dismissed. Nothing was cancelled.');
+    // About the delivery: the same people, nobody by email, and the same people once more when the hosts say it is sorted.
+    const { tellShopItIsSorted } = need('./shop-notice.server') as typeof import('./shop-notice.server');
+    for (const [tell, type] of [
+      [() => tellShopOfReport({ vendorProfileId: 'shop1', eventId: 'e1', about: 'They say you didn’t come', except: 'host', theyReadIt: true }), 'dispute_filed'],
+      [() => tellShopItIsSorted({ vendorProfileId: 'shop1', eventId: 'e1', except: 'host' }), 'completion_accepted'],
+    ] as const) {
+      sent.length = 0;
+      await tell();
+      assert.deepEqual(sent.map((n) => n.userId).sort(), ['both', 'holder', 'manager', 'owner']);
+      assert.ok(sent.every((n) => n.inAppOnly === true && n.type === type));
+    }
   } finally {
     Mod._load = load;
   }
@@ -91,6 +111,17 @@ test('the owner, the Shop Managers and the holder are told once each, only the o
   const call = /await tellShopOfReport\(\{([^}]*)\}\)/.exec(action);
   assert.ok(call, 'a report tells nobody in the shop');
   assert.doesNotMatch(call![1]!, /description|evidence/);
+});
+
+test('the desk’s note is read by both sides, and says so above the box', () => {
+  assert.equal(reportSettledWords({ eventName: 'Bea & Sam', outcome: 'Resolved', note: null }).body, 'Setnayan’s answer: Resolved.');
+  const desk = file('app/admin/force-majeure/[flagId]/page.tsx');
+  const says = desk.indexOf('{REPORT_NOTE_IS_READ_BY}');
+  assert.ok(says > 0 && says < desk.indexOf('name="resolution_notes"'), 'whoever writes the note is not told who reads it');
+  const settle = file('app/admin/force-majeure/actions.ts');
+  const couple = settle.indexOf('body:\n          notes ??');
+  const shop = /await tellShopReportSettled\(\{([^}]*)\}\)/.exec(settle);
+  assert.ok(couple > 0 && shop && /note: notes,/.test(shop[1]!), 'the two sides read different words');
 });
 
 test('the hosts read who is told before they send it', () => {
@@ -149,4 +180,13 @@ test('what somebody can’t do is not on their list, and a chat they may not ope
   assert.match(today, /done: raw\.closed\.payments \? doneWithoutPayments\(raw\.done\) : raw\.done/);
   assert.match(file('app/vendor-dashboard/clients/[eventId]/_pages/chat.tsx'), /threadMayBeHidden \? 'No conversation with this client is open to you\./);
   assert.match(file('app/vendor-dashboard/clients/[eventId]/page.tsx'), /threadMayBeHidden: !threadId && !mayBuy/);
+});
+
+test('a role that cannot read the shop’s list is told so, never "No disputes"', () => {
+  const page = file('app/vendor-dashboard/disputes/page.tsx');
+  const gate = page.indexOf('!canManageVendor(role)');
+  // Both reads run together since 31 Dec 2026, so each CALL is looked for, not the word before it.
+  assert.ok(gate > 0 && gate < page.indexOf('readVendorDisputes<DisputeRow>('), 'the role is asked before the list is read');
+  assert.ok(gate < page.indexOf('readOpenReports(createAdminClient()'), 'and before the open reports are counted');
+  assert.match(page, /data-disputes-closed/);
 });

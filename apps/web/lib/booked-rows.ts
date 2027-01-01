@@ -33,6 +33,7 @@
  *
  * Pure: no React, no I/O, no clock of its own (`now` is a parameter).
  */
+import { formatPhp } from '@/lib/php';
 import { keysForGroup, suggestedChapters } from '@/lib/trade-chapters';
 import type { DefaultChapterKey } from '@/lib/schedule';
 import { waitingDueWords } from './payment-day-waits';
@@ -299,8 +300,8 @@ export type WaitingRow = {
 export type BookedView = {
   waiting: WaitingRow[];
   booked: BookedRow[];
-  /** Booked suppliers with no price recorded. */
-  unpriced: number;
+  /** Booked suppliers with no price recorded. `null` = this seat reads no money, so neither "no price" nor "every price set". */
+  unpriced: number | null;
   /** 📍 Booked suppliers on no chapter yet, while the event has chapters ("· 2 need a chapter"). */
   needWhere: number;
 };
@@ -340,6 +341,8 @@ export const BOOKED_EMPTY = 'Nothing booked yet — book from Find or from your 
  *  in words a host uses: the row has no agreed price yet, so the budget cannot count it. The open card's button is
  *  "Set price" (`cardVerbWords`). */
 export const NEXT_SET_PRICE = 'add their price so your budget counts it';
+/** A seat without Budget & payments: what a booking costs and what is due are the hosts', and never read as "no price". */
+export const NEXT_WITH_THE_HOSTS = 'payments are with the hosts';
 /** The supplier group of the ledger did not answer. Never "nothing due". */
 export const NEXT_MONEY_UNREAD = 'we couldn’t check your payments';
 
@@ -408,6 +411,7 @@ function bookedRowOf(
     marks: ReadonlyMap<string, ScheduleMarkFacts> | null | undefined;
     crewCalls?: ReadonlyMap<string, OwnClocks> | null | undefined;
     plansKnown: boolean;
+    moneyHidden: boolean;
     chapters: readonly WhereChapter[] | null | undefined;
     venues: ReadonlyMap<string, string>;
     tradeChapters: ReadonlyMap<string, readonly DefaultChapterKey[]> | null | undefined;
@@ -430,7 +434,7 @@ function bookedRowOf(
     service: team.service,
     groupId: f.groupId,
     own: f.own,
-    pill: team.pill,
+    pill: extra.moneyHidden && team.pill.text === BOOK_STATUS_PAY ? { text: 'Booked', tone: 'ok' as const } : team.pill,
     priced,
     money: money ? { agreedPhp: money.agreedPhp, paidPhp: money.paidPhp, owedPhp: money.owedPhp } : null,
     feeds: feedsFor(f.groupId),
@@ -480,6 +484,7 @@ function bookedRowOf(
   if (team.action?.kind === 'review') return withVerbs(said(team.next, true), verb('review', { main: true }));
   // 🤝 Registered after the event: no payment is the next step, whatever plan or price stands on the row.
   if (team.registeredAfter) return withVerbs(said(PAYMENTS_NOT_TRACKED, false), verb('payments', { main: true, quiet: true }));
+  if (extra.moneyHidden) return withVerbs(said(NEXT_WITH_THE_HOSTS, false), verb('payments', { main: true, quiet: true }));
   if (!priced) return withVerbs({ kind: 'set_price' }, verb('set_price', { main: true }));
 
   // The shipped first-payment step (`depositStepOf`, through `teamRowOf`).
@@ -521,7 +526,8 @@ function bookedRowOf(
     return withVerbs(said(team.next, false), verb('payments', { main: true, quiet: true }));
   }
   // Money is owed with no date on it: the payment door is the next step.
-  if (money !== null && money.owedPhp > 0) return withVerbs(said(team.next, false), verb('pay', { main: true }));
+  // Never "all set" while something is still to pay (walk, 1 Jan 2027): a host would miss it.
+  if (money !== null && money.owedPhp > 0) return withVerbs(said(`${formatPhp(money.owedPhp)} still to pay`, false), verb('pay', { main: true }));
   if (money !== null && money.agreedPhp > 0) {
     return withVerbs({ kind: 'paid_in_full', paidPhp: money.paidPhp }, verb('payments', { main: true, quiet: true }));
   }
@@ -568,6 +574,8 @@ export function bookedView(args: {
   rows: readonly TeamRow[];
   facts: readonly BookedFacts[];
   money: readonly SupplierRow[] | null;
+  /** The person looking has no Budget & payments on this event (`isDelegateWithoutArea(viewer, 'budget')`). */
+  moneyHidden?: boolean;
   plans?: ReadonlyMap<string, PlanProgress> | null;
   /**
    * `readBookedRoomSizes` — each booked venue's stated room size. `null` = that
@@ -634,6 +642,7 @@ export function bookedView(args: {
           marks: args.marks,
           crewCalls: args.crewCalls,
           plansKnown: args.plans !== null,
+          moneyHidden: args.moneyHidden === true,
           chapters: args.chapters,
           venues,
           tradeChapters: args.tradeChapters,
@@ -641,7 +650,7 @@ export function bookedView(args: {
       );
     }
   }
-  return { waiting, booked, unpriced: booked.filter((b) => !b.priced).length, needWhere: needWhereCount(booked.map((b) => b.where)) };
+  return { waiting, booked, unpriced: args.moneyHidden === true ? null : booked.filter((b) => !b.priced).length, needWhere: needWhereCount(booked.map((b) => b.where)) };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

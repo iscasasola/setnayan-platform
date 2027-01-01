@@ -349,7 +349,7 @@ export function SpaceSheet({
                   </>
                 ) : null}
                 {kind === 'vehicle' ? <TypedRow name="Colour" value={colour} maxLength={40} placeholder="White" onKeep={(t) => setColour(t)} /> : null}
-                {kind === 'room' ? <p className="py-2 text-[13px] text-ink/70">Couples see the room type, never its number.</p> : null}
+                {kind === 'room' ? <p className="py-2 text-[13px] text-ink/70">Clients see the room type, never its number.</p> : null}
                 {kind === 'cart' ? <p className="py-2 text-[13px] text-ink/70">A card can use any free one.</p> : null}
               </FormRows>
             </Fold>
@@ -358,7 +358,7 @@ export function SpaceSheet({
 
         {editing && (kind === 'hall' || kind === 'room') ? (
           <div className="mt-2 border-t border-ink/10" data-space-base-layout="">
-            <Fold title="Base layout" line="Doors and usual tables · couples’ plans start on it" open={layoutOpen} onOpenChange={setLayoutOpen}>
+            <Fold title="Base layout" line="Doors and usual tables · clients’ plans start on it" open={layoutOpen} onOpenChange={setLayoutOpen}>
               <BaseLayout spaceId={editing.id} tables={tables} run={run} floorPlanOpen={proOpen} />
             </Fold>
           </div>

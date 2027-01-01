@@ -39,6 +39,7 @@ export const PUSH_LEVEL: Record<NotificationType, PushLevel> = {
   booking_cancelled: 'urgent',
   force_majeure_filed: 'urgent', // a supplier cannot make it
   security_alert: 'urgent',
+  control_room_note: 'urgent', // a note to the emcee from whoever runs the day: worth nothing an hour later
   schedule_shifted: 'urgent', // the floor retimed the day by +N — the event-day schedule change
 
   // ── NORMAL ── RSVPs · chat · inquiries and quotes · bookings · what somebody is waiting on

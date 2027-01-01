@@ -24,6 +24,10 @@ const me = new AsyncLocalStorage<string>();
 let tick = 0;
 let paysForShop = true;
 let unread = false;
+let shopBill = false;
+let onHold: boolean | 'unread' = false;
+/** What Maya was asked to open. */
+let mayaAsked = 0;
 /** Runs once, while a Maya page is being opened. */
 let meanwhile: (() => Promise<unknown>) | null = null;
 const NAMES: Record<string, string> = { owner: 'Lia', manager: 'Ben' };
@@ -82,7 +86,7 @@ const STUBS: Record<string, unknown> = {
   '@/lib/supabase/admin': { createAdminClient: client, createMoneyWriterClient: client },
   '@/lib/payable-by-reference': {
     fetchPayableByReference: async (_c: unknown, reference: string, viewer: string) => ({
-      orderId: ORDER, reference, eventId: 'event', ownerUserId: 'owner', isBookingFee: true, title: 'Booking fee', amountPhp: 1000, status: 'awaiting_payment', paysForShop: viewer !== 'owner' && paysForShop,
+      orderId: ORDER, reference, eventId: shopBill ? null : 'event', ownerUserId: 'owner', isBookingFee: !shopBill, isShopBill: shopBill, title: shopBill ? 'Pro plan' : 'Booking fee', amountPhp: 1000, status: 'awaiting_payment', paysForShop: viewer !== 'owner' && paysForShop, onHold,
     }),
   },
   '@/lib/notification-emit': { emitNotification: async (n: (typeof told)[number]) => void told.push(n) },
@@ -97,7 +101,7 @@ const STUBS: Record<string, unknown> = {
   '@/lib/maya-checkout.server': {
     readMayaGate: async () => ({ state: { open: true }, config: { checkoutEndpoint: 'https://live.sample.test' }, enabled: true }),
     isInternalUser: async () => true,
-    createMayaCheckout: async () => ({ ok: true, checkoutId: `m${++tick}`, environment: 'production', redirectUrl: 'https://maya.sample.test' }),
+    createMayaCheckout: async () => (mayaAsked++, { ok: true, checkoutId: `m${++tick}`, environment: 'production', redirectUrl: 'https://maya.sample.test' }),
     recordMayaCheckout: async (r: { checkoutId: string; orderId: string; userId: string }) => {
       (db.maya_checkouts ??= []).push({ checkout_id: r.checkoutId, order_id: r.orderId, user_id: r.userId, status: 'created' });
       const go = meanwhile;
@@ -136,6 +140,9 @@ beforeEach(() => {
   team.length = 0;
   paysForShop = true;
   unread = false;
+  shopBill = false;
+  onHold = false;
+  mayaAsked = 0;
   meanwhile = null;
 });
 
@@ -184,6 +191,17 @@ test('both at the same moment: one receipt, and the other one reads it', async (
   assert.equal(out.filter((o) => o === 'sent').length, 1, out.join(' | '));
   assert.equal(out.filter((o) => /already sent a payment/.test(String(o))).length, 1);
   assert.equal(team.length, 1);
+});
+
+test('a fee on hold: Maya is never asked, for the owner or a Shop Manager; a bank receipt is still taken', async () => {
+  onHold = true;
+  for (const who of ['owner', 'manager']) assert.match(String(await press(who, 'maya')), /^Your booking fee of ₱1,000 is on hold\./);
+  onHold = 'unread';
+  for (const who of ['owner', 'manager']) assert.match(String(await press(who, 'maya')), /^We couldn’t check/);
+  assert.deepEqual([mayaAsked, db.maya_checkouts], [0, []]);
+  onHold = true;
+  assert.equal(await press('manager', 'receipt'), 'sent');
+  assert.deepEqual(receipts(), ['manager']);
 });
 
 test('two Maya pages, one after the other or at the same moment: never two open', async () => {
@@ -256,7 +274,7 @@ test('a Maya page that was given up frees the bill, also with an older one behin
 test('past an open Maya page there is only the receipt form', () => {
   const page = readFileSync(path.join(process.cwd(), 'app/pay/[reference]/page.tsx'), 'utf8');
   const panel = readFileSync(path.join(process.cwd(), 'app/pay/[reference]/_components/pay-panel.tsx'), 'utf8');
-  assert.match(page, /receiptOnly=\{pastMaya\}/);
+  assert.match(page, /receiptOnly=\{pastMaya \|\| payable\.onHold === true\}/);
   // Whatever the address says, and with no way to a step that shows how to pay.
   assert.match(panel, /useState<PayStage>\(receiptOnly \? PROOF_STAGE :/);
   assert.match(panel, /if \(receiptOnly\) return;\n\s*const onPop/);
@@ -291,6 +309,23 @@ test('what one sent is no reference, picture or note to the other', () => {
   assert.equal(paymentRefusedWords(seen), RECEIPT_REFUSED_TO_OTHERS);
   assert.doesNotMatch(RECEIPT_REFUSED_TO_OTHERS, /Wrong account/);
   assert.match(String(paymentRefusedWords(asSeenByTheOtherPayer([row], 'manager'))), /Wrong account/);
+});
+
+test('a bill of the shop itself: a second person pays it, never twice, and whoever started it hears once', async () => {
+  shopBill = true;
+  assert.equal(await press('manager', 'receipt'), 'sent');
+  assert.match(String(await press('owner', 'receipt')), /^Ben already sent a payment for this on /);
+  assert.match(String(await press('owner', 'maya')), /^Ben already sent a payment/);
+  assert.deepEqual(receipts(), ['manager']);
+  assert.deepEqual(told.map((t) => [t.userId, t.title, t.inAppOnly]), [['owner', 'Ben sent the payment for Pro plan', true]]);
+  db.payments = [];
+  const out = await Promise.all([press('owner', 'receipt'), press('manager', 'receipt')]);
+  assert.equal(receipts().length, 1, out.join(' | '));
+  db.payments = [];
+  assert.equal(await press('manager', 'maya'), 'maya');
+  assert.match(String(await press('owner', 'maya')), /^Ben opened a Maya payment for this on /);
+  unread = true;
+  assert.match(String(await press('owner', 'receipt')), /^We couldn’t check whether this was already paid/);
 });
 
 test('no name on the account still says that it was sent', () => {

@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
-import { emitShopNotice } from '@/lib/shop-notice.server';
+import { emitShopNotice, tellShopItIsSorted, tellShopOfReport } from '@/lib/shop-notice.server';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
 import { createReview, isHostReviewer, parseReviewerDisplay, type ReviewAxis } from '@/lib/reviews';
 import {
@@ -18,108 +18,10 @@ import { refuseLimitedHelper } from '@/lib/host-gate';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { routes } from '@/lib/routes';
+import { logQueryError } from '@/lib/supabase/error-detect';
+import { closeBookingReport, fileBookingReport } from '@/lib/booking-report.server';
+import { REPORT_WORDS_MAX, reportKindOf, reportSaid, reportWords } from '@/lib/booking-report';
 import { AFTER_THE_DAY_ADD_COLUMNS, addsStillTaken, afterTheDayAdds } from '@/lib/after-the-day-adds';
-
-/**
- * Open a vendor_disputes row so the demotion cron has input (cross-account QA,
- * 2026-06-19). Before this, `vendor_disputes` was orphaned for INSERT — the
- * couple-side completion→non-delivery flow flipped `event_vendors.completion_status`
- * to 'disputed' but never wrote a `vendor_disputes` row, so the 30-day
- * demote-to-coming_soon cron (api/admin/cron/dispute-counter) had nothing to
- * count and the chain was severed.
- *
- * Constraints honored:
- *  • vendor_disputes.vendor_profile_id is NOT NULL + FK → vendor_profiles. We
- *    resolve it from event_vendors.marketplace_vendor_id; if the booking is an
- *    off-platform/manual vendor with no marketplace profile we SKIP (there's
- *    nothing for the cron to demote and the FK would reject anyway).
- *  • CHECK (payout_id IS NOT NULL OR order_id IS NOT NULL): we link the most
- *    recent matching order when one exists. When neither an order nor a payout
- *    is on file (the common case — vendor money is off-platform), the insert
- *    can't satisfy the CHECK, so the whole helper is fail-soft: the caller's
- *    completion write must always commit regardless.
- *  • Idempotent: re-reporting the same event+vendor must not stack duplicate
- *    open disputes. vendor_disputes has no event_id column, so we dedupe on the
- *    linked order_id when present, else on (vendor_profile_id, opened_by, open).
- *
- * Returns void; never throws — wrapped fail-soft by design.
- */
-async function openCompletionDispute(
-  admin: ReturnType<typeof createAdminClient>,
-  args: {
-    eventId: string;
-    vendorId: string; // event_vendors.vendor_id (the UUID PK)
-    openedByUserId: string | null;
-    category: 'no_show' | 'quality_issue';
-    description: string;
-  },
-): Promise<void> {
-  try {
-    // 1. Resolve the marketplace vendor_profile_id for this booking.
-    const { data: evRow } = await admin
-      .from('event_vendors')
-      .select('marketplace_vendor_id')
-      .eq('event_id', args.eventId)
-      .eq('vendor_id', args.vendorId)
-      .maybeSingle();
-    const vendorProfileId =
-      (evRow as { marketplace_vendor_id: string | null } | null)
-        ?.marketplace_vendor_id ?? null;
-    if (!vendorProfileId) return; // off-platform vendor — nothing to demote.
-
-    // 2. Find a linked order for the CHECK (payout_id OR order_id). orders.vendor_profile_id
-    //    is usually NULL today (couple-side orders rarely pin a vendor), so this
-    //    may be null — in which case the insert below will fail the CHECK and be
-    //    swallowed by the outer catch. That's acceptable: the demotion chain is
-    //    re-armed for the orders that DO link a vendor, and is a no-op (logged)
-    //    otherwise, while the caller's completion write always commits.
-    const { data: orderRow } = await admin
-      .from('orders')
-      .select('order_id')
-      .eq('event_id', args.eventId)
-      .eq('vendor_profile_id', vendorProfileId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const orderId = (orderRow as { order_id: string } | null)?.order_id ?? null;
-
-    // 3. Idempotency — don't stack duplicate OPEN disputes for the same booking.
-    let dedupe = admin
-      .from('vendor_disputes')
-      .select('dispute_id')
-      .eq('vendor_profile_id', vendorProfileId)
-      .eq('status', 'open');
-    dedupe = orderId
-      ? dedupe.eq('order_id', orderId)
-      : args.openedByUserId
-        ? dedupe.eq('opened_by_user_id', args.openedByUserId).eq('category', args.category)
-        : dedupe.eq('category', args.category);
-    const { data: existing } = await dedupe.limit(1).maybeSingle();
-    if (existing) return; // already an open dispute for this booking.
-
-    // 4. Insert. counts_toward_demotion=true so the cron's rolling window picks
-    //    it up (status defaults to 'open'). order_id only when found.
-    const { error: insErr } = await admin.from('vendor_disputes').insert({
-      vendor_profile_id: vendorProfileId,
-      order_id: orderId,
-      opened_by_user_id: args.openedByUserId,
-      category: args.category,
-      description: args.description,
-      counts_toward_demotion: true,
-    });
-    if (insErr) {
-      // eslint-disable-next-line no-console
-      console.error(
-        `[openCompletionDispute] insert skipped (event_id=${args.eventId} vendor_id=${args.vendorId}):`,
-        insErr.message,
-      );
-    }
-  } catch (e) {
-    // Fail-soft — the caller's completion write is the primary action.
-    // eslint-disable-next-line no-console
-    console.error('[openCompletionDispute] failed (non-fatal):', e);
-  }
-}
 
 /** Star-rated axes submitted by StarRatingInput (1–5 continuous). */
 const STAR_AXES: ReadonlyArray<ReviewAxis> = [
@@ -497,7 +399,9 @@ export async function coupleConfirmReceived(formData: FormData) {
   // marketplace_vendor_id + vendor_name in the same round-trip — both feed the
   // vendor-side notify + score recompute below, which must fire ONCE, on the
   // real first confirm only.
-  const { data: confirmedRows } = await admin
+  // "It's sorted. I got everything" is the same yes, said after a report. One the team has already upheld stays with them.
+  const back = `/dashboard/${eventId}/vendors/${vendorId}/review`;
+  const { data: confirmedRows, error: confirmError } = await admin
     .from('event_vendors')
     .update({
       customer_confirmed_received_at: new Date().toISOString(),
@@ -507,7 +411,19 @@ export async function coupleConfirmReceived(formData: FormData) {
     .eq('vendor_id', vendorId)
     .not('service_marked_complete_at', 'is', null) // only after the vendor marked complete
     .is('customer_confirmed_received_at', null) // idempotent
+    .or('completion_status.neq.disputed,completion_resolved_at.is.null')
     .select('marketplace_vendor_id, vendor_name');
+  if (confirmError) {
+    logQueryError('coupleConfirmReceived', confirmError, { event_id: eventId, vendor_id: vendorId }, 'graceful_degrade');
+    redirect(`${back}?confirm=failed`);
+  }
+  // No row changed: it was confirmed, marked back or decided meanwhile. Nobody is told, and the page says what stands.
+  if (!confirmedRows?.length) {
+    revalidatePath(back);
+    redirect(`${back}?confirm=stands`);
+  }
+  // Only a report of THIS booking that is still open: a decision of the team's is never touched.
+  const reportClosed = await closeBookingReport(admin, vendorId);
 
   const confirmed = (confirmedRows ?? [])[0] as
     | { marketplace_vendor_id: string | null; vendor_name: string | null }
@@ -533,7 +449,9 @@ export async function coupleConfirmReceived(formData: FormData) {
         admin.from('events').select(`display_name, ${AFTER_THE_DAY_ADD_COLUMNS}`).eq('event_id', eventId).maybeSingle(),
       ]);
       const vendorUserId = (profileRow as { user_id: string | null } | null)?.user_id ?? null;
-      if (vendorUserId) {
+      if (reportClosed) {
+        await tellShopItIsSorted({ vendorProfileId: marketplaceVendorId, eventId, except: user.id });
+      } else if (vendorUserId) {
         const coupleName =
           (eventRow as { display_name: string | null } | null)?.display_name ?? 'The hosts';
         const day = eventRow as { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null; archived?: boolean | null } | null;
@@ -575,16 +493,18 @@ export async function coupleConfirmReceived(formData: FormData) {
     sweepShopBadgesAfter(marketplaceVendorId);
   }
 
-  revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/review`);
-  redirect(`/dashboard/${eventId}/vendors/${vendorId}/review`);
+  revalidatePath(back);
+  // One that is still open after this (it couldn't be closed, or it is from before bookings were named) is said on the page.
+  redirect(back);
 }
 
 /**
- * Host-side non-delivery report — the other branch of the §6.1 handshake.
- * Admits the couple OR a delegated coordinator via the same canonical
- * `.in('member_type', ['couple','coordinator'])` membership check (lifecycle
- * spec: "coordinator is the delegated host"). Writes via the admin client and
- * is idempotent (can't dispute an already-confirmed delivery).
+ * Host-side problem report, the other branch of the §6.1 handshake: "They didn't come" or "Something is missing or not
+ * right", with the hosts' own words. Admits the couple OR a delegated coordinator through the same membership check.
+ *
+ * The booking and the report stand or fall together: when the report can't be filed the booking goes back to where it was
+ * and the page says nothing was reported. Only a real change tells the shop. A booking that already says "reported" while
+ * Setnayan has nothing (from before bookings could be named) can be sent from the same press.
  */
 export async function coupleReportNonDelivery(formData: FormData) {
   await refuseLimitedHelper(formData.get('event_id'), null);
@@ -607,32 +527,83 @@ export async function coupleReportNonDelivery(formData: FormData) {
     .maybeSingle();
   if (!membership) redirect(`/dashboard/${eventId}`);
 
+  const back = `/dashboard/${eventId}/vendors/${vendorId}/review`;
+  const category = reportKindOf(formData.get('what'));
+  if (!category) redirect(`${back}?report=pick`);
+  const typed = String(formData.get('words') ?? '').trim();
+  if (typed.length > REPORT_WORDS_MAX) redirect(`${back}?report=long`);
+
   const admin = createAdminClient();
-  await admin
+  const { data: before, error: beforeError } = await admin
     .from('event_vendors')
-    .update({
-      completion_status: 'disputed',
-      completion_disputed_at: new Date().toISOString(),
-    })
+    .select('marketplace_vendor_id, completion_status, completion_resolved_at')
     .eq('event_id', eventId)
     .eq('vendor_id', vendorId)
-    .neq('completion_status', 'confirmed'); // can't dispute an already-confirmed delivery
+    .maybeSingle();
+  if (beforeError) {
+    logQueryError('coupleReportNonDelivery.booking', beforeError, { event_id: eventId, vendor_id: vendorId }, 'graceful_degrade');
+    redirect(`${back}?report=failed`);
+  }
+  const booking = before as { marketplace_vendor_id: string | null; completion_status: string; completion_resolved_at: string | null } | null;
+  const reportedBefore = booking?.completion_status === 'disputed' && !booking.completion_resolved_at;
 
-  // Re-arm the demotion chain (cross-account QA, 2026-06-19): also open a
-  // vendor_disputes row so the 30-day dispute-counter cron can see it. The
-  // helper is idempotent + fail-soft, so a repeat report or an off-platform
-  // vendor is a safe no-op and never blocks the completion write above.
-  await openCompletionDispute(admin, {
-    eventId,
-    vendorId,
-    openedByUserId: user.id,
-    category: 'no_show',
-    description:
-      'Couple reported non-delivery via the completion handshake — the service was not delivered.',
-  });
+  const at = new Date().toISOString();
+  if (!reportedBefore) {
+    const { data: changed, error } = await admin
+      .from('event_vendors')
+      .update({ completion_status: 'disputed', completion_disputed_at: at })
+      .eq('event_id', eventId)
+      .eq('vendor_id', vendorId)
+      .in('completion_status', ['awaiting_vendor', 'vendor_marked']) // never an already-confirmed delivery
+      .select('vendor_id');
+    if (error) {
+      logQueryError('coupleReportNonDelivery', error, { event_id: eventId, vendor_id: vendorId }, 'graceful_degrade');
+      redirect(`${back}?report=failed`);
+    }
+    if (!changed?.length) {
+      revalidatePath(back);
+      redirect(`${back}?report=stands`);
+    }
+  }
 
-  revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/review`);
-  redirect(`/dashboard/${eventId}/vendors/${vendorId}/review`);
+  const vendorProfileId = booking?.marketplace_vendor_id ?? null;
+  if (vendorProfileId) {
+    const filed = await fileBookingReport(
+      admin,
+      { eventId, eventVendorId: vendorId, vendorProfileId },
+      { openedByUserId: user.id, category, description: reportWords(category, typed) },
+    );
+    if (filed === 'failed') {
+      // Put back only what this press changed. If that fails too, the page still reads that Setnayan has no report.
+      if (!reportedBefore) {
+        const { error } = await admin
+          .from('event_vendors')
+          .update({ completion_status: booking!.completion_status, completion_disputed_at: null })
+          .eq('event_id', eventId)
+          .eq('vendor_id', vendorId)
+          .eq('completion_status', 'disputed')
+          .eq('completion_disputed_at', at);
+        if (error) logQueryError('coupleReportNonDelivery.undo', error, { event_id: eventId, vendor_id: vendorId }, 'graceful_degrade');
+      }
+      revalidatePath(back);
+      redirect(`${back}?report=failed`);
+    }
+    if (filed === 'already' && reportedBefore) {
+      revalidatePath(back);
+      redirect(`${back}?report=already`);
+    }
+    if (filed === 'filed') {
+      try {
+        await tellShopOfReport({ vendorProfileId, eventId, about: reportSaid(category), except: user.id, theyReadIt: true });
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.error('[coupleReportNonDelivery] shop notice failed (non-fatal):', e);
+      }
+    }
+  }
+
+  revalidatePath(back);
+  redirect(back);
 }
 
 /**

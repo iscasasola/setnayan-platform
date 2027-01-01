@@ -35,7 +35,7 @@ export function SetupQrStep({ svg, url, title }: { svg: string | null; url: stri
           </p>
           <p className="flex items-start gap-2.5">
             <ImageIcon aria-hidden className="mt-0.5 h-4 w-4 flex-none text-sn-accent" strokeWidth={1.9} />
-            <span>Put it on your photos, posts and cards so couples find you.</span>
+            <span>Put it on your photos, posts and cards so clients find you.</span>
           </p>
         </div>
       }

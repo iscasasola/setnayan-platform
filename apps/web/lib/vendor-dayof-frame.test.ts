@@ -38,6 +38,7 @@ import {
   type VendorSpecializationSet,
 } from './vendor-specialization-gate';
 import type { DayOfModuleId } from './vendor-dayof-modules';
+import { bookedForOf, type BookedFor } from './vendor-event-roles';
 
 /** A realistic enabled-module list, in the console's own order. The exact
  *  contents do not matter — the point is that it comes back unchanged. */
@@ -65,12 +66,14 @@ function accessFor(
   tier: string | null,
   expiry: string | null = null,
   verified: boolean | null = true,
+  booked?: BookedFor,
 ): VendorSpecializationAccess {
   return resolveVendorSpecializationAccess({
     subscription: tier === null ? null : { tier_state: tier, tier_expires_at: expiry },
     services,
     freeSets: PAYWALL_FIXTURE_FREE_SETS,
     verified,
+    booked,
   });
 }
 
@@ -89,6 +92,8 @@ const ONE_PER_REASON: Record<VendorSpecializationReason, VendorSpecializationAcc
   below_tier_floor: accessFor(['live_band'], 'free'),
   subscription_lapsed: accessFor(['live_band'], 'pro', '2020-01-01T00:00:00Z'),
   no_specialization_for_category: accessFor(['florist'], 'pro'),
+  booking_unread: accessFor(['live_band'], 'pro', null, true, 'unread'),
+  booking_names_no_service: accessFor(['band_dj', 'host_emcee'], 'pro', null, true, bookedForOf({ categories: ['misc'] })),
 };
 
 // ─── 1. The generic kit is untouchable ──────────────────────────────────────

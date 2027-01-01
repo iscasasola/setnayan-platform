@@ -193,13 +193,19 @@ export async function placeCeremonyBlock({
  * It never creates or deletes a block — placing the ceremony at a typed time
  * stays `placeCeremonyBlock`'s job, run AFTER this one.
  *
- * Asked only when both days are exact (`YYYY-MM-DD`) and differ: a date that
- * was a month or a year has no day to measure from, so nothing moves.
+ * Asked when the new day is exact (`YYYY-MM-DD`) and isn't the day before the save. A date that was a month, a few dates or
+ * open (`fromDay` null) moves the Schedule from the day it stands on, which the database keeps meanwhile
+ * (20271417500468). Where it doesn't know that day nothing moves, and that is NOT ok when no line stands on the new day
+ * (`none_on_the_day`; `error` is then `SCHEDULE_ON_OLD_DAYS` unless all stand on ONE other day, `stands_on`). A first date
+ * over an empty Schedule, or a Schedule the host has begun to move, is nothing to report.
  * The couple's OWN session calls it (the function reads `auth.uid()`).
  */
 export type ScheduleMove =
   | { ok: true; status: 'moved' | 'aligned' | 'unchanged'; moved: number }
   | { ok: false; error: string };
+
+/** Nothing moved, and the lines stand on several days, none of them the new one. */
+export const SCHEDULE_ON_OLD_DAYS = 'old-days';
 
 export async function moveScheduleWithDate({
   supabase,
@@ -209,21 +215,24 @@ export async function moveScheduleWithDate({
 }: {
   supabase: SupabaseClient;
   eventId: string;
-  /** YYYY-MM-DD the event was on before this Apply, or null when it was not one day. */
+  /** YYYY-MM-DD the event was on before this save, or null when it was not one day (or the caller doesn't know). */
   fromDay: string | null;
   /** YYYY-MM-DD the event is on after this Apply, or null when it is not one day. */
   toDay: string | null;
 }): Promise<ScheduleMove> {
-  if (wallClockDayShift(fromDay, toDay) === 0) return { ok: true, status: 'unchanged', moved: 0 };
+  if (toDay === null || (fromDay !== null && wallClockDayShift(fromDay, toDay) === 0)) return { ok: true, status: 'unchanged', moved: 0 };
   const { data, error } = await supabase.rpc('move_event_schedule_with_date', {
     p_event_id: eventId,
     p_to_day: toDay,
   });
   if (error) return { ok: false, error: error.message };
-  const answer = (data ?? {}) as { status?: unknown; moved?: unknown };
+  const answer = (data ?? {}) as { status?: unknown; moved?: unknown; stands_on?: unknown; none_on_the_day?: unknown };
   const moved = Number(answer.moved);
   if ((answer.status === 'moved' || answer.status === 'aligned') && Number.isInteger(moved) && moved >= 0) {
     return { ok: true, status: answer.status, moved };
+  }
+  if (fromDay === null && answer.status === 'no-anchor' && !answer.stands_on) {
+    return answer.none_on_the_day === true ? { ok: false, error: SCHEDULE_ON_OLD_DAYS } : { ok: true, status: 'unchanged', moved: 0 };
   }
   return { ok: false, error: typeof answer.status === 'string' ? answer.status : 'no-answer' };
 }

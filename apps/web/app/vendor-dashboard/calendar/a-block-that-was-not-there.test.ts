@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import ts from 'typescript';
+import { canManageVendor } from '@/lib/vendor-role';
 import { DATES_NOTICES, datesRefusal } from './dates-notices';
 
 /**
@@ -23,7 +24,7 @@ const row = (over: Partial<Row> = {}): Row => ({
   block_id: 'b1', block_source: 'manual', vendor_profile_id: SHOP, blocked_at: '2027-03-01T00:00:00+08:00', blocked_until: '2027-03-01T23:59:00+08:00', ...over,
 });
 
-async function press(rows: Row[], { inPlace = false, readFails = false } = {}) {
+async function press(rows: Row[], { inPlace = false, readFails = false, seat = 'owner' as 'owner' | 'admin' | 'viewer' | 'unread' } = {}) {
   const told: string[] = [];
   let later: Promise<unknown> = Promise.resolve();
   const table = () => {
@@ -44,7 +45,8 @@ async function press(rows: Row[], { inPlace = false, readFails = false } = {}) {
   };
   const stubs: Record<string, unknown> = {
     '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u' } } }) }, from: table }) },
-    '@/lib/vendor-profile': { fetchOwnVendorProfile: async () => ({ vendor_profile_id: SHOP }) },
+    '@/lib/vendor-profile': { fetchOwnVendorProfile: async () => ({ vendor_profile_id: SHOP, user_id: seat === 'owner' ? 'u' : 'someone-else' }) },
+    '@/lib/vendor-role': { canManageVendor, resolveVendorStandingForProfile: async () => { if (seat === 'unread') throw new Error('no'); return { role: seat }; } },
     'next/navigation': { redirect: (to: string) => { throw Object.assign(new Error('went'), { to }); } },
     'next/server': { after: (f: () => Promise<unknown>) => { later = f(); } },
     'next/cache': { revalidatePath: () => {} },
@@ -92,4 +94,11 @@ test('a row this step does not remove stays, and nobody is told its date opened'
 
 test('a refused read removes nothing', async () => {
   assert.deepEqual(await press([row()], { readFails: true }), { said: 'save_failed', told: [], left: 1 });
+});
+
+test('a Shop Manager opens a closed day as the owner does; another seat is told who does it, an unread one to try again', async () => {
+  assert.deepEqual(await press([row()], { seat: 'admin' }), { said: 'block_removed', told: ['2027-03-01'], left: 0 });
+  assert.deepEqual(await press([row()], { seat: 'viewer' }), { said: 'managers_only', told: [], left: 1 });
+  assert.deepEqual(await press([row()], { seat: 'viewer', inPlace: true }), { said: 'managers_only', told: [], left: 1 });
+  assert.deepEqual(await press([row()], { seat: 'unread' }), { said: 'save_failed', told: [], left: 1 });
 });

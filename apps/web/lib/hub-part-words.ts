@@ -69,6 +69,19 @@ export const HUB_CARD_EYEBROWS = {
   one: 'You are invited',
 } as const;
 
+/**
+ * 🪟 THE SAMPLE WORDS THE MAKER DRAWS A LOOK WITH (Look's sample screen, the font rows, the cover's tile). The line on
+ * top is the one the guest page writes for this event; a birthday or a company event read "Together with their
+ * families" and "Our day" here (walk, 1 Jan 2027). A wake's cover has no line on top (`mastheadEyebrow`).
+ */
+export type LookSampleWords = { eyebrow: string | null; heading: string; body: string };
+export function lookSampleWords(words: { solemn: boolean; twoPeople: boolean }): LookSampleWords {
+  if (words.twoPeople) return { eyebrow: HUB_CARD_EYEBROWS.twoPeople, heading: 'Our day', body: 'The ceremony begins at four' };
+  return { eyebrow: words.solemn ? null : HUB_CARD_EYEBROWS.one, heading: 'The day', body: 'The program begins at four' };
+}
+/** A wedding's — what every caller that names no event has always drawn. */
+export const WEDDING_LOOK_SAMPLE_WORDS: LookSampleWords = lookSampleWords({ solemn: false, twoPeople: true });
+
 /** Format ▾ — the date's ways besides the page's own ("March 13, 2027"). */
 export const HUB_DATE_FORMATS = ['dmy', 'weekday', 'short', 'numeric', 'tagalog'] as const;
 export type HubDateFormat = (typeof HUB_DATE_FORMATS)[number];

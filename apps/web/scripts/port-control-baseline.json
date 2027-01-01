@@ -9524,8 +9524,7 @@
       "destinations": [
         "/?category=date_fengshui_consultant",
         "/dashboard/[seg]/date-selection?path=direct",
-        "/dashboard/[seg]/date-selection?path=guided",
-        "/help"
+        "/dashboard/[seg]/date-selection?path=guided"
       ],
       "actions": [
         "lockThisDate",
@@ -13841,7 +13840,6 @@
         "action",
         "addWorkingNoteAction",
         "coupleConfirmReceived",
-        "coupleReportNonDelivery",
         "inviteHost",
         "revokeHostInvite",
         "routes.dashboard.messages.detail",
@@ -16935,7 +16933,6 @@
         "PartTop",
         "PaymentsPausedNote",
         "PayoutMethodNudge",
-        "PayoutReadiness",
         "PeekToast",
         "PermitRow",
         "PhotoPickLabel",
@@ -17847,7 +17844,6 @@
         "ColourLaneEditor",
         "EventLockedPage",
         "Link",
-        "PartPage",
         "ReadFailedBody",
         "SuggestResult",
         "SuggestionPoolResult",
@@ -19628,7 +19624,6 @@
         "OverlayBackdrop",
         "PField",
         "PageMasthead",
-        "ParsedScheduleRow",
         "PaymentScheduleEditor",
         "PendingWatch",
         "PerUnitFields",
@@ -19671,7 +19666,6 @@
         "ShareTargetList",
         "Sheet",
         "SheetKey",
-        "Shell",
         "ShopBundles",
         "Show",
         "ShowSortSheet",

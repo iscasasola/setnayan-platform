@@ -4,6 +4,7 @@ import { ToolPage } from '@/app/vendor-dashboard/_components/tool-page';
 import { SHELF_TITLE, isStoreShelf } from '@/lib/supplier-store';
 import { loadStore } from '../_components/store-data';
 import { StoreShelfScreen } from '../_components/store-screens';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,9 @@ export async function generateMetadata({ params }: { params: Promise<{ shelf: st
  *            and Setnayan Verified (✓ Earned, never added).
  */
 export default async function StoreShelfPage({ params }: { params: Promise<{ shelf: string }> }) {
+  const shut = await shopPageLock('Toolkit');
+  if (shut) return shut;
+
   const { shelf } = await params;
   if (!isStoreShelf(shelf)) notFound();
   // 🏅 Five tabs (owner 1 Dec 2026, brief § 11.1): badges have ONE home, the Shop's Badges tile — the Toolkit's badges

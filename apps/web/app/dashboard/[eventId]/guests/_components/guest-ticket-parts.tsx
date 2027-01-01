@@ -1,5 +1,6 @@
 'use client';
 
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Armchair, ChevronRight, Share, RotateCcw, RotateCw, Trash2, Unlink, X } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
@@ -264,7 +265,7 @@ export function GuestMoreMenu({
 
       {confirm !== null ? (
       <GuestPopup kind="confirm" onClose={() => setConfirm(null)} labelledById={confirmId}>
-        <form action={release} className="space-y-3" data-guest-confirm={confirm ?? ''}>
+        <SafeForm action={release} className="space-y-3" data-guest-confirm={confirm ?? ''}>
           {confirm === 'new_qr' ? (
             <>
               <input type="hidden" name="new_qr" value="1" />
@@ -300,7 +301,7 @@ export function GuestMoreMenu({
               </SubmitButton>
             }
           />
-        </form>
+        </SafeForm>
       </GuestPopup>
       ) : null}
     </>

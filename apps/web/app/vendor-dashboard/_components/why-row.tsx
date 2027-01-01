@@ -16,7 +16,7 @@ export function WhyRow() {
         <TypedRow
           name="Why?"
           value={why}
-          empty="Optional · the couple sees it"
+          empty="Optional · the hosts see it"
           maxLength={240}
           fieldName="reason"
           onKeep={(t) => setWhy(t)}

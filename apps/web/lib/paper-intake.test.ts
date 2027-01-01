@@ -232,7 +232,9 @@ test('every NOT_A_TRY outcome leaves the try count exactly as it was', () => {
     assert.equal(out.reports[0]!.outcome, want, want);
     seen.add(want);
     assert.equal(slot(out.next, 'mayors_permit')?.attempts, 1, `${want} used a try`);
-    if (want !== 'only_one_needed') assert.ok(out.discard.includes(pg.r2Key), `${want} kept a file it refused`);
+    // 📥 Our reader away says nothing about the file: it is kept to be read later.
+    if (want === 'reader_unavailable') assert.ok(!out.discard.includes(pg.r2Key), 'a file nobody read was thrown away');
+    else if (want !== 'only_one_needed') assert.ok(out.discard.includes(pg.r2Key), `${want} kept a file it refused`);
   }
   assert.deepEqual([...seen].sort(), [...NOT_A_TRY].sort(), 'NOT_A_TRY and the tested list drifted apart');
 });

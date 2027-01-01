@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { daysFreeForPricedPicks, helpMonthOf, noDayWords } from './help-me-choose';
 import { buildScheduleMatrix, type MatrixDate } from './schedule-matrix';
-import { dateLadder, placeLadder, savedDateNote } from './suppliers-fact-sheets';
+import { dateLadder, heldDateLine, placeLadder, savedDateNote, savedDateNoteFor } from './suppliers-fact-sheets';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const day = (dateKey: string, vendors: Array<[string, 'open' | 'booked' | 'unknown']>): MatrixDate => ({
@@ -100,6 +100,7 @@ test('the ladders say what is known, and a typed place says it is for guests', (
   // No known booked day → never claimed.
   assert.equal(dateLadder({ date: '2026-12-12', precision: 'day', ceremonyTime: null, bookedNames: ['Seda Vertis North'], bookedDay: null })[2]!.note ?? null, null);
   assert.match(rungs[3]!.value, /3:00 PM ceremony/);
+  assert.deepEqual(dateLadder({ date: '2026-12-01', precision: 'month', ceremonyTime: '13:30', bookedNames: [], bookedDay: null })[3], { key: 'time', on: false, label: 'Time', value: '1:30 PM ceremony, for now' });
   const month = dateLadder({ date: '2026-12-01', precision: 'month', ceremonyTime: null, bookedNames: [], bookedDay: null });
   assert.deepEqual(month.map((r) => r.on), [true, true, false, false]);
   const place = placeLadder({
@@ -121,6 +122,20 @@ test('the ladders say what is known, and a typed place says it is for guests', (
   assert.match(place[1]!.note ?? '', /for guests/);
   // 🗓 The date is the event's at once (owner 2026-11-05, "it shouldn't rely on the hub") — the note never says Apply.
   assert.match(savedDateNote(0), /^Saved — this is your date now/);
-  assert.match(savedDateNote(1), /told it moved/);
+  assert.match(savedDateNote(1), /Tell any supplier you added by hand yourself/);
+  // 🤝 Only a shop was checked and is told; anyone added by hand hears it from the hosts (walk, 1 Jan 2027).
+  const all = ['Tito Boy Band', 'Seda Vertis North'];
+  assert.equal(savedDateNoteFor(all, ['Seda Vertis North'], true), 'Saved — Seda Vertis North can do this day and is told it moved. Please tell Tito Boy Band yourself.');
+  assert.equal(savedDateNoteFor(all, ['Seda Vertis North'], false), 'Saved — Seda Vertis North can do this day. Please tell Tito Boy Band yourself.', 'a first day has not moved');
+  assert.equal(savedDateNoteFor(['Tito Boy Band'], [], true), 'Saved — this is your date now. Please tell Tito Boy Band yourself.');
+  assert.equal(savedDateNoteFor(['Seda Vertis North'], ['Seda Vertis North'], true), 'Saved — Seda Vertis North can do this day and is told it moved.');
+  assert.equal(savedDateNoteFor([], [], true), savedDateNote(0));
+  assert.match(heldDateLine(['Tito Boy Band'], []), /^Tito Boy Band is not on Setnayan, so tell them yourself/);
+  assert.doesNotMatch(heldDateLine(['Seda Vertis North'], ['Seda Vertis North']), /tell them yourself/);
+  assert.match(dateLadder({ date: '2027-08-14', precision: 'day', ceremonyTime: null, bookedNames: all, bookedShops: ['Seda Vertis North'], bookedDay: '2027-08-14' })[2]!.note!, /^held by Seda Vertis North/);
+  // The time is the start of any event that is not a wedding.
+  const debut = (at: string | null) => dateLadder({ date: '2027-08-07', precision: 'day', ceremonyTime: at, bookedNames: [], bookedDay: null, timeWord: 'start' })[3]!.value;
+  assert.equal(debut(null), 'after the day');
+  assert.equal(debut('18:00'), '6:00 PM start');
   for (const n of [0, 1, 3]) assert.doesNotMatch(savedDateNote(n), /Apply|draft/i);
 });

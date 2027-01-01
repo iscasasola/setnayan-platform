@@ -1,3 +1,5 @@
+import { readBillsOnHold } from '@/lib/payment-so-far.server';
+import { manilaDayKey } from '@/lib/manila-clock';
 import { billPaidByCredit, carryCentavos, carryOnTheBill } from '@/lib/booking-fee-carry';
 import { openAccounts } from '@/lib/payment-channels';
 import { paymentWasLogged } from '@/lib/payment-logged';
@@ -95,7 +97,11 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   // gross the vendor pays. Pass vatRatePct=0 so no VAT line is added on top.
   const totals = computeOrderTotals(order, payments, 0);
   const loggedPayments = payments.filter(paymentWasLogged);
-  const payable = isFeeOrderPayable(order.status);
+  // On hold: the booking ended, and Setnayan checks that it is off. Money already sent is told first, as on any bill.
+  const held = isFeeOrderPayable(order.status) ? await readBillsOnHold(createAdminClient(), [order]) : null;
+  const onHold = held?.has(order.order_id) ?? false;
+  const holdUnread = isFeeOrderPayable(order.status) && held === null;
+  const payable = isFeeOrderPayable(order.status) && !((onHold || holdUnread) && !payments.some((p) => p.status !== 'rejected' && paymentWasLogged(p)));
   // 💳 THE WORDS FOLLOW THE ROUTE THAT IS ON (plan #8939 § 8 item 4): the ONE answer the pay page uses. Started here,
   // read beside the screenshots below; a failed read keeps today's backup-route words (never the reverse).
   const mayaOpenP = payable
@@ -194,13 +200,13 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     }
     // 🤝 Registered after the event and its last day has passed: closed, nothing owed, so there is no bill to show (unless
     // the money was already sent, which is checked first).
-    if (payable && c?.work_credit_id && !c.event_vendor_id && (c.expires_at?.slice(0, 10) ?? '9999') < manilaToday() && !payments.some(paymentWasLogged)) {
+    if (payable && c?.work_credit_id && !c.event_vendor_id && (c.expires_at ? manilaDayKey(c.expires_at) : '9999') < manilaToday() && !payments.some(paymentWasLogged)) {
       await tidyWorkCredits(admin, c.vendor_profile_id);
       redirect(VENDOR_BOOKING_FEES_PATH);
     }
-    if (payable && c?.work_credit_id && !c.event_vendor_id) lastDayLine = afterEventLastDay(c.expires_at?.slice(0, 10) ?? null);
+    if (payable && c?.work_credit_id && !c.event_vendor_id) lastDayLine = afterEventLastDay(c.expires_at ? manilaDayKey(c.expires_at) : null);
     if (payable && c?.kind === TOP_UP_CHARGE_KIND) {
-      const dueOn = c.expires_at ? c.expires_at.slice(0, 10) : null;
+      const dueOn = c.expires_at ? manilaDayKey(c.expires_at) : null;
       topUp = { stage: topUpStage(dueOn, manilaToday()), dueOn };
     }
   }
@@ -233,6 +239,8 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       order={order}
       headlineTotal={paidByCredit ? 0 : totals.headlineTotal}
       payable={payable}
+      onHold={onHold}
+      holdUnread={holdUnread}
       foundLine={foundLine}
       carryLine={carryLine}
       lastDayLine={lastDayLine}

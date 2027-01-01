@@ -46,7 +46,7 @@ export function NotReceivedForm({
     <NotThroughForm action={action} className="mt-2 flex w-full flex-col gap-2">
       {hidden}
       <label className="flex flex-col gap-1 text-[11px] font-medium text-ink/60">
-        What you see on your side (optional — the couple is shown this)
+        What you see on your side (optional — the hosts are shown this)
         <textarea
           ref={words}
           name="reason"
@@ -56,7 +56,7 @@ export function NotReceivedForm({
         />
       </label>
       <p className="text-[11px] text-ink/50">
-        Nothing the couple sent is deleted. Setnayan checks it with both of you.
+        Nothing the hosts sent is deleted. Setnayan checks it with both of you.
       </p>
       {submit}
     </NotThroughForm>

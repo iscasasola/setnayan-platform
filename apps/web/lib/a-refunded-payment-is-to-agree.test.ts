@@ -3,6 +3,7 @@
  * side and reads "To agree". Its day comes back when the shop asks for it after the refund. A payment that was never
  * paid keeps its own day.
  */
+import { planNextWords } from './chat-plan-fold';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { moneyStep, moneyStepLine, type AcceptedQuoteTerms } from './accepted-quote-terms';
@@ -65,6 +66,13 @@ test('an ask made after the refund gives it a day again; an older one does not',
   assert.deepEqual(said(stepsOf([pay()], [back(15000)], [ask('2026-12-15T00:00:00Z')]))[0], ['due', null, true], 'an ask from before the refund asked for the money again');
   assert.deepEqual(said(stepsOf([pay()], [back(5000)], [ask('2026-12-21T00:00:00Z', 5000)]))[0], ['due', '2027-01-15', false], 'an ask for the rest was not read');
   assert.equal(stepsOf([pay()], [back(15000)], [ask('2026-12-21T00:00:00Z')], true)[0]!.estimated, false);
+});
+
+test('the chat’s folded plan row says it in the page’s own words', () => {
+  const next = { label: 'First payment', amountPhp: 15000, dueDate: null };
+  const say = (n: object) => planNextWords({ received: 0, total: 30000, pending: 0, next: { ...next, ...n } } as never, '2026-12-30');
+  assert.equal(say({ toAgree: true, estimated: true }), 'next ₱15,000 to agree');
+  assert.equal(say({ estimated: true }), 'next estimated ₱15,000');
 });
 
 test('both sides read "To agree" and never a day, a "late" or an "estimated"', () => {
@@ -133,7 +141,7 @@ test('the money step beside the quote: nothing due now, to agree; asked for, it 
   const step = (reopened: { asked: boolean; dayISO: string | null } | null) =>
     moneyStep({ terms, booked: true, today: TODAY, deposit: { recordedAt: 'x', acknowledgedAt: 'x', declinedAt: null }, ledger: { count: 1, paidCentavos: 0, recordedFirstCentavos: 1_500_000 }, reopened });
   assert.equal(moneyStepLine(step({ asked: false, dayISO: null }), 'couple', 'A shop'), 'Nothing due now · First payment ₱15,000 · to agree');
-  assert.equal(moneyStepLine(step({ asked: false, dayISO: null }), 'vendor', 'the couple'), 'Nothing due from the couple now · First payment ₱15,000 · to agree');
+  assert.equal(moneyStepLine(step({ asked: false, dayISO: null }), 'vendor', 'the couple'), 'Nothing due from the hosts now · First payment ₱15,000 · to agree');
   assert.match(moneyStepLine(step({ asked: true, dayISO: '2027-01-15' }), 'couple', 'A shop')!, /Nothing due now · First payment ₱15,000 due Jan 15, 2027/);
   assert.match(moneyStepLine(step(null), 'couple', 'A shop')!, /^Overdue/, 'a payment that was never paid lost its day');
 });

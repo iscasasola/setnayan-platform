@@ -96,7 +96,11 @@ test('the door asks the band’s OWN gate, with the event tiles passed in', () =
   assert.match(lib, /fetchVendorRoomEvents\(admin, /);
   // …and the tiles handed over, or the brief refuses service_role and the
   // narrowing silently never runs (the probes.ts lesson of 2026-08-15).
-  assert.match(lib, /resolveSongDeskAccess\([\s\S]*?tilesForVendorCategories\(/);
+  assert.match(lib, /resolveSongDeskAccess\([\s\S]*?bookedForOf\(\{ categories: cats, serviceCategories: servicesOf\(p\.vendor_profile_id\) \}\)/);
+  // …with the services named on the booking, each shop's own only, as the desk reads them. Unread is not "none".
+  assert.match(lib, /\.select\('marketplace_vendor_id, category, requested_service_ids'\)/);
+  assert.match(lib, /named\.error\s*\? 'unread'/);
+  assert.match(lib, /\.filter\(\(s\) => s\.vendor_profile_id === shopId && s\.category\)/);
   // The pause is read from the SAME predicate the RPC refuses on.
   assert.match(lib, /rpc\('song_requests_open_for_event'/);
 });

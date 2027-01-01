@@ -61,12 +61,6 @@ export const PAPER_STATE_WORD: Readonly<Record<PaperState, string>> = {
   new_copy: 'Needs a new copy',
 };
 
-/** What a paper may be, as the shipped upload takes it (`verify-pairs.tsx` `PaperSide`). */
-export const PAPER_MAX_MB = 15;
-export const PAPER_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const;
-/** The shipped hint's words (`DOC_SLOTS` "PDF / JPG / PNG up to 15 MB."). */
-export const PAPER_FILES = 'PDF / JPG / PNG up to 15 MB';
-
 const LOCKED = new Set(['pending_review', 'in_review', 'approved']);
 
 function refOf(v: DocUpload): string | null {

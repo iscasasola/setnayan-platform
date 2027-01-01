@@ -115,6 +115,7 @@ function StudioOwnVenue({ eventId, s }: { eventId: string; s: StudioVenueSlot })
         initialAddress={s.address}
         initialPin={s.pin}
         hideHints
+        placeName={v.name}
         onChange={(next) => setV((was) => ({ ...was, address: next.address, pin: next.pin }))}
       />
       {error ? (

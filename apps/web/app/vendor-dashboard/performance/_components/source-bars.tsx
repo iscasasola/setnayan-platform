@@ -16,7 +16,7 @@ const CARD_ROWS = 4;
  * 144-px box. One fixed hue per source, the same everywhere (owner 22 Nov 2026, `lib/chart-source-hues.ts`).
  */
 export function SourceBars({ rows }: { rows: SourceRow[] | null }) {
-  if (rows === null) return <p className="ag-one">Couldn’t load where couples came from.</p>;
+  if (rows === null) return <p className="ag-one">Couldn’t load where clients came from.</p>;
   if (rows.length === 0) return null;
   const max = Math.max(...rows.map((r) => r.count ?? 0), 1);
   return (

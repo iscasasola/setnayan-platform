@@ -285,11 +285,14 @@ export function needsHidesStudioTile(tile: string, n: EventNeedsRead): boolean {
   return false;
 }
 
-/** Home's "Switch on more" — the needs that are off, in the prototype's words (frame 2). */
+/**
+ * Home's "Switch on more" — the needs that are off, in the prototype's words (frame 2). Guests is said by what the switch
+ * brings, the replies: the Guests tab is on every bar (owner 22 Oct 2026), so "Guest list" offered what was already there.
+ */
 export type SwitchOnNeed = 'guests' | 'suppliers' | 'hub';
 
 export const SWITCH_ON_LABEL: Readonly<Record<SwitchOnNeed, string>> = {
-  guests: 'Guest list',
+  guests: 'Guest replies',
   suppliers: 'Suppliers',
   hub: 'Invitation',
 };

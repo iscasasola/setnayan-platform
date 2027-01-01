@@ -47,6 +47,7 @@
  * feed, not the "next-up" surface.
  */
 
+import { BOOKING_ENDS_EMBED, endedForNow, type EndedFacts } from './booked-by-payment';
 import { PLAN_PAYMENT_COLUMNS, type PlanPaymentRow } from './plan-payments';
 import { keptPhp, reopenedByRefund } from './refunds-taken-off';
 import { refundsTakenOff } from './refunds-taken-off-read';
@@ -70,6 +71,7 @@ import { fetchPlanGroupScope, planGroupsForEventType } from './plan-groups-by-ev
 import { venueNowMs, DEFAULT_EVENT_TZ, onlyTimedBlocks } from '@/lib/schedule';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { plannedInstant } from '@/lib/run-of-show';
+import { manilaDayKey } from '@/lib/manila-clock';
 
 // ----------------------------------------------------------------------------
 // Public types
@@ -373,9 +375,7 @@ async function fetchVendorPaymentItems(
   // Schema reference: 20260513110000_iteration_0007_budget.sql
   //   event_vendor_line_items(line_item_id, vendor_id, label, amount_php,
   //                            due_date, sort_order, created_at)
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const todayIso = today.toISOString().slice(0, 10); // YYYY-MM-DD for DATE comparison
+  const todayIso = manilaDayKey(now); // YYYY-MM-DD for DATE comparison; the server's own day is yesterday until 8 AM Manila
 
   const { data: dated, error: lineItemsErr } = await supabase
     .from('event_vendor_line_items')
@@ -419,13 +419,16 @@ async function fetchVendorPaymentItems(
   );
   const { data: vendors } = await supabase
     .from('event_vendors')
-    .select('vendor_id, vendor_name')
+    .select(`vendor_id, vendor_name, status, ${BOOKING_ENDS_EMBED}`)
     .in('vendor_id', vendorIds);
   const vendorName = new Map<string, string>(
     ((vendors as EventVendorNameRow[]) ?? []).map((v) => [v.vendor_id, v.vendor_name]),
   );
 
-  return (lineItems as VendorLineItemRow[]).map((row) => {
+  // A booking that ended keeps its dates on record, and none of them is asked for.
+  const over = new Set(((vendors as (EventVendorNameRow & EndedFacts)[]) ?? []).filter(endedForNow).map((v) => v.vendor_id));
+
+  return (lineItems as VendorLineItemRow[]).filter((row) => !over.has(row.vendor_id)).map((row) => {
     // due_date is a DATE (no time component). Anchor to noon local so
     // the day-bucketing in the merged stream is unambiguous.
     const date = new Date(`${row.due_date}T12:00:00`);

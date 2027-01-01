@@ -124,6 +124,7 @@ import {
   Telescope,
 } from 'lucide-react';
 import { DISCOVER_HREF } from '@/lib/discover-href';
+import { CopyrightYear } from '@/app/_components/copyright-year';
 /*
   🔑 ONE ICON PER CATEGORY, FROM THE MAP THE APP ALREADY OWNS. The fifteen
   category rows drew the SAME arrow fifteen times while `WEDDING_FOLDER_ICON`
@@ -1280,7 +1281,7 @@ export function FrontDoorShell({
               <div className={isBleed ? 'fd-col fd-bleed' : 'fd-col'}>
                 <Arriving>{children}</Arriving>
                 <footer className="fd-doorfoot">
-                  <span>© 2026 Setnayan</span>
+                  <span>© <CopyrightYear /> Setnayan</span>
                   <nav aria-label="Legal">
                     {POLICY_LINKS.map((p) => (
                       <Link key={p.href} href={p.href}>
@@ -1751,7 +1752,7 @@ export function FrontDoorShell({
               </div>
             </div>
             {/* "For suppliers" (2026-11-06) and "For coordinators" (2026-11-11) moved up to the rail rows — not here. */}
-            <div className="fd-copy">© 2026 Setnayan</div>
+            <div className="fd-copy">© <CopyrightYear /> Setnayan</div>
             <div className="fd-tag2">Set na &rsquo;yan — that&rsquo;s all set.</div>
           </div>
         </nav>

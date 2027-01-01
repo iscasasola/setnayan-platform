@@ -717,12 +717,11 @@ a.row:active {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Two places can stand here: said in full, never cut. */
 .dayClockPlace {
   font-size: 13px;
   margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .dayClockLine {
   margin-top: 12px;

@@ -1,4 +1,8 @@
 import { reportAbout } from '@/lib/force-majeure';
+import { readListedPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
+import { routes } from '@/lib/routes';
+import { reportSaid } from '@/lib/booking-report';
 import type { NewDayHolds } from '@/lib/new-day-holds';
 import 'server-only';
 
@@ -54,8 +58,10 @@ import {
   readDeclinedDepositIds,
   readBookingsAwaitingCompletion,
   readDateChangeAsks,
+  readBookingEndAsks,
   readChangeOrderAsks,
   readOpenReports,
+  readOpenDeliveryReports,
   readDeletionRequests,
   readLaterPaymentsAwaiting,
   readDepositsAwaitingAcknowledgement,
@@ -213,6 +219,16 @@ export type WhatsNewCard =
       deltaPhp: number;
       askedAt: string;
     }
+  /** The couple asks to end a booking with a confirmed payment; answered on the client's page (`lib/booking-end.ts`). */
+  | {
+      kind: 'booking_end';
+      id: string;
+      eventId: string;
+      coupleName: string;
+      eventDate: string | null;
+      answerUntil: string;
+      askedAt: string;
+    }
   /*
     THE BOOKING ASK WHOSE WINDOW CLOSED. Its own kind, because it is not a
     question any more: `vendor_agree_to_lock` expires LAZILY — only on the answer
@@ -275,6 +291,8 @@ export type WhatsNewCard =
       about: string | null;
       createdAt: string;
       threadHref: string | null;
+      /** A report about the delivery: this shop may read what they wrote, on the client's page. */
+      wordsHref?: string;
     }
   | {
       kind: 'dispute';
@@ -584,11 +602,13 @@ export async function fetchVendorOverviewData(
     readLaterPaymentsAwaiting(admin, vendorProfileId, ownLogin),
     readChangeOrderAsks(admin, vendorProfileId),
     readOpenReports(admin, vendorProfileId),
+    readOpenDeliveryReports(admin, vendorProfileId),
+    readBookingEndAsks(admin, vendorProfileId),
   ]);
 
   const [
     [threadsRead, reviews, contracts, roomRead, disputes, meetingsRead, quotesRead],
-    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead, laterPayments, changeAsks, reports],
+    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead, laterPayments, changeAsks, reports, deliveryReports, endAsks],
   ] = await Promise.all([ownReads, adminReads]);
 
   const threads = threadsRead.threads;
@@ -714,7 +734,9 @@ export async function fetchVendorOverviewData(
     !dateChangeRead.complete ||
     !laterPayments.complete ||
     !changeAsks.complete ||
-    !reports.complete;
+    !reports.complete ||
+    !deliveryReports.complete ||
+    !endAsks.complete;
 
   /*
     THE ASK SPLITS BY ITS OWN MATERIALIZED DEADLINE. `fetchLockAgreementRequests`
@@ -746,6 +768,8 @@ export async function fetchVendorOverviewData(
       ...laterPayments.rows.map((r) => r.event_id),
       ...changeAsks.rows.map((r) => r.event_id),
       ...reports.rows.map((r) => r.event_id),
+      ...deliveryReports.rows.map((r) => r.event_id),
+      ...endAsks.rows.map((r) => r.event_id),
       // The four kinds added with the desk. Their event ids all come from rows
       // the vendor's OWN session returned; the meta read is admin-scoped
       // enrichment of ids already proved, never a way to reach a new event.
@@ -885,6 +909,19 @@ export async function fetchVendorOverviewData(
       description: c.description,
       deltaPhp: Number(c.delta_amount_php),
       askedAt: c.created_at,
+    });
+  }
+
+  for (const a of endAsks.rows) {
+    const meta = eventMeta.get(a.event_id);
+    whatsNew.push({
+      kind: 'booking_end',
+      id: `end-${a.ask_id}`,
+      eventId: a.event_id,
+      coupleName: meta?.displayName ?? 'A client',
+      eventDate: meta?.eventDate ?? null,
+      answerUntil: a.answer_until,
+      askedAt: a.asked_at,
     });
   }
 
@@ -1061,6 +1098,20 @@ export async function fetchVendorOverviewData(
     });
   }
 
+  for (const r of deliveryReports.rows) {
+    const thread = acceptedThreads.find((t) => t.event_id === r.event_id);
+    whatsNew.push({
+      kind: 'report',
+      id: `rpt-${r.dispute_id}`,
+      eventId: r.event_id,
+      eventName: eventMeta.get(r.event_id)?.displayName ?? 'A client',
+      about: reportSaid(r.category),
+      createdAt: r.created_at,
+      threadHref: thread ? supplierChatHref(r.event_id, thread.thread_id) : null,
+      wordsHref: routes.vendorDashboard.clients.detail(r.event_id),
+    });
+  }
+
   // Newest first across every card type.
   whatsNew.sort(
     // OLDEST WAITING FIRST (design § 2.4 EXTEND 3). The shipped order was
@@ -1124,6 +1175,8 @@ export async function fetchVendorOverviewData(
     .filter((b) => new Date(`${b.bookedDate}T00:00:00`).getTime() >= today.getTime())
     .sort((a, b) => a.bookedDate.localeCompare(b.bookedDate));
   const firstDate = ahead[0]?.bookedDate ?? null;
+  const shown = ahead.filter((b, i) => i < 5 || b.bookedDate === firstDate);
+  const nextPlaces = await readListedPlaces(vendorProfileId, shown.map((b) => ({ eventId: b.eventId, booked: true })));
   const toRow = (b: (typeof roomBookings)[number]): UpcomingEventRow => {
       const meta = eventMeta.get(b.eventId);
       const inDays = daysUntil(b.bookedDate) ?? 0;
@@ -1147,7 +1200,7 @@ export async function fetchVendorOverviewData(
         eventId: b.eventId,
         eventName: b.eventName,
         date: b.bookedDate,
-        place: placeLabel(meta?.venue ?? null, meta?.region ?? null),
+        place: placeLabel(shopPlaceNames(nextPlaces.get(b.eventId) ?? []), meta?.region ?? null),
         category: requestLabel(askedNames, b.eventId, services),
         inDays,
         href: door.href,
@@ -1357,6 +1410,7 @@ export function cardTimestamp(card: WhatsNewCard): Date {
       return new Date(card.requestedAt);
     case 'date_change':
     case 'change_order':
+    case 'booking_end':
       return new Date(card.askedAt);
     case 'later_payment':
       return new Date(card.recordedAt);

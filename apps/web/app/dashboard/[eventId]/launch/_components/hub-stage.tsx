@@ -71,7 +71,8 @@ export function HubStage({
   initialPhase: LifecyclePhase | null;
   /** The four stages, in order, as plain data (no icons cross this line). */
   stages: readonly SiteStageStage[];
-  editHref: string;
+  /** Null for somebody who isn't a host: the editor opens for the hosts only. */
+  editHref: string | null;
   /**
    * VIEW AS — each role's read, per stage, already resolved and already gated.
    * EMPTY means the switcher does not render: the offer list is produced by
@@ -156,6 +157,7 @@ export function HubStage({
             workroomHref={workroomHref}
             initialDevice="desktop"
             urlParam="stage"
+            isHost={editHref !== null}
           />
         ) : null}
         {livePhase && initialPhase ? null : (
@@ -204,6 +206,7 @@ export function HubStage({
               Open the live page
             </a>
           ) : null}
+          {editHref ? (
           <Link
             href={editHref}
             className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium"
@@ -212,6 +215,7 @@ export function HubStage({
             <PencilLine aria-hidden className="h-4 w-4" strokeWidth={2} />
             {slug ? 'Edit the page' : 'Set your link'}
           </Link>
+          ) : null}
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import { GUEST_CARD_ERROR_COPY } from './guest-card-body';
+import { GUEST_CARD_ERROR_COPY } from './guest-card-refusals';
 import { plainRefusal } from './plain-refusal';
 
 /**

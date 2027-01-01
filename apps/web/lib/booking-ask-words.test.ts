@@ -138,7 +138,7 @@ test('THE SUPPLIER ANSWERS ON THE CARD, AND THE ANSWER LANDS BACK ON THE CARD', 
   // …and, once the ask closed without a booking, says how — off its own row.
   assert.match(CARD, /supplierAskOutcomeOf\(completionRow, isLockHandshakeEnabled\(\)\)/);
   assert.match(CARD, /<BookingAskOutcomeLine outcome=\{askOutcome\} \/>/);
-  assert.match(CARD, /'vendor_id, source, status, lock_request_state, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at,/);
+  assert.match(CARD, /'vendor_id, source, status, lock_request_state, lock_requested_at, lock_agreed_at, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at,/);
   // The way home: the bare card path is honoured; anything else is not.
   const card = '/vendor-dashboard/clients/0b6f2a1e-6c1d-4c38-9a53-1a3f0c2b7d11';
   assert.equal(lockAnswerReturnTo(card), card);

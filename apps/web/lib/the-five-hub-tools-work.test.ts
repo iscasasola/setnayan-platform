@@ -196,7 +196,7 @@ test('ENTOURAGE: read from the march’s own loader, and an unread entourage is 
   assert.match(page, /!entourageMarch\.unread \? entourageSheet\(entourageMarch\.walking, entourageMarch\.out\) : null/);
   const sheet = web('app/vendor-dashboard/on-the-day/live/[eventId]/_components/hub-tools/entourage-sheet.tsx');
   assert.match(sheet, /sections == null/);
-  assert.match(sheet, /We couldn’t load the couple’s entourage/);
+  assert.match(sheet, /We couldn’t load the hosts’ entourage/);
 });
 
 /* ── the live page draws them ──────────────────────────────────────────────────────────────────────────────────── */

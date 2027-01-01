@@ -1,4 +1,6 @@
 import 'server-only';
+import { readListedPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
 
 import type { createAdminClient } from '@/lib/supabase/admin';
 import { pricedCounts } from '@/lib/guest-count-given';
@@ -30,6 +32,7 @@ import {
   type EventStage,
   type ShopPeopleSource,
   nthEventWithShop,
+  typeNamesNobody,
 } from '@/lib/supplier-event-lines';
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -217,7 +220,8 @@ export async function readSupplierEventLines(
   // 📋 Every service the couple asked on the shop's thread (Build 5 F3) — needs the thread ids, so round two, beside the
   // names (no deeper).
   const askedThreadIds = [...new Set([...threadOf.entries()].filter(([id]) => inScope(id)).map(([, t]) => t.thread_id))];
-  const [usersRead, earlierRead, hostGuestsRead, interestsRead] = await Promise.all([
+  const [places, usersRead, earlierRead, hostGuestsRead, interestsRead] = await Promise.all([
+    readListedPlaces(me, input.events.map((e) => ({ eventId: e.eventId, booked: e.stage === 'booked' || e.stage === 'done', typed: eventsRead.rows.find((r) => r.event_id === e.eventId)?.venue_name }))),
     readInChunks<{ user_id: string; display_name: string | null; first_name: string | null }>(people, (part) =>
       admin.from('users').select('user_id, display_name, first_name').in('user_id', part),
     ),
@@ -362,6 +366,7 @@ export async function readSupplierEventLines(
       stage,
       read: !eventsRead.error && ev !== null,
       type: ev?.event_type && ev.event_type !== 'unspecified' ? eventTypeLabel(ev.event_type) : null,
+      namesNobody: typeNamesNobody(ev?.event_type),
       celebrant: ev
         ? eventCelebrantWords({
             honorees: honoreesOf.get(eventId) ?? [],
@@ -370,7 +375,7 @@ export async function readSupplierEventLines(
           })
         : null,
       // No venue yet → the area the couple gave, as the chat's own summary already says it.
-      location: ev?.venue_name?.trim() || regionLabel(ev?.region),
+      location: shopPlaceNames(places.get(eventId) ?? []) ?? regionLabel(ev?.region),
       // 📅 No day yet → the couple's candidate date(s) / window ("May 22, 2027 · option"), never "Not set yet" over them.
       date:
         eventDayWords(ev?.event_date ?? null, ev?.event_date_precision ?? null) ??
@@ -408,7 +413,7 @@ export async function readSupplierEventLines(
         : (planOf.get(eventId) ?? [])
             .filter((r) => r.status === 'locked' && r.marketplace_vendor_id !== me && (r.vendor_name ?? '').trim())
             .map((r) => ({ name: (r.vendor_name ?? '').trim(), service: r.category ? displayServiceLabel(r.category) : 'Supplier' })),
-      forYou: forYourServicePages({ eventId, stage, shopServices: input.shopServices, eventTiles, onTheirList: mine.length > 0 }),
+      forYou: forYourServicePages({ eventId, stage, shopServices: input.shopServices, eventTiles }),
       firstEvent: first
         ? {
             title: [first.event?.display_name?.trim(), first.event?.event_type && first.event.event_type !== 'unspecified' ? eventTypeLabel(first.event.event_type) : null, eventDayWords(first.event?.event_date ?? null, first.event?.event_date_precision ?? null)]

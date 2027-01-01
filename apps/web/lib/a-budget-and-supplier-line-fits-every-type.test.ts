@@ -15,7 +15,7 @@ const LINES: Array<[string, string, string]> = [
   ['budget/page.tsx', 'scopedTo="the hosts and anyone they give budget access to"', 'scopedTo="the couple'] ,
   ['budget/page.tsx', 'askPerson="the hosts"', 'askPerson="the couple"'] ,
   ['vendors/[vendorId]/review/actions.ts', "?.display_name ?? 'The hosts';", "?? 'The couple';"] ,
-  ['vendors/_actions/fact-sheet.ts', "'Only the hosts can change the date and the place.'", 'Only the couple can change'] ,
+  ['vendors/_actions/fact-sheet.ts', "Only ${words?.theOrganizer ?? 'the hosts'} can change the date and the place.", 'Only the couple can change'] ,
   ['vendors/_components/booked-where.tsx', 'where="The hosts haven’t picked the chapters yet"', 'The couple hasn’t picked'] ,
   ['vendors/_components/booked-where.tsx', 'where="Picked by the hosts"', 'Picked by the couple'] ,
   ['vendors/[vendorId]/workspace/_components/working-folder-notes.tsx', 'shared notes are visible to the hosts.', 'visible to the couple.'] ,

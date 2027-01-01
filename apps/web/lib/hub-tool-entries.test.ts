@@ -22,7 +22,7 @@ import {
 } from './hub-tool-entries';
 import { HUB_TOOL_LIBRARY } from './hub-tools';
 import { getModule, resolveModules, type DayOfModuleId } from './vendor-dayof-modules';
-import { dayOfModuleHref } from './vendor-dayof-module-href';
+import { dayOfModuleHref, liveToolHref } from './vendor-dayof-module-href';
 import { deskTools } from './supplier-desk-rule';
 import { stripComments } from './strip-comments';
 
@@ -211,12 +211,38 @@ test('every row press reaches the ONE dispatcher; the counter writes the settled
   const tools = read(`${LIVE}/_components/hub-tools/entry-tools.tsx`);
   assert.match(tools, /import \{ hubToolEntry, type HubToolEntryResult \} from '\.\.\/\.\.\/\.\.\/\.\.\/actions'/);
   assert.match(tools, /save = hubToolEntry/);
-  for (const op of ['add', 'edit', 'tick', 'count', 'remove']) assert.match(tools, new RegExp(`op: '${op}'`), `no control sends ${op}`);
+  for (const op of ['add', 'edit', 'tick', 'count', 'step', 'remove']) assert.match(tools, new RegExp(`op: '${op}'`), `no control sends ${op}`);
   const actions = read('app/vendor-dashboard/on-the-day/actions.ts');
   assert.match(actions, /export async function hubToolEntry\(eventId: string, input: unknown\)/);
   assert.match(actions, /parseHubToolEntryOp\(input\)/);
   // No success-shaped nothing: a zero-row write is a failure.
   assert.match(actions, /if \(!data \|\| data\.length === 0\) return \{ ok: false, error: 'That row is gone — refresh\.' \}/);
+});
+
+test('two phones counting add up, and leaving the page loses no press', () => {
+  const ID2 = '00000000-0000-4000-8000-000000000001';
+  assert.deepEqual(parseHubToolEntryOp({ op: 'step', entryId: ID2, by: -2 }), { ok: true, op: { op: 'step', entryId: ID2, by: -2 } });
+  for (const by of [1.5, 100_001, '3']) assert.equal(parseHubToolEntryOp({ op: 'step', entryId: ID2, by }).ok, false);
+  const actions = read('app/vendor-dashboard/on-the-day/actions.ts');
+  const step = actions.slice(actions.indexOf("if (op.op === 'step')"), actions.indexOf("if (op.op === 'move')"));
+  assert.match(step, /\.eq\('qty', stands\)/, 'a count is written only over the number it was worked out from');
+  const tools = read(`${LIVE}/_components/hub-tools/entry-tools.tsx`);
+  assert.doesNotMatch(tools, /op: 'count', entryId: [^}]*qty: next/, 'a count is sent as so many more, never as the number this phone shows');
+  assert.match(tools, /const stands = await readAgain\(id\);/, 'no answer means the number is read again, never guessed');
+  assert.match(tools, /clearTimeout\(x\);\s*void latest\.current\(id\);/, 'leaving sends what still waits');
+});
+
+test('each switched-on tool opens itself, for this event', () => {
+  for (const id of ['run_of_show', 'delivery_handover'] as const) assert.match(liveToolHref(id, 'E1', true) ?? '', /E1/, `${id} opens another event’s page`);
+  assert.equal(liveToolHref('run_of_show', 'E1', false), null, 'a role without client pages gets no door to one');
+  for (const id of ['issues_log', 'shot_list', 'review_qr'] as const) assert.equal(liveToolHref(id, 'E1', true), null);
+  assert.match(read(`${LIVE}/page.tsx`), /has\('issues_log'\) \? <IssuesLog/, 'the issues log is drawn on the live page');
+  assert.match(read(`${LIVE}/page.tsx`), /has\('shot_list'\) && ownShop \? <ShotList/);
+  assert.match(read(`${LIVE}/page.tsx`), /has\('review_qr'\) \? await guestReviewQr/);
+});
+
+test('everybody who works the event sees the tools the shop switched on, not the default ones', () => {
+  assert.match(read(`${LIVE}/page.tsx`), /readSavedDayTools\(createAdminClient\(\), profile\.vendor_profile_id, eventId\)/);
 });
 
 test('Set list reuses Song Desk’s sets, open, with ▲ ▼ through the folded set action', () => {

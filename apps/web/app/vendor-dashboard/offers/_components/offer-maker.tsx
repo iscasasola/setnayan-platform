@@ -64,7 +64,7 @@ export function bestOn(card: OfferCard, offers: readonly Offer[], today: string)
 
 /** "2 running · 1 not · most cards show 10% off" — the one short line under the title. */
 export function summaryLine(offers: readonly Offer[], cards: readonly OfferCard[], today: string): string {
-  if (!offers.length) return 'No offers yet · couples pay the card price';
+  if (!offers.length) return 'No offers yet · clients pay the card price';
   const run = offers.filter((o) => offerStatus(o, today).k === 'run').length;
   const rest = offers.length - run;
   const wins = new Map<string, number>();
@@ -240,9 +240,9 @@ export function OffersScreen({ data, onClose, start, openId = null }: { data: Of
   const info = (
     <div className="space-y-2" data-offers-about="">
       <p>
-        <b>Couples get the single best offer they qualify for.</b> Several offers can be on at once. Of the % or ₱ off offers, a couple gets only the one that saves them the most on the card they book; they never stack. A lower first payment keeps the price and lowers what they pay to reserve; it goes together with the best price offer, and the lowest one wins. A gift that fits the card goes with both.
+        <b>Clients get the single best offer they qualify for.</b> Several offers can be on at once. Of the % or ₱ off offers, a client gets only the one that saves them the most on the card they book; they never stack. A lower first payment keeps the price and lowers what they pay to reserve; it goes together with the best price offer, and the lowest one wins. A gift that fits the card goes with both.
       </p>
-      <p>Booked couples and sent quotes keep the offer they got.</p>
+      <p>Booked clients and sent quotes keep the offer they got.</p>
       {cards.length ? (
         <ul className="divide-y divide-ink/10 border-t border-ink/10 pt-1" data-offers-percard="">
           {cards.map((c) => {
@@ -334,7 +334,7 @@ export function OffersScreen({ data, onClose, start, openId = null }: { data: Of
         </p>
       ) : shown.length === 0 ? (
         <p className="flex items-start gap-2 px-4 text-[13px] leading-snug text-ink/70" data-offers-empty="">
-          {live.length ? 'No offer matches that search.' : 'No offers yet · couples pay the card price · start one with ＋'}
+          {live.length ? 'No offer matches that search.' : 'No offers yet · clients pay the card price · start one with ＋'}
         </p>
       ) : (
         <ul className="space-y-2 px-4" data-offers-list="">

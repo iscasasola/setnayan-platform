@@ -1,4 +1,5 @@
 import { PlanScreen, type PlanSearch } from './_components/plan-screen';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 /**
  * /vendor-dashboard/subscription — the vendor Plan hub. Its screen is `PlanScreen` (`_components/plan-screen.tsx`),
@@ -8,5 +9,8 @@ import { PlanScreen, type PlanSearch } from './_components/plan-screen';
 export const metadata = { title: 'Plan · Supplier' };
 
 export default async function VendorSubscriptionPage({ searchParams }: { searchParams: Promise<PlanSearch> }) {
+  const shut = await shopPageLock('Your plan', 'plan');
+  if (shut) return shut;
+
   return <PlanScreen search={await searchParams} />;
 }

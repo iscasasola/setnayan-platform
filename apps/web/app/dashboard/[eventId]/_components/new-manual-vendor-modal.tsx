@@ -12,6 +12,7 @@ import {
   useTransition,
   type ChangeEvent,
   type FormEvent,
+  type MouseEvent,
 } from 'react';
 import { X, Check, Camera, AlertCircle, Upload, ArrowLeft, MapPin, RotateCw, Plus, UserCheck } from 'lucide-react';
 import { routes } from '@/lib/routes';
@@ -43,6 +44,8 @@ import {
   manualVendorNeedsAddress,
 } from '@/lib/manual-venue-address';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
+import { goOnceLayerCloses } from '@/lib/use-back-closes';
 import { usePortalHost } from '@/lib/use-portal-host';
 import { Sheet } from '@/app/_components/sheet';
 import { ActionButton } from '@/components/action-button';
@@ -52,9 +55,11 @@ import { SupplierConnectPanel } from './supplier-connect-panel';
 import { ServicesCoveredPicker } from './services-covered-picker';
 import { PaymentPlanRows } from './payment-plan-rows';
 import type { CoverCatalogFolder } from '@/lib/shortlist-taxonomy';
-import { OWN_RECORD_PILL } from '@/lib/add-your-own';
+import { OWN_RECORD_BOOKED_PILL, OWN_RECORD_PILL } from '@/lib/add-your-own';
 import { InfoTip } from '@/app/_components/info-tip';
 import { RecordCardFolds, recordLines } from './record-card-folds';
+import { CardStart } from '@/app/vendor-dashboard/services/_components/card-start';
+import { openedJson } from '@/lib/record-save';
 import {
   PAY_WAY_NEEDED_WORDS,
   parsePostedPayWays,
@@ -168,7 +173,29 @@ type ModalMode =
   | { kind: 'manual' }
   | { kind: 'linked'; vendor: MarketplaceVendorSuggestion };
 
-export function NewManualVendorModal({
+/**
+ * The sheet. A record saved over another host's change is drawn again from what stands now, with the line that says so:
+ * the sheet must not go on showing a price the save itself just called old.
+ */
+export function NewManualVendorModal(props: Props) {
+  const [again, setAgain] = useState<{ n: number; edit: SelfAddedSupplierPrefill; note: string } | null>(null);
+  return (
+    <ManualVendorSheet
+      {...props}
+      key={again?.n ?? 0}
+      edit={again?.edit ?? props.edit}
+      savedNote={again?.note ?? null}
+      onSavedOver={(edit, note) => setAgain((a) => ({ n: (a?.n ?? 0) + 1, edit, note }))}
+    />
+  );
+}
+
+/** Everything the form would send, as words: has anybody changed it since it opened? */
+function formWords(form: HTMLFormElement): string {
+  return JSON.stringify([...new FormData(form)].map(([k, v]) => [k, typeof v === 'string' ? v : `${v.name} ${v.size}`]));
+}
+
+function ManualVendorSheet({
   eventId,
   category,
   tile,
@@ -181,10 +208,17 @@ export function NewManualVendorModal({
   eventDateIso,
   onClose,
   onCreated,
-}: Props) {
+  savedNote,
+  onSavedOver,
+}: Props & { savedNote: string | null; onSavedOver: (edit: SelfAddedSupplierPrefill, note: string) => void }) {
   const portalHost = usePortalHost();
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  /** The record sheet stays open on what a save said: this line, and what the sheet starts from now. */
+  const [note, setNote] = useState<string | null>(savedNote);
+  const [opened] = useState(() => (edit ? openedJson(edit) : ''));
+  const [after, setAfter] = useState<{ base: string; opened: string } | null>(null);
   const sent = useSentId();
   /* The two categories that ARE a place owe an exact address (owner
      2026-09-20). The same predicate `createManualVendor` re-asks server-side —
@@ -250,7 +284,7 @@ export function NewManualVendorModal({
   // real even if the host skips the quick options.
   // A supplier MOVED to another category from this sheet (owner 2026-10-20)
   // is drawn under a different row now — every close refreshes, the same way.
-  const [moved, setMoved] = useState(false);
+  const [moved, setMoved] = useState(savedNote !== null);
   const dismissRef = useRef(onClose);
   useEffect(() => {
     dismissRef.current = created || moved ? onCreated : onClose;
@@ -373,9 +407,38 @@ export function NewManualVendorModal({
     setErrorMsg(null);
   }
 
+  /**
+   * "Record a payment" on the record sheet opens the payments page (walk, 1 Jan 2027: the page opened UNDER this sheet,
+   * which stayed up — so the press looked like nothing, and a price just typed was not on the page). The sheet closes
+   * first; what was typed is saved on the way, and a save that has something to say keeps the sheet open.
+   */
+  const startWords = useRef<string | null>(null);
+  useEffect(() => {
+    if (edit && formRef.current) startWords.current ??= formWords(formRef.current);
+  }, [edit, portalHost]);
+  const payAt = useRef<string | null>(null);
+  function openPayments(href: string, close: () => void) {
+    close();
+    goOnceLayerCloses(() => router.push(href));
+  }
+  function recordPayment(e: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // its own tab: nothing here is left behind
+    e.preventDefault();
+    const form = formRef.current;
+    if (pending || !form) return;
+    if (startWords.current === formWords(form)) {
+      openPayments(href, dismiss);
+      return;
+    }
+    payAt.current = href;
+    form.requestSubmit();
+    payAt.current = null;
+  }
+
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
+    const thenPayAt = payAt.current;
 
     // Linked-mode branch (NEW · marketplace vendor picked from
     // autocomplete). Skip the manual create + attach two-step entirely
@@ -475,6 +538,7 @@ export function NewManualVendorModal({
       // A fresh press clears the last answer, so the same sentence coming back
       // is read again rather than looking like nothing happened.
       setErrorMsg(null);
+      setNote(null);
       startTransition(async () => {
         // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the sheet and everything typed in it stay.
         const result = await (saveRecord ?? updateSelfAddedSupplier)(fd).catch(() => ({
@@ -490,13 +554,23 @@ export function NewManualVendorModal({
           setErrorMsg(result.message ?? 'Could not save.');
           return;
         }
+        if (result.next) {
+          setAfter(result.next);
+          setMoved(true); // it saved: every way out refreshes the page behind
+        }
+        if (result.note) {
+          if (result.now) onSavedOver(result.now, result.note);
+          else setNote(result.note);
+          return;
+        }
         if (result.warning) {
           // Some of it saved and some did not — keep the sheet open on the
           // sentence that names what, rather than closing over a partial save.
           setErrorMsg(result.warning);
           return;
         }
-        onCreated();
+        if (thenPayAt) openPayments(thenPayAt, onCreated);
+        else onCreated();
       });
       return;
     }
@@ -563,13 +637,17 @@ export function NewManualVendorModal({
               <AlertCircle aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
               <span className="min-w-0">{errorMsg}</span>
             </p>
+          ) : note ? (
+            <p role="status" data-record-sheet-note="" className="pb-2.5 text-sn-sm leading-snug text-ink/75">
+              {note}
+            </p>
           ) : null}
           {/* The thumb row (makers-match § 1, `.bbar`): the shipped ActionButton AS DRAWN — 44px pills at their own word
               width (`.ab` is `flex: 0 0 auto`, never stretched), side by side from the start of the row: Cancel neutral
               grey, then the save, brand terracotta and filled (`main`). Green is only the Done that closes the
               Services dropdown. */}
           <div className="flex items-center gap-2.5" data-add-manual-thumb-row="">
-            <ActionButton tone="neutral" icon={X} label="Cancel" onClick={moved ? onCreated : onClose} disabled={pending} />
+            <ActionButton tone="neutral" icon={X} label={note ? 'Close' : 'Cancel'} onClick={moved ? onCreated : onClose} disabled={pending} />
             <ActionButton
               tone="brand"
               main
@@ -611,7 +689,7 @@ export function NewManualVendorModal({
                   {nameQuery.trim() || edit.name || 'Supplier'}
                 </h2>
                 <span data-own-record-pill="" className={`text-[12.5px] font-medium ${edit.claimAsk ? 'text-success-800 dark:text-success-200' : 'text-warn-800 dark:text-warn-200'}`}>
-                  <InfoTip label={edit.claimAsk ? '✓ Joined through your link' : OWN_RECORD_PILL} align="start" ariaLabel="About this record">
+                  <InfoTip label={edit.claimAsk ? '✓ Joined through your link' : edit.booked ? OWN_RECORD_BOOKED_PILL : OWN_RECORD_PILL} align="start" ariaLabel="About this record">
                     {edit.claimAsk
                       ? 'They joined Setnayan through your link — approve them and their card, price and plan become theirs; what you see here came from your record.'
                       : 'Your own record of what you agreed with them — not a booking on Setnayan. Suppliers you add yourself aren’t verified by Setnayan; we add them free so you can manage your whole plan in one place 💛 — just vet them yourself before booking.'}
@@ -640,7 +718,7 @@ export function NewManualVendorModal({
               (the approved prototype's words, 2026-10-10) — said, not boxed. */}
           {edit ? (
             <p data-own-record-pill="" className="mt-1 text-[12.5px] font-medium text-warn-800 dark:text-warn-200">
-              {OWN_RECORD_PILL}
+              {edit.booked ? OWN_RECORD_BOOKED_PILL : OWN_RECORD_PILL}
             </p>
           ) : null}
         </header>
@@ -671,6 +749,7 @@ export function NewManualVendorModal({
               asks for it back, so the saved step shows it ready instead of a button. */}
           {!edit ? <input type="hidden" name="with_link" value="1" /> : null}
           {edit ? <input type="hidden" name="vendor_id" value={edit.vendorId} /> : null}
+          {edit ? <CardStart opened={opened} formRef={formRef} after={after} /> : null}
 
           {mode.kind === 'linked' ? (
             // LINKED MODE — host picked a marketplace vendor from the
@@ -721,6 +800,7 @@ export function NewManualVendorModal({
                 setPriceInput(t);
               }}
               onMoved={() => setMoved(true)}
+              onPay={recordPayment}
             />
           ) : (
             <>

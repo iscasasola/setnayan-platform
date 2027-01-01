@@ -1,3 +1,4 @@
+import { isPlaceholderEmail } from '@/lib/anon-onboarding';
 import { eventDateWords } from '@/lib/event-date-words';
 import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
@@ -10,6 +11,11 @@ import {
   ROLE_SUBTYPE_LABEL,
   type RoleSubtype,
 } from '@/lib/event-moderators';
+import { ACCESS_LEVEL_LABEL } from '@/lib/guest-access';
+import { isHelperLinkSeat } from '@/lib/helper-link';
+import { readHelperLinkAnswer } from '@/lib/helper-link.server';
+import { areasOpenLine, helperCells } from '@/lib/people-with-access';
+import type { ModeratorPermissions } from '@/lib/delegate-areas';
 import { acceptHostInvite, declineHostInvite } from './actions';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { DoorShell, DoorActions } from '@/app/_components/door/door-shell';
@@ -34,6 +40,8 @@ type Props = {
 type FullInviteRow = {
   moderator_id: string;
   event_id: string;
+  guest_id: string | null;
+  permissions_json: ModeratorPermissions | null;
   user_id: string | null;
   role_subtype: RoleSubtype;
   display_label: string | null;
@@ -53,7 +61,7 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
   const { data: inviteRaw, error: inviteError } = await admin
     .from('event_moderators')
     .select(
-      'moderator_id, event_id, user_id, role_subtype, display_label, invitation_email, invitation_sent_at, invitation_expires_at, accepted_at, removed_at, invited_by_user_id',
+      'moderator_id, event_id, guest_id, permissions_json, user_id, role_subtype, display_label, invitation_email, invitation_sent_at, invitation_expires_at, accepted_at, removed_at, invited_by_user_id',
     )
     .eq('invitation_token', token)
     .maybeSingle();
@@ -142,10 +150,14 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
   // "Wedding date:" · "Wake date:" · "Birthday date:" — only the article-less
   // first letter is capitalised, matching the guest tree's own convention.
   const dateLabel = `${w.eventWord.charAt(0).toUpperCase()}${w.eventWord.slice(1)} date`;
-  const inviterName =
+  const named =
     (inviterRow as { display_name?: string | null; email?: string | null } | null)?.display_name?.trim() ||
-    (inviterRow as { email?: string | null } | null)?.email ||
-    'a host';
+    // Someone planning without an account yet has a stand-in address, which is nobody's name.
+    (isPlaceholderEmail((inviterRow as { email?: string | null } | null)?.email) ? null : (inviterRow as { email?: string | null } | null)?.email) ||
+    null;
+  const inviterName = named ?? 'a host';
+  /** The same, where it opens a sentence. */
+  const inviterFirst = named ?? 'A host';
 
   // Terminal-state guards.
   if (invite.removed_at || search.error === 'revoked') {
@@ -183,8 +195,12 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
     );
   }
 
+  // 🔗 A limited helper's link, sent by the hosts themselves: it names no email, so the page says who may use it.
+  const helper = isHelperLinkSeat(invite);
+  const roleWord = helper ? ACCESS_LEVEL_LABEL.limited_helper : ROLE_SUBTYPE_LABEL[invite.role_subtype];
+
   // An invitation belongs to the address it was sent to. With none on it, nobody can accept it.
-  if (!invite.invitation_email?.trim()) {
+  if (!helper && !invite.invitation_email?.trim()) {
     return (
       <TerminalCard
           tone="warn"
@@ -197,7 +213,15 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
 
   // Sign-in gate.
   const supabase = await createClient();
-  const user = await getCurrentUser();
+  const signedIn = await getCurrentUser();
+  // Somebody planning without an account yet has no email of their own, and the hosts could not see who took a helper's link.
+  const user = helper && signedIn && (!signedIn.email || isPlaceholderEmail(signedIn.email)) ? null : signedIn;
+  const opens = helper ? (
+    <p className="text-sn-base text-ink/80">{areasOpenLine(helperCells(invite.permissions_json), 'You')} Only the hosts book and pay.</p>
+  ) : null;
+
+  // A helper's link names no email: the sign-up page opens with an empty box.
+  const inviteeEmail = helper ? '' : (invite.invitation_email ?? '').toLowerCase().trim();
 
   if (!user) {
     const nextUrl = `/host/accept/${token}`;
@@ -210,12 +234,12 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
             You&apos;re invited
           </>
         }
-        title={`${inviterName} invited you to help plan ${eventName}`}
+        title={`${inviterFirst} invited you to help plan ${eventName}`}
         sub={
           <>
             Role:{' '}
             <span className="font-medium text-ink">
-              {ROLE_SUBTYPE_LABEL[invite.role_subtype]}
+              {roleWord}
             </span>
             {invite.display_label ? ` · ${invite.display_label}` : ''}
             {eventDate
@@ -226,9 +250,15 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
           </>
         }
       >
+        {search.error === 'sign_in_first' ? (
+          <p role="alert" className="text-sn-base font-semibold text-ink">
+            Sign in first. Nothing has changed.
+          </p>
+        ) : null}
+        {opens}
         <DoorActions>
           <Link
-            href={`/signup?next=${encodeURIComponent(nextUrl)}&email=${encodeURIComponent(invite.invitation_email ?? '')}`}
+            href={`/signup?next=${encodeURIComponent(nextUrl)}&email=${encodeURIComponent(inviteeEmail)}`}
             className={actionButtonClass('brand', { main: true, extra: '!h-11' })}
           >
             Create account
@@ -252,7 +282,6 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
   }
 
   // Signed-in branch — check email match (loose UX guard).
-  const inviteeEmail = (invite.invitation_email ?? '').toLowerCase().trim();
   const userEmail = (user.email ?? '').toLowerCase().trim();
   const emailMismatch = inviteeEmail && userEmail && inviteeEmail !== userEmail;
 
@@ -280,6 +309,44 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
           cta={{ href: '/login?next=' + encodeURIComponent(`/host/accept/${token}`), label: 'Switch account' }}
         />
     );
+  }
+
+  if (helper && invite.guest_id) {
+    const { answer, shopDoor } = await readHelperLinkAnswer(admin, { event_id: invite.event_id, guest_id: invite.guest_id }, user.id);
+    const signInAgain = { href: `/login?next=${encodeURIComponent(`/host/accept/${token}`)}`, label: 'Switch account' };
+    if (answer === 'already') {
+      return (
+        <TerminalCard
+          tone="ok"
+          eyebrow="Invitation"
+          title="You’re already on this event."
+          body="Nothing has changed."
+          cta={{ href: shopDoor ? `/vendor-dashboard/clients/${invite.event_id}` : `/dashboard/${invite.event_id}`, label: 'Open the event' }}
+        />
+      );
+    }
+    if (answer === 'someone_else') {
+      return (
+        <TerminalCard
+          tone="warn"
+          eyebrow="Invitation"
+          title="This link is for somebody else."
+          body={`You’re signed in as ${user.email}. Nothing has changed.`}
+          cta={signInAgain}
+        />
+      );
+    }
+    if (search.error === 'no_email') {
+      return (
+        <TerminalCard
+          tone="warn"
+          eyebrow="Invitation"
+          title="Confirm your email first."
+          body={`${user.email} isn’t confirmed yet. Open the link we sent there, then come back to this one.`}
+          cta={signInAgain}
+        />
+      );
+    }
   }
 
   if (search.error) {
@@ -310,9 +377,9 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
       title={`Help plan ${eventName}`}
       sub={
         <>
-          {inviterName} invited you as{' '}
+          {inviterFirst} invited you as{' '}
           <span className="font-medium text-ink">
-            {ROLE_SUBTYPE_LABEL[invite.role_subtype]}
+            {roleWord}
           </span>
           {invite.display_label ? ` (${invite.display_label})` : ''}.
         </>
@@ -323,6 +390,12 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
           : undefined
       }
     >
+      {opens}
+      {helper ? (
+        <p className="text-sn-base text-ink/80">
+          This is a yes to helping, not your reply to the invitation. You’re signed in as <span className="font-semibold">{user.email}</span>.
+        </p>
+      ) : null}
       <DoorActions>
         <form action={acceptHostInvite}>
           <input type="hidden" name="token" value={token} />

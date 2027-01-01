@@ -851,8 +851,9 @@ async function fetchTaskItems(
   event: PlanningTaskEvent,
   profile: PlanningProfile | null | undefined,
   now: Date,
+  fresh: boolean | undefined,
 ): Promise<PreparationItem[] | null> {
-  const raw = await readChecklistItems(supabase, eventId).catch(() => null);
+  const raw = await readChecklistItems(supabase, eventId, { fresh }).catch(() => null);
   if (raw === null) return null;
   return taskItemsFrom(raw, { eventId, event, profile, now });
 }
@@ -1061,6 +1062,8 @@ export type FetchPreparationInput = {
    * COUNTS (Home, the events board). Safe because a fold never changes the To do filter (`lib/planning-twins.ts`).
    */
   only?: 'todo';
+  /** The tasks were just ticked in this render: read them again (`readChecklistItems`). */
+  fresh?: boolean;
 };
 
 /**
@@ -1136,7 +1139,7 @@ export async function fetchPreparationAgenda(
 
   const [tasks, manual, payments, paperwork, appointments] = await Promise.all([
     // Source 6 — the old Checklist's tasks (owner 2026-11-01). Honest: null = refused.
-    fetchTaskItems(supabase, eventId, taskEvent, input.profile, now),
+    fetchTaskItems(supabase, eventId, taskEvent, input.profile, now, input.fresh),
     // Source 5 — hybrid manual + vendor-added rows. Honest: null = refused.
     fetchManualItems(supabase, eventId, now),
     todoOnly ? Promise.resolve([] as PreparationItem[]) : fetchPaymentItems(supabase, eventId, now),

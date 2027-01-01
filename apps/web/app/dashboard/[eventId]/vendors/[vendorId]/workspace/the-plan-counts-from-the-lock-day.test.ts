@@ -20,8 +20,9 @@ const SRC = stripComments(readFileSync(path.join(HERE, 'payment-plan-actions.ts'
 
 describe('the couple’s plan counts from the lock day', () => {
   it('reads the stamped lock day', () => {
-    assert.match(SRC, /\.select\('on_lock_anchor_date'\)/);
-    assert.match(SRC, /const lockDateIso = onLockAnchorIso\(/);
+    assert.match(SRC, /\.select\('[^']*\bon_lock_anchor_date\b[^']*'\)/);
+    assert.match(SRC, /const stood = anchorRow as/);
+    assert.match(SRC, /const lockDateIso = onLockAnchorIso\(\s*stood\?\.on_lock_anchor_date,/);
   });
 
   it('no longer anchors on the day the supplier was added', () => {

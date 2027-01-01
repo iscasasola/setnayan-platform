@@ -63,6 +63,8 @@ type Props = {
   eventId: string;
   vendorId: string;
   vendorName: string;
+  /** They have a shop on Setnayan: only then is anybody told, and only then is there a calendar that opens. */
+  hasShop: boolean;
   /** When true (workspace page entry), success routes back to event home
    *  because the workspace URL becomes stale after the row deletes. When
    *  false (vendors list entry), success stays on the current page so the
@@ -90,6 +92,7 @@ export function CancelBookingButton({
   eventId,
   vendorId,
   vendorName,
+  hasShop,
   redirectToHomeOnSuccess = false,
   variant = 'pill',
   triggerClass,
@@ -125,7 +128,7 @@ export function CancelBookingButton({
         case 'not_found':
           // Both states leave the row deleted — say so either way so
           // re-cancels (multi-host race) don't look broken.
-          toast.success(`Booking with ${vendorName} cancelled — your date is open again on their calendar.`);
+          toast.success(hasShop ? `Booking with ${vendorName} cancelled — your date is open again on their calendar.` : `Booking with ${vendorName} cancelled.`);
           setDialog({ kind: 'closed' });
           // Otherwise stay on the current page — the server action revalidated, and its answer carries the redraw.
           if (redirectToHomeOnSuccess) router.push(`/dashboard/${eventId}`);
@@ -151,6 +154,9 @@ export function CancelBookingButton({
         case 'error':
           setDialog({ kind: 'error', message: result.message });
           return;
+        case 'booking_end':
+        case 'hosts_left':
+          return; // never this button's answer
       }
     });
   };
@@ -177,10 +183,17 @@ export function CancelBookingButton({
         title={`Cancel your booking with ${vendorName}?`}
         body={
           <div className="space-y-2">
-            <p>
-              We&rsquo;ll let <strong className="font-semibold text-ink">{vendorName}</strong> know and your date opens back up on
-              their calendar. You can add them again from Find anytime.
-            </p>
+            {hasShop ? (
+              <p>
+                We&rsquo;ll let <strong className="font-semibold text-ink">{vendorName}</strong> know and your date opens back up on
+                their calendar. You can add them again from Find anytime.
+              </p>
+            ) : (
+              <p>
+                <strong className="font-semibold text-ink">{vendorName}</strong> has no shop on Setnayan, so please tell them yourself. They
+                leave your list, and you can add them again anytime.
+              </p>
+            )}
             {dialog.kind === 'pending' ? (
               <p role="status" className="font-semibold text-ink">
                 Cancelling…

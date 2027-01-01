@@ -10,7 +10,7 @@
  * Setnayan checkout queue was built, and `/pay/[reference]` grew its own
  * 340px-tall version on 2026-08-21 after the owner said the same sentence about
  * the same class of file. Every OTHER screen that shows a payment receipt — the
- * couple's "Amount to pay", the supplier's "Confirm it reached you", the
+ * couple's "Amount to pay", the supplier's "Confirm it reached the shop", the
  * deposit-dispute queue, force-majeure — offered the words "View proof" and
  * nothing else. This guard exists so that stays fixed in all of them at once.
  *
@@ -140,7 +140,7 @@ test('no screen has gone back to a bare "View proof" link', () => {
 test('the chat card shows the receipt ABOVE the confirm button, not after it', () => {
   const src = read('app/_components/chat-message-stream.tsx');
   const proofAt = src.indexOf('<ProofImage');
-  const confirmAt = src.indexOf('Confirm it reached you');
+  const confirmAt = src.indexOf('Confirm it reached the shop');
   assert.ok(proofAt !== -1 && confirmAt !== -1, 'the confirm card lost one of its two halves');
   assert.ok(
     proofAt < confirmAt,

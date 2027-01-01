@@ -14,6 +14,7 @@
  * own confirm/clear actions also revalidate the page, which re-seeds `initial`.
  */
 
+import { CheckFirst } from '@/app/vendor-dashboard/_components/money-check';
 import { awaitsTheSupplier } from '@/lib/payment-refusal';
 import { manilaDay } from '@/lib/manila-clock';
 import { DOT } from '@/lib/dot';
@@ -107,15 +108,15 @@ export function PendingPaymentAnswer({
       {refused ? (
         <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
           {d?.settlement?.outcome === 'not_received'
-            ? `Setnayan found it didn’t reach you${d.settlement.note ? ` — ${quotedWords(d.settlement.note)}` : ''}.`
-            : `You said this never reached you${d?.reason ? ` — ${quotedWords(d.reason)}` : ''}. Setnayan is checking it with both of you.`}
+            ? `Setnayan found it didn’t reach the shop${d.settlement.note ? ` — ${quotedWords(d.settlement.note)}` : ''}.`
+            : `The shop said this never arrived${d?.reason ? ` — ${quotedWords(d.reason)}` : ''}. Setnayan is checking it with both of you.`}
         </p>
       ) : (
         <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
-          Setnayan never holds this money — confirm only what you actually
-          received.
+          Setnayan never holds this money. Confirm only what reached the shop.
         </p>
       )}
+      <CheckFirst />
       <div className="mt-3 flex flex-wrap gap-2">
         <NotThroughForm action={confirmVendorPayment}>
           {hidden}
@@ -292,7 +293,7 @@ export function VendorPaymentLive({
       className="rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4"
     >
       <p className="text-[15px] font-semibold text-ink">
-        The couple logged a <span className={TEMPLATE_MONEY}>{peso(p.amountPhp)}</span> payment
+        The hosts logged a <span className={TEMPLATE_MONEY}>{peso(p.amountPhp)}</span> payment
       </p>
       <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>
         {p.installmentLabel ? `For ${p.installmentLabel}${DOT}` : ''}
@@ -405,7 +406,7 @@ export function VendorPaymentLive({
                   {!cleared ? (
                     <Explain title="Mark payment cleared" data="chat-plan-clear">
                       {canClear
-                        ? 'All payments confirmed — mark the plan cleared to let the couple know nothing more is owed.'
+                        ? 'All payments confirmed — mark the plan cleared to let the hosts know nothing more is owed.'
                         : 'Confirm every payment first.'}
                     </Explain>
                   ) : null}
@@ -507,7 +508,7 @@ export function VendorPaymentLive({
                 ) : (
                   <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
                     All payments confirmed — mark the plan cleared to let the
-                    couple know nothing more is owed.
+                    hosts know nothing more is owed.
                   </p>
                 )}
               </>

@@ -330,7 +330,7 @@ export function DetailsForm({
             </option>
           ))}
         </select>
-        <p className="text-[12px] text-ink/70">Where your wedding is — helps us match suppliers near you.</p>
+        <p className="text-[12px] text-ink/70">Where your event is — helps us match suppliers near you.</p>
       </div>
 
       <div className="space-y-1.5">

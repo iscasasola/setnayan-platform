@@ -1,14 +1,16 @@
 'use server';
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
 import { shopRefusal, someRefused } from '@/lib/shop-refusal';
-import { resolveSongDeskAccess, fetchBookedTiles } from '@/lib/song-desk-gate';
+import { BOOKING_NOT_READ, readBookedFor, resolveSongDeskAccess } from '@/lib/song-desk-gate';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { dayReach } from '@/lib/vendor-role';
-import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
+import { NOT_BOOKED_HERE, notBookedWords } from '@/lib/crew-days.server';
+import { dayReach, dayChangeRefusal, readDayReach, ROLE_NOT_READ_NOTHING_SAVED } from '@/lib/vendor-role';
+import { DAY_IS_NOT_YOURS, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { saveDayOfOverride } from '@/lib/vendor-dayof-config';
 import { resolveModules } from '@/lib/vendor-dayof-modules';
@@ -20,13 +22,13 @@ import { nextSetPosition } from '@/lib/vendor-sets';
 import {
   buildVendorStatusDraft,
   normalizeRequestBody,
-  vendorInboxSide,
   type DayRequestRow,
   type DayRequestStatus,
 } from '@/lib/day-requests';
+import { shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
-import { ENTRY_ROWS_MAX, nextPosition, parseHubToolEntryOp, swapWithNeighbour } from '@/lib/hub-tool-entries';
+import { ENTRY_QTY_MAX, ENTRY_ROWS_MAX, nextPosition, parseHubToolEntryOp, swapWithNeighbour } from '@/lib/hub-tool-entries';
 
 /** The eleven canonical moments — a set's anchor must be one of them. */
 const VALID_PLAYLIST_SLOTS = new Set<string>(PLAYLIST_SLOT_TYPES);
@@ -93,6 +95,7 @@ async function requireSongDeskAct(eventId: string, changes = false): Promise<Son
   if (changes && !(await dayReach(supabase, user.id, profile.vendor_profile_id, eventId))) return { ok: false, error: DAY_IS_NOT_YOURS };
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
+  if (!bookings.some((b) => b.eventId === eventId)) return { ok: false, error: await notBookedWords(supabase, profile.vendor_profile_id, eventId) };
 
   // The DECISION lives in lib/song-desk-gate.ts with the identity as an
   // argument. Everything above this line is the part that can only happen in a
@@ -260,13 +263,18 @@ export async function saveDayOfModules(
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   const booking = bookings.find((b) => b.eventId === eventId);
-  if (!booking) return { ok: false, error: 'You are not booked on this event.' };
+  if (!booking) return { ok: false, error: await notBookedWords(supabase, profile.vendor_profile_id, eventId) };
+  const reach = await readDayReach(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (reach === 'unread') return { ok: false, error: ROLE_NOT_READ_NOTHING_SAVED };
+  if (reach !== 'change') return { ok: false, error: TOOLS_ARE_CHOSEN_BY };
   // The booking fee unlocks the event (owner, 2026-09-20). No-op while the flag
   // is off; a refused or missing fee read always returns null (fail open).
   const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
 
-  const eventTiles = await fetchBookedTiles(supabase, eventId);
+  const booked = await readBookedFor(supabase, eventId);
+  if (booked === 'unread') return { ok: false, error: BOOKING_NOT_READ };
+  const eventTiles = booked.tiles.length > 0 ? [...booked.tiles] : null;
 
   // Only persist ids that are genuinely available to this vendor for this event.
   const available = new Set(
@@ -280,7 +288,7 @@ export async function saveDayOfModules(
     eventId,
     sanitized,
   );
-  if (!res.ok) return { ok: false, error: res.error ?? 'Could not save.' };
+  if (!res.ok) return { ok: false, error: shopRefusal('saveDayOfModules', { message: res.error ?? 'unknown' }) };
 
   revalidatePath('/vendor-dashboard/on-the-day');
   return { ok: true };
@@ -384,7 +392,7 @@ export type DayRequestActionResult = {
 };
 
 /** Resolve the caller to a booked vendor on this event, or explain why not. */
-async function requireBookedVendor(eventId: string) {
+async function requireBookedVendor(eventId: string, changes = false) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -396,13 +404,26 @@ async function requireBookedVendor(eventId: string) {
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   if (!bookings.some((b) => b.eventId === eventId)) {
-    return { error: 'You are not booked on this event.' as const };
+    return { error: await notBookedWords(supabase, profile.vendor_profile_id, eventId) };
   }
+  const onlyLooks = changes ? await dayChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId) : null;
+  if (onlyLooks) return { error: onlyLooks };
   const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
   if (feeBlocked) return { error: feeBlocked as string };
 
-  return { supabase, user, profile, side: vendorInboxSide(profile.services) };
+  return { supabase, user, profile };
 }
+
+/**
+ * Which side of the inbox this shop sits on, on THIS event: the coordinator runs it, everybody else reports into it.
+ * What the hosts booked says so (`shopCoordinatesEvent`), never the shop's own list. `null` = not read.
+ */
+async function inboxSideOf(vendorProfileId: string, eventId: string): Promise<'coordinator' | 'vendor' | null> {
+  const coordinates = await shopCoordinatesEvent(createAdminClient(), { eventId, vendorProfileId });
+  return coordinates === null ? null : coordinates ? 'coordinator' : 'vendor';
+}
+
+const SIDE_NOT_READ = 'We couldn’t check this booking just now, so nothing was sent. Try again in a moment.';
 
 export type DayRequestsView = {
   /** Whether the activation control is ON. `false` ⇒ the caller renders the
@@ -449,6 +470,7 @@ export async function getDayRequestsView(eventId: string): Promise<DayRequestsVi
   const ctx = await requireBookedVendor(eventId);
   if ('error' in ctx) return { active: true, side: null, rows: [], unreadable: false };
 
+  const sideP = inboxSideOf(ctx.profile.vendor_profile_id, eventId);
   const { data, error } = await ctx.supabase
     .from('event_day_requests')
     .select(
@@ -468,13 +490,15 @@ export async function getDayRequestsView(eventId: string): Promise<DayRequestsVi
       'graceful_degrade',
     );
   }
+  const side = await sideP;
   return {
     active: true,
-    side: ctx.side,
+    // Not read: the narrower side, and the list says it could not be loaded.
+    side: side ?? 'vendor',
     rows: error || !data ? [] : (data as DayRequestRow[]),
     // Not `!data` alone: PostgREST returns null data WITH an error, and an
     // absent-but-errorless result is a genuinely empty table.
-    unreadable: Boolean(error),
+    unreadable: Boolean(error) || side === null,
   };
 }
 
@@ -500,7 +524,7 @@ export async function submitVendorStatusPreset(
   const draft = buildVendorStatusDraft(presetKey, typeof note === 'string' ? note : null);
   if (!draft) return { ok: false, error: 'Unknown status.' };
 
-  const ctx = await requireBookedVendor(eventId);
+  const ctx = await requireBookedVendor(eventId, true);
   if ('error' in ctx) return { ok: false, error: ctx.error };
 
   const { error } = await ctx.supabase.from('event_day_requests').insert({
@@ -537,10 +561,12 @@ export async function submitDayRequest(
   const body = normalizeRequestBody(rawBody);
   if (!body) return { ok: false, error: 'Write something first.' };
 
-  const ctx = await requireBookedVendor(eventId);
+  const ctx = await requireBookedVendor(eventId, true);
   if ('error' in ctx) return { ok: false, error: ctx.error };
 
-  const isCoordinator = ctx.side === 'coordinator';
+  const side = await inboxSideOf(ctx.profile.vendor_profile_id, eventId);
+  if (side === null) return { ok: false, error: SIDE_NOT_READ };
+  const isCoordinator = side === 'coordinator';
   const { error } = await ctx.supabase.from('event_day_requests').insert({
     event_id: eventId,
     origin: isCoordinator ? 'coordinator' : 'vendor',
@@ -604,9 +630,12 @@ export async function setDayRequestStatus(
     return { ok: true };
   }
 
-  const ctx = await requireBookedVendor(eventId);
+  // Somebody who also sits on the event's side keeps what that seat gives; the shop's role is asked of everybody else.
+  const ctx = await requireBookedVendor(eventId, host === null);
   if ('error' in ctx) return { ok: false, error: ctx.error };
-  if (ctx.side !== 'coordinator') {
+  const side = await inboxSideOf(ctx.profile.vendor_profile_id, eventId);
+  if (side === null) return { ok: false, error: 'We couldn’t check this booking just now, so nothing changed. Try again in a moment.' };
+  if (side !== 'coordinator') {
     return { ok: false, error: 'Only the coordinator can clear items.' };
   }
 
@@ -807,7 +836,7 @@ export async function createVendorEventSet(
     name: trimmed,
     slot_type: slotType,
   });
-  if (error) return { ok: false, error: shopRefusal('createVendorEventSet', error) };
+  if (error) return { ok: false, error: await setNotSaved(supabase, eventId, shopRefusal('createVendorEventSet', error)) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -848,15 +877,31 @@ export async function updateVendorEventSet(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_event_sets')
     .update(update)
     .eq('set_id', setId)
-    .eq('event_id', eventId);
+    .eq('event_id', eventId)
+    .select('set_id');
   if (error) return { ok: false, error: shopRefusal('updateVendorEventSet', error) };
+  if (!data || data.length === 0) return { ok: false, error: await setNotSaved(supabase, eventId, SET_NOT_CHANGED) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
+}
+
+/** A write that changed no row: the set is gone, or somebody else at the shop changes it. */
+const SET_NOT_CHANGED = 'That set didn’t change. Refresh and try again.';
+
+/** Why nothing was written: the event isn't with this login any more (or that couldn't be read), else `otherwise`. */
+async function setNotSaved(supabase: SupabaseClient, eventId: string, otherwise: string): Promise<string> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const profile = user ? await fetchOwnVendorProfile(supabase, user.id) : null;
+  if (!profile) return otherwise;
+  const said = await notBookedWords(supabase, profile.vendor_profile_id, eventId);
+  return said === NOT_BOOKED_HERE ? otherwise : said;
 }
 
 /** Delete a set. Its songs cascade — the set is the unit, not the songs. */
@@ -867,12 +912,14 @@ export async function deleteVendorEventSet(
   const supabase = await createClient();
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_event_sets')
     .delete()
     .eq('set_id', setId)
-    .eq('event_id', eventId);
+    .eq('event_id', eventId)
+    .select('set_id');
   if (error) return { ok: false, error: shopRefusal('deleteVendorEventSet', error) };
+  if (!data || data.length === 0) return { ok: false, error: await setNotSaved(supabase, eventId, SET_NOT_CHANGED) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -934,7 +981,7 @@ export async function addSongToVendorEventSet(
     // The UNIQUE (set_id, song_id) constraint speaking: twice in one set is
     // always a mistake, and saying so beats a raw Postgres string.
     if (error.code === '23505') return { ok: false, error: 'That song is already in this set.' };
-    return { ok: false, error: shopRefusal('addSongToVendorEventSet', error) };
+    return { ok: false, error: await setNotSaved(supabase, eventId, shopRefusal('addSongToVendorEventSet', error)) };
   }
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
@@ -961,7 +1008,7 @@ async function editSetSongs(
       .eq('set_id', setId)
       .select('set_song_id');
     if (error) return { ok: false, error: shopRefusal('editSetSongs', error) };
-    if (!data || data.length === 0) return { ok: false, error: 'That song is already gone — refresh.' };
+    if (!data || data.length === 0) return { ok: false, error: await setNotSaved(supabase, eventId, 'That song is already gone — refresh.') };
   } else if (moveSong) {
     if (moveSong.dir !== 'up' && moveSong.dir !== 'down') return { ok: false, error: 'Nothing to move.' };
     const { data: rows, error } = await supabase
@@ -969,6 +1016,8 @@ async function editSetSongs(
       .select('set_song_id, position')
       .eq('set_id', setId);
     if (error || !rows) return { ok: false, error: 'We couldn’t read this set — try again.' };
+    // A song that isn't in what came back was taken out, or the set is no longer this login's to read: never "saved".
+    if (!rows.some((r) => r.set_song_id === moveSong.setSongId)) return { ok: false, error: await setNotSaved(supabase, eventId, SET_NOT_CHANGED) };
     const swap = swapWithNeighbour(
       (rows as { set_song_id: string; position: number }[]).map((r) => ({ id: r.set_song_id, position: r.position })),
       moveSong.setSongId,
@@ -985,7 +1034,7 @@ async function editSetSongs(
       // The first song has already moved when the second write is refused.
       if (side === swap.b && (wErr || !hit?.length)) return { ok: false, error: someRefused('editSetSongs', wErr ?? new Error('no row was moved')) };
       if (wErr) return { ok: false, error: shopRefusal('editSetSongs', wErr) };
-      if (!hit || hit.length === 0) return { ok: false, error: 'That move didn’t save — refresh and try again.' };
+      if (!hit || hit.length === 0) return { ok: false, error: await setNotSaved(supabase, eventId, 'That move didn’t save — refresh and try again.') };
     }
   }
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
@@ -994,10 +1043,10 @@ async function editSetSongs(
 
 // ── HUB TOOLS — the one writer for every tool drawn with the Checklist, Per-person, Counter, Ordered list, Live timeline or dated Plan template
 
-export type HubToolEntryResult = { ok: true; entryId?: string } | { ok: false; error: string };
+export type HubToolEntryResult = { ok: true; entryId?: string; /** What the row stands at after a `step`. */ qty?: number } | { ok: false; error: string };
 
 /**
- * ONE dispatcher for the hub tools' rows (`vendor_hub_tool_entries`): add · edit · tick · count · move · remove.
+ * ONE dispatcher for the hub tools' rows (`vendor_hub_tool_entries`): add · edit · tick · count · step · move · remove.
  * A live-timeline row's time and a Wellness plan row's day are its `qty` (written by `add` and `count`; read only through
  * `rowMinute` / `rowDay`); "Next ›" is a `tick`.
  * `move` is the Ordered list's ▲ ▼ (24 Nov: Chair schedule · Reservation slots · Brackets & scoring): the row swaps
@@ -1024,7 +1073,10 @@ export async function hubToolEntry(eventId: string, input: unknown): Promise<Hub
   if (!profile) return { ok: false, error: 'No supplier profile.' };
   const vendorProfileId = profile.vendor_profile_id;
   const bookings = await fetchVendorRoomEvents(supabase, vendorProfileId);
-  if (!bookings.some((b) => b.eventId === eventId)) return { ok: false, error: 'You are not booked on this event.' };
+  if (!bookings.some((b) => b.eventId === eventId)) return { ok: false, error: await notBookedWords(supabase, vendorProfileId, eventId) };
+  // Reading a count again (`step` by 0) is open to the whole team; everything else changes the day.
+  const onlyLooks = op.op === 'step' && op.by === 0 ? null : await dayChangeRefusal(supabase, user.id, vendorProfileId, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await eventFeeBlocksAction(vendorProfileId, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
 
@@ -1074,6 +1126,43 @@ export async function hubToolEntry(eventId: string, input: unknown): Promise<Hub
       .eq('vendor_profile_id', vendorProfileId)
       .select('entry_id');
     return counted(data, error) ?? done();
+  }
+
+  if (op.op === 'step') {
+    // Written only over the number it was worked out from: another phone's count in between is read again, never lost.
+    for (let go = 0; go < 12; go += 1) {
+      if (go > 0) await new Promise((r) => setTimeout(r, 15 + Math.random() * 40 * go));
+      const { data: now, error: readErr } = await supabase
+        .from('vendor_hub_tool_entries')
+        .select('qty')
+        .eq('entry_id', op.entryId)
+        .eq('event_id', eventId)
+        .eq('vendor_profile_id', vendorProfileId)
+        .maybeSingle();
+      if (readErr) return { ok: false, error: 'That didn’t save — try again.' };
+      if (!now) return { ok: false, error: 'That row is gone — refresh.' };
+      const stands = (now as { qty: number }).qty;
+      if (op.by === 0) return { ok: true, qty: stands };
+      const next = Math.max(0, Math.min(ENTRY_QTY_MAX, stands + op.by));
+      if (next === stands) return { ok: true, qty: stands };
+      const { data: hit, error: stepErr } = await supabase
+        .from('vendor_hub_tool_entries')
+        .update({ qty: next })
+        .eq('entry_id', op.entryId)
+        .eq('event_id', eventId)
+        .eq('vendor_profile_id', vendorProfileId)
+        .eq('qty', stands)
+        .select('entry_id');
+      if (stepErr) {
+        logQueryError('hubToolEntry', stepErr, { event_id: eventId, op: op.op }, 'graceful_degrade');
+        return { ok: false, error: 'That didn’t save — try again.' };
+      }
+      if (hit && hit.length > 0) {
+        done();
+        return { ok: true, qty: next };
+      }
+    }
+    return { ok: false, error: 'That didn’t save — try again.' };
   }
 
   if (op.op === 'move') {

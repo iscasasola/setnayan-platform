@@ -95,10 +95,10 @@ const GROUP_SEED_STATE: Record<LineGroup, LineState> = {
 };
 
 const GROUP_BLURB: Record<LineGroup, string> = {
-  included: 'Part of the price. Nothing to decide — the couple just gets it.',
-  choices: 'The couple picks. The standard pick is in the price; the rest add to it.',
-  quantities: 'The couple adds more of this — you set the price each and how far they can go.',
-  addons: 'Not in the price. The couple adds it if they want it.',
+  included: 'Part of the price. Nothing to decide — the client just gets it.',
+  choices: 'The client picks. The standard pick is in the price; the rest add to it.',
+  quantities: 'The client adds more of this — you set the price each and how far they can go.',
+  addons: 'Not in the price. The client adds it if they want it.',
 };
 
 const field =
@@ -264,8 +264,8 @@ export function CustomizationStep({
       />
 
       <div>
-        <InfoTip label="What can a couple change?" labelAs="p" labelClassName="text-sm font-semibold text-ink" align="start">
-          Add lines here and couples can swap, skip, or add to what you offer — before they ever message you.
+        <InfoTip label="What can a client change?" labelAs="p" labelClassName="text-sm font-semibold text-ink" align="start">
+          Add lines here and clients can swap, skip, or add to what you offer — before they ever message you.
         </InfoTip>
         <p className={`mt-1 ${SUBLINE}`}>
           Optional. Leave this empty and your {categoryLabel.toLowerCase()} card works exactly as it does today.
@@ -377,7 +377,7 @@ function LineRow({
           database refuses both outright, so the control does not draw them. */}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <PickMenu
-          label="How a couple gets this line"
+          label="How a client gets this line"
           value={state}
           options={allowedLineStates(item).map((s) => ({ key: s, label: STATE_LABEL[s] }))}
           onPick={(k) => onState(item.ref, k as LineState)}
@@ -387,7 +387,7 @@ function LineRow({
         />
         {isFollowUp(item) ? (
           <span className={SUBLINE}>
-            Only the couples who pick that option see this, so it can&rsquo;t be in the price.
+            Only the clients who pick that option see this, so it can&rsquo;t be in the price.
           </span>
         ) : null}
       </div>
@@ -416,7 +416,7 @@ function LineRow({
           </div>
           <div>
             <input
-              aria-label="Most extra hours a couple may add"
+              aria-label="Most extra hours a client may add"
               type="number"
               min={0}
               step={1}

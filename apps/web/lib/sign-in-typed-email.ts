@@ -23,3 +23,37 @@ export function recallTypedEmail(): string {
     return '';
   }
 }
+
+/**
+ * The same carry for `/signup`: a refused sign-up redirects to a fresh page, so the email and the two ticks were gone
+ * (walk, 1 Jan 2027). NEVER the password. The Terms tick is kept as the version it was given to, so a tick for older
+ * Terms is not a tick for these. Read once and removed, whoever asks: only the page that says why the sign-up was
+ * refused puts it back (`KeepTyped`); any other visit just wipes it.
+ */
+const SIGNUP_KEY = 'sn-signup-typed';
+
+export type TypedSignup = { email: string; termsVersion: string | null; remember: boolean | null };
+
+export function rememberTypedSignup(typed: TypedSignup): void {
+  try {
+    sessionStorage.setItem(SIGNUP_KEY, JSON.stringify(typed));
+  } catch {
+    /* blocked storage: the form is empty after a refusal, as before */
+  }
+}
+
+export function recallTypedSignup(): TypedSignup | null {
+  try {
+    const raw = sessionStorage.getItem(SIGNUP_KEY);
+    sessionStorage.removeItem(SIGNUP_KEY);
+    const v = raw ? (JSON.parse(raw) as Partial<TypedSignup> | null) : null;
+    if (!v || typeof v.email !== 'string') return null;
+    return {
+      email: v.email,
+      termsVersion: typeof v.termsVersion === 'string' ? v.termsVersion : null,
+      remember: typeof v.remember === 'boolean' ? v.remember : null,
+    };
+  } catch {
+    return null;
+  }
+}

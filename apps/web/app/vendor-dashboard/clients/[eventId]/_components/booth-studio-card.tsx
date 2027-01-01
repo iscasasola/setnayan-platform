@@ -71,7 +71,7 @@ export function BoothStudioCard({
       <h2 className="home-k2 !m-0 flex items-center gap-2">
         <Type aria-hidden className="h-4 w-4 text-terracotta" />
         <InfoTip label="Words on your booth" align="start">
-          A few words for <em>this</em> wedding&rsquo;s guests. We draw them on your booth in the couple&rsquo;s own
+          A few words for <em>this</em> event&rsquo;s guests. We draw them on your booth in the hosts&rsquo; own
           colours, so it looks like part of their day, not an ad.
         </InfoTip>
       </h2>

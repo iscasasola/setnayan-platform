@@ -193,14 +193,14 @@ export function SupplierFrontPage({
         </p>
         {door.freeLine ? <p className={`${s.fine} ${s.c}`}>{door.freeLine}</p> : null}
         <p className={`${s.fine} ${s.c} ${s.tight}`}>
-          No fee on clients you bring. Every booking includes a Setnayan gift for your couple{giftFrom ? `, from ${giftFrom}` : ''}.
+          No fee on clients you bring. Every booking includes a Setnayan gift for your client{giftFrom ? `, from ${giftFrom}` : ''}.
         </p>
       </section>
 
       {/* #cards · A couple finds your card */}
-      <Part id="cards" title="A couple finds your card." lede="It already knows their date, their venue and their guest count.">
+      <Part id="cards" title="A client finds your card." lede="It already knows their date, their venue and their guest count.">
         <p className={s.story}>
-          <b className={s.say}>This is a couple planning their event.</b>
+          <b className={s.say}>This is a client planning their event.</b>
           <span className={s.mean}>These are four suppliers’ cards.</span>
         </p>
         {FRONT_MEDIA.beats.map((b, i) => (
@@ -250,7 +250,7 @@ export function SupplierFrontPage({
           <>
             <FeeSteps
               figureLabel="Your fee"
-              intro={{ say: 'Two couples book you.', mean: 'One you brought. One found you on Setnayan.' }}
+              intro={{ say: 'Two clients book you.', mean: 'One you brought. One found you on Setnayan.' }}
               steps={steps}
             />
             <ul className={s.rows}>
@@ -301,7 +301,7 @@ export function SupplierFrontPage({
                 Free
               </span>
             </div>
-            <p>We check your papers. Couples can find you.</p>
+            <p>We check your papers. Clients can find you.</p>
           </li>
         </ul>
         <div className={s.risk} data-rv="">
@@ -351,7 +351,7 @@ export function SupplierFrontPage({
       </Part>
 
       {/* #gift */}
-      <Part id="gift" title="A gift you hand your couple." lede="Something you could not offer alone.">
+      <Part id="gift" title="A gift you hand your client." lede="Something you could not offer alone.">
         <div className={`${s.caps} ${s.giftCap}`}>
           <FrontClip clip={FRONT_MEDIA.gift} />
         </div>

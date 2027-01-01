@@ -99,7 +99,7 @@ export async function readFindGrid(args: {
     );
     const steps = trustRead === TRUSTED_BY_UNREADABLE ? null : trustRead;
     const ordered = [...inScope].sort((a, b) => compareTrust(steps, a.vendor_profile_id, b.vendor_profile_id));
-    const [shops, cards] = await Promise.all([
+    const [shops, cards, noes] = await Promise.all([
       namedMarketShops(admin, ordered),
       fetchMarketCategoryCards(
         admin,
@@ -107,7 +107,11 @@ export async function readFindGrid(args: {
         services,
         new Date(),
       ),
+      admin.from('chat_threads').select('thread_id, vendor_profile_id').eq('event_id', args.eventId).eq('kind', 'supplier').eq('inquiry_status', 'declined'),
     ]);
+    // Unread, the card only offers Add as before: the chat itself still says that the supplier declined.
+    if (noes.error) logQueryError('readFindGrid: who said no', noes.error, { event_id: args.eventId }, 'graceful_degrade');
+    const saidNo = new Map(((noes.data ?? []) as Array<{ thread_id: string; vendor_profile_id: string | null }>).flatMap((t) => (t.vendor_profile_id ? [[t.vendor_profile_id, t.thread_id] as const] : [])));
     if (cards === null) return null;
     const days = args.days ?? [];
     const refused =
@@ -119,7 +123,7 @@ export async function readFindGrid(args: {
             days,
           });
     const kept = keepFreeCards(cards, refused, args.days === null ? ['?'] : days);
-    const items = findGridItems({ shops, cards: kept.cards, tileOfService, inList: args.inList });
+    const items = findGridItems({ shops, cards: kept.cards, tileOfService, inList: args.inList, saidNo });
     const inReach = await readSavedReach(
       admin,
       args.venue,

@@ -116,7 +116,7 @@ export const BOOKED_EVENT_TOOL_HREF = '/vendor-dashboard/customers?tab=clients';
 export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'scanner', title: 'Scanner', line: 'One per service · how each scan counts', door: { kind: 'scanner' }, hubKeys: [], shelves: ['hub'] },
   // 🎂 DECISION_LOG 2026-11-21 "CAKE MAKER v6 = THE BUILD REFERENCE": options set ONCE per shop here; couples design in the chat.
-  { key: 'cake_tool', title: 'Cake Maker', line: 'Couples design their cake in your chat', door: { kind: 'cake_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
+  { key: 'cake_tool', title: 'Cake Maker', line: 'Clients design their cake in your chat', door: { kind: 'cake_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 👗 DECISION_LOG 2026-11-23 "Top-band tools" + 2026-11-27 owner answers: the Toolkit's paid Attire Maker, the wedding
   // gown first. The price list is set ONCE per shop here; brides design in the chat.
   { key: 'attire_tool', title: 'Attire Maker', line: 'Brides design their gown in your chat', door: { kind: 'attire_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
@@ -125,13 +125,13 @@ export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'shoe_tool', title: 'Shoe Maker', line: 'Clients design their shoes in your chat', door: { kind: 'shoe_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 💍 Owner 21 Dec 2026, "make ring maker and other makers live" (specs RING_MAKER_PLAN_2026-12-12 R5): the Jewellery
   // Maker, for jewellers (rings, then earrings, necklaces and headpieces in V2). The library is set once per shop here; couples design their rings in the chat.
-  { key: 'jewelry_tool', title: 'Jewellery Maker', line: 'Couples design their rings and jewellery in your chat', door: { kind: 'jewelry_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
+  { key: 'jewelry_tool', title: 'Jewellery Maker', line: 'Clients design their rings and jewellery in your chat', door: { kind: 'jewelry_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 👜 Specs BAG_MAKER_PLAN_2026-12-12 §2: the library and prices are set ONCE per shop here; brides design in the chat.
   { key: 'bag_tool', title: 'Bag Maker', line: 'Brides design their bag in your chat', door: { kind: 'bag_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
   // 💐 Owner 23 Dec 2026, "Put Bouquet on sale" (specs BOUQUET_MAKER_PLAN_2026-12-22 B3): the Bouquet Maker, for
   // florists. The library and prices are set ONCE per shop here; brides design their bouquet in the chat.
   { key: 'bouquet_tool', title: 'Bouquet Maker', line: 'Brides design their bouquet in your chat', door: { kind: 'bouquet_tool' }, hubKeys: [], shelves: ['chat', 'present'] },
-  { key: 'song_bank', title: 'Song bank', line: 'The songs you play; couples request and preview', door: { kind: 'page', href: '/vendor-dashboard/repertoire' }, hubKeys: [], shelves: ['chat', 'present', 'shop_page'] },
+  { key: 'song_bank', title: 'Song bank', line: 'The songs you play; clients request and preview', door: { kind: 'page', href: '/vendor-dashboard/repertoire' }, hubKeys: [], shelves: ['chat', 'present', 'shop_page'] },
   { key: 'song_desk', title: 'Song Desk', line: 'Requests on the day', door: { kind: 'per_event' }, hubKeys: ['song_desk'], shelves: ['hub'] },
   { key: 'emcee_script', title: 'Emcee script', line: 'The host’s lines, live', door: { kind: 'per_event' }, hubKeys: ['emcee_script'], shelves: ['chat', 'hub'] },
   { key: 'floor_command', title: 'Floor Command + March', line: 'Cue the room and the march', door: { kind: 'per_event' }, hubKeys: ['floor_command', 'march'], shelves: ['hub'] },
@@ -139,7 +139,7 @@ export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'headcount', title: 'Headcount', line: 'Who is coming, from the RSVPs', door: { kind: 'per_event' }, hubKeys: ['headcount'], shelves: ['hub'] },
   { key: 'live_watch', title: 'Live Watch', line: 'The day’s live feed', door: { kind: 'per_event' }, hubKeys: ['live_watch'], shelves: ['hub'] },
   { key: 'papic_challenge', title: 'Papic challenge', line: 'Photo games for the guests', door: { kind: 'page', href: BOOKED_EVENT_TOOL_HREF }, hubKeys: ['papic_camera'], shelves: ['hub'] },
-  { key: 'plan_3d', title: '3D plan', line: 'Your booth inside the couple’s 3D plan', door: { kind: 'page', href: BOOKED_EVENT_TOOL_HREF }, hubKeys: ['floor_plan', 'tables_and_seating', 'floor_command'], shelves: ['chat', 'present', 'shop_page'] },
+  { key: 'plan_3d', title: '3D plan', line: 'Your booth inside the hosts’ 3D plan', door: { kind: 'page', href: BOOKED_EVENT_TOOL_HREF }, hubKeys: ['floor_plan', 'tables_and_seating', 'floor_command'], shelves: ['chat', 'present', 'shop_page'] },
   // 🏛 Owner 19 Nov ("SHOP PAGE FINAL + SPACES COMBINED WITH ROOMS & SEATING"): Spaces is a tool inside Specialized tools,
   // AFTER Scanner — halls, rooms and what the shop rents out, set once. It replaces 18 Nov's "Rooms & seating" tile and
   // page, and fills the `floor_plan` + `tables_and_seating` hub keys. Shown only once the shop has a space (the page's
@@ -156,9 +156,9 @@ export const SPECIALIZED_TOOLS: readonly SpecializedTool[] = [
   { key: 'live_reviews', title: 'Live reviews', line: 'Your reviews as they land, private to you', door: { kind: 'per_event' }, hubKeys: [], shelves: ['hub'] },
   // clients/[eventId] "Your handovers" (vendorPostHandover: Album link · Sample / proof · Note · All delivered) → the
   // couple's "I received it" (chat handover-card.tsx); progress on the On the day console (booking_handovers)
-  { key: 'handover', title: 'Hand over to the couple', line: 'Mark your deliverable done and let the couple acknowledge it', door: { kind: 'client_page', page: 'detail' }, hubKeys: [], shelves: ['hub'] },
+  { key: 'handover', title: 'Hand over to the hosts', line: 'Mark your deliverable done and let the hosts acknowledge it', door: { kind: 'client_page', page: 'detail' }, hubKeys: [], shelves: ['hub'] },
   // clients/[eventId]/seat-plan (read-only: the published floor plan with seated COUNTS; names never cross)
-  { key: 'seat_plan', title: 'Seat plan', line: 'The couple’s published floor plan, with each table’s count', door: { kind: 'client_page', page: 'seatPlan' }, hubKeys: ['tables_and_seating'], shelves: ['hub'] },
+  { key: 'seat_plan', title: 'Seat plan', line: 'The hosts’ published floor plan, with each table’s count', door: { kind: 'client_page', page: 'seatPlan' }, hubKeys: ['tables_and_seating'], shelves: ['hub'] },
   // on-the-day/live/[eventId]/papic — counsel-gated (vendor-dayof-flags.ts)
   { key: 'papic_camera', title: 'Papic camera', line: 'Shoot photos and clips of the event you’re working', door: { kind: 'per_event' }, hubKeys: ['papic_camera'], shelves: ['hub'], gate: 'papic_capture' },
 ];

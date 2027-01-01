@@ -15,7 +15,7 @@ import { MANILA_TZ } from '@/lib/manila-clock';
 const ROUTE = '/vendor-dashboard/clients/[eventId]/production-sheet';
 const COLUMN = 'mx-auto w-full tab:max-w-5xl print:max-w-none';
 
-const INTRO = 'Live counts from the couple’s guest list × your own per-head portion rules. Counts only — guest names never cross.';
+const INTRO = 'Live counts from the hosts’ guest list × your own per-head portion rules. Counts only — guest names never cross.';
 
 /**
  * The production sheet, drawn from the page's reads (the lab draws it from fixtures). Supplier pages set two, page 5:
@@ -114,7 +114,7 @@ export function ProductionSheetBody({
             <PartNote tone="warn" icon={Info}>
               {formatCount(metrics.dietary_restriction_count)}{' '}
               {metrics.dietary_restriction_count === 1 ? 'guest has' : 'guests have'} dietary restriction notes — ask the
-              couple for specifics.
+              hosts for specifics.
             </PartNote>
           ) : null}
         </section>
@@ -148,13 +148,13 @@ export function ProductionSheetBody({
             <PartSec end={crewMeals && crewMeals.length > 0 ? <span data-crew-meals-total="">{formatCount(crewTotal)}</span> : null}>
               Crew meals
             </PartSec>
-            <PartText>The suppliers the couple marked as fed by you, and how many from each.</PartText>
+            <PartText>The suppliers the hosts marked as fed by you, and how many from each.</PartText>
             {crewMeals === null ? (
               <PartNote tone="warn" icon={Info} role="alert">
                 The crew meals couldn&rsquo;t be read just now — reload to try again.
               </PartNote>
             ) : crewMeals.length === 0 ? (
-              <PartText>The couple hasn&rsquo;t marked any supplier&rsquo;s crew as fed by you yet.</PartText>
+              <PartText>The hosts haven&rsquo;t marked any supplier&rsquo;s crew as fed by you yet.</PartText>
             ) : (
               <PartList>
                 {crewMeals.map((l) => (

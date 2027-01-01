@@ -52,6 +52,8 @@ import { toFormData, useDayActions } from './day-ui';
 export type StudioDayProps = {
   eventId: string;
   dateKey: string | null;
+  /** Only a month or a year is known (`ScheduleDay`'s own prop): its words stand where the day would. */
+  notADay?: { key: string; words: string } | null;
   /** The day's top-level moments, as the rail holds them (overrides applied). */
   moments: readonly DayMoment[];
   canEdit: boolean;
@@ -304,7 +306,7 @@ function NewMomentRow({ span, onKeep, onLeave }: { span: TimeSpan; onKeep: (text
   );
 }
 
-export function StudioDay({ eventId, dateKey, moments, canEdit, onPatch, onAdd, onCreate = null, pendingIds, onMore, onAskDelete = null, notice }: StudioDayProps) {
+export function StudioDay({ eventId, dateKey, notADay = null, moments, canEdit, onPatch, onAdd, onCreate = null, pendingIds, onMore, onAskDelete = null, notice }: StudioDayProps) {
   /* ONE row's name is open at a time — a moment's id, the new row, or none. */
   const [editing, setEditing] = useState<string | null>(null);
   const [fresh, setFresh] = useState<TimeSpan | null>(null);
@@ -319,7 +321,7 @@ export function StudioDay({ eventId, dateKey, moments, canEdit, onPatch, onAdd, 
   const ordered = byStart(moments, (m) => absolute(m).startMin);
   const clashes = overlapsAbove(ordered, absolute);
   /* "Saturday 12 December 2026" — the rail's own heading, with its year (the prototype's day line). */
-  const heading = dateKey ? `${formatDateHeading(dateKey)} ${dateKey.slice(0, 4)}` : 'No date yet';
+  const heading = notADay && (!dateKey || dateKey === notADay.key) ? notADay.words : dateKey ? `${formatDateHeading(dateKey)} ${dateKey.slice(0, 4)}` : 'No date yet';
 
   const add = () => {
     /* No date yet, or a coordinator who may stage: the shipped sheet (it asks the date; it can stage). */

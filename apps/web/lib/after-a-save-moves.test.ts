@@ -126,6 +126,11 @@ test('(7) a risen screen that holds several addresses says so: a sheet closed on
  * Refusals that still MOVE the person (`redirect('…?error=…')`), in every file of saves a page opened on top can reach.
  * They show their sentence (the page comes back whole), but what was typed is gone. The list only gets shorter: a new
  * save there answers `{ status: 'error', message }` and its form says it (`NotThroughForm`).
+ *
+ * Read through on 1 Jan 2027, save by save with its callers: none of these loses what somebody typed. Most are sent through
+ * a stay form (`app/_actions/stay-registry`), which says the redirect's words under the form, and redirect only on a phone
+ * without JavaScript. The rest are a step on (create an event, claim a seat, buy), drafts saved as they are typed (page colours, special
+ * message), presses with nothing typed (the Requests page, delete a card), or the card maker's own fallback form.
  */
 const STILL_MOVE: Record<string, number> = {
   'app/dashboard/(account)/create-event/actions.ts': 2,
@@ -139,7 +144,7 @@ const STILL_MOVE: Record<string, number> = {
   'app/papic/actions.ts': 2,
   'app/vendor-dashboard/clients/[eventId]/actions.ts': 3,
   'app/vendor-dashboard/creators/actions.ts': 1,
-  'app/vendor-dashboard/services/actions.ts': 36,
+  'app/vendor-dashboard/services/actions.ts': 25,
   'app/vendor-dashboard/services/addon-actions.ts': 1,
   'app/vendor-dashboard/services/coverage-actions.ts': 1,
   'app/vendor-dashboard/services/refinement-actions.ts': 6,

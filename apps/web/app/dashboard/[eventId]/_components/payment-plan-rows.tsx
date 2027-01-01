@@ -13,7 +13,7 @@
  * when a wedding date moves.
  *
  * It is a SIBLING, not an import: that editor posts to
- * `setServicePaymentSchedule` (a vendor's reusable template on a
+ * `commitVendorService` (a vendor's reusable template on a
  * `vendor_services` row) and carries the no-show protection fields, which a
  * couple has no business setting. This one posts the couple's own per-booking
  * plan. The shared part — the date and amount MATH — is genuinely shared:

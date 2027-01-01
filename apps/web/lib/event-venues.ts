@@ -56,7 +56,9 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { BOOKED_BY_PAYMENT_EMBED, isHandAdded, withEmbeddedPayments } from '@/lib/booked-by-payment';
+import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from '@/lib/booked-status';
+import { RECEPTION_IN_PROGRAM } from '@/lib/ceremony-time-label';
 import { PUBLIC_R2_BUCKET } from '@/lib/r2-client-ref';
 import { isPubliclyVisible } from '@/lib/vendor-visibility';
 
@@ -89,6 +91,8 @@ export type EventVenue = {
   drawingChosen?: true;
   /** That ref, signed for display — attached by the page's loader. */
   photoUrl?: string | null;
+  /** The word above this venue when its role's own word would be untrue (`resolveEventVenues`). Read by `venueLabelOf`. */
+  label?: string;
 };
 
 /** What the guest reads above each venue. */
@@ -97,6 +101,23 @@ export const VENUE_ROLE_LABEL: Record<VenueRole, string> = {
   reception: 'Reception',
   both: 'Ceremony & Reception',
 };
+
+/** The word above ONE place at an event with no ceremony and reception — Event Details' own word for it. */
+export const ONE_PLACE_LABEL = 'Where';
+
+/**
+ * 🎂 A LONE VENUE OFF A WEDDING IS JUST THE PLACE (a debut walked as a guest, 30 Dec 2026): a debut in one hotel told
+ * its guests "Ceremony & Reception". Only a wedding and a christening seed a reception (`RECEPTION_IN_PROGRAM`); every
+ * other type's one venue reads "Where". Two venues keep their own words: there the host set a ceremony apart.
+ */
+export function loneVenueLabel(eventType: string | null | undefined): string | undefined {
+  return RECEPTION_IN_PROGRAM.includes(eventType ?? 'wedding') ? undefined : ONE_PLACE_LABEL;
+}
+
+/** What a guest reads above this venue. */
+export function venueLabelOf(venue: Pick<EventVenue, 'role' | 'label'>): string {
+  return venue.label ?? VENUE_ROLE_LABEL[venue.role];
+}
 
 /**
  * 📍 Whose pin a booking carries (owner 2026-10-22):
@@ -115,6 +136,8 @@ export type VenueBooking = {
   longitude: number | null;
   /** 📍 Whose pin this is — absent on bookings built before 2026-10-22 (read as not a shop). */
   pinFrom?: VenuePinSource;
+  /** 💸 Booked only by a logged payment, with neither an address nor a pin on record: see {@link standingVenueBookings}. */
+  nameOnly?: true;
   /** The booking's `event_vendors.vendor_id` — the door a manual card's pin is saved through. */
   vendorId?: string | null;
   /** Identity of the underlying place, for "is it the same venue twice". */
@@ -290,7 +313,12 @@ export type VenueBookingRow = {
   source_venue_directory_id?: string | null;
   marketplace_vendor_id?: string | null;
   linked_vendor_profile_id?: string | null;
+  /** Set by `withEmbeddedPayments` where a logged payment, not the status, is what books it. */
+  stored_status?: string | null;
 };
+
+/** The same rows with their payments, as `BOOKED_BY_PAYMENT_EMBED` reads them in the one select. */
+export type VenueBookingRows = Array<VenueBookingRow & { vendor_id: string; vendor_payments?: ReadonlyArray<{ payment_refused_at?: string | null }> | null }>;
 
 /** A recorded location (manual supplier · directory · supplier profile). */
 export type PlaceRecord = {
@@ -388,7 +416,8 @@ export function pickVenueBookingRows(rows: readonly VenueBookingRow[]): {
   const pick = (match: (c: string | null) => boolean): VenueBookingRow | null =>
     live
       .filter((r) => match(r.category))
-      .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))[0] ?? null;
+      // A booking the hosts or the shop confirmed stands before one that only a logged payment makes.
+      .sort((a, b) => Number(a.stored_status !== undefined) - Number(b.stored_status !== undefined) || (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))[0] ?? null;
   return { ceremony: pick(isCeremony), reception: pick(isReception) };
 }
 
@@ -409,10 +438,11 @@ export function pickVenueBookings(
     if (!row) return null;
     const { rec, key } = placeOf(row, places);
     const profile = row.marketplace_vendor_id ?? row.linked_vendor_profile_id ?? null;
+    const at = { address: clean(rec?.address), ...pin(rec?.latitude, rec?.longitude) };
     return {
       name: clean(row.vendor_name)!,
-      address: clean(rec?.address),
-      ...pin(rec?.latitude, rec?.longitude),
+      ...at,
+      ...(row.stored_status !== undefined && !at.address && at.latitude == null ? { nameOnly: true as const } : {}),
       pinFrom: venuePinSourceOf(row),
       vendorId: row.vendor_id ?? null,
       placeKey: key,
@@ -424,6 +454,8 @@ export function pickVenueBookings(
 
 /** The event columns the fallback reads. */
 export type EventVenueColumns = {
+  /** Whether a lone venue is "Ceremony & Reception" or just "Where" (`loneVenueLabel`). Absent = a wedding. */
+  event_type?: string | null;
   venue_name?: string | null;
   venue_address?: string | null;
   venue_latitude?: number | string | null;
@@ -465,11 +497,33 @@ export function sameVenue(
 }
 
 /**
+ * 📍 A PLACE NOBODY COULD FIND DOES NOT PUSH OUT ONE THEY CAN. A hand-added venue that only a logged payment books, with no
+ * address and no pin on record, leaves the typed place standing while that one has an address or a pin: the guests keep
+ * the way there, and never read one place's name over another's address. With nothing typed to lose, its name is shown.
+ * Only a PAID one: where the hosts confirmed the venue, the typed place may be the old plan, and a wrong address sends guests
+ * to the wrong place, while a name alone makes them ask.
+ */
+export function standingVenueBookings(bookings: VenueBookings, event: EventVenueColumns): VenueBookings {
+  const found = (address: string | null | undefined, lat: unknown, lng: unknown) => Boolean(clean(address)) || pin(lat, lng).latitude != null;
+  const yields = (b: VenueBooking | null, typed: boolean) => (b?.nameOnly && typed ? null : b);
+  const ceremony = yields(bookings.ceremony, found(event.ceremony_venue_address, event.ceremony_venue_latitude, event.ceremony_venue_longitude));
+  const reception = yields(bookings.reception, found(event.venue_address, event.venue_latitude, event.venue_longitude));
+  return ceremony === bookings.ceremony && reception === bookings.reception ? bookings : { ...bookings, ceremony, reception };
+}
+
+/**
  * THE RESOLVER. The event's venues, in the order a guest goes to them:
  * ceremony, then reception — or one entry when they are the same place.
  * Empty when nothing names or locates a venue; never a placeholder.
  */
 export function resolveEventVenues(bookings: VenueBookings, event: EventVenueColumns): EventVenue[] {
+  const venues = venuesInOrder(bookings, event);
+  const label = venues.length === 1 ? loneVenueLabel(event.event_type) : undefined;
+  return label ? venues.map((v) => ({ ...v, label })) : venues;
+}
+
+function venuesInOrder(given: VenueBookings, event: EventVenueColumns): EventVenue[] {
+  const bookings = standingVenueBookings(given, event);
   // 🏛📷 Each card's picture (owner 2026-09-30) — the supplier's, the couple's
   // own, or none. Decided per slot BEFORE the merge below, so "one place" keeps
   // whichever photo it had.
@@ -480,7 +534,7 @@ export function resolveEventVenues(bookings: VenueBookings, event: EventVenueCol
      actual suppliers cannot customize pin". Their typed name and address answer; the event's typed pin does not. */
   const shopPin = (slot: VenueSlotKey) => {
     const o = bookings.offered?.[slot];
-    return !bookings[slot] && o?.pinFrom === 'shop' ? pin(o.latitude, o.longitude) : null;
+    return !given[slot] && o?.pinFrom === 'shop' ? pin(o.latitude, o.longitude) : null;
   };
   const ceremonyPin = shopPin('ceremony') ?? pin(event.ceremony_venue_latitude, event.ceremony_venue_longitude);
   // ⛪ …and whether the couple PICKED "Our drawing" for it (never on its own).
@@ -649,7 +703,25 @@ export async function loadVenueBookings(
     if (error || !data) return applyVenueChoices(none, await choicesRead, eventId);
 
     // Pick first, then look up the location of just the (at most two) winners.
-    const rows = data as VenueBookingRow[];
+    // 💸 A venue the hosts added by hand is booked once a payment is logged (owner 2026-10-20), and no longer when it is taken back.
+    // ⚡ Payments are asked for only where one could decide: a hand-added venue that isn't booked, in a slot nobody is booked for.
+    // The select above stays as it is, so the guest page goes on remembering it under the event's stamp (`event-shared-reads.ts`);
+    // this one is never remembered, because a payment doesn't move the stamp.
+    const stored = data as unknown as VenueBookingRows;
+    const held = pickVenueBookingRows(stored);
+    const open = stored.filter((r) => !isBookedStatus(r.status) && isHandAdded(r) && clean(r.vendor_name) && !(isCeremony(r.category) ? held.ceremony : held.reception));
+    let rows: VenueBookingRow[] = stored;
+    if (open.length > 0) {
+      const paid = await admin
+        .from('event_vendors')
+        .select(`vendor_id, ${BOOKED_BY_PAYMENT_EMBED}`)
+        .eq('event_id', eventId)
+        .in('vendor_id', open.map((r) => r.vendor_id));
+      if (paid.error) console.error('[supabase-error] lib/event-venues.ts · from:event_vendors.select(payments)', paid.error);
+      if (paid.error) onRefused?.();
+      const facts = new Map(((paid.data ?? []) as unknown as VenueBookingRows).map((r) => [r.vendor_id, r]));
+      rows = withEmbeddedPayments(stored.map((r) => ({ ...r, ...(facts.get(r.vendor_id) ?? {}) })));
+    }
     const won = pickVenueBookingRows(rows);
     const winners = [won.ceremony, won.reception].filter((r): r is VenueBookingRow => r != null);
     const ids = (f: (r: VenueBookingRow) => (string | null | undefined)[]) => [

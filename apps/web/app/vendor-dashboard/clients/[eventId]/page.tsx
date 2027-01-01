@@ -196,7 +196,7 @@ import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } 
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole, shopListRefusal } from '@/lib/vendor-role';
 import { RoleNotRead } from '../../_components/role-not-read';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
@@ -2026,6 +2026,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       location: b.location,
       run_state: (b.run_state ?? 'upcoming') as RunOfShowBlock['run_state'],
       actual_start_at: b.actual_start_at ?? null,
+      sort_order: b.sort_order ?? null,
+      parent_block_id: b.parent_block_id,
     }));
 
   // The old "Full timeline / My slots only" lens and its per-moment forms moved into the Schedule view (Step 4b):
@@ -2967,7 +2969,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       eventId={eventId}
       vendorProfileId={profile.vendor_profile_id}
       coupleName={eventName}
-      mayWrite={mayAnswer}
+      mayWrite={worksTheDay}
+      keepsLines={worksTheDay && (await shopListRefusal(supabase, user.id, profile.vendor_profile_id, 'lines')) === null}
     />
   ) : null;
 

@@ -69,7 +69,7 @@ test('a package with no payment dates says so, and says nothing of it beside its
 
 test('a line of a booked package asks for no price, and none is saved on it', () => {
   assert.equal(pricedInPackageWords({ packageName: 'Garden table', main: null }), 'Its price is in Garden table, on the package’s main line.');
-  assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx'), /paymentModeSection = paidOnMainLine \|\| \(!showManualCosting && !packagePrice\) \? quoteCostingSection/);
+  assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx'), /paymentModeSection = left \? null : paidOnMainLine \|\| \(!showManualCosting && !packagePrice\) \? quoteCostingSection/);
   const save = src('app', 'dashboard', '[eventId]', 'vendors', 'actions.ts');
   // A package that could not be read: the function leaves, by an answer or a throw, before it writes anything.
   const costs = save.slice(save.indexOf('export async function updateVendorCosts('));

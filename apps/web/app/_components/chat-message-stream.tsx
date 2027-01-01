@@ -416,6 +416,8 @@ type Props = {
   inquiryCalendar?: 'open' | 'busy' | null;
   /** 💬 The inquiry is not answered yet: the page's own "Their ask" (Accept · Ask · Decline) carries it — no second card. */
   inquiryPending?: boolean;
+  /** ⏳ The hosts' side: their first ask is not answered yet. The answer changes what the page drew, so it re-reads once. */
+  waitsForAnswer?: boolean;
   /**
    * 🔒 THE SERVER SAYS THIS READER'S AMOUNTS ARE HIDDEN (`chat_money_hidden` — a coordinator without Budget &
    * payments, owner 2026-11-09 "₱ — hosts only" everywhere). The stream then reads messages, quotes and amendments
@@ -597,6 +599,7 @@ export function ChatMessageStream({
   oneChat = false,
   inquiryCalendar = null,
   inquiryPending = false,
+  waitsForAnswer = false,
 }: Props) {
   const isHost = useIsHost();
   // Single Supabase client instance per mount — createClient is cheap but
@@ -1823,11 +1826,16 @@ export function ChatMessageStream({
       // 🔒 A masked reader is never SENT a line with an amount (the database withholds it — migration
       // 20271333705710), so that line raises no INSERT here. Every shared line still moves the thread's own
       // `updated_at`, and that UPDATE is the cue to re-read through the masking reader.
-      const watched = moneyHidden
+      // ⏳ And while the shop has not answered: "you can send one follow-up" stood on the open page after its yes (walk, 1 Jan 2027).
+      const watched = moneyHidden || waitsForAnswer
         ? channel.on(
             'postgres_changes',
             { event: 'UPDATE', schema: 'public', table: 'chat_threads', filter: `thread_id=eq.${threadId}` },
-            () => void refetchAll(),
+            (payload) => {
+              if (moneyHidden) void refetchAll();
+              // one-render: keep (realtime) — the shop answered on its own screen; nothing was pressed here.
+              if (waitsForAnswer && (payload.new as { inquiry_status?: string }).inquiry_status !== 'pending') router.refresh();
+            },
           )
         : channel;
       watched.subscribe((status) => {
@@ -1844,7 +1852,7 @@ export function ChatMessageStream({
       cancelled = true;
       stop();
     };
-  }, [supabase, threadId, instance, readThread, moneyHidden, refetchFilings, refetchRemovals]);
+  }, [supabase, threadId, instance, readThread, moneyHidden, waitsForAnswer, router, refetchFilings, refetchRemovals]);
 
   // ---------------------------------------------------------------------------
   // Auto-scroll on new message (but only if the user was already at the bottom).

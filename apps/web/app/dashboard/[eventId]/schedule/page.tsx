@@ -508,11 +508,10 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
         ? 'preparation'
         : 'event-day';
 
-  // Run-of-show header rows (now/next/±N) off the shared run-state. Top-level
-  // blocks only — the header tracks the headline timeline, not sub-parts.
+  // Run-of-show header rows (now/next/±N) off the shared run-state: the chapters AND their moments, as every desk and
+  // the press itself (`advance_schedule_block`) read them. With the chapters alone the button could name another part.
   // ⏰ And only chapters with a clock: a chapter with no time yet is never "Up next · 12:00 AM" (its 00:00 is only its day).
   const runOfShowBlocks: RunOfShowBlock[] = blocksWithAClock(scheduleBlocks)
-    .filter((b) => b.parent_block_id === null)
     .map((b) => ({
       block_id: b.block_id,
       label: b.label,
@@ -521,6 +520,8 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
       location: b.location,
       run_state: b.run_state,
       actual_start_at: b.actual_start_at,
+      sort_order: b.sort_order,
+      parent_block_id: b.parent_block_id,
     }));
 
   // Vendor meetings on the schedule (negotiation → schedule integration).

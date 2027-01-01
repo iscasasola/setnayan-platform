@@ -990,7 +990,7 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
   {
     table: 'event_egift_method_stamps',
     column: 'added_by_user_id',
-    why: 'Who added a way to give, written by the database (2026-12-26) and read by the server only. The method belongs to the EVENT and outlives the person who typed it, so the row stays and the stamp goes. Nullable with ON DELETE SET NULL from the day it shipped.',
+    why: 'Who added a way to give, written by the database (2026-12-26); the E-Gifts page says it under the method (2027-01-01). The method belongs to the EVENT and outlives the person who typed it, so the row stays and the stamp goes. Nullable with ON DELETE SET NULL from the day it shipped.',
   },
   {
     table: 'event_egift_method_stamps',

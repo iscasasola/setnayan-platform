@@ -33,6 +33,7 @@ import { ActionButton } from '@/components/action-button';
 import { FormRows, TypedRow } from '@/app/_components/form-row';
 import { BranchPinMap, type LatLng } from '@/app/vendor-dashboard/_components/branch-pin-map';
 import {
+  mapStillPointsLine,
   MANUAL_VENUE_ADDRESS_HINT,
   MANUAL_VENUE_ADDRESS_MAX,
   MANUAL_VENUE_ADDRESS_PLACEHOLDER,
@@ -51,6 +52,7 @@ export function AddressPinField({
   hideHints = false,
   pinLocked = null,
   mapFolded = false,
+  placeName,
   onChange,
 }: {
   id?: string;
@@ -79,6 +81,11 @@ export function AddressPinField({
    * map is drawn open, as every other caller ships.
    */
   mapFolded?: boolean;
+  /**
+   * 📍 THE NAME TYPED ABOVE THIS FIELD. A new name takes no pin away (it may only be a better spelling), so while the old
+   * address and pin stand one line says where the map still points (`mapStillPointsLine`). Find and the map are right below.
+   */
+  placeName?: string;
   /** The address and the pin, every time either changes — for a caller with no form (the Maker's draft). */
   onChange?: (next: { address: string; pin: LatLng | null }) => void;
 }) {
@@ -87,14 +94,19 @@ export function AddressPinField({
    *  leave the kept answer as it was — feeding the typing back into `value` made ✕ keep it (walked in the Maker 2026-10-12). */
   const [liveAddress, setLiveAddress] = useState(initialAddress ?? '');
   const [pin, setPinState] = useState<LatLng | null>(initialPin ?? null);
+  /** The name the address and the pin were last set under. */
+  const [namePinned, setNamePinned] = useState(placeName ?? '');
   const setAddress = (next: string) => {
+    setNamePinned(placeName ?? '');
     setAddressState(next);
     onChange?.({ address: next, pin });
   };
   const setPin = (next: LatLng | null) => {
+    setNamePinned(placeName ?? '');
     setPinState(next);
     onChange?.({ address, pin: next });
   };
+  const stillPoints = pinLocked == null && pin ? mapStillPointsLine(namePinned, placeName ?? '', address) : null;
   const [locating, startLocating] = useTransition();
   const [note, setNote] = useState<string | null>(null);
   const [mapOpen, setMapOpen] = useState(!mapFolded || initialPin != null);
@@ -122,6 +134,11 @@ export function AddressPinField({
 
   return (
     <div className="space-y-1.5">
+      {stillPoints ? (
+        <p role="status" className="text-sn-base text-ink/70" data-map-still-points="">
+          {stillPoints}
+        </p>
+      ) : null}
       {/* The address is a Form row (INTERACTION_RULES § 9 — "a field IS a Form
           row") that posts under `address`; Find is the one ActionButton. The map
           itself has no template yet (§ 9: "the map pin field" has no drawing) —

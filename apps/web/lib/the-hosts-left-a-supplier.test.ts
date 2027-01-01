@@ -27,7 +27,7 @@ test('left: the payment books them nowhere; booked again by hand, joined, or tak
   assert.equal(hostsLeft({ ...row, marketplace_vendor_id: 'shop' }), false);
 });
 
-const list = (leftPaidPhp: ReadonlyMap<string, number | null> | undefined) =>
+const list = (leftPaidPhp: ReadonlyMap<string, number | null> | undefined, link?: 'sent' | 'joined') =>
   buildMyList({
     eventId: 'e',
     folders: [{ tiles: [{ tile: 'venue', label: 'Venue', vendors: [{ vendorId: 'lake', name: 'Lake House', photoUrl: null, planGroupId: null, status: 'considering', threadId: null, href: '/x', marketplaceVendorId: null, lockRequestState: null }] }] }] as unknown as ShortlistFolder[],
@@ -35,7 +35,15 @@ const list = (leftPaidPhp: ReadonlyMap<string, number | null> | undefined) =>
     payHrefByVendorId: {},
     starredVendorIds: new Set(),
     leftPaidPhp,
+    ...(link ? { inviteStatusByVendorId: { lake: { key: link, line: 'Link sent today', tone: 'warn' as const } } } : {}),
   }).groups[0]!.rows[0]!;
+
+test('a link sent before they left is not said on the row; that they joined is', () => {
+  const left = new Map([['lake', 10_000]]);
+  assert.equal(list(left, 'sent').link, null);
+  assert.ok(list(left, 'joined').link);
+  assert.ok(list(undefined, 'sent').link);
+});
 
 test('the row: "You left · ₱10,000 paid", and no amount for somebody who doesn’t see payments', () => {
   const host = list(new Map([['lake', 10_000]]));

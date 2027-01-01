@@ -1,4 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
+import { isBookedStatus } from '@/lib/booked-status';
+import { readListedPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
 import { knownEventDate } from '@/lib/event-date-words';
 import Link from 'next/link';
 import { startAhead } from '@/lib/start-ahead';
@@ -608,6 +611,15 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     no more tokens"). The roster always held the couple's real display name;
     the derivation names every row that has one.
   */
+  // 📍 The places as each client's page says them, behind the same gate (`readListedPlaces`).
+  const placesByEvent = await readListedPlaces(
+    vendorProfileId,
+    rosterEventIds.map((eventId) => ({
+      eventId,
+      booked: bookedByEvent.has(eventId) || isBookedStatus(bookingByEvent.get(eventId)?.status),
+      typed: venueByEvent.get(eventId),
+    })),
+  );
   const derived: PipelineCustomer[] = [];
   for (const eventId of rosterEventIds) {
     const t = threadByEvent.get(eventId);
@@ -646,7 +658,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
         descriptor: 'Customer',
         eventDate: eventDateByEvent.get(eventId) ?? null,
         onlyCandidateDate: onlyCandidateByEvent.get(eventId) ?? null,
-        place: venueByEvent.get(eventId) ?? null,
+        place: shopPlaceNames(placesByEvent.get(eventId) ?? []),
         // A live hold in this shop's own pool. Carrying it forward is what stops
         // a customer whose `event_vendors` row is archived, or was never stamped
         // with a marketplace id, from silently leaving the roster.
@@ -1635,9 +1647,9 @@ async function customersMonth({
 }
 
 /** "Wedding" · "Tagaytay" — an event's words for a booked row. */
-function eventWords(e: { venue_name: string | null; event_type: string | null } | undefined): string[] {
+function eventWords(e: { event_type: string | null } | undefined, place: string | null): string[] {
   if (!e) return [];
-  return [e.venue_name?.trim() || null, e.event_type ? eventTypeLabel(e.event_type) : null].filter(Boolean) as string[];
+  return [place, e.event_type ? eventTypeLabel(e.event_type) : null].filter(Boolean) as string[];
 }
 
 /** One day (frame 35) — `?seg=dates&day=YYYY-MM-DD`; the old `/calendar/[date]` route forwards here. */
@@ -1708,11 +1720,12 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
 
   // The booked events' place and kind (admin: the supplier holds no `events` RLS) — and the holders' names and dates.
   const bookedEventIds = new Set(bookings.map((b) => b.eventId));
-  const [{ asks, measured: asksMeasured }, eventsRead, caps, piecesRead] = await Promise.all([
+  const [placesToday, { asks, measured: asksMeasured }, eventsRead, caps, piecesRead] = await Promise.all([
+    readListedPlaces(vendorProfileId, bookedToday.map((b) => ({ eventId: b.eventId, booked: true }))),
     readOpenAsks(threadsRead.threads, bookedEventIds, vendorProfileId),
     bookedToday.length > 0
       ? readInChunks([...new Set(bookedToday.map((b) => b.eventId))], (part) =>
-          createAdminClient().from('events').select('event_id, venue_name, event_type').in('event_id', part),
+          createAdminClient().from('events').select('event_id, event_type').in('event_id', part),
         )
       : Promise.resolve({ rows: [], error: null }),
     // "Holding this date · N of M" — the plan's ceiling.
@@ -1748,7 +1761,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
   };
   if (eventsRead.error) logQueryError('VendorCustomersPage.dayEvents', eventsRead.error, {}, 'graceful_degrade');
   const eventById = new Map(
-    ((eventsRead.rows ?? []) as { event_id: string; venue_name: string | null; event_type: string | null }[]).map((e) => [e.event_id, e]),
+    ((eventsRead.rows ?? []) as { event_id: string; event_type: string | null }[]).map((e) => [e.event_id, e]),
   );
 
   // Who works it — READ from the team's service assignments (no per-day roster exists to pick from).
@@ -1810,7 +1823,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
           key: b.poolBookingId,
           poolId: b.poolId,
           title: b.eventName,
-          line: [piece && quantity !== null ? `${formatCount(quantity)} ${quantity === 1 ? 'piece' : 'pieces'}` : '', ...eventWords(eventById.get(b.eventId)), 'Booked here']
+          line: [piece && quantity !== null ? `${formatCount(quantity)} ${quantity === 1 ? 'piece' : 'pieces'}` : '', ...eventWords(eventById.get(b.eventId), shopPlaceNames(placesToday.get(b.eventId) ?? [])), 'Booked here']
             .filter(Boolean)
             .join(' · '),
           href: `/vendor-dashboard/clients/${b.eventId}` as string | null,

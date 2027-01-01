@@ -361,13 +361,11 @@ export function SupplierDesk({
                 {desk.vendorRoster.map((v, i) => (
                   <li
                     // eslint-disable-next-line react/no-array-index-key -- name+category has no stable id on this read-only, deduped list
-                    key={`${v.category}-${v.vendorName}-${i}`}
+                    key={`${v.category}-${v.vendorName ?? ''}-${i}`}
                     className="flex flex-wrap items-baseline gap-x-2 text-sm"
                   >
-                    <span className="font-medium text-ink">{v.vendorName}</span>
-                    <span className="text-xs text-ink/70">
-                      · {displayServiceLabel(v.category)}
-                    </span>
+                    <span className="font-medium text-ink">{v.vendorName ?? displayServiceLabel(v.category)}</span>
+                    {v.vendorName ? <span className="text-xs text-ink/70">· {displayServiceLabel(v.category)}</span> : null}
                   </li>
                 ))}
               </ul>

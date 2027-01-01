@@ -59,6 +59,13 @@ export const COORDINATOR_SEAT_ROLE = 'wedding_planner_external';
  * Every seat kind that can run an event: the coordinator's, and each full co-host kind. The server read asks for
  * exactly these (`.in('role_subtype', RUN_SEAT_ROLES)`); `seatRunsTheEvent` decides which of them is live.
  */
+/** The row's second line with the places the client's page shows, in the typed one's stead. No names known: as it was. */
+export function withPlaces(e: EventYouRun, names: string | null): EventYouRun {
+  if (!names) return e;
+  const head = e.typedPlace && e.placeLine.endsWith(e.typedPlace) ? e.placeLine.slice(0, -e.typedPlace.length).replace(/ · $/, '') : e.placeLine;
+  return { ...e, placeLine: [head, names].filter(Boolean).join(' · ') };
+}
+
 export const RUN_SEAT_ROLES: readonly string[] = [COORDINATOR_SEAT_ROLE, ...FULL_COHOST_SEAT_KINDS];
 
 /** The word for the seat on the Today row and the customer card's pill. */
@@ -111,6 +118,8 @@ export type EventYouRun = {
   canAnnounce: boolean;
   /** "Wedding · Sat, Dec 12 · Seda Vertis North" (the Events page row) */
   placeLine: string;
+  /** The typed place at its end, for the reader that knows both places (`readEventsYouRunWithNeeds`). */
+  typedPlace?: string | null;
   /** What the day is to them: "Today" · "Tomorrow" · "In 45 days" · "Wrapping up · access until Dec 19" · "Date not set yet". */
   status: string;
   /**
@@ -255,6 +264,7 @@ export function eventYouRunOf(row: CoordinatorSeatRow, todayIso: string): EventY
     canAnnounce:
       (!!row.role_subtype && seatIsFullCohost(row.role_subtype)) || resolveAreaLevel(row.permissions_json, 'schedule') === 'edit',
     placeLine: [typeWord, day, ev.venue_name?.trim() || null].filter(Boolean).join(' · '),
+    typedPlace: ev.venue_name?.trim() || null,
     status,
     needs: NEEDS_UNREAD,
     anchor: {

@@ -1,4 +1,6 @@
 import { cache } from 'react';
+import { placesOfEvents } from '@/lib/shop-places.server';
+import { shopPlaceNames, type ShopPlace } from '@/lib/shop-places';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -97,7 +99,8 @@ export const readEventsYouRunWithNeeds = cache(
   async (supabase: SupabaseClient, userId: string): Promise<{ events: EventYouRun[]; measured: boolean }> => {
     const base = await readEventsYouRun(supabase, userId);
     if (!base.measured || base.events.length === 0) return base;
-    return { events: await attachNeeds(supabase, base.events, manilaToday()), measured: true };
+    const [events, places] = await Promise.all([attachNeeds(supabase, base.events, manilaToday()), placesOfEvents(base.events.map((e) => e.eventId)).catch(() => new Map<string, ShopPlace[]>())]);
+    return { events: events.map((e) => withPlaces(e, shopPlaceNames(places.get(e.eventId) ?? []))), measured: true };
   },
 );
 

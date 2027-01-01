@@ -16,6 +16,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { holdsARole, PROXY_NEEDS_A_ROLE } from '@/lib/guest-proxy';
+import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { parseGuestInput } from '@/lib/guest-parse';
 import { addSingleGuest } from './inline-actions';
 import type { GuestGroupCategory, GuestRole, GuestSide } from '@/lib/guests';
@@ -75,7 +76,7 @@ export async function setGuestProxy(eventId: string, holderGuestId: string, move
   } else if (move.kind === 'add') {
     const typed = move.name.trim().replace(/\s+/g, ' ');
     if (!typed) return { ok: false, error: 'Type the name of the person standing in.' };
-    const draft = { ...parseGuestInput(typed, { defaultSide: h.side }), plusOnes: 0, groups: [], roleHint: null, groupCategory: h.group_category };
+    const draft = { ...parseGuestInput(typed, { defaultSide: h.side, offeredRoles: (await resolveRoleSetForEvent(eventId)).offeredRoles }), plusOnes: 0, groups: [], roleHint: null, groupCategory: h.group_category };
     if (!draft.firstName) return { ok: false, error: 'Type the name of the person standing in.' };
     const added = await addSingleGuest(eventId, draft);
     if (!added.ok) return { ok: false, error: added.error };

@@ -22,6 +22,9 @@ export const PHOTOS_LEFT_OUT_STAY = 'The photos you left out are still there. A 
 export const photosGoneMeanwhile = (n: number): string =>
   n === 1 ? 'A photo was deleted meanwhile, so it isn’t on your page any more.' : `${n} photos were deleted meanwhile, so they aren’t on your page any more.`;
 /** Said under one detail, to everybody but the owner — the words the save itself answers with (`lib/active-shop.ts`). */
+/** Under a host's review, and under a guest's, for whoever doesn't answer it. */
+export const REVIEWS_ARE_ANSWERED_BY = 'Only the shop’s owner can answer this review.';
+export const GUEST_REVIEWS_ARE_ANSWERED_BY = 'The shop’s owner or a Shop Manager answers this review.';
 export const OWNER_ONLY_DETAIL = 'Only the shop’s owner can change this.';
 /** Said on the Shop face, in place of the pens for the name, the logo and the details. */
 export const DETAILS_ARE_THE_OWNERS = 'Only the shop’s owner can change the name, the logo and the details.';

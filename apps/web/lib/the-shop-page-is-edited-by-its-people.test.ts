@@ -279,6 +279,18 @@ test('Marketing moves photos and deletes none', async () => {
   assert.equal((await A.updateVendorProfileField(null, select('delete'))).ok, true);
 });
 
+test('a review is answered by who may, and a reply that wrote nothing is no reply', async () => {
+  const list = readFileSync(join(process.cwd(), 'app/vendor-dashboard/website/_components/review-replies.tsx'), 'utf8');
+  assert.match(list, /\) : mine \? \(\s*<ReplyForm/);
+  assert.match(list, /\) : !mine \? \(/);
+  assert.match(list, /\{mine \? <FlagForm/);
+  assert.match(readFileSync(join(process.cwd(), 'app/vendor-dashboard/website/page.tsx'), 'utf8'), /owned=\{seat\.owned\} manages=\{seat\.manages\}/);
+  const { submitVendorReply } = require('./reviews') as typeof import('./reviews');
+  const db = (rows: unknown[]) => ({ from: () => ({ update: () => ({ eq: () => ({ select: async () => ({ data: rows, error: null }) }) }) }) }) as never;
+  await submitVendorReply(db([{ review_id: 'r' }]), 'r', 'Thank you.');
+  await assert.rejects(submitVendorReply(db([]), 'r', 'Thank you.'), /no row was changed/);
+});
+
 test('a new card: the page says who makes one before the maker is drawn', () => {
   for (const page of ['new/page.tsx', 'new/[category]/page.tsx']) {
     const s = readFileSync(join(__dirname, '../app/vendor-dashboard/services', page), 'utf8');

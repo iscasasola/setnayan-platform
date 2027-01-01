@@ -92,7 +92,8 @@ export type SupplierDeskModel = {
    * contact info, cost, or the caller's own row. From the brief's
    * BOOKED-STAGE-ONLY `vendor_roster` key.
    */
-  vendorRoster: { vendorName: string; category: string }[];
+  /** No name = the event's place, while its exact place is not shown yet: the row says the service alone. */
+  vendorRoster: { vendorName: string | null; category: string }[];
   /** Every running-order line this supplier may see, private ones included and
    *  flagged. Never filtered here — the marking is the whole point. */
   blocks: RunOfShowBlock[];
@@ -195,10 +196,10 @@ export async function loadSupplierDesk(
               Boolean(r) && typeof r === 'object',
           )
           .filter(
-            (r) => typeof r.vendor_name === 'string' && typeof r.category === 'string',
+            (r) => (typeof r.vendor_name === 'string' || r.vendor_name === null) && typeof r.category === 'string',
           )
           .map((r) => ({
-            vendorName: r.vendor_name as string,
+            vendorName: r.vendor_name as string | null,
             category: r.category as string,
           }))
       : [];

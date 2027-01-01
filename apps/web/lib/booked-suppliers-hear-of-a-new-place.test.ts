@@ -360,7 +360,8 @@ test('every door that can change a place asks before its own write', () => {
     ['app/dashboard/[eventId]/budget/cost-actions.ts', 'async function recordWithSupplier(', '.insert({'],
     ['app/dashboard/[eventId]/wizard-actions.ts', 'async function completeVendorPickFromMarketplace(', '.insert({'],
     ['app/dashboard/[eventId]/wizard-actions.ts', 'async function completeVendorPickFromCustom(', '.insert(insertPayload)'],
-    ['app/_components/negotiation-actions.ts', 'export async function lockDeal(', 'await bookVendorAtChatLock('],
+    ['lib/chat-lock-booking.server.ts', 'export async function bookVendorAtChatLock(', '.update('],
+    ['app/dashboard/[eventId]/budget/actions.ts', 'export async function logPayment(', '.insert('],
     ['app/vendor-dashboard/clients/[eventId]/actions.ts', 'export async function vendorAgreeToLock(', "rpc('vendor_agree_to_lock'"],
     ['lib/booking-end.server.ts', 'export async function runBookingEnd(', 'const sent = call();'],
     ['lib/booking-end.server.ts', 'export async function decideBookingEnd(', "rpc('booking_end_decide'"],
@@ -370,7 +371,7 @@ test('every door that can change a place asks before its own write', () => {
     const start = code.indexOf(fn);
     assert.ok(start >= 0, `${fn} moved`);
     const body = code.slice(start, code.indexOf('\n}\n', start));
-    const ask = body.search(/await tellIfTh(?:ePlacesChange|isBookingIsAPlace)\(/);
+    const ask = body.search(/await (?:tellIfTh(?:ePlacesChange|isBookingIsAPlace)\(|placesRead;)/);
     assert.ok(ask >= 0 && ask < body.indexOf(write), `${file} ${fn}: the places must be read before the write`);
   }
 });

@@ -281,7 +281,7 @@ export function AddMomentSheet({
               on={staged}
               onChange={setStaged}
               label="Start staged"
-              hint="Hidden from the couple until you release it"
+              hint="Hidden from the hosts until you release it"
             />
           ) : null}
         </div>

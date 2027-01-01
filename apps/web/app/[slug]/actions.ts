@@ -1368,7 +1368,7 @@ async function nameTheSeats(
       if (failed) return { ok: false, error: 'Their name did not save — try again.' };
       return unticked > 0 ? { ok: false, error: SEAT_NAME_NOT_TICKED } : { ok: true, named: namedCount };
     }
-    return { ok: false, error: 'The couple is not taking names for your guests right now.' };
+    return { ok: false, error: 'The hosts aren’t taking names for your guests right now.' };
   }
   return unticked > 0 ? { ok: false, error: SEAT_NAME_NOT_TICKED } : { ok: true, named: 0 };
 

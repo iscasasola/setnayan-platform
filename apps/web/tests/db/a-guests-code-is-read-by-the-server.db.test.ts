@@ -1,5 +1,6 @@
 /**
- * `guests.qr_token` is read, set and changed by the server only (migration …_a_guests_code_is_read_by_the_server.sql).
+ * `guests.qr_token`, a guest's code, and `guests.notes`, the hosts' own note, are read, set and changed by the server only
+ * (migrations …_a_guests_code_is_read_by_the_server.sql and …_a_guests_note_is_read_by_the_server.sql).
  * Every other column of `guests` a person's session keeps, and a column added later must be given to it by name.
  *
  * Run: pnpm --filter @setnayan/web test:db
@@ -35,13 +36,13 @@ const lacks = async (role: string) =>
     )
   ).rows.map((r) => r.line);
 
-const CODE_ONLY = ['qr_token INSERT', 'qr_token SELECT', 'qr_token UPDATE'];
+const SERVER_ONLY = ['notes INSERT', 'notes SELECT', 'notes UPDATE', 'qr_token INSERT', 'qr_token SELECT', 'qr_token UPDATE'];
 
-test('a session holds every column of guests except the code', async () => {
+test('a session holds every column of guests except the code and the hosts\u2019 note', async () => {
   for (const role of ['authenticated', 'anon'])
     assert.deepEqual(
       await lacks(role),
-      CODE_ONLY,
+      SERVER_ONLY,
       `${role} lacks a column of guests. A new column needs, in its own migration: GRANT SELECT (it), INSERT (it), UPDATE (it) ON public.guests TO authenticated, anon;`,
     );
   assert.deepEqual(await lacks('service_role'), []);
@@ -67,8 +68,22 @@ test('a query that names the code is refused, the same query without it is not',
   assert.equal(await asSession('SELECT guest_id, last_name FROM public.guests ORDER BY last_name, id LIMIT 1'), 'ok');
   assert.equal(await asSession('SELECT guest_id, qr_token FROM public.guests LIMIT 1'), '42501');
   assert.equal(await asSession("SELECT guest_id FROM public.guests WHERE qr_token = 'x'"), '42501');
-  assert.equal(await asSession("UPDATE public.guests SET notes = notes WHERE false"), 'ok');
+  assert.equal(await asSession("UPDATE public.guests SET mobile = mobile WHERE false"), 'ok');
   assert.equal(await asSession("UPDATE public.guests SET qr_token = 'x' WHERE false"), '42501');
+});
+
+test('a query that names the hosts\u2019 note is refused, also a guest\u2019s about himself; the server\u2019s is not', async () => {
+  assert.equal(await asSession('SELECT guest_id, notes FROM public.guests LIMIT 1'), '42501');
+  assert.equal(await asSession("SELECT guest_id FROM public.guests WHERE notes ILIKE '%a%'"), '42501');
+  assert.equal(await asSession("UPDATE public.guests SET notes = 'x' WHERE false"), '42501');
+  assert.equal(await asSession("INSERT INTO public.guests (first_name, last_name, notes) VALUES ('a', 'b', 'x')"), '42501');
+  await db.exec('SET ROLE service_role');
+  try {
+    await db.query('SELECT guest_id, notes FROM public.guests LIMIT 1');
+    await db.query("UPDATE public.guests SET notes = 'x' WHERE false");
+  } finally {
+    await db.exec('RESET ROLE');
+  }
 });
 
 test('a guest a signed-in host adds gets a code, and the host cannot choose it', async () => {
@@ -101,7 +116,9 @@ test('a guest a signed-in host adds gets a code, and the host cannot choose it',
 
 test('running it again changes nothing', async () => {
   const dir = join(process.cwd(), '../../supabase/migrations');
-  const file = readdirSync(dir).find((f) => f.endsWith('_a_guests_code_is_read_by_the_server.sql'))!;
-  await db.exec(readFileSync(join(dir, file), 'utf8'));
-  for (const role of ['authenticated', 'anon']) assert.deepEqual(await lacks(role), CODE_ONLY);
+  for (const name of ['_a_guests_code_is_read_by_the_server.sql', '_a_guests_note_is_read_by_the_server.sql']) {
+    const file = readdirSync(dir).find((f) => f.endsWith(name))!;
+    await db.exec(readFileSync(join(dir, file), 'utf8'));
+  }
+  for (const role of ['authenticated', 'anon']) assert.deepEqual(await lacks(role), SERVER_ONLY);
 });

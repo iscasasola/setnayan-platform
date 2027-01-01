@@ -167,7 +167,7 @@ export default async function PlaylistPage({ params }: Props) {
           (2026-08-18, then 2026-08-21). The sentence survives behind the (i)
           because it is the only place that says the DJ reads this list. */}
       <PageMasthead
-        title="Your wedding playlist"
+        title="Your playlist"
       />
 
       {flatRead.failed ? <ReadRefusedNotice what="the songs you picked when you started" partial className="mb-6" /> : null}

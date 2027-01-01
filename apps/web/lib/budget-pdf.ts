@@ -37,6 +37,8 @@ import type { EventMoney, MoneyLine } from '@/lib/budget-truth';
 import { moneyReadsAllOk } from '@/lib/budget-truth';
 import type { BudgetLedger } from '@/lib/budget-ledger';
 import { categoryLabeller, exportableLines } from '@/lib/budget-export';
+import { figureWithoutSuppliers } from '@/lib/budget-page-view';
+import { SUPPLIERS_NOT_SHARED } from '@/lib/budget-tile-committed';
 import { formatCount } from '@/lib/format-number';
 import { dueWord, peso, sharePdf, type SharePdfColumn, type SharePdfDoc, type SharePdfPaper, type SharePdfSection } from '@/lib/share-pdf';
 
@@ -53,6 +55,8 @@ export type BudgetPdfInput = {
   generatedAt: Date;
   /** Default A4. */
   paper?: SharePdfPaper;
+  /** 🔒 The reader's seat has Suppliers closed: the file says so and claims no share of the target and no ₱0. */
+  suppliersClosed?: boolean;
 };
 
 /** The money reads were not all answered — a file now would print a floor as a fact. */
@@ -133,8 +137,11 @@ export function budgetPdfDoc(input: BudgetPdfInput): SharePdfDoc {
 
   const notes: Array<{ text: string; tone?: 'ink' | 'soft' | 'accent' }> = [];
   const meter: Array<{ fraction: number; tone: 'gold' | 'accent' }> = [];
+  const closed = input.suppliersClosed === true;
+  const sum = (n: number) => peso(closed ? figureWithoutSuppliers(n) : n);
+  if (closed) notes.push({ text: SUPPLIERS_NOT_SHARED });
   if (money.targetPhp == null) notes.push({ text: 'No target set yet.' });
-  else if (money.targetPhp > 0) {
+  else if (money.targetPhp > 0 && !closed) {
     meter.push({ fraction: money.committed / money.targetPhp, tone: 'gold' }, { fraction: money.paid / money.targetPhp, tone: 'accent' });
     notes.push(
       money.isOverBudget
@@ -164,10 +171,10 @@ export function budgetPdfDoc(input: BudgetPdfInput): SharePdfDoc {
       cells: [peso(s.total.agreedPhp), peso(s.total.paidPhp), { text: peso(s.total.owedPhp), tone: s.total.owedPhp > 0 ? 'accent' : 'ink' }, ''],
     },
   }));
-  if (!out.length) {
+  if (!out.length && !closed) {
     out.push({ title: 'Nothing agreed yet.', columns: [], rows: [], empty: 'When you book a supplier or add an expense, it is listed here.' });
   }
-  if (plannedOnly.length) {
+  if (plannedOnly.length && !closed) {
     out.push({
       title: 'Planned, nothing agreed yet',
       columns: [{ label: 'Planned', width: 90 }],
@@ -184,9 +191,9 @@ export function budgetPdfDoc(input: BudgetPdfInput): SharePdfDoc {
     summary: {
       figures: [
         { label: 'Target', value: peso(money.targetPhp) },
-        { label: 'Agreed', value: peso(money.committed) },
-        { label: 'Paid', value: peso(money.paid) },
-        { label: 'Owed', value: peso(money.stillOwed) },
+        { label: 'Agreed', value: sum(money.committed) },
+        { label: 'Paid', value: sum(money.paid) },
+        { label: 'Owed', value: sum(money.stillOwed) },
       ],
       meter,
       notes,

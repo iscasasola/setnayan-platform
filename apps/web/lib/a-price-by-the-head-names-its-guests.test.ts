@@ -33,6 +33,12 @@ test('a supplier added by hand and priced per guest: the guests agreed, or what 
   assert.deepEqual([...pricedByTheHead([own], [], [{ event_vendor_id: 'v', agreed_guests: 40, billed_guests: 52 }])], [['v', 52]]);
 });
 
+test('booked by a payment counts, as it does in Budget', () => {
+  const read = code('lib/priced-by-the-head.server.ts');
+  assert.match(read, /\$\{BOOKED_BY_PAYMENT_EMBED\}/);
+  assert.match(read, /withEmbeddedPayments\([\s\S]*\.filter\(\(r\) => isBookedStatus\(r\.status\)\)/);
+});
+
 test('a line of a package is not priced by itself', () => {
   assert.equal(pricedByTheHead([booking({ package_role: 'item', pricing_basis: 'per_pax', pax_quote_base: 40 })], [], []).size, 0);
 });

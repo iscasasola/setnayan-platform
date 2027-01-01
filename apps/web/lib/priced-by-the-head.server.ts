@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BOOKED_EVENT_VENDOR_STATUSES } from './booked-status';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments } from './booked-by-payment';
+import { isBookedStatus } from './booked-status';
 import { pricedByTheHead, type Booking, type Follow, type Quote } from './priced-by-the-head';
 import { logQueryError } from './supabase/error-detect';
 
@@ -17,9 +18,8 @@ export async function readPricedByTheHead(supabase: SupabaseClient, eventId: str
   const [bookings, quotes, follows] = await Promise.all([
     supabase
       .from('event_vendors')
-      .select('vendor_id, marketplace_vendor_id, package_role, pricing_basis, pax_quote_base, service_id')
+      .select(`vendor_id, status, manual_vendor_id, marketplace_vendor_id, package_role, pricing_basis, pax_quote_base, service_id, ${BOOKED_BY_PAYMENT_EMBED}`)
       .eq('event_id', eventId)
-      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
       .is('archived_at', null),
     supabase.from('vendor_proposals').select('vendor_profile_id, line_items, merge_snapshot').eq('event_id', eventId).eq('status', 'accepted'),
     supabase.from('event_vendor_guest_follow').select('event_vendor_id, agreed_guests, billed_guests').eq('event_id', eventId),
@@ -29,7 +29,8 @@ export async function readPricedByTheHead(supabase: SupabaseClient, eventId: str
     logQueryError('readPricedByTheHead', refused, { event_id: eventId }, 'graceful_degrade');
     return null;
   }
-  const rows = (bookings.data ?? []) as Booking[];
+  // One added by hand and paid is booked too, as Budget says it (`lib/booked-by-payment.ts`).
+  const rows = withEmbeddedPayments((bookings.data ?? []) as unknown as Array<Booking & Parameters<typeof withEmbeddedPayments>[0][number]>).filter((r) => isBookedStatus(r.status));
   const serviceIds = [...new Set(rows.flatMap((r) => (r.service_id ? [r.service_id] : [])))];
   const charging = serviceIds.length > 0 ? await supabase.from('vendor_services').select('vendor_service_id').in('vendor_service_id', serviceIds).gt('added_pax_price_php', 0) : { data: [], error: null };
   if (charging.error) {

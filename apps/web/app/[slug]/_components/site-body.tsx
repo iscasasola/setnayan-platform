@@ -64,6 +64,7 @@ import type { ScheduleBlockRow } from '@/lib/schedule';
 import { GuestGuidedTour } from '@/app/_components/guest-guided-tour';
 import { guidedTourView } from '@/app/_components/guided-tour';
 import { type DayOfPhase, theDayCalendarDay } from '@/lib/day-of-mode';
+import { theDayFor } from '@/lib/event-clock.server';
 import { isGuestNowTriggerEnabled } from '@/lib/guest-now-trigger';
 import { anyoneMayAskToJoin, guestReplyBy, oneQrLetsYouIn, readRsvpWords, resolveRsvpAsk, todayYmd } from '@/lib/rsvp-ask';
 import { GuestPreload } from './guest-preload';
@@ -2993,9 +2994,10 @@ export async function SiteBody({
        itself uses (`dayNowNext`), at this render's instant; the Now · Next block keeps reading it while open. */
     const dayTemplate = dayTemplateOn;
     const dayRenderedAt = Date.now();
+    const dayClosesMs = theDayFor(event)?.closesMs ?? null;
     const dayEventTz = eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude);
     const dayNn = dayTemplate
-      ? dayNowNext({ blocks: withoutBackstage(scheduleBlocks), eventTz: dayEventTz, nowMs: dayRenderedAt, nowTrigger: isGuestNowTriggerEnabled() })
+      ? dayNowNext({ blocks: withoutBackstage(scheduleBlocks), eventTz: dayEventTz, nowMs: dayRenderedAt, nowTrigger: isGuestNowTriggerEnabled(), closesMs: dayClosesMs })
       : null;
     const dayMoment = dayNn ? dayMomentOf(dayNn) : 'none';
     /** 🎫 A guest who holds a ticket on the day sees the ticket first; a viewer with none, the stream (owner 8 Dec, Q4). */
@@ -3909,6 +3911,7 @@ export async function SiteBody({
                 eventTz={dayEventTz}
                 nowTrigger={isGuestNowTriggerEnabled()}
                 renderedAtMs={dayRenderedAt}
+                closesMs={dayClosesMs}
                 thanks={clientWords.solemn ? 'Thank you for being here' : 'Thank you for coming'}
                 photosHref={tabs.inPage.includes('gallery') ? hubTabHref('gallery') : null}
               />
@@ -4071,6 +4074,7 @@ export async function SiteBody({
                     eventType={event.event_type}
                     /* 📋 Live lists what is left (the day template, PLAN §6). */
                     leftOnly={dayTemplate}
+                    closesMs={dayClosesMs}
                   />
                   {/* 🎟 The guest's claim stubs stand under the ticket's tear line on the day (the day template), and in
                       full on Me. They are not drawn a second time here. */}

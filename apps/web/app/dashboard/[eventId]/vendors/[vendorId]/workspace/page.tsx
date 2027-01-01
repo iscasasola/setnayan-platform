@@ -2128,6 +2128,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       // Its lines and payments are the hosts' to write; everybody else reads them.
       // Hosts who left them have nothing more to agree on or to add either.
       readOnly={!isHost || left}
+      ended={left || hasEnded}
     />
   ) : null;
   // 🤝 Registered after the event: the card says one line; no asks, no schedule, no progress to pay through.

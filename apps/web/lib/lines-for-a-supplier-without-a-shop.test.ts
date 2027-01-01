@@ -37,5 +37,8 @@ test('hosts who left them are offered no price to change and nothing to add', ()
   assert.match(page, /const paymentModeSection = left \? null :/);
   assert.match(page, /\{left && changeOrders\.length === 0 \? null : <ChatReadOnly value=\{!isHost \|\| left\}>\s*<ChangeOrderTrail/);
   assert.match(page, /readOnly=\{!isHost \|\| left\}/);
+  assert.match(page, /ended=\{left \|\| hasEnded\}/);
+  const lines = readFileSync('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx', 'utf8');
+  assert.equal(lines.match(/li\.due_date && !ended \? \(/g)?.length, 2, 'a line of an ended booking still names a day to pay');
   assert.match(page, /isHost && !hasEnded \? ' Log a payment above/);
 });

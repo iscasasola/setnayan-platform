@@ -111,9 +111,6 @@ export type BudgetMeter = {
   overPct: number;
 };
 
-/** 🔒 The Budget for a seat whose Suppliers are closed (`BudgetVisibility.suppliersClosed`). */
-export const SUPPLIERS_NOT_SHARED = 'The suppliers aren’t shared with you, so their amounts aren’t here.';
-
 /** A figure for such a seat: what the hosts typed or bought themselves stands; a bare ₱0 is not a fact, so it is not said. */
 export const figureWithoutSuppliers = (php: number | null): number | null => (php !== null && php > 0 ? php : null);
 

@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { stripComments } from './strip-comments';
 import { budgetVisibilityFor } from './budget-visibility';
-import { figureWithoutSuppliers, SUPPLIERS_NOT_SHARED } from './budget-page-view';
+import { figureWithoutSuppliers } from './budget-page-view';
+import { SUPPLIERS_NOT_SHARED } from './budget-tile-committed';
 import { budgetExportCsv } from './budget-export';
 import { budgetPdfDoc } from './budget-pdf';
 import { computeEventMoney } from './budget-truth';
@@ -47,10 +48,14 @@ test('the files say it once and print no zero', () => {
 test('every screen that draws that money asks the seat on the server', () => {
   assert.match(read('app/dashboard/[eventId]/budget/page.tsx'), /suppliersClosed=\{budgetAccess\.suppliersClosed\}/);
   assert.match(read('app/api/budget/[eventId]/export/route.ts'), /suppliersClosed: access\.suppliersClosed/);
-  assert.match(read('lib/event-to-pay.server.ts'), /!access\?\.mayRead \|\| access\.suppliersClosed\) return \{ now: 'hidden'/);
-  assert.match(read('app/dashboard/[eventId]/_components/event-dashboard.tsx'), /amountsHidden: budgetVisibility\.suppliersClosed \|\|/);
+  assert.match(read('lib/event-to-pay.server.ts'), /if \(access\.suppliersClosed\) return \{ now: 'hidden'/);
+  assert.match(read('app/dashboard/[eventId]/_components/event-dashboard.tsx'), /amountsHidden: anyBookingAmountHidden\(eventVendors\) \|\| budgetVisibility\.suppliersClosed/);
   assert.match(read('app/dashboard/[eventId]/details/page.tsx'), /money && budgetAccess\.suppliersClosed \?/);
   const screen = read('app/dashboard/[eventId]/budget/_components/budget-screen.tsx');
   // An unread list keeps its own words: it is asked first.
   assert.ok(screen.indexOf('<GroupUnread what="your suppliers"') < screen.indexOf('closed ? (\n        <div className={styles.empty} data-budget-empty="suppliers-closed"'));
+});
+
+test('a figure nobody shared reads "Not shared" — "—" reads as nothing owed', () => {
+  assert.match(read('app/dashboard/[eventId]/budget/_components/budget-figures.tsx'), /value === 'closed'\) return <div [^>]*>\{NOT_SHARED\}<\/div>/);
 });

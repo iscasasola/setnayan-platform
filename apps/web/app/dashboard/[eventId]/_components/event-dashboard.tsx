@@ -33,7 +33,6 @@ import { getIapGate, isStoreShellRequest } from '@/lib/request-platform';
 import { setnayanAiTierInApp } from '@/lib/iap/setnayan-ai-in-app.server';
 import { storeShellAllowsPaidFeature } from '@/lib/store-shell';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
-import { SUPPLIERS_NOT_SHARED } from '@/lib/budget-page-view';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { GuestStats } from '@/lib/guests';
@@ -137,6 +136,7 @@ import {
   anyBookingAmountHidden,
   budgetTileCommitted,
   COMMITTED_HIDDEN_LINE,
+  SUPPLIERS_NOT_SHARED,
 } from '@/lib/budget-tile-committed';
 import { querySponsorGuests } from '@/lib/sponsor-guests';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
@@ -1039,7 +1039,7 @@ export async function EventDashboard({
   const committed = budgetTileCommitted({
     vendorsMeasured,
     ordersMeasured,
-    amountsHidden: budgetVisibility.suppliersClosed || anyBookingAmountHidden(eventVendors),
+    amountsHidden: anyBookingAmountHidden(eventVendors) || budgetVisibility.suppliersClosed,
     centavos: committedCentavos,
   });
   const committedMeasured = committed.state === 'measured';
@@ -1548,7 +1548,7 @@ export async function EventDashboard({
     // The couple's money, from THE resolver — see the `budget:` slot below.
     // Fail-soft to null: no money → no GRD-05 here, which beats a guard firing
     // on a figure `/budget` does not print.
-    const aiRailMoney = budgetVisibility.mayRead && !budgetVisibility.suppliersClosed ? guardMoney : null;
+    const aiRailMoney = budgetVisibility.suppliersClosed ? null : budgetVisibility.mayRead ? guardMoney : null;
     const snapshot: PlanningSnapshot = {
       eventType,
       payments: upcoming.paymentItemsNext30d.map((item) => ({

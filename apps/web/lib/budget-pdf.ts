@@ -37,7 +37,8 @@ import type { EventMoney, MoneyLine } from '@/lib/budget-truth';
 import { moneyReadsAllOk } from '@/lib/budget-truth';
 import type { BudgetLedger } from '@/lib/budget-ledger';
 import { categoryLabeller, exportableLines } from '@/lib/budget-export';
-import { figureWithoutSuppliers, SUPPLIERS_NOT_SHARED } from '@/lib/budget-page-view';
+import { figureWithoutSuppliers } from '@/lib/budget-page-view';
+import { SUPPLIERS_NOT_SHARED } from '@/lib/budget-tile-committed';
 import { formatCount } from '@/lib/format-number';
 import { dueWord, peso, sharePdf, type SharePdfColumn, type SharePdfDoc, type SharePdfPaper, type SharePdfSection } from '@/lib/share-pdf';
 

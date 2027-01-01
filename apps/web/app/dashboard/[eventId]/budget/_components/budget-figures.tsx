@@ -17,6 +17,7 @@ import type { ReactNode } from 'react';
 import { Count, Fill } from '@/components/count';
 import { formatPhp } from '@/lib/orders';
 import { shortDate } from '@/lib/budget-page-view';
+import { NOT_SHARED } from '@/lib/budget-tile-committed';
 import styles from './budget-page.module.css';
 
 /**
@@ -42,7 +43,7 @@ export type BudgetFigureCell = {
   /** `data-budget-cell` — "target" · "agreed" · "paid" · "owed" · "collect". */
   key: string;
   label: ReactNode;
-  /** A figure, `null` when nobody measured it, `'closed'` when this reader's seat can't know it ("—"). Ignored when `body` is given. */
+  /** A figure, `null` when nobody measured it, `'closed'` when this reader's seat can't know it (`NOT_SHARED`). Ignored when `body` is given. */
   value?: number | null | 'closed';
   /** The cell's own body in place of a figure (the couple's Target field, edited in place). */
   body?: ReactNode;
@@ -193,7 +194,7 @@ export const COULD_NOT_READ = 'Couldn’t read';
  * `atLeast`: a floor, drawn with a "+" ("₱994,400+ — at least this").
  */
 function Figure({ value, id, tone, atLeast = false }: { value: number | null | 'closed'; id: string; tone: 'ok' | 'wine' | null; atLeast?: boolean }) {
-  if (value === 'closed') return <div className={`${styles.v} ${styles.vUnread}`}>—</div>;
+  if (value === 'closed') return <div className={`${styles.v} ${styles.vUnread}`}>{NOT_SHARED}</div>;
   if (value === null) {
     return (
       <div className={`${styles.v} ${styles.vUnread}`} data-budget-unread-figure="">

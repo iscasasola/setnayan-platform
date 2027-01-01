@@ -25,7 +25,8 @@
  * opened in a spreadsheet, so text cells are prefixed with `'`. Amounts are
  * written as bare numbers and never go through that path.
  */
-import { figureWithoutSuppliers, SUPPLIERS_NOT_SHARED } from './budget-page-view';
+import { figureWithoutSuppliers } from './budget-page-view';
+import { SUPPLIERS_NOT_SHARED } from './budget-tile-committed';
 import { PAYMENTS_NOT_TRACKED } from './registered-after';
 import type { EventMoney, MoneyLine } from './budget-truth';
 import { bucketLabel } from './budget-truth';

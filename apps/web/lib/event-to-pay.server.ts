@@ -31,7 +31,8 @@ export async function readEventToPay(
 ): Promise<EventToPayRead> {
   const access = await resolveBudgetVisibility(supabase, eventId, userId).catch(() => null);
   // 🔒 With Suppliers closed their payments can't be read, so "₱0 to pay" would be untrue: said by its absence, as above.
-  if (!access?.mayRead || access.suppliersClosed) return { now: 'hidden', money: null };
+  if (!access?.mayRead) return { now: 'hidden', money: null };
+  if (access.suppliersClosed) return { now: 'hidden', money: null };
   const read = await readBudgetLiveSummary(supabase, eventId, { onSnapshotError: opts.onSnapshotError });
   return {
     now: read.summary ? { paid: read.summary.paid, owing: read.summary.remaining } : null,

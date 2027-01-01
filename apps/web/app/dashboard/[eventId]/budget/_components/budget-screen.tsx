@@ -37,9 +37,9 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { PillSelector } from '@/app/_components/pill-selector';
 import { Sheet } from '@/app/_components/sheet';
 import type { PaymentDoor } from '@/lib/accepted-quote-terms';
+import { SUPPLIERS_NOT_SHARED } from '@/lib/budget-tile-committed';
 import {
   LIST_FILTERS,
-  SUPPLIERS_NOT_SHARED,
   dueDayWords,
   filterBudgetList,
   filterLine,
@@ -332,13 +332,13 @@ export function BudgetScreen({
           >
             <SupplierGroup
               eventId={eventId}
-              closed={suppliersClosed}
               rows={list.suppliers}
               shown={shown.suppliers}
               owedPhp={totals.suppliersOwedPhp}
               why={whyEmpty('suppliers', filter, query)}
               openKey={openKey}
               onOpen={(vendorId) => openRow({ kind: 'supplier', vendorId })}
+              closed={suppliersClosed}
               onRetry={retry}
               retrying={retrying}
             />

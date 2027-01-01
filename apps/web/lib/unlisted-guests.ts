@@ -83,7 +83,7 @@ export function readKeepLine(
   roleOverride: string,
   offeredRoles: readonly GuestRole[],
 ): { ok: true; value: KeepLine } | { ok: false; error: string } {
-  const d = parseGuestInput(line);
+  const d = parseGuestInput(line, { offeredRoles });
   if (!d.firstName) return { ok: false, error: 'Type their name first — then side, #group, role or +N if you like.' };
   const offered = (r: string | null): r is GuestRole =>
     !!r && offeredRoles.includes(r as GuestRole) && !NOT_OFFERED.includes(r);

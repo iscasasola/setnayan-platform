@@ -607,8 +607,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     storeShellRead,
     // 🏷 "After party only" — the rows of guests taken off part of the day (owner 2026-11-02, "Invited to").
     readInviteTagsByGuest(supabase, eventId),
-    // 🎉 The "Invited to" filter's model — the event's chapters or the five words, as the guest card draws them.
-    readInvitedModel(supabase, eventId),
+    // 🎉 The "Invited to" filter's model — the event's chapters, or a wedding's five words, as the guest card draws them.
+    roleSetKeyRead.then((key) => readInvitedModel(supabase, eventId, eventHasSides(resolveRoleSet(key)))),
     // ✉ The doors to the send run are for who may send (`maySendInvitations`); the couple is known without asking.
     viewerRead.then((v) => v.isCouple || v.delegatePermissions === null || maySendInvitations(eventId)),
   ]);

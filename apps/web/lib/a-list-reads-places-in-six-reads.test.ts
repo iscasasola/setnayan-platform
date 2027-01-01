@@ -55,6 +55,13 @@ const event = (id: string, over: Row = {}): Row => ({
 const booking = (eventId: string, category: string, name: string, over: Row = {}): Row => ({ event_id: eventId, vendor_id: `${eventId}-${category}-${name}`, category, status: 'contracted', vendor_name: name, updated_at: '2026-12-01', archived_at: null, ...over });
 const own = (id: string) => ({ event_id: id, widget_type: 'venue_map', config_json: { venue: { reception: { source: 'own' } } } });
 
+/** Added by hand, still being considered, a payment logged; its contact card says where it is, or nothing. */
+const paid = (category: string, name: string, address: string | null, over: Row = {}) => {
+  const e = tables.events!.at(-1)!.event_id as string;
+  tables.event_vendors!.push(booking(e, category, name, { status: 'considering', manual_vendor_id: `paid-${e}`, vendor_payments: [{ payment_refused_at: null }], ...over }));
+  tables.event_manual_vendors!.push({ manual_vendor_id: `paid-${e}`, event_id: e, address, address_latitude: null, address_longitude: null });
+};
+
 const CASES: Record<string, () => void> = {
   'typed only': () => {},
   'nothing typed, nothing booked': () => Object.assign(tables.events!.at(-1)!, { venue_name: null, venue_address: null, std_film_ceremony_name: null, ceremony_venue_address: null }),
@@ -80,14 +87,21 @@ const CASES: Record<string, () => void> = {
     const e = tables.events!.at(-1)!.event_id as string;
     tables.event_vendors!.push(booking(e, 'venue', 'Old House', { archived_at: '2026-12-02' }), booking(e, 'venue', 'Maybe House', { status: 'considering' }), booking(e, 'catering', 'Lab Kitchen'));
   },
-  'a hand-added venue with a logged payment': () => {
-    const e = tables.events!.at(-1)!.event_id as string;
-    tables.event_vendors!.push(booking(e, 'venue', 'Paid House', { status: 'considering', vendor_payments: [{ payment_refused_at: null }] }), booking(e, 'religious_venue', 'Refused Church', { status: 'shortlisted', vendor_payments: [{ payment_refused_at: '2026-12-03' }] }));
-  },
+  'a hand-added venue with a logged payment': () => paid('venue', 'Paid House', '7 Paid St'),
+  'a hand-added church with a logged payment': () => paid('religious_venue', 'Paid Church', '8 Paid St'),
+  'a payment the supplier says never arrived': () => paid('venue', 'Paid House', '7 Paid St', { vendor_payments: [{ payment_refused_at: '2026-12-03' }] }),
   'a paid venue, but Enter your own': () => {
-    const e = tables.events!.at(-1)!.event_id as string;
-    tables.event_vendors!.push(booking(e, 'venue', 'Paid House', { status: 'considering', vendor_payments: [{ payment_refused_at: null }] }));
-    tables.invitation_widgets!.push(own(e));
+    paid('venue', 'Paid House', '7 Paid St');
+    tables.invitation_widgets!.push(own(tables.events!.at(-1)!.event_id as string));
+  },
+  'a paid venue with no address, over a typed one that has': () => paid('venue', 'Paid House', null),
+  'a paid venue with no address, and nothing typed to find': () => {
+    Object.assign(tables.events!.at(-1)!, { venue_address: null });
+    paid('venue', 'Paid House', null);
+  },
+  'a paid venue beside a confirmed one': () => {
+    paid('venue', 'Paid House', '7 Paid St', { updated_at: '2026-12-20' });
+    tables.event_vendors!.push(booking(tables.events!.at(-1)!.event_id as string, 'venue', 'Confirmed House'));
   },
   'a shop found on Setnayan is booked by its yes, not by a payment': () => {
     const e = tables.events!.at(-1)!.event_id as string;
@@ -140,8 +154,13 @@ test('a list says the same places as the page, case by case', async () => {
   assert.deepEqual(names('Enter your own'), [['Typed Church', '2 Typed St'], ['Typed Hall', '1 Typed St']]);
   assert.equal(names('both the same place').length, 1);
   assert.deepEqual(names('a contact card of another event')[1], ['Lake House', null]);
-  assert.deepEqual(names('a hand-added venue with a logged payment'), [['Typed Church', '2 Typed St'], ['Paid House', null]], 'paid is booked; a payment the supplier refused is not');
-  for (const typed of ['a paid venue, but Enter your own', 'a shop found on Setnayan is booked by its yes, not by a payment']) assert.deepEqual(names(typed)[1], ['Typed Hall', '1 Typed St'], typed);
+  const TYPED = [['Typed Church', '2 Typed St'], ['Typed Hall', '1 Typed St']];
+  assert.deepEqual(names('a hand-added venue with a logged payment'), [TYPED[0], ['Paid House', '7 Paid St']]);
+  assert.deepEqual(names('a hand-added church with a logged payment'), [['Paid Church', '8 Paid St'], TYPED[1]]);
+  for (const same of ['a payment the supplier says never arrived', 'a paid venue, but Enter your own', 'a paid venue with no address, over a typed one that has', 'a shop found on Setnayan is booked by its yes, not by a payment'])
+    assert.deepEqual(names(same), TYPED, same);
+  assert.deepEqual(names('a paid venue with no address, and nothing typed to find')[1], ['Paid House', null]);
+  assert.deepEqual(names('a paid venue beside a confirmed one')[1], ['Confirmed House', null]);
   assert.deepEqual(names('an archived row, a considered one and another category')[1], ['Typed Hall', '1 Typed St']);
 });
 
@@ -149,7 +168,7 @@ test('sixty events are as many reads as a few', async () => {
   await placesOfEvents(fill());
   const few = reads.length;
   assert.equal(few, 6);
-  const many = fill(7).slice(0, 60);
+  const many = fill(4).slice(0, 60);
   await placesOfEvents(many);
   assert.deepEqual([many.length, reads.length], [60, few]);
   fill();

@@ -43,5 +43,7 @@ test('the page asks what the saves ask, before it draws', () => {
   const page = src.slice(src.indexOf('export async function MoodBoardEditor('), src.indexOf('function guestRoleTally('));
   for (const ask of ['moodBoardHostRefusal(eventId)', "limitedHelperRefusal(eventId, 'mood_board')", 'moodBoardPhotosRefusal(eventId)']) assert.ok(page.includes(ask), ask);
   assert.ok(page.indexOf('if (hostWhy !== null) {') < page.indexOf('<PaletteBoardProvider'));
+  assert.match(page, /\{hasColours \? parts\.colours : null\}/);
+  assert.match(src, /!\(o\.exclusive && o\.prompt === ''\)/, 'a part left at none is not listed as a choice');
   assert.match(page, /photoBoard=\{photosToo \? parts\.inspiration : null\}/);
 });

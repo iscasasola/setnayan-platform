@@ -451,7 +451,8 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
     value: p.attributes
       .map((a) =>
         selAll(receptionDesign, p.id, a.id)
-          .map((id) => a.options.find((o) => o.id === id)?.label)
+          // "None" and "Not decided yet" draw nothing: they are not listed as a choice.
+          .map((id) => a.options.find((o) => o.id === id && !(o.exclusive && o.prompt === ''))?.label)
           .filter((l): l is string => Boolean(l))
           .join(' + '),
       )
@@ -1068,6 +1069,7 @@ export async function MoodBoardEditor({ eventId }: { eventId: string }) {
     const unread = [hostWhy, partWhy, photosWhy].includes(MOOD_BOARD_CHECK_FAILED);
     const photosToo = partWhy === null && photosWhy === null;
     const labels = new Map((await getInspirationParts()).parts.map((p) => [p.slotKey, p.label]));
+    const hasColours = Object.entries(studio.palette).some(([key, v]) => key !== 'custom_roles' && Array.isArray(v) && v.length > 0);
     const facts: MoodBoardReadFacts = {
       themeName: studio.themeName,
       themeDescription: studio.themeDescription,
@@ -1087,7 +1089,8 @@ export async function MoodBoardEditor({ eventId }: { eventId: string }) {
             facts={facts}
             photoBoard={photosToo ? parts.inspiration : null}
           />
-          {parts.colours}
+          {/* The preview is drawn in the hosts' colours: without any, a reader is not asked to pick them. */}
+          {hasColours ? parts.colours : null}
           {photosToo ? (
             <section id="share" className="space-y-4 border-t border-ink/10 pt-6">
               {parts.shareWords}

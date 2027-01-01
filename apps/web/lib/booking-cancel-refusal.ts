@@ -111,7 +111,7 @@ export function cancelRefusalOf(rows: readonly BookingRow[], logged: readonly Lo
   if (payments.length === 0) return null;
   const total = payments.reduce((sum, p) => sum + (Number(p.amount_php) || 0), 0);
   // ✍️ With no shop nobody could agree to end it, so a host does it alone, on their page. Already left: nothing to add.
-  const leave = !shop && does !== 'release' && !rows.some(hostsLeft) ? ` If they are no longer your supplier, open their page and press “${LEFT_WORDS.press}”: the payment stays.` : '';
+  const leave = !shop && does !== 'release' && !rows.some((r) => hostsLeft({ ...r, status: r.status ?? null })) ? ` If they are no longer your supplier, open their page and press “${LEFT_WORDS.press}”: the payment stays.` : '';
   const noun = payments.length === 1 ? 'a payment' : `${payments.length} payments`;
   return { way: 'budget', message: say.logged(`${noun} to this supplier (₱${total.toLocaleString('en-PH')})`) + leave };
 }

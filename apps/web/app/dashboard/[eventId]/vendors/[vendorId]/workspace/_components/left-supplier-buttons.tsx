@@ -58,12 +58,10 @@ export function LeaveSupplierButton({ paidPhp, ...props }: Props & { paidPhp: nu
         <span className="lbl">{LEFT_WORDS.press}</span>
       </button>
       <Refused said={refused} />
-      <p className="text-sn-base text-ink/70">
-        {LEFT_WORDS.mistake}{' '}
-        <Link href={routes.dashboard.budget(props.eventId)} className="inline-flex min-h-11 items-center font-medium underline">
-          Open Budget
-        </Link>
-      </p>
+      <p className="text-sn-base text-ink/70">{LEFT_WORDS.mistake}</p>
+      <Link href={routes.dashboard.budget(props.eventId)} className="inline-flex min-h-11 items-center text-sn-base font-medium text-ink/70 underline">
+        Open Budget
+      </Link>
       <ConfirmDialog
         open={open}
         title={LEFT_WORDS.ask(props.vendorName)}

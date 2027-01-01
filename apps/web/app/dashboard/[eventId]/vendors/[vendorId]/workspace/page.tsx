@@ -2158,33 +2158,37 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             createdAt: a.created_at,
           }))}
         />
-        <DepositReservation
-          eventId={eventId}
-          vendorId={ev.vendor_id}
-          vendorName={displayName}
-          depositRecordedAt={bookedMoney.deposit ? bookedMoney.deposit.recordedAt : ev.deposit_recorded_at}
-          depositAcknowledgedAt={ev.deposit_acknowledged_at}
-          dayHeld={bookedMoney.deposit?.dayHeld === true}
-          dayChosen={bookedMoney.deposit?.dayChosen !== false}
-          mayPay={isHost}
-          noShop={!ev.marketplace_vendor_id}
-          depositProofUrl={depositProofUrl}
-          depositDeclinedAt={depositRefusal?.declinedAt ?? null}
-          depositDeclineReason={depositRefusal?.reason ?? null}
-          depositDisputeNote={depositRefusal?.settlementNote ?? null}
-          payMethods={directPayMethods}
-          payMethodsState={directPayState}
-          requestedFirstPaymentCentavos={acceptedQuote?.firstPaymentCentavos ?? null}
-          requestedFirstPaymentSentence={firstPaymentSentence(acceptedQuote)}
-          requestedTermsUnreadable={acceptedQuoteUnreadable}
-          asked={bookedMoney.asked}
-          askOpen={ev.marketplace_vendor_id && paymentAsks.measured ? paymentAsks.rows.length > 0 : undefined}
-          step={bookedMoney.step}
-          planShown={scheduleSource === 'plan'}
-          mainLineHref={isHost && paidOnMainLine?.main ? depositStepHref(eventId, paidOnMainLine.main.vendorId) : null}
-          history={bookedMoney.history}
-          logInSheet
-        />
+        {/* The hosts left them: the card's way on, "log the payment and they count as booked", isn't true any more. What was
+            paid is listed below. */}
+        {left ? null : (
+          <DepositReservation
+            eventId={eventId}
+            vendorId={ev.vendor_id}
+            vendorName={displayName}
+            depositRecordedAt={bookedMoney.deposit ? bookedMoney.deposit.recordedAt : ev.deposit_recorded_at}
+            depositAcknowledgedAt={ev.deposit_acknowledged_at}
+            dayHeld={bookedMoney.deposit?.dayHeld === true}
+            dayChosen={bookedMoney.deposit?.dayChosen !== false}
+            mayPay={isHost}
+            noShop={!ev.marketplace_vendor_id}
+            depositProofUrl={depositProofUrl}
+            depositDeclinedAt={depositRefusal?.declinedAt ?? null}
+            depositDeclineReason={depositRefusal?.reason ?? null}
+            depositDisputeNote={depositRefusal?.settlementNote ?? null}
+            payMethods={directPayMethods}
+            payMethodsState={directPayState}
+            requestedFirstPaymentCentavos={acceptedQuote?.firstPaymentCentavos ?? null}
+            requestedFirstPaymentSentence={firstPaymentSentence(acceptedQuote)}
+            requestedTermsUnreadable={acceptedQuoteUnreadable}
+            asked={bookedMoney.asked}
+            askOpen={ev.marketplace_vendor_id && paymentAsks.measured ? paymentAsks.rows.length > 0 : undefined}
+            step={bookedMoney.step}
+            planShown={scheduleSource === 'plan'}
+            mainLineHref={isHost && paidOnMainLine?.main ? depositStepHref(eventId, paidOnMainLine.main.vendorId) : null}
+            history={bookedMoney.history}
+            logInSheet
+          />
+        )}
 
         {/*
           THE ACCEPTED QUOTE'S SCHEDULE — what is owed and when, from the quote the couple accepted. Drawn only when

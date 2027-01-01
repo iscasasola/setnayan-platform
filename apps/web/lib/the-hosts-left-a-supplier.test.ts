@@ -45,7 +45,7 @@ test('the row: "You left · ₱10,000 paid", and no amount for somebody who does
   assert.notEqual(list(undefined).line, 'You left');
   assert.equal(leftLine(0), 'You left');
   const page = stripComments(readFileSync('app/dashboard/[eventId]/vendors/page.tsx', 'utf8'));
-  assert.match(page, /v\.hosts_left\)\.map\(\(v\) => \[v\.vendor_id, viewer\.isCouple \? paidPhpOf\(/);
+  assert.match(page, /v\.hosts_left\)\.map\(\(v\) => \[v\.vendor_id, paidPhpOf\(toPay\.money,/);
 });
 
 test('the words, before and after', () => {

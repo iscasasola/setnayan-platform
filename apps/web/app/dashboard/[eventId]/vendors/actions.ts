@@ -4743,6 +4743,8 @@ export async function cancelBookingAsHost(
     .eq('vendor_id', vendorIdRaw)
     .eq('event_id', eventIdRaw)
     .select('vendor_id');
+  // Somebody who can't read the payments is offered the button, and the database keeps the row: said in plain words.
+  if (deleteErr?.hint?.startsWith('SUP-67')) return { status: 'has_logged_payments', message: 'This booking can’t be removed here. Ask the hosts.' };
   if (deleteErr) {
     await insertFaultLog({
       event_type: 'SUPABASE_SAVE_ERROR',

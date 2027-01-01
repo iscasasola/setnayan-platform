@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import * as Sentry from '@sentry/nextjs';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { clientChangeRefusal, shopListRefusal } from '@/lib/vendor-role';
+import { dayChangeRefusal, shopListRefusal } from '@/lib/vendor-role';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveOwnBookingId } from './own-booking.server';
@@ -112,7 +112,8 @@ export async function saveBlockScript(
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return err('No supplier profile found for this account.');
-  const onlyLooks = await clientChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId);
+  // The lines are for the day: whoever works this event's day writes them, as the database asks (`may_work_the_day`).
+  const onlyLooks = await dayChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId);
   if (onlyLooks) return err(onlyLooks);
   // The booking fee unlocks the event (owner, 2026-09-20): the Script tab is gated, and so is its save.
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);

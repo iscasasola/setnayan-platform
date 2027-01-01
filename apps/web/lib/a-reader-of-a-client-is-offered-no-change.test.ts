@@ -79,7 +79,7 @@ test('every action behind a door asks before it writes', () => {
     ['app/vendor-dashboard/messages/[threadId]/questions-actions.ts', 'export async function sendQuestionsToEvent', 'clientChangeRefusal(', '.upsert('],
     ['app/vendor-dashboard/forms/actions.ts', "if (op === 'send') {", 'clientChangeRefusal(', 'sendFormIntoEvent('],
     ['app/vendor-dashboard/forms/actions.ts', 'export async function formsAction', 'shopFormsRefusal(', 'saveDraft(supabase'],
-    [`${C}/script-actions.ts`, 'export async function saveBlockScript', 'clientChangeRefusal(', ".from('vendor_block_scripts')"],
+    [`${C}/script-actions.ts`, 'export async function saveBlockScript', 'dayChangeRefusal(', ".from('vendor_block_scripts')"],
     [`${C}/finalization-actions.ts`, 'async function callVendorRpc', 'callerClientRefusal(', 'supabase.rpc(fn, args)'],
     [`${C}/mood-board/suggestion-actions.ts`, 'export async function suggestInspirationPhoto', 'callerClientRefusal(', "rpc('vendor_begin_inspiration_suggestion'"],
     [`${C}/mood-board/suggestion-actions.ts`, 'export async function withdrawInspirationSuggestion', 'callerClientRefusal(', "rpc('vendor_withdraw_inspiration_suggestion'"],
@@ -114,7 +114,7 @@ test('and the page draws none of them for a reader', () => {
   assert.match(page, /mayChange: mayAnswer,/);
   assert.match(page, /isBooked && worksTheDay \? \(\s*<BoothPosterCard/);
   assert.match(page, /isBooked && worksTheDay && boothStudioEnabled\(\)/);
-  assert.match(page, /<ScriptTab[\s\S]{0,160}mayWrite=\{mayAnswer\}/);
+  assert.match(page, /<ScriptTab[\s\S]{0,160}mayWrite=\{worksTheDay\}/);
   assert.match(read(`${C}/_components/script-tab.tsx`), /\{mayWrite \? \(\s*<ScriptComposer/);
   // The mood board opens for whoever handles the event: the page asks first and names who can, before it reads the board.
   const board = read(`${C}/mood-board/page.tsx`);

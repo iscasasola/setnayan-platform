@@ -1,4 +1,4 @@
-/** The same place as `deriveRect`, for a box of any shape: never stretched, never a bare edge, the frame kept, and its top where only a band fits. */
+/** The same place as `deriveRect`, for a box of any shape: never stretched, never a bare edge, the frame kept, and where only a part of it fits, its middle and its top. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -36,9 +36,10 @@ test('at every box the photo keeps its own shape, covers the box, and stands whe
       const r = deriveRect(f.width, f.height, 1, f, w / h);
       const k = w / r.width;
       const fr = frameRect(f.width, f.height, 1, f);
-      // Where the whole height of the frame doesn't fit, its top stands at the top of the box.
+      // Where the whole frame doesn't fit: its middle sideways, its top up and down.
+      const left = r.width < fr.width - 0.01 ? Math.max(0, Math.min(fr.left + fr.width / 2 - r.width / 2, f.width - r.width)) : r.left;
       const top = r.height < fr.height - 0.01 ? fr.top : r.top;
-      assert.ok(Math.abs(at.width - f.width * k) < 0.5 && Math.abs(at.left + r.left * k) < 0.5 && Math.abs(at.top + top * k) < 0.5, `${say}: not the derived place`);
+      assert.ok(Math.abs(at.width - f.width * k) < 0.5 && Math.abs(at.left + left * k) < 0.5 && Math.abs(at.top + top * k) < 0.5, `${say}: not the derived place`);
     }
   }
   assert.equal(framedImageStyleInAnyBox('r2://m/plain.jpg', 'square'), null);
@@ -53,6 +54,17 @@ test('a face high in an upright photo’s frame stays on a computer’s wide box
     const k = px(style.width!, w, h, vars) / 900;
     const top = px(style.top!, w, h, vars);
     assert.ok(top + 230 * k >= 0 && top + 480 * k <= h, `${w}×${h}`);
+  }
+});
+
+test('two people beside each other in the frame both stay on a phone', () => {
+  const ref = 'r2://m/a-fr-5000-5000-1000-1600x1200.jpg';
+  const style = framedImageStyleInAnyBox(ref, 'square') as Record<string, string>;
+  const vars = { '--ph-w': style['--ph-w']!, '--ph-h': style['--ph-h']! };
+  for (const [w, h] of [[360, 560], [390, 560], [390, 627]] as const) {
+    const k = px(style.width!, w, h, vars) / 1600;
+    const left = px(style.left!, w, h, vars);
+    assert.ok(left + 500 * k >= 0 && left + 1100 * k <= w, `${w}×${h}`);
   }
 });
 

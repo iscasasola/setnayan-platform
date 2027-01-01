@@ -7,9 +7,9 @@ import { FRAME_ASPECT, type FrameShape } from './photo-frame-shape';
  * the same rule (`deriveRect`: keep the frame and widen) written in the box's own units, so the browser works it out at
  * every width. The box must be a size container.
  *
- * One difference, where the photo runs out: an upright photo in a wide box shows only a band of its frame, and this keeps
- * the TOP of the frame. A cover's subject is mostly a face, and a face stands high. Sideways it keeps the right edge, as
- * `deriveRect` does.
+ * One difference, where the box shows only a part of the frame: `deriveRect` keeps the frame's lower right, the photo
+ * mark's side. Behind a cover's shade and the card below it the mark can't be read anyway, and what the cover shows is
+ * mostly people: so sideways the MIDDLE of the frame stays, and up and down its TOP, where the faces are.
  */
 export function framedImageStyleInAnyBox(ref: string | null | undefined, shape: FrameShape) {
   const f = framingFromRef(ref);
@@ -19,18 +19,14 @@ export function framedImageStyleInAnyBox(ref: string | null | undefined, shape: 
   const n = (v: number) => String(Math.round(v * 1e5) / 1e5);
   // The whole photo's drawn width: as small as keeps the frame filling the box's short side, and never less than covers the box.
   const width = `max(min(100cqw * ${n(iw / fr.width)}, 100cqh * ${n(iw / fr.height)}), 100cqw, 100cqh * ${n(iw / ih)})`;
-  const along = (box: '100cqw' | '100cqh', size: string, whole: number, start: number, length: number, keep: 'end' | 'start') => {
-    const centred = `${box} / 2 - ${size} * ${n((start + length / 2) / whole)}`;
-    const edge = keep === 'end' ? `${box} - ${size} * ${n((start + length) / whole)}` : `-1 * ${size} * ${n(start / whole)}`;
-    // The frame fits: centred. It doesn't: the kept edge stands at the box's own edge.
-    return `clamp(${box} - ${size}, ${keep === 'end' ? 'min' : 'max'}(${centred}, ${edge}), 0px)`;
-  };
+  const held = (box: string, size: string, at: string) => `clamp(${box} - ${size}, ${at}, 0px)`;
+  const middle = (box: string, size: string, whole: number, start: number, length: number) => `${box} / 2 - ${size} * ${n((start + length / 2) / whole)}`;
   return {
     position: 'absolute' as const,
     ['--ph-w' as string]: width,
     ['--ph-h' as string]: `calc(var(--ph-w) * ${n(ih / iw)})`,
-    left: along('100cqw', 'var(--ph-w)', iw, fr.left, fr.width, 'end'),
-    top: along('100cqh', 'var(--ph-h)', ih, fr.top, fr.height, 'start'),
+    left: held('100cqw', 'var(--ph-w)', middle('100cqw', 'var(--ph-w)', iw, fr.left, fr.width)),
+    top: held('100cqh', 'var(--ph-h)', `max(${middle('100cqh', 'var(--ph-h)', ih, fr.top, fr.height)}, -1 * var(--ph-h) * ${n(fr.top / ih)})`),
     right: 'auto',
     bottom: 'auto',
     width: 'var(--ph-w)',

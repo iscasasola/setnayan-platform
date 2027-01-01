@@ -206,8 +206,9 @@ const CONTACT_TEXT_BILL: ReadonlyMap<string, { count: number; why: string; gate:
       // off-platform split feed the print — so the bill proves both. Without
       // the isOffPlatformSupplier split, a marketplace-linked coordinator's
       // own account email would print here again (the original N2 defect).
-      // The booked set is the one leaf (`lib/booked-status.ts`, C2 29 Nov).
-      gate: /const BOOKED = new Set<string>\(BOOKED_EVENT_VENDOR_STATUSES\);[\s\S]*const canPromote =\s*!promotePartlyRefused && BOOKED\.has\(vendor\.status\)[\s\S]*const offPlatform = isOffPlatformSupplier\(vendor\);[\s\S]*\{canPromote && offPlatform \? \(/,
+      // "Booked" is handed over by the page, as its own head says it: the one leaf (`lib/booked-status.ts`, C2 29 Nov) or a
+      // payment logged to a supplier added by hand (`lib/booked-by-payment.ts`; walk, 1 Jan 2027).
+      gate: /const offPlatform = isOffPlatformSupplier\(vendor\);[\s\S]*const canPromote =\s*!promotePartlyRefused && vendor\.booked &&\s*plannerMayBeInvited\(\{ booked: vendor\.booked,[\s\S]*\{canPromote && offPlatform \? \(/,
     },
   ],
   [

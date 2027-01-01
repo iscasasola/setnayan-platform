@@ -8,7 +8,7 @@ import { routes } from '@/lib/routes';
 import { ROLE_SUBTYPE_LABEL, isRoleSubtype, type ModeratorPermissions } from '@/lib/event-moderators';
 import { isCoordinatorConsentGateEnabled } from '@/lib/coordinator-consent-gate';
 import { isOffPlatformSupplier } from '@/lib/supplier-invite-eligibility';
-import { plannerSeatsForVendor, PLANNER_SEAT_ROLE } from '@/lib/planner-seats';
+import { plannerInviteLabel, plannerMayBeInvited, plannerSeatsForVendor, PLANNER_SEAT_ROLE } from '@/lib/planner-seats';
 import { loadCoordinatorColourGrantees } from '@/lib/colour-access.server';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
@@ -22,10 +22,11 @@ import {
   setCoordinatorColourDomain,
   rejectColourChange,
 } from '@/app/dashboard/[eventId]/colour-access-actions';
+import { CoordinatorEmailRow } from './coordinator-email-row';
 import { ConsentGatedInviteForm } from './consent-gated-invite-form';
 import { StayForm } from '@/app/_components/stay-form';
+import { CopyButton } from '@/app/_components/copy-button';
 import { InfoTip } from '@/app/_components/info-tip';
-import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * "PROMOTE YOUR COORDINATOR" — on Your Team, the booked planner's own workspace.
@@ -66,9 +67,6 @@ type Seat = {
   permissions_json: ModeratorPermissions | null;
 };
 
-/** The statuses that make a booking real enough to hand the planner access — the Hosts page's list. */
-const BOOKED = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
-
 export type PromoteCoordinatorFlash = {
   invite_sent?: string;
   invite_error?: string;
@@ -89,7 +87,8 @@ export async function PromoteCoordinatorCard({
     vendor_name: string;
     contact_email: string | null;
     marketplace_vendor_id: string | null;
-    status: string;
+    /** Booked as the page's own head says it: by its status, or by a payment logged to a supplier added by hand. */
+    booked: boolean;
   };
   flash: PromoteCoordinatorFlash;
 }) {
@@ -158,14 +157,13 @@ export async function PromoteCoordinatorCard({
   );
 
   const vendorEmail = vendor.contact_email?.trim().toLowerCase() || null;
-  const alreadyInvited = allSeats.some(
-    (s) => vendorEmail !== null && s.invitation_email?.trim().toLowerCase() === vendorEmail,
-  );
-  const canPromote =
-    !promotePartlyRefused && BOOKED.has(vendor.status) && vendorEmail !== null && !alreadyInvited;
   // N2 (2026-09-11): a marketplace-linked row's contact_email is the SHOP's own
   // login email, copied in by a package lock — never printed, never mailed.
   const offPlatform = isOffPlatformSupplier(vendor);
+  // A coordinator added by hand has no email on the booking: the hosts type it here (walk, 1 Jan 2027).
+  const canPromote =
+    !promotePartlyRefused && vendor.booked &&
+    plannerMayBeInvited({ booked: vendor.booked, name: vendor.vendor_name, email: vendor.contact_email, offPlatform }, allSeats, now);
 
   let threadId: string | undefined;
   if (canPromote && !offPlatform && vendor.marketplace_vendor_id) {
@@ -268,14 +266,18 @@ export async function PromoteCoordinatorCard({
 
       {canPromote && offPlatform ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-ink/70">{vendor.contact_email}</p>
-          <ConsentGatedInviteForm enabled={consentGateEnabled} forceCoordinator coordinatorLabel={vendor.vendor_name}>
+          {vendorEmail ? <p className="text-sm text-ink/70">{vendor.contact_email}</p> : null}
+          <ConsentGatedInviteForm enabled={consentGateEnabled} forceCoordinator coordinatorLabel={vendor.vendor_name} className={vendorEmail ? undefined : 'flex w-full flex-col items-start gap-3'}>
             <input type="hidden" name="event_id" value={eventId} />
             <input type="hidden" name="vendor_id" value={vendor.vendor_id} />
-            <input type="hidden" name="invitation_email" value={vendor.contact_email ?? ''} />
+            {vendorEmail ? (
+              <input type="hidden" name="invitation_email" value={vendor.contact_email ?? ''} />
+            ) : (
+              <CoordinatorEmailRow />
+            )}
             <input type="hidden" name="role_subtype" value={PLANNER_SEAT_ROLE} />
             <input type="hidden" name="delegate_kind" value="coordinator" />
-            <input type="hidden" name="display_label" value={vendor.vendor_name.slice(0, 80)} />
+            <input type="hidden" name="display_label" value={plannerInviteLabel(vendor.vendor_name)} />
             <SubmitButton
               pendingLabel="Inviting…"
               className="ab ab-brand inline-flex min-h-11 items-center justify-center"
@@ -317,7 +319,11 @@ export async function PromoteCoordinatorCard({
               </div>
               <div className="flex items-center gap-2">
                 {s.invitation_token ? (
-                  <span className="text-[13px] text-ink/70">/host/accept/{s.invitation_token.slice(0, 12)}…</span>
+                  <CopyButton
+                    value={`${siteOrigin()}/host/accept/${s.invitation_token}`}
+                    label="Copy link"
+                    className="ab ab-neutral inline-flex min-h-11 items-center justify-center gap-1"
+                  />
                 ) : null}
                 <StayForm door="hosts.revokeHostInvite" action={revokeHostInvite}>
                   <input type="hidden" name="event_id" value={eventId} />
@@ -358,7 +364,7 @@ export async function PromoteCoordinatorCard({
 
       {!canPromote && pending.length === 0 && accepted.length === 0 && !promotePartlyRefused ? (
         <p className="py-2 text-sm text-ink/70">
-          {BOOKED.has(vendor.status)
+          {vendor.booked
             ? `${vendor.vendor_name} has no email on this booking yet, so there is no one to invite.`
             : `Once ${vendor.vendor_name} is booked, you can invite them to plan with you here.`}
         </p>

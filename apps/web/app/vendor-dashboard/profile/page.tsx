@@ -12,6 +12,7 @@ import { fetchVendorFirstStepsState } from '@/lib/vendor-first-steps.server';
 import { readTourSeen } from '@/lib/tour-seen.server';
 import { SETUP_TOUR_KEY, shopSetupView } from '@/lib/supplier-setup';
 import { displayServiceLabel } from '@/lib/vendors';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Your details' };
 
@@ -30,6 +31,9 @@ export default async function YourDetailsPage({
 }: {
   searchParams: Promise<{ msg?: string; error?: string; gear?: string; gsec?: string; addpay?: string }>;
 }) {
+  const shut = await shopPageLock('Your details');
+  if (shut) return shut;
+
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');

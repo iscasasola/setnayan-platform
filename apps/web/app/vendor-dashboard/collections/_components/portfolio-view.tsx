@@ -73,6 +73,7 @@ export function PortfolioView({
   songs = 'off',
   instagramPhotos = [],
   uploadFacts = null,
+  photosBy = null,
   chats = null,
   albumStats = ALBUM_STATS_UNREAD,
   placesUnread = false,
@@ -102,6 +103,8 @@ export function PortfolioView({
   instagramPhotos?: string[];
   /** The ONE uploader's facts — ＋ and an empty Row 1's Upload open the device picker in place. Null = no door facts. */
   uploadFacts?: PortfolioUploadFacts | null;
+  /** Who adds the page's photos, said in place of the doors to somebody who doesn't. */
+  photosBy?: string | null;
   /** 💬 Send to a chat (ruling 5951): this shop's client chats + the shipped post. `null` = no such button (a lab). */
   chats?: PhotoChatShare | null;
   /** 🖼 Row 1's numbers: the two shipped view counters and the shop's own opens. Absent = unread. */
@@ -149,7 +152,7 @@ export function PortfolioView({
         picked={picked}
         onPick={setPicked}
         onPlay={canShow ? () => setShowing(true) : null}
-        addPhotos={Boolean(gallery)}
+        addPhotos={Boolean(gallery) && !photosBy}
         onSelectPhotos={select ? () => setSelectAsk((x) => x + 1) : null}
       />
     </span>
@@ -174,6 +177,7 @@ export function PortfolioView({
             moodboard={moodboard}
             songs={songs}
             uploadFacts={uploadFacts}
+            photosBy={photosBy}
             albumStats={albumStats}
             show={show}
             sort={sort}

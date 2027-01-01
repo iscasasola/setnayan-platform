@@ -776,7 +776,8 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
       [/\{changesSinceLockNum !== 0 \?/, 1],
     ],
     // 7th: a package's price is drawn as words instead of a box — the price as booked, with the changes on their own line below it.
-    column: 7,
+    // 8th: "No price set yet" asks whether a price is stored at all (₱0 is one); no amount leaves it.
+    column: 8,
   },
   // ⚖ 13 → 21 on 2026-09-21, and none of the eight is a display of the agreed
   // total. Seven WRITE the price (the price-only branch of updateVendorCosts,
@@ -869,7 +870,8 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
   'lib/budget-truth.ts': {
     what: 'budget resolver (draws the breakdown) — resolveAgreedTotal',
     needles: [[/\bresolveAgreedTotal\s*\(/, 1]],
-    column: 5,
+    // 6th: is a price stored at all? A supplier paid before one was typed has "no agreed total yet" (₱0 is one).
+    column: 6,
   },
   'lib/agreed-total-and-its-changes.ts': {
     what: 'THE RULE ITSELF',
@@ -939,6 +941,8 @@ const ENTRY_CALLERS: Record<string, { folds: string[]; readsNoPrice: string[] }>
 
 /** NOT A PRICE SHOWN TO A PERSON — each with the reason that makes it so. */
 const NOT_A_PRICE_SHOWN: Record<string, string> = {
+  'app/dashboard/[eventId]/_components/vendor-itemization-card.tsx':
+    'asks whether a price is stored at all, to say "No price set yet" (₱0 is a price) — the amounts it draws come from the budget’s own total',
   'lib/agreed-price.server.ts': 'asks whether a booking has a price at all, to say if it stands — no amount leaves it',
   'lib/booking-cancel-refusal.ts':
     'asks whether money moved before a booking is taken back; the money read brings the headline along and nothing here looks at it',

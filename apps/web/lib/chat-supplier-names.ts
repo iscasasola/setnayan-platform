@@ -116,6 +116,27 @@ export function nameForThread(names: CoupleThreadSupplierNames, threadId: string
   return names.byThread.get(threadId) ?? UNREADABLE;
 }
 
+/**
+ * The names a list of chats prints, by shop. A chat the answer leaves out, to somebody who reads it as a person of that
+ * shop, carries the shop's own name from its profile, read under their own session. A failed read stays "couldn't load".
+ */
+export async function namesForChatList(
+  supabase: SupabaseClient,
+  names: CoupleThreadSupplierNames,
+  threads: ReadonlyArray<{ thread_id: string; vendor_profile_id: string }>,
+): Promise<Map<string, string>> {
+  const byShop = new Map(threads.map((t) => [t.vendor_profile_id, nameForThread(names, t.thread_id).name] as const));
+  const left = names.failed ? [] : threads.filter((t) => !names.byThread.has(t.thread_id)).map((t) => t.vendor_profile_id);
+  if (left.length === 0) return byShop;
+  const { data, error } = await supabase.from('vendor_profiles').select('vendor_profile_id, business_name').in('vendor_profile_id', [...new Set(left)]);
+  if (error) logQueryError('namesForChatList', error, {}, 'graceful_degrade');
+  for (const shop of (data ?? []) as Array<{ vendor_profile_id: string; business_name: string | null }>) {
+    const name = (shop.business_name ?? '').trim();
+    if (name) byShop.set(shop.vendor_profile_id, name);
+  }
+  return byShop;
+}
+
 /** Every supplier name on one of the couple's events, under the couple's own session. */
 export async function readCoupleThreadSupplierNames(
   supabase: SupabaseClient,

@@ -166,7 +166,9 @@ export function recordWork(start: RecordStart, posted: { get(name: string): unkn
   // 💳 The plan, whole.
   const planTyped = box(PLAN_EDITED_FIELD) === '1';
   const planMoved = !sameValue(opened.planStored ?? null, now.planStored ?? null) || Boolean(opened.planSaved) !== Boolean(now.planSaved);
-  const plan = planMoved ? planTyped && touched(...PLAN_BOXES) : !now.planSaved || touched(...PLAN_BOXES);
+  // The two starting lines nobody typed in, still without an amount, are no plan: a price typed on its own saves alone.
+  const planBlank = !planTyped && !now.planSaved && all('plan_value').every((v) => !(Number(v.replace(/[₱,\s]/g, '')) > 0));
+  const plan = planBlank ? false : planMoved ? planTyped && touched(...PLAN_BOXES) : !now.planSaved || touched(...PLAN_BOXES);
   if (plan && planMoved) lines.push(`The payment plan was changed ${ELSEWHERE}. It now has yours.`);
 
   return {

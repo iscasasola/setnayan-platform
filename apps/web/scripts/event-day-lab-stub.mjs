@@ -29,6 +29,7 @@
  * connections in use" (the pass bar's "< 40 of 60").
  *
  * Run:  node scripts/event-day-lab-stub.mjs --port 54321 --guests 500 [--delay 8]
+ *   --as <file>  wear another event type (see `--as` below); without it every event is a wedding.
  *   --delay  every answer waits this many ms (a stand-in for the network + query time; default 8).
  *
  * THE RUSH (2026-12-29, for `scripts/load-test-rsvp-papic.mjs`) — `--rush 1` adds, and without it NOTHING here changes:
@@ -47,6 +48,7 @@
  */
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []),
@@ -146,6 +148,16 @@ for (const [slug, vis] of Object.entries(VIS)) {
     entrance_enabled: true, entrance_x: 50, entrance_y: 98, entrance_kind: 'door', entrance_depth_m: 2, dance_enabled: true, dance_x: 50, dance_y: 23, dance_w: 26, dance_h: 12,
   });
   db.coordinator_broadcasts.push({ broadcast_id: `cb-${e}`, event_id: EV, body: 'Dinner is served in the main hall.', created_at: new Date(Date.now() - 3600_000).toISOString(), created_by: HOST });
+}
+
+// ── `--as <file>`: every event worn as another type ─────────────────────────────────────────────────────────────────
+// { event: columns laid over each event, blocks: columns over the three program rows, in order, tables: { name: rows } }. The type's
+// words live in `event_type_profiles` / `event_type_vocab`; without those rows a page speaks its fallback, not the type's.
+if (args.as) {
+  const { event = {}, blocks = [], tables = {} } = JSON.parse(readFileSync(args.as, 'utf8'));
+  for (const row of db.events) Object.assign(row, event);
+  db.event_schedule_blocks.forEach((b, i) => Object.assign(b, blocks[i % 3] ?? {}));
+  Object.assign(db, tables);
 }
 
 // ── The rush: an event still taking replies, and guests who may shoot ──────────────────────────────────────────────

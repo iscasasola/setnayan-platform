@@ -1,6 +1,7 @@
 'use client';
 
 import { sanitizeHubFontKey } from '@/lib/hub-fonts';
+import type { LookSampleWords } from '@/lib/hub-part-words';
 import { tellLookSample } from '@/lib/look-sample-store';
 import { FontPick } from './font-pick';
 /* 🔤 The Studio's four font rows — a lazy door (they hold the draft door, a server action), warmed with the Maker's other pieces. */
@@ -103,6 +104,7 @@ export function ColorsPanel({
   artDirection,
   fontKey = null,
   siteRoles = null,
+  sampleWords,
   proLocked = false,
   proLock = null,
   proMark = null,
@@ -163,6 +165,8 @@ export function ColorsPanel({
   proMark?: PaidMarkState | null;
   /** 🔤 `events.site_roles`, the draft over live — the Headings · Text · Labels & buttons fonts (the Studio's Font part). */
   siteRoles?: unknown;
+  /** The font rows' sample lines, in this event's words. */
+  sampleWords?: LookSampleWords;
 }) {
   const mark = proMark ? <PaidMark state={proMark} word="PLUS" label={paidMarkLabel(proMark, 'Event Plus')} size="xs" /> : null;
   /* 🌗 In the new Maker's Studio, Candlelight is Background › Shade ▾'s darkest step (owner 2026-10-08, the Look
@@ -219,7 +223,7 @@ export function ColorsPanel({
      Fonts ▾ · Names · Headings · Text · Labels & buttons, each drafted by its own pick (`fonts-look-rows.tsx`), so
      there is no form to post. The shipped Maker keeps its one Typeface row below (it is the Names font). */
   if (part === 'font' && maker?.stagesStudio === true) {
-    return <FontsLookRows eventId={eventId} themeId={isInviteThemeId(themeId) ? themeId : 'house'} fontKey={sanitizeHubFontKey(fontKey)} roles={siteRoles} />;
+    return <FontsLookRows eventId={eventId} themeId={isInviteThemeId(themeId) ? themeId : 'house'} fontKey={sanitizeHubFontKey(fontKey)} roles={siteRoles} sampleWords={sampleWords} />;
   }
   return (
     <SafeForm action={action} data-look-form={part ?? undefined} className={flush ? 'flex flex-col' : 'border-t border-dashed border-ink/10 bg-cream/40 p-3'}>

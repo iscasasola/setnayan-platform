@@ -12,6 +12,7 @@ import { readStoreLayout } from '@/lib/supplier-store.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readLogoFrame } from '@/lib/open-shop-logo';
 import { businessProfileChecklist, fetchOwnVendorProfile, type VendorProfileRow } from '@/lib/vendor-profile';
+import { readShopPageSeat } from '@/lib/shop-page-edit.server';
 import { fetchCorrectionRequests, identityLockOf } from '@/lib/vendor-corrections';
 import { isPubliclyVisible } from '@/lib/vendor-visibility';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -34,6 +35,7 @@ import { oldShopDoor } from './_components/shop-sections';
 import { ShopMakerOver, shopMakerAsked } from './_components/shop-maker-over';
 import { BadgeRewardSweep } from '../_components/badge-reward-sweep';
 import { ChatOriginMark } from '@/app/_components/chat/chat-back';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Shop' };
 
@@ -145,6 +147,9 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
     },
   );
 
+  // ✎ Which pens this login gets — the same answer the saves ask for.
+  const seatRead = readShopPageSeat(supabase, user.id);
+
   // 🏷 Rows that change only by request, and the asks already waiting — the /profile editor's own inputs.
   const correctionsRead = fetchCorrectionRequests(supabase, { status: 'open', vendorProfileId: vendorId }).catch((err: unknown) => {
     logQueryError('VendorShopFace.openAsks', err, { vendorId }, 'graceful_degrade');
@@ -174,7 +179,7 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
     });
 
   // ─── THE ONE WAIT ────────────────────────────────────────────────────────
-  const [own, { logoUrl, logoUnavailable }, coverUrl, rows, week, corrections, uploadFacts, fairWords, awards, awardPicks] = await Promise.all([
+  const [own, { logoUrl, logoUnavailable }, coverUrl, rows, week, corrections, uploadFacts, fairWords, awards, awardPicks, seat] = await Promise.all([
     ownRead,
     logoRead,
     coverRead,
@@ -185,6 +190,7 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
     fairWordsRead,
     awardsRead,
     awardPicksRead,
+    seatRead,
   ]);
 
   const checklist = businessProfileChecklist(profile);
@@ -220,6 +226,7 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
     slug,
     websiteLive: Boolean(slug) && isPubliclyVisible(profile.public_visibility),
     uploadFacts,
+    seat,
     fairWords,
     awards,
     awardPicks,
@@ -295,6 +302,9 @@ async function ShopHome() {
 }
 
 export default async function VendorShopHub({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const shut = await shopPageLock('Shop');
+  if (shut) return shut;
+
   const sp = await searchParams;
   // 🚪 Old addresses (`?open=`, `?tab=`, `?gear=1`, `?sheet=`) land on the job's new home. `?maker=` stays: it opens the maker over Shop.
   const door = oldShopDoor(sp);

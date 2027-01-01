@@ -8,6 +8,7 @@ import { readShopSpecialToolOpen } from '@/lib/paid-widget-open.server';
 import { readPaidWidgetStatus } from '@/lib/supplier-store.server';
 import type { ToolStatus } from '@/lib/supplier-store';
 import { RepertoireLocked, RepertoireNotMusic, RepertoireUnread, RepertoireView } from './_components/repertoire-view';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Your repertoire · Supplier' };
 
@@ -16,6 +17,9 @@ type Props = {
 };
 
 export default async function RepertoirePage({ searchParams }: Props) {
+  const shut = await shopPageLock('Repertoire');
+  if (shut) return shut;
+
   const sp = await searchParams;
   const query = (sp.q ?? '').trim();
 

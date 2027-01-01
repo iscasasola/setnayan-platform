@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { loadMyRequests, loadRequestTree } from '@/lib/service-requests.server';
 import { YourRequestsView } from './_components/your-requests-view';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Your requests · Supplier' };
 
@@ -19,6 +20,9 @@ export const metadata = { title: 'Your requests · Supplier' };
  * 🔑 A refused read says so — "Couldn't load your requests" — and never draws "No requests yet".
  */
 export default async function YourRequestsPage({ searchParams }: { searchParams: Promise<{ gone?: string }> }) {
+  const shut = await shopPageLock('Your requests');
+  if (shut) return shut;
+
   const sp = await searchParams;
   const supabase = await createClient();
   const user = await getCurrentUser();

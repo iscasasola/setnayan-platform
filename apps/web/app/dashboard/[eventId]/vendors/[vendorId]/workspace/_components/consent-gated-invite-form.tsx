@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ShieldCheck, UserCheck, X } from 'lucide-react';
 import { ActionButton, EqualRow } from '@/components/action-button';
+import { nudgeFormRows } from '@/app/_components/form-row';
 import { Sheet } from '@/app/_components/sheet';
 import { inviteHost } from '@/app/dashboard/[eventId]/hosts/actions';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
@@ -54,6 +55,11 @@ export function ConsentGatedInviteForm({
     // Second pass (after the couple agreed) — let the server action run.
     if (bypassRef.current) {
       bypassRef.current = false;
+      return;
+    }
+    // An email the hosts still have to type is shown at its row, never sent empty.
+    if (nudgeFormRows(e.currentTarget) > 0) {
+      e.preventDefault();
       return;
     }
     if (!enabled) return; // flag OFF → current behavior

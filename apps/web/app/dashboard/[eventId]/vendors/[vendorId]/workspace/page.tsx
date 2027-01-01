@@ -36,6 +36,7 @@
 
 import { CoupleBookingEndPanel, CoupleEndAskDoor } from '@/app/_components/booking-end/for-the-couple';
 import { hostsLeft } from '@/lib/booked-by-payment';
+import { isBookedStatus } from '@/lib/booked-status';
 import { BOOKING_END_WORDS, bookingHasEnded } from '@/lib/booking-end';
 import { LEFT_WORDS } from '@/lib/left-supplier';
 import { LeaveSupplierButton, StillHaveSupplierButton } from './_components/left-supplier-buttons';
@@ -163,6 +164,8 @@ import { readBookedMoney } from '@/lib/booked-money-step.server';
 import { PACKAGE_PRICE_WORDS, packagePriceOf, pricedInPackageWords } from '@/lib/package-part';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { ColourAccessCard } from './_components/colour-access-card';
+import { isCoordinatorTrade } from '@/lib/coordinator-trade';
+import { SeatsStillStand } from './_components/seats-still-stand';
 import { PromoteCoordinatorCard, type PromoteCoordinatorFlash } from './_components/promote-coordinator-card';
 import {
   laneForVendorCategory,
@@ -1389,6 +1392,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const coveredByPackage = (vendorBudgetSummary?.vendor as { package_role?: string | null } | undefined)?.package_role === 'covered';
   const heroPriceFormatted = vendorBudgetSummary?.noAgreedTotal
     ? 'No agreed total yet'
+    : vendorBudgetSummary && !ev.marketplace_vendor_id && !ev.event_vendor_package_id && !packageHeader && ev.total_cost_php == null && vendorBudgetSummary.itemizedTotal === 0 && vendorBudgetSummary.lineItems.length === 0
+      ? 'No price set yet'
     : vendorBudgetSummary && !coveredByPackage && (vendorBudgetSummary.itemizedTotal !== 0 || !packageHeader)
       ? formatPHP(vendorBudgetSummary.itemizedTotal)
       : packageHeader?.priceCentavos
@@ -1789,6 +1794,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             <p className="text-sn-base text-ink/80">{LEFT_WORDS.kept(paidSoFarPhp)}</p>
             <StillHaveSupplierButton eventId={eventId} vendorId={vendorId} vendorName={displayName} />
           </div>
+        ) : null}
+
+        {isHost && isCoordinatorTrade([ev.category]) && headState !== 'booked' ? (
+          <SeatsStillStand eventId={eventId} booking={{ vendor_id: vendorId, vendor_name: ev.vendor_name, contact_email: ev.contact_email }} ended={left || hasEnded} />
         ) : null}
 
         {/* Action row — All services + (cancel | dispute) per status. */}
@@ -2438,7 +2447,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         vendor_name: ev.vendor_name,
         contact_email: ev.contact_email,
         marketplace_vendor_id: ev.marketplace_vendor_id,
-        status: ev.status,
+        booked: headState === 'booked' || (isBookedStatus(ev.status) && !left),
       }}
       flash={{
         invite_sent: search.invite_sent,

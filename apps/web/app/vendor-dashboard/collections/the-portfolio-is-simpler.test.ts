@@ -97,5 +97,5 @@ test('a shop that already has photos finds Add photos in the ⚙, and it opens t
   const settings = read('_components/portfolio-settings.tsx');
   assert.match(settings, /onClick=\{\(\) => leaveFor\(openGalleryEditor\)\}[\s\S]{0,300}Add photos</);
   assert.match(settings, /window\.location\.hash = 'gallery-media'/);
-  assert.match(VIEW, /addPhotos=\{Boolean\(gallery\)\}/);
+  assert.match(VIEW, /addPhotos=\{Boolean\(gallery\) && !photosBy\}/);
 });

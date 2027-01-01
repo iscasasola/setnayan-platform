@@ -146,6 +146,8 @@ export function ScheduleWidget({
     location: b.location,
     run_state: b.run_state,
     actual_start_at: b.actual_start_at,
+    sort_order: b.sort_order,
+    parent_block_id: b.parent_block_id,
   }));
   // Only surface the live header once the host has actually started the run of
   // show (some block is live or done) — before that, the static schedule below

@@ -1,4 +1,5 @@
 'use client';
+import { byProgramOrder } from '@/lib/run-of-show';
 import { ScheduleUnread } from './schedule-unread';
 
 import { formatWallClock } from '@/lib/schedule-datetime-local';
@@ -18,6 +19,8 @@ type Block = {
   location: string | null;
   /** ⏰ A Time-TBA chapter (migration 20271300482585): listed as "Time TBA", never ranked by time. */
   time_tba?: boolean | null;
+  sort_order?: number | null;
+  parent_block_id?: string | null;
 };
 
 /**
@@ -29,7 +32,7 @@ export function upNext<B extends Block>(blocks: readonly B[], now: number): { ti
   const today = new Date(now).toISOString().slice(0, 10);
   const timed = blocks
     .filter((b) => !isTimeTba(b))
-    .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+    .sort(byProgramOrder)
     .filter((b) => new Date(b.start_at).getTime() > now)
     .slice(0, 3);
   const tba = blocks.filter((b) => isTimeTba(b) && b.start_at.slice(0, 10) === today);

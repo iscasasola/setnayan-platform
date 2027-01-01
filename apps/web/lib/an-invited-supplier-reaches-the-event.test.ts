@@ -1,0 +1,97 @@
+/**
+ * THE INVITED SUPPLIER'S ROAD (walk 2 Jan 2027: a wedding whose hosts invited the first shop).
+ *   1 · let in, and the event still waits for the shop's basics → the notice and Today say what is left, and the
+ *       event's own page asks for it in place;
+ *   2 · one condition decides whether a client's event waits at all;
+ *   3 · the claim door never says the hosts recorded something they did not;
+ *   4 · Approve card stands in the bar; the email step says a link is sent, before the work.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as React from 'react';
+
+import { stripComments } from './strip-comments';
+import { claimAnswerNotice } from './claim-access-wait';
+import { ClaimWaitLines } from '../app/vendor-dashboard/_components/claim-wait-lines';
+import { clientEventHoldTitle, clientEventWaits, isClientEventPage, pageIsHeld, setupLeftInWords, type BasicSetupHold } from './basic-setup-gate';
+import { claimStaysLine } from './self-added-price-basis';
+
+(globalThis as { React?: typeof React }).React = React;
+const WEB = join(import.meta.dirname, '..');
+const src = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
+const HOLD: BasicSetupHold = { missing: ['maps_pin', 'in_business_since_year'], missingLabels: ['Company address', 'In business since'] };
+
+test('1 · the notice says what is left — never "open it to see your day" over a page that stays shut', () => {
+  const left = setupLeftInWords(HOLD);
+  assert.equal(left, 'your company address and the year you started');
+  const held = claimAnswerNotice({ approved: true, booked: true, eventId: 'E1', eventName: 'Mara & Santos', left });
+  assert.equal(held.title, 'Mara & Santos let you in');
+  assert.equal(held.body, 'Add your company address and the year you started, then their event opens.');
+  assert.equal(held.relatedUrl, '/vendor-dashboard/clients/E1', 'the press no longer lands where the boxes are');
+  const open = claimAnswerNotice({ approved: true, booked: true, eventId: 'E1', eventName: 'Mara & Santos', left: null });
+  assert.match(open.body, /Open it to see your day/);
+  // Not booked: the chat is where it is agreed, and the chat is open while the basics are missing.
+  const chat = claimAnswerNotice({ approved: true, booked: false, eventId: 'E1', eventName: 'Mara & Santos', left });
+  assert.equal(chat.relatedUrl, '/vendor-dashboard/messages');
+});
+
+test('1 · Today names the client who let them in only while something is left', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const read = { ok: true as const, waits: [], letIn: [{ requestId: 'r1', eventId: 'E1', eventName: 'Mara & Santos' }] };
+  const waits = renderToStaticMarkup(React.createElement(ClaimWaitLines, { read, left: 'your company address' }));
+  assert.ok(waits.includes('Mara &amp; Santos let you in'), waits);
+  assert.ok(waits.includes('Add your company address, then their event opens.'), waits);
+  assert.ok(waits.includes('href="/vendor-dashboard/clients/E1"'), waits);
+  assert.equal(renderToStaticMarkup(React.createElement(ClaimWaitLines, { read, left: null })), '');
+});
+
+test('1 · the event’s own page asks for the boxes with Your details’ own rows', () => {
+  assert.equal(clientEventHoldTitle(HOLD), '2 details first, then the event opens');
+  assert.equal(clientEventHoldTitle({ missing: ['maps_pin'], missingLabels: ['Company address'] }), 'One detail first, then the event opens');
+  const hold = src('app/vendor-dashboard/_components/basic-setup-hold.tsx');
+  assert.match(hold, /const event = fields !== null && isClientEventPage\(pathname\);/);
+  assert.match(hold, /\{event \? \(\s*<div className="mt-4">\s*<SetupBeforeEvent hold=\{hold\} data=\{fields\} \/>/);
+  assert.match(hold, /dynamic\(\(\) => import\('\.\/setup-before-event'\)/, 'the rows and their map load with every supplier page');
+  const boxes = src('app/vendor-dashboard/_components/setup-before-event.tsx');
+  assert.match(boxes, /<EditableRow/);
+  assert.doesNotMatch(boxes, /<input|useActionState|<form/, 'a second editor for the same details');
+});
+
+test('2 · ONE condition: whether a client’s event waits — the page, the notice and Today all ask it', () => {
+  const page = '/vendor-dashboard/clients/E1';
+  assert.equal(isClientEventPage(page), true);
+  assert.equal(isClientEventPage('/vendor-dashboard/clients'), false);
+  assert.equal(pageIsHeld(page, HOLD), clientEventWaits(HOLD));
+  assert.equal(pageIsHeld('/vendor-dashboard/clients', HOLD), true, 'the list is not part of the condition');
+  assert.equal(clientEventWaits(HOLD, true), true);
+  assert.equal(clientEventWaits(HOLD, false), false);
+  assert.equal(clientEventWaits(null, true), false);
+  assert.match(src('lib/basic-setup-gate.ts'), /if \(isClientEventPage\(path\) && !clientEventWaits\(hold\)\) return false;/);
+  assert.match(src('app/dashboard/[eventId]/access-requests/actions.ts'), /left: hold && clientEventWaits\(hold\) \? setupLeftInWords\(hold\) : null/);
+  for (const f of ['app/vendor-dashboard/page.tsx', 'app/vendor-dashboard/layout.tsx', 'app/dashboard/[eventId]/access-requests/actions.ts'])
+    assert.doesNotMatch(src(f), /CLIENT_EVENT_WAITS_FOR_SETUP/, `${f} reads the switch itself`);
+});
+
+test('3 · the claim door says "they recorded" only over what they wrote', () => {
+  const door = src('app/open-shop/_components/claim-door.tsx');
+  assert.match(door, /basisFromRecord: record\.price != null \|\| pre\.basis !== 'fixed'/);
+  assert.match(door, /recordPrice=\{record\.price \?\? null\}/);
+  assert.match(door, /const stays = claimStaysLine\(inviter, basis, recordPrice, agreedCount\);/, 'a price the supplier typed reads as the hosts’ booking');
+  assert.equal(claimStaysLine('Mara & Santos', 'fixed', null, null), null);
+  assert.doesNotMatch(door, /they booked you for|the booking stays in Clients/);
+  // Every "Pre-filled with …" goes through the one helper that asks whether it was.
+  assert.doesNotMatch(door, /tip=.*Pre-filled|\. Pre-filled with \$\{inviter\}/);
+  assert.match(door, /\.\.\.\(has\('price'\) \|\| has\('incl'\)\s*\?/, 'a "Booked" row is drawn over nothing');
+});
+
+test('4 · Approve card is the bar’s main button, and the link is said at the email box — only when one is sent', () => {
+  const door = src('app/open-shop/_components/claim-door.tsx');
+  assert.match(door, /primary = i === 0 \? \{ label: 'Approve card', onClick: \(\) => choose\('approve'\) \}/);
+  assert.equal(door.match(/label="Approve card"|label: 'Approve card'/g)?.length, 1, 'Approve card is drawn twice');
+  assert.match(door, /\{mailsALink \? \(\s*<span[^>]*data-claim-door-email-link="">\s*\{CLAIM_EMAIL_LINK_LINE\}/);
+  assert.match(src('app/open-shop/page.tsx'), /mailsALink=\{isEmailVerificationRequired\(\)\}/);
+  // Back from the link with the answers kept: the last screen, not step 2 again.
+  assert.match(door, /startOnAccount && !\(signedIn && saved\.atEnd\) \? 'account' : startOnAccount \? 'plan' :/);
+});

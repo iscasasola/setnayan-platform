@@ -128,7 +128,9 @@ export function logoAndCoverPath(next: string): string {
 /** The main button on an invite door. Owner: the button says "Accept", never "Claim it". */
 export const ACCEPT_LABEL = 'Accept';
 /** P1's line over the button — what Accept does, and that it is free. */
-export const ACCEPT_LINE = 'Accept to run this booking on Setnayan. Free.';
+export const ACCEPT_LINE = 'Accept to run this event on Setnayan. Free.';
+/** Under the email box, before the work: a new account finishes on the link we send, and the answers wait in this browser. */
+export const CLAIM_EMAIL_LINK_LINE = 'We’ll send a link to this address. Open it on this phone to finish.';
 /**
  * 🎁 P1's "What you get" — SHOWN, not tucked behind an ⓘ (supplier growth walk, 13 Dec 2026: the owner's goal is that
  * the landing "says plainly what the supplier gets for free, and that the couple invited them"). The same four lines

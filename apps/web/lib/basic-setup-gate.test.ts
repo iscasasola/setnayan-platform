@@ -153,7 +153,7 @@ test('3 · ONE place decides: the layout, from the row it already read, around t
   assert.match(layout, /checklist: vendorProfile \? businessProfileChecklist\(vendorProfile\) : null,/);
   assert.match(layout, /tierProbe\.dealFacts\?\.verification_state === 'verified'/);
   assert.equal([...layout.matchAll(/<BasicSetupHold\b/g)].length, 1);
-  assert.match(layout, /<BasicSetupHold hold=\{setupHold\}>\{children\}<\/BasicSetupHold>/, 'the hold must wrap the page body only');
+  assert.match(layout, /<BasicSetupHold hold=\{setupHold\} fields=\{[^}]*\}>\{children\}<\/BasicSetupHold>/, 'the hold must wrap the page body only');
   // The top bar (sign-out under the avatar) and the bottom bar are outside it.
   const holdAt = layout.indexOf('<BasicSetupHold');
   assert.ok(layout.indexOf('<AccountSwitcher') < holdAt, 'the avatar (sign-out) moved inside the hold');

@@ -43,6 +43,7 @@ import { VendorRailContext } from './_components/vendor-rail-context';
 import { businessProfileChecklist, fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { basicSetupHoldOf } from '@/lib/basic-setup-gate';
 import { BasicSetupHold } from './_components/basic-setup-hold';
+import { setupFieldData } from '@/lib/setup-before-event';
 import { AppPreload } from '@/app/_components/app-preload';
 import { appPreloadPlan, hostedEventOf } from '@/lib/app-preload-sets';
 import { VendorBottomNav } from './_components/vendor-bottom-nav';
@@ -690,7 +691,7 @@ export default async function VendorDashboardLayout({
             <VendorNoticeTop />
             {/* Around the panel too: a client or a chat opened on top answers payments as its own page does. */}
             <MoneyCheck who={moneyCheckWith}>
-              <BasicSetupHold hold={setupHold}>{children}</BasicSetupHold>
+              <BasicSetupHold hold={setupHold} fields={setupHold && vendorProfile ? setupFieldData(vendorProfile) : null}>{children}</BasicSetupHold>
               {/* ⚠ Never bare in this <div>: a late child here has React begin the <div> again (see `Arriving`). */}
               <Arriving>{rise}</Arriving>
               {/* 🚪 A press on a link to a page that opens on top opens it over this screen (`lib/supplier-panels.ts`). */}

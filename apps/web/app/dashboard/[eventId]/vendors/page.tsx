@@ -68,7 +68,7 @@ import { readFindGrid } from '@/lib/find-grid.server';
 import { readFindCategories } from '@/lib/find-categories.server';
 import { buildMyList, listWaitsWords, quoteOf, type SetBudget } from '@/lib/my-list';
 import { readEventToPay } from '@/lib/event-to-pay.server';
-import { owedPhpOf, owedVendorIdsOf } from '@/lib/budget-truth';
+import { owedPhpOf, paidPhpOf, owedVendorIdsOf } from '@/lib/budget-truth';
 import { addOwnCategoriesFromRows } from '@/lib/add-your-own';
 import { FindGrid } from './_components/find-grid';
 import { SetsControl } from './_components/sets-sheet';
@@ -2775,6 +2775,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       ownPaidOwedPhp: viewer.isCouple
         ? new Map(vendors.filter((v) => v.own_paid).map((v) => [v.vendor_id, owedPhpOf(toPay.money, v.vendor_id)] as const))
         : undefined,
+      // 🚪 Suppliers with no shop here whom the hosts left: what was paid, as far as this person's own read goes.
+      leftPaidPhp: new Map(vendors.filter((v) => v.hosts_left).map((v) => [v.vendor_id, paidPhpOf(toPay.money, v.vendor_id)] as const)),
       // 🤝 Registered after the event: "Worked your event", and the review is what is next.
       registeredAfter: Object.fromEntries(
         teamRowList.flatMap((r) => (r.registeredAfter ? [[r.vendorId, viewer.isCouple && r.action?.kind === 'review' ? r.action.href : null] as const] : [])),

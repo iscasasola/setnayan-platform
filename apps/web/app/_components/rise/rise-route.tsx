@@ -54,6 +54,7 @@ export function RiseRoute({
   page = false,
   steps,
   onLeave,
+  standsFirst = false,
   children,
 }: {
   title: string;
@@ -79,6 +80,8 @@ export function RiseRoute({
    * instead of stepping back out of the app (`panel-frame.tsx`). False, or none: Back, as shipped.
    */
   onLeave?: () => boolean;
+  /** ⬆ The page is drawn once the screen stands (`RiseScreen`). Only where the page has its own loading to wait behind. */
+  standsFirst?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -124,7 +127,7 @@ export function RiseRoute({
     );
   }
   return (
-    <RiseScreen title={headTitle} line={headLine} back={over?.back} onClose={leave} data={data} kind={kind}>
+    <RiseScreen title={headTitle} line={headLine} back={over?.back} onClose={leave} data={data} kind={kind} standsFirst={standsFirst}>
       {body}
     </RiseScreen>
   );

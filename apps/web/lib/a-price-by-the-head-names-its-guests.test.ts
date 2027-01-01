@@ -7,30 +7,33 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { nothingDueWords } from './budget-page-view';
-import { lockMovesNoPrice, pricedByTheHead, type Booking, type Quote } from './priced-by-the-head';
+import { lockMovesNoPrice, pricedByTheHead, type Booking, type Change, type Follow, type Quote } from './priced-by-the-head';
 
 const code = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
 const booking = (p: Partial<Booking>): Booking => ({ vendor_id: 'v', marketplace_vendor_id: 'shop', package_role: null, pricing_basis: null, pax_quote_base: null, service_id: null, ...p });
 const perGuest = [{ basis: 'per_pax', rate_centavos: 75_000, amount_centavos: 3_000_000 }] as unknown as Quote['line_items'];
+const quoted = (p: Partial<Quote> = {}): Quote => ({ vendor_profile_id: 'shop', line_items: perGuest, merge_snapshot: { billed_pax: 40 }, resolved_at: '2027-01-01T08:00:00Z', ...p });
+const priced = (rows: Booking[], quotes: Quote[] = [], follows: Follow[] = [], changes: Change[] = [], noAddedCharge: string[] = []) =>
+  pricedByTheHead(rows, quotes, follows, changes, new Set(noAddedCharge));
 const flat = [{ amount_centavos: 3_000_000 }] as unknown as Quote['line_items'];
 
 test('an accepted quote with a price per guest names the guests it bills', () => {
-  assert.deepEqual([...pricedByTheHead([booking({ pax_quote_base: 99 })], [{ vendor_profile_id: 'shop', line_items: perGuest, merge_snapshot: { billed_pax: 40 } }], [])], [['v', 40]]);
+  assert.deepEqual([...priced([booking({ pax_quote_base: 99 })], [quoted()])], [['v', 40]]);
 });
 
 test('with no count on the quote the supplier is priced by the head, and no number is said', () => {
-  assert.deepEqual([...pricedByTheHead([booking({ pax_quote_base: 99 })], [{ vendor_profile_id: 'shop', line_items: perGuest, merge_snapshot: null }], [])], [['v', null]]);
+  assert.deepEqual([...priced([booking({ pax_quote_base: 99 })], [quoted({ merge_snapshot: null })])], [['v', null]]);
 });
 
 test('a flat price names nobody, whatever count stands beside it on the row', () => {
-  assert.equal(pricedByTheHead([booking({ pax_quote_base: 40 })], [{ vendor_profile_id: 'shop', line_items: flat, merge_snapshot: { billed_pax: 40 } }], []).size, 0);
-  assert.equal(pricedByTheHead([booking({ marketplace_vendor_id: null, pax_quote_base: 40 })], [], []).size, 0);
+  assert.equal(priced([booking({ pax_quote_base: 40 })], [quoted({ line_items: flat })]).size, 0);
+  assert.equal(priced([booking({ marketplace_vendor_id: null, pax_quote_base: 40 })]).size, 0);
 });
 
 test('a supplier added by hand and priced per guest: the guests agreed, or what it bills once it follows the list', () => {
   const own = booking({ pricing_basis: 'per_pax', pax_quote_base: 40 });
-  assert.deepEqual([...pricedByTheHead([own], [], [])], [['v', 40]]);
-  assert.deepEqual([...pricedByTheHead([own], [], [{ event_vendor_id: 'v', agreed_guests: 40, billed_guests: 52 }])], [['v', 52]]);
+  assert.deepEqual([...priced([own])], [['v', 40]]);
+  assert.deepEqual([...priced([own], [], [{ event_vendor_id: 'v', agreed_guests: 40, billed_guests: 52 }])], [['v', 52]]);
 });
 
 test('booked by a payment counts, as it does in Budget', () => {
@@ -40,7 +43,7 @@ test('booked by a payment counts, as it does in Budget', () => {
 });
 
 test('a line of a package is not priced by itself', () => {
-  assert.equal(pricedByTheHead([booking({ package_role: 'item', pricing_basis: 'per_pax', pax_quote_base: 40 })], [], []).size, 0);
+  assert.equal(priced([booking({ package_role: 'item', pricing_basis: 'per_pax', pax_quote_base: 40 })]).size, 0);
 });
 
 test('locking: "no price changes" is said only when every priced count holds the heads', () => {
@@ -56,10 +59,28 @@ test('locking: "no price changes" is said only when every priced count holds the
   assert.equal(lockMovesNoPrice(at(), 40), false, 'nobody is priced by the head: nothing to say');
 });
 
-test('a set price with a charge for added guests: in the list, and its count is not known', () => {
-  const flatPrice = booking({ service_id: 's', pax_quote_base: 40 });
-  assert.deepEqual([...pricedByTheHead([flatPrice], [], [], new Set(['s']))], [['v', null]]);
-  assert.equal(pricedByTheHead([flatPrice], [], [], new Set()).size, 0);
+test('a set price with a charge for added guests, or a card that could not be read: in the list, and its count is not known', () => {
+  const setPrice = booking({ service_id: 's', pax_quote_base: 40 });
+  assert.equal(priced([setPrice], [], [], [], ['s']).size, 0, 'its card charges nothing for added guests');
+  assert.deepEqual([...priced([setPrice])], [['v', null]], 'asked for and not returned, or it charges');
+  const other = booking({ vendor_id: 'w', marketplace_vendor_id: null, pricing_basis: 'per_pax', pax_quote_base: 50 });
+  assert.equal(lockMovesNoPrice(priced([setPrice, other]), 40), false, 'a hidden card is not passed over');
+  const read = code('lib/priced-by-the-head.server.ts');
+  assert.match(read, /select\('vendor_service_id, added_pax_price_php'\)\.in\('vendor_service_id', serviceIds\)/, 'every card is asked for, not only those that charge');
+  assert.match(read, /noCharge = new Set\(\(cards\.data \?\? \[\]\)\.filter/);
+});
+
+test('a change agreed after the price: the count beside it is not known any more', () => {
+  const change = (acknowledged_at: string | null, event_vendor_id = 'v'): Change => ({ event_vendor_id, acknowledged_at });
+  const after = (c: Change) => priced([booking({})], [quoted()], [], [c]).get('v');
+  assert.equal(after(change('2027-01-02T08:00:00Z')), null, '25 guests instead of 40, agreed after the quote');
+  assert.equal(after(change('2026-12-31T08:00:00Z')), 40, 'agreed before this quote: the quote has it');
+  assert.equal(after(change(null)), null, 'no time: taken as after');
+  assert.equal(after(change('2027-01-02T08:00:00Z', 'other')), 40, 'another booking');
+  assert.equal(priced([booking({})], [quoted({ resolved_at: null })], [], [change('2026-12-31T08:00:00Z')]).get('v'), null);
+  const own = booking({ pricing_basis: 'per_pax', pax_quote_base: 40 });
+  assert.equal(priced([own], [], [], [change('2027-01-02T08:00:00Z')]).get('v'), null);
+  assert.match(code('lib/priced-by-the-head.server.ts'), /from\('vendor_change_orders'\)\.select\('event_vendor_id, acknowledged_at'\)\.eq\('event_id', eventId\)\.eq\('status', 'accepted'\)/);
 });
 
 test('Budget shows the count beside "booked", and a refused read shows none', () => {

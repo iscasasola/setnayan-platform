@@ -88,5 +88,5 @@ test('the page asks no fee of it, hands the amounts to a host only, and the row 
   const page = code('app/dashboard/[eventId]/vendors/page.tsx');
   assert.match(page, /if \(step === 'due' && ownPaid\.has\(id\)\) continue;\s*m\.set\(id, step\);/);
   assert.match(page, /ownPaidOwedPhp: viewer\.isCouple\s*\? new Map\(vendors\.filter\(\(v\) => v\.own_paid\)/);
-  assert.match(code('app/dashboard/[eventId]/vendors/_components/my-list.tsx'), /const opensRecord = \(r: ListRow\) => r\.ownPaid === true \|\| \(r\.marketplaceVendorId == null/);
+  assert.match(code('app/dashboard/[eventId]/vendors/_components/my-list.tsx'), /const opensRecord = \(r: ListRow\) => !r\.waitsForYou && \(r\.ownPaid === true \|\| \(r\.marketplaceVendorId == null/);
 });

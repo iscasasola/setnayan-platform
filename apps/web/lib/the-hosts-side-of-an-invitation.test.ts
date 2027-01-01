@@ -46,6 +46,8 @@ test('2 · joined and not answered: My list says it waits for the hosts, and a p
   const row = listOf({}).groups[0]!.rows[0]!;
   assert.equal(row.line, LIST_WORDS.waitsForYou);
   assert.equal(row.href, '/dashboard/E1/access-requests');
+  assert.equal(row.waitsForYou, true);
+  assert.match(src('app/dashboard/[eventId]/vendors/_components/my-list.tsx'), /const opensRecord = \(r: ListRow\) => !r\.waitsForYou && /, 'a press opens the record sheet instead of the answer');
   assert.equal(row.ownRecord, null, '"your record, not a booking" beside somebody waiting at the door');
   assert.deepEqual(row.link, { key: 'joined', line: JOINED_WAITING_LINE, tone: 'ok' });
   // Once they said yes the record has its shop, and nothing waits.

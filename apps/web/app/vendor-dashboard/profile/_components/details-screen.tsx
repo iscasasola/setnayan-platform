@@ -10,7 +10,7 @@ import { ProfileChecklistEditor } from '../../shop/_components/profile-checklist
 import { VenueMatchCard } from '../../shop/_components/venue-match-card';
 import { VenueTypeCard } from '../../shop/_components/venue-type-card';
 import { asksVenueType } from '@/lib/vendor-venue-type';
-import { OWNERS_SEAT, type ShopPageSeat } from '@/lib/shop-page-editor';
+import { CORRECTIONS_ARE_ASKED_BY, OWNERS_SEAT, type ShopPageSeat } from '@/lib/shop-page-editor';
 import { PublicLineCard } from '../../shop/_components/public-line-card';
 import { SuggestedCoverageCard } from '../../shop/_components/suggested-coverage-card';
 import { VisibilityCard } from '../../shop/_components/visibility-card';
@@ -155,6 +155,7 @@ export function DetailsScreen({
                 showProgress={false}
                 asks={asks}
                 ownerOnly={!seat.owned}
+                mayAsk={seat.manages}
               />
               {/* 🗓 "Since" is two lines (owner 2026-10-29, v13 note 1): "In business since" is the row above (their own
                   year, editable, shown on their page); "On Setnayan since" is HERE, read-only — the month the shop
@@ -206,6 +207,7 @@ export function DetailsScreen({
                 showProgress={false}
                 asks={asks}
                 ownerOnly={!seat.owned}
+                mayAsk={seat.manages}
               />
               {/* W1-B26: asked of a venue only, never a cake shop (`asksVenueType`). */}
               {asksVenueType(d.profileFields.services, d.venueType) ? <VenueTypeCard initialVenueType={d.venueType} /> : null}
@@ -238,6 +240,7 @@ export function DetailsScreen({
                 showProgress={false}
                 asks={asks}
                 ownerOnly={!seat.owned}
+                mayAsk={seat.manages}
               />
               {branchBody}
             </div>
@@ -259,6 +262,7 @@ export function DetailsScreen({
                 showProgress={false}
                 asks={asks}
                 ownerOnly={!seat.owned}
+                mayAsk={seat.manages}
               />
               {seat.page ? (
                 <PublicLineCard vendorId={d.vendorId} seat={seat} initialTagline={d.tagline} initialWebsite={d.website} fairWords={d.fairWords} />
@@ -334,6 +338,7 @@ export function DetailsScreen({
 
           <Fold anchor="fix" data="details-fix" title="Something wrong?" line="Ask us to correct it" lead={<RowIcon icon={MessageSquareWarning} />}>
             <div className="pb-4">
+              {seat.manages ? (
               <RequestCorrectionCard
                 currentSlug={d.slug}
                 isVerified={d.isVerified}
@@ -341,6 +346,9 @@ export function DetailsScreen({
                 setUpBySetnayan={d.setUpBySetnayan}
                 openRequests={d.openCorrections}
               />
+              ) : (
+                <p className="text-sm text-ink/70">{CORRECTIONS_ARE_ASKED_BY}</p>
+              )}
             </div>
           </Fold>
         </div>

@@ -100,8 +100,7 @@ export async function CustomersSettingsBody({
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
   const vendorProfileId = profile.vendor_profile_id;
-  // Whose the days are to set: the schedules and the numbers are the owner's; the days not available and the waiting
-  // list's clients also a Shop Manager's. A role not read keeps the controls — the save itself answers (`calendar/actions.ts`).
+  // Whose the days are to set: the owner's and a Shop Manager's. A role not read keeps the controls — the save itself answers (`calendar/actions.ts`).
   const owns = profile.user_id === user.id;
   const standing = owns ? null : await resolveVendorStanding(supabase, user.id).catch(() => null);
   const manages = standing === null || canManageVendor(standing.role);
@@ -151,9 +150,9 @@ export async function CustomersSettingsBody({
       <p className="home-k2 pt-4" data-customers-settings-section="days">
         Teams and days
       </p>
-      {owns ? null : (
-        <p className="py-3 text-sn-base text-ink/70" data-customers-settings-whose={manages ? 'owner' : 'managers'}>
-          {manages ? 'Only the shop’s owner changes the schedules, how many a day and the waiting list.' : 'The shop’s owner sets the schedules. The owner or a Shop Manager marks the days not available.'}
+      {manages ? null : (
+        <p className="py-3 text-sn-base text-ink/70" data-customers-settings-whose="managers">
+          The shop’s owner or a Shop Manager sets these.
         </p>
       )}
       {manages ? <DaysSettings

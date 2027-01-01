@@ -253,7 +253,7 @@ async function writePage(supabase: SupabaseClient, shopId: string, refs: string[
   }
   // A photo that should have left the page is still on it: this press didn't do what it says.
   if (r.kept > 0) {
-    logQueryError('portfolioSelect.page', { message: `${r.kept} photo(s) stayed on the page` }, { vendor_profile_id: shopId });
+    logQueryError('portfolioSelect.page', { message: 'photos stayed on the page' }, { vendor_profile_id: shopId, kept: r.kept });
     return false;
   }
   if (refs.length > 0) after(() => hashAndScanVendorImages({ vendorProfileId: shopId, refs, surface: 'portfolio' }));

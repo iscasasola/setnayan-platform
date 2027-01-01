@@ -9123,7 +9123,7 @@ func	public.shop_gift_reward_stock_status(p_vendor_profile_id uuid, p_except_eve
 func	public.shop_gift_stock_status(p_vendor_profile_id uuid, p_except_event_id uuid)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.shop_held_days(p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.shop_papic_wallet_balance(p_vendor_profile_id uuid)	secdef=no exec=authenticated search_path=public, pg_temp
-func	public.shop_portfolio_commit(p_vendor_profile_id uuid, p_refs text[], p_spend_ref text)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.shop_portfolio_commit(p_vendor_profile_id uuid, p_refs text[], p_spend_ref text, p_seen text[])	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.shop_portfolio_forget_views(p_vendor_profile_id uuid, p_refs text[])	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.shop_portfolio_ref_credits(p_ref text)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.shops_i_only_read(p_day_writes boolean)	secdef=yes exec=authenticated search_path=public

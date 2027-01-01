@@ -340,18 +340,19 @@ export async function loadCollectionsData(
     );
   });
   // ✋ THE PHOTOS FILED INTO A CLIENT'S EVENT FILES (owner 3 Dec 2026, Portfolio select: such a photo stays) — the
-  // shop's own mapping rows (`event_supplier_files`, grp 'linked', `portfolio_ref` = the photo's stored ref, read under
-  // its RLS), named by their event (`events.display_name`, the same service-role read the bookings' names use). Refused
+  // shop's own mapping rows (`event_supplier_files`, grp 'linked', `portfolio_ref` = the photo's stored ref), named by their event (`events.display_name`, the same service-role read the bookings' names use). Refused
   // → null: the bar then counts no photo as filed, and the server — which checks again — says what stayed.
   const filedRead: Promise<Record<string, { eventId: string; name: string }> | null> = (async () => {
-    const { data, error } = await supabase.from('event_supplier_files').select('portfolio_ref, event_id').eq('vendor_profile_id', vendorId).eq('grp', 'linked');
+    const mine = (db: SupabaseClient) => db.from('event_supplier_files').select('portfolio_ref, event_id').eq('vendor_profile_id', vendorId).eq('grp', 'linked');
+    // Which photos are filed is the same for everybody on this page; the event's name only for who reads its files.
+    const [{ data, error }, named] = await Promise.all([mine(createAdminClient()), mine(supabase)]);
     if (error) {
       logQueryError('VendorCollections.filed', error, { vendorId }, 'graceful_degrade');
       return null;
     }
     const rows = ((data ?? []) as { portfolio_ref: string | null; event_id: string }[]).filter((r): r is { portfolio_ref: string; event_id: string } => Boolean(r.portfolio_ref));
     if (rows.length === 0) return {};
-    const ids = await onlyMyCrewDays(supabase, vendorId, rows.map((r) => r.event_id));
+    const ids = await onlyMyCrewDays(supabase, vendorId, ((named.data ?? []) as { event_id: string }[]).map((r) => r.event_id));
     const ev = await createAdminClient().from('events').select('event_id, display_name').in('event_id', ids);
     if (ev.error) {
       logQueryError('VendorCollections.filedNames', ev.error, { vendorId }, 'graceful_degrade');

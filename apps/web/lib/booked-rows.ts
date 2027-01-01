@@ -33,6 +33,7 @@
  *
  * Pure: no React, no I/O, no clock of its own (`now` is a parameter).
  */
+import { formatPhp } from '@/lib/php';
 import { keysForGroup, suggestedChapters } from '@/lib/trade-chapters';
 import type { DefaultChapterKey } from '@/lib/schedule';
 import { waitingDueWords } from './payment-day-waits';
@@ -525,7 +526,8 @@ function bookedRowOf(
     return withVerbs(said(team.next, false), verb('payments', { main: true, quiet: true }));
   }
   // Money is owed with no date on it: the payment door is the next step.
-  if (money !== null && money.owedPhp > 0) return withVerbs(said(team.next, false), verb('pay', { main: true }));
+  // Never "all set" while something is still to pay (walk, 1 Jan 2027): a host would miss it.
+  if (money !== null && money.owedPhp > 0) return withVerbs(said(`${formatPhp(money.owedPhp)} still to pay`, false), verb('pay', { main: true }));
   if (money !== null && money.agreedPhp > 0) {
     return withVerbs({ kind: 'paid_in_full', paidPhp: money.paidPhp }, verb('payments', { main: true, quiet: true }));
   }

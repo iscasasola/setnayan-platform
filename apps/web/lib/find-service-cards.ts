@@ -223,7 +223,17 @@ export function freeOnWords(availability: FindAvailability, days: readonly strin
   if (availability === 'no_date') return 'no date set yet';
   if (availability === 'unread') return "couldn't check dates";
   if (days.length === 1) return `free on ${dayWords(days[0] as string)}`;
+  const month = wholeMonthsOf(days);
+  if (month) return month.length === 1 ? `free on a day in ${MONTHS[Number(month[0]!.slice(5)) - 1]}` : 'free on a day in your months';
   return 'free on one of your dates';
+}
+
+/** The months these days fill from first to last, when that is all they are: an event that knows its month and no day. */
+function wholeMonthsOf(days: readonly string[]): string[] | null {
+  const counted = new Map<string, Set<string>>();
+  for (const d of days) counted.set(d.slice(0, 7), (counted.get(d.slice(0, 7)) ?? new Set()).add(d));
+  const whole = [...counted].every(([m, set]) => set.size === new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate());
+  return whole && counted.size > 0 ? [...counted.keys()] : null;
 }
 
 /** "1 card" · "19 cards" — the word where the line counts CARDS (owner 2026-10-29, the approved "cards" count word). */

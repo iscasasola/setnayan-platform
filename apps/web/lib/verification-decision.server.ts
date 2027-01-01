@@ -9,7 +9,9 @@ import {
 } from '@/lib/vendor-verification';
 import { notifyVendorStatusChange } from '@/lib/vendor-status-notify';
 import { verificationEvidenceSnapshot } from '@/lib/verification-checks-server';
-import { deadlineAtApproval } from '@/lib/verified-badge';
+import { PERMIT_RUN_OUT, deadlineAtApproval } from '@/lib/verified-badge';
+import { manilaDayOf } from '@/lib/papers-due';
+import { permitFiled } from '@/lib/paper-intake.server';
 import { planBackAtRenewal } from '@/lib/papers-renewal';
 import { PAPERS_LAPSED_AUDIT_ACTION } from '@/lib/papers-lapse';
 import { plainRefusal } from '@/lib/admin/plain-refusal';
@@ -110,7 +112,7 @@ export async function applyApplicationDecision(
   const { data: app, error: appErr } = await admin
     .from('vendor_verification_applications')
     .select(
-      'application_id,vendor_profile_id,status,decision,application_type,fee_php_centavos,doc_uploads',
+      'application_id,vendor_profile_id,status,decision,application_type,fee_php_centavos,doc_uploads,submitted_at',
     )
     .eq('application_id', input.applicationId)
     .maybeSingle();
@@ -162,6 +164,12 @@ export async function applyApplicationDecision(
       // refuses the same row anyway.
       const oneBusiness = await verifyRefusalFor(vendor.vendor_profile_id, fromState, admin);
       if (oneBusiness) return { ok: false, error: oneBusiness };
+      // 🗓 Approved on last year's permit, the shop owes this year's by 30 March of this year (`nextYearsPapersDue`): the
+      // reviewer's own date first, else the one read off the filed paper. Once that day has passed there is nothing left
+      // to approve on it.
+      const permitEndsOn = manilaDayOf(input.permitDeadlineIso) ?? permitFiled(app.doc_uploads, app.submitted_at as string | null).endsOn;
+      const nextDueAt = deadlineAtApproval(new Date(now), permitEndsOn);
+      if (nextDueAt <= now) return { ok: false, error: PERMIT_RUN_OUT };
       toState = 'verified';
       appStatus = 'approved';
       appDecision = 'approved';
@@ -184,7 +192,7 @@ export async function applyApplicationDecision(
         last_verified_at: now,
         // The renewal day is 30 March (owner 12 Nov · "THE RENEWAL DAY IS 30 MARCH") for EVERY approval,
         // admin or automatic — never the permit's printed date (controller correction 2026-11-14).
-        next_renewal_due_at: deadlineAtApproval(new Date(now)),
+        next_renewal_due_at: nextDueAt,
         public_visibility: 'verified',
       };
       break;

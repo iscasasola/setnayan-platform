@@ -74,6 +74,11 @@ function BranchRequestCard({ request: r }: { request: WaitingBranchRequest }) {
                   {r.tinLine}
                 </span>
               ) : null}
+              {slot === 'mayors_permit' && r.permitLine ? (
+                <span className="basis-full text-sn-sm text-ink" data-last-years-permit="">
+                  {r.permitLine}
+                </span>
+              ) : null}
             </li>
           );
         })}

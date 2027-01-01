@@ -114,9 +114,9 @@ function AgentHome({ duty, today, askWho, clientsClosed }: { duty: VendorDuty | 
       <div className="sn-tile p-5 text-sm text-ink/65" data-agent-home-duty={duty ?? ''}>
         {duty ? (
           <>
-            <p className="font-medium text-ink">{VENDOR_DUTY_FOR_YOU[duty].line}.</p>
-            <p className="mt-1">{VENDOR_DUTY_FOR_YOU[duty].detail}</p>
-            <p className="mt-2">Need something your role doesn&apos;t open? Ask {askWho} — they can change your role on Team.</p>
+            {/* Can and can't, once: the role's one-line summary says the same and stays where a role is picked. */}
+            <p className="text-ink">{VENDOR_DUTY_FOR_YOU[duty].detail}</p>
+            <p className="mt-2">Need something your role doesn&rsquo;t open? Ask {askWho} — they can change your role on Team.</p>
           </>
         ) : (
           <>

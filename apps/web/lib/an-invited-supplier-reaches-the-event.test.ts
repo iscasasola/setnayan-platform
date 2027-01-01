@@ -95,3 +95,11 @@ test('4 · Approve card is the bar’s main button, and the link is said at the 
   // Back from the link with the answers kept: the last screen, not step 2 again.
   assert.match(door, /startOnAccount && !\(signedIn && saved\.atEnd\) \? 'account' : startOnAccount \? 'plan' :/);
 });
+
+test('a press with a box still empty names it and opens it — the boxes never just fold away', () => {
+  const form = stripComments(readFileSync(join(import.meta.dirname, '../app/vendor-dashboard/_components/setup-before-event.tsx'), 'utf8'));
+  assert.match(form, /setEmpty\(hold\.missingLabels\[blank\] \?\? key\);\s*setOpen\(key\);/);
+  assert.match(form, /\$\{empty\} is still empty\./);
+  // What is written is saved first either way: the press leaves the box before it looks.
+  assert.ok(form.indexOf('blur()') < form.indexOf('findIndex'));
+});

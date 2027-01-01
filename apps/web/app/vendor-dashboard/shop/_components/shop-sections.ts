@@ -122,7 +122,7 @@ export const SHOP_SEGMENT_LABEL: Readonly<Record<ShopSegment, string>> = {
 export const SHOP_SEGMENT_HINT: Readonly<Record<ShopSegment, string>> = {
   details: 'Name · what you do · documents',
   services: 'Your bundles · your service cards',
-  page: 'What couples see',
+  page: 'What clients see',
   promote: 'My QRs · prints · gifts · share your work',
   gallery: 'Photos and videos · albums',
   insights: 'How you stand · what to improve · badges',

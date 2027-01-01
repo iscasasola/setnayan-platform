@@ -527,12 +527,22 @@ test('only server code calls it, with the admin client', () => {
   }
   // PR5's calendar truth (`lib/calendar-truth.server.ts`) asks the same refusal for the couple's date fit — so the
   // fit and the lock cannot disagree (connection map row 30). Same rules: admin client, a verdict out, never days.
-  assert.deepEqual(callers, ['lib/bench-bookable-days.server.ts', 'lib/calendar-truth.server.ts']);
+  // The shop's own calendars and its public Check a date ask it too (`lib/agreed-full-days.server.ts`): full from the yes on.
+  const SHOP_READ = 'lib/agreed-full-days.server.ts';
+  assert.deepEqual([...callers].sort(), [SHOP_READ, 'lib/bench-bookable-days.server.ts', 'lib/calendar-truth.server.ts']);
   for (const f of callers) {
     const server = tsSource(f);
-    assert.match(server, new RegExp(`args\\.admin\\.rpc\\(\\s*'${MIRROR_FN}'`), f);
+    assert.match(server, new RegExp(`${f === SHOP_READ ? '\\bawait admin' : 'args\\.admin'}\\.rpc\\(\\s*'${MIRROR_FN}'`), f);
     assert.doesNotMatch(server, /session/, `${f}: the refusals are never read through, or returned to, the browser session`);
   }
+  // The shop's read answers in days and service ids: no client's name, event or note is asked for, so none can leave it.
+  const shopRead = tsSource(SHOP_READ);
+  assert.match(shopRead, /^\s*import 'server-only';/);
+  assert.deepEqual(
+    [...shopRead.matchAll(/\.select\(\s*'([^']+)'/g)].map((m) => m[1]).sort(),
+    ['service_id', 'vendor_id, events!event_vendors_event_id_fkey!inner(event_date, event_date_precision)', 'vendor_service_id, category, availability_style'],
+  );
+  assert.match(shopRead, /return byDay && \{ cards, byDay \};/);
 });
 
 // ── 3 · THE POOLS ─────────────────────────────────────────────────────────

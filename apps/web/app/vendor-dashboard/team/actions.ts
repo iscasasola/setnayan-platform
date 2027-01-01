@@ -50,7 +50,7 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { MAIN_BRANCH_KEY, keyOfBranchId } from '@/lib/branch-copy';
 import { manilaTodayISO } from '@/lib/event-board';
 import { ACTIVE_SHOP_COOKIE } from '@/lib/active-shop';
-import { teamInvitePath } from '@/lib/team-invites';
+import { cleanPersonName, hasNoName, yesWaitsForAName, teamInvitePath } from '@/lib/team-invites';
 import { isInviteId, readTeamInvite, sendTeamInvite, takeBackTeamInvite } from '@/lib/team-invites.server';
 
 const ROLE_SET: ReadonlySet<string> = new Set(VENDOR_TEAM_ROLES);
@@ -271,8 +271,8 @@ export async function inviteVendorTeamMember(formData: FormData) {
   if (refused) return refuse(refused);
 
   revalidatePath(shopBack ?? TEAM);
-  if (shopBack) redirect(`${shopBack}?invited=1`);
-  return back('invited=1');
+  if (shopBack) redirect(`${shopBack}?invited=${duty}`);
+  return back(`invited=${duty}`);
 }
 
 /** The invited person's yes or no. The database holds who may answer; this counts the shop's seats for a yes. */
@@ -291,6 +291,9 @@ async function answerTeamInvite(formData: FormData, yes: boolean): Promise<never
   const invite = await readTeamInvite(inviteId);
   if (invite === 'unread') return said('failed');
   if (!invite) return said('over');
+  const typedName = cleanPersonName(formData.get('display_name'));
+  // An account without a name joins with one: the page holds the press, and this holds it again.
+  if (await yesWaitsForAName(supabase, { yes, mine: user.email?.toLowerCase() === invite.email, userId: user.id, typedName })) return said('name');
 
   const admin = createAdminClient();
   let answer = '';
@@ -333,6 +336,15 @@ async function answerTeamInvite(formData: FormData, yes: boolean): Promise<never
     if (answer !== 'count_again') break;
   }
   if (answer === 'joined' || answer === 'already_on_team') {
+    // The page asked for a name only when the account had none; one they already have is never replaced.
+    // The same rule that asked for it: a name of spaces is no name.
+    if (typedName && (await hasNoName(supabase, user.id))) {
+      const { error: nameErr } = await supabase
+        .from('users')
+        .update({ display_name: typedName })
+        .eq('user_id', user.id);
+      if (nameErr) logQueryError('answerTeamInvite: name', nameErr, {}, 'graceful_degrade');
+    }
     revalidateShopPage(invite.shopId);
     // Their supplier pages open on this shop (`switch-shop/route.ts` writes the same cookie; every read checks the seat).
     (await cookies()).set(ACTIVE_SHOP_COOKIE, invite.shopId, {
@@ -869,7 +881,7 @@ export async function setVendorRoleNames(formData: FormData) {
 // NOT an exported action: the server-action budget is a ceiling (`lint-server-action-budget.mjs`) and main sits on it,
 // so these ride `setVendorRoleNames` (a form with an `op` field). `op` names the write; each op checks its own caller.
 
-const ROLES_RETURN = ['/vendor-dashboard/customers', '/vendor-dashboard/team'];
+const ROLES_RETURN = ['/vendor-dashboard/customers', '/vendor-dashboard/clients', '/vendor-dashboard/team'];
 // Who gets new inquiries opens in place inside the Team layer (final check B14); both sections live on Team's path.
 const TEAM_SECTIONS_PATH = '/vendor-dashboard/team';
 

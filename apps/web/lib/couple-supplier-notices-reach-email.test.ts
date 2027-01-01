@@ -120,6 +120,7 @@ const SCOPE_FILES = [
   // 🗓 D2 (2026-11-02): a host's or the coordinator's ask of a booked supplier — `schedule_ask`, in the app only.
   'lib/schedule-ask.server.ts',
   'lib/schedule-shift-notify.server.ts',
+  'lib/stage-note-notice.server.ts',
   'lib/vendor-invite-actions.ts',
   'lib/vendor-claim-link.server.ts',
   'app/_components/negotiation-actions.ts',

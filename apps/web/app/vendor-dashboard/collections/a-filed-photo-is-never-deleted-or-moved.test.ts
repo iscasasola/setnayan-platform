@@ -71,17 +71,20 @@ test('2 · every read and write is under this shop’s own id', () => {
     'the runner touches a table this guard does not hold',
   );
   assert.match(RUN, /\.update\(\{ \.\.\.fields, updated_at[\s\S]{0,120}\.eq\('vendor_service_id', serviceId\)\s*\.eq\('vendor_profile_id', shopId\)\s*\.select\(/, 'a card write is not bound to this shop, or not checked by its rows');
-  assert.match(RUN, /rpc\('shop_portfolio_commit', \{ p_vendor_profile_id: shopId/, 'the page list is not written through the gallery’s own owner-only step');
+  assert.match(RUN, /commitPortfolio\(supabase, shopId, refs, `portfolio:select:\$\{randomUUID\(\)\}`, seen\)/, 'the page list is not written through the gallery’s own one step');
+  assert.match(read('lib/shop-portfolio-commit.server.ts'), /p_vendor_profile_id: shopId, p_refs: refs/, 'the one step is not bound to this shop');
+  // Who reads a client's files isn't everybody who moves photos: the server asks, or a filed photo would look free.
+  assert.match(RUN, /createAdminClient\(\)\.from\('event_supplier_files'\)\.select\('portfolio_ref'\)/, 'the filed photos are read under the person’s own session');
   assert.match(RUN, /const read = await readShopPhotos\(\s*supabase,\s*shopId,/, 'the plan is not built from what the server read');
 });
 
-test('3 · folded into the shipped owner-only action — no new server action', () => {
+test('3 · folded into the shipped action, behind the page’s gate — no new server action', () => {
   const at = ACTIONS.indexOf('export async function updateVendorProfileField(');
   assert.ok(at > 0, 'updateVendorProfileField is gone');
   const body = ACTIONS.slice(at, ACTIONS.indexOf('\nexport ', at + 10));
-  const gate = body.indexOf('resolveOwnedActiveShop(supabase, user.id)');
-  const run = body.indexOf('runPortfolioSelect(supabase, shopId, formData)');
-  assert.ok(gate > 0 && run > gate, 'the many-photo press does not run behind the owner-only active-shop gate');
+  const gate = body.indexOf('resolveShopPageEditor(supabase, user.id');
+  const run = body.indexOf('runPortfolioSelect(supabase, shopId, formData, { mayDelete: pageEditor?.ok === true && pageEditor.manages })');
+  assert.ok(gate > 0 && run > gate, 'the many-photo press does not run behind the page’s gate');
   assert.doesNotMatch(readFileSync(join(ROOT, 'lib/portfolio-select.server.ts'), 'utf8'), /^['"]use server['"]/m, 'the runner became a server action file');
   assert.doesNotMatch(
     readFileSync(join(ROOT, 'app/vendor-dashboard/collections/_components/portfolio-select.tsx'), 'utf8'),

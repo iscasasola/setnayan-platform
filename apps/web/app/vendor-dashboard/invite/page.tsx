@@ -66,7 +66,7 @@ const BOOKED_ERRORS: Record<string, string> = {
   overpaid: 'The first payment can’t be more than the total value.',
   proof: 'Upload the payment proof before making the code.',
   contract: 'Pick one of your saved contracts to attach.',
-  description: 'Describe what the couple availed.',
+  description: 'Describe what the client availed.',
   event_date: 'Set the agreed event date.',
   event_date_before_first_event: EVENT_DATE_FLOOR_MESSAGE,
   bookings_closed: BOOKINGS_CLOSED_SUPPLIER_MESSAGE,

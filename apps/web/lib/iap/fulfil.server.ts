@@ -319,7 +319,7 @@ export async function fulfilAppleTransaction(
             service_key: orderKey,
             description:
               gift && giftDelivery
-                ? `Gifts for your couples — ${giftDelivery.bundleCode ? `${tx.quantity} + ${giftDelivery.packsEach - tx.quantity} free` : tx.quantity} × ${iapProductLabel(gift).replace(/^Gift · /, '')} · App Store`
+                ? `Gifts for your clients — ${giftDelivery.bundleCode ? `${tx.quantity} + ${giftDelivery.packsEach - tx.quantity} free` : tx.quantity} × ${iapProductLabel(gift).replace(/^Gift · /, '')} · App Store`
                 : `${iapProductLabel(tx.product)} · App Store`,
             requested_total_php: amount.amount,
             reference_code: referenceCode,

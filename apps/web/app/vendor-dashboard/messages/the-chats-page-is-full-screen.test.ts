@@ -87,7 +87,7 @@ test('a · the envelope opens Chats — /vendor-dashboard/messages — never Cus
 
 test('b · the page is the couple’s ChatInbox, fed the supplier’s rows — not a stub', () => {
   assert.doesNotMatch(PAGE, /redirect\(\s*`\/vendor-dashboard\/customers/, 'Chats is a redirect into Customers again');
-  assert.match(PAGE, /<SupplierChats read=\{read\} viewerId=\{user\.id\} \/>/, 'the page does not draw the Chats view');
+  assert.match(PAGE, /<SupplierChats read=\{read\} viewerId=\{user\.id\} groups=\{groups\} \/>/, 'the page does not draw the Chats view');
   assert.equal((PAGE.match(/<SupplierChats\b/g) ?? []).length, 1, 'a second Chats view was drawn for the column beside a thread');
   assert.match(VIEW, /import \{ ChatInbox, type InboxRow \} from '@\/app\/dashboard\/\[eventId\]\/messages\/_components\/chat-inbox';/, 'Chats is not the couple’s inbox component');
   assert.equal((VIEW.match(/<ChatInbox\b/g) ?? []).length, 1);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FilePlus2, Layers, RotateCw } from 'lucide-react';
 
@@ -15,6 +16,7 @@ import {
   type SpecialtyPicks,
 } from '@/app/open-shop/_components/service-cards';
 import { cardMakerQueueHref, CARD_QUEUE_MAX } from '@/lib/card-queue';
+import { needsBiggerPlan, needsBiggerPlanLine, type PlanRoom } from '@/lib/plan-room';
 import { countNoun } from '@/lib/format-number';
 import { TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
 
@@ -35,7 +37,9 @@ import { TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
  *     them, nothing blocks Make N cards; the picks ride to THAT service's card (`lib/card-queue.ts`), pre-ticked in its
  *     Details fold, and are saved only with that card;
  *   · 📏 THE PLAN METER — the sign-up's own line (`CoverageMeter`): the shop's services plus the new ones, the plan that
- *     holds them named from `TIER_CAPS` (never a typed number). A meter, not a gate — nothing here refuses a pick;
+ *     holds them named from `TIER_CAPS` (never a typed number). A meter, not a gate;
+ *   · 🚪 A SERVICE THE PLAN HAS NO ROOM FOR is said on the tap (`lib/plan-room.ts`, counted as the save counts it): its
+ *     card could not be saved, so it is not queued;
  *   · 🔒 HONEST READS — if the shop's own services could not be read (`onShop === null`) the picker is NOT drawn: it
  *     says so, with Try again, rather than offer what may already be on the shop as if nothing were there. If the tree
  *     could not be read (`tree` empty — the live taxonomy is never empty) it says so too, never a blank picker.
@@ -47,6 +51,7 @@ export function AddServicePicker({
   tree,
   specialties = {},
   onShop,
+  planRoom = null,
   maker,
   startOnMaker = false,
 }: {
@@ -55,6 +60,8 @@ export function AddServicePicker({
   specialties?: Record<string, SpecialtyField[]>;
   /** Service keys that already have a card on this shop — `null` = that read was refused (said, never shown as none). */
   onShop: readonly string[] | null;
+  /** 🚪 The room left in the plan (`lib/plan-room.ts`); `null` = no limit, or it could not be read: nothing is said. */
+  planRoom?: PlanRoom;
   /** The shipped Card Maker, drawn — the blank-card door. */
   maker: ReactNode;
   startOnMaker?: boolean;
@@ -62,6 +69,8 @@ export function AddServicePicker({
   const router = useRouter();
   const [picked, setPicked] = useState<{ key: string; label: string; path: string }[]>([]);
   const [showMaker, setShowMaker] = useState(startOnMaker);
+  /** The service just tapped that the plan has no room for — said here, before a card is opened or typed. */
+  const [noRoomFor, setNoRoomFor] = useState<string | null>(null);
   const [going, setGoing] = useState(false);
   const [picks, setPicks] = useState<SpecialtyPicks>({});
   const [openSpecialty, setOpenSpecialty] = useState<string | null>(null);
@@ -205,18 +214,35 @@ export function AddServicePicker({
 
       {picked.length === 0 && meterList.length > 0 ? <CoverageMeter list={meterList} /> : null}
 
+      {noRoomFor && planRoom ? (
+        <div role="status" data-add-service-no-room="" className="text-sn-lg leading-snug">
+          <p>{needsBiggerPlanLine(planRoom.covers, noRoomFor)}</p>
+          <p className={`flex flex-wrap items-center gap-x-5 ${TEMPLATE_SUBLINE}`}>
+            <Link href="/vendor-dashboard/subscription" className="inline-flex min-h-11 items-center font-semibold text-sn-accent underline-offset-2 hover:underline">
+              See plans
+            </Link>
+            Or pick another service below.
+          </p>
+        </div>
+      ) : null}
+
       {full ? null : (
         <ServicePicker
           tree={tree}
           excludeServices={pickedSet}
           onShop={onShopSet}
-          onPick={(leaf) =>
+          onPick={(leaf) => {
+            if (needsBiggerPlan(planRoom, leaf.canonicalService, picked.map((p) => p.key))) {
+              setNoRoomFor(leaf.label);
+              return;
+            }
+            setNoRoomFor(null);
             setPicked((all) =>
               all.some((x) => x.key === leaf.canonicalService) || onShopSet.has(leaf.canonicalService)
                 ? all
                 : [...all, { key: leaf.canonicalService, label: leaf.label, path: pathOf.get(leaf.canonicalService) ?? '' }],
-            )
-          }
+            );
+          }}
         />
       )}
 

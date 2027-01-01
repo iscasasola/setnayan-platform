@@ -35,6 +35,7 @@
  */
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
+import { CopyrightYear } from '@/app/_components/copyright-year';
 import { FREE_EVENT_NAME } from '@/lib/event-plans';
 
 import { marketingPhoto, marketingSmallPhoto } from '@/lib/front-page-photos';
@@ -561,7 +562,7 @@ export function FrontDoorFooter() {
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
       </nav>
-      <p>© {new Date().getFullYear()} Setnayan · setnayan.com</p>
+      <p>© <CopyrightYear /> Setnayan · setnayan.com</p>
     </footer>
   );
 }

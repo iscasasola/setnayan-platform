@@ -72,6 +72,7 @@
  *           Not a column: Apply REPLAYS them through the shipped march actions,
  *           in order. Free. Never Pro.
  */
+import { entourageWord, marchWord } from '@/lib/entourage-word';
 import { coverGroundIsPro } from './cover-scene';
 import { sanitizeStdFollowTheme } from './std-backgrounds';
 import {
@@ -177,7 +178,7 @@ import { cleanDisplayName, cleanPersonName } from '@/lib/typed-names';
 import { NAME_STYLES, nameStyleOfPrintDetails } from '@/lib/name-style';
 import { PASS_CARD_DESIGNS, passCardDesignFrom } from '@/lib/pass-card';
 import type { DateClash } from '@/lib/date-fits-booked';
-import { MARCH_DRAFT_PLACE, sanitizeMarchMoves } from '@/lib/march-draft';
+import { sanitizeMarchMoves } from '@/lib/march-draft';
 import { cleanRoleName, sanitizeDraftedSectionWords, withDraftedSectionWords } from '@/lib/role-names';
 import type { MarchStep } from '@/lib/march-drag';
 import {
@@ -1485,6 +1486,9 @@ export function overlayHubDraftEvent<T extends Record<string, unknown>>(
   const picks = draft.fixedStyles && Object.keys(draft.fixedStyles).length > 0 ? draft.fixedStyles : null;
   if (Object.keys(draft.events).length === 0 && !picks) return row;
   const out: Record<string, unknown> = { ...row, ...draft.events };
+  /* 📍 The place is one name (migration 20271417500484 keeps the two columns equal once saved): a drafted one, or one
+     taken out, is what every preview reads, whichever column it asks. */
+  if ('std_film_venue_name' in draft.events && 'venue_name' in row) out.venue_name = draft.events.std_film_venue_name || null;
   /* 🎨 A Mood Board the couple PAINTED wins over a theme's drafted fill — the
      owner's rule is "the priority palette will always be based on the mood
      board". (A theme-written board is re-seeded by the next pick.) */
@@ -1657,6 +1661,8 @@ export type HubLiveState = {
   slug?: string | null;
   /** 🕒 The event's type (`events.event_type`) — the Apply sheet names the ceremony time in its words. Absent = a wedding's. */
   eventType?: string | null;
+  /** 🕯 The solemn register (a wake) — the change notes name the entourage section "The pallbearers" (`entourageNotePlace`). Absent: not solemn. */
+  solemn?: boolean;
 };
 
 export type HubDraftItem =
@@ -3426,7 +3432,18 @@ export type HubDraftBarLive = {
   owned: HubDraftSummary;
   proEffects: HubProEffectView[];
   priceLabel: string | null;
+  /** When the save had landed (ms) — a render that read the draft before this never replaces it (`renderReadAfterSave`). */
+  at?: number;
 };
+
+/**
+ * Did this render read the draft after the save landed? Only then does its count replace the save's own. Answers do not
+ * come back in the order they set out: a render that read before ✓ Done, arriving after it, put "1 waiting" back beside
+ * "now live". Kept by WHEN IT READ, never by when it arrived.
+ */
+export function renderReadAfterSave(readAt: number | undefined, savedAt: number | undefined): boolean {
+  return readAt !== undefined && savedAt !== undefined && readAt > savedAt;
+}
 
 /**
  * 📣 WHAT AN ACTION SAYS BACK — in the toolbar's own status line, never by
@@ -3557,7 +3574,12 @@ export const FIXED_STYLE_LABEL: Record<StyledScene, string> = {
 };
 
 /** A sentence-ready name for one draft key. */
-export function hubDraftItemLabel(item: HubDraftItem, sectionLabel: (t: WidgetType) => string): string {
+/** `who` — the event's type and register, so the march reads the event's own name (`marchWord`). Absent: a wedding's. */
+export function hubDraftItemLabel(
+  item: HubDraftItem,
+  sectionLabel: (t: WidgetType) => string,
+  who: { solemn?: boolean; eventType?: string | null } = {},
+): string {
   if (item.kind === 'event') {
     // 🎫 The drafted print settings say which one they hold — the ticket style, the name style or both.
     if (item.column === 'print_details' && isPlainObject(item.value)) {
@@ -3574,8 +3596,9 @@ export function hubDraftItemLabel(item: HubDraftItem, sectionLabel: (t: WidgetTy
     return HUB_DRAFT_EVENT_LABEL[item.column];
   }
   if (item.kind === 'editorial') return postEventItemLabel(item.item);
-  if (item.kind === 'fixed-style') return `${FIXED_STYLE_LABEL[item.scene]} · its style`;
-  if (item.kind === 'march') return MARCH_DRAFT_PLACE;
+  // 🕯 A wake's entourage section is its pallbearers (owner 31 Dec 2026, `entourageWord`).
+  if (item.kind === 'fixed-style') return `${item.scene === 'entourage' ? entourageWord(who.solemn).the : FIXED_STYLE_LABEL[item.scene]} · its style`;
+  if (item.kind === 'march') return marchWord(who.eventType, who.solemn);
   if (item.kind === 'address') return `Your address · ${item.value}`;
   if (item.field === 'main') return 'Behind every scene';
   if (item.field === 'music') return 'Your music button';

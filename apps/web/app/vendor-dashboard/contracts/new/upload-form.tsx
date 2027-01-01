@@ -68,8 +68,8 @@ export function ContractUploadForm({
             name="Description (optional)"
             value={description}
             long
-            empty="Brief note for the couple (not on the contract PDF)."
-            placeholder="Brief note for the couple (not on the contract PDF)."
+            empty="Brief note for the hosts (not on the contract PDF)."
+            placeholder="Brief note for the hosts (not on the contract PDF)."
             maxLength={2000}
             fieldName="description"
             onKeep={(t) => setDescription(t)}

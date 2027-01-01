@@ -14,25 +14,37 @@ import { DAY_OF_MODULES, type DayOfModuleId } from '@/lib/vendor-dayof-modules';
 
 const VALID_IDS = new Set<string>(DAY_OF_MODULES.map((m) => m.id));
 
-/** Read the override on-set for a booking, or null when no override row exists. */
-export async function fetchDayOfOverride(
-  supabase: SupabaseClient,
-  vendorProfileId: string,
-  eventId: string,
-): Promise<DayOfModuleId[] | null> {
+/**
+ * The same read with its three answers apart: `saved` (also a saved list with nothing on), `never`, and `unread`. The
+ * set-up page needs them apart: a press there saves the WHOLE list, so switches drawn from a failed read would write
+ * the starting tools over the list the shop saved.
+ */
+export type SavedDayTools = { state: 'saved'; ids: DayOfModuleId[] } | { state: 'never' } | { state: 'unread' };
+
+export async function readSavedDayTools(supabase: SupabaseClient, vendorProfileId: string, eventId: string): Promise<SavedDayTools> {
   const { data, error } = await supabase
     .from('vendor_dayof_configs')
     .select('enabled_modules')
     .eq('vendor_profile_id', vendorProfileId)
     .eq('event_id', eventId)
     .maybeSingle();
-  if (error || !data) {
-    if (error) console.error('[supabase-error] lib/vendor-dayof-config.ts · from:vendor_dayof_configs.select', error);
-    return null;
+  if (error) {
+    console.error('[supabase-error] lib/vendor-dayof-config.ts · from:vendor_dayof_configs.select', error);
+    return { state: 'unread' };
   }
-  const raw = (data as { enabled_modules: unknown }).enabled_modules;
-  if (!Array.isArray(raw)) return null;
-  return raw.filter((x): x is DayOfModuleId => typeof x === 'string' && VALID_IDS.has(x));
+  const raw = (data as { enabled_modules: unknown } | null)?.enabled_modules;
+  if (!Array.isArray(raw)) return { state: 'never' };
+  return { state: 'saved', ids: raw.filter((x): x is DayOfModuleId => typeof x === 'string' && VALID_IDS.has(x)) };
+}
+
+/** Read the override on-set for a booking, or null when no override row exists. */
+export async function fetchDayOfOverride(
+  supabase: SupabaseClient,
+  vendorProfileId: string,
+  eventId: string,
+): Promise<DayOfModuleId[] | null> {
+  const read = await readSavedDayTools(supabase, vendorProfileId, eventId);
+  return read.state === 'saved' ? read.ids : null;
 }
 
 /**

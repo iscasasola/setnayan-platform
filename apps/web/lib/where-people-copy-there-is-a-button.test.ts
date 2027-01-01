@@ -31,7 +31,7 @@ const COPY: Record<string, RegExp[]> = {
   'app/admin/accounts/_surfaces/vendors-surface.tsx': [/<CopyButton value=\{v\.contact_email\}/],
   'app/admin/users/[userId]/page.tsx': [/<CopyButton value=\{email\} label="Copy email" \/>/],
   // Venue address.
-  'app/vendor-dashboard/clients/[eventId]/page.tsx': [/<CopyButton value=\{brief\.event\.venue_address\} label="Copy address" \/>/],
+  'app/vendor-dashboard/clients/[eventId]/page.tsx': [/<CopyButton value=\{p\.address\} label="Copy address" \/>/],
   'app/dashboard/[eventId]/vendors/_components/fact-sheets.tsx': [/<CopyButton value=\{slot\.booked\.address\} label="Copy address" \/>/],
   // Payment details and references.
   'app/proposals/[publicId]/page.tsx': [/<CopyButton value=\{m\.account_number\} label="Copy account no\." \/>/],

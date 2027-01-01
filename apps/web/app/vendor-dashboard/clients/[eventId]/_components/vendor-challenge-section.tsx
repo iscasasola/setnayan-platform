@@ -48,7 +48,7 @@ import { formatCount } from '@/lib/format-number';
 import { StayForm } from '@/app/_components/stay-form';
 
 const STATUS_BADGE: Record<VendorChallengeStatus, { label: string; tone: BadgeTone }> = {
-  pending: { label: 'Awaiting couple', tone: 'wait' },
+  pending: { label: 'Awaiting the hosts', tone: 'wait' },
   live: { label: 'Live', tone: 'ok' },
   rejected: { label: 'Declined', tone: 'no' },
 };
@@ -56,9 +56,12 @@ const STATUS_BADGE: Record<VendorChallengeStatus, { label: string; tone: BadgeTo
 export async function VendorChallengeSection({
   eventId,
   vendorProfileId,
+  mayAsk = true,
 }: {
   eventId: string;
   vendorProfileId: string;
+  /** This reader may change the client (`mayChangeClient`); others read the challenges and get no form. */
+  mayAsk?: boolean;
 }) {
   if (!papicGamesEnabled()) return null;
 
@@ -85,6 +88,7 @@ export async function VendorChallengeSection({
   const ready = photoChallengeEventReady({ booked: true, papicActive, entitled: entitled === true });
   // C-4: null = the challenges read was REFUSED — said, never "No challenges yet — write your first one".
   const challenges = challengesRead ?? [];
+  if (!mayAsk && challengesRead !== null && challenges.length === 0) return null;
 
   return (
     <ShopCard pad="roomy">
@@ -98,7 +102,7 @@ export async function VendorChallengeSection({
       <div className="mt-1 text-[13px] text-ink/70">
         <InfoTip label="Set a guest photo mission at this event" align="start">
           Ask guests to photograph your service (your signature dish, the booth, the pour). It&rsquo;s free and fun for
-          every guest; each challenge needs the couple&rsquo;s okay before it goes live.
+          every guest; each challenge needs the hosts&rsquo; okay before it goes live.
         </InfoTip>
       </div>
 
@@ -128,11 +132,11 @@ export async function VendorChallengeSection({
             );
           })}
         </ul>
-      ) : ready.ok ? (
+      ) : ready.ok && mayAsk ? (
         <p className="mt-4 text-sm text-ink/70">No challenges yet — write your first one below.</p>
       ) : null}
 
-      {ready.ok ? (
+      {!mayAsk ? null : ready.ok ? (
         // Entitled → the vendor may author challenges (the RPC re-checks the paid
         // entitlement server-side) + collect the consented guest photos (Phase 5).
         <>
@@ -150,7 +154,7 @@ export async function VendorChallengeSection({
               pendingLabel="Submitting"
               className="inline-flex h-11 items-center rounded-md bg-mulberry px-5 text-sm font-semibold text-sn-on-accent transition-colors hover:bg-mulberry-600"
             >
-              Submit for the couple&rsquo;s okay
+              Submit for the hosts&rsquo; okay
             </SubmitButton>
           </StayForm>
           <div className="mt-3">

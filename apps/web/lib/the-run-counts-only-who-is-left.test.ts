@@ -185,7 +185,7 @@ test('5 · a row’s Share is that guest’s own share — it never opens the ru
   // dashboard frame G1) "Needs you › No reply › Nudge", over the guests sent one who have not answered.
   assert.equal((screen.match(/sendRunHref\(/g) ?? []).length, 2);
   assert.match(screen, /router\.push\(sendRunHref\(eventId, invitable\.map\(\(g\) => g\.guest_id\)\)\)/);
-  assert.match(screen, /nudgeHref=\{writesOff \? null : sendRunHref\(eventId, needNoReply\.map\(\(g\) => g\.guest_id\)\)\}/);
+  assert.match(screen, /nudgeHref=\{writesOff \|\| listLocked \? null : sendRunHref\(eventId, needNoReply\.map\(\(g\) => g\.guest_id\)\)\}/);
 });
 
 test('the run page hands the run who answered and whether it was opened on chosen guests', () => {

@@ -559,7 +559,7 @@ export function CocktailEditor({ eventId, data }: { eventId: string; data: Cockt
           : 'Drag your booth to place it inside the room.'}
       </p>
       <p className="px-4 pt-2 text-[13px] text-[color:var(--m-slate-2)] tab:px-1">
-        Changes save as you go. The couple can turn supplier editing off at any time, and the reception layout is theirs
+        Changes save as you go. The hosts can turn supplier editing off at any time, and the reception layout is theirs
         alone — you only touch the cocktail area.
       </p>
 

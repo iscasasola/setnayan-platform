@@ -25,7 +25,7 @@ test('🪑 the Hub opens the shipped seat finder, anchored', () => {
   // v13: the Hub's Set up carries it in "The Day" — rendered only for the chosen event's own day (`isToday ?
   // await onTheDayBody(…)`), never ahead of it.
   const hub = src('app/vendor-dashboard/on-the-day/page.tsx');
-  assert.match(hub, /\{isToday \? await onTheDayBody\(input, booking\) : null\}/);
+  assert.match(hub, /\{isToday \? await onTheDayBody\(input, booking, look\) : null\}/);
   assert.match(hub.slice(hub.indexOf('async function onTheDayBody(')), /<SeatFinderRow eventId=\{booking\.eventId\}/);
 });
 

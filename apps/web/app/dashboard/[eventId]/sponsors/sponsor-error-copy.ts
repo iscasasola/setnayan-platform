@@ -1,3 +1,8 @@
+import { SHEET_RELOAD } from '@/lib/record-save';
+import { SPONSOR_BOXES, type SponsorBox } from '@/lib/sponsor-guests';
+
+const tooLong = (box: SponsorBox) => `${SPONSOR_BOXES[box].label} holds up to ${SPONSOR_BOXES[box].max} letters. Nothing was saved. Make it shorter, then save again.`;
+
 /**
  * The ONLY words the Sponsors page prints for a failed action (A2-I18, SW-RAWDB, final check 25 Nov 2026).
  *
@@ -11,6 +16,11 @@ export const SPONSOR_ERROR_COPY = {
   email_invalid: 'Email looks invalid.',
   not_found: 'That sponsor isn’t on your list any more.',
   still_asking: 'They are still asking to join. Let them in on your guest list first, then make them a sponsor.',
+  reload: SHEET_RELOAD,
+  full_name_too_long: tooLong('full_name'),
+  relationship_note_too_long: tooLong('relationship_note'),
+  email_too_long: tooLong('email'),
+  phone_too_long: tooLong('phone'),
   save_failed: 'Couldn’t save that — nothing was changed. Try again.',
 } as const;
 

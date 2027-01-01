@@ -285,7 +285,7 @@ test('(4) a press in Studio = ONE draft write and no render of the Maker; typing
   // Maker render is owed) around the latest-write around the ONE draft door, the Apply count in the answer.
   const keep = between(read(`${L}/studio-info.tsx`), 'export async function studioDraftKeep(', '\n}\n');
   assert.match(keep, /res = await makerRedrawSave\(\s*\(\) =>\s*makerLatestWrite\(key, \(\) => \{/, 'a kept answer brings a whole render of the Maker, or a burst is more than one write');
-  assert.match(keep, /fd\.set\('intent', 'save'\);\s*fd\.set\('patch', JSON\.stringify\(\{ events \}\)\);\s*fd\.set\(HUB_DRAFT_BAR_FIELD, '1'\);\s*return door\(eventId, fd\);/, 'the Apply count does not come back with the save');
+  assert.match(keep, /fd\.set\('intent', 'save'\);\s*fd\.set\('patch', JSON\.stringify\(\{ events \}\)\);\s*if \(from\) fd\.set\(MERGE_BASE_FIELD, JSON\.stringify\(\{ events: from\.base\(events\) \}\)\);\s*fd\.set\(HUB_DRAFT_BAR_FIELD, '1'\);\s*return door\(eventId, fd\);/, 'the Apply count does not come back with the save');
   assert.equal(count(keep, /\bdoor\(/g), 1, 'more than one request per kept answer');
   assert.doesNotMatch(keep, /\bmakerSave\(|router\.refresh|makerNeedsRender/);
   // It returns before the unheld path (Event Details' own) can run.

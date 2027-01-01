@@ -4,6 +4,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { createClient } from '@/lib/supabase/server';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { readOpenDateChange } from '@/lib/date-change.server';
+import { mayAnswerQuotes } from '@/lib/quote-answer-right';
 import { dateChangeAnswerLine, dateChangeHomeLine, dateChangeWhen } from '@/lib/date-change';
 import { hubDraftAction } from '../website/hub-draft-actions';
 import { updateEventDate } from '../actions';
@@ -19,9 +20,8 @@ import { HomeTodayItem, TodaySheetItem } from './home-parts';
  * press opens the house Sheet holding this SAME body — who answered, keep waiting · drop, withdraw — unchanged.
  *
  * Renders NOTHING when there is no open request (the AccessRequestsDoorway
- * shape). RLS does the scoping: the request tables admit the COUPLE
- * (`current_couple_event_ids()`), never a guest, so a guest or helper loading
- * Home counts nothing and the card never appears for them.
+ * shape). The request tables admit the hosts and their coordinator, never
+ * a guest; what stands here waits for a host, so it is read for a host only (`readDateChange`).
  *
  * What it carries, and nothing else:
  *   · who answered what — Move, Unlock (with the deposit settled by the
@@ -40,7 +40,10 @@ import { HomeTodayItem, TodaySheetItem } from './home-parts';
 /** The open date change's one read (`readOpenDateChange`) — Home's first screen runs it once for its Today list. */
 export type DateChangeRead = Awaited<ReturnType<typeof readOpenDateChange>>;
 export async function readDateChange(eventId: string): Promise<DateChangeRead> {
-  return readOpenDateChange(await createClient(), eventId);
+  const supabase = await createClient();
+  const read = await readOpenDateChange(supabase, eventId);
+  // Every press in it is a host's. A coordinator reads how each supplier answered on the Suppliers page.
+  return read.ok && read.view && !(await mayAnswerQuotes(supabase, eventId)) ? { ok: true, view: null } : read;
 }
 
 export async function DateChangeDoorway({ eventId, read: given }: { eventId: string; read?: DateChangeRead }) {

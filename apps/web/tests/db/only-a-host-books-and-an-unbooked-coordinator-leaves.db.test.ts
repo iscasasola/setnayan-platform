@@ -7,6 +7,9 @@
  *   2 · the seat a booking opened closes when that booking leaves booked — and ONLY that seat: one a host added by
  *       hand stays, and another booking's seat stays;
  *   3 · deleting the booking closes its seat too.
+ *   4 · nor OUT of booked (`only_a_host_cancels_a_booking`): not by status, by putting it away, or by removing the row; a
+ *       supplier who isn't booked still comes off the list, a host still cancels, and a deleted event still goes. The shop's
+ *       own ways (a new date answered "unlock", both sides agreeing) run in `an-ended-booking-stays-ended-when-a-payment-is-logged`.
  * Every case asserts a VALUE (a status, a removed_at, an error name), never only a row count.
  */
 import { test, before, beforeEach, after } from 'node:test';
@@ -73,11 +76,11 @@ async function supplierRow(eventId: string, status: string, name = 'Blooms & Co.
   );
   return r.rows[0]!.vendor_id;
 }
-async function seat(eventId: string, uid: string, openedBy: string | null): Promise<string> {
+async function seat(eventId: string, uid: string, openedBy: string | null, role = 'wedding_planner_external'): Promise<string> {
   const r = await db.query<{ moderator_id: string }>(
     `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, permissions_json, accepted_at, opened_by_event_vendor_id)
-     VALUES ($1, $2, 'wedding_planner_external', $3::jsonb, NOW(), $4) RETURNING moderator_id`,
-    [eventId, uid, JSON.stringify({ areas: { vendors: 'edit', guest_list: 'edit' } }), openedBy],
+     VALUES ($1, $2, $5, $3::jsonb, NOW(), $4) RETURNING moderator_id`,
+    [eventId, uid, JSON.stringify({ areas: { vendors: 'edit', guest_list: 'edit' } }), openedBy, role],
   );
   return r.rows[0]!.moderator_id;
 }
@@ -154,4 +157,43 @@ test('3 · deleting the booking closes its seat', async () => {
   const opened = await seat(eventId, planner, booking);
   await db.query(`DELETE FROM public.event_vendors WHERE vendor_id = $1`, [booking]);
   assert.deepEqual(await seatOf(opened), { removed: true, reason: 'booking_cancelled' });
+});
+
+test('4 · neither a coordinator nor a helper can cancel a booking, and the hosts can', async () => {
+  const { eventId, host, planner } = await world();
+  const helper = await newUser('helper');
+  const row = await supplierRow(eventId, 'contracted');
+  await seat(eventId, planner, null);
+  await seat(eventId, helper, null, 'viewer');
+  const sql = {
+    status: `UPDATE public.event_vendors SET status = 'considering' WHERE vendor_id = $1`,
+    away: `UPDATE public.event_vendors SET archived_at = now() WHERE vendor_id = $1`,
+    remove: `DELETE FROM public.event_vendors WHERE vendor_id = $1`,
+  };
+  for (const [how, q] of Object.entries(sql)) {
+    for (const s of ['contracted', 'deposit_paid', 'delivered']) {
+      await db.query(`UPDATE public.event_vendors SET status = $2 WHERE vendor_id = $1`, [row, s]);
+      for (const who of [planner, helper]) assert.match(await refusal(() => as(who, () => db.query(q, [row]))), /ONLY_A_HOST_CANCELS/, `${how} from ${s}`);
+      assert.equal(await statusOf(row), s);
+    }
+  }
+  // Still theirs: to change a booked row, and to take off one that isn't booked.
+  await as(planner, () => db.query(`UPDATE public.event_vendors SET notes = 'call in June' WHERE vendor_id = $1`, [row]));
+  await as(helper, () => db.query(`UPDATE public.event_vendors SET notes = 'call in July' WHERE vendor_id = $1`, [row]));
+  assert.equal((await db.query<{ v: string }>(`SELECT notes AS v FROM public.event_vendors WHERE vendor_id = $1`, [row])).rows[0]!.v, 'call in July');
+  const idea = await supplierRow(eventId, 'considering', 'An idea');
+  await as(planner, () => db.query(sql.away, [idea]));
+  await as(planner, () => db.query(sql.remove, [idea]));
+  assert.equal(await statusOf(idea), null);
+
+  await db.query(`UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [row]);
+  await as(host, () => db.query(sql.status, [row]));
+  assert.equal(await statusOf(row), 'considering', 'a host takes a booking back');
+  await as(host, () => db.query(`UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [row]));
+  await as(host, () => db.query(sql.remove, [row]));
+  assert.equal(await statusOf(row), null, 'and removes one');
+
+  const last = await supplierRow(eventId, 'contracted', 'Goes with the event');
+  await db.query(`DELETE FROM public.events WHERE event_id = $1`, [eventId]);
+  assert.equal(await statusOf(last), null, 'a deleted event takes its suppliers with it');
 });

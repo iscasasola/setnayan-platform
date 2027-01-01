@@ -35,7 +35,7 @@ export type ServiceCardShareProps = {
 export const SHARE_WORDS = {
   title: 'Share to a client event',
   unread: 'We could not load your client events just now. Close this and try again in a moment.',
-  empty: 'No client events yet. An event shows here once you accept a couple’s inquiry.',
+  empty: 'No client events yet. An event shows here once you accept a client’s inquiry.',
   /** Said before any pick on an Offline card — the server refuses it the same (`offerServiceCore`: online cards only). */
   offline: 'This card is Offline. Turn it Online, then share it.',
 } as const;

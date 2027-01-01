@@ -10,6 +10,7 @@ import { TemplateEmpty } from '@/app/_components/template-rows';
 import { actionButtonClass } from '@/components/action-button-class';
 import { formatCount } from '@/lib/format-number';
 import { postVendorReply, submitFlagAsFake } from '../../reviews/actions';
+import { GUEST_REVIEWS_ARE_ANSWERED_BY, REVIEWS_ARE_ANSWERED_BY } from '@/lib/shop-page-editor';
 import { FlagReasonPick } from './flag-reason-pick';
 import { GUEST_REVIEW_REPLY_MAX, type GuestReviewRow, type GuestReviewsRead } from '@/lib/guest-reviews';
 import { GuestAtEventPill, ReviewGroupHead } from '@/app/v/[slug]/_components/review-groups';
@@ -41,24 +42,30 @@ export function ReviewReplies({
   vendorName,
   capped,
   guestReviews,
+  owned = true,
+  manages = true,
 }: {
   reviews: ReviewWithCouple[] | null;
   vendorName: string;
   capped: boolean;
   guestReviews: GuestReviewsRead;
+  /** The reader owns the shop: answers a host's review, and flags one. */
+  owned?: boolean;
+  /** The owner or a Shop Manager: answers a guest's review. */
+  manages?: boolean;
 }) {
   return (
     <div className="space-y-4 pt-2" data-review-groups>
       <div>
         <ReviewGroupHead>From the hosts</ReviewGroupHead>
-        <HostReplies reviews={reviews} vendorName={vendorName} capped={capped} />
+        <HostReplies reviews={reviews} vendorName={vendorName} capped={capped} mine={owned} />
       </div>
-      <GuestReplies read={guestReviews} vendorName={vendorName} />
+      <GuestReplies read={guestReviews} vendorName={vendorName} mine={manages} />
     </div>
   );
 }
 
-function HostReplies({ reviews, vendorName, capped }: { reviews: ReviewWithCouple[] | null; vendorName: string; capped: boolean }) {
+function HostReplies({ reviews, vendorName, capped, mine }: { reviews: ReviewWithCouple[] | null; vendorName: string; capped: boolean; mine: boolean }) {
   if (reviews === null) {
     return (
       <p role="alert" className="flex min-h-11 items-center pt-2 text-[14px] text-[rgb(var(--color-warn))]" data-review-replies="unread">
@@ -78,11 +85,11 @@ function HostReplies({ reviews, vendorName, capped }: { reviews: ReviewWithCoupl
       <p className="text-[13px] font-semibold text-ink">
         {waiting.length > 0 ? `Reply · ${formatCount(waiting.length)} waiting` : 'Replies · all answered'}
       </p>
-      <p className="text-[13px] text-[color:var(--m-slate-2)]">One public reply per review — every couple sees it, and it&rsquo;s final once posted.</p>
+      <p className="text-[13px] text-[color:var(--m-slate-2)]">One public reply per review — every client sees it, and it&rsquo;s final once posted.</p>
       <ul className="mt-1">
         {ordered.map((r) => (
           <li key={r.review_id} className="border-b border-[color:var(--m-line)] py-3 last:border-b-0">
-            <VendorReviewCard review={r} vendorName={vendorName} />
+            <VendorReviewCard review={r} vendorName={vendorName} mine={mine} />
           </li>
         ))}
       </ul>
@@ -92,7 +99,7 @@ function HostReplies({ reviews, vendorName, capped }: { reviews: ReviewWithCoupl
 }
 
 /** ⭐ From guests — the shop's side. none → no group; refused → said; rows → each with its one reply. */
-function GuestReplies({ read, vendorName }: { read: GuestReviewsRead; vendorName: string }) {
+function GuestReplies({ read, vendorName, mine }: { read: GuestReviewsRead; vendorName: string; mine: boolean }) {
   if (read.state === 'none') return null;
   if (read.state === 'refused') {
     return (
@@ -117,7 +124,7 @@ function GuestReplies({ read, vendorName }: { read: GuestReviewsRead; vendorName
       <ul className="mt-1">
         {ordered.map((r) => (
           <li key={r.review_id} className="border-b border-[color:var(--m-line)] py-3 last:border-b-0">
-            <VendorGuestReviewCard row={r} vendorName={vendorName} />
+            <VendorGuestReviewCard row={r} vendorName={vendorName} mine={mine} />
           </li>
         ))}
       </ul>
@@ -125,7 +132,7 @@ function GuestReplies({ read, vendorName }: { read: GuestReviewsRead; vendorName
   );
 }
 
-function VendorGuestReviewCard({ row, vendorName }: { row: GuestReviewRow; vendorName: string }) {
+function VendorGuestReviewCard({ row, vendorName, mine }: { row: GuestReviewRow; vendorName: string; mine: boolean }) {
   const dateLabel = new Date(row.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: MANILA_TZ });
   return (
     <article className="space-y-2" data-guest-review-card={row.vendor_reply ? 'replied' : 'waiting'}>
@@ -145,6 +152,8 @@ function VendorGuestReviewCard({ row, vendorName }: { row: GuestReviewRow; vendo
           <p className="mt-1 whitespace-pre-line text-sm text-ink">{row.vendor_reply}</p>
           <p className="mt-2 text-xs text-[color:var(--m-slate-2)]">Your public reply is final — it can’t be edited once posted.</p>
         </div>
+      ) : !mine ? (
+        <p className="text-sn-md text-ink/70" data-guest-review-reply="not-yours">{GUEST_REVIEWS_ARE_ANSWERED_BY}</p>
       ) : (
         <NotThroughForm action={postVendorReply} className="space-y-2 border-t border-[color:var(--m-line)] pt-3" data-guest-review-reply="form">
           <input type="hidden" name="kind" value="guest" />
@@ -178,7 +187,7 @@ function VendorGuestReviewCard({ row, vendorName }: { row: GuestReviewRow; vendo
   );
 }
 
-function VendorReviewCard({ review, vendorName }: { review: ReviewWithCouple; vendorName: string }) {
+function VendorReviewCard({ review, vendorName, mine }: { review: ReviewWithCouple; vendorName: string; mine: boolean }) {
   const author = review.couple_display_name && review.couple_display_name.trim().length > 0 ? review.couple_display_name : 'Verified couple';
   const dateLabel = new Date(review.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: MANILA_TZ });
   return (
@@ -194,7 +203,7 @@ function VendorReviewCard({ review, vendorName }: { review: ReviewWithCouple; ve
             right-0, 18 rem wide) opens inside the screen instead of off its left edge. */}
         <div className="ml-auto flex items-center gap-3">
           <time className="text-[13px] text-[color:var(--m-slate-2)]">{dateLabel}</time>
-          <FlagForm reviewId={review.review_id} />
+          {mine ? <FlagForm reviewId={review.review_id} /> : null}
         </div>
       </header>
 
@@ -207,7 +216,13 @@ function VendorReviewCard({ review, vendorName }: { review: ReviewWithCouple; ve
         <AxisStat axis="on_time" value={review.rating_on_time} />
       </dl>
 
-      {review.vendor_reply ? <ExistingReplySection review={review} vendorName={vendorName} /> : <ReplyForm reviewId={review.review_id} />}
+      {review.vendor_reply ? (
+        <ExistingReplySection review={review} vendorName={vendorName} />
+      ) : mine ? (
+        <ReplyForm reviewId={review.review_id} />
+      ) : (
+        <p className="text-sn-md text-ink/70" data-review-reply="not-yours">{REVIEWS_ARE_ANSWERED_BY}</p>
+      )}
     </article>
   );
 }
@@ -245,7 +260,7 @@ function ReplyForm({ reviewId }: { reviewId: string }) {
         required
         rows={3}
         maxLength={VENDOR_REPLY_MAX_CHARS}
-        placeholder="Write a thoughtful public response visible to all couples on your profile…"
+        placeholder="Write a thoughtful public response visible to all clients on your profile…"
         className="input-field min-h-[80px] py-2"
       />
       <div className="flex items-center justify-between gap-2">
@@ -291,7 +306,7 @@ function VerifiedWeddingPill() {
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full bg-mulberry/10 px-2 py-0.5 text-xs font-medium uppercase tracking-[0.08em] text-mulberry"
-      title="This couple booked you through Setnayan — verified by the platform."
+      title="This client booked you through Setnayan — verified by the platform."
     >
       <BadgeCheck aria-hidden className="h-3 w-3" strokeWidth={2} />
       Verified wedding
@@ -304,7 +319,7 @@ function VerifiedBookingPill() {
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full bg-terracotta/10 px-2 py-0.5 text-xs font-medium uppercase tracking-[0.08em] text-terracotta-700"
-      title="You invited this couple to Setnayan — a verified booking relationship."
+      title="You invited this client to Setnayan — a verified booking relationship."
     >
       <BadgeCheck aria-hidden className="h-3 w-3" strokeWidth={2} />
       Verified booking

@@ -106,12 +106,15 @@ export function InquireSheet({
       setNoteFailed(false);
       setSent(null);
       // ☝ Only what they tapped — never the first service by default (Build 5 F4).
-      setChosen(inquireOpeningPicks(services, picks));
+      const start = inquireOpeningPicks(services, picks);
+      setChosen(start);
       // 🆕 OWN-02: the event they just started is the one this ask is for.
       // 🔗 Else the event the link they followed was for (`?event=`, the suppliers list of that event).
       const from = made ?? inquireEventOf(window.location.search);
       setEventId(from && events.some((e) => e.eventId === from) ? from : events.length === 1 ? (events[0]?.eventId ?? null) : null);
-      setStep(at ?? (general ? 'event' : 'services'));
+      // The card already named the shop's one service: nothing is left to pick (walk 31 Dec 2026).
+      const picked = services.length === 1 && start.length === 1;
+      setStep(at ?? (general || picked ? 'event' : 'services'));
     },
     [services, events, general],
   );
@@ -297,9 +300,9 @@ export function InquireSheet({
         {step === 'services' ? (
           <>
             <h2 id="inquire-sheet-title" className="pr-12 text-[17px] font-bold">
-              Which services?
+              {services.length > 1 ? 'Which services?' : 'Pick the service'}
             </h2>
-            <p className="mb-2 text-[13px] text-ink/60">{shop.name} · pick one or more</p>
+            <p className="mb-2 text-[13px] text-ink/60">{shop.name}{services.length > 1 ? ' · pick one or more' : ''}</p>
             <FormRows data="inquire-services">
               {services.map((s) => (
                 <SwitchRow

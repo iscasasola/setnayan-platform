@@ -384,8 +384,8 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       {
         slug: 'what-do-suppliers-pay-setnayan',
         title: 'What does Setnayan charge suppliers?',
-        appBody: `Couples pay you directly and Setnayan never touches that money. Setnayan bills the supplier a booking fee when a booking is agreed. It is free every time a verified supplier brings the client. A supplier who is not verified pays it on every booking, except when the couple's own invite brought them to Setnayan for their own event. The fee is never added to what a couple pays.`,
-        body: `Couples pay you directly and Setnayan never touches that money, on every tier. Setnayan bills the supplier a booking fee when a booking is agreed. It is free every time a verified supplier brings the client. A supplier who is not verified pays it on every booking, except when the couple's own invite brought them to Setnayan for their own event. The fee is never added to what a couple pays. Current rates are on setnayan.com/for-suppliers.`,
+        appBody: `Clients pay you directly and Setnayan never touches that money. Setnayan bills the supplier a booking fee when a booking is agreed. It is free every time a verified supplier brings the client. A supplier who is not verified pays it on every booking, except when the couple's own invite brought them to Setnayan for their own event. The fee is never added to what a couple pays.`,
+        body: `Clients pay you directly and Setnayan never touches that money, on every tier. Setnayan bills the supplier a booking fee when a booking is agreed. It is free every time a verified supplier brings the client. A supplier who is not verified pays it on every booking, except when the couple's own invite brought them to Setnayan for their own event. The fee is never added to what a couple pays. Current rates are on setnayan.com/for-suppliers.`,
       },
     ],
   },

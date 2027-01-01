@@ -101,6 +101,8 @@ export type EventLines = {
    * onboarding asked for. Null = nobody is named ("Not named yet").
    */
   celebrant: string | null;
+  /** The type celebrates nobody (a company's event, a trip, a cup): with no name given, the line is left out. */
+  namesNobody?: boolean;
   /** The venue, or null when they have not set one ("Not set yet"). */
   location: string | null;
   /** "February 14, 2027", or null when no date is set. */
@@ -228,8 +230,8 @@ const FAMILY_PAGES: Record<DayOfFamily, ReadonlyArray<'mood' | 'seats' | 'sheet'
 
 /**
  * "For your service" — the event's own pages for what this shop does there, each a door to the SHIPPED page
- * (`vendor-dashboard/clients/[eventId]/*`). View only: those pages are read-only for a supplier, and the seat plan and
- * the production sheet open only once the event has booked the shop (their own pages say the same). The event card
+ * (`vendor-dashboard/clients/[eventId]/*`). View only: those pages are read-only for a supplier, and the mood board, the
+ * seat plan and the production sheet open only once the event has booked the shop (their own pages say the same). The event card
  * is always there.
  */
 export function forYourServicePages(input: {
@@ -239,8 +241,6 @@ export function forYourServicePages(input: {
   shopServices: readonly string[] | null;
   /** The tiles this event asked the shop for — narrows a many-service shop to what it does HERE. */
   eventTiles: readonly string[] | null;
-  /** Is the shop on this event's list of suppliers? The mood board opens only then; a booked shop always is. */
-  onTheirList?: boolean;
 }): EventLineDoor[] {
   const booked = input.stage === 'booked' || input.stage === 'done';
   const families = familiesForServices(input.shopServices, input.eventTiles);
@@ -248,9 +248,9 @@ export function forYourServicePages(input: {
   for (const f of families) for (const p of FAMILY_PAGES[f]) want.add(p);
   const id = input.eventId;
   const out: EventLineDoor[] = [];
-  if (want.has('mood') && (booked || input.onTheirList === true)) {
+  if (want.has('mood')) {
     const href = `/vendor-dashboard/clients/${id}/mood-board`;
-    out.push({ key: 'mood', label: 'Mood board', line: 'Their palette and saved looks · view only', href });
+    out.push({ key: 'mood', label: 'Mood board', line: booked ? 'Their palette and saved looks · view only' : 'Opens once they book you', href });
   }
   if (want.has('seats')) {
     const href = `/vendor-dashboard/clients/${id}/seat-plan`;
@@ -305,6 +305,12 @@ export function eventCelebrantWords(input: {
   }
   return realNameOrNull((input.honoreeLabel ?? '').replace(/\s+/g, ' ').trim());
 }
+
+/** 🏢 The types that celebrate no person — "Celebrant · Not named yet" waits for a name nobody will give (31 Dec 2026). */
+const TYPES_THAT_NAME_NOBODY: ReadonlySet<string> = new Set([
+  'corporate', 'gala_night', 'concert', 'grand_opening', 'open_house', 'tournament', 'travel', 'reunion', 'hangout', 'date', 'simple_event',
+]);
+export const typeNamesNobody = (eventType: string | null | undefined): boolean => TYPES_THAT_NAME_NOBODY.has(eventType ?? '');
 
 /** One `thread_service_interests` row, as the requested line reads it. */
 export type AskedInterest = {

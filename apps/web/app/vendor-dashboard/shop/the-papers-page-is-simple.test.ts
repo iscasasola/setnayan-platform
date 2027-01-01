@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
+import { detailsFigures } from '@/lib/shop-section-figures';
 import { addLinks, classifyLink, removeLink, splitLinkInput } from '@/lib/social-links-box';
 import { parseSocialLinks } from '@/lib/vendor-verification';
 import {
@@ -137,7 +138,7 @@ test('3c · the remove intent is scoped to the caller’s own draft and deletes 
   assert.match(actions, /if \(intent === 'remove_paper'\) \{\s*return removePaperIntent\(auth, formData\)/);
   const body = actions.slice(actions.indexOf('async function removePaperIntent('), actions.indexOf('async function countsFor('));
   assert.ok(body.length > 400, 'removePaperIntent is gone');
-  assert.match(body, /fetchLatestApplication\(auth\.supabase, auth\.vendorProfileId\)/, 'the shop is not the session’s own');
+  assert.match(body, /latestOrWhy\(auth\.supabase, auth\.vendorProfileId\)/, 'the shop is not the session’s own');
   assert.match(body, /app\.status !== 'draft'/, 'a paper can be removed while waiting for review');
   assert.match(body, /\.eq\('vendor_profile_id', auth\.vendorProfileId\)\s*\.eq\('status', 'draft'\)/, 'the write is not scoped to the caller’s draft');
   assert.match(body, /row\.vendor_profile_id !== auth\.vendorProfileId/);
@@ -201,4 +202,48 @@ test('5b · a permit is Recognised whatever its city’s layout — only a busin
   assert.notEqual(notRecognisedBecause(m({ issuer: 'City of Pasig', expirationDate: null, readAs: 'Read as a permit.' })), null);
   assert.notEqual(notRecognisedBecause(m({ issuer: 'Pasig Printing Services Inc.', expirationDate: '2026-12-31' })), null);
   assert.match(PAPER_READ_PROMPT, /"lgu"[^\n]*Permit to Operate[^\n]*Municipal Permit[^\n]*BPLO/);
+});
+
+test('6 · a read that failed is said, never "none on file": no second draft, no "upload first"', () => {
+  const actions = code(ACTIONS);
+  // The loader lets it throw; its two screens say they couldn't load, with Try again.
+  const load = actions.slice(actions.indexOf('export async function loadInlineDocs('), actions.indexOf('async function renewalIsOpen('));
+  assert.match(load, /const app = await fetchLatestApplication\(auth\.supabase, auth\.vendorProfileId\);/);
+  // Every writer answers in words before it reads "no draft" out of it.
+  assert.equal(actions.match(/if \('why' in latest\) return \{ ok: false, error: latest\.why \};/g)?.length, 5);
+  assert.doesNotMatch(actions, /fetchLatestApplication\([^)]*\)\.catch\(\(\) => null\)/);
+  // …and no screen counts papers it couldn't read, or asks for ones that may be in.
+  const section = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
+  assert.match(section, /!submitted && !verify\.ownersOnly && verify\.measured !== false \? <SubmitBlock/);
+  assert.match(section, /: failed \? null : requiredIn;/);
+  assert.equal(detailsFigures({ verified: false, docsIn: null, docsTotal: 4, done: 2, of: 6 }).find((f) => f.key === 'docs')!.value, null);
+});
+
+/** A client that answers the application read with `app`, the shop's owner with `owner`, for the login `me`. */
+function shopClient({ app, owner, me, ownerError }: { app: object | null; owner: string; me: string | null; ownerError?: boolean }) {
+  const answer = (table: string) =>
+    table === 'vendor_profiles'
+      ? ownerError ? { data: null, error: { message: 'refused' } } : { data: { user_id: owner }, error: null }
+      : { data: app, error: null };
+  const q = (table: string): unknown =>
+    new Proxy({}, { get: (_t, k) => (k === 'maybeSingle' ? async () => answer(table) : () => q(table)) });
+  return { from: q, auth: { getUser: async () => ({ data: { user: me ? { id: me } : null } }) } } as never;
+}
+
+test('7 · "none sent" is said to the owner only: a teammate is told whose papers they are', async () => {
+  const { fetchLatestApplication, PapersAreTheOwners } = await import('@/lib/vendor-verification');
+  assert.equal(await fetchLatestApplication(shopClient({ app: null, owner: 'a', me: 'a' }), 'v'), null);
+  assert.equal(await fetchLatestApplication(shopClient({ app: null, owner: 'a', me: null }), 'v'), null);
+  await assert.rejects(fetchLatestApplication(shopClient({ app: null, owner: 'a', me: 'b' }), 'v'), PapersAreTheOwners);
+  await assert.rejects(fetchLatestApplication(shopClient({ app: null, owner: 'a', me: 'b', ownerError: true }), 'v'), (e) => !(e instanceof PapersAreTheOwners));
+  // Your details' row, for a teammate: whose they are, or that they are being checked. Never "4 left".
+  const { docsRow } = await import('@/lib/supplier-details');
+  const docs = { measured: false, ownersOnly: true, isVerified: false, status: null, requiredIn: 0, requiredTotal: 4 } as const;
+  assert.equal(docsRow(docs).badge.word, 'The owner’s');
+  assert.equal(docsRow({ ...docs, status: 'pending_review' }).state, 'checking');
+  assert.equal(docsRow({ ...docs, isVerified: true }).state, 'done');
+  // The section draws no upload place and no Submit for them.
+  const section = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
+  assert.match(section, /\{verify\.ownersOnly \? null : \(\s*<div className="space-y-2\.5">\s*<DocsStep/);
+  assert.match(section, /key=\{submitted \? 'sent' : 'draft'\}/);
 });

@@ -57,7 +57,7 @@ export function FloorClock({ blocks }: { blocks: RunOfShowBlock[] }) {
   const clock = deriveDayOfClock(blocks, new Date());
   const left = clock.mode === 'program' ? programLeftWords(clock.hoursLeftInProgram) : null;
   const words = clock.mode === 'program' ? floorClockWords(clock) : null;
-  const steady = left ?? 'Following the couple’s program';
+  const steady = left ?? 'Following the hosts’ program';
 
   return (
     <div className="flex items-center gap-3">
@@ -71,7 +71,7 @@ export function FloorClock({ blocks }: { blocks: RunOfShowBlock[] }) {
           ) : words ? (
             <>
               <p className="text-xl font-bold tabular-nums" style={{ color: MAIN }} data-floor-clock="">
-                {words.lead}
+                {words.lead}{' '}
                 <span className="ml-2 text-sm font-medium" style={{ color: SUB }}>
                   {words.label}
                 </span>

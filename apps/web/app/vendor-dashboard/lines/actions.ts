@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { shopListRefusal } from '@/lib/vendor-role';
 
 /**
  * MY LINES — editing the library itself.
@@ -39,6 +40,8 @@ async function ownProfileOrRedirect() {
   if (!user) redirect(`/login?next=${BACK}`);
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard/profile#docs');
+  const notYours = await shopListRefusal(supabase, user.id, profile.vendor_profile_id, 'lines');
+  if (notYours) back(notYours);
   return { supabase, profile };
 }
 
@@ -56,16 +59,18 @@ export async function updateLine(formData: FormData): Promise<void> {
   if (body.length > 2000) back('Keep a line under 2,000 characters.');
 
   const { supabase, profile } = await ownProfileOrRedirect();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_lines')
     .update({ body, updated_at: new Date().toISOString() })
     .eq('line_id', lineId)
     // Belt as well as braces: RLS already scopes this, but naming the owner
     // means a wrong id can never touch someone else's craft.
     .eq('vendor_profile_id', profile.vendor_profile_id)
-    .is('deleted_at', null);
+    .is('deleted_at', null)
+    .select('line_id');
 
-  if (error) back('Could not save that line. Please try again.');
+  // No row came back: nothing was written, whatever the reason.
+  if (error || !data?.length) back('Could not save that line. Please try again.');
   revalidatePath(BACK);
   back();
 }
@@ -76,14 +81,15 @@ export async function deleteLine(formData: FormData): Promise<void> {
   if (!lineId) back('That line no longer exists.');
 
   const { supabase, profile } = await ownProfileOrRedirect();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_lines')
     .update({ deleted_at: new Date().toISOString() })
     .eq('line_id', lineId)
     .eq('vendor_profile_id', profile.vendor_profile_id)
-    .is('deleted_at', null);
+    .is('deleted_at', null)
+    .select('line_id');
 
-  if (error) back('Could not remove that line.');
+  if (error || !data?.length) back('Could not remove that line.');
   revalidatePath(BACK);
   back();
 }
@@ -114,7 +120,7 @@ export async function attachLineToActivity(formData: FormData): Promise<void> {
     if (!owned) back('That segment is not one of yours.');
   }
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_lines')
     .update({
       activity_id: activityId || null,
@@ -122,7 +128,8 @@ export async function attachLineToActivity(formData: FormData): Promise<void> {
     })
     .eq('line_id', lineId)
     .eq('vendor_profile_id', profile.vendor_profile_id)
-    .is('deleted_at', null);
+    .is('deleted_at', null)
+    .select('line_id');
 
   // The partial uniques mean one line per (vendor, activity): attaching a
   // second line to a segment that already has one collides rather than
@@ -130,6 +137,7 @@ export async function attachLineToActivity(formData: FormData): Promise<void> {
   if (error) {
     back('You already have a line on that segment — edit that one instead.');
   }
+  if (!data?.length) back('That line no longer exists.');
   revalidatePath(BACK);
   back();
 }

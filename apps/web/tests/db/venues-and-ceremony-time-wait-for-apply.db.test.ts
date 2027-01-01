@@ -23,8 +23,8 @@
  *      keeping its time — through the REAL `moveScheduleWithDate`, as the
  *      couple (since 2026-11-05 the date saves to the event at once through
  *      `updateEventDate`, which runs this same move — "it shouldn't rely on the
- *      hub"); saving it again moves nothing; a date that was a month (no
- *      exact day) moves nothing; a stranger's session is refused;
+ *      hub"); saving it again moves nothing; a date that was a month
+ *      moves it from the day it stands on; a stranger's session is refused;
  *   6. 🔒 the move is ALL OR NOTHING and ONCE (`move_event_schedule_with_date`,
  *      20271264726195): a block that refuses leaves every block where it was,
  *      the coordinator's hidden prep moves too, and the same move asked twice
@@ -430,22 +430,25 @@ test('7 · saving the same date AGAIN moves nothing — the live date is already
   assert.deepEqual(await blocksOf(G.eventId), before, 'a second save moved the schedule again');
 });
 
-test('8 · a date that was NOT one exact day (a month) moves nothing — there is no day to measure from', async () => {
+test('8 · a date that was let go to a month moves the Schedule from the day it stands on, once an exact day is picked again', async () => {
   await db.query(`UPDATE public.events SET event_date_precision = 'month' WHERE event_id = $1`, [G.eventId]);
   const before = await blocksOf(G.eventId);
   const prior = await liveDate(G.eventId);
   assert.equal(exactDayOf(prior.event_date, prior.event_date_precision), null, 'a month read as a day');
   assert.equal(exactDayOf('2031-06-01', 'year'), null, 'a year read as a day');
   await applyDate(G.eventId, '2031-07-05');
+  await db.query(`UPDATE public.events SET event_date_precision = 'day' WHERE event_id = $1`, [G.eventId]);
   const r = await moveScheduleWithDate({
     supabase: coupleClient(F.couple),
     eventId: G.eventId,
     fromDay: exactDayOf(prior.event_date, prior.event_date_precision),
     toDay: exactDayOf('2031-07-05', 'day'),
   });
-  assert.deepEqual(r, { ok: true, status: 'unchanged', moved: 0 });
-  assert.deepEqual(await blocksOf(G.eventId), before, 'a month-precision date moved the schedule');
-  await db.query(`UPDATE public.events SET event_date = $2, event_date_precision = 'day' WHERE event_id = $1`, [G.eventId, D2]);
+  assert.deepEqual(r, { ok: true, status: 'moved', moved: before.length });
+  assert.equal(await ceremonyAt(G.eventId), '2031-07-05T15:00');
+  await applyDate(G.eventId, D2);
+  assert.equal((await moveScheduleWithDate({ supabase: coupleClient(F.couple), eventId: G.eventId, fromDay: '2031-07-05', toDay: D2 })).ok, true);
+  assert.deepEqual(await blocksOf(G.eventId), before);
 });
 
 test('9 · only the host moves it — a stranger’s session is REFUSED and moves no block', async () => {

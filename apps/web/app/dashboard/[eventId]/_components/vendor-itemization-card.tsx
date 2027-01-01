@@ -41,6 +41,8 @@
 //     when the per-vendor VendorBudgetSummary loads.
 // ============================================================================
 
+import { givenBackPhp } from '@/lib/refunds-taken-off';
+import { SentOnceField } from '@/app/_components/sent-once-field';
 import { WORKED_YOUR_EVENT_LINE } from '@/lib/registered-after';
 import { DOT } from '@/lib/dot';
 import Link from 'next/link';
@@ -66,6 +68,7 @@ import { formatPhp } from '@/lib/orders';
 import { formatLongDate, formatLongTimestamp } from '@/lib/format-date';
 import { paymentNoteLabel, paymentNoteWords } from '@/lib/payment-note-words';
 import { paymentRemovable, paymentStanding, standingWords } from '@/lib/budget-page-view';
+import { removePaymentWords } from '@/lib/first-payment-once';
 import {
   VENDOR_CATEGORY_LABEL,
   VENDOR_STATUS_LABEL,
@@ -91,7 +94,8 @@ import {
   type PaymentDoor,
   type QuoteLine,
 } from '@/lib/accepted-quote-terms';
-import { depositStepHref } from '@/lib/deposit-pay-step';
+import { endedForNow } from '@/lib/booked-by-payment';
+import { depositStepHref, noPayMethodsSentence } from '@/lib/deposit-pay-step';
 import {
   addLineItem,
   deleteLineItem,
@@ -156,6 +160,10 @@ export type VendorItemizationCardProps = {
    * no swipe, no way to pay, and no line that asks them to do one of those. Default false — the hosts' card.
    */
   readOnly?: boolean;
+  /** The booking stands: its price moves by a change both sides agree to, never by another quote. */
+  booked?: boolean;
+  /** The booking ended, or the hosts left them: the lines stay on record, and no day is asked for any more. */
+  ended?: boolean;
 };
 
 export function VendorItemizationCard({
@@ -169,6 +177,8 @@ export function VendorItemizationCard({
   paymentDoor = 'log',
   vendorName: callerVendorName,
   readOnly = false,
+  booked = false,
+  ended = false,
 }: VendorItemizationCardProps) {
   const {
     vendor,
@@ -215,7 +225,13 @@ export function VendorItemizationCard({
     lineItemsMeasured,
     notTracked: summary.notTracked,
     noAgreedTotal,
+    ended: endedForNow(vendor),
   });
+
+  /* ✍️ PAID, AND NO PRICE TYPED (walk, 1 Jan 2027): a supplier added by hand with ₱5,000 logged and no price read "Budget
+     ₱0 · Overpaid by ₱5,000". Nothing was agreed to overpay. Lines and prices go on as before; only the words change. */
+  const noPriceTyped =
+    !noAgreedTotal && lineItemsMeasured && vendor.marketplace_vendor_id === null && !vendor.event_vendor_package_id && vendor.total_cost_php == null && itemizedTotal === 0 && summary.lineItems.length === 0;
 
   const refusedReadNotice = paymentsMeasured ? null : (
     <div role="status" className="py-2 text-sm text-warn-800">
@@ -238,8 +254,8 @@ export function VendorItemizationCard({
       <dl className="grid grid-cols-3 gap-x-4 py-3">
         <Money
           label={noAgreedTotal ? 'Estimate' : lineItemsMeasured ? 'Budget' : 'Budget (partly loaded)'}
-          value={noAgreedTotal ? (estimatePhp > 0 ? formatPhp(estimatePhp) : '—') : formatPhp(itemizedTotal)}
-          tone={noAgreedTotal ? 'muted' : 'default'}
+          value={noPriceTyped ? '—' : noAgreedTotal ? (estimatePhp > 0 ? formatPhp(estimatePhp) : '—') : formatPhp(itemizedTotal)}
+          tone={noAgreedTotal || noPriceTyped ? 'muted' : 'default'}
         />
         <Money label="Paid" value={paymentsMeasured ? formatPhp(paidTotal) : '—'} tone="muted" />
         {/* 🚨 AN OVERPAID SUPPLIER IS NOT A SETTLED ONE. `remaining` is clamped
@@ -251,15 +267,15 @@ export function VendorItemizationCard({
             needs BOTH reads: see describeSupplierBalance. */}
         <Money
           label={
-            balance.state === 'overpaid'
+            balance.state === 'overpaid' && !noPriceTyped
               ? 'Overpaid by'
               : 'Remaining'
           }
-          value={balance.state === 'unknown' || balance.state === 'no_total' ? '—' : balance.state === 'untracked' ? 'Not tracked' : formatPhp(balance.amountPhp)}
+          value={noPriceTyped || balance.state === 'unknown' || balance.state === 'no_total' ? '—' : balance.state === 'untracked' ? 'Not tracked' : formatPhp(balance.amountPhp)}
           tone={
-            balance.state === 'owing' || balance.state === 'overpaid'
+            noPriceTyped ? 'muted' : balance.state === 'owing' || balance.state === 'overpaid'
               ? 'warn'
-              : balance.state === 'untracked'
+              : balance.state === 'ended' || balance.state === 'untracked'
                 ? 'default'
                 : balance.state === 'no_total'
                   ? 'muted'
@@ -270,6 +286,11 @@ export function VendorItemizationCard({
       {summary.countedOnMainLine ? (
         <p data-counted-on-main-line="" className="pb-3 text-sn-md text-ink/70">
           What was logged here counts on the package’s main line.
+        </p>
+      ) : null}
+      {noPriceTyped ? (
+        <p data-no-price-typed="" className="pb-3 text-sn-md text-ink/70">
+          No price is set yet, so what is left isn’t shown.
         </p>
       ) : null}
       {noAgreedTotal ? (
@@ -300,6 +321,8 @@ export function VendorItemizationCard({
           acceptedQuoteLines={acceptedQuoteLines}
           acceptedQuoteTotalCentavos={acceptedQuoteTotalCentavos}
           readOnly={readOnly}
+          booked={booked}
+          ended={ended}
         />
         <PaymentSection
           payments={payments}
@@ -321,7 +344,8 @@ export function VendorItemizationCard({
   // `<details>`/`<summary>` — a nested `<a>` inside a `<summary>` fights the
   // disclosure's own click-to-toggle behavior, so this row sits above the
   // fold and stays visible whether the ledger row is collapsed or open.
-  const reachLinks = <SupplierReachLinks eventId={eventId} vendor={vendor} variant={variant} />;
+  // Inside the supplier's own page there is nowhere to go for one without a shop: no chat, and this IS the page.
+  const reachLinks = variant === 'embed' && !vendor.marketplace_vendor_id ? null : <SupplierReachLinks eventId={eventId} vendor={vendor} variant={variant} />;
 
   // 'embed' variant — no outer <article>, no header, no status pill. The
   // workspace page wraps this in its own Payments <section>.
@@ -603,8 +627,12 @@ function LineItemSection({
   acceptedQuoteLines = null,
   acceptedQuoteTotalCentavos = null,
   readOnly,
+  booked,
+  ended,
 }: {
   readOnly: boolean;
+  booked: boolean;
+  ended: boolean;
   acceptedQuoteLines?: QuoteLine[] | null;
   acceptedQuoteTotalCentavos?: number | null;
   priceSource: VendorPriceSource;
@@ -682,7 +710,7 @@ function LineItemSection({
           ) : null}
           {readOnly ? null : (
             <p className="text-[13px] text-ink/70">
-              To change these, ask the supplier to send an updated quote.
+              {booked ? 'To change these, ask the supplier to propose a change.' : 'To change these, ask the supplier to send an updated quote.'}
             </p>
           )}
         </div>
@@ -775,7 +803,7 @@ function LineItemSection({
               >
                 <div className="min-w-0 space-y-0.5">
                   <p className="truncate font-semibold text-ink">{li.label}</p>
-                  {li.due_date ? (
+                  {li.due_date && !ended ? (
                     <p className="inline-flex items-center gap-1 text-[13px] text-ink/70">
                       <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
                       Due {formatLongDate(li.due_date)}
@@ -832,7 +860,7 @@ function LineItemSection({
               >
                 <div className="min-w-0 space-y-0.5">
                   <p className="truncate font-semibold text-ink">{li.label}</p>
-                  {li.due_date ? (
+                  {li.due_date && !ended ? (
                     <p className="inline-flex items-center gap-1 text-[13px] text-ink/70">
                       <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
                       Due {formatLongDate(li.due_date)}
@@ -996,6 +1024,7 @@ function PaymentSection({
   const hasVendorControlled = vendorControlledItems.length > 0;
   const planInstallments = installments ?? [];
   const hasInstallments = planInstallments.length > 0;
+  const givenBack = givenBackPhp(payments);
   return (
     <section className="space-y-3 py-2">
       {/* Off-platform direct-pay surface — the vendor's published payment
@@ -1003,7 +1032,12 @@ function PaymentSection({
           disclosure. Rendered just above the payment log so the host sees
           HOW to pay before they record THAT they paid. Methods are fetched
           server-side via the secure helper (see budget/page.tsx). */}
-      {notTracked || readOnly ? null : <VendorDirectPay vendorName={vendorName} methods={directPayMethods} />}
+      {notTracked || readOnly ? null : paymentDoor === 'log' && directPayMethods.length === 0 ? (
+        // ✍️ No shop on Setnayan: there is no chat to ask in.
+        <p className="text-sn-md text-ink/70">{noPayMethodsSentence('off_platform', 0, vendorName)}</p>
+      ) : (
+        <VendorDirectPay vendorName={vendorName} methods={directPayMethods} />
+      )}
 
       <header className="mt-[18px] flex items-center gap-2">
         <Receipt aria-hidden className="h-4 w-4 text-success-700" strokeWidth={1.75} />
@@ -1011,6 +1045,12 @@ function PaymentSection({
           Payments
         </h3>
       </header>
+      {givenBack > 0 ? (
+        <p data-given-back="" className="flex justify-between gap-4 py-2 text-sm text-ink">
+          <span>Given back by {vendorName}</span>
+          <span className="tabular-nums font-semibold">{formatPhp(givenBack)}</span>
+        </p>
+      ) : null}
       {payments.length === 0 ? (
         <p className="py-2 text-sm text-ink/70">
           {notTracked ? WORKED_YOUR_EVENT_LINE : readOnly || paymentDoor === 'main_line' ? 'No payments logged yet.' : 'No payments logged yet — record one below as soon as money moves.'}
@@ -1030,7 +1070,7 @@ function PaymentSection({
             const words = answered ? standingWords(standing, vendorName) : null;
             const fallbackLabel =
               !line && p.notes && p.notes.length > 0
-                ? answered
+                ? answered || standing === 'own'
                   ? paymentNoteLabel(p.notes)
                   : paymentNoteWords(p.notes)
                 : 'Payment';
@@ -1064,14 +1104,15 @@ function PaymentSection({
             // A confirmed payment stays (3 Dec 2026): no Delete to swipe to, since the save would refuse it.
             if (readOnly) return <li key={p.payment_id} className={rowClass}>{body}</li>;
             if (!paymentRemovable(standing)) return <li key={p.payment_id} className={rowClass}>{body}</li>;
+            const ask = removePaymentWords(p.is_deposit_record === true && standing === 'waiting', vendorName);
             return (
               /* 👈 A logged payment's Delete is its swipe (owner 2026-11-03) — the same ask, then Undo. */
               <ConfirmSwipe
                 key={p.payment_id}
                 action={deletePayment}
                 fields={{ event_id: eventId, payment_id: p.payment_id }}
-                title="Remove this logged payment?"
-                message="The running total updates — log it again if you remove it by mistake."
+                title={ask.title}
+                message={ask.body}
                 confirmLabel="Delete"
                 label={line || fallbackLabel !== 'Payment' ? `Delete the payment ${line ? line.label : fallbackLabel}` : 'Delete this payment'}
                 undoLabel="Payment removed"
@@ -1120,8 +1161,9 @@ function PaymentSection({
         <SafeForm
           action={logScheduledPayment}
           notSaved="We couldn’t confirm the payment was recorded. Check the payments here before recording it again."
-          className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+ className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
+        <SentOnceField />
         <input type="hidden" name="event_id" value={eventId} />
         <input type="hidden" name="vendor_id" value={vendorId} />
         {/* Optional installment attribution (Phase 2 PR-C). Only shown when the

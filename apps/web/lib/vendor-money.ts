@@ -13,6 +13,7 @@
  * the page says "couldn't load" in the figures' own place (frame 15), never "₱0 to come in", which reads as a shop
  * nobody owes. The same for the year: an unread ledger is `year: null`.
  */
+import { plainStepLabel, TO_AGREE } from './vendor-service-payment-schedules';
 import { buildPaydayTimeline, type PaydayInstallment, type PaydayInstallmentRow } from '@/lib/vendor-cashflow';
 import type { EarningsView } from '@/lib/vendor-earnings-view';
 import { monthDay } from '@/lib/format-date';
@@ -123,7 +124,8 @@ export function inWindow(inst: Pick<PaydayInstallment, 'due_date' | 'overdue'>, 
 }
 
 /** The state a row shows — a word on a soft fill (kind 11), never colour alone, never pressed. */
-export function moneyBadge(inst: Pick<PaydayInstallment, 'due_date' | 'overdue' | 'estimated'>, todayIso: string): MoneyRow['badge'] {
+export function moneyBadge(inst: Pick<PaydayInstallment, 'due_date' | 'overdue' | 'estimated' | 'to_agree'>, todayIso: string): MoneyRow['badge'] {
+  if (inst.to_agree) return { tone: 'quiet', word: TO_AGREE };
   if (inst.estimated) return { tone: 'quiet', word: 'Estimated' };
   if (inst.overdue) return { tone: 'no', word: 'Overdue' };
   if (!inst.due_date) return { tone: 'quiet', word: 'No date' };
@@ -135,6 +137,7 @@ export function moneyBadge(inst: Pick<PaydayInstallment, 'due_date' | 'overdue' 
 
 function rowLine(inst: PaydayInstallment): string {
   const label = inst.label?.trim() || `Payment ${inst.seq}`;
+  if (inst.to_agree) return `${plainStepLabel(label)} · open the client to ask`;
   if (!inst.due_date) return `${label} · no date yet`;
   return `${label} · ${inst.estimated ? '' : 'due '}${monthDay(inst.due_date) ?? inst.due_date}`;
 }
@@ -192,7 +195,7 @@ export function moneyPicture(
     const next = overdueFirst.find((i) => i.event_id === eventId) ?? null;
     const name = list[0]?.event_name?.trim() || 'A booking';
     const line = next
-      ? `${next.amount_php === null ? 'Amount not set ·' : formatPhp(next.amount_php)} ${next.estimated ? 'estimated' : next.overdue ? 'overdue' : next.due_date ? `due ${monthDay(next.due_date) ?? next.due_date}` : 'no date yet'}`
+      ? `${next.amount_php === null ? 'Amount not set ·' : formatPhp(next.amount_php)} ${next.to_agree ? 'to agree' : next.estimated ? 'estimated' : next.overdue ? 'overdue' : next.due_date ? `due ${monthDay(next.due_date) ?? next.due_date}` : 'no date yet'}`
       : 'Paid in full';
     return { eventId, name, line, open: next !== null };
   });
@@ -205,7 +208,7 @@ export function moneyPicture(
 export type MoneyYear = {
   receivedPhp: number;
   payments: number;
-  months: { ym: string; label: string; php: number; payments: number }[];
+  months: { ym: string; label: string; php: number; payments: number; givenBackPhp?: number }[];
 };
 
 /** Null ⇒ the ledger was not read: the fold says so, never "₱0 this year". */
@@ -213,8 +216,8 @@ export function moneyYear(view: Pick<EarningsView, 'measured' | 'ytdPhp' | 'mont
   if (!view.measured || view.ytdPhp === null) return null;
   const year = todayIso.slice(0, 4);
   const months = view.months
-    .filter((m) => m.ym.startsWith(`${year}-`) && m.total_php > 0)
-    .map((m) => ({ ym: m.ym, label: m.label.replace(/\s\d{4}$/, ''), php: m.total_php, payments: m.order_count }))
+    .filter((m) => m.ym.startsWith(`${year}-`) && (m.total_php !== 0 || m.order_count > 0))
+    .map((m) => ({ ym: m.ym, label: m.label.replace(/\s\d{4}$/, ''), php: m.total_php, payments: m.order_count, ...(m.given_back_php ? { givenBackPhp: m.given_back_php } : {}) }))
     .reverse();
   return { receivedPhp: view.ytdPhp, payments: months.reduce((n, m) => n + m.payments, 0), months };
 }

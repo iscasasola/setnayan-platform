@@ -40,6 +40,7 @@ export function ClientChatStrip({
   boxes,
   threadId,
   agenda = null,
+  decides = true,
 }: {
   /** Money · Next · Forms, as the page read them (`chatStrip`). */
   boxes: readonly StripBox[];
@@ -47,13 +48,15 @@ export function ClientChatStrip({
   threadId: string | null;
   /** 📅 The dated list the Next box raises (Unichat F). Absent: Next opens the Schedule page, as before. */
   agenda?: AgendaRiseProps | null;
+  /** A role that only reads has nothing to decide, and its chat counts nothing: no Decisions box. */
+  decides?: boolean;
 }) {
   const nav = usePickedNav();
   const [agendaOpen, setAgendaOpen] = useState(false);
   const router = useRouter();
   const [retrying, retry] = useTransition();
   const kinds = useKinds(threadId ?? '');
-  const all = [...boxes, decisionsBox(threadId ? kinds.waiting : 0, threadId ? kinds.asks : undefined)];
+  const all = decides ? [...boxes, decisionsBox(threadId ? kinds.waiting : 0, threadId ? kinds.asks : undefined)] : boxes;
   if (!nav) return null;
   return (
     <div className="px-3 pb-1.5 pt-2" data-chat-strip="">

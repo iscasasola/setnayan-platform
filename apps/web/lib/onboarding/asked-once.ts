@@ -49,6 +49,33 @@ export function eventNameExample(input: { eventType: string; name?: string | nul
   return input.age != null && input.age > 0 ? `${name} turns ${input.age}` : `${name}’s birthday`;
 }
 
+/** The type's name inside a sentence: "New corporate event", never "New corporate" (walk, 31 Dec 2026). */
+export function typeInASentence(eventType: string, label: string): string {
+  if (eventType === 'corporate') return 'corporate event';
+  if (eventType === 'travel') return 'trip';
+  return label.toLowerCase();
+}
+
+/**
+ * One example per type, where the shared line ("Movie night sa bahay") is another event's. A type that is not here
+ * keeps the shared line; the birthday writes its own (`eventNameExample`), and a wake has its own on the screen.
+ */
+export const EVENT_NAME_EXAMPLES: Readonly<Record<string, string>> = {
+  debut: 'Bea’s debut',
+  gender_reveal: 'Boy or girl? Baby Cruz',
+  christening: 'Mateo’s christening',
+  graduation: 'Bea’s graduation',
+  anniversary: 'Mama and Papa’s 40th',
+  reunion: 'Santos family reunion',
+  travel: 'Batanes with the barkada',
+  tournament: 'Summer basketball cup',
+  corporate: 'Year-end party',
+  gala_night: 'Awards night',
+  concert: 'Live at the plaza',
+  open_house: 'Our new home',
+  grand_opening: 'Pasig branch opening',
+};
+
 /**
  * The event's name when the run asked WHO and not WHAT — written from the name they gave, never a guess: a birthday
  * the way its own name field suggests ("Lola Rosa turns 80", `eventNameExample`), any other type "Maria’s Debut".

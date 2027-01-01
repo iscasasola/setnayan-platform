@@ -48,7 +48,7 @@ import { StageNoteCompose } from '../stage-note-compose';
  * through the caller's own RLS; the seat lookup is a SECURITY DEFINER RPC with
  * its own five gates. Hiding a panel is presentation, never a boundary.
  */
-export async function FloorCommand({ eventId, coupleName }: SpecializationSurfaceProps) {
+export async function FloorCommand({ eventId, coupleName, look = false }: SpecializationSurfaceProps) {
   const supabase = await createClient();
 
   const [blocksRaw, grants, pendingAsk, seatingPublished, requestsActive, requests] =
@@ -94,7 +94,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
         Running {coupleName}’s floor — call each part, find a guest’s seat, work the requests.
       </p>
 
-      {model.needsHostAccess ? (
+      {model.needsHostAccess && !look ? (
         // The floor console is the coordinator's specialization: their own ask is the hosts' to answer.
         <AskAccess
           eventId={eventId}
@@ -106,7 +106,8 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
         />
       ) : null}
 
-      {model.schedule.state === 'ready' ? (
+      {/* `ready` is what the hosts lent this person themselves: theirs, whatever their role at the shop. */}
+      {look && model.schedule.state !== 'ready' ? null : model.schedule.state === 'ready' ? (
         <>
           <hr className="border-[color:var(--m-line)]" />
           <ScheduleUpdater
@@ -126,7 +127,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
           ADDRESSED to one supplier — granting the emcee event-member access was
           rejected, because a member can read the couple's private schedule
           notes. Renders only when this event actually has a host booked. */}
-      <StageNoteCompose eventId={eventId} />
+      {look ? null : <StageNoteCompose eventId={eventId} />}
 
       <hr className="border-[color:var(--m-line)]" />
 
@@ -146,7 +147,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
           <div className="flex items-center gap-1.5">
             <QrCode aria-hidden className="h-4 w-4 shrink-0 text-gild" strokeWidth={1.75} />
             <InfoTip label="The event QR kit" labelAs="h4" labelClassName="text-sm font-semibold text-ink" align="start">
-              The printed table signs and place cards for tonight — the same pack the couple published. Open it if you
+              The printed table signs and place cards for tonight — the same pack the hosts published. Open it if you
               need to reprint a card at the door.
             </InfoTip>
           </div>
@@ -202,12 +203,13 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
                 eventId={eventId}
                 initialRows={requests.rows}
                 side={requests.side}
+                look={look}
               />
               <ActionButton tone="neutral" quiet icon={<ArrowRight aria-hidden />} label="Open the full desk" href="/vendor-dashboard/on-the-day" />
             </>
           ) : (
             <p className="text-sm text-[color:var(--m-slate-2)]">
-              Everything raised today by the couple, hosts or suppliers shows here once this event is on your books.
+              Everything raised today by the hosts or suppliers shows here once this event is on your books.
             </p>
           )}
         </section>
@@ -226,8 +228,8 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
 function Closed({ title, reason }: { title: string; reason: PanelReason | null }) {
   const copy: Record<PanelReason, string> = {
     not_shared: 'The host hasn’t shared this with you yet — ask them above.',
-    not_published: 'The couple hasn’t published their seating plan yet.',
-    no_schedule: 'The couple hasn’t built a run-of-show yet.',
+    not_published: 'The hosts haven’t published their seating plan yet.',
+    no_schedule: 'The hosts haven’t built a run-of-show yet.',
     control_off: 'Not switched on for this event yet.',
   };
   return (

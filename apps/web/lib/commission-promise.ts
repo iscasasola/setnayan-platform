@@ -72,7 +72,7 @@ export const COUPLE_COMMISSION_PROMISE =
  */
 export function supplierCommissionPromise(schedule: BookingFeeSchedule | null): string {
   const base =
-    'Couples pay you directly, and we never sit between you at checkout.';
+    'Clients pay you directly, and we never sit between you at checkout.';
   if (!isBookingFeeEnabled()) {
     // The fee is switched off: there is no bill to disclose, and inventing one
     // would be its own kind of untrue. Said plainly rather than left silent.
@@ -82,7 +82,7 @@ export function supplierCommissionPromise(schedule: BookingFeeSchedule | null): 
   return (
     `${base} Setnayan bills you a booking fee${rate}, ` +
     `${FEE_SCOPE}. ` +
-    `${FEE_FREE_RULE} It is charged to you, never added to what a couple pays.` +
+    `${FEE_FREE_RULE} It is charged to you, never added to what a client pays.` +
     (schedule ? '' : ' The rate is shown in full before you agree to any booking.')
   );
 }
@@ -93,10 +93,10 @@ export function supplierCommissionPromise(schedule: BookingFeeSchedule | null): 
  */
 export function supplierCommissionShort(schedule: BookingFeeSchedule | null): string {
   // ⚖ L9 P12 (27 Nov): no "0%" or "No commission" wording to a supplier — the only 0% line is the hosts' sentence.
-  if (!isBookingFeeEnabled()) return 'Couples pay you directly — no booking fee while it is switched off';
+  if (!isBookingFeeEnabled()) return 'Clients pay you directly — no booking fee while it is switched off';
   return schedule
-    ? `Couples pay you directly · booking fee ${bookingFeeScheduleSummary(schedule)}, ${FEE_SCOPE}`
-    : `Couples pay you directly · a booking fee, ${FEE_SCOPE}`;
+    ? `Clients pay you directly · booking fee ${bookingFeeScheduleSummary(schedule)}, ${FEE_SCOPE}`
+    : `Clients pay you directly · a booking fee, ${FEE_SCOPE}`;
 }
 
 /**

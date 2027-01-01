@@ -61,7 +61,7 @@ export function CalendarStrip({
         </span>
         <span>
           <i className="ag-w" />
-          couples asked, you weren’t free
+          clients asked, you weren’t free
         </span>
       {unread ? (
         <p className="ag-ghost-t" style={{ marginTop: 8 }}>
@@ -69,7 +69,7 @@ export function CalendarStrip({
         </p>
       ) : empty ? (
         <p className="ag-ghost-t" style={{ marginTop: 8 }}>
-          Your first booked date lights up here — and so does the first date a couple wanted that you weren’t free on.
+          Your first booked date lights up here — and so does the first date a client wanted that you weren’t free on.
         </p>
       ) : null}
       </div>

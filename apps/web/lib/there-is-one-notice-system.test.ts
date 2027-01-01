@@ -147,9 +147,12 @@ const CLOSE_WORDS_THAT_ARE_NOT_NOTICES: Record<string, { n: number; why: string 
   'app/dashboard/[eventId]/_components/set-date-nudge.tsx': { n: 2, why: HOME },
   'app/dashboard/[eventId]/_components/papic-ready-nudge.tsx': { n: 2, why: HOME },
   'app/[slug]/_components/copy-my-link.tsx': { n: 1, why: FLOW },
+  // "Not now" beside "Send", while writing why one doesn't agree to end a booking.
+  'app/_components/booking-end/booking-end.tsx': { n: 1, why: FLOW },
   // Today v2 (owner 18 Nov, "one task"): "Not now" on a Recommended task row puts THAT task aside for today — a choice on
-  // a row of the list the supplier is working through, never the close of a notice.
-  'app/vendor-dashboard/_components/today-v2.tsx': { n: 1, why: FLOW },
+  // a row of the list the supplier is working through, never the close of a notice. The row of a report about a booking
+  // (30 Dec 2026) is put aside the same way, beside its "Open".
+  'app/vendor-dashboard/_components/today-v2.tsx': { n: 2, why: FLOW },
   'app/[slug]/_components/selfie-capture.tsx': { n: 2, why: FLOW },
   'app/[slug]/_components/use-on-profile.tsx': { n: 1, why: FLOW },
   'app/[slug]/pabuya/_components/gift-record-sheet.tsx': { n: 1, why: SHEET },

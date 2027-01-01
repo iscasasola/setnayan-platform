@@ -1,3 +1,8 @@
+import { reportAbout } from '@/lib/force-majeure';
+import { readListedPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
+import { routes } from '@/lib/routes';
+import { reportSaid } from '@/lib/booking-report';
 import type { NewDayHolds } from '@/lib/new-day-holds';
 import 'server-only';
 
@@ -53,7 +58,10 @@ import {
   readDeclinedDepositIds,
   readBookingsAwaitingCompletion,
   readDateChangeAsks,
+  readBookingEndAsks,
   readChangeOrderAsks,
+  readOpenReports,
+  readOpenDeliveryReports,
   readDeletionRequests,
   readLaterPaymentsAwaiting,
   readDepositsAwaitingAcknowledgement,
@@ -211,6 +219,16 @@ export type WhatsNewCard =
       deltaPhp: number;
       askedAt: string;
     }
+  /** The couple asks to end a booking with a confirmed payment; answered on the client's page (`lib/booking-end.ts`). */
+  | {
+      kind: 'booking_end';
+      id: string;
+      eventId: string;
+      coupleName: string;
+      eventDate: string | null;
+      answerUntil: string;
+      askedAt: string;
+    }
   /*
     THE BOOKING ASK WHOSE WINDOW CLOSED. Its own kind, because it is not a
     question any more: `vendor_agree_to_lock` expires LAZILY — only on the answer
@@ -259,6 +277,22 @@ export type WhatsNewCard =
       /** 1–5, or null when unreadable. Decides the card's words AND its colour. */
       rating: number | null;
       createdAt: string;
+    }
+  /*
+    THE COUPLE REPORTED A PROBLEM WITH THIS SHOP to Setnayan (`force_majeure_flags`), and it is not settled. The row says that
+    and what it is about, never what they wrote: only the hosts and Setnayan read that.
+  */
+  | {
+      kind: 'report';
+      id: string;
+      eventId: string;
+      eventName: string;
+      /** "Supplier cancellation", or null when they chose "Other". */
+      about: string | null;
+      createdAt: string;
+      threadHref: string | null;
+      /** A report about the delivery: this shop may read what they wrote, on the client's page. */
+      wordsHref?: string;
     }
   | {
       kind: 'dispute';
@@ -500,7 +534,7 @@ export async function fetchVendorOverviewData(
   supabase: SupabaseClient,
   vendorProfileId: string,
   services: string[],
-  /** The shop's own login is looking (not a helper): it can confirm a later payment. */
+  /** May the reader confirm a later payment (`confirm_vendor_payment`)? The owner, a Shop Manager and whoever has the client. */
   ownLogin = true,
 ): Promise<VendorOverviewData> {
 
@@ -567,11 +601,14 @@ export async function fetchVendorOverviewData(
     readDateChangeAsks(admin, vendorProfileId),
     readLaterPaymentsAwaiting(admin, vendorProfileId, ownLogin),
     readChangeOrderAsks(admin, vendorProfileId),
+    readOpenReports(admin, vendorProfileId),
+    readOpenDeliveryReports(admin, vendorProfileId),
+    readBookingEndAsks(admin, vendorProfileId),
   ]);
 
   const [
     [threadsRead, reviews, contracts, roomRead, disputes, meetingsRead, quotesRead],
-    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead, laterPayments, changeAsks],
+    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead, laterPayments, changeAsks, reports, deliveryReports, endAsks],
   ] = await Promise.all([ownReads, adminReads]);
 
   const threads = threadsRead.threads;
@@ -696,7 +733,10 @@ export async function fetchVendorOverviewData(
     !declinedRead.complete ||
     !dateChangeRead.complete ||
     !laterPayments.complete ||
-    !changeAsks.complete;
+    !changeAsks.complete ||
+    !reports.complete ||
+    !deliveryReports.complete ||
+    !endAsks.complete;
 
   /*
     THE ASK SPLITS BY ITS OWN MATERIALIZED DEADLINE. `fetchLockAgreementRequests`
@@ -727,6 +767,9 @@ export async function fetchVendorOverviewData(
       ...dateChangeRead.rows.map((r) => r.event_id),
       ...laterPayments.rows.map((r) => r.event_id),
       ...changeAsks.rows.map((r) => r.event_id),
+      ...reports.rows.map((r) => r.event_id),
+      ...deliveryReports.rows.map((r) => r.event_id),
+      ...endAsks.rows.map((r) => r.event_id),
       // The four kinds added with the desk. Their event ids all come from rows
       // the vendor's OWN session returned; the meta read is admin-scoped
       // enrichment of ids already proved, never a way to reach a new event.
@@ -866,6 +909,19 @@ export async function fetchVendorOverviewData(
       description: c.description,
       deltaPhp: Number(c.delta_amount_php),
       askedAt: c.created_at,
+    });
+  }
+
+  for (const a of endAsks.rows) {
+    const meta = eventMeta.get(a.event_id);
+    whatsNew.push({
+      kind: 'booking_end',
+      id: `end-${a.ask_id}`,
+      eventId: a.event_id,
+      coupleName: meta?.displayName ?? 'A client',
+      eventDate: meta?.eventDate ?? null,
+      answerUntil: a.answer_until,
+      askedAt: a.asked_at,
     });
   }
 
@@ -1029,6 +1085,33 @@ export async function fetchVendorOverviewData(
     });
   }
 
+  for (const r of reports.rows) {
+    const thread = acceptedThreads.find((t) => t.event_id === r.event_id);
+    whatsNew.push({
+      kind: 'report',
+      id: `rpt-${r.flag_id}`,
+      eventId: r.event_id,
+      eventName: eventMeta.get(r.event_id)?.displayName ?? 'A client',
+      about: reportAbout(r.flag_type),
+      createdAt: r.created_at,
+      threadHref: thread ? supplierChatHref(r.event_id, thread.thread_id) : null,
+    });
+  }
+
+  for (const r of deliveryReports.rows) {
+    const thread = acceptedThreads.find((t) => t.event_id === r.event_id);
+    whatsNew.push({
+      kind: 'report',
+      id: `rpt-${r.dispute_id}`,
+      eventId: r.event_id,
+      eventName: eventMeta.get(r.event_id)?.displayName ?? 'A client',
+      about: reportSaid(r.category),
+      createdAt: r.created_at,
+      threadHref: thread ? supplierChatHref(r.event_id, thread.thread_id) : null,
+      wordsHref: routes.vendorDashboard.clients.detail(r.event_id),
+    });
+  }
+
   // Newest first across every card type.
   whatsNew.sort(
     // OLDEST WAITING FIRST (design § 2.4 EXTEND 3). The shipped order was
@@ -1092,6 +1175,8 @@ export async function fetchVendorOverviewData(
     .filter((b) => new Date(`${b.bookedDate}T00:00:00`).getTime() >= today.getTime())
     .sort((a, b) => a.bookedDate.localeCompare(b.bookedDate));
   const firstDate = ahead[0]?.bookedDate ?? null;
+  const shown = ahead.filter((b, i) => i < 5 || b.bookedDate === firstDate);
+  const nextPlaces = await readListedPlaces(vendorProfileId, shown.map((b) => ({ eventId: b.eventId, booked: true })));
   const toRow = (b: (typeof roomBookings)[number]): UpcomingEventRow => {
       const meta = eventMeta.get(b.eventId);
       const inDays = daysUntil(b.bookedDate) ?? 0;
@@ -1115,7 +1200,7 @@ export async function fetchVendorOverviewData(
         eventId: b.eventId,
         eventName: b.eventName,
         date: b.bookedDate,
-        place: placeLabel(meta?.venue ?? null, meta?.region ?? null),
+        place: placeLabel(shopPlaceNames(nextPlaces.get(b.eventId) ?? []), meta?.region ?? null),
         category: requestLabel(askedNames, b.eventId, services),
         inDays,
         href: door.href,
@@ -1270,7 +1355,7 @@ export async function fetchVendorEarningsSummary(
     (async () => {
       // Paged to the server's exact count (`lib/vendor-payday-read.ts`): one
       // capped request made these totals silently short past 1,000 rows.
-      const read = await readVendorPaydayInstallments(supabase, { ledgerAdmin: admin });
+      const read = await readVendorPaydayInstallments(supabase, { ledgerAdmin: admin, shop: vendorProfileId });
       if (!read.complete) {
         logQueryError('vendor-overview: vendor_payday_installments', {
           message: read.error ?? `read ${read.rows.length} rows without reaching the server count`,
@@ -1286,7 +1371,7 @@ export async function fetchVendorEarningsSummary(
 
   return {
     earnedThisYearPhp: ytdTotal,
-    bookingCount: earnings?.length ?? 0,
+    bookingCount: earnings?.filter((e) => !e.refund).length ?? 0,
     earningsMeasured: earnings !== null,
     confirmedPhp: payday?.totals.confirmedPhp ?? 0,
     expectedPhp: payday?.totals.expectedPhp ?? 0,
@@ -1325,6 +1410,7 @@ export function cardTimestamp(card: WhatsNewCard): Date {
       return new Date(card.requestedAt);
     case 'date_change':
     case 'change_order':
+    case 'booking_end':
       return new Date(card.askedAt);
     case 'later_payment':
       return new Date(card.recordedAt);
@@ -1336,6 +1422,7 @@ export function cardTimestamp(card: WhatsNewCard): Date {
     case 'review':
       return new Date(card.createdAt);
     case 'dispute':
+    case 'report':
       return new Date(card.createdAt);
     // The lapsed ask keeps the answerable card's key on purpose — it must not
     // move when the window closes, only change what it says.
@@ -1563,19 +1650,23 @@ async function fetchLockRequests(
   */
   const loggedBy = new Map<string, Array<{ amount_php: number | string | null; is_deposit_record: boolean | null; method: string | null }>>();
   const lockIds = read.rows.map((r) => r.vendor_id);
+  let loggedRead = true;
   if (lockIds.length > 0) {
     const { data: logged, error: loggedError } = await admin
       .from('event_vendor_payments')
       .select('vendor_id, amount_php, is_deposit_record, method')
       .in('vendor_id', lockIds)
       .eq('is_deposit_record', true);
+    if (loggedError) loggedRead = false;
     if (loggedError) logQueryError('vendor-overview:lockLogged', loggedError, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
     for (const l of (logged ?? []) as Array<{ vendor_id: string; amount_php: number | string | null; is_deposit_record: boolean | null; method: string | null }>) {
       loggedBy.set(l.vendor_id, [...(loggedBy.get(l.vendor_id) ?? []), l]);
     }
   }
+  // 💳 A mark with no payment behind it asks nobody to confirm one. A refused read keeps the row: the yes itself asks again.
+  const withPayment = loggedRead ? read.rows.filter((r) => loggedBy.has(r.vendor_id)) : read.rows;
   const rows = await Promise.all(
-    read.rows.map(async (r) => ({
+    withPayment.map(async (r) => ({
       eventId: r.event_id,
       eventVendorId: r.vendor_id,
       // event_vendors.vendor_name is the vendor's own business name — NOT the

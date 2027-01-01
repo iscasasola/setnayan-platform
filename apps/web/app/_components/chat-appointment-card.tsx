@@ -99,7 +99,7 @@ export function ChatAppointmentCard({
     },
     {
       label: 'Requested by',
-      value: isProposer ? 'You' : viewerRole === 'couple' ? 'The supplier' : 'The couple',
+      value: isProposer ? 'You' : viewerRole === 'couple' ? 'The supplier' : 'The hosts',
     },
   ];
 

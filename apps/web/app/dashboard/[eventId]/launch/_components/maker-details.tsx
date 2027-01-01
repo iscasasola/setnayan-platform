@@ -102,7 +102,7 @@ import { DEFAULT_NAME_STYLE } from '@/lib/name-style';
 import type { StudioHubFacts } from './studio-tools';
 import type { HubMainGround } from '@/lib/hub-canvas';
 import type { MainColourDraft } from '@/lib/main-colours';
-import type { ManagerMethod } from '../../pabuya/_components/pabuya-manager';
+import type { StudioMethod } from '../../pabuya/_components/pabuya-manager';
 import { studioDetailsGroups, studioFullScreenCss, STUDIO_FORM_HEADS, STUDIO_SUPPLIERS_LINE } from '@/lib/studio-details';
 import { guestsSettingsHref } from '@/lib/event-settings-record';
 import { PRINT_KINDLY_REPLY_TIP, PRINT_SCHEDULE_TIP } from '@/lib/studio-prints-six';
@@ -228,7 +228,7 @@ export type MakerDetailsProps = {
     /** Your Event Hub's facts; null = they could not be read (said, never guessed). */
     hub: StudioHubFacts | null;
     /** Every E-Gifts method, as the manager reads them; null = could not be read. */
-    egiftMethods: ManagerMethod[] | null;
+    egiftMethods: StudioMethod[] | null;
     /** Why this seat reads the methods and changes none (`egiftMethodsRefusal`); null = it changes them. */
     egiftsReadOnlyWhy: string | null;
     /** The registry link is saved live by the hosts alone; another seat sees it under What guests see. */

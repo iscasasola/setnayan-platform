@@ -110,7 +110,7 @@ export function HubEventCard({
         <p className="mt-1 truncate text-[19px] font-medium leading-snug" style={{ color: 'rgb(251,251,250)' }}>
           {title}
         </p>
-        <p className="mt-0.5 truncate text-[13.5px]" style={{ color: 'rgba(251,251,250,0.72)' }}>
+        <p className="mt-0.5 break-words text-[13.5px]" style={{ color: 'rgba(251,251,250,0.72)' }}>
           {[day ?? 'Date not set yet', place].filter(Boolean).join(' · ')}
         </p>
       </div>

@@ -494,6 +494,8 @@ export function dayGroupsOf(
     blocks: readonly (DatesBlock & { blockId?: string })[];
     /** The shop's own holds on the day (`locked` closes; `whitelist` is shown on the day, not here). */
     holds: readonly DatesHold[];
+    /** 🔢 Schedules full from the yes on, before a first payment (`lib/agreed-full-days.ts`): no room is left on them. */
+    full?: ReadonlySet<string>;
   },
 ): DayGroup[] {
   return input.pools.map((p) => {
@@ -507,9 +509,11 @@ export function dayGroupsOf(
     const kind = countBarKind(p.style ?? null);
     const fromDb = p.dbTaken !== undefined;
     const unreadQty = fromDb ? p.dbTaken === null : kind === 'pieces' && booked.some((b) => b.quantity === null);
-    const taken = fromDb
+    const agreedFull = input.full?.has(p.poolId) === true;
+    const counted = fromDb
       ? (p.dbTaken ?? 0)
       : (kind === 'pieces' ? booked.reduce((n, b) => n + (b.quantity ?? 1), 0) : booked.filter((b) => b.seat !== false).length) + outside.length;
+    const taken = agreedFull ? Math.max(counted, p.capacity) : counted;
     const allDay = closures.filter((b) => (b.dayPart ?? 'all_day') === 'all_day');
     const held = input.holds.some((h) => h.stateDate === day && h.dayState === 'locked' && mine(h.poolId));
     const closed = allDay.length > 0 || held;
@@ -545,6 +549,9 @@ export function dayGroupsOf(
     // A day the shop holds has no closure row of its own: nothing is on it, and it is not free.
     if (rows.length === 0 && closed) {
       rows.push({ key: 'nothing', kind: 'nothing', title: 'Nothing yet', line: 'The day is held', badge: { tone: 'quiet', word: 'Not available' } });
+    }
+    if (rows.length === 0 && agreedFull) {
+      rows.push({ key: 'nothing', kind: 'nothing', title: 'No more room', line: BOOKED_DATE_HELD_LINE, badge: { tone: 'quiet', word: 'Full' } });
     }
     if (rows.length === 0) {
       rows.push({ key: 'nothing', kind: 'nothing', title: 'Nothing yet', line: `${plural(p.capacity, 'event fits', 'events fit')}`, badge: { tone: 'ok', word: 'Free' } });

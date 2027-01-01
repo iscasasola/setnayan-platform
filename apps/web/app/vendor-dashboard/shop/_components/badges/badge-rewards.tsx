@@ -49,7 +49,7 @@ export function BadgeRewards({
         Badge rewards
       </h2>
       <p className="mt-1 text-sn-base leading-snug text-[color:var(--m-slate-2)]" data-badge-rewards-what="">
-        What your badges gave you. A gift for your couples waits in Promote › Gifts; a free booking fee is used by itself
+        What your badges gave you. A gift for your clients waits in Promote › Gifts; a free booking fee is used by itself
         on your next booking that would carry a fee.
       </p>
       <div className="mt-2">

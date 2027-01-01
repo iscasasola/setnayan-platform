@@ -69,7 +69,7 @@ export type StripInputs = {
   paid: {
     paidPhp: number | null;
     agreedPhp: number | null;
-    next: { amountPhp: number; dueText: string | null; check: boolean; late: boolean; estimated?: true } | null;
+    next: { amountPhp: number; dueText: string | null; check: boolean; late: boolean; estimated?: true; toAgree?: true } | null;
     /** Everything they logged that waits for this shop (`clientPaymentView`), so this box and the plan row say one sum. */
     waitingPhp?: number;
   } | null;
@@ -114,9 +114,9 @@ function moneyBox(i: StripInputs): StripBox {
     const sub = next
       ? next.check
         ? { text: `${i.peso(i.paid.waitingPhp || next.amountPhp)} to confirm`, tone: 'needs' as const }
-        : next.estimated
+        : next.estimated && !next.toAgree
           ? { text: ['Estimated', i.peso(next.amountPhp), estimatedDay(next.dueText)].filter(Boolean).join(' · '), tone: 'quiet' as const }
-        : { text: `${i.peso(next.amountPhp)} · ${next.dueText ?? 'to collect'}`, tone: next.late ? ('danger' as const) : ('quiet' as const) }
+        : { text: `${i.peso(next.amountPhp)} · ${next.toAgree ? 'to agree' : (next.dueText ?? 'to collect')}`, tone: next.late ? ('danger' as const) : ('quiet' as const) }
       : i.paid.waitingPhp
         ? { text: `${i.peso(i.paid.waitingPhp)} to confirm`, tone: 'needs' as const }
         : null;

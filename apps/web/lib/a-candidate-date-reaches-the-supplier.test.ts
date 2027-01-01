@@ -62,7 +62,8 @@ test('the opening message names the candidate day instead of "no date yet"', asy
   const days = eventDaysConsidered(walk);
   assert.equal(days, 'May 22, 2027');
   const body = supplierInquiryBody(profile, { dated: false, candidateDays: days });
-  assert.match(body, /we're considering May 22, 2027/);
+  // One person's own birthday: "I'm planning a birthday", never "We're planning our birthday" (walk 31 Dec 2026).
+  assert.match(body, /^Hi! I'm planning a birthday — I'm considering May 22, 2027 — /);
   assert.doesNotMatch(body, /no date yet/);
   assert.match(supplierInquiryBody(profile, { dated: false }), /no date yet/, 'truly no date still says so');
   const read = (p: string) => stripComments(readFileSync(join(import.meta.dirname, '..', p), 'utf8'));
@@ -86,5 +87,5 @@ test('a couple who knows only the month: the message, the chat head and the ask 
   // The head says the months; no free or busy is judged for them, and it is never "No date yet".
   assert.match(chat, /const options = ev && !ev\.event_date \? eventDateOptionWords\(chatDateOptions\(ev\)\) : null;\s*if \(options\) return \{ kind: 'options', words: options \};\s*if \(!ev\?\.event_date\) return \{ kind: 'no_date' \};/);
   assert.match(chat, /dayAnswer\.kind === 'options' \|\|[^?]*\? null : threadDayIsOpen/);
-  assert.match(read('lib/supplier-event-lines.server.ts'), /location: ev\?\.venue_name\?\.trim\(\) \|\| regionLabel\(ev\?\.region\)/);
+  assert.match(read('lib/supplier-event-lines.server.ts'), /location: shopPlaceNames\(places\.get\(eventId\) \?\? \[\]\) \?\? regionLabel\(ev\?\.region\)/);
 });

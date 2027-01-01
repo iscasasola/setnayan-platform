@@ -136,7 +136,7 @@ test('refused: the COUPLE\'s line quotes the supplier, and NEITHER side is asked
   assert.equal(c.now.needsYou, false);
   assert.equal(c.reply, null);
   const v = only('vendor', pay({ dispute }));
-  assert.equal(v.now.text, 'You said it never reached you · “Nothing in BPI yet” · Setnayan is checking');
+  assert.equal(v.now.text, 'The shop said it never arrived · “Nothing in BPI yet” · Setnayan is checking');
   assert.equal(v.now.needsYou, false, 'answered — the buttons go away by themselves');
   assert.equal(v.reply, null);
 });

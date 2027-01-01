@@ -190,7 +190,9 @@ export async function applyApplicationDecision(
       break;
     }
     case 'rejected': {
-      toState = 'rejected';
+      // 🔁 A renewal sent back asks for a new copy; the approval the shop already has stands until its own day (the
+      // daily pass decides that, never a send-back). Taking a badge away is "demoted", an admin's own press.
+      toState = fromState === 'verified' ? 'verified' : 'rejected';
       appStatus = 'rejected';
       appDecision = 'rejected';
       if (!input.reason) {

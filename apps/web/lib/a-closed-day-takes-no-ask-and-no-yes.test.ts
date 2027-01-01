@@ -58,7 +58,9 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
 const TODAY = '2026-11-14';
-const DAY = '2027-12-12';
+/** The next 12 December: one of the doors asks the real clock, and a day too far ahead is refused too. */
+const NOW = new Date().toISOString();
+const DAY = `${Number(NOW.slice(0, 4)) + (NOW.slice(5, 10) < '12-10' ? 0 : 1)}-12-12`;
 const facts = (over: Partial<ClosedDayFacts> = {}): ClosedDayFacts => ({
   pools: [{ poolId: 'cater', capacity: 1 }],
   bookings: [],
@@ -201,7 +203,7 @@ test('3 · every ask door asks the closed-day check before its write', () => {
   assert.ok(cCheck < at(chat, "lock_request_state: 'pending'"), 'chat lock: check before the ask');
   assert.match(chat.slice(cCheck - 700, cCheck), /action === 'book' \|\| action === 'request'/, 'chat lock: an ask AND a booking are checked');
   const deal = read('app/_components/negotiation-actions.ts');
-  assert.match(deal, /outcome\.status === 'date_closed'\) \{\s*failBack\(CLOSED_DAY_COUPLE_MESSAGE\)/, 'lockDeal says why');
+  assert.match(deal, /outcome\.status === 'date_closed'\) \{\s*return failBack\(CLOSED_DAY_COUPLE_MESSAGE\)/, 'lockDeal says why');
 });
 
 test('3b · the supplier’s yes asks the closed-day check before the RPC that books', () => {

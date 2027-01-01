@@ -439,7 +439,7 @@ export function supplierFirstPaymentStatus(args: {
     return { state: 'confirmed', line: `You asked for ${asked}. They recorded ${got}, and you confirmed it.` };
   }
   if (args.declinedAt) {
-    return { state: 'refused', line: `You asked for ${asked}. They recorded ${got}; you said it hasn't reached you.` };
+    return { state: 'refused', line: `You asked for ${asked}. They recorded ${got}; the shop said it hasn't arrived.` };
   }
   if (args.recordedPhp !== null && Math.round(args.recordedPhp * 100) < min) {
     // Only a deposit recorded before the minimum was enforced can land here.
@@ -619,6 +619,9 @@ export type NextQuoteInstallment = {
   /** `paymentWaits`: its day is not known, so it is not due yet. */
   waits: boolean;
   isFirstPayment: boolean;
+  /** The whole of this payment, and the money that covers the plan up to and with it. */
+  rowCentavos: number;
+  throughCentavos: number;
 };
 
 /**
@@ -682,6 +685,8 @@ export function nextQuoteInstallment(
         dueOnISO: row.dueOnISO,
         waits: paymentWaits(row),
         isFirstPayment: row.isFirstPayment,
+        rowCentavos: row.amountCentavos,
+        throughCentavos: cumulative,
       };
     }
   }
@@ -757,6 +762,11 @@ export type MoneyStepInput = {
    * every logged row; `recordedFirstCentavos` is the `is_deposit_record` row.
    */
   ledger: { count: number; paidCentavos: number; recordedFirstCentavos: number | null } | null;
+  /**
+   * The next payment was paid and is open again because the shop gave the money back: it has no day until the shop asks
+   * for it, and then the day it asked for.
+   */
+  reopened?: { asked: boolean; dayISO: string | null } | null;
 };
 
 export type MoneyStep =
@@ -810,6 +820,8 @@ export type MoneyStep =
       /** Its rule in words, said when there is no date yet. */
       dueText?: string;
       dueOnISO: string | null;
+      /** Open again because the money went back: there is no day to say. */
+      toAgree?: true;
     }
   | { kind: 'paid_in_full'; paidCentavos: number };
 
@@ -830,8 +842,24 @@ function laterStep(
   firstConfirmed: boolean,
   today: string | null,
   ofPackage = false,
+  reopened: MoneyStepInput['reopened'] = null,
 ): MoneyStep {
-  const next = nextQuoteInstallment(terms, paidCentavos);
+  const quoted = nextQuoteInstallment(terms, paidCentavos);
+  if (quoted && reopened && !reopened.asked) {
+    return {
+      kind: 'installment_not_due_yet',
+      action: 'log_payment',
+      label: `${quoted.label} · to agree`,
+      installmentLabel: quoted.label,
+      amountCentavos: quoted.amountCentavos,
+      firstConfirmed,
+      dueOn: null,
+      dueOnISO: null,
+      toAgree: true,
+    };
+  }
+  const askedOn = reopened?.dayISO ? shortDate(new Date(`${reopened.dayISO}T00:00:00Z`)) : null;
+  const next = quoted && reopened ? { ...quoted, waits: false, dueOnISO: reopened.dayISO, dueOn: askedOn, dueText: askedOn ?? 'now' } : quoted;
   if (next) {
     const state = next.waits ? 'not_due_yet' : installmentDueState(next.dueOnISO, today);
     if (state === 'not_due_yet') {
@@ -890,7 +918,7 @@ export function moneyStep(input: MoneyStepInput): MoneyStep {
   if (dep === undefined) return { kind: 'unknown' };
   const today = input.today ?? null;
   const paid = input.ledger ? input.ledger.paidCentavos : null;
-  if (dep.acknowledgedAt) return laterStep(input.terms, paid, true, today, input.ofPackage);
+  if (dep.acknowledgedAt) return laterStep(input.terms, paid, true, today, input.ofPackage, input.reopened);
   if (dep.recordedAt && dep.declinedAt) {
     return {
       kind: 'first_payment_due',
@@ -908,7 +936,7 @@ export function moneyStep(input: MoneyStepInput): MoneyStep {
   // Money already logged with no deposit recorded (older rows, or the Budget
   // page's "already paid"): `decideDepositRecord` will not record it again, so
   // the next step is the next installment after it.
-  if (input.ledger.count > 0) return laterStep(input.terms, paid, false, today, input.ofPackage);
+  if (input.ledger.count > 0) return laterStep(input.terms, paid, false, today, input.ofPackage, input.reopened);
   return {
     kind: 'first_payment_due',
     action: 'record_deposit',
@@ -949,18 +977,21 @@ export function moneyStepLine(
       if (step.resend) {
         return couple
           ? `${otherName} says your first payment hasn't reached them. Your record is kept — send it again.`
-          : `You said the first payment hasn't reached you. Waiting for the couple to send it again.`;
+          : `The shop said the first payment hasn't arrived. Waiting for the hosts to send it again.`;
       }
       // ✍ Live walk M9 (9 Dec 2026): with no amount read, "Waiting for the the payment first payment". The amount sits
       // in the line only when there is one.
-      if (step.amountCentavos === null) return couple ? 'First payment — due now' : 'Waiting for the first payment';
+      if (step.amountCentavos === null) {
+        // Nothing says when it is due either: Budget counts it under "Nothing is due" (walk 31 Dec 2026).
+        return couple ? `The first payment comes next.${beside.planShown ? '' : ' No amount is set yet.'}` : 'Waiting for the first payment';
+      }
       return couple
         ? `First payment ${pesoFromCentavos(step.amountCentavos)} — due now`
         : `Waiting for the ${pesoFromCentavos(step.amountCentavos)} first payment`;
     case 'first_payment_sent':
       return couple
         ? `${amt(step.recordedCentavos)} recorded — waiting for ${otherName} to confirm`
-        : `${amt(step.recordedCentavos)} recorded by the couple — confirm once it reaches you`;
+        : `${amt(step.recordedCentavos)} recorded by the hosts — confirm once it reaches you`;
     case 'installment_due': {
       // OVERDUE — the mirror of "not due yet", said plainly. No consequence is
       // named because the code implements none: no fee, no cancellation, no
@@ -970,7 +1001,7 @@ export function moneyStepLine(
         const when = step.dueOn ? ` was due ${step.dueOn}` : ' is past its due date';
         return couple
           ? `Overdue · ${step.installmentLabel}${amt2}${when}`
-          : `Overdue · ${step.installmentLabel}${amt2}${when} — not recorded by the couple`;
+          : `Overdue · ${step.installmentLabel}${amt2}${when} — not recorded by the hosts`;
       }
       const lead = step.firstConfirmed ? 'First payment confirmed. ' : '';
       // A7-33: no schedule to read (or the ledger was refused) — never "Amount to pay: Next payment", a label with no
@@ -984,21 +1015,21 @@ export function moneyStepLine(
             : `${lead}This package has no payment dates yet. You can ask for a payment when one is due.`;
         }
         return couple
-          ? `${lead}No payment amount is set yet.${records ? ' Record each payment as you make it.' : ''}`
-          : `${lead}No payment amount is set yet for the couple.`;
+          ? `${lead}The next payment has no set amount yet.${records ? ' Record each payment as you make it.' : ''}`
+          : `${lead}No payment amount is set yet for the hosts.`;
       }
       const what = step.amountCentavos === null ? step.label : `${step.label} · ${pesoFromCentavos(step.amountCentavos)}`;
-      return couple ? `${lead}Amount to pay: ${what}` : `${lead}Next from the couple: ${what}`;
+      return couple ? `${lead}Amount to pay: ${what}` : `${lead}Next from the hosts: ${what}`;
     }
     case 'installment_not_due_yet': {
       // NOTHING IS OWED TODAY. The next date is still named, so the couple can
       // see what is coming — but no due-now call to action rides beside it.
       const amt3 = step.amountCentavos === null ? '' : ` ${pesoFromCentavos(step.amountCentavos)}`;
       const by = step.dueOn ?? step.dueText;
-      const when = by ? ` due ${by}` : '';
+      const when = step.toAgree ? ' · to agree' : by ? ` due ${by}` : '';
       return couple
         ? `Nothing due now · ${step.installmentLabel}${amt3}${when}`
-        : `Nothing due from the couple now · ${step.installmentLabel}${amt3}${when}`;
+        : `Nothing due from the hosts now · ${step.installmentLabel}${amt3}${when}`;
     }
     case 'paid_in_full':
       return `Paid in full — ${pesoFromCentavos(step.paidCentavos)}`;
@@ -1016,11 +1047,11 @@ export const DEFAULT_QUOTE_NOTE_TAIL =
 
 /**
  * The quote's note as the page should show it. A supplier's own words are
- * always shown; the DEFAULT note's pre-booking sentence is dropped once the
- * booking is real, because it is no longer true.
+ * always shown; the DEFAULT note's sentence about accepting is dropped once the
+ * quote is accepted: there is nothing left to accept.
  */
-export function quoteNoteShown(body: string | null | undefined, booked: boolean): string {
+export function quoteNoteShown(body: string | null | undefined, accepted: boolean): string {
   const text = (body ?? '').trim();
-  if (!booked || !text.endsWith(DEFAULT_QUOTE_NOTE_TAIL)) return text;
+  if (!accepted || !text.endsWith(DEFAULT_QUOTE_NOTE_TAIL)) return text;
   return text.slice(0, text.length - DEFAULT_QUOTE_NOTE_TAIL.length).trim();
 }

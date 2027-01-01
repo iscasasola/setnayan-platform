@@ -18,7 +18,7 @@
  *
  * Pure: the page reads, this words. 🔒 lib/shop-services-summary.test.ts
  */
-import { DAY_OF_MODULES, familiesForServices, resolveDayOfFamily, type DayOfFamily } from '@/lib/vendor-dayof-modules';
+import { DAY_OF_MODULES, startingToolsFor } from '@/lib/vendor-dayof-modules';
 import { serviceReach } from '@/lib/service-reach';
 import type { ServicePricingRow } from '@/lib/smart-sort';
 import { formatCount } from '@/lib/format-number';
@@ -56,10 +56,7 @@ const SCANNER_ID = 'qr_scanner';
 
 /** The tools an event booked for these service keys starts with — the Hub's own defaults, per service. */
 export function serviceToolsOf(keys: readonly string[]): { tools: string[]; scanner: string | null } {
-  let fams: Set<DayOfFamily> = familiesForServices(keys);
-  // The Hub's own fallback for a shop whose services name no family: it runs as `setup` (`resolveDayOfFamily`).
-  if (fams.size === 0) fams = new Set([resolveDayOfFamily(keys)]);
-  const on = DAY_OF_MODULES.filter((m) => m.defaultOnFor.some((f) => fams.has(f)));
+  const on = DAY_OF_MODULES.filter(startingToolsFor(keys));
   return {
     tools: on.filter((m) => m.id !== SCANNER_ID).map((m) => m.label),
     scanner: on.find((m) => m.id === SCANNER_ID)?.label ?? null,

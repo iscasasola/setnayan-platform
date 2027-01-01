@@ -241,7 +241,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
       ) : justInvited ? (
         <Banner kind="success">Marked invitation sent.</Banner>
       ) : justAccepted ? (
-        <Banner kind="success">Saved their yes. Added to your guest list.</Banner>
+        <Banner kind="success">Saved their yes. They’re marked attending on your guest list.</Banner>
       ) : justDeclined ? (
         <Banner kind="info">Saved their reply.</Banner>
       ) : null}
@@ -409,8 +409,8 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
 
       {/* 📐 DESIGN TEMPLATE (14 Nov 2026, rule 7): one line and the way to the list; the rest behind ⓘ. */}
       <div className="flex flex-wrap items-center justify-center gap-x-2 text-xs text-ink/70">
-        <InfoTip label="Sponsors who accept are auto-added to your guest list." labelAs="span" labelClassName="text-ink/70">
-          With their sponsor role + RSVP marked Attending. Edit them anytime from your guest list.
+        <InfoTip label="Sponsors you add here are on your guest list." labelAs="span" labelClassName="text-ink/70">
+          With their sponsor role, from the moment you add them. When you save their yes, they’re marked attending. Edit them anytime from your guest list.
         </InfoTip>
         <Link href={`/dashboard/${eventId}/guests`} className="inline-flex min-h-11 items-center font-medium text-terracotta-700">
           Your guest list

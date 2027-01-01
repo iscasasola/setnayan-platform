@@ -28,6 +28,7 @@ import { disputesOutcomeLine } from './_components/outcome-line';
 import { KpiStatCard } from '@/app/admin/_components/kpi-stat-card';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 
+import { settledBookingsOf } from '@/lib/booking-report.server';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { isFullAdmin } from '@/lib/admin/full-admin.server';
 import { DepositDisputesSection } from './_components/deposit-disputes-section';
@@ -75,6 +76,11 @@ type DisputeRow = {
   vendor_profile_id: string;
   payout_id: string | null;
   order_id: string | null;
+  /** The booking it is about, and its event. Null on a report from before bookings were named. */
+  event_id: string | null;
+  event_vendor_id: string | null;
+  /** The order's event, for a report from before bookings were named. */
+  order: { event_id: string | null } | null;
   opened_by_user_id: string | null;
   category:
     | 'no_show'
@@ -191,7 +197,7 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
   let listQuery = admin
     .from('vendor_disputes')
     .select(
-      'dispute_id,public_id,vendor_profile_id,payout_id,order_id,opened_by_user_id,category,description,status,resolved_at,resolution_notes,counts_toward_demotion,vendor_contest,vendor_contested_at,created_at',
+      'dispute_id,public_id,vendor_profile_id,payout_id,order_id,event_id,event_vendor_id,order:orders!vendor_disputes_order_id_fkey(event_id),opened_by_user_id,category,description,status,resolved_at,resolution_notes,counts_toward_demotion,vendor_contest,vendor_contested_at,created_at',
     )
     .order('created_at', { ascending: false })
     .limit(LIST_LIMIT);
@@ -202,7 +208,7 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
     logQueryError('AdminDisputesPage (vendor_disputes)', listError);
   }
   // NULL, not []: a refused read must stay distinguishable from a real zero.
-  const listRows = listData as DisputeRow[] | null;
+  const listRows = ((listData ?? null) as unknown as DisputeRow[] | null)?.map((r) => ({ ...r, event_id: r.event_id ?? r.order?.event_id ?? null })) ?? null;
   const rows = listRows ?? [];
 
   // Resolution lookups — one round-trip per FK table, keyed on the
@@ -214,11 +220,13 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
     new Set(rows.map((r) => r.opened_by_user_id).filter((v): v is string => Boolean(v))),
   );
 
+  const eventIds = Array.from(new Set(rows.map((r) => r.event_id).filter((v): v is string => Boolean(v))));
+
   // The vendor-name + opener-user FK lookups both derive from `rows` but not
   // from each other — one parallel batch instead of two serial round-trips
   // (owner perf pass 2026-06-03). An empty id list resolves to {data:[]} with
   // no query (same pattern as vendor-dashboard/bookings).
-  const [{ data: vendorData, error: vendorErr }, { data: openerData, error: openerErr }] = await Promise.all([
+  const [{ data: vendorData, error: vendorErr }, { data: openerData, error: openerErr }, { data: eventData, error: eventErr }] = await Promise.all([
     vendorIds.length > 0
       ? admin
           .from('vendor_profiles')
@@ -231,7 +239,14 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
           .select('user_id, display_name, email')
           .in('user_id', openerIds)
       : Promise.resolve({ data: [], error: null }),
+    eventIds.length > 0
+      ? admin.from('events').select('event_id, display_name').in('event_id', eventIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  // Still open while the booking is already settled: the row says which, so it is not forgotten.
+  const settledBookings = await settledBookingsOf(admin, rows.filter((r) => r.status === 'open'));
+  if (eventErr) logQueryError('AdminDisputesPage (events)', eventErr);
+  const eventMap = new Map((eventData ?? []).map((e) => [e.event_id as string, ((e.display_name as string | null) ?? '').trim() || 'An event without a name']));
   // A8·E-4: a refused name / opener read is said on the row — never "Unnamed supplier" with a "Free" chip.
   if (vendorErr) logQueryError('AdminDisputesPage (suppliers)', vendorErr);
   if (openerErr) logQueryError('AdminDisputesPage (openers)', openerErr);
@@ -411,6 +426,8 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
           vendorMap={vendorMap}
           vendorTierMap={vendorTierMap}
           openerMap={openerMap}
+          eventMap={eventMap}
+          settledBookings={settledBookings}
           policyAcksByVendor={policyAcksByVendor}
           handoversByVendor={handoversByVendor}
           quoteVersionsByVendor={quoteVersionsByVendor}
@@ -530,6 +547,8 @@ function DisputesTable({
   vendorMap,
   vendorTierMap,
   openerMap,
+  eventMap,
+  settledBookings,
   policyAcksByVendor,
   handoversByVendor,
   quoteVersionsByVendor,
@@ -541,6 +560,8 @@ function DisputesTable({
   vendorMap: Map<string, string>;
   vendorTierMap: Map<string, VendorTier>;
   openerMap: Map<string, { name: string; email: string | null }>;
+  eventMap: Map<string, string>;
+  settledBookings: Map<string, 'hosts' | 'team'>;
   policyAcksByVendor: Map<string, PolicyAcknowledgement[]> | null;
   handoversByVendor: Map<string, HandoverEvidenceRow[]> | null;
   /** null = the read was refused — each row says so rather than showing nothing. */
@@ -563,7 +584,7 @@ function DisputesTable({
         Icon: Gavel,
         title: 'No disputes here',
         blurb:
-          'A row appears here when a couple says a supplier did not deliver a booking with a Setnayan order, or when the team upholds that. What a couple sends with “Report a problem” goes to Force majeure. The filters above decide which ones you are looking at.',
+          'A row appears here when a couple says a supplier did not deliver, or when the team upholds that. What a couple sends with “Report a problem” goes to Force majeure. The filters above decide which ones you are looking at.',
       }}
       columns={[
         {
@@ -572,6 +593,12 @@ function DisputesTable({
           cell: (r) => (
             <>
               <p className="font-medium text-ink">{r.public_id}</p>
+              {settledBookings.has(r.dispute_id) ? (
+                <p className="mt-1 max-w-[14rem] font-sans text-sn-sm text-ink" data-booking-settled="">
+                  {settledBookings.get(r.dispute_id) === 'hosts' ? 'The hosts say it’s sorted. ' : 'The team marked this booking complete. '}
+                  This report is still open.
+                </p>
+              ) : null}
               {!r.counts_toward_demotion ? (
                 <p className="mt-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70">
                   Excluded from demotion count
@@ -587,6 +614,7 @@ function DisputesTable({
               <span className="block">
                 {vendorMap.get(r.vendor_profile_id) ?? (suppliersUnread ? 'Couldn’t read the supplier' : 'Unnamed supplier')}
               </span>
+              {r.event_id ? <span className="block text-sn-sm font-normal text-ink/70">{eventMap.get(r.event_id) ?? 'Couldn’t read the event'}</span> : null}
               {suppliersUnread ? null : <TierChip tier={vendorTierMap.get(r.vendor_profile_id) ?? 'free'} />}
             </span>
           ),
@@ -624,7 +652,14 @@ function DisputesTable({
             const handovers = handoversByVendor?.get(r.vendor_profile_id) ?? [];
             return (
               <div className="text-ink/80">
-                <p title={r.description}>{truncate(r.description, 80)}</p>
+                {r.description.length > 80 ? (
+                  <details>
+                    <summary className="cursor-pointer">{truncate(r.description, 80)}</summary>
+                    <p className="mt-1 whitespace-pre-wrap">{r.description}</p>
+                  </details>
+                ) : (
+                  <p>{r.description}</p>
+                )}
                 {r.vendor_contest ? (
                   <details className="mt-2">
                     <summary className="inline-flex cursor-pointer select-none items-center gap-1 text-[12px] font-medium text-mulberry">

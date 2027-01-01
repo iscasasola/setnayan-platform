@@ -229,6 +229,8 @@ export type HomePayLine = {
   days: number | null;
   /** `MoneyLine.dueState`. */
   state: 'overdue' | 'due_soon' | 'upcoming' | 'later' | 'settled' | 'none';
+  /** `MoneyLine.toAgree`: the shop gave the money back, and nobody has set a new day. */
+  toAgree?: true;
 };
 
 export type HomeBudgetFacts = {
@@ -300,7 +302,8 @@ export function shortDay(iso: string | null): string | null {
  * How a payment's date reads: "3 days late" · "due today" · "due Fri" (this week) · "due Nov 8" · "pay anytime".
  * `long` adds the date to a weekday ("due Fri, Oct 30") — the detail card has the room.
  */
-export function dueWords(p: Pick<HomePayLine, 'dueDate' | 'days' | 'state'>, long = false): string {
+export function dueWords(p: Pick<HomePayLine, 'dueDate' | 'days' | 'state' | 'toAgree'>, long = false): string {
+  if (p.toAgree) return 'to agree';
   if (!p.dueDate || p.days === null) return 'pay anytime';
   if (p.days < 0 || p.state === 'overdue') {
     const late = Math.max(1, -p.days);
@@ -1037,6 +1040,7 @@ export function homePaysFrom(ledger: { allOk: boolean; lines: readonly MoneyLine
       dueDate: l.dueDate,
       days: l.daysUntilDue,
       state: l.dueState,
+      ...(l.toAgree ? { toAgree: true as const } : {}),
     }));
 }
 

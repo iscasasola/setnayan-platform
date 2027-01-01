@@ -1,4 +1,6 @@
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
+import { entourageWord } from '@/lib/entourage-word';
 import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 import { freePrints } from '@/lib/free-prints';
 import { PRINT_PIECES, PRINT_SET_KEYS, isProPrint, printFileName } from '@/lib/print-pieces';
@@ -15,6 +17,7 @@ import { PrintSaveButton } from '../launch/_components/print-save-button';
 export async function PrintsToSave({ eventId }: { eventId: string }) {
   const [event, ownsPro] = await Promise.all([readPrintEvent(createAdminClient(), eventId), printOwnsPro(eventId)]);
   if (!event) return <ReadFailedLine what="the prints" mark="prints-to-save" />;
+  const solemn = (await eventWordsFor(event.event_type)).solemn;
   // The event's own theme where its file may be saved, else the plain white one every event has.
   const own = printThemeFor(event);
   const theme = isProPrint(own) && !ownsPro ? 'house' : own;
@@ -22,7 +25,8 @@ export async function PrintsToSave({ eventId }: { eventId: string }) {
   const rows = [
     ...PRINT_SET_KEYS.map((key) => ({
       key: key as string,
-      label: PRINT_PIECES[key].label,
+      // 🕯 A wake's Entourage card is "The Pallbearers" (`entourageWord`).
+      label: key === 'entourage' ? `The ${entourageWord(solemn).label}` : PRINT_PIECES[key].label,
       about: PRINT_PIECES[key].size,
       saves: [{ label: 'Save PDF', href: `/api/hub-print/${key}?event=${e}&mode=print&theme=${theme}`, file: printFileName(event.slug, key) }],
     })),

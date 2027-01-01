@@ -10,7 +10,7 @@
  *   3. Two shoe types share the name Loafer (men's and kids'): the shop's list said "Loafer" twice, with two prices and no
  *      way to tell them apart. A shared name now says its line.
  *   4. The Jewellery Maker makes earrings, necklaces and headpieces too: the Toolkit line and its locked panel said
- *      "Couples design their rings".
+ *      "Clients design their rings".
  *   5. The Shoe Maker's How to use it guide skipped its library (it now has one to tick, price and save), and said
  *      "Make a quote and price it yourself" — Make a quote opens with the library's prices filled in.
  */
@@ -55,8 +55,8 @@ test('3 · no two shoe types read the same on the shop’s list', () => {
 });
 
 test('4 · the Jewellery Maker is for rings and jewellery, in the Toolkit and on its locked panel', () => {
-  assert.equal(SPECIALIZED_TOOLS.find((t) => t.key === 'jewelry_tool')?.line, 'Couples design their rings and jewellery in your chat');
-  assert.match(src('app/vendor-dashboard/shop/_components/ring-maker-panel.tsx'), /Couples design their rings and jewellery in your chat/);
+  assert.equal(SPECIALIZED_TOOLS.find((t) => t.key === 'jewelry_tool')?.line, 'Clients design their rings and jewellery in your chat');
+  assert.match(src('app/vendor-dashboard/shop/_components/ring-maker-panel.tsx'), /Clients design their rings and jewellery in your chat/);
 });
 
 test('5 · the Shoe Maker guide sets the library and saves it', () => {

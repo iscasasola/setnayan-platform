@@ -471,7 +471,7 @@ export function PapicCaptureController({
 
 /** The four lines the supplier confirms, each with the mark that says what it is about. */
 const CONSENT = [
-  { icon: Check, line: 'You have the couple’s go-ahead to shoot at this event.' },
+  { icon: Check, line: 'You have the hosts’ go-ahead to shoot at this event.' },
   { icon: Eye, line: 'Only candid event moments — no nudity, harassment, or anything a guest hasn’t agreed to.' },
   { icon: Trash2, line: 'Guests can ask you to delete a shot; the always-on filter also removes explicit content.' },
   { icon: Lock, line: 'Your captures stay in your shop’s event photos; location is never stored.' },

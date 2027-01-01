@@ -73,8 +73,8 @@ test('RW-38 · the supplier is told the booking stands for the couple; a gate is
   const { lockAgreeNotice } = await import('./lock-answer-notice');
   const off = lockAgreeNotice('ok', { feeHeld: true })!.text;
   // ⏳ 9 Dec 2026, decision 4 (option B): the couple is told at the yes — and the words say so.
-  assert.match(off, /The couple has been told\./, 'true to the code: the couple heard the yes');
-  assert.match(off, /it stands for the couple whatever happens/);
+  assert.match(off, /The hosts have been told\./, 'true to the code: the couple heard the yes');
+  assert.match(off, /it stands for the hosts whatever happens/);
   assert.doesNotMatch(off, /open this event/, 'no gate claimed while the gate is off');
   assert.match(lockAgreeNotice('ok', { feeHeld: true, feeLocksEvent: true })!.text, /Paying it opens this event’s details and day-of tools\./);
 });

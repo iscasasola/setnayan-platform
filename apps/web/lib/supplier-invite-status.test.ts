@@ -25,16 +25,16 @@ test('no link ever made → nothing is said', () => {
 
 test('a live link reads as sent, with how long ago, and "no answer yet"', () => {
   const today = supplierInviteStatus({ status: 'pending', sentAt: iso(0), expiresAt: iso(90) }, NOW);
-  assert.deepEqual(today, { key: 'sent', line: 'Link sent today · no answer yet', tone: 'warn' });
+  assert.deepEqual(today, { key: 'sent', line: 'Link made today · no answer yet', tone: 'warn' });
   const yesterday = supplierInviteStatus({ status: 'pending', sentAt: iso(-1), expiresAt: iso(89) }, NOW);
-  assert.equal(yesterday?.line, 'Link sent yesterday · no answer yet');
+  assert.equal(yesterday?.line, 'Link made yesterday · no answer yet');
   const older = supplierInviteStatus({ status: 'pending', sentAt: iso(-12), expiresAt: iso(78) }, NOW);
-  assert.equal(older?.line, 'Link sent 12 days ago · no answer yet');
+  assert.equal(older?.line, 'Link made 12 days ago · no answer yet');
 });
 
 test('a link never opened says so — the couple is told it was not opened (owner 2026-10-10)', () => {
   const s = supplierInviteStatus({ status: 'pending', sentAt: iso(-5), expiresAt: iso(85), openedAt: null }, NOW);
-  assert.deepEqual(s, { key: 'sent', line: 'Link sent 5 days ago · not opened yet', tone: 'warn' });
+  assert.deepEqual(s, { key: 'sent', line: 'Link made 5 days ago · not opened yet', tone: 'warn' });
 });
 
 test('a link they opened but did not answer says they opened it', () => {
@@ -49,7 +49,7 @@ test('an opened link past its date still reads as run out, not as opened', () =>
 
 test('a sent date that cannot be read drops the "ago", never invents one', () => {
   const s = supplierInviteStatus({ status: 'pending', sentAt: null, expiresAt: iso(10) }, NOW);
-  assert.equal(s?.line, 'Link sent · no answer yet');
+  assert.equal(s?.line, 'Link made · no answer yet');
 });
 
 test('a declined link tells the couple, in red', () => {

@@ -82,7 +82,10 @@
  *    the Milestone source.
  */
 
+import { PLAN_PAYMENT_COLUMNS } from '@/lib/plan-payments';
 import { readRegisteredAfter } from './registered-after';
+import { keptPhp, reopenedByRefund } from './refunds-taken-off';
+import { refundsTakenOff } from './refunds-taken-off-read';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CONFIRMED_VENDOR_STATUSES } from './events';
 import { completeByDate, DOCUMENT_META, type PaperworkDocumentType } from './paperwork';
@@ -270,8 +273,11 @@ type VendorLineItemRow = {
 };
 
 type EventVendorPaymentRow = {
+  vendor_id: string;
   line_item_id: string | null;
   amount_php: string | number;
+  vendor_confirmed_at: string | null;
+  is_deposit_record: boolean | null;
 };
 
 type EventVendorNameRow = {
@@ -353,7 +359,7 @@ async function fetchPaymentItems(
       .not('due_date', 'is', null),
     supabase
       .from('event_vendor_payments')
-      .select('line_item_id, amount_php')
+      .select(`vendor_id, line_item_id, ${PLAN_PAYMENT_COLUMNS}`)
       .eq('event_id', eventId)
       // A payment the supplier says never arrived settles nothing: its milestone is still owed.
       .is('payment_refused_at', null),
@@ -370,14 +376,20 @@ async function fetchPaymentItems(
   }
   const lineItems = (lineItemsRes.data ?? []) as VendorLineItemRow[];
   if (lineItems.length === 0) return [];
+  const payments = await refundsTakenOff((paymentsRes.data ?? []) as EventVendorPaymentRow[]);
+  if (payments === null) return null; // logged by its reader
 
   // Sum payments per line so fully-covered milestones drop out (same rule
   // as renderBudgetIcs — keep the agenda focused on still-owed money).
   const paidByLine = new Map<string, number>();
-  for (const p of (paymentsRes.data ?? []) as EventVendorPaymentRow[]) {
+  for (const p of payments) {
     if (!p.line_item_id) continue;
-    paidByLine.set(p.line_item_id, (paidByLine.get(p.line_item_id) ?? 0) + toPhp(p.amount_php));
+    paidByLine.set(p.line_item_id, (paidByLine.get(p.line_item_id) ?? 0) + keptPhp(p));
   }
+  // 💸 Paid, and open again because the shop gave the money back: it has no day, so it is no milestone.
+  const noDay = new Set(
+    lineItems.filter((r) => reopenedByRefund(toPhp(r.amount_php), payments.filter((p) => p.line_item_id === r.line_item_id))).map((r) => r.line_item_id),
+  );
 
   // Batched vendor-name lookup; RLS already scopes event_vendors to the host.
   const vendorIds = Array.from(new Set(lineItems.map((r) => r.vendor_id)));
@@ -408,7 +420,7 @@ async function fetchPaymentItems(
   // Each supplier's FIRST still-owed line (its earliest due) — the one a booking task stands for (planning-twins).
   const firstLineOf = new Map<string, { id: string; due: string }>();
   for (const row of lineItems) {
-    if (!row.due_date || !owingVendor.has(row.vendor_id)) continue;
+    if (!row.due_date || noDay.has(row.line_item_id) || !owingVendor.has(row.vendor_id)) continue;
     const amt = toPhp(row.amount_php);
     if (amt > 0 && (paidByLine.get(row.line_item_id) ?? 0) >= amt) continue;
     const cur = firstLineOf.get(row.vendor_id);
@@ -417,7 +429,7 @@ async function fetchPaymentItems(
 
   const items: PreparationItem[] = [];
   for (const row of lineItems) {
-    if (!row.due_date || !owingVendor.has(row.vendor_id)) continue;
+    if (!row.due_date || noDay.has(row.line_item_id) || !owingVendor.has(row.vendor_id)) continue;
     const amountPhp = toPhp(row.amount_php);
     const paid = paidByLine.get(row.line_item_id) ?? 0;
     if (amountPhp > 0 && paid >= amountPhp) continue; // fully paid → skip
@@ -839,8 +851,9 @@ async function fetchTaskItems(
   event: PlanningTaskEvent,
   profile: PlanningProfile | null | undefined,
   now: Date,
+  fresh: boolean | undefined,
 ): Promise<PreparationItem[] | null> {
-  const raw = await readChecklistItems(supabase, eventId).catch(() => null);
+  const raw = await readChecklistItems(supabase, eventId, { fresh }).catch(() => null);
   if (raw === null) return null;
   return taskItemsFrom(raw, { eventId, event, profile, now });
 }
@@ -1049,6 +1062,8 @@ export type FetchPreparationInput = {
    * COUNTS (Home, the events board). Safe because a fold never changes the To do filter (`lib/planning-twins.ts`).
    */
   only?: 'todo';
+  /** The tasks were just ticked in this render: read them again (`readChecklistItems`). */
+  fresh?: boolean;
 };
 
 /**
@@ -1124,7 +1139,7 @@ export async function fetchPreparationAgenda(
 
   const [tasks, manual, payments, paperwork, appointments] = await Promise.all([
     // Source 6 — the old Checklist's tasks (owner 2026-11-01). Honest: null = refused.
-    fetchTaskItems(supabase, eventId, taskEvent, input.profile, now),
+    fetchTaskItems(supabase, eventId, taskEvent, input.profile, now, input.fresh),
     // Source 5 — hybrid manual + vendor-added rows. Honest: null = refused.
     fetchManualItems(supabase, eventId, now),
     todoOnly ? Promise.resolve([] as PreparationItem[]) : fetchPaymentItems(supabase, eventId, now),

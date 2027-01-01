@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 import { CalendarClock, MapPin, ScanLine } from 'lucide-react';
-import { VENUE_ROLE_LABEL, type EventVenue } from '@/lib/event-venues';
+import { venueLabelOf, type EventVenue } from '@/lib/event-venues';
 import { DetailsBigDate, DetailsCard } from './event-details-styles';
 
 /**
@@ -187,7 +187,7 @@ export function PublicEventDetails({
             <MapPin aria-hidden className="mt-1 h-4 w-4 shrink-0 text-gild" strokeWidth={1.5} />
             <div>
               <p className="font-mono text-[0.66rem] uppercase tracking-[0.28em] text-gild">
-                {places.length > 1 || v.role !== 'both' ? VENUE_ROLE_LABEL[v.role] : 'Where'}
+                {places.length > 1 || v.role !== 'both' ? venueLabelOf(v) : 'Where'}
               </p>
               {v.name ? (
                 <p className="mt-1 font-pahina text-xl font-light leading-snug text-ink">{v.name}</p>

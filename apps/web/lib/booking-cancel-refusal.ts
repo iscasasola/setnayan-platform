@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { bookingMoneyMoved, MONEY_MOVED_STATUSES, type BookingMoneySignals } from '@/lib/booking-money-moved';
 import { withBookingMoney, type BookingMoneyColumn } from '@/lib/event-vendor-money';
 import { PLAN_PAYMENT_COLUMNS, type PlanPaymentRow } from '@/lib/plan-payments';
+import { hostsLeft } from '@/lib/booked-by-payment';
+import { LEFT_WORDS } from '@/lib/left-supplier';
 import { isOffPlatformSupplier } from '@/lib/supplier-invite-eligibility';
 
 /**
@@ -9,7 +11,8 @@ import { isOffPlatformSupplier } from '@/lib/supplier-invite-eligibility';
  * switch, and a package's release — so a paid booking ends through the same steps, package or not.
  *
  *   dispute   money has moved (`bookingMoneyMoved`), or the supplier confirmed a logged payment → "Report a problem"
- *   answer    the host marked a first payment and the shop has not answered yet → ask it for "Not received"
+ *   answer    the host recorded a first payment and the shop has not answered yet → the host can remove it (30 Dec 2026: it
+ *             takes its mark with it), or the shop answers; a mark with no payment behind it is recorded again first
  *   budget    a payment is logged that nobody confirmed → the Budget page, where the host can delete it
  *   package   one line of a booked package → its package is released, on the package's own page
  *   unread    the answer could not be read → refused: an absence here would authorise the step
@@ -31,21 +34,14 @@ export const PACKAGE_LINE_WORDS = {
 } as const;
 const BOOKED = new Set(['contracted', ...MONEY_MOVED_STATUSES]);
 
-/** The same answer for somebody who is not a host: they can neither report a payment nor delete one. */
-export function cancelRefusalForHelper(refusal: CancelRefusal): string {
-  if (refusal.way === 'dispute' || refusal.way === 'answer') {
-    return 'Money has already moved on this booking, so it can’t be removed with a button. Only the hosts can report a problem with a payment.';
-  }
-  return refusal.way === 'budget' ? 'A payment is logged on this booking, so it can’t be removed. Ask the hosts.' : refusal.message;
-}
-
 /** What the button does: take the supplier off, walk the booking back to the shortlist, or release a package. */
 export type TakeBack = 'remove' | 'undo' | 'release';
 
-const WORDS: Record<TakeBack, { moved: string; waiting: string; unread: string; logged: (what: string) => string }> = {
+const WORDS: Record<TakeBack, { moved: string; waiting: string; markOnly: string; unread: string; logged: (what: string) => string }> = {
   remove: {
     moved: 'Money has already moved on this booking, so it can’t be removed with a button. If something is wrong, report a problem.',
     waiting: 'Money has already moved on this booking, so it can’t be removed with a button. If something is wrong, report a problem.',
+    markOnly: 'Money has already moved on this booking, so it can’t be removed with a button. If something is wrong, report a problem.',
     unread: 'We could not check this supplier’s payments, so nothing was removed. Please try again.',
     logged: (what) =>
       `You've logged ${what}, so removing them would erase that record. If it was entered by mistake, ` +
@@ -54,7 +50,8 @@ const WORDS: Record<TakeBack, { moved: string; waiting: string; unread: string; 
   // Neither of these erases the payment, so neither says so.
   undo: {
     moved: 'Money has already moved on this booking, so it can’t be undone with a button. If something is wrong, report a problem.',
-    waiting: 'You marked a first payment to this supplier, so this booking can’t be undone yet. If that was a mistake, ask them in the chat to answer “Not received”. Then you can change your pick. If they don’t answer, report a problem.',
+    waiting: 'You recorded a first payment to this supplier, so this booking can’t be undone yet. If it was entered by mistake, remove the payment on your Budget page first. Then you can change your pick. If you paid and they don’t answer, report a problem.',
+    markOnly: 'A first payment is marked on this booking, but it is not in your payments, so this booking can’t be undone yet. If you paid, record it again. If not, report a problem.',
     unread: 'We could not check this supplier’s payments, so nothing was changed. Please try again.',
     logged: (what) =>
       `You've logged ${what}, so this booking can't be undone. If it was entered by mistake, ` +
@@ -62,7 +59,8 @@ const WORDS: Record<TakeBack, { moved: string; waiting: string; unread: string; 
   },
   release: {
     moved: 'Money has already moved on this booking, so it can’t be released with a button. If something is wrong, report a problem.',
-    waiting: 'You marked a first payment to this supplier, so this package can’t be released yet. If that was a mistake, ask them in the chat to answer “Not received”. Then you can release the package. If they don’t answer, report a problem.',
+    waiting: 'You recorded a first payment to this supplier, so this package can’t be released yet. If it was entered by mistake, remove the payment on your Budget page first. Then you can release the package. If you paid and they don’t answer, report a problem.',
+    markOnly: 'A first payment is marked on this package, but it is not in your payments, so this package can’t be released yet. If you paid, record it again. If not, report a problem.',
     unread: 'We could not check the payments of this package, so nothing was released. Please try again.',
     logged: (what) =>
       `You've logged ${what}, so this package can't be released. If it was entered by mistake, ` +
@@ -76,6 +74,7 @@ type BookingRow = BookingMoneySignals & {
   marketplace_vendor_id: string | null;
   deposit_acknowledged_at: string | null;
   deposit_declined_at: string | null;
+  booking_ends?: ReadonlyArray<{ state: string | null }> | null;
 };
 
 /** A log that could not be read refuses. */
@@ -99,12 +98,14 @@ export function cancelRefusalOf(rows: readonly BookingRow[], logged: readonly Lo
     if (rows.some((r) => (shop ? bookingMoneyMoved(r) : MONEY_MOVED_STATUSES.has(r.status ?? '')))) return { way: 'dispute', message: say.moved };
   } else if (shop) {
     if (rows.some((r) => r.deposit_acknowledged_at || r.status === 'delivered' || r.status === 'complete')) return { way: 'dispute', message: say.moved };
-    if (rows.some((r) => !notReceived.has(r.vendor_id) && bookingMoneyMoved(r))) return { way: 'answer', message: say.waiting };
+    if (rows.some((r) => !notReceived.has(r.vendor_id) && bookingMoneyMoved(r))) return { way: 'answer', message: payments.some((p) => p.is_deposit_record) ? say.waiting : say.markOnly };
   }
   if (payments.length === 0) return null;
   const total = payments.reduce((sum, p) => sum + (Number(p.amount_php) || 0), 0);
+  // ✍️ With no shop nobody could agree to end it, so a host does it alone, on their page. Already left: nothing to add.
+  const leave = !shop && does !== 'release' && !rows.some((r) => hostsLeft({ ...r, status: r.status ?? null })) ? ` If they are no longer your supplier, open their page and press “${LEFT_WORDS.press}”: the payment stays.` : '';
   const noun = payments.length === 1 ? 'a payment' : `${payments.length} payments`;
-  return { way: 'budget', message: say.logged(`${noun} to this supplier (₱${total.toLocaleString('en-PH')})`) };
+  return { way: 'budget', message: say.logged(`${noun} to this supplier (₱${total.toLocaleString('en-PH')})`) + leave };
 }
 
 async function readPayments(supabase: SupabaseClient, vendorIds: readonly string[]): Promise<LoggedPayment[]> {
@@ -125,7 +126,7 @@ async function whyNotTakenBack(supabase: SupabaseClient, rows: readonly BookingR
 }
 
 type Row = Omit<BookingRow, BookingMoneyColumn> & { event_vendor_package_id: string | null };
-const COLUMNS = 'vendor_id, status, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, event_vendor_package_id';
+const COLUMNS = 'vendor_id, status, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, event_vendor_package_id, booking_ends:booking_end_asks!booking_end_asks_event_vendor_id_fkey(state)';
 
 /** Where the package stands. Only a host may read it: `null` = it is not theirs to open. */
 async function packageStanding(supabase: SupabaseClient, packageBookingId: string): Promise<string | null> {

@@ -46,7 +46,7 @@ test('the page draws it as fixed and leads to the change sheet, which stands on 
 test('the service client is asked only about a booking this person was already shown, of this event', () => {
   const actions = code('app/dashboard/[eventId]/vendors/actions.ts');
   const save = actions.slice(actions.indexOf('export async function updateVendorCosts('), actions.indexOf('readAgreedPriceStands(createAdminClient(), vendorId)'));
-  assert.match(save, /const \{ data: existingRow \} = await supabase\s*\.from\('event_vendors'\)\s*\.select\('marketplace_vendor_id'\)\s*\.eq\('vendor_id', vendorId\)\s*\.eq\('event_id', eventId\)/);
+  assert.match(save, /const \{ data: existingRow \} = await supabase\s*\.from\('event_vendors'\)\s*\.select\('marketplace_vendor_id, crew_size, crew_meal_covered'\)\s*\.eq\('vendor_id', vendorId\)\s*\.eq\('event_id', eventId\)/);
   assert.match(save, /const existing = existingRow\s*\?[\s\S]{0,120}: existingRow;/, 'no row of this event, nothing to ask about');
   assert.match(save, /if \(!quoteSettlesPrice && !packageSettlesPrice && existing\) \{\s*const stands = await $/);
   const page = code('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx');

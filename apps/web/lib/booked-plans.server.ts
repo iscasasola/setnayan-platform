@@ -7,8 +7,9 @@ import {
   type PlanInstance,
   type PlanProgress,
 } from './vendor-service-payment-schedules';
-import { readAsks, withAsks } from './asked-estimates';
+import { bookingsToReadAsksOf, readAsks, withAsks } from './asked-estimates';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from './plan-payments';
+import { refundsTakenOff } from './refunds-taken-off-read';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from './package-money';
 
 /**
@@ -53,12 +54,15 @@ export async function readBookedPlans(
     logQueryError('readBookedPlans', plans.error ?? pays.error ?? bookings.error, { event_id: eventId }, 'graceful_degrade');
     return null;
   }
+  const paid = await refundsTakenOff((pays.data ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>);
+  if (paid === null) return null; // logged by its reader
   const paymentsByVendor = new Map<string, PaymentSeqState[]>();
   const guessed = ((plans.data ?? []) as Array<{ event_vendor_id: string; is_default_seeded: boolean | null }>).filter((p) => p.is_default_seeded).map((p) => p.event_vendor_id);
-  const asksBy = await readAsks(supabase, guessed);
   const rows = (bookings.data ?? []) as unknown as Array<PackageLineFacts & { deposit_declined_at: string | null }>;
   const declinedBy = new Map(rows.map((b) => [b.vendor_id, b.deposit_declined_at]));
-  for (const p of countedOnMainLine((pays.data ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>, mainLinesOf(rows), declinedBy)) {
+  const counted = countedOnMainLine(paid, mainLinesOf(rows), declinedBy);
+  const asksBy = await readAsks(supabase, bookingsToReadAsksOf(guessed, counted));
+  for (const p of counted) {
     const mine = paymentsByVendor.get(p.vendor_id) ?? [];
     mine.push(planPaymentOf(p, declinedBy.get(p.vendor_id)));
     paymentsByVendor.set(p.vendor_id, mine);

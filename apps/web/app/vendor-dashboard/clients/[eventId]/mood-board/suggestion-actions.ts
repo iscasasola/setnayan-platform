@@ -25,6 +25,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { callerClientRefusal } from '@/lib/caller-client-refusal.server';
 import { uploadPublicAsset } from '@/lib/storage';
 import { STORAGE_CHECK_FAILED } from '@/lib/supplier-storage';
 import { checkSupplierStorage, recordServerShopUpload } from '@/lib/supplier-storage.server';
@@ -74,6 +75,9 @@ export async function suggestInspirationPhoto(formData: FormData): Promise<Sugge
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { status: 'refused', message: 'Please sign in again.' };
+
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { status: 'refused', message: onlyLooks };
 
   /* 1 · THE DOOR — booking, fee, trade, three waiting — in SQL, under the supplier's own session. */
   const { data: opened, error: openErr } = await supabase.rpc('vendor_begin_inspiration_suggestion', {
@@ -202,13 +206,15 @@ export async function suggestInspirationPhoto(formData: FormData): Promise<Sugge
 
 export async function withdrawInspirationSuggestion(eventId: string, suggestionId: string): Promise<{ status: 'ok' | 'refused'; message?: string }> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { status: 'refused', message: onlyLooks };
   const { data, error } = await supabase.rpc('vendor_withdraw_inspiration_suggestion', { p_suggestion_id: suggestionId });
   if (error) {
     logQueryError('withdrawInspirationSuggestion', error, { eventId, suggestionId });
     return { status: 'refused', message: 'That photo couldn’t be taken back just now. Please try again.' };
   }
   const status = (data as { status?: string } | null)?.status;
-  if (status === 'decided') return { status: 'refused', message: 'The couple has already answered that photo.' };
+  if (status === 'decided') return { status: 'refused', message: 'The hosts have already answered that photo.' };
   if (status !== 'ok' && status !== 'already') return { status: 'refused', message: 'That photo couldn’t be taken back just now. Please try again.' };
   // 🔗 Its pool copy goes too while still PENDING (an approved one is a library photo by then, managed there).
   await removePendingPoolCopy(suggestionId);

@@ -139,7 +139,7 @@ export function DaySheet({
         </p>
       ) : (
         <p className="mt-2 text-[15px] text-ink/70" data-dates-day-answer="not-set">
-          Set how many events you take a day so couples see if your date is open.{' '}
+          Set how many events you take a day so clients see if your date is open.{' '}
           <Link href={SET_HOW_MANY_A_DAY_HREF} className="font-semibold text-ink underline underline-offset-2" data-dates-set-it="">
             Set it
           </Link>
@@ -185,6 +185,7 @@ export function DaySheet({
                 data={r.kind}
                 title={r.title}
                 line={r.line || undefined}
+                wrap="all"
                 badge={r.badge}
                 href={r.href ?? null}
                 lead={r.kind === 'blocked' ? <RowTile><CalendarX2 strokeWidth={1.75} /></RowTile> : r.kind === 'outside' ? <RowTile><Users strokeWidth={1.75} /></RowTile> : undefined}
@@ -225,7 +226,7 @@ export function DaySheet({
           <DatesRow
             data="waiting"
             title="On the waiting list"
-            line={`${formatCount(data.waiting)} ${data.waiting === 1 ? 'couple' : 'couples'} · for when a seat opens`}
+            line={`${formatCount(data.waiting)} ${data.waiting === 1 ? 'client' : 'clients'} · for when a seat opens`}
             end={
               <StayForm door="supCalendar.notifyWaitlistSlot" action={actions.notifyWaitlistSlot}>
                 {back}

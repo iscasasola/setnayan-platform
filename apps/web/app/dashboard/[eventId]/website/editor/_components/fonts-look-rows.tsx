@@ -38,6 +38,7 @@ import { readLookSampleInks, readLookSampleWorn, subscribeLookSampleInks, subscr
 import { HUB_DRAFT_BAR_FIELD, makerRedrawSave, requestMakerRefresh } from '@/lib/maker-refresh';
 import { STUDIO_ROW_PICK } from '@/lib/studio-skin';
 import { hubDraftAction } from '../../hub-draft-actions';
+import { WEDDING_LOOK_SAMPLE_WORDS, type LookSampleWords } from '@/lib/hub-part-words';
 import { BgRow } from './background-cards';
 import { FontPick } from './font-pick';
 import { PickMenu } from './pick-menu';
@@ -49,11 +50,11 @@ const MIXED = 'mixed';
  * their look on their dropdown preview texts before showing on the preview screen"*): the words that row sets —
  * the couple's own names for Names (as the sample screen has them), a heading, a line of details, a label.
  */
-export const FONT_ROW_SAMPLE: Readonly<Record<Exclude<FontRow, 'names'>, string>> = {
-  heading: 'Our day',
-  body: 'The ceremony begins at four',
+export const fontRowSample = (words: LookSampleWords): Readonly<Record<Exclude<FontRow, 'names'>, string>> => ({
+  heading: words.heading,
+  body: words.body,
   highlight: 'Reply · Directions',
-};
+});
 const NAMES_SAMPLE = 'Your names';
 
 
@@ -63,6 +64,7 @@ export function FontsLookRows({
   fontKey,
   roles,
   draftAction = hubDraftAction,
+  sampleWords = WEDDING_LOOK_SAMPLE_WORDS,
 }: {
   eventId: string;
   /** The theme the page wears — its own pairing is "nothing chosen". */
@@ -73,6 +75,8 @@ export function FontsLookRows({
   roles: unknown;
   /** The draft door — the dev lab hands its own stand-in so no write leaves it. */
   draftAction?: typeof hubDraftAction;
+  /** The sample lines in this event's words (`lookSampleWords`). Absent: a wedding's. */
+  sampleWords?: LookSampleWords;
 }) {
   const fromProps = (): FontChoice => fontChoiceOf(sanitizeHubFontKey(fontKey), roles);
   const [choice, setChoice] = useState<FontChoice>(fromProps);
@@ -127,7 +131,8 @@ export function FontsLookRows({
   const pairing = fontPairingOf(themeId, choice);
   /* The couple's names as the sample screen draws them (`look-sample.tsx` says them once it is up) — never sample words. */
   const names = useSyncExternalStore(subscribeLookSampleWorn, () => readLookSampleWorn(eventId)?.names ?? null, () => null);
-  const sampleOf = (row: FontRow) => (row === 'names' ? (names?.trim() || NAMES_SAMPLE) : FONT_ROW_SAMPLE[row]);
+  const rowSample = fontRowSample(sampleWords);
+  const sampleOf = (row: FontRow) => (row === 'names' ? (names?.trim() || NAMES_SAMPLE) : rowSample[row]);
   /* 🎨 The colour each type is drawn in, as the sample screen draws it — beside its name (owner 2026-10-14). */
   const inks = useSyncExternalStore(subscribeLookSampleInks, () => readLookSampleInks(eventId), () => null);
   return (

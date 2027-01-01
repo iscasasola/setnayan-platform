@@ -6,6 +6,7 @@ import { readChecklistDoneSince } from '@/lib/checklist';
 import type { EventTodayDone } from '@/lib/event-today';
 import { paymentWaitsForConfirm } from '@/lib/paid-to-vendor';
 import { describeSupplierBalance, fetchVendorBudgetSummary, type SupplierBalance, type VendorBudgetSummary } from '@/lib/budget';
+import { endedForNow } from '@/lib/booked-by-payment';
 import { formatPhp } from '@/lib/php';
 
 /**
@@ -68,7 +69,7 @@ export async function readEventDoneToday(supabase: SupabaseClient, eventId: stri
     ...payRows
       .filter((p) => !(p.is_deposit_record && refusedFirst.has(p.vendor_id)))
       .map((p) => ({
-        key: `done:pay:${p.payment_id}`,
+        key: `${PAID_ROW}${p.payment_id}`,
         ...finishedPayment(names.get(p.vendor_id) ?? 'your supplier', paymentWaitsForConfirm(p, shopConfirms.has(p.vendor_id)) ? 'waits' : balances.get(p.vendor_id)),
       })),
     ...tasks.map((t) => ({ key: `done:task:${t.item_id}`, title: t.title?.trim() || 'A plan task', line: 'Done' })),
@@ -76,11 +77,18 @@ export async function readEventDoneToday(supabase: SupabaseClient, eventId: stri
   ];
 }
 
+const PAID_ROW = 'done:pay:';
+
+/** The same rows for somebody who can't record a payment (a coordinator): what the hosts paid is not on their list. */
+export function doneWithoutPayments(done: EventTodayDone[] | null): EventTodayDone[] | null {
+  return done?.filter((d) => !d.key.startsWith(PAID_ROW)) ?? null;
+}
+
 /** Budget's balance for this supplier, or `unknown` where the viewer may not see amounts or a read did not answer. */
 function balanceToSay(s: VendorBudgetSummary | null): SupplierBalance {
   const v = s?.vendor as { money_shown?: boolean; package_role?: string | null } | undefined;
   if (!s || v?.money_shown !== true) return { state: 'unknown' };
-  const balance = describeSupplierBalance(s);
+  const balance = describeSupplierBalance({ ...s, ended: endedForNow(s.vendor) });
   if (balance.state !== 'settled' && balance.state !== 'overpaid') return balance;
   if (s.itemizedTotal > 0) return balance;
   // Nothing agreed to measure against. A part of a package has its total on the package.
@@ -103,6 +111,6 @@ export function finishedPayment(who: string, balance: SupplierBalance | 'waits' 
     case 'no_total':
       return recorded('Recorded · no agreed total yet');
     default:
-      return recorded('Recorded'); // hidden, unread, or a booking whose payments are not tracked
+      return recorded('Recorded'); // hidden, unread, ended, or a booking whose payments are not tracked
   }
 }

@@ -66,6 +66,11 @@ const HOME: Record<Persona, string> = { couple: `/dashboard/${FIXTURE.eventId}`,
 
 /** Minutes ONE persona at ONE width may take. Routes past it are listed as "not reached", never as passed. */
 const SWEEP_MINUTES = Number(process.env.SWEEP_MINUTES || 110);
+/**
+ * `second` = the later half of each list, then every [param] screen (a chat, a contract, a package…). The list runs A–Z
+ * and the minutes ran out in the same place every time, so the last screens were never pressed at all.
+ */
+const SECOND_HALF = process.env.SWEEP_HALF === 'second';
 const ROUTE_SECONDS = Number(process.env.SWEEP_ROUTE_SECONDS || 150);
 const ROUTE_PRESSES = 150;
 const OPTIONS_PER_DROPDOWN = 12;
@@ -1091,16 +1096,19 @@ async function sweepPersona(browser: Browser, persona: Persona, width: Width, sh
     const plan = planRoutes(readScreens(), persona);
     // This test's share: every `shards`-th screen. Redirect-only screens are named by the first share only.
     const mine = plan.sweep.filter((_, i) => i % shards === shard);
-    sweep.report.left = shard === 0 ? plan.left : [];
+    sweep.report.left = shard === 0 ? [...plan.left] : [];
     // The guest card first: it is where the reply dropdown crashed on 2026-11-23, and a card per reply state is the point.
     const first = mine.filter((s) => /\/guests\/\[guestId\]$/.test(s.route));
-    const statics = mine.filter((s) => !first.includes(s) && routeParams(s.route).filter((p) => p !== 'eventId').length === 0);
-    const dynamics = [...first, ...mine.filter((s) => !first.includes(s) && !statics.includes(s))];
+    const allStatics = mine.filter((s) => !first.includes(s) && routeParams(s.route).filter((p) => p !== 'eventId').length === 0);
+    const dynamics = [...first, ...mine.filter((s) => !first.includes(s) && !allStatics.includes(s))];
+    const from = SECOND_HALF ? Math.floor(allStatics.length / 2) : 0;
+    const statics = allStatics.slice(from);
+    for (const s of allStatics.slice(0, from)) sweep.report.left.push({ route: s.route, reason: 'first half of the list; this run presses the second' });
     // The request counter files what the sweep costs under its own row, not the walk's last step.
     if (COUNTER) await fetch(`${COUNTER}/__rehearsal/step?name=${encodeURIComponent('(the control sweep)')}`).catch(() => {});
 
     // The guest cards before anything else.
-    await sweepDynamics(first);
+    if (!SECOND_HALF) await sweepDynamics(first);
     for (const s of statics) {
       const url = fillRoute(s.route, { eventId: FIXTURE.eventId });
       if (!url) continue;

@@ -20,6 +20,22 @@ export const teamInvitePath = (inviteId: string): string => `/claim/team/${invit
 
 /** What the shop reads after a landed invite — the same line with or without an account. */
 export const INVITE_SENT_WORDS = 'Invite sent. They join when they say yes.';
+/** What an Account Manager's invite leads to: without a client given to them, their pages are empty. */
+export const GIVE_THEM_CLIENTS = 'They see only the clients you give them: add them to a service card, or open a client and pick who handles it.';
+
+/** The same, for the role just given: an Account Manager opens only the clients given to them, so the shop reads how. */
+export function inviteSentWords(role: string | undefined): string {
+  return role === 'account_manager'
+    ? `${INVITE_SENT_WORDS} ${GIVE_THEM_CLIENTS}`
+    : INVITE_SENT_WORDS;
+}
+
+/** The name somebody without one types beside their yes, so the team and its clients don't read an email. */
+export function cleanPersonName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const t = raw.replace(/\s+/g, ' ').trim().slice(0, 128);
+  return t.length > 0 ? t : null;
+}
 
 /** Every other answer `vendor_team_invite_send` gives. */
 export const SEND_REFUSALS: Readonly<Record<string, string>> = {
@@ -82,4 +98,17 @@ export function shopInvites(
     out.push({ id: r.invite_id, email: r.email, duty: r.duty, branchId: r.branch_id, state, until: r.expires_at });
   }
   return out;
+}
+
+type ReadsAName = { from(table: 'users'): { select(cols: string): { eq(col: string, v: string): { maybeSingle(): PromiseLike<{ data: unknown; error: unknown }> } } } };
+
+/** An account without a name would stand on the team, and before the clients, as an email address. A failed read asks nothing. */
+export async function hasNoName(db: unknown, userId: string): Promise<boolean> {
+  const { data, error } = await (db as ReadsAName).from('users').select('display_name').eq('user_id', userId).maybeSingle();
+  return !error && !!data && !(data as { display_name: string | null }).display_name?.trim();
+}
+
+/** The server's own check of the invited person's yes: the page asks for the name, and a press without it seats nobody. */
+export async function yesWaitsForAName(db: unknown, press: { yes: boolean; mine: boolean; userId: string; typedName: string | null }): Promise<boolean> {
+  return press.yes && press.mine && !press.typedName && (await hasNoName(db, press.userId));
 }

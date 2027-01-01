@@ -27,7 +27,7 @@ import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-f
 type Action = (formData: FormData) => void | Promise<void>;
 
 /** The roles an admin may give, in the words the supplier reads (role key → "Name · what they can do"). */
-export type RoleOption = { key: string; label: string };
+export type RoleOption = { key: string; label: string; hint?: string };
 
 function usePortal(): boolean {
   const [mounted, setMounted] = useState(false);
@@ -211,7 +211,7 @@ export function InviteHelperSheet({
               fieldName="team_label"
               empty="Optional"
               onKeep={(t) => setLabel(t)}
-              note="Couples see this when they reply for you · e.g. Front desk"
+              note="Clients see this when they reply for you · e.g. Front desk"
             />
           </FormRows>
           <div className="mt-4">

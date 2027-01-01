@@ -8,7 +8,7 @@ import { stripComments } from '@/lib/strip-comments';
  * SUP-30 · MY SHOP MAY NOT PROMISE A DOOR THE PRODUCT REFUSES TO OPEN.
  *
  * `lib/no-door-out-of-the-app.test.ts` already stops a website HREF reaching a
- * couple-facing surface. It cannot stop My Shop from TELLING a shop that couples
+ * couple-facing surface. It cannot stop My Shop from TELLING a shop that clients
  * see its website — which is what the public-line card did, four days after the
  * owner ruled otherwise (2026-09-11, "SEVEN SUPPLIER-SIDE QUESTIONS" Q3:
  * "Never show links"). A promise and a link are different failures and need
@@ -34,40 +34,40 @@ function visibleCopy(): string {
   return stripped;
 }
 
-test('the public-line blurb no longer files the website under what couples read', () => {
+test('the public-line blurb no longer files the website under what clients read', () => {
   const src = visibleCopy();
   const blurb =
-    src.match(/The one line couples read[^<]*/)?.[0].replace(/\s+/g, ' ').trim() ?? '';
+    src.match(/The one line clients read[^<]*/)?.[0].replace(/\s+/g, ' ').trim() ?? '';
   assert.ok(blurb, 'the public-line blurb is gone — re-aim this guard');
   assert.doesNotMatch(
     blurb,
     /website/i,
-    `the blurb puts the website inside what couples read again: "${blurb}"`,
+    `the blurb puts the website inside what clients read again: "${blurb}"`,
   );
 });
 
-test('the website field says plainly that couples do not see it', () => {
+test('the website field says plainly that clients do not see it', () => {
   // The shop should learn where the value goes, not just that it is optional —
   // the same courtesy /v/[slug] already extends when it tells a shop previewing
   // itself why its email and phone are absent.
   const src = visibleCopy();
   assert.match(
     src,
-    /Couples don.{0,8}t see this/i,
-    'the website field no longer tells the shop that couples do not see it',
+    /Clients don.{0,8}t see this/i,
+    'the website field no longer tells the shop that clients do not see it',
   );
 });
 
-test('My Shop never claims a link of the shop\u2019s own reaches couples', () => {
+test('My Shop never claims a link of the shop\u2019s own reaches clients', () => {
   /*
     ⚠ THIS KEYED ON THE WORD "website" AND A MUTATION WALKED PAST IT. Rewording
-    the field's helper to "Your own site — couples find it on your shop page"
+    the field's helper to "Your own site — clients find it on your shop page"
     made the same false promise without the word, so the filter skipped the
     sentence and the guard passed 3 of 3.
 
     The set of NOUNS for the thing is unbounded too — website, site, link, page,
-    URL — so key on the PROMISE: couples + a verb of seeing + anything that is a
-    door out. The one sentence legitimately pairing couples with a verb of
+    URL — so key on the PROMISE: clients + a verb of seeing + anything that is a
+    door out. The one sentence legitimately pairing clients with a verb of
     seeing is the tagline blurb, which names no door, so it passes without an
     exception carved for it.
   */
@@ -82,7 +82,7 @@ test('My Shop never claims a link of the shop\u2019s own reaches couples', () =>
     assert.doesNotMatch(
       sentence,
       /\b(website|site|link|url)\b/i,
-      `My Shop promises couples reach a door out of the app: "${sentence}"`,
+      `My Shop promises clients reach a door out of the app: "${sentence}"`,
     );
   }
 });

@@ -11,10 +11,12 @@ import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role'
 import { DomainManager } from './_domain-manager';
 import { loadPageData } from './page-data';
 import { PageParts } from './_components/page-parts';
+import { readShopPageSeat } from '@/lib/shop-page-edit.server';
 import { ReviewReplies } from './_components/review-replies';
 import { ShopSegments } from '../shop/_components/shop-segments';
 import { pageFigures } from '@/lib/shop-section-figures';
 import { shopGearBodyAlways } from '../shop/_components/shop-settings-body';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your page' };
@@ -35,6 +37,9 @@ export default async function YourPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const shut = await shopPageLock('Your page');
+  if (shut) return shut;
+
   const sp = await searchParams;
   const supabase = await createClient();
   const user = await getCurrentUser();
@@ -47,7 +52,9 @@ export default async function YourPage({
   // 🚫 The claim-word list for About's live note (2 requests), started beside the page's own reads.
   const fairWordsRead = loadClaimWordsFor(profile.vendor_profile_id); // never throws — unread is `null`, logged where read
   const roleRead = resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id).then(canManageVendor, () => false);
+  const seatRead = readShopPageSeat(supabase, user.id); // who answers a review: never throws, unread is nobody
   const d = await loadPageData(supabase, profile);
+  const seat = await seatRead;
   const managesAddress = await roleRead;
   const fairWords = await fairWordsRead;
   // 💳 ◆ is information, asked through the ONE flag-aware question (lib/vendor-feature-gate.ts): false for every plan
@@ -122,10 +129,10 @@ export default async function YourPage({
                 </TemplateFail>
               </div>
             ) : null}
-            {!managesAddress ? <p className="text-sm text-[color:var(--m-slate-2)]">Only the shop&rsquo;s owner or an admin can change the web address.</p> : d.slug ? <DomainManager initial={d.domains} proAsks={ownAddressAsks} /> : <p className="text-sm text-[color:var(--m-slate-2)]">Name your shop first — your address is made from it.</p>}
+            {!managesAddress ? <p className="text-sm text-[color:var(--m-slate-2)]">Only the shop&rsquo;s owner or a Shop Manager can change the web address.</p> : d.slug ? <DomainManager initial={d.domains} proAsks={ownAddressAsks} /> : <p className="text-sm text-[color:var(--m-slate-2)]">Name your shop first — your address is made from it.</p>}
           </>
         }
-        reviewsBody={<ReviewReplies reviews={d.replyRows} vendorName={d.businessName || 'Your business'} capped={d.replyCapped} guestReviews={d.guestReviews} />}
+        reviewsBody={<ReviewReplies reviews={d.replyRows} vendorName={d.businessName || 'Your business'} capped={d.replyCapped} guestReviews={d.guestReviews} owned={seat.owned} manages={seat.manages} />}
       />
     </section>
   );

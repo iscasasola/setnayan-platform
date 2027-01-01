@@ -145,10 +145,14 @@ export function inquireServiceList(
   const carried = new Set(cards.map((c) => (c.category ?? '').trim()).filter(Boolean).map(stem));
   const waitingStems = new Set([...waiting].map(stem));
   const seen = new Set<string>();
+  // Two spellings the stem does not join (`florist`, `flowers`) can still read the same to a couple: one row per NAME.
+  const wordsOf = (key: string) => labelOf(key).trim().toLowerCase();
+  const named = new Set(cards.map((c) => (c.category ?? '').trim()).filter(Boolean).map(wordsOf));
   for (const raw of providedKeys ?? []) {
     const key = typeof raw === 'string' ? raw.trim() : '';
-    if (!key || carried.has(stem(key)) || seen.has(stem(key))) continue;
+    if (!key || carried.has(stem(key)) || seen.has(stem(key)) || named.has(wordsOf(key))) continue;
     seen.add(stem(key));
+    named.add(wordsOf(key));
     out.push({
       serviceId: `${PROVIDED_PREFIX}${key}`,
       label: labelOf(key),

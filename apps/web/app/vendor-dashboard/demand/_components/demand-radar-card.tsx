@@ -56,7 +56,7 @@ export function DemandRadarCard({
             <>
               The radar fills in once there&rsquo;s enough activity in{' '}
               {marketLabel ?? 'your area'} that we can show it without revealing
-              any single couple. Check back as more couples start planning near
+              any single client. Check back as more clients start planning near
               you.
             </>
           ) : (
@@ -130,7 +130,7 @@ export function DemandRadarCard({
         <header className="flex items-center justify-between gap-2 pb-1">
           <h2 className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">Hot looks</h2>
           <span className="text-[13px] text-[color:var(--m-slate-2)]">
-            Capture styles couples are choosing
+            Capture styles clients are choosing
           </span>
         </header>
         <ul className="divide-y divide-[color:var(--m-line)] border-t border-[color:var(--m-line)]">

@@ -11,6 +11,7 @@ import { shopPath } from '@/lib/shop-address';
 import { fetchShopWalletBalance } from '@/lib/shop-wallet.server';
 import { siteOrigin } from '@/lib/site-origin';
 import { scanRefusalWords } from '@/lib/supplier-scan';
+import { scanRefusalFor } from '@/lib/scan-refusal.server';
 import type { ShotLook, ShotPhotoReply, ShotPhotoRow } from '@/lib/supplier-shot-photos';
 import { displayLogoUrl, displayUrlForStoredAsset } from '@/lib/uploads';
 
@@ -35,7 +36,7 @@ export async function readShotSetup(eventId: string, coverageId: number): Promis
   const vendorProfileId = (tally as { vendor_profile_id?: string } | null)?.vendor_profile_id;
   if (shopError || !vendorProfileId) {
     if (shopError) logQueryError('shotSetup.shop', shopError, { eventId, coverageId });
-    return { ok: false, error: scanRefusalWords(`${shopError?.message ?? ''} ${shopError?.code ?? ''}`) };
+    return { ok: false, error: await scanRefusalFor({ userId: auth.user.id, eventId, coverageId }, shopError) };
   }
 
   const admin = createAdminClient();
@@ -109,7 +110,8 @@ export async function readShotPhotos(eventId: string, coverageId: number, number
   const { data, error } = await supabase.rpc('supplier_shot_photo_list', { p_event_id: eventId, p_coverage_id: coverageId, p_number: number });
   if (error) {
     logQueryError('shotPhotos', error, { eventId, coverageId });
-    return { ok: false, error: scanRefusalWords(`${error.message ?? ''} ${error.code ?? ''}`) };
+    const { data: auth } = await supabase.auth.getUser();
+    return { ok: false, error: auth.user ? await scanRefusalFor({ userId: auth.user.id, eventId, coverageId }, error) : 'Please sign in again.' };
   }
   const rows = (data ?? []) as { photo_id: string; image_ref: string | null; sent: number; seen: number }[];
   const photos: ShotPhotoRow[] = await Promise.all(

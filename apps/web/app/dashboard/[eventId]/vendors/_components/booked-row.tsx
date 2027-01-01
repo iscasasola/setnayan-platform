@@ -268,6 +268,7 @@ function VerbRow({
               eventId={eventId}
               vendorId={vendorId}
               vendorName={vendorName}
+              hasShop={!own}
               triggerClass={actionButtonClass(v.tone)}
               triggerWord={tiles ? v.tile : undefined}
             />
@@ -559,6 +560,8 @@ function PlanRows({ plan, own }: { plan: NonNullable<BookedPlan>; own: boolean }
                     ? 'Recorded · waiting for their confirmation'
                     : r.dueDate
                       ? `${r.late ? 'Was due' : 'Due'} ${shortDate(r.dueDate)}`
+                      : r.toAgree
+                        ? 'To agree'
                       : r.waits
                         ? `Due ${r.waits}`
                         : 'No date yet'}
@@ -651,6 +654,8 @@ export function BookedRowItem({
                     ) : (
                       `${DOT}by ${shortDate(n.dueDate)}`
                     )
+                  ) : n.toAgree ? (
+                    `${DOT}to agree`
                   ) : null}
                 </span>
               ) : (

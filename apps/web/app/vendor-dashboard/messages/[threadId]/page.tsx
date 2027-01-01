@@ -1,3 +1,4 @@
+import { openingPax } from '@/lib/quote-money';
 import { priceNowOf } from '@/lib/ask-facts';
 import { threadAsItStands } from '@/lib/withdrawn-ask';
 import { pricedCounts } from '@/lib/guest-count-given';
@@ -57,13 +58,15 @@ import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { displayServiceLabel } from '@/lib/vendors';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
-import { canManageVendor, mayChangeClient, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, mayChangeClient, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { RoleNotRead } from '../../_components/role-not-read';
+import { ChatForAReader } from './_components/chat-for-a-reader';
 import { fetchShopVerified } from '@/lib/own-clients.server';
 import { readSupplierEventLines } from '@/lib/supplier-event-lines.server';
 import { EventLinesBody, InquiryAnswers } from '../../_components/event-lines';
 import { InfoTip } from '@/app/_components/info-tip';
 import { VENDOR_PACKAGE_SELECT } from '@/lib/vendor-packages';
-import { fetchOwnPaymentMethods } from '@/lib/vendor-payment-methods';
+import { fetchOwnPaymentMethods, payMethodName } from '@/lib/vendor-payment-methods';
 import { sendChatMessage, acceptInquiry, declineInquiry, markThreadRead } from '@/lib/chat-actions';
 import { knownEventDate, knownEventDay } from '@/lib/event-date-words';
 import { formatLongDate } from '@/lib/format-date';
@@ -188,7 +191,8 @@ import { readAskFacts } from '@/lib/agree-gifts.server';
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { myShopsWayToBePaid, shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { readThreadDayAnswer } from '@/lib/thread-day-answer.server';
-import { threadDayIsOpen, type ThreadDayAnswer } from '@/lib/thread-day-answer';
+import { readAskedCardsAreFull } from '@/lib/agreed-full-days.server';
+import { threadDayIsOpen, withAskedCards, type ThreadDayAnswer } from '@/lib/thread-day-answer';
 import { manilaDate } from '@/lib/vendor-schedule';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
 import { Badge } from '@/app/_components/badge';
@@ -271,15 +275,15 @@ type Props = {
 const PROPOSAL_NOTICE: Record<string, string> = {
   proposal_sent: 'Quote sent — it’s in the conversation.',
   // 👥 A change in the guest count (`pax-actions.ts`): the couple answers it, so nothing says the total moved.
-  pax_sent: 'Sent to the couple. The total changes when they say yes.',
-  pax_ask_first: 'Send the new price to the couple first. Nothing changed.',
-  pax_already_sent: 'This was sent already. The couple has not answered yet.',
+  pax_sent: 'Sent to the hosts. The total changes when they say yes.',
+  pax_ask_first: 'Send the new price to the hosts first. Nothing changed.',
+  pax_already_sent: 'This was sent already. The hosts have not answered yet.',
   pax_moved: 'The guest count or the price moved while you were looking. Check the new amount, then send it.',
-  pax_floor: 'Not sent: the total would go below what they paid for.',
+  pax_floor: 'Not sent: the total would go below the price you agreed, and a payment is already confirmed.',
   pax_not_sent: 'Not sent. Nothing changed.',
   proposal_failed: 'Couldn’t send that quote. Please try again.',
   proposal_needs_template: 'Pick a template to send a quote.',
-  proposal_tier_free: 'Get your account verified to send quotes to couples.',
+  proposal_tier_free: 'Get your account verified to send quotes to clients.',
   proposal_sent_no_card: 'Quote sent — find it in your Quotes list (the in-chat card didn’t post).',
   // RW-24: it names the way through, and says the quote is kept (`quoteSentKey` in the maker).
   proposal_thread_closed:
@@ -295,7 +299,7 @@ const PROPOSAL_NOTICE: Record<string, string> = {
   proposal_plan_not_in_full: 'The payment plan must pay the whole quote — nothing was sent.',
   // 🧾 OWN-01: a "first N couples" offer is used up once N other couples have it on their quote.
   proposal_offer_taken:
-    'An offer on this quote was for the first couples only, and they already have it. Take the offer off, then send — nothing was sent.',
+    'An offer on this quote was for the first clients only, and they already have it. Take the offer off, then send — nothing was sent.',
   // 🧪 The demo rule (lib/demo-scope.ts) — the same sentences the rule itself uses, plus "nothing was sent".
   proposal_demo_shop: `${DEMO_SHOP_CANNOT_BE_BOOKED} Quotes from a demo shop go only to demo events — nothing was sent.`,
   proposal_demo_event: `${DEMO_EVENT_BOOKS_DEMO_SHOPS_ONLY} Nothing was sent.`,
@@ -385,6 +389,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
   // 🪪 ＋ FINAL: is this shop verified? Started here and awaited where the ＋ is drawn — never a waterfall. Null = the
   // read failed: the tray draws open and the server's gate (`lib/shop-plus-gate.server.ts`) still decides each send.
   const shopVerifiedRead = fetchShopVerified(supabase, profile.vendor_profile_id);
@@ -420,6 +425,29 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       const forward = supplierThreadForward(thread.event_id, search, drawn === threadId);
       if (forward) redirect(forward);
     }
+  }
+
+  // 👁 A role without `client_money` reads the chat and does nothing in it: what people typed and the lines about a day.
+  // It stops here, so no quote, payment or offer below is read for it.
+  const moneyAnswer = await clientMoneyAnswer(supabase, user.id, profile.vendor_profile_id);
+  if (moneyAnswer === 'unread') {
+    return embedded ? { full: null, chat: <RoleNotRead inside />, quotation: null, decisions: null } : { full: <RoleNotRead />, chat: null, quotation: null, decisions: null };
+  }
+  if (moneyAnswer === 'no') {
+    const event = await createAdminClient().from('events').select('display_name').eq('event_id', thread.event_id).maybeSingle();
+    if (event.error) console.error('[supplier thread] event name read failed', event.error);
+    const reader = (
+      <ChatForAReader
+        supabase={supabase}
+        threadId={threadId}
+        viewerId={user.id}
+        hosts={(event.data as { display_name: string | null } | null)?.display_name ?? 'The hosts'}
+        shop={profile.business_name || 'Your shop'}
+      />
+    );
+    return embedded
+      ? { full: null, chat: reader, quotation: null, decisions: null }
+      : { full: <div className="mx-auto flex h-[80svh] w-full max-w-3xl flex-col px-4 pb-6 pt-3">{reader}</div>, chat: null, quotation: null, decisions: null };
   }
 
   /*
@@ -1031,7 +1059,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       vendorProfileId: profile.vendor_profile_id,
       eventDate: eventError ? null : knownEventDay(event?.event_date, event?.event_date_precision),
       viewer: 'vendor',
-      otherName: 'the couple',
+      otherName: 'the hosts',
     });
   })();
   // 📌 THE PINS' OWN FACTS (Build 3 round 2) — payment due · call time · access ask · booking fee · coordinator Agree
@@ -1056,7 +1084,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       vendorProfileId: profile.vendor_profile_id,
       threadId,
       userId: user.id,
-      themName: ev?.display_name ?? 'the couple',
+      themName: ev?.display_name ?? 'the hosts',
       supplierName: profile.business_name,
       bookedMoney: money,
       eventDay: knownEventDay(ev?.event_date, ev?.event_date_precision),
@@ -1105,12 +1133,13 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
     // Only a month is known: there is no day to be free on, so nothing is answered.
     if (!knownEventDay(ev.event_date, ev.event_date_precision)) return null;
-    return readThreadDayAnswer(supabase, {
-      vendorProfileId: profile.vendor_profile_id,
-      date: String(ev.event_date).slice(0, 10),
-      todayIso,
-      eventId: thread.event_id,
-    });
+    const day = { vendorProfileId: profile.vendor_profile_id, eventId: thread.event_id, date: String(ev.event_date).slice(0, 10) };
+    const [answer, full] = await Promise.all([
+      readThreadDayAnswer(supabase, { ...day, todayIso }),
+      // 🔢 The services they asked for, by the yes's own rule: an agreed client counts before their first payment.
+      readAskedCardsAreFull(paxAdmin, day),
+    ]);
+    return withAskedCards(answer, full);
   })();
 
   /* ── THE LEFT COLUMN: every conversation, beside the one being read ────────
@@ -1156,6 +1185,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         threads: listThreads,
         nowMs: Date.now(),
         logAs: 'VendorThreadPage',
+        money: true,
       }),
       // When this viewer last opened each thread — the dot and the bold preview.
       // ⚠ The read markers are a LATER migration than the threads themselves, so
@@ -1208,6 +1238,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       displayNames: listInputs.displayNames,
       labels: listInputs.labels,
       lastMessages,
+      noLine: listInputs.noLine,
       unreadThreadIds: listUnread,
       formatTime: formatChatTimestamp,
     });
@@ -1346,7 +1377,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // withheld a name from the one supplier this couple had already written to.
   // Owner ruling 2026-09-08: "we do not need to hide anything, since no more
   // tokens." 'Couple' remains only for a genuinely missing event row.
-  const coupleLabel = event?.display_name ?? 'Couple';
+  const coupleLabel = event?.display_name ?? 'Client';
   const inquiryCity = inquiryCityLabel(event?.region ?? null);
 
   const alreadyOnThread = new Set(
@@ -1418,7 +1449,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // method picker (default-selects the publishable ones).
   const proposalPaymentMethods = (ownPaymentMethods ?? []).map((m) => ({
     id: m.payment_method_id,
-    label: m.label,
+    label: payMethodName(m),
     methodType: m.method_type,
     provider: m.provider,
     publishable: m.is_shown && m.moderation_status === 'approved',
@@ -1749,7 +1780,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     if (!kind) return null;
     const base = { pinKey: blockFact.key, kind, subjectKey: blockFact.key, title: blockFact.title };
     // Somebody who may not answer keeps the chat: the ask's own panel above says who does.
-    if (blockFact.kind === 'booking_ask' && !mayAnswer) return null;
+    if ((blockFact.kind === 'booking_ask' || blockFact.kind === 'call_time') && !mayAnswer) return null;
     if (blockFact.kind === 'booking_ask' && lockHandshake?.eventVendorId) {
       return {
         ...base,
@@ -2103,8 +2134,11 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     />
     </>
   );
+  // 👥 What "Make a quote" prices against: the count the full quotation opens at.
+  const quoteGuests = openingPax(guestCounts.live, guestCounts.atInquiry) ?? (livePaxUnread ? 'unread' : null);
   const chatBox = (
         <ChatBox
+          quoteGuests={quoteGuests}
           // THE ONE BUILD · inside the picked client the client's pinned row IS the head (and the hosts strip sits
           // in the stream), so the full-screen head is drawn only on the full-screen route.
           header={
@@ -2152,7 +2186,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                     the chat keeping the whole column (the card was a docked column from 1024 until 2026-10-29). The
                     private inquiry-source and returning chips are on that card now, not a second row under the name. */}
                 <ChatInfoRailTrigger {...railProps} />
-                <BookedCallButtons booked={shopBooked} phone={couplePhone} who={event?.display_name ?? 'the couple'} />
+                <BookedCallButtons booked={shopBooked} phone={couplePhone} who={event?.display_name ?? 'the hosts'} />
                 <ChatThreadMenu
                   threadId={threadId}
                   returnTo={supplierThreadPageHref(threadId)}
@@ -2505,7 +2539,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               <span className="mr-1.5 inline-block align-middle">
                 <Badge tone="ok">Active planner</Badge>
               </span>
-              An engaged couple who&rsquo;s already deep in planning.
+              A client who&rsquo;s already deep in planning.
             </p>
           ) : null}
           {/* Founder-seat signal — server-asserted (founder_seats definer helper),
@@ -2610,6 +2644,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             privateFilterWho={await teamWhisperRead.then((t) => (t ? { who: t.filterWho, unread: t.unread } : null))}
             counterpartyLabel={coupleLabel}
             eventDate={eventDay}
+            noDayYet={Boolean(event) && eventDay === null}
             standing={threadStanding}
             decisionPayments={decisionPayments}
             decisionChangeOrders={decisionChangeOrders}
@@ -2658,7 +2693,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             // 📞 Inside the picked client the routed head is not drawn — its Call · Video call stand in the picked head row
             // (title · 📞 · 🎥 · 📎 · ⚙ · ✕, v8.3), and the privacy words sit behind the strip's ⓘ instead of a notice row.
             // (Kept LAST: its JSX value closes with `/>`, and the guards that read this tag walk to the first `>`.)
-            {...(embedded ? { headCalls: <BookedCallButtons booked={shopBooked} phone={couplePhone} who={event?.display_name ?? 'the couple'} />, headNote: <ChatPrivacyTip viewer="vendor" /> } : {})}
+            {...(embedded ? { headCalls: <BookedCallButtons booked={shopBooked} phone={couplePhone} who={event?.display_name ?? 'the hosts'} />, headNote: <ChatPrivacyTip viewer="vendor" /> } : {})}
           />
         </ChatBox>
   );

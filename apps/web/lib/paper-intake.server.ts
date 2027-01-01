@@ -16,6 +16,7 @@ import {
   PAPER_PAGES_PER_DAY,
   PAPER_REFUSED_AUDIT_ACTION,
   casMerge,
+  claimWaiting,
   filedFingerprints,
   sameFileAnswer,
   type PriorRead,
@@ -46,6 +47,7 @@ const INTAKE_BUDGET_MS = 18_000;
 const MAX_PDF_PAGES = 4;
 /** Files per request — the three business papers and the owner's ID (`lib/paper-intake-shared.ts`). */
 import { MAX_FILES_PER_INTAKE } from '@/lib/paper-intake-shared';
+import { PAPER_ASKS_PER_DAY } from '@/lib/paper-limits';
 export { MAX_FILES_PER_INTAKE };
 
 /** The paper-seal key, derived from the server secret; null when none is configured. */
@@ -138,19 +140,22 @@ export function manilaDayStartIso(now: Date = new Date()): string {
  * Pages this shop has had read today (Manila). null when the count could not be read — and then the limit is NOT
  * applied (a failed count must never lock a shop out of its own papers; the cost of one missed count is pennies).
  */
-async function pagesReadToday(admin: SupabaseClient, vendorProfileId: string): Promise<number | null> {
+async function pagesReadToday(admin: SupabaseClient, vendorProfileId: string): Promise<{ read: number; asked: number } | null> {
   try {
-    const { count, error } = await admin
+    const { data, error } = await admin
       .from('admin_audit_log')
-      .select('audit_log_id', { count: 'exact', head: true })
+      .select('reason')
       .eq('action', PAPER_READ_AUDIT_ACTION)
       .eq('metadata->>vendor_profile_id', vendorProfileId)
-      .gte('created_at', manilaDayStartIso());
+      .gte('created_at', manilaDayStartIso())
+      .limit(PAPER_ASKS_PER_DAY);
     if (error) {
       console.error('[intakePapers] daily page count failed', error.message);
       return null;
     }
-    return count ?? 0;
+    const rows = (data ?? []) as Array<{ reason: string | null }>;
+    // A page the reader never answered was not read: it uses none of the day's pages.
+    return { read: rows.filter((r) => r.reason !== 'reader_unavailable').length, asked: rows.length };
   } catch {
     return null;
   }
@@ -286,13 +291,27 @@ export async function intakePapers(args: {
   branch?: { branchId: string; shopFiled: ReadonlyMap<string, string> };
   vendorProfileId: string;
   r2Refs: readonly string[];
+  /** 📥 "Read them now": read the files that wait (`waiting_to_read`) instead; `r2Refs` is not looked at. */
+  waiting?: boolean;
 }): Promise<IntakeResponse> {
   const store = storeOf(args);
   const targetTable = store.kind === 'shop' ? 'vendor_verification_applications' : 'vendor_branch_papers';
   const targetId = store.kind === 'shop' ? store.applicationId : store.branchId;
   const key = paperSealKey();
   if (!key) return { ok: false, error: 'We couldn’t read papers just now. Try again in a minute.' };
-  const refs = args.r2Refs.slice(0, MAX_FILES_PER_INTAKE);
+  let refs = args.r2Refs.slice(0, MAX_FILES_PER_INTAKE);
+  if (args.waiting) {
+    const nowIso = new Date().toISOString();
+    const claim = await casMerge({
+      load: () => loadStore(args.admin, store),
+      save: (next, version) => saveStore(args.admin, store, args.vendorProfileId, next, version),
+      merge: (cur) => claimWaiting(cur, nowIso, MAX_FILES_PER_INTAKE),
+    });
+    if (!claim) return { ok: false, error: 'Your papers couldn’t be read just now. They are still kept — try again.' };
+    if (claim.busy) return { ok: false, error: 'These are being read right now. Look again in a minute.' };
+    if (claim.refs.length === 0) return { ok: true, reports: [] };
+    refs = claim.refs;
+  }
   const policy = vendorVerificationDocPolicy(args.vendorProfileId);
 
   // ── Read every file (in parallel) ─────────────────────────────────────────
@@ -318,7 +337,7 @@ export async function intakePapers(args: {
     priorReads(args.admin, args.vendorProfileId, prepared.map((p) => p.sha256).filter(Boolean)),
   ]);
   const onFile = filedFingerprints(current);
-  let budget = usedToday === null ? Number.POSITIVE_INFINITY : Math.max(0, PAPER_PAGES_PER_DAY - usedToday);
+  let budget = usedToday === null ? Number.POSITIVE_INFINITY : Math.max(0, Math.min(PAPER_PAGES_PER_DAY - usedToday.read, PAPER_ASKS_PER_DAY - usedToday.asked));
   const sentToReader: PreparedPage[] = [];
   const pages = await Promise.all(
     prepared.map((p): Promise<PageRead> => {
@@ -380,7 +399,8 @@ export async function intakePapers(args: {
     },
   });
   if (!out) {
-    // Nothing filed: every file this request brought is unkept.
+    // Nothing filed: every file this request brought is unkept — a file that was waiting stays as it was.
+    if (args.waiting) return { ok: false, error: 'Your papers couldn’t be read just now. They are still kept — try again.' };
     await discard(refs, policy);
     return { ok: false, error: 'Your papers could not be saved just now — upload them again.' };
   }

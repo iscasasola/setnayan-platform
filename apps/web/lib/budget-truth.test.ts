@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { buildBudgetList } from './budget-page-view';
 import {
   computeEventMoney,
   checkMoneyInvariant,
@@ -198,6 +199,29 @@ test('a vendor still being shopped but already PAID counts only what was paid', 
   assert.equal(m.estimated, 80000);
   assert.ok(m.warnings.some((w) => w.code === 'payment_without_commitment'));
   invariantHolds(m, 'paid-but-unbooked');
+});
+
+test('added by hand and paid before a price is typed: counted as paid, never "past what was agreed"', () => {
+  const pay = [{ payment_id: 'p1', vendor_id: 'g', line_item_id: null, amount_php: 5000, paid_at: '2027-01-01' }];
+  const row = { vendor_id: 'g', status: 'contracted' as const, marketplace_vendor_id: null, total_cost_php: null };
+  const m = computeEventMoney(base({ vendors: [vendor(row)], payments: pay }));
+  assert.equal(m.overpaid, 0);
+  assert.equal(m.paid, 5000);
+  assert.equal(m.stillOwed, 0);
+  assert.ok(m.warnings.some((w) => w.code === 'committed_without_price' && w.vendorId === 'g'), 'the list keeps them, with no agreed total yet');
+  assert.ok(!m.warnings.some((w) => w.code === 'overpaid_vendor' || w.code === 'payment_without_commitment'));
+  invariantHolds(m, 'paid before a price');
+  // ₱0 typed as the price (a friend's gift) is a price: nothing is owed, and it is not "no agreed total yet".
+  const gift = computeEventMoney(base({ vendors: [vendor({ ...row, total_cost_php: 0 })], payments: pay }));
+  assert.equal(gift.overpaid, 5000);
+  assert.ok(!gift.warnings.some((w) => w.code === 'committed_without_price'));
+  for (const payments of [pay, []]) {
+    const list = buildBudgetList(computeEventMoney(base({ vendors: [vendor({ ...row, total_cost_php: 0 })], payments }))).suppliers!;
+    assert.deepEqual(list.map((r) => [r.vendorId, r.agreedPhp, r.paidPhp, r.owedPhp, r.noAgreedTotal ?? false]), [['g', 0, payments.length * 5000, 0, false]], 'a gift is in the list at ₱0, with what was paid');
+  }
+  // With a price, more than it is still said.
+  const over = computeEventMoney(base({ vendors: [vendor({ ...row, total_cost_php: 4000 })], payments: pay }));
+  assert.equal(over.overpaid, 1000);
 });
 
 test('§18.5 rule 4 · only agreed money can make an event over budget', () => {

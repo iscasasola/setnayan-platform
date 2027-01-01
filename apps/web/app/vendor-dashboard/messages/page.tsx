@@ -8,6 +8,8 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorThreadsDetailed, formatChatTimestamp } from '@/lib/chat';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { buildVendorConversationRows, type ConversationRow } from '@/lib/conversation-list';
+import { readMyShopGroups } from '@/lib/my-shop-groups.server';
+import { CLIENTS_CLOSED_HREF, clientMoneyAnswer, clientsAreClosed } from '@/lib/vendor-role';
 import { readVendorConversationInputs } from '@/lib/vendor-conversation-inputs.server';
 import { isActiveInboxThread, readCoupleUnread } from '@/lib/couple-inbox';
 import { chatRowTellApart, eventChatTitle } from '@/lib/event-chat-title';
@@ -16,7 +18,7 @@ import { ThreadArchiveToggle } from '@/app/_components/chat/thread-archive-toggl
 import type { InboxRow } from '@/app/dashboard/[eventId]/messages/_components/chat-inbox';
 import { SUPPLIER_CHATS_HREF } from '../customers/anchors';
 import { foldByEvent } from '@/lib/chats-by-event';
-import { SupplierChats, type SupplierChatsRead } from './_components/supplier-chats';
+import { ShopGroups, SupplierChats, type SupplierChatsRead } from './_components/supplier-chats';
 import { LiveInboxRefresh } from '@/app/_components/live-inbox-refresh';
 import { ChatPanes } from '@/app/dashboard/[eventId]/messages/_components/chat-panes';
 import { ThreadArrival } from '@/app/_components/chat/thread-arrival';
@@ -45,11 +47,17 @@ export default async function SupplierChatsPage({
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // A role without clients opens no client's chat here: only the groups a host put them in, if there are any.
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) {
+    const groups = besideThread ? [] : await readMyShopGroups();
+    if (groups?.length === 0) redirect(CLIENTS_CLOSED_HREF);
+    return <ShopGroups groups={groups} />;
+  }
 
-  const read = await readSupplierChats(supabase, profile.vendor_profile_id, user.id);
+  const [read, groups] = await Promise.all([readSupplierChats(supabase, profile.vendor_profile_id, user.id), readMyShopGroups().catch(() => null)]);
   const list = (
     <>
-      <SupplierChats read={read} viewerId={user.id} />
+      <SupplierChats read={read} viewerId={user.id} groups={groups} />
       {/* ⚡ Re-renders when a message arrives — only with NEXT_PUBLIC_CHAT_LIVE_ENABLED on (renders nothing). */}
       <LiveInboxRefresh userId={user.id} />
     </>
@@ -80,6 +88,8 @@ async function readSupplierChats(
   vendorProfileId: string,
   userId: string,
 ): Promise<SupplierChatsRead> {
+  const moneyAnswer = await clientMoneyAnswer(supabase, userId, vendorProfileId);
+  if (moneyAnswer === 'unread') return { kind: 'refused' };
   let listed: Awaited<ReturnType<typeof fetchVendorThreadsDetailed>>;
   try {
     listed = await fetchVendorThreadsDetailed(supabase, vendorProfileId);
@@ -104,6 +114,7 @@ async function readSupplierChats(
       threads,
       nowMs,
       logAs: 'SupplierChats',
+      money: moneyAnswer === 'yes',
     }),
     // The ✉ badge's own rule (`count_unread_message_threads()`), per thread — so the dots and the number agree.
     readCoupleUnread(
@@ -126,6 +137,7 @@ async function readSupplierChats(
     displayNames: inputs.displayNames,
     labels: inputs.labels,
     lastMessages: inputs.lastMessages,
+    noLine: inputs.noLine,
     unreadThreadIds: new Set(unread.threadIds),
     formatTime: formatChatTimestamp,
   });

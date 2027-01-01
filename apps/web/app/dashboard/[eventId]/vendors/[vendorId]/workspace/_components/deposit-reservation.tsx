@@ -41,6 +41,8 @@
 // never holds funds. Recording does NOT change the order status (orthogonal).
 // ==========================================================================
 
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { sentHeard } from '@/lib/sent-once-words';
 import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
@@ -56,8 +58,11 @@ import { logScheduledPayment } from '@/app/dashboard/[eventId]/budget/actions';
 import { FileUpload } from '@/app/_components/file-upload';
 import { moneyStepLine, nothingOwedYet, pesoFromCentavos, type MoneyStep } from '@/lib/accepted-quote-terms';
 import { payCardAmount } from '@/lib/pay-card-amount';
+import { WrongPicture } from './wrong-picture';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
 import type { PaymentHistory } from '@/lib/payment-history';
+import type { PaymentAsked } from '@/lib/next-payment-ask';
+import { formatCalendarDate } from '@/lib/event-date-words';
 import { ProofImage } from '@/app/_components/proof-image';
 import { ChosenProofField } from '@/app/_components/chosen-proof-field';
 import { useSaveLoader } from '@/components/sd-loader';
@@ -66,6 +71,8 @@ import type { CoupleFacingMethod } from '@/lib/vendor-payment-methods';
 import {
   DEPOSIT_ANCHOR_ID,
   noPayMethodsSentence,
+  OWN_PAID_LINE,
+  OWN_PAID_LINE_READ,
   type CouplePayMethodsState,
 } from '@/lib/deposit-pay-step';
 
@@ -109,8 +116,15 @@ type Props = {
   requestedFirstPaymentCentavos?: number | null;
   /** "First payment requested: ₱3,350 — due on lock" (`firstPaymentSentence`). */
   requestedFirstPaymentSentence?: string | null;
+  /**
+   * What the shop asked for on this booking (an open ask), when nothing in a quote names an amount: the figure on the card,
+   * in the code to pay with and first in the form. Never a minimum: only a quote has one.
+   */
+  asked?: PaymentAsked | null;
   /** Does this supplier have a payment ask open? Absent = not known here, or nobody will ask: then nothing is said. */
   askOpen?: boolean;
+  /** Added by the hosts, with no shop on Setnayan: nobody there confirms, so nothing here waits for them. */
+  noShop?: boolean;
   /** The accepted-quote read was refused — say so rather than show no request. */
   requestedTermsUnreadable?: boolean;
   /**
@@ -137,6 +151,8 @@ type Props = {
    * chat bubble, where a sheet over a sheet would trap the couple: there it opens in place, as before.
    */
   logInSheet?: boolean;
+  /** The Pay sheet holds its own copy of the payments: it asks again once one is removed. */
+  onRemoved?: () => void;
 };
 
 // 🗓 The Manila day, like the rest of the app (owner 23 Dec 2026, "yes to all"). Display only: a formatter with no
@@ -173,13 +189,16 @@ function AmountToPay({
   requestedFirstPaymentCentavos = null,
   requestedFirstPaymentSentence = null,
   askOpen,
+  noShop = false,
   requestedTermsUnreadable = false,
+  asked = null,
   step = null,
   planShown = false,
   mainLineHref = null,
   history = null,
   compact = false,
   logInSheet = false,
+  onRemoved,
 }: Omit<Props, 'mayPay'>) {
   const minimumPhp =
     requestedFirstPaymentCentavos && requestedFirstPaymentCentavos > 0
@@ -253,8 +272,11 @@ function AmountToPay({
     });
   }
 
+  // Asked for, with no amount of its own in a quote.
+  const askedNow = asked && (later ? later.amountCentavos === null : owed && firstPaymentOffered && minimumPhp === null) ? asked : null;
+
   // The amount the top of the card shows big — what is due now, or the installment that is coming.
-  const heroCentavos = payCardAmount({ step, firstDue: owed && firstPaymentOffered, firstCentavos: requestedFirstPaymentCentavos });
+  const heroCentavos = payCardAmount({ step, firstDue: owed && firstPaymentOffered, firstCentavos: requestedFirstPaymentCentavos, askedCentavos: askedNow?.amountCentavos });
 
   // ↻ "Send it again" starts from what was sent: the refused first payment's own amount and method, never an empty form.
   const refusedFirst = declined && history?.state === 'rows' ? (history.rows.find((r) => r.isFirstPayment && !r.confirmed) ?? null) : null;
@@ -275,7 +297,7 @@ function AmountToPay({
               step="0.01"
               required
               inputMode="decimal"
-              defaultValue={refusedFirst ? refusedFirst.amountCentavos / 100 : (minimumPhp ?? undefined)}
+              defaultValue={refusedFirst ? refusedFirst.amountCentavos / 100 : (minimumPhp ?? (askedNow ? askedNow.amountCentavos / 100 : undefined))}
               aria-describedby={minimumPhp ? 'deposit_php_min' : undefined}
               className="sn-input min-h-12 w-full"
             />
@@ -413,7 +435,9 @@ function AmountToPay({
           labelClassName="text-[13px] font-bold uppercase tracking-[0.08em] text-[color:var(--m-slate-2)]"
           align="start"
         >
-          {notBookedYet
+          {noShop && !recorded
+            ? `${vendorName} isn’t on Setnayan, so nobody confirms here. Setnayan never holds your money — this is your own record.`
+            : notBookedYet
             ? `Accepting a quote is not a booking. Pay ${vendorName} once they confirm it. Setnayan never holds your money.`
             : recorded
             ? `First payment recorded ${fmtDate(depositRecordedAt)}${dayHeld ? ` — your date is held on ${vendorName}’s schedule` : ''}.`
@@ -424,7 +448,7 @@ function AmountToPay({
           <Badge tone="ok">Confirmed by supplier</Badge>
         ) : declined ? (
           <Badge tone="no">Hasn&rsquo;t reached them</Badge>
-        ) : recorded ? (
+        ) : recorded && !noShop ? (
           <Badge tone="wait">Waiting to confirm</Badge>
         ) : null}
       </div>
@@ -438,7 +462,11 @@ function AmountToPay({
       {notBookedYet ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]" data-nothing-owed-yet="">
           <b className="block text-[15px] font-semibold text-ink">Nothing owed yet</b>
-          {readOnly ? 'The' : 'Your'} first payment starts once {vendorName} confirms the booking.
+          {noShop
+            ? readOnly
+              ? OWN_PAID_LINE_READ
+              : OWN_PAID_LINE
+            : `${readOnly ? 'The' : 'Your'} first payment starts once ${vendorName} confirms the booking.`}
         </p>
       ) : recorded ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
@@ -447,12 +475,14 @@ function AmountToPay({
             ? `Confirmed by ${vendorName} on ${fmtDate(depositAcknowledgedAt)}.`
             : declined
               ? `On ${fmtDate(depositDeclinedAt)} they said it hadn’t reached them. Your record here is kept — a transfer can be slow, or arrive under a different name.`
-              : `Logged ${fmtDate(depositRecordedAt)} · waiting for ${vendorName} to confirm.`}
+              : noShop
+                ? `Logged ${fmtDate(depositRecordedAt)}.`
+                : `Logged ${fmtDate(depositRecordedAt)} · waiting for ${vendorName} to confirm.`}
         </p>
       ) : owed && firstPaymentOffered ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
           <b className="block text-[15px] font-semibold text-ink">{firstLabel}</b>
-          {dayChosen ? `Holds your date on ${vendorName}’s schedule` : `Your date goes on ${vendorName}’s schedule once you pick the day.`}
+          {noShop ? null : dayChosen ? `Holds your date on ${vendorName}’s schedule` : `Your date goes on ${vendorName}’s schedule once you pick the day.`}
         </p>
       ) : null}
 
@@ -462,6 +492,11 @@ function AmountToPay({
       {owed && firstPaymentOffered && requestedFirstPaymentSentence ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
           {requestedFirstPaymentSentence}
+        </p>
+      ) : null}
+      {askedNow ? (
+        <p className="text-sn-md leading-snug text-[color:var(--m-slate-2)]" data-asked-amount="">
+          {vendorName} asked for this{askedNow.dueDate ? `, due ${formatCalendarDate(askedNow.dueDate)}` : ''}.
         </p>
       ) : null}
       {owed && firstPaymentOffered && heroCentavos === null && !requestedTermsUnreadable && askOpen === false ? (
@@ -586,7 +621,7 @@ function AmountToPay({
           label={later.label}
           line={stepLine ?? (compact ? null : '')}
           overdue={later.overdue}
-          amountCentavos={later.amountCentavos}
+          amountCentavos={later.amountCentavos ?? askedNow?.amountCentavos ?? null}
         />
       ) : null}
 
@@ -624,6 +659,7 @@ function AmountToPay({
       {/* WHAT HAS ALREADY BEEN PAID — one mount, so the Payments tab and the
           chat quote card (which mounts this card) show the same history. */}
       <PaymentHistoryList history={history} className="border-t border-[color:var(--m-line)] pt-2" />
+      {readOnly ? null : <WrongPicture eventId={eventId} vendorName={vendorName} history={declined ? null : history} onRemoved={onRemoved} />}
     </div>
   );
 }
@@ -672,7 +708,8 @@ function LaterInstallment({
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErrorMsg(null);
-    const form = new FormData(e.currentTarget);
+    const sheet = e.currentTarget;
+    const form = new FormData(sheet);
     form.set('event_id', eventId);
     form.set('vendor_id', vendorId);
     startTransition(async () => {
@@ -684,6 +721,7 @@ function LaterInstallment({
           hint: 'Saving',
         })
         .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm the payment was recorded. Check the payments here before recording it again.' }));
+      sentHeard(sheet, result.status === 'ok' ? null : result.message);
       if (result.status === 'ok') setOpen(false);
       else setErrorMsg(result.message);
     });
@@ -708,6 +746,7 @@ function LaterInstallment({
         )
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
+          <SentOnceField />
           <div className="space-y-1">
             <label htmlFor="later_amount_php" className="block text-[13px] font-medium text-[color:var(--m-slate-2)]">
               Amount you paid (₱)

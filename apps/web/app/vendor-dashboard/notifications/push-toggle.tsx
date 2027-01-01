@@ -138,7 +138,7 @@ export function PushToggle() {
           <p className="text-sm font-medium text-ink">Push notifications</p>
           <p className="text-xs text-[color:var(--m-slate-2)]">
             {isActive
-              ? 'On — you\'ll get an instant alert when a couple sends an inquiry.'
+              ? 'On — you\'ll get an instant alert when a client sends an inquiry.'
               : permission === 'denied'
                 ? 'This device is blocking them. Nothing is broken — the steps below switch them back on.'
                 : permission === 'no_vapid'

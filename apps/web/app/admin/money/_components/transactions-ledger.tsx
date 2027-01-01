@@ -77,7 +77,8 @@ const OUTSTANDING_STATUSES: readonly OrderStatus[] = ['submitted', 'awaiting_pay
 type LedgerOrder = {
   order_id: string;
   public_id: string;
-  user_id: string;
+  /** Null once the buyer's account is gone. */
+  user_id: string | null;
   service_key: string | null;
   description: string;
   requested_total_php: number;
@@ -161,7 +162,8 @@ export async function TransactionsLedger() {
   let receiptsFailed = false;
   if (orders) {
     const orderIds = orders.map((o) => o.order_id);
-    const userIds = Array.from(new Set(orders.map((o) => o.user_id)));
+    // An order without a buyer is left out of the question: one empty id refuses the names of all the others.
+    const userIds = [...new Set(orders.flatMap((o) => (o.user_id ? [o.user_id] : [])))];
 
     const [
       { data: buyers, error: buyersError },
@@ -193,7 +195,7 @@ export async function TransactionsLedger() {
     }
 
     rows = orders.map((o) => {
-      const u = buyerBy.get(o.user_id);
+      const u = o.user_id ? buyerBy.get(o.user_id) : undefined;
       return {
         ...o,
         buyerName: (u?.display_name as string | null) ?? null,

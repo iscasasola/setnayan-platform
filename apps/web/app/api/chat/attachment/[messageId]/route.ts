@@ -1,10 +1,17 @@
 import { NextResponse } from 'next/server';
+import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
+import { clientMoneyAnswer, clientsAreClosed, onlyReadsAsShop } from '@/lib/vendor-role';
 import { createClient } from '@/lib/supabase/server';
 import { chatAttachmentPolicy } from '@/lib/r2-client-ref';
 import { presignClientRef } from '@/lib/r2-client-ref.server';
 import { cleanupDelete } from '@/lib/cleanup-delete';
 import { chatOwnFileScope } from '@/lib/cleanup-delete-scope';
 import { refusalFromError } from '@/lib/chat-file-removal';
+
+/** A read that failed: the file stays shut, and the page never says that it doesn't exist. */
+function notReadNow(): NextResponse {
+  return new NextResponse('We couldn’t load this file just now. Reload in a moment.', { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
+}
 
 /**
  * THE ONLY WAY TO READ A FILE SHARED IN A CONVERSATION.
@@ -63,7 +70,7 @@ export async function GET(
   // is answered exactly as if the message did not exist.
   const { data, error } = await supabase
     .from('chat_messages')
-    .select('thread_id, attachment_r2_key, attachment_url')
+    .select('thread_id, event_id, vendor_profile_id, sender_role, body, proposal_id, change_order_id, amendment_id, vendor_offer_id, offered_service_id, attachment_r2_key, attachment_url')
     .eq('message_id', messageId)
     .maybeSingle();
 
@@ -71,15 +78,28 @@ export async function GET(
     // ⚠ A refused read is not an empty one, and it must not read as "no such
     // file" in the logs — that is how a broken policy hides as a missing row.
     console.error('[chat-attachment] read failed', { messageId, error: error.message });
-    return new NextResponse('Not found', { status: 404 });
+    // An address that is no message id is refused by the database too: that one is simply not there.
+    return error.code === '22P02' ? new NextResponse('Not found', { status: 404 }) : notReadNow();
   }
 
-  const row = data as {
+  const row = data as (ReaderRow & {
     thread_id: string;
+    event_id: string;
+    vendor_profile_id: string | null;
     attachment_r2_key: string | null;
     attachment_url: string | null;
-  } | null;
+  }) | null;
   if (!row) return new NextResponse('Not found', { status: 404 });
+  // A file on a quote's or a change's line opens for whoever may see that line (`client_money`); any other file is as before.
+  // A role without clients (Marketing, Event Crew) opens none of them.
+  if (row.vendor_profile_id) {
+    const closed = !readerMayOpenFile(row) || (await clientsAreClosed(supabase, user.id, row.vendor_profile_id));
+    if (closed && (await onlyReadsAsShop(supabase, user.id, row.vendor_profile_id, row.event_id))) {
+      // The line reads the caller's role. Not read is said as that; read, a file they may not open is not there for them.
+      if ((await clientMoneyAnswer(supabase, user.id, row.vendor_profile_id)) === 'unread') return notReadNow();
+      return new NextResponse('Not found', { status: 404 });
+    }
+  }
 
   // 🚪 ONLY OUR OWN STORAGE, ONLY THIS CONVERSATION'S FOLDER.
   // This route used to hand the stored value to `displayUrlForStoredAsset`,

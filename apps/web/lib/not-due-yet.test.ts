@@ -100,7 +100,7 @@ test('THE STATE RULE · five states, executed on the owner\'s live booking', () 
   );
   assert.equal(
     moneyStepLine(notYet, 'vendor', 'the couple'),
-    'Nothing due from the couple now · Final balance ₱13,400 due Feb 27, 2027',
+    'Nothing due from the hosts now · Final balance ₱13,400 due Feb 27, 2027',
   );
 
   // 2 · DUE NOW — the day itself.
@@ -121,7 +121,7 @@ test('THE STATE RULE · five states, executed on the owner\'s live booking', () 
   assert.equal(overCouple, 'Overdue · Final balance ₱13,400 was due Feb 27, 2027');
   assert.equal(
     moneyStepLine(over, 'vendor', 'the couple'),
-    'Overdue · Final balance ₱13,400 was due Feb 27, 2027 — not recorded by the couple',
+    'Overdue · Final balance ₱13,400 was due Feb 27, 2027 — not recorded by the hosts',
   );
   assert.doesNotMatch(overCouple, /cancel|fee|forfeit|penalt|expire/i, 'a consequence the code does not implement');
 
@@ -246,9 +246,9 @@ test('the reader keeps a refused ledger apart from an empty one, and stamps Mani
   assert.match(reader, /today: manilaToday\(\)/, 'the step is decided against the server clock, not Manila');
   assert.match(reader, /import \{ manilaToday \} from '\.\/std-views'/);
   assert.match(reader, /let historyRows: PaymentLedgerRow\[\] \| null = null;/);
-  // The ONLY assignment sits inside the else branch of the refusal, of either read.
+  // The ONLY assignment sits inside the else branch of the refusal, of any of the reads.
   assert.equal(reader.split('historyRows = ').length - 1, 1, 'historyRows is written more than once');
-  const err = reader.indexOf('if (payErr || fromLines === null) {');
+  const err = reader.indexOf('if (payErr || kept === null || fromLines === null) {');
   const els = reader.indexOf('} else {', err);
   assert.ok(err > 0 && els > err && reader.indexOf('historyRows = ') > els, 'historyRows is written outside the success branch');
   // The columns the history needs are actually selected.
@@ -289,7 +289,7 @@ test('MOUNTS · the history renders on the couple\'s end and the supplier\'s', (
 
   // Both ends name the SAME state from the SAME helper.
   assert.match(clients, /supplierMoney\.step\.kind === 'installment_not_due_yet'/);
-  assert.match(clients, /moneyStepLine\(supplierMoney\.step, 'vendor', 'the couple'\)/);
+  assert.match(clients, /moneyStepLine\(supplierMoney\.step, 'vendor', 'the hosts'\)/);
   assert.match(card, /moneyStepLine\(step, 'couple', vendorName, \{ planShown, records: isHost \}\)/);
   // ONE shape, both ends: the component reads the shared history type, and
   // neither end re-derives money from raw ledger rows.

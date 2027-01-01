@@ -17,7 +17,7 @@ export function SuppliersList({ rows }: { rows: SupplierRow[] | undefined }) {
             <li key={r.key} className="flex min-h-12 items-center gap-3 py-2" data-details-supplier="">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-ink">{r.name}</span>
-                <span className="block text-xs text-ink/70">{r.service}</span>
+                {r.service ? <span className="block text-xs text-ink/70">{r.service}</span> : null}
               </span>
             </li>
           ))}

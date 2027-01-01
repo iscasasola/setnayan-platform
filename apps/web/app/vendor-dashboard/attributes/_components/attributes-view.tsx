@@ -25,7 +25,7 @@ export type AttributesNotices = {
 };
 
 const INTRO =
-  'Fill in the per-category fields couples will use to find suppliers like you. Each service you offer has its own set of attributes — silhouettes if you design gowns, cuisine specialties if you cater, edit aesthetics if you shoot. Couples filter by these fields, so a service with them filled in shows up in more searches.';
+  'Fill in the per-category fields clients will use to find suppliers like you. Each service you offer has its own set of attributes — silhouettes if you design gowns, cuisine specialties if you cater, edit aesthetics if you shoot. Clients filter by these fields, so a service with them filled in shows up in more searches.';
 
 export function AttributesView({
   rows,
@@ -46,7 +46,7 @@ export function AttributesView({
         title="Attributes"
         right={`${formatCount(rows.length)} ${rows.length === 1 ? 'service' : 'services'}`}
         sub={
-          <InfoTip label="Fields couples use to find suppliers like you." align="start">
+          <InfoTip label="Fields clients use to find suppliers like you." align="start">
             {INTRO}
           </InfoTip>
         }

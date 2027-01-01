@@ -38,7 +38,7 @@ test('25 · nothing is picked unless the couple tapped it — never the first se
   assert.deepEqual(inquireOpeningPicks(SETNAPROD, ['k:photo_booth', 'k:pabati', 'k:photo_booth']), ['k:photo_booth', 'k:pabati']);
 
   const sheet = stripComments(readFileSync(join(WEB, 'app', 'v', '[slug]', '_components', 'inquire-sheet.tsx'), 'utf8'));
-  assert.match(sheet, /setChosen\(inquireOpeningPicks\(services, picks\)\)/);
+  assert.match(sheet, /const start = inquireOpeningPicks\(services, picks\);\s*setChosen\(start\);/);
   assert.doesNotMatch(sheet, /services\[0\]/, 'the pop-up picks the first service for them again');
 });
 
@@ -61,4 +61,11 @@ test('26 · a kind with a priced card that is not live says so — “Price on r
 test('“1 new inquiry” — one count, one noun', () => {
   assert.equal(vendorCustomersBadge(1, 1)?.label, '1 new inquiry · 1 unread thread');
   assert.equal(vendorCustomersBadge(3, 0)?.label, '3 new inquiries · 0 unread threads');
+});
+
+test('two spellings that read the same to a couple are one row', () => {
+  const words: Record<string, string> = { florist: 'Florist', flowers: 'Florist', sash: 'Sash' };
+  const names = (cards: Parameters<typeof inquireServiceList>[0], keys: string[]) => inquireServiceList(cards, keys, (k) => words[k] ?? k).map((r) => r.label);
+  assert.deepEqual(names([], ['florist', 'flowers', 'sash']), ['Florist', 'Sash']);
+  assert.deepEqual(names([{ serviceId: 'c1', label: 'Garden set', price: 'x', category: 'flowers' }], ['florist', 'sash']), ['Garden set', 'Sash']);
 });

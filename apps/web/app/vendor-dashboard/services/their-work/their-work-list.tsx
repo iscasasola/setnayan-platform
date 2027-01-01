@@ -48,7 +48,7 @@ export function TheirWorkList({
   if (albums.length === 0) {
     return (
       <p className="mt-4 text-[14px] text-ink/65" data-their-work-state="none">
-        Albums arrive on their own from the events your cards are booked for — the photos the couple showed, and your
+        Albums arrive on their own from the events your cards are booked for — the photos the client showed, and your
         Papic album 7 days after the guests are told.
       </p>
     );

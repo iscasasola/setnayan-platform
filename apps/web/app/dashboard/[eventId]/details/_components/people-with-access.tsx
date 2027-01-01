@@ -22,6 +22,7 @@ import {
   accessDayLabel as dayLabel,
   accessGroupOf,
   askedRowWords,
+  seatJoinsLine,
   seatWaitsLine,
   coordinatorSwitchIsOn,
   coordinatorSwitchWrites,
@@ -450,6 +451,11 @@ function PersonItem({
           {row.waitsBehind ? (
             <p className="text-sn-sm text-ink/70" data-person-waits={row.waitsBehind}>
               {seatWaitsLine(row)}
+            </p>
+          ) : null}
+          {!readOnly && seatJoinsLine(row) ? (
+            <p className="text-sn-sm text-ink/70" data-person-joins={row.joinsHow}>
+              {seatJoinsLine(row)}
             </p>
           ) : null}
           {/* 🪪 What this helper asked the hosts for (owner 2026-10-31, "Ask the hosts") — the notice lands here. */}

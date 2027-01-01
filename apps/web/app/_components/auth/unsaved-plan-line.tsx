@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { saveFirstHref } from '@/lib/pending-plan';
 import { createClient } from '@/lib/supabase/client';
 
 /**
@@ -12,7 +13,7 @@ import { createClient } from '@/lib/supabase/client';
  * Read in the browser, from its own session and with its own rights, so the pop-up over a public page can say it too and
  * no page is made dynamic for it. Anybody else (signed out, an account, a photo helper without a plan) sees nothing.
  */
-export function UnsavedPlanLine({ className, onNavigate }: { className: string; onNavigate?: () => void }) {
+export function UnsavedPlanLine({ className, onNavigate, from }: { className: string; onNavigate?: () => void; /** The page to come back to. */ from?: string }) {
   const [plan, setPlan] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
     let here = true;
@@ -41,7 +42,7 @@ export function UnsavedPlanLine({ className, onNavigate }: { className: string; 
   return (
     <p role="status" className={className} data-unsaved-plan="">
       You have an unsaved plan here: <strong>{plan.name}</strong>.{' '}
-      <Link href={`/signup?next=${encodeURIComponent(`/dashboard/${plan.id}`)}`} className="underline" onClick={onNavigate}>
+      <Link href={saveFirstHref(plan.id, from)} className="underline" onClick={onNavigate}>
         Save it first
       </Link>
     </p>

@@ -16,6 +16,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { ShopBundles } from '../shop/_components/shop-bundles';
 import { readShopBundles } from '../shop/_components/shop-bundles-read.server';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 /**
  * 🏷 /vendor-dashboard/services — THE SERVICE CARDS TAB (five tabs, owner 1 Dec 2026, *"yes to all"*; drawing
@@ -40,6 +41,9 @@ import { readShopBundles } from '../shop/_components/shop-bundles-read.server';
 export const metadata = { title: 'Service cards' };
 
 export default async function ServiceCardsPage({ searchParams }: { searchParams: Promise<ServicesManagerSearch> }) {
+  const shut = await shopPageLock('Service cards');
+  if (shut) return shut;
+
   const search = await searchParams;
   // The ⚙'s rows as plain data (the icons stay on the client side of the line).
   const gearRows = serviceCardsGearRows({ bundles: packageAuthoringEnabled() }).map(({ icon: _icon, ...row }) => row);

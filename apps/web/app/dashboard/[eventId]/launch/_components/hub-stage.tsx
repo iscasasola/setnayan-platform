@@ -157,6 +157,7 @@ export function HubStage({
             workroomHref={workroomHref}
             initialDevice="desktop"
             urlParam="stage"
+            isHost={editHref !== null}
           />
         ) : null}
         {livePhase && initialPhase ? null : (

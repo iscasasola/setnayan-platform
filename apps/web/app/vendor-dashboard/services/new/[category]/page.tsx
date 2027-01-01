@@ -25,6 +25,7 @@ import { buildLeafIndex, isCoverageLeafKind } from '@/lib/service-card-kind';
 import { getTaxonomy } from '@/lib/taxonomy-db';
 import { buildCanvasInitialFromCard } from '@/lib/vendor-card-copy';
 import { cardQueueLine, encodeCardSpecialties, parseCardQueue, parseCardSpecialties, specialtiesAsInitial } from '@/lib/card-queue';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Add a service' };
 
@@ -84,6 +85,9 @@ export default async function NewServicePage({
   params: Promise<{ category: string }>;
   searchParams: Promise<{ claim?: string; from?: string; error?: string; then?: string; sp?: string }>;
 }) {
+  const shut = await shopPageLock('New service card');
+  if (shut) return shut;
+
   const { category } = await params;
   const { claim, from, error, then, sp } = await searchParams;
   // ➕ MAKE N CARDS (ruling 5820): the services still to make after this one — checked, never this one again.

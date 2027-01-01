@@ -14,6 +14,7 @@ import { ToolPin } from '../../_components/tool-page';
 import { albumEventRows } from '@/lib/album-event-rows';
 import { readAllPages } from '@/lib/read-all-pages';
 import { shopGearBody } from '../../shop/_components/shop-settings-body';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Albums by event' };
 
@@ -42,6 +43,9 @@ export default async function AlbumsByEventPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const shut = await shopPageLock('Albums by event');
+  if (shut) return shut;
+
   const sp = await searchParams;
   const supabase = await createClient();
   const user = await getCurrentUser();

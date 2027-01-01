@@ -690,7 +690,9 @@ export async function updateVendorProfileField(
       if (answer.status !== 'ok' && answer.status !== 'duplicate') {
         return { ok: false, error: PORTFOLIO_SAVE_FAILED };
       }
-      portfolioSaved = { added: toScan.length, kept: answer.kept, gone: answer.gone, others: answer.others };
+      // One this page already showed isn't new: somebody took it away meanwhile (`gone`).
+      const shown = new Set(seen ?? []);
+      portfolioSaved = { added: toScan.filter((r) => !shown.has(r)).length, kept: answer.kept, gone: answer.gone, others: answer.others };
       // The commit already wrote the column; the shared update below only stamps `updated_at`.
       patch = {};
       // Repost-watch: hash the gallery post-write (cron-free, self-swallowing).

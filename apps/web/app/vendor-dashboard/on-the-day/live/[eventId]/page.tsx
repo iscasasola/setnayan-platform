@@ -13,6 +13,8 @@ import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { shopPlaceNames } from '@/lib/shop-places';
+import { readShopPlaces } from '@/lib/shop-places.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorRoomEvents, fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
 import { DayReadFailed } from './_components/papic-desk-body';
@@ -357,7 +359,8 @@ export default async function VendorOnTheDayLivePage({
   const entourage = entourageMarch && !entourageMarch.unread ? entourageSheet(entourageMarch.walking, entourageMarch.out) : null;
 
   const coupleName = brief?.event.display_name ?? booking.eventName ?? 'Your event';
-  const place = brief?.event.venue_name ?? null;
+  const places = await readShopPlaces(eventId, { booked: true, gate: feeGate, brief });
+  const place = (places ? shopPlaceNames(places) : brief?.event.venue_name) ?? null;
   const invited = brief?.pax.invited ?? 0;
   const attending = brief?.pax.attending ?? 0;
 

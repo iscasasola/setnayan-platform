@@ -128,6 +128,8 @@ import {
 import { ScriptTab } from './_components/script-tab';
 import { SongDesk } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/song-desk/song-desk';
 import { agreedFacts } from '@/lib/agreed-facts';
+import { shopPlaceNames, type ShopPlace } from '@/lib/shop-places';
+import { readShopPlaces } from '@/lib/shop-places.server';
 import { hubHref } from '@/lib/hub-events';
 import { bookedCounterpartyPhone, shopIsBookedOnEvent } from '@/lib/shop-booking.server';
 import { BookedCallChoices, bookedCallReachable } from '@/app/_components/chat/booked-call-choices';
@@ -821,6 +823,14 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   };
   const { brief, withheld: feeWithheld } = redactBriefForStage(rawBrief, feeGate.stage);
   const feeUnlocked = feeGate.stage === 'unlocked';
+  // 📍 Both places, as the hosts see them: only for a booked shop that reads the event's place today, and never on a fee
+  // we could not read. Not read, or not theirs yet: the one typed place the brief carries, as before.
+  const places: ShopPlace[] =
+    (await readShopPlaces(eventId, { booked: isBooked, gate: feeGate, brief: rawBrief })) ??
+    (brief.event.venue_name || brief.event.venue_address
+      ? [{ label: 'Venue', name: brief.event.venue_name, address: brief.event.venue_address }]
+      : []);
+  const placeNames = shopPlaceNames(places);
   // 🔒 ONE BOOLEAN, AND IT IS THE NEGATIVE OF 'booked' — NOT `stage === 'inquiry'`.
   // This used to read `stage === 'inquiry'`, which was correct while there were
   // exactly two rungs and became a LEAK-SHAPED BUG the moment a third arrived:
@@ -2110,7 +2120,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     });
   const metaBits = [
     fmtShortDate(saidDate) || null,
-    brief.event.venue_name ?? regionLabel(brief.event.region),
+    placeNames ?? regionLabel(brief.event.region),
   ].filter(Boolean);
 
   // ---- Activity feed events (merged, newest-first done in the component) ----
@@ -2676,6 +2686,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         ) : null
       }
       saidDate={saidDate}
+      places={places}
       yourBooking={yourBooking}
       eventId={eventId}
       brief={brief}
@@ -2838,7 +2849,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           }),
           dateLine: fmtShortDate(saidDate) || null,
           placeLine:
-            [brief.event.venue_name || null, brief.pax && !noCount ? `${formatCount(brief.pax.invited)} guests` : null].filter(Boolean).join(' · ') || null,
+            [placeNames, brief.pax && !noCount ? `${formatCount(brief.pax.invited)} guests` : null].filter(Boolean).join(' · ') || null,
         }
       : null,
     threadSearch: supplierThreadNoticeSearch(search as Readonly<Record<string, string | string[] | undefined>>),
@@ -2850,7 +2861,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     bookingEnded: !isBooked && endingsRead.some((e) => bookingHasEnded(e.read)),
     happened: feeUnlocked ? <ActivityFeed events={activityEvents} /> : null,
     agreedFacts: agreedFacts({
-      venue: brief.event.venue_name || regionLabel(brief.event.region),
+      venue: placeNames ?? regionLabel(brief.event.region),
       hosts: hostRows(brief.hosts)?.map((h) => h.name),
       roster: isBooked ? (brief as { vendor_roster?: unknown }).vendor_roster : undefined,
       coordinatorTrade: COORDINATOR_TRADE_SERVICES,
@@ -3736,6 +3747,8 @@ function OverviewTab(props: {
   handling: React.ReactNode;
   /** The event's date as far as it is known (`knownEventDate`). */
   saidDate: string | null;
+  /** 📍 Where the event is, one row per place (`lib/shop-places.ts`). */
+  places: readonly ShopPlace[];
   eventId: string;
   brief: Brief;
   /** 🧾 Details › Your booking — the supplier's own booking money, decided once on the page. null = not booked. */
@@ -3815,6 +3828,7 @@ function OverviewTab(props: {
     eventId,
     depositReturnTo,
     brief,
+    places,
     headcountRule,
     headcountNames,
     returningFlag,
@@ -3889,25 +3903,22 @@ function OverviewTab(props: {
               <dt className="text-ink/55">Date</dt>
               <dd className="text-right font-medium">{fmtDate(props.saidDate)}</dd>
             </div>
-            {brief.event.venue_name || brief.event.venue_address ? (
-              <>
-                {brief.event.venue_name ? (
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-ink/55">Venue</dt>
-                    <dd className="text-right font-medium">{brief.event.venue_name}</dd>
-                  </div>
-                ) : null}
-                {brief.event.venue_address ? (
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="text-ink/55">Address</dt>
-                    <dd className="flex flex-col items-end gap-1 text-right font-medium">
-                      {brief.event.venue_address}
-                      {/* 📋 Text is not selectable (owner 27 Nov 2026, R1): the address is copied with a button. */}
-                      <CopyButton value={brief.event.venue_address} label="Copy address" />
-                    </dd>
-                  </div>
-                ) : null}
-              </>
+            {places.length > 0 ? (
+              places.map((p) => (
+                <div key={p.label} className="flex items-start justify-between gap-3">
+                  <dt className="text-ink/55">{p.name ? p.label : `${p.label} address`}</dt>
+                  <dd className="flex min-w-0 flex-col items-end gap-1 text-right font-medium">
+                    {p.name}
+                    {p.address ? (
+                      <>
+                        <span className={p.name ? 'font-normal text-ink/70' : undefined}>{p.address}</span>
+                        {/* 📋 Text is not selectable (owner 27 Nov 2026, R1): the address is copied with a button. */}
+                        <CopyButton value={p.address} label="Copy address" />
+                      </>
+                    ) : null}
+                  </dd>
+                </div>
+              ))
             ) : (
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-ink/55">Area</dt>

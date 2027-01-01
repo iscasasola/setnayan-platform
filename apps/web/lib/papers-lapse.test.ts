@@ -72,10 +72,11 @@ test('the supplier is told what really happens (481b9b6b: out of search; booking
 import { hasVerifiedBadge } from './verified-badge';
 
 test('a permit printed "valid until 31 Dec" never takes the badge off on 1 January', () => {
-  // Every approval writes the 30 March day — never the permit's printed date.
+  // Every approval writes the 30 March day — never the permit's printed date. Last year's permit only says WHICH 30 March.
   const engine = stripComments(readFileSync(join(WEB, 'lib', 'verification-decision.server.ts'), 'utf8'));
   const approve = engine.slice(engine.indexOf("case 'approved':"), engine.indexOf("case 'rejected':"));
-  assert.match(approve, /next_renewal_due_at: deadlineAtApproval\(new Date\(now\)\)/);
+  assert.match(approve, /next_renewal_due_at: nextDueAt,/);
+  assert.match(approve, /const nextDueAt = deadlineAtApproval\(new Date\(now\), permitEndsOn\);/);
   assert.ok(!/next_renewal_due_at:[^,\n]*permit/i.test(engine), 'the badge day was tied to the permit date');
   // So on 1 January the badge (which reads next_renewal_due_at alone) is still on…
   const facts = { verification_state: 'verified', next_renewal_due_at: DUE };

@@ -69,8 +69,8 @@ test('EXPIRED is refused, not stored, and not a try', () => {
   assert.match(r.reports[0]!.message, /^This Mayor's Permit ended on .+ — please upload your current one\.$/);
   assert.equal(r.next.mayors_permit, undefined, 'no slot entry, no try');
   assert.deepEqual(r.discard, ['x'], 'the expired file leaves no stored object');
-  const lastYear = mergeIntake({}, [page('y', m({ registry: 'lgu', expirationDate: '2026-12-31' }))], { ...CTX, todayManila: '2027-01-02' });
-  assert.equal(lastYear.reports[0]!.outcome, 'expired');
+  const lastYear = mergeIntake({}, [page('y', m({ registry: 'lgu', expirationDate: '2026-12-31' }))], { ...CTX, nowIso: '2027-02-01T02:00:00.000Z', todayManila: '2027-02-01' });
+  assert.equal(lastYear.reports[0]!.outcome, 'expired', 'last year’s is taken until January 31 (`last-years-permit.test.ts`)');
   const dtiOld = mergeIntake({}, [page('z', m({ registry: 'dti', expirationDate: '2025-01-01' }))], CTX);
   assert.equal(dtiOld.reports[0]!.outcome, 'expired');
   const birNone = mergeIntake({}, [page('w', m({ registry: 'bir', expirationDate: null }))], CTX);

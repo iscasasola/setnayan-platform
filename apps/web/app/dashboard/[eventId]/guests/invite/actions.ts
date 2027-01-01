@@ -68,7 +68,7 @@ export async function regenerateInviteQr(
   try {
     await assertCouple(eventId);
   } catch {
-    return { ok: false, error: 'Only the couple can regenerate the invite QR.' };
+    return { ok: false, error: 'Only the hosts can regenerate the invite QR.' };
   }
 
   if (!eventId) {

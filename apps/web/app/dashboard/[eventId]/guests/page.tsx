@@ -105,6 +105,7 @@ import { PageInfo } from '@/app/_components/help-ask/page-info';
 // this page's body (owner 2026-09-29) — never a second copy of either.
 import { InspectorLayout } from '@/app/_components/inspector/inspector-column';
 import { formatCount } from '@/lib/format-number';
+import { readGuestNotes } from '@/lib/guest-private-note.server';
 import { toGuestListRow, type GuestListRow } from '@/lib/guest-list-rows';
 import { passCardTicketVersion } from '@/lib/pass-card.server';
 
@@ -270,6 +271,8 @@ type Props = {
     imported?: string;
     updated?: string;
     skipped?: string;
+    /** Households of a file that could not be kept with their guests. */
+    households_missed?: string;
     // 🪑 The upload's seat part (guests/import/actions.ts › writeSeatPart): changes made · left as they were · why it waited.
     seated?: string;
     seat_skipped?: string;
@@ -472,6 +475,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // a refused read draws no note (`readNotCountedOnList` logs it), never a "counted for all" it did not measure. The same
   // read carries the per-head services Show & sort lists (owner 2026-11-12, `lib/guest-pax-filter.ts`).
   const notCountedRead = readNotCountedOnList(supabase, eventId).catch(() => null);
+  // 🔒 The hosts' private notes, for the search alone. Anybody else the list is shared with gets rows without them.
+  const notesRead = readGuestNotes(eventId).catch(() => ({ state: 'unread' as const }));
   const rosterRead = Promise.all([
       // The roster draws requests as their own rows; computeGuestStats leaves them out of every count.
       fetchGuestsByEventMeasured(supabase, eventId, { includeRequests: true, includePassedAway: true, includeRepresented: true }),
@@ -646,7 +651,11 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // 👤 A row linked to an account wears that profile's formal name (owner
   // 2026-09-30) — overlaid HERE, once, so the list, the search and the open card
   // read the same name. lib/linked-profile-names.ts holds the gate.
-  const guests = guestsRead.rows.map((g) => withProfileName(g, profileNames));
+  const privateNotes = await notesRead;
+  const guests = guestsRead.rows.map((g) => {
+    const row = withProfileName(g, profileNames);
+    return privateNotes.state === 'read' ? { ...row, notes: privateNotes.notes.get(g.guest_id) ?? null } : row;
+  });
   const guestsMeasured = guestsRead.measured;
   // 📱 The couple is looking at the list → the next reply's phone notice counts from zero (owner 2026-10-31). Only when
   // the list was really read, after the response, so it adds nothing to this page's wait.
@@ -1696,6 +1705,7 @@ function pickFlash(search: {
   imported?: string;
   updated?: string;
   skipped?: string;
+  households_missed?: string;
   seated?: string;
   seat_skipped?: string;
   seat_wait?: string;
@@ -1739,6 +1749,8 @@ function pickFlash(search: {
     if (d > 0) parts.push(`skipped ${d} duplicate${d === 1 ? '' : 's'}`);
     if (s > 0) parts.push(`skipped ${s} invalid row${s === 1 ? '' : 's'}`);
     if (seatLeft > 0) parts.push(`${formatCount(seatLeft)} seat change${seatLeft === 1 ? '' : 's'} left as ${seatLeft === 1 ? 'it was' : 'they were'}`);
+    const households = Number(search.households_missed ?? 0);
+    if (households > 0) parts.push(`${formatCount(households)} household${households === 1 ? '' : 's'} from the file not kept`);
     // 🪑 The seat part waited (the seat plan is being edited, or could not be reached): said, never folded into success.
     const waited =
       search.seat_wait === 'other'

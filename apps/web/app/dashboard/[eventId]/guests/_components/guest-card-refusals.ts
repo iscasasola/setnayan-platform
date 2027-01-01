@@ -5,6 +5,8 @@ export const GUEST_CARD_ERROR_COPY: Record<string, string> = {
   // ✉ "Invited to ▾" (owner 2026-11-02) — a guest is on at least one part of the day.
   invited_to_none: 'Keep at least one part of the day ticked — to take them off the list, use Delete.',
   invited_to_failed: 'Which parts they are invited to could not be saved just now — the rest was saved. Please try again.',
+  // 🔒 The hosts' private note (lib/guest-private-note.server.ts): it goes first, so nothing else was written either.
+  note_failed: 'Your private note could not be saved just now, and nothing else on this card was changed. Please try again.',
   missing_side: 'Choose which side this guest is on.',
   missing_group: 'Choose a group category for this guest.',
   invalid_role: 'Invalid role selection.',

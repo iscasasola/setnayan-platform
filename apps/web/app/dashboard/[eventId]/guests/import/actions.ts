@@ -1,5 +1,6 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 import { redirect } from 'next/navigation';
@@ -20,6 +21,7 @@ import {
 } from '@/lib/guest-import-file';
 import { limitedHelperRefusal, refuseLimitedHelper } from '@/lib/host-gate';
 import { readGuestsToMatch, type GuestRead } from '@/lib/guest-import-read';
+import { keepImportedNotes } from '@/lib/guest-private-note.server';
 import { guestImportGate } from '@/lib/guest-import-gate.server';
 import {
   arrivingKey,
@@ -316,7 +318,12 @@ export async function importGuestsCsv(
   if ('error' in res) return { stage: 'error', message: res.error ?? 'Something went wrong.' };
   const { plan, supabase, seats, seatRows } = res;
 
-  const fresh = plan.rows.filter((r) => r.status === 'new' && r.record);
+  // Each new guest's id is given here, so what the server keeps beside the row lands on the right person.
+  const fresh = plan.rows.flatMap((r) => {
+    if (r.status !== 'new' || !r.record) return [];
+    const { notes: household, ...record } = r.record;
+    return [{ household, row: { ...record, guest_id: randomUUID(), event_id: eventId, photo_consent: true } }];
+  });
   const changed = plan.rows.filter((r) => r.status === 'changed' && r.guestId && r.patch);
   // 🪑 A seat change is a change too — a file that only moves tables is worth an Add.
   const seatsAsked = seats.stage === 'ready' && seats.changes.length > 0;
@@ -324,12 +331,13 @@ export async function importGuestsCsv(
     return { stage: 'error', message: 'Nothing to add or change — everyone in the file is already on your list, at the same table.' };
   }
 
+  let householdsMissed = 0;
   const touched: Array<{ guest_id: string; plus_one_count: number | null }> = [];
   const reseat: string[] = [];
   if (fresh.length > 0) {
     const { data: insertedRows, error: insertErr } = await supabase
       .from('guests')
-      .insert(fresh.map((r) => ({ ...r.record, event_id: eventId, photo_consent: true })))
+      .insert(fresh.map((r) => r.row))
       .select('guest_id, plus_one_count');
     // A2-D7 (SW-RAWDB): one plain sentence; the database's own words go to the log only.
     if (insertErr) {
@@ -337,6 +345,8 @@ export async function importGuestsCsv(
       return { stage: 'error', message: 'We couldn’t add them — nothing was saved. Try again in a moment.' };
     }
     touched.push(...((insertedRows ?? []) as typeof touched));
+    // The file's household is kept with the guests it has just added, in the hosts' private note.
+    householdsMissed = await keepImportedNotes(eventId, fresh.flatMap((r) => (r.household ? [{ guest_id: r.row.guest_id, note: r.household }] : [])));
   }
 
   let updated = 0;
@@ -384,6 +394,7 @@ export async function importGuestsCsv(
   if (updated > 0) params.set('updated', String(updated));
   const skipped = plan.counts.look + failed;
   if (skipped > 0) params.set('skipped', String(skipped));
+  if (householdsMissed > 0) params.set('households_missed', String(householdsMissed));
   if (seatResult) {
     if (seatResult.done > 0) params.set('seated', String(seatResult.done));
     if (seatResult.skipped > 0) params.set('seat_skipped', String(seatResult.skipped));

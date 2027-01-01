@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -64,7 +64,7 @@ test('the red line goes once its box is answered', () => {
 });
 
 test('the step that asks for a code is brought into view, and its door opens on the row that answers it', () => {
-  assert.match(src('app/vendor-dashboard/payment-options/_components/pay-second-step.tsx'), /useEffect\(\(\) => box\.current\?\.scrollIntoView\(/);
+  assert.match(src('app/vendor-dashboard/payment-options/_components/pay-second-step.tsx'), /useEffect\(\(\) => \{\s*box\.current\?\.scrollIntoView\(/);
   const row = src('app/dashboard/(account)/profile/_components/two-step-row.tsx');
   assert.match(row, /if \(askedFor\) row\.current\?\.scrollIntoView\(/);
   assert.match(row, /<div ref=\{row\}[^>]*data-two-step=/);
@@ -92,4 +92,13 @@ test('once the papers are sent, Today says where they are in line, as the papers
   assert.equal(line(null), '');
   assert.match(src('app/vendor-dashboard/page.tsx'), /<PapersWaitLine rail=\{firstSteps\} \/>/);
   assert.match(src('lib/vendor-first-steps.server.ts'), /queueWords: await readQueuePlace\(application\)/);
+});
+
+test('no effect hands a scroll back as its clean-up: newer browsers return a promise, and leaving the page would crash', () => {
+  const walk = (dir: string): string[] =>
+    readdirSync(join(__dirname, '../..', dir), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) && !e.name.includes('.test.') ? [`${dir}/${e.name}`] : [],
+    );
+  const bad = ['app', 'components', 'lib'].flatMap(walk).filter((p) => /use(?:Layout)?Effect\(\s*\(\)\s*=>\s*[^{\s][^;{]*\.scroll(?:IntoView|To|By)?\(/.test(src(p)));
+  assert.deepEqual(bad, []);
 });

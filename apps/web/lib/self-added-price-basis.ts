@@ -152,7 +152,7 @@ export function claimPricePrefill(basis: SelfAddedBasis, totalPhp: number | null
   return { basis: 'fixed', from: s(totalPhp) };
 }
 
-/** The band on the claim door's card slide: the couple's agreed total stays as their booking. */
+/** The band on the claim door's card slide: the total the couple WROTE stays theirs (never the card's own price). */
 export function claimStaysLine(inviter: string, basis: SelfAddedBasis, totalPhp: number | null, count: number | null): string | null {
   if (totalPhp == null || !(totalPhp > 0)) return null;
   const t = formatPhp(totalPhp);

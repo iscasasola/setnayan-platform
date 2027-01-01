@@ -58,7 +58,7 @@ test('a failed rotation ABORTS — it never proceeds to detach', () => {
   const between = b.slice(rotate, detach);
   assert.match(
     between,
-    /redirect\(/,
+    /if \(rpcError \|\| !rotated\?\.ok[^)]*\) \{\s*return seatRefused\('release_failed'\);/,
     'there must be a bail-out between rotating and detaching, so a failed rotation stops the release',
   );
   assert.match(between, /rpcError|!rotated|!res\?\.ok/, 'the rotation result must actually be checked');
@@ -99,7 +99,7 @@ test('the couple actually has a button, and it is not a nested form', () => {
   // 🔁 Take back sits in the seat doors' line since 2026-11-02 — the card hands it the same release action.
   const doors = read('app/dashboard/[eventId]/guests/_components/guest-seat-doors.tsx');
   assert.match(doors, /Take this seat back/);
-  assert.match(doors, /<form action=\{releaseAction\}/);
+  assert.match(doors, /<SafeForm action=\{releaseAction\}/);
   const seatDoors = p.indexOf('<GuestSeatDoors');
   assert.ok(seatDoors > p.indexOf('</AutosaveForm>'), 'the seat doors sit inside the autosave form — a nested form');
   /*
@@ -112,14 +112,14 @@ test('the couple actually has a button, and it is not a nested form', () => {
     what is asserted now: the release form exists and sits OUTSIDE the autosave
     form, which is a structural fact, not a phrasing.
   */
-  assert.match(p, /<form action=\{releaseAction\}/, 'the release needs a form of its own');
+  assert.match(p, /<SafeForm action=\{releaseAction\}/, 'the release needs a form of its own');
   // ⤷ 2026-10-04: the card has more than one release form now ("This is me"
   // rides the same door, up in the ticket section), so EVERY one is checked to
   // sit outside the autosave form's span — not merely the first one found.
   const openAutosave = p.indexOf('<AutosaveForm');
   const closeAutosave = p.indexOf('</AutosaveForm>');
   assert.ok(openAutosave > -1 && closeAutosave > openAutosave, 'the autosave form is gone — re-derive this check');
-  const releaseForms = [...p.matchAll(/<form action=\{releaseAction\}/g)].map((m) => m.index ?? -1);
+  const releaseForms = [...p.matchAll(/<SafeForm action=\{releaseAction\}/g)].map((m) => m.index ?? -1);
   assert.ok(releaseForms.length > 0);
   for (const at of releaseForms) {
     assert.ok(

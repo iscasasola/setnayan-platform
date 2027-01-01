@@ -11,6 +11,8 @@ import {
   branchPaperKeys,
   branchPapersComplete,
   isBranchPaperSlot,
+  mainShopTinEnding,
+  mainShopTinLine,
 } from './vendor-branch-papers';
 
 /**
@@ -111,4 +113,33 @@ test('the supplier screen: Add waits while a request is open; the request has Se
   // The add form asks for the name only — the place comes from the permit.
   const add = src.slice(src.indexOf('function AddBranchForm('), src.indexOf('function BranchRequestCard('));
   assert.doesNotMatch(add, /branch_city|branch_latitude|BranchPinMap/);
+});
+
+test('a main shop’s TIN on a branch’s BIR 2303 is said, and nothing is said when the ending is not clear', () => {
+  const bir = (over: Partial<ModelPaperRead>) => ({ bir_2303: { r2_key: 'a', evidence: { model: m({ registry: 'bir', ...over }) } } });
+  assert.equal(mainShopTinEnding(bir({ registrationNumber: '210-334-871-000' })), '000');
+  assert.equal(mainShopTinEnding(bir({ registrationNumber: '210-334-871-00000', tin: '210 334 871 00000' })), '00000');
+  for (const quiet of [
+    bir({ registrationNumber: '210-334-871-001' }),
+    bir({ registrationNumber: '210-334-871' }),
+    bir({ registrationNumber: '210-334-000' }),
+    bir({ registrationNumber: null }),
+    bir({ registrationNumber: '210-334-871-000', tin: '210-334-871-002' }),
+    bir({ registrationNumber: '210-334-871-000', unsure: ['registration_number'] }),
+    bir({ registrationNumber: '210-334-871-000', couldNotRead: ['tin'] }),
+    { bir_2303: { r2_key: 'a' } },
+    { mayors_permit: { r2_key: 'a', evidence: { model: m({ registrationNumber: '210-334-871-000' }) } } },
+    {},
+    null,
+  ])
+    assert.equal(mainShopTinEnding(quiet), null, JSON.stringify(quiet));
+  const filed = bir({ registrationNumber: '210-334-871-000' });
+  assert.equal(mainShopTinLine(filed, 'team'), 'This TIN ends in 000, the main shop’s number. A branch’s own ends in its branch code.');
+  assert.equal(mainShopTinLine(filed, 'shop'), 'This TIN ends in 000, the main shop’s number. A branch’s own ends in its branch code. You can still send it.');
+  // It is a line only: what is recognised, sent and accepted asks nothing about it.
+  assert.equal(branchPapersComplete({ ...filed, mayors_permit: { r2_key: 'b' } }), true);
+  const read = (f: string) => readFileSync(path.join(__dirname, f), 'utf8');
+  assert.match(read('../app/vendor-dashboard/shop/_components/paper-upload-place.tsx'), /branch && row\.slot === 'bir_2303' && st\.kind === 'in' \? mainShopTinLine\(payload\.docMap, 'shop'\)/);
+  assert.match(read('vendor-branch-review.server.ts'), /tinLine: mainShopTinLine\(docs, 'team'\)/);
+  assert.doesNotMatch(read('../app/vendor-dashboard/branches/actions.ts'), /mainShopTin/);
 });

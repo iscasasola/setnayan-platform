@@ -84,10 +84,14 @@ export function HostServiceDetails({
         // (`isHomeGroupFor`, 2026-09-21), so what is sent here cannot move it.
         for (const c of covers) fd.append('covers', c);
         fd.set(DETAILS_START_FIELD, detailsStart(from.was, from.base));
-        await save.run(() => updateHostServiceDetails(fd), {
+        const refusal = await save.run(() => updateHostServiceDetails(fd), {
           steps: ['Saving service details'],
           hint: 'Saving',
         });
+        if (refusal) {
+          setErr(refusal.message);
+          return;
+        }
         setFrom((f) => ({ was: f.was, base: { inclusions: [text], covers: [...covers] } }));
         setSaved(true);
       } catch {

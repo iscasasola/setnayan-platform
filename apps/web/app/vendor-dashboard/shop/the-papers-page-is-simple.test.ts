@@ -210,7 +210,7 @@ test('6 · a read that failed is said, never "none on file": no second draft, no
   const load = actions.slice(actions.indexOf('export async function loadInlineDocs('), actions.indexOf('async function renewalIsOpen('));
   assert.match(load, /const app = await fetchLatestApplication\(auth\.supabase, auth\.vendorProfileId\);/);
   // Every writer answers in words before it reads "no draft" out of it.
-  assert.equal(actions.match(/if \('why' in latest\) return \{ ok: false, error: latest\.why \};/g)?.length, 4);
+  assert.equal(actions.match(/if \('why' in latest\) return \{ ok: false, error: latest\.why \};/g)?.length, 5);
   assert.doesNotMatch(actions, /fetchLatestApplication\([^)]*\)\.catch\(\(\) => null\)/);
   // …and no screen counts papers it couldn't read, or asks for ones that may be in.
   const section = code('app/vendor-dashboard/shop/_components/verify-section.tsx');

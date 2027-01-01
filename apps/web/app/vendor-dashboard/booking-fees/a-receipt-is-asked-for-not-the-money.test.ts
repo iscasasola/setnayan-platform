@@ -174,3 +174,26 @@ test('a paid or closed bill names its fee, not an amount to send', () => {
   const bill = readFileSync('app/vendor-dashboard/booking-fees/[orderId]/fee-body.tsx', 'utf8');
   assert.match(bill, /\{payable && !soFar && !again \? 'Amount to send' : 'Booking fee'\}/);
 });
+
+test('the pill of a bill says what is true now: "To pay" only where nobody has paid it', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { BookingFeeBody } = await import('./[orderId]/fee-body');
+  const { feeStatusWord } = await import('./booking-fees-body');
+  assert.deepEqual(['submitted', 'awaiting_payment', 'paid', 'cancelled'].map((s) => feeStatusWord(s as never)), ['To pay', 'To pay', 'Paid', 'Cancelled']);
+  const pill = (status: string, over: Record<string, unknown>) =>
+    renderToStaticMarkup(
+      createElement(BookingFeeBody as never, {
+        orderId: 'o1',
+        order: { order_id: 'o1', public_id: 'S89O-LAB', reference_code: 'SN-LAB-1', status, description: 'Booking fee', admin_notes: null },
+        headlineTotal: 1845, payable: true, foundLine: null, topUp: null, pointer: 'x', settings: {},
+        disputeStatus: null, disputeViewCount: null, decisionNote: null, canDispute: false, loggedPayments: [], screenshots: {}, search: {}, ...over,
+      } as never),
+    ).replace(/<[^>]+>/g, '\n').split('\n').map((t) => t.trim()).find((t) => ['To pay', 'Submitted', 'Paid', 'Being checked', 'Receipt needed', 'On hold', 'Not checked'].includes(t));
+  assert.equal(pill('submitted', {}), 'To pay');
+  assert.equal(pill('submitted', { loggedPayments: [pay('rejected')] }), 'To pay');
+  assert.equal(pill('submitted', { loggedPayments: [pay('pending')] }), 'Being checked');
+  assert.equal(pill('submitted', { loggedPayments: [pay('resubmit_requested')] }), 'Receipt needed');
+  assert.equal(pill('submitted', { payable: false, onHold: true }), 'On hold');
+  assert.equal(pill('submitted', { payable: false, holdUnread: true }), 'Not checked');
+  assert.equal(pill('paid', { payable: false }), 'Paid');
+});

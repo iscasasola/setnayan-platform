@@ -1,4 +1,4 @@
-import { VENUE_ROLE_LABEL, type EventVenue } from '@/lib/event-venues';
+import { venueLabelOf, type EventVenue } from '@/lib/event-venues';
 import { calendarDay, dateInWords, monthName, weekdayName } from '@/lib/scene-style-text';
 
 /**
@@ -26,7 +26,7 @@ type DetailsProps = {
 };
 
 function placeLabel(v: EventVenue, many: boolean): string {
-  return many || v.role !== 'both' ? VENUE_ROLE_LABEL[v.role] : 'Where';
+  return many || v.role !== 'both' ? venueLabelOf(v) : 'Where';
 }
 
 /** B · Big date, two places — the day as a number, the places side by side. */

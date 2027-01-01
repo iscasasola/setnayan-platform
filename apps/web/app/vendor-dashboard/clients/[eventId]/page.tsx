@@ -3309,7 +3309,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     quoteWaiting: proposalRowsError || !money ? null : isQuoted && !isAccepted && !lockRequest,
     nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}), ...(nextDueRollup.toAgree ? { toAgree: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
-    handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
+    // Sent by whoever has every client (the send asks it): nobody else is told to.
+    handoverSent: mayBuy && handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
   });
 
   // 💬 THE CHAT STRIP (owner 19 Nov 2026 — the client page is ONE chat that holds everything; `lib/client-chat-strip.ts`).
@@ -3395,7 +3396,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const inquiryFacts = threadId && !isBooked
     ? {
         date: saidDate ?? optionsSaid,
-        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : !noCount && brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
+        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : null, // the count they gave, never the names typed so far
         venue: brief.event.venue_name || regionLabel(brief.event.region),
         budget: money && brief.budget_band ? `${fmtPesoCentavos(brief.budget_band.lo_centavos)} – ${fmtPesoCentavos(brief.budget_band.hi_centavos)}` : null,
         hasQuote: proposalRowsError || !money ? null : Boolean(sentQuote),

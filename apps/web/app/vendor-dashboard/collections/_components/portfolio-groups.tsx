@@ -20,6 +20,7 @@ import { PhotoChatContext, SendPhotoToChat, PHOTO_CHAT_WORDS } from './send-phot
 import { GridTile, GridZoomButtons, MEMORIES_GRID_CLASS, MemoriesGridFrame, MomentHead, useGridZoom, type GridZoom } from '@/app/_components/memories/memories-grid';
 import { SelectRow } from '@/app/_components/memories/photo-select-bar';
 import { PortfolioSelectLayer, usePortfolioGridSelect, type PortfolioGridSelect } from './portfolio-select';
+import { DRAWN_FOR_SHOP } from '@/lib/shop-page-editor';
 import { notThrough } from '@/lib/not-through';
 
 /**
@@ -260,7 +261,7 @@ const MAX_LINKS = 10;
  * write as its link (one map keyed by the link), so changing a link carries its title and removing one drops it. While
  * the titles are unread (`initialTitles` null) the field is not drawn and the write sends no titles at all.
  */
-export function VideoLinks({ initial, initialTitles }: { initial: string[]; initialTitles: Record<string, string> | null }) {
+export function VideoLinks({ vendorId, initial, initialTitles }: { vendorId: string; initial: string[]; initialTitles: Record<string, string> | null }) {
   const toast = useToast();
   const [links, setLinks] = useState<string[]>(initial);
   const [titles, setTitles] = useState<Record<string, string> | null>(initialTitles);
@@ -275,6 +276,7 @@ export function VideoLinks({ initial, initialTitles }: { initial: string[]; init
   const write = async (next: string[], nextTitles: Record<string, string> | null = titles): Promise<{ ok: true } | { ok: false; error: string }> => {
     const fd = new FormData();
     fd.set('field', 'gallery_videos');
+    fd.set(DRAWN_FOR_SHOP, vendorId);
     for (const l of next) fd.append('gallery_video_links', l);
     // Titles go PAIRED with their links (same order), and only when they were read — absent, the server leaves them be.
     if (nextTitles) {

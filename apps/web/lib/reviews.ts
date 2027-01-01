@@ -690,11 +690,14 @@ export async function submitVendorReply(
   if (trimmed.length === 0) throw new Error('Reply cannot be empty.');
   if (trimmed.length > VENDOR_REPLY_MAX_CHARS)
     throw new Error(`Reply must be ${VENDOR_REPLY_MAX_CHARS} characters or fewer.`);
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_reviews')
     .update({ vendor_reply: trimmed })
-    .eq('review_id', reviewId);
+    .eq('review_id', reviewId)
+    .select('review_id');
   if (error) throw new Error(`submitVendorReply failed: ${error.message}`);
+  // No row written is no reply: the caller tells the client about a reply, and there is none.
+  if ((data ?? []).length === 0) throw new Error('submitVendorReply failed: no row was changed');
 }
 
 export type ReviewFlagReason =

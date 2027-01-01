@@ -1,7 +1,7 @@
 'use client';
 
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserMinus } from 'lucide-react';
@@ -22,6 +22,7 @@ import {
   accessDayLabel as dayLabel,
   accessGroupOf,
   askedRowWords,
+  seatJoinsLine,
   seatWaitsLine,
   coordinatorSwitchIsOn,
   coordinatorSwitchWrites,
@@ -389,10 +390,29 @@ function RemoveCoordinator({ eventId, row, returnTo }: { eventId: string; row: P
   );
 }
 
+/** One line that says where a person for this group comes from, and the way there. */
+function AccessDoor({ href, label, data, children }: { href: string; label: string; data: string; children: ReactNode }) {
+  return (
+    <p className="pb-2 text-sn-sm text-ink/70" data-access-door={data}>
+      {children}{' '}
+      <Link href={href} className="sn-hit inline-flex items-center font-medium text-terracotta underline-offset-2 hover:underline">
+        {label}
+      </Link>
+    </p>
+  );
+}
+
 function AddPerson({ eventId, addable }: { eventId: string; addable: { guestId: string; name: string }[] }) {
   const [error, setError] = useState<string | null>(null);
   const [adding, startTransition] = useTransition();
-  if (addable.length === 0) return null;
+  /* 🚪 NOBODY TO PICK (walk, 1 Jan 2027: a new event said "No helpers yet." and offered nothing): say where they come from. */
+  if (addable.length === 0) {
+    return (
+      <AccessDoor href={`/dashboard/${eventId}/guests`} label="Open Guests" data="helpers">
+        To add someone, put them on your guest list first.
+      </AccessDoor>
+    );
+  }
   const pick = (guestId: string) => {
     setError(null);
     startTransition(async () => {
@@ -450,6 +470,11 @@ function PersonItem({
           {row.waitsBehind ? (
             <p className="text-sn-sm text-ink/70" data-person-waits={row.waitsBehind}>
               {seatWaitsLine(row)}
+            </p>
+          ) : null}
+          {!readOnly && seatJoinsLine(row) ? (
+            <p className="text-sn-sm text-ink/70" data-person-joins={row.joinsHow}>
+              {seatJoinsLine(row)}
             </p>
           ) : null}
           {/* 🪪 What this helper asked the hosts for (owner 2026-10-31, "Ask the hosts") — the notice lands here. */}
@@ -566,6 +591,11 @@ export function PeopleWithAccess({
                     ))}
                   </ul>
                 )}
+                {g.key === 'coordinator' && !readOnly && inGroup.length === 0 && !rows.some((r) => r.canInviteAsCoordinator) ? (
+                  <AccessDoor href={`/dashboard/${eventId}/vendors`} label="Open Suppliers" data="coordinator">
+                    Add your coordinator as a supplier. Once they are booked, you can invite them.
+                  </AccessDoor>
+                ) : null}
                 {g.key === 'helpers' && !readOnly ? <AddPerson eventId={eventId} addable={addable} /> : null}
               </div>
             );

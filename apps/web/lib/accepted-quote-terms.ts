@@ -1015,7 +1015,7 @@ export function moneyStepLine(
             : `${lead}This package has no payment dates yet. You can ask for a payment when one is due.`;
         }
         return couple
-          ? `${lead}No payment amount is set yet.${records ? ' Record each payment as you make it.' : ''}`
+          ? `${lead}The next payment has no set amount yet.${records ? ' Record each payment as you make it.' : ''}`
           : `${lead}No payment amount is set yet for the hosts.`;
       }
       const what = step.amountCentavos === null ? step.label : `${step.label} · ${pesoFromCentavos(step.amountCentavos)}`;

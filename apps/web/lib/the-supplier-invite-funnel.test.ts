@@ -216,7 +216,7 @@ test('3 · the record card draws the status line (no fixed "Not joined yet") and
 test('3 · the sentences the card can say (the My list row\'s own)', () => {
   const now = Date.parse('2026-12-13T12:00:00Z');
   const base = { status: 'pending' as const, sentAt: '2026-12-13T08:00:00Z', expiresAt: '2027-03-13T00:00:00Z' };
-  assert.equal(supplierInviteStatus({ ...base, openedAt: null }, now)?.line, 'Link sent today · not opened yet');
+  assert.equal(supplierInviteStatus({ ...base, openedAt: null }, now)?.line, 'Link made today · not opened yet');
   assert.equal(supplierInviteStatus({ ...base, openedAt: '2026-12-13T09:00:00Z' }, now)?.line, 'They opened your link · not joined yet');
 });
 

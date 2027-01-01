@@ -422,7 +422,7 @@ export function SignInCard({
         </p>
       ) : (
         <>
-          <UnsavedPlanLine className="hr-si-banner" onNavigate={onNavigate} />
+          <UnsavedPlanLine className="hr-si-banner" onNavigate={onNavigate} from={next} />
           {/* 🧳 Never with a plan in hand: Face ID signs in from the browser and could not take it along. */}
           {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} /> : null}
         </>

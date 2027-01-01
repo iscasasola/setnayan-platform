@@ -7,6 +7,7 @@ import { MY_QRS_HOME, MY_QRS_HREF, MY_QR_WORDS, myQrCodeOf, myQrHref } from '@/l
 import { ToolFail, ToolPage, ToolPin } from '../../../_components/tool-page';
 import { MyQrCode } from '../_components/my-qr-code';
 import { loadMyQrCode, type MyQrCodeData } from '../_components/my-qrs-data';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'My QRs · Shop · Supplier' };
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,9 @@ export default async function MyQrCodePage({
   params: Promise<{ code: string }>;
   searchParams: Promise<{ et?: string; cat?: string }>;
 }) {
+  const shut = await shopPageLock('My QRs');
+  if (shut) return shut;
+
   const [{ code: raw }, search] = await Promise.all([params, searchParams]);
   const code = myQrCodeOf(raw);
   if (!code) notFound();

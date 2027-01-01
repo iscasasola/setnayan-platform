@@ -18,6 +18,7 @@
 // lookup keeps the stored value untouched (it is what `show_when` compares and
 // what is already saved on live rows) and humanises anything it does not know,
 // so a database-authored spec cannot reintroduce raw keys.
+import { useState } from 'react';
 import { specialtyOptionLabel } from '@/lib/onboarding/specialty-option-labels';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -129,6 +130,12 @@ function Roster({
   );
 }
 
+/** The chips, and the words still in the box as one more answer. Nothing twice. */
+function withTyped(chips: readonly string[], box: string): string[] {
+  const v = box.trim();
+  return v && !chips.includes(v) ? [...chips, v] : [...chips];
+}
+
 function OpenMultiselect({
   values,
   onChange,
@@ -136,27 +143,33 @@ function OpenMultiselect({
   values: string[];
   onChange: (v: string[]) => void;
 }) {
-  const add = (raw: string) => {
-    const v = raw.trim();
-    if (v && !values.includes(v)) onChange([...values, v]);
+  // ✍️ What is typed counts from the first letter (walk, 1 Jan 2027: a colour typed without Enter was gone after Continue). Enter
+  // only makes it a chip. `kept` = the chips; the words still in the box ride along as the last answer.
+  const [kept, setKept] = useState(values);
+  const [typed, setTyped] = useState('');
+  const say = (chips: string[], box: string) => {
+    setKept(chips);
+    setTyped(box);
+    onChange(withTyped(chips, box));
   };
   return (
     <div>
-      {values.length > 0 && (
+      {kept.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">
-          {values.map((v) => (
-            <ActionButton key={v} tone="neutral" icon={X} label={v} onClick={() => onChange(values.filter((x) => x !== v))} />
+          {kept.map((v) => (
+            <ActionButton key={v} tone="neutral" icon={X} label={v} onClick={() => say(kept.filter((x) => x !== v), typed)} />
           ))}
         </div>
       )}
       <input
         className={INPUT}
         placeholder="Type and press Enter to add…"
+        value={typed}
+        onChange={(e) => say(kept, e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
-            add((e.target as HTMLInputElement).value);
-            (e.target as HTMLInputElement).value = '';
+            say(withTyped(kept, typed), '');
           }
         }}
       />

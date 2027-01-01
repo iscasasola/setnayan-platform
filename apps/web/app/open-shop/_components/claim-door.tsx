@@ -43,7 +43,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { ServicePicker, type PickerParentView } from '@/app/_components/service-picker';
 import { PLAN_AGREE_ERROR, PlanAgree, PlanOnLastScreen } from './plan-sheet';
 import { Sheet } from '@/app/_components/sheet';
-import { ACCEPT_LABEL, ACCEPT_LINE, CLAIM_EMAIL_LINK_LINE, claimKeptElsewhereLine, CLAIM_FREE_HEAD, claimFreePerks, claimInvitedByLine, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, OPEN_YOUR_SHOP_HEAD, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
+import { ACCEPT_LABEL, ACCEPT_LINE, CLAIM_EMAIL_LINK_LINE, CLAIM_KEPT_HERE_LINE, claimKeptElsewhereLine, CLAIM_FREE_HEAD, claimFreePerks, claimInvitedByLine, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, OPEN_YOUR_SHOP_HEAD, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
 // 🔵 The supplier blue look (owner 19 Nov) — the dashboard's own token scope, re-used.
 import '@/app/vendor-dashboard/_components/supplier-look.css';
 import { useOpenShopHead } from './open-shop-layer';
@@ -963,7 +963,8 @@ export function ClaimDoor({
           sourceHead={`Built from what ${record.inviterName} recorded`}
           sources={[
             ['Category', s?.label ?? '—', 'they picked it'],
-            ['Service', c.name.trim() || s?.label || '—', 'as they wrote it'],
+            // The same word as the category is no name anybody wrote.
+            ...(c.name.trim() && c.name.trim() !== s?.label ? [['Service', c.name.trim(), 'as they wrote it'] as const] : []),
             [
               'Price',
               cardPriceNum ? peso(c.price) : 'Not logged',
@@ -1262,7 +1263,8 @@ export function ClaimDoor({
     // 🚪 CREATE YOUR ACCOUNT — SECOND (owner 19 Nov). Google / Apple / Sign in finish here and come back signed in; the
     // email way's boxes are typed here and stay MOUNTED inside the finish form, which posts on You're all set.
     [title] = ONBOARDING_HEADS.account;
-    line = signedInAs ? `Signed in as ${signedInAs}.` : ONBOARDING_HEADS.account[1];
+    // The answers wait in this browser only; where a mail link is on the way, the head says so.
+    line = signedInAs ? `Signed in as ${signedInAs}.` : mailsALink ? CLAIM_KEPT_HERE_LINE : ONBOARDING_HEADS.account[1];
     const returnTo = claimDoorHref(record.token) + '&step=account';
     if (signedInAs) {
       body = (

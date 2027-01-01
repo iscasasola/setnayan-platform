@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { geocodeNominatim } from '@/lib/geo';
 import { ensureBusinessAlaga } from '@/lib/business-alaga-ensure';
+import { readAskers } from '@/lib/correction-request.server';
 import { tellShopRequestAnswered } from '@/lib/supplier-request-notify';
 import { pickedCorrectionReason } from '@/lib/admin/supplier-work';
 import {
@@ -280,6 +281,7 @@ export async function applyCorrectionRequest(formData: FormData) {
         ? `Your page is now setnayan.com/${String(value)}. The old address forwards to it, so printed cards keep working.`
         : `Setnayan approved your change${request.requested_value ? ` to “${request.requested_value}”` : ''}.`,
     relatedUrl: routes.vendorDashboard.shop.index(),
+    askedBy: (await readAskers(admin, [request.id])).get(request.id),
   });
 
   revalidateShopPage(request.vendor_profile_id);
@@ -420,6 +422,7 @@ export async function declineCorrectionRequest(formData: FormData) {
           : 'Your correction was declined',
     body: reason ?? 'Setnayan declined this request.',
     relatedUrl: routes.vendorDashboard.shop.index(),
+    askedBy: (await readAskers(admin, [Number(requestId)])).get(Number(requestId)),
   });
 
   revalidatePath('/admin/corrections');

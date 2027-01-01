@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserMinus } from 'lucide-react';
 import { InfoTip } from '@/app/_components/info-tip';
+import { CopyButton } from '@/app/_components/copy-button';
+import { actionButtonClass } from '@/components/action-button-class';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
 import { PickMenu, type PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -21,6 +23,7 @@ import {
   SUPPLIERS_BY_CATEGORY_AND_PARTS,
   accessDayLabel as dayLabel,
   accessGroupOf,
+  areasOpenLine,
   askedRowWords,
   seatJoinsLine,
   seatWaitsLine,
@@ -31,6 +34,7 @@ import {
 } from '@/lib/people-with-access';
 import { setDelegateArea, removeHost } from '@/app/dashboard/[eventId]/hosts/actions';
 import { setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
+import { makeHelperLink } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
 import { BOARD_ON_THEIR_PAGE_LINE, SEATS_WAIT_LINE, SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ClaimAccessCard } from '@/app/dashboard/[eventId]/access-requests/_components/claim-access-card';
@@ -343,6 +347,42 @@ function AccessPick({ eventId, row }: { eventId: string; row: PersonRow }) {
   );
 }
 
+/** 🔗 The link a waiting helper joins by. The hosts send it themselves; what it opens is read from the seat's own parts. */
+function HelperLink({ eventId, row }: { eventId: string; row: PersonRow }) {
+  const [error, setError] = useState<string | null>(null);
+  const [making, startTransition] = useTransition();
+  if (row.link === undefined || !row.guestId || !row.areas) return null;
+  const guestId = row.guestId;
+  const make = () => {
+    setError(null);
+    startTransition(async () => {
+      // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
+      const res = await makeHelperLink(eventId, guestId).catch(unheard);
+      if (!res.ok) setError(res.error);
+    });
+  };
+  return (
+    <div className="space-y-1" data-helper-link="">
+      {row.link ? (
+        <CopyButton value={row.link.href} label="Copy their link" className={actionButtonClass('neutral', { extra: 'min-h-11 gap-1' })} />
+      ) : (
+        <button type="button" disabled={making} onClick={make} className={actionButtonClass('neutral', { extra: 'min-h-11 gap-1' })}>
+          {making ? 'Making…' : 'Make their link'}
+        </button>
+      )}
+      <p className="text-sn-sm text-ink/70">
+        {row.link ? `One person can use it, until ${row.link.until}. ` : ''}
+        {areasOpenLine(row.areas, 'They')}
+      </p>
+      {error ? (
+        <p role="alert" className="text-sn-sm text-terracotta-700">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function RemoveCoordinator({ eventId, row, returnTo }: { eventId: string; row: PersonRow; returnTo: AccessReturnTo }) {
   const [reason, setReason] = useState('');
   const [asking, setAsking] = useState(false);
@@ -477,6 +517,11 @@ function PersonItem({
               {seatJoinsLine(row)}
             </p>
           ) : null}
+          {!readOnly && row.joinedAs ? (
+            <p className="break-words text-sn-sm text-ink/70" data-person-joined-as="">
+              Joined as {row.joinedAs}
+            </p>
+          ) : null}
           {/* 🪪 What this helper asked the hosts for (owner 2026-10-31, "Ask the hosts") — the notice lands here. */}
           {row.asked ? (
             <p className="text-[12px] font-medium text-terracotta-700" data-person-asked="">
@@ -497,6 +542,7 @@ function PersonItem({
           <AccessPick eventId={eventId} row={row} />
         )}
       </div>
+      {readOnly ? null : <HelperLink eventId={eventId} row={row} />}
       {row.kind === 'coordinator' && !row.isViewer ? (
         /* 🔀 THE HOSTS' ONE SWITCH (owner 2026-11-21, controller call (1): "the hosts' Limited/Full choice for a
            coordinator retires — booked = the ruled access; the hosts keep ONE off switch"). */

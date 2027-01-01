@@ -158,7 +158,8 @@ test('all four columns are WRITTEN by a vendor-reachable action', () => {
 
   assert.match(visibility, /same_day_available:\s*sameDayAvailable/);
   assert.match(visibility, /social_feature_opt_out:\s*socialFeatureOptOut/);
-  assert.match(visibility, /\.from\('vendor_profiles'\)\s*\n?\s*\.update\(/);
+  assert.match(visibility, /await writeShopWork\(supabase, editor, \{/);
+  assert.match(read('lib/shop-page-edit.server.ts'), /\.from\('vendor_profiles'\)\s*\.update\(patch\)[\s\S]*\.eq\('vendor_profile_id', editor\.vendorProfileId\)/);
 });
 
 test('the cards that post to those actions are actually RENDERED', () => {
@@ -190,8 +191,8 @@ test('the checkbox action refuses to write without its presence marker', () => {
   const guardRe = /if \(!formData\.get\('visibility_fields_present'\)\) \{/;
   assert.match(src, guardRe, 'the presence-marker guard statement is gone');
   const guardIdx = src.search(guardRe);
-  const writeIdx = src.indexOf('.update(');
-  assert.ok(writeIdx > -1, '.update() not found — did the write move?');
+  const writeIdx = src.indexOf('await writeShopWork(');
+  assert.ok(writeIdx > -1, 'writeShopWork() not found — did the write move?');
   assert.ok(guardIdx < writeIdx, 'the marker must be checked BEFORE the write');
   // …and the guard must actually return, not merely log.
   assert.match(

@@ -43,10 +43,10 @@ export async function SeatsStillStand({ eventId, booking, ended }: {
     const who = people?.find((u) => u.user_id === s.user_id);
     return who?.display_name?.trim() || s.display_label?.trim() || who?.email || s.invitation_email || 'A coordinator';
   });
+  const who = still.whose === 'theirs' ? `${names.join(' and ')} can still open your event.` : `These people can still open your event: ${names.join(', ')}.`;
   return (
     <p className="mt-5 text-sn-base text-ink/80" data-seats-still-stand={still.whose}>
-      {still.whose === 'theirs' ? `${names.join(' and ')} can still open your event. ` : `These people can still open your event: ${names.join(', ')}. `}
-      Remove them in {door}.
+      {who} Remove them in {door}.
     </p>
   );
 }

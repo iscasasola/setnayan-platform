@@ -31,6 +31,7 @@ import type { GuestAccessState } from '@/lib/guest-access';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { readSeatAccount } from '@/lib/seat-unlink';
+import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
 import { readGuestNotes } from '@/lib/guest-private-note.server';
 import { readGuestCodes } from '@/lib/guest-codes.server';
@@ -144,6 +145,8 @@ export type GuestCardData = {
   /** 🔴 The seat read was REFUSED — the Seat row says it could not read it, never "Not seated" (the honest read,
    *  `lib/guests-read-is-honest.test.ts`). Optional: absent = the read answered. */
   seatUnread?: boolean;
+  /** The seat plan isn't shared with the one who looks: an empty seat read is not "Not seated". */
+  seatNotShared?: boolean;
   /** Custom group memberships, for the read-only Tags row. */
   customGroups: GroupChip[];
   /** When Setnayan learned the answer — already formatted, null when none. */
@@ -313,6 +316,7 @@ export async function loadGuestCard(
     chairs,
     invite,
     noteRead,
+    seatNotShared,
   ] = await Promise.all([
     fetchGuestById(supabase, eventId, guestId),
     // 👤 Linked to an account with a formal name → the card wears the profile's
@@ -381,6 +385,7 @@ export async function loadGuestCard(
     readChairNumbering(supabase, eventId).catch(() => null),
     guestCodeFor(supabase, eventId, guestId),
     readGuestNotes(eventId, [guestId]),
+    getCurrentUser().then(async (u) => (u ? isDelegateWithoutArea(await fetchEventViewer(supabase, eventId, u.id), 'seat_plan') : false)),
   ]);
   if (!stored) return null;
   const guest = withProfileName(stored, profileNames);
@@ -712,6 +717,7 @@ export async function loadGuestCard(
     seatedAt,
     seatNumber: seatedAt && typeof seatRow?.seat_number === 'number' ? chairs?.of(seatRow.table_id as string, seatRow.seat_number) ?? null : null,
     seatUnread: Boolean(seatRowError),
+    seatNotShared,
     customGroups,
     recordedAt: formatRecordedAt(guest.rsvp_responded_at),
     access: accessMap?.get(guest.guest_id) ?? null,

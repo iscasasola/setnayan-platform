@@ -296,6 +296,7 @@ export function GuestCardBody({
     seatedAt,
     seatNumber,
     seatUnread,
+    seatNotShared = false,
     customGroups,
     recordedAt,
     access,
@@ -429,7 +430,9 @@ export function GuestCardBody({
      to "Not seated", telling the couple a seated guest had no seat (the honest read, guests-read-is-honest.test.ts). */
   const seatSummary = representedBy
     ? `${representedBy.name} sits in their seat`
-    : seatUnread
+    : seatNotShared
+      ? 'Not shared with you'
+      : seatUnread
       ? 'Couldn’t read their seat'
       : seatedAt
         ? [tableWords(seatedAt), typeof seatNumber === 'number' ? seatWords(seatNumber) : null].filter(Boolean).join(' · ')
@@ -1035,6 +1038,10 @@ export function GuestCardBody({
               /* 🧍 The role's seat moved to the proxy (`the_proxy_takes_the_seat`) — the holder is not seated twice. */
               <p className="text-sm text-ink/70" data-guest-seat-is-the-proxys="">
                 {representedBy.name} sits in this seat — change it on their card.
+              </p>
+            ) : seatNotShared ? (
+              <p className="text-sm text-ink/70" data-guest-seat-not-shared="">
+                The seat plan isn’t shared with you. Ask the hosts to add you.
               </p>
             ) : tables && !guest.passed_away && (guest.rsvp_status !== 'declined' || proxy?.namedByGuest) ? (
               <>

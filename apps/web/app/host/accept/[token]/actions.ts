@@ -129,7 +129,7 @@ export async function declineHostInvite(formData: FormData) {
     if (answer !== 'open') redirect(`/host/accept/${token}?error=${answer === 'unread' ? 'accept_failed' : answer}`);
   }
 
-  const { data: ended } = await admin
+  const { data: ended, error: endError } = await admin
     .from('event_moderators')
     .update({
       removed_at: new Date().toISOString(),
@@ -139,6 +139,11 @@ export async function declineHostInvite(formData: FormData) {
     .eq('moderator_id', invite.moderator_id)
     .eq('invitation_token', token as string)
     .select('moderator_id');
+  // Not ended: the invitation still waits, so the page never says it was declined.
+  if (endError) {
+    logQueryError('declineHostInvite', endError, { eventId: invite.event_id }, 'graceful_degrade');
+    redirect(`/host/accept/${token}?error=accept_failed`);
+  }
 
   // Close the RA 10173 audit loop (corpus Coordinator_Whats_Next § 4): a
   // declined invite means the consented share never becomes access — stamp

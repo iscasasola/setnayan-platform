@@ -68,3 +68,9 @@ test('no reader on the shop’s side says the typed place by itself', () => {
   // Their event's small page types the field and never prints it.
   assert.deepEqual(silent, ['app/vendor-dashboard/clients/[eventId]/their-event/[part]/page.tsx']);
 });
+
+test('the day sheet says both places of a booking in full, never cut to the first', () => {
+  const sheet = readFileSync(join(WEB, 'app/vendor-dashboard/customers/_components/day-sheet.tsx'), 'utf8');
+  assert.match(sheet, /line=\{r\.line \|\| undefined\}\s+wrap="all"/);
+  assert.match(readFileSync(join(WEB, 'app/vendor-dashboard/customers/_components/dates-row.tsx'), 'utf8'), /wrap === 'all' \? 'block break-words'/);
+});

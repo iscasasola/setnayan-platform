@@ -85,6 +85,11 @@ const GUEST_FACING: Record<string, GuestRead> = {
     why: 'the day-of "has anything changed?" stamp the guests’ hub, seat and find-seat pages poll (live-day polling, 2026-10-18) — only a stamp leaves it, but it must move only for lines a guest may see. Service-role.',
     reads: 1,
   },
+  'lib/guests-running-part.ts': {
+    why: 'withTheRunningPart — which chapter the day is in, for the three reads of the guests’ schedule and the pulse. Service-role. It asks for the chapter ids alone, and only a line that already passed the fence can change; held by guests-running-part.test.ts.',
+    reads: 1,
+    ownShape: true,
+  },
   'app/api/live/run-of-show/[eventId]/route.ts': {
     why: 'the guests’ "Now · Up next" header, asked on a timer instead of a Realtime socket (EV1, 2026-10-28) — read exactly as a cookie-only guest’s own read (the anonymous client), fenced the same way, one remembered answer per event. The second read is the typed place alone, on the server’s client behind the same fence (25 Dec 2026): it goes out only when `venueIsOpen` says so.',
     reads: 2,

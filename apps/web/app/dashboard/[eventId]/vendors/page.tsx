@@ -2893,6 +2893,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             <MyList
               eventId={eventId}
               view={listView}
+              nobodyListed={(await findGridRead)?.noneListed === true && findTile === null}
               compareAtFirst={sp.compare ?? null}
               strip={{
                 filled: shellTally.filled,

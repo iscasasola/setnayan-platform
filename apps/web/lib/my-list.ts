@@ -131,6 +131,7 @@ export const LIST_WORDS = {
   takenThatDay: 'Booked that day',
   empty: 'Your list is empty',
   emptyLine: 'Add the service cards you like. Then ask them for a quote in one press.',
+  emptyNobodyListed: 'Add the suppliers you already have.',
   goFind: 'Go to the Find',
 } as const;
 

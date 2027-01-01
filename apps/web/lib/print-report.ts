@@ -15,8 +15,9 @@
  *
  * PURE. No I/O beyond the fonts the Node test runner can read.
  */
-import { brandUtilityPage, diePathFor, drawText, wrap, type PrintDoc, type PrintOp } from '@/lib/print-layout';
-import { PRINT_PIECES, PT_PER_MM, type PrintPieceKey } from '@/lib/print-pieces';
+import { brandUtilityPage, diePathFor, drawText, measure, wrap, type PrintDoc, type PrintFontKey, type PrintOp } from '@/lib/print-layout';
+import { fitName } from '@/lib/print-name-fit';
+import { PRINT_PIECES, PT_PER_MM, printableText, type PrintPieceKey } from '@/lib/print-pieces';
 import { formatCount } from '@/lib/format-number';
 
 export const REPORT_INK = '#1a1a1a';
@@ -27,6 +28,8 @@ export const REPORT_ZEBRA = '#f6f4f0';
 const MARGIN = 14 * PT_PER_MM;
 const BODY = 9;
 const LINE = 12;
+/** The smaller second line under a first cell. */
+const SUB = 7.2;
 const ROW_PAD = 7;
 
 export type ReportColumn = {
@@ -36,7 +39,7 @@ export type ReportColumn = {
   align?: 'left' | 'center' | 'right';
   /** `box` — an empty square to tick; `line` — a rule to sign on; `text` (default). */
   kind?: 'text' | 'box' | 'line';
-  /** Wrap onto several lines instead of shrinking to fit. */
+  /** Wrap onto several lines instead of shrinking to fit: every column that holds a person's or a table's name. */
   wrap?: boolean;
 };
 
@@ -129,12 +132,18 @@ export function reportPageFoot(pages: readonly PrintDoc[]): void {
   });
 }
 
-/** The lines a cell prints — wrapped when its column wraps, else one line. */
-function cellLines(value: string, col: ReportColumn, width: number): string[] {
-  if (col.kind === 'box' || col.kind === 'line') return [''];
-  if (!col.wrap) return [value];
-  const lines = wrap(value, 'poppins', BODY, width - 8);
+/** Wrapped at one size, a word wider than its column broken between letters: nothing is cut, nothing leaves its column. */
+function linesAt(value: string, font: PrintFontKey, size: number, width: number): string[] {
+  const { lines } = fitName(printableText(value), { size, floor: size, maxWidth: width, width: (t, z) => measure(t, font, z) });
   return lines.length ? lines : [''];
+}
+
+const fontOf = (k: number): PrintFontKey => (k === 0 ? 'poppinsMedium' : 'poppins');
+
+/** The lines a cell prints — wrapped when its column wraps, else one line. */
+function cellLines(value: string, col: ReportColumn, width: number, font: PrintFontKey): string[] {
+  if (col.kind === 'box' || col.kind === 'line') return [''];
+  return col.wrap ? linesAt(value, font, BODY, width - 8) : [value];
 }
 
 /**
@@ -191,8 +200,10 @@ export function layoutReport(input: ReportInput): PrintDoc[] {
     }
     section.rows.forEach((row, i) => {
       const widths = cols.map((c) => c.width * tableW);
-      const lines = cols.map((c, k) => cellLines(row.cells[k] ?? '', c, widths[k]!));
-      const n = Math.max(1, ...lines.map((l) => l.length)) + (row.sub ? 1 : 0);
+      const lines = cols.map((c, k) => cellLines(row.cells[k] ?? '', c, widths[k]!, fontOf(k)));
+      const sub = row.sub ? linesAt(row.sub, 'poppins', SUB, widths[0]! - 8) : [];
+      // The second line belongs to the first cell, under however many lines its words take.
+      const n = Math.max(1, ...lines.map((l, k) => l.length + (k === 0 ? sub.length : 0)));
       const h = n * LINE + ROW_PAD;
       if (y + h > bottom) {
         newPage();
@@ -214,15 +225,17 @@ export function layoutReport(input: ReportInput): PrintDoc[] {
           lines[k]!.forEach((line, li) => {
             if (!line) return;
             drawText(page.ops, line, ax, base + li * LINE, {
-              font: k === 0 ? 'poppinsMedium' : 'poppins',
+              font: fontOf(k),
               size: BODY,
               color,
               align: c.align ?? 'left',
               maxWidth: c.wrap ? undefined : w - 8,
             });
           });
-          if (k === 0 && row.sub) {
-            drawText(page.ops, row.sub, ax, base + lines[k]!.length * LINE - 1, { font: 'poppins', size: 7.2, color: REPORT_MUTED, maxWidth: w - 8 });
+          if (k === 0) {
+            sub.forEach((line, si) => {
+              drawText(page.ops, line, ax, base + (lines[k]!.length + si) * LINE - 1, { font: 'poppins', size: SUB, color: REPORT_MUTED });
+            });
           }
         }
         x += w;

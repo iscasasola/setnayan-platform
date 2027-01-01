@@ -3087,6 +3087,44 @@ function fitDoc(doc: PrintDoc, w: number, h: number, ctx: Ctx): PrintDoc {
   return { ...doc, w, h, diePath: diePathFor(doc.die, w, h), ops };
 }
 
+/** A code and the words under it, placed: the code's side, and each line's size and baseline. */
+type UnderCode = { q: number; size: number; lines: Array<{ s: string; y: number }>; subY: number };
+
+/**
+ * 📏 A NAME UNDER ITS CODE STAYS IN ITS CELL (owner 2026-10-29: a name on paper wraps, it is never cut). One line at
+ * 10 pt as always; a longer name steps to 8 pt, then takes more lines down to `PRINT_MIN_BODY_PT`. Only when the lines
+ * and the seat line still do not fit under the code does the code give way, a little at a time.
+ */
+function fitUnderCode(
+  c: { name: string; sub: string | null },
+  o: { q: number; top: number; gap: number; bottom: number; widthAt: (y: number) => number },
+): UnderCode {
+  const subH = c.sub ? 11 : 0;
+  let last: UnderCode | null = null;
+  for (let q = o.q; q >= o.q * 0.6; q -= 3) {
+    for (let n = 1; n <= 12; n += 1) {
+      const first = o.top + q + (n === 1 ? o.gap : o.gap - 5);
+      // The room is the last line's (a round cell narrows towards its foot).
+      const lead = (size: number) => size * 1.15;
+      const room = o.widthAt(first + (n - 1) * lead(PRINT_MIN_BODY_PT) + subH);
+      if (room <= 0) break;
+      const fit = fitWords(c.name, { font: 'poppinsMedium', size: 10, wrapBelow: 8, floor: PRINT_MIN_BODY_PT, maxWidth: room, maxLines: 2, name: true });
+      if (fit.lines.length > n) continue;
+      const lines = fit.lines.map((s, i) => ({ s, y: first + i * lead(fit.size) }));
+      const end = lines.length ? lines[lines.length - 1]!.y : first;
+      last = { q, size: fit.size, lines, subY: end + (n === 1 ? 12 : 10) };
+      if ((c.sub ? last.subY : end) <= o.bottom) return last;
+      break;
+    }
+  }
+  return last ?? { q: o.q, size: PRINT_MIN_BODY_PT, lines: [{ s: c.name, y: o.top + o.q + o.gap }], subY: o.top + o.q + o.gap + 10 };
+}
+
+function nameUnderCode(ops: PrintOp[], c: { sub: string | null }, cx: number, at: UnderCode): void {
+  for (const l of at.lines) text(ops, l.s, cx, l.y, { font: 'poppinsMedium', size: at.size, color: '#1a1a1a', align: 'center' });
+  if (c.sub) text(ops, c.sub, cx, at.subY, { font: 'poppins', size: 7.4, color: '#6b6b6b', align: 'center', maxWidth: 120 });
+}
+
 /** The free do-it-yourself sheet: every guest's QR with their name, A4, 3 × 4. */
 function layoutQrSheet(title: string, cells: Array<{ name: string; sub: string | null; qrRef: string }>, shape?: QrShape): PrintDoc[] {
   const spec = PRINT_PIECES['qr-codes'];
@@ -3110,20 +3148,21 @@ function layoutQrSheet(title: string, cells: Array<{ name: string; sub: string |
         const cx = x + cw / 2;
         const cy = y + ch / 2;
         const r = Math.min(cw, ch) / 2 - 4;
-        const q = r * 1.24;
-        const qy = cy - r * 0.24 - q / 2;
         const chord = (yy: number) => Math.max(0, 2 * Math.sqrt(Math.max(0, r * r - (yy - cy) ** 2)) - 14);
+        const top = cy - r * 0.86;
+        const label = fitUnderCode(c, { q: r * 1.24, top, gap: 16, bottom: cy + r - 12, widthAt: (yy) => chord(yy + 3) });
+        const q = label.q;
+        const qy = top;
         doc.ops.push({ t: 'circle', cx, cy, r, stroke: '#1a1a1a', sw: 0.4, opacity: 0.3, dash: true });
         doc.ops.push({ t: 'image', ref: c.qrRef, x: cx - q / 2, y: qy, w: q, h: q });
-        text(doc.ops, c.name, cx, qy + q + 16, { font: 'poppinsMedium', size: 10, color: '#1a1a1a', align: 'center', maxWidth: chord(qy + q + 19) });
-        if (c.sub) text(doc.ops, c.sub, cx, qy + q + 27, { font: 'poppins', size: 7.4, color: '#6b6b6b', align: 'center', maxWidth: chord(qy + q + 29) });
+        nameUnderCode(doc.ops, c, cx, label);
         return;
       }
       doc.ops.push({ t: 'rect', x: x + 4, y: y + 4, w: cw - 8, h: ch - 8, stroke: '#1a1a1a', sw: 0.4, opacity: 0.3, dash: true });
-      const q = Math.min(cw - 40, ch - 60);
+      const label = fitUnderCode(c, { q: Math.min(cw - 40, ch - 60), top: y + 14, gap: 18, bottom: y + ch - 8, widthAt: () => cw - 20 });
+      const q = label.q;
       doc.ops.push({ t: 'image', ref: c.qrRef, x: x + (cw - q) / 2, y: y + 14, w: q, h: q });
-      text(doc.ops, c.name, x + cw / 2, y + 14 + q + 18, { font: 'poppinsMedium', size: 10, color: '#1a1a1a', align: 'center', maxWidth: cw - 20 });
-      if (c.sub) text(doc.ops, c.sub, x + cw / 2, y + 14 + q + 30, { font: 'poppins', size: 7.4, color: '#6b6b6b', align: 'center', maxWidth: cw - 20 });
+      nameUnderCode(doc.ops, c, x + cw / 2, label);
     });
     pages.push(doc);
   }

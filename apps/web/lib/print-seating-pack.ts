@@ -659,7 +659,7 @@ export function layoutSeatingPack(input: SeatingPackInput): PrintDoc[] {
     sections: [
       {
         columns: [
-          { label: 'Table', width: 0.3 },
+          { label: 'Table', width: 0.3, wrap: true },
           { label: 'Guests', width: 0.7, wrap: true },
         ],
         rows: input.units.map((u) => ({

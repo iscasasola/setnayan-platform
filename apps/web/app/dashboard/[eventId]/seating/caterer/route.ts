@@ -165,7 +165,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
         {
           heading: 'Totals',
           columns: [
-            { label: 'Meal', width: 0.75 },
+            { label: 'Meal', width: 0.75, wrap: true },
             { label: 'Count', width: 0.25, align: 'right' },
           ],
           rows: countMeals(attending).map(([meal, n]) => ({ cells: [meal, String(n)] })),
@@ -174,7 +174,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
         {
           heading: 'Per table',
           columns: [
-            { label: 'Table', width: 0.26 },
+            { label: 'Table', width: 0.26, wrap: true },
             { label: 'Guests', width: 0.12, align: 'center' },
             { label: 'Meals', width: 0.62, wrap: true },
           ],
@@ -193,7 +193,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
           ? {
               heading: 'All dietary restrictions',
               columns: [
-                { label: 'Guest', width: 0.4 },
+                { label: 'Guest', width: 0.4, wrap: true },
                 { label: 'Restriction', width: 0.6, wrap: true },
               ],
               rows: attending.filter((g) => g.dietary_restrictions).map((g) => ({ cells: [guestDisplayName(g), g.dietary_restrictions!] })),
@@ -202,8 +202,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
           : {
               heading: 'All dietary restrictions',
               columns: [
-                { label: 'Guest', width: 0.32 },
-                { label: 'Table', width: 0.2 },
+                { label: 'Guest', width: 0.32, wrap: true },
+                { label: 'Table', width: 0.2, wrap: true },
                 { label: 'Restriction', width: 0.48, wrap: true },
               ],
               rows: attending

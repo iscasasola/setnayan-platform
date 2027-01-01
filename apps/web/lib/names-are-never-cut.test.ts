@@ -26,7 +26,8 @@ import { buildSeatingPdf } from '@/lib/seating-pdf';
 import { DEFAULT_FLOOR_PLAN, type EventTableRow } from '@/lib/seating';
 import { azEntries, chartUnits, layoutEntranceChart, seatingUnits, type SeatPlanPerson } from '@/lib/print-entrance-chart';
 import { layoutSeatingPack } from '@/lib/print-seating-pack';
-import { PRINT_MIN_BODY_PT, fitWords, measure, type PrintDoc } from '@/lib/print-layout';
+import { PRINT_MIN_BODY_PT, fitWords, layoutQrCodes, measure, type PrintDoc } from '@/lib/print-layout';
+import { REGISTRY_COLUMNS, layoutGuestRegistry } from '@/lib/print-guest-registry';
 import { printableText } from '@/lib/print-pieces';
 
 const GUEST = { guest_id: 'long', name_prefix: 'Ninong', first_name: 'Ramon Francisco', middle_name: null, last_name: 'Dela Cruz-Villanueva', name_suffix: null, display_name: 'Monching' };
@@ -155,4 +156,55 @@ test('6 · fitWords never cuts a name, even in a room too small for it', () => {
   // Anything that is not a name keeps its last-resort ellipsis.
   const other = fitWords(`Venue: ${LONG}`, { font: 'cardo', size: 14, maxWidth: 60, floor: 8, maxLines: 2 });
   assert.ok(other.lines.some((l) => l.endsWith('…')), 'the non-name fallback changed too');
+});
+
+const drawn = (d: PrintDoc) => d.ops.flatMap((o) => (o.t === 'path' && o.text ? [o.text] : []));
+/** One unbroken word, and a long real name: both must stay in their cell. */
+const LONG_NAMES = [LONG, 'Maria Concepcion Guadalupe Villanueva-Evangelista de los Santos', 'W'.repeat(60)];
+
+test('7 · the QR sheet: the whole name sits under its code, inside its own cell — square and round', () => {
+  const PT = 72 / 25.4;
+  for (const shape of [undefined, 'circle'] as const) {
+    for (const name of LONG_NAMES) {
+      for (const sub of [null, 'Table 12']) {
+        const [page] = layoutQrCodes('Ana & Ben', [{ name: 'Ana Reyes', sub, qrRef: 'a' }, { name, sub, qrRef: 'b' }, { name: 'Ben Cruz', sub, qrRef: 'c' }], shape);
+        const code = page!.ops.filter((o) => o.t === 'image')[1] as { x: number; y: number; w: number; h: number };
+        const mid = code.x + code.w / 2;
+        const half = (page!.w - 24 * PT) / 3 / 2;
+        const cellFoot = 12 * PT + 8 + (page!.h - 24 * PT - 16) / 4 - 4;
+        const lines = drawn(page!).filter((t) => bare(name).includes(bare(t.s)) && t.s !== 'Ana Reyes' && t.s !== 'Ben Cruz');
+        assert.equal(bare(lines.map((t) => t.s).join('')), bare(name), `${shape ?? 'square'}: the whole name is not under its code`);
+        for (const t of lines) {
+          assert.ok(t.width <= half * 2 - 16, `${shape ?? 'square'}: "${t.s}" is ${t.width.toFixed(1)} pt wide in a ${(half * 2).toFixed(1)} pt cell`);
+          assert.ok(t.size >= PRINT_MIN_BODY_PT - 1e-9, `"${t.s}" is set at ${t.size} pt`);
+        }
+        assert.ok(mid > page!.w / 2 - 1 && mid < page!.w / 2 + 1);
+        assert.ok(code.w > 70, `the code shrank to ${code.w.toFixed(1)} pt`);
+        assert.ok(cellFoot > code.y + code.h);
+      }
+    }
+  }
+});
+
+test('8 · the guest registry: a long name takes more lines in its own column, at the size of every other name', () => {
+  const rows = LONG_NAMES.map((name, i) => ({ guestId: `g${i}`, name, companions: [LONG, 'Ana Reyes'], party: 3, table: 'The Table of the Sampaguita Garden', rsvp: 'Attending', counted: true }));
+  const pages = layoutGuestRegistry({ title: 'Ana & Ben', rows });
+  const texts = pages.flatMap(drawn);
+  assert.deepEqual(texts.filter((t) => t.s.includes('…')).map((t) => t.s), []);
+  const all = bare(texts.map((t) => t.s).join(''));
+  const col = REGISTRY_COLUMNS[0]!.width * (pages[0]!.w - (28 * 72) / 25.4);
+  for (const name of LONG_NAMES) {
+    assert.ok(all.includes(bare(name)), `"${name}" is not whole on the registry`);
+    for (const t of texts.filter((x) => bare(name).includes(bare(x.s)) && x.s.length > 3)) {
+      assert.ok(t.width <= col - 7, `"${t.s}" leaves the Guest column`);
+      assert.ok(t.size >= 7, `"${t.s}" is set at ${t.size} pt`);
+    }
+  }
+});
+
+test('9 · a word with its own hyphen breaks after the hyphen', () => {
+  const width = (t: string, z: number) => measure(printableText(t), 'cardo', z);
+  const fit = fitName('Villanueva-Evangelista', { size: 10, floor: 10, maxWidth: width('Villanueva-Evang', 10), width });
+  assert.deepEqual(fit.lines, ['Villanueva-', 'Evangelista']);
+  assert.equal(nameLinesJoin(fit), 'Villanueva-Evangelista');
 });

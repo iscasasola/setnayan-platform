@@ -91,6 +91,9 @@ function greedy(
         line = rest.join('');
         rest = [];
       } else {
+        // A word with a hyphen of its own breaks after it ("Villanueva-" / "Evangelista"), not inside a name.
+        const dash = rest.slice(0, n).lastIndexOf('-');
+        if (dash > 0) n = dash + 1;
         lines.push(rest.slice(0, n).join(''));
         broken.push(true);
         rest = rest.slice(n);

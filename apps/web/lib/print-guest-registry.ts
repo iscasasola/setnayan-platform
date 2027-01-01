@@ -155,9 +155,9 @@ export function registryDate(eventDate: string | null | undefined, precision?: s
 
 /** The columns, in the order the brief names them: name · party · table · RSVP · check-in · signature. */
 export const REGISTRY_COLUMNS: ReportColumn[] = [
-  { label: 'Guest', width: 0.3 },
+  { label: 'Guest', width: 0.3, wrap: true },
   { label: 'Party', width: 0.07, align: 'center' },
-  { label: 'Table', width: 0.13 },
+  { label: 'Table', width: 0.13, wrap: true },
   { label: 'RSVP', width: 0.13 },
   { label: 'Arrived', width: 0.09, align: 'center', kind: 'box' },
   { label: 'Signature', width: 0.28, kind: 'line' },

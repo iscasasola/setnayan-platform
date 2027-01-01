@@ -1,9 +1,9 @@
-/** The same place as `deriveRect`, for a box of any shape: never stretched, never a bare edge, the frame kept. */
+/** The same place as `deriveRect`, for a box of any shape: never stretched, never a bare edge, the frame kept, and its top where only a band fits. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deriveRect, framingFromRef } from './photo-frame-display';
+import { deriveRect, frameRect, framingFromRef } from './photo-frame-display';
 import { framedImageStyleInAnyBox } from './photo-frame-any-box';
 
 const REFS = [
@@ -35,10 +35,25 @@ test('at every box the photo keeps its own shape, covers the box, and stands whe
       assert.ok(at.left <= 0.01 && at.top <= 0.01 && at.left + at.width >= w - 0.1 && at.top + at.height >= h - 0.1, `${say}: a bare edge`);
       const r = deriveRect(f.width, f.height, 1, f, w / h);
       const k = w / r.width;
-      assert.ok(Math.abs(at.width - f.width * k) < 0.5 && Math.abs(at.left + r.left * k) < 0.5 && Math.abs(at.top + r.top * k) < 0.5, `${say}: not the derived place`);
+      const fr = frameRect(f.width, f.height, 1, f);
+      // Where the whole height of the frame doesn't fit, its top stands at the top of the box.
+      const top = r.height < fr.height - 0.01 ? fr.top : r.top;
+      assert.ok(Math.abs(at.width - f.width * k) < 0.5 && Math.abs(at.left + r.left * k) < 0.5 && Math.abs(at.top + top * k) < 0.5, `${say}: not the derived place`);
     }
   }
   assert.equal(framedImageStyleInAnyBox('r2://m/plain.jpg', 'square'), null);
+});
+
+test('a face high in an upright photo’s frame stays on a computer’s wide box', () => {
+  const ref = 'r2://m/a-fr-5000-4000-1000-900x1600.jpg';
+  const style = framedImageStyleInAnyBox(ref, 'square') as Record<string, string>;
+  const vars = { '--ph-w': style['--ph-w']!, '--ph-h': style['--ph-h']! };
+  // The frame is 900 px square from y = 190; a face stands between 230 and 480.
+  for (const [w, h] of [[1280, 640], [1024, 640], [768, 560], [390, 627]] as const) {
+    const k = px(style.width!, w, h, vars) / 900;
+    const top = px(style.top!, w, h, vars);
+    assert.ok(top + 230 * k >= 0 && top + 480 * k <= h, `${w}×${h}`);
+  }
 });
 
 test('the shop page’s hero, one photo or several, says its box follows the screen', () => {

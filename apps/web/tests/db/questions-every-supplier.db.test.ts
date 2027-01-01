@@ -71,8 +71,15 @@ test('RLS is on, anon holds nothing, and an ask is never deleted', async () => {
 });
 
 test('a supplier sends only into an event they already talk to', async () => {
-  const writes = (await policies('event_question_requests')).filter((p) => p.cmd === 'INSERT' || p.cmd === 'UPDATE');
+  // The rules that open a write; a restrictive one beside them only ever takes away.
+  const all = (await policies('event_question_requests')).filter((p) => p.cmd === 'INSERT' || p.cmd === 'UPDATE');
+  const writes = all.filter((p) => p.permissive === 'PERMISSIVE');
   assert.equal(writes.length, 2, 'expected the supplier insert + update policies');
+  assert.deepEqual(
+    all.filter((p) => !writes.includes(p)).map((p) => `${p.policyname} ${p.permissive}`).sort(),
+    ['insert', 'update'].map((verb) => `event_question_requests_from_who_has_the_client_${verb} RESTRICTIVE`),
+    'beside them only the two that take away',
+  );
   for (const p of writes) {
     assert.match(p.with_check, /current_vendor_ids/, `${p.policyname}: own row only`);
     assert.match(p.with_check, /chat_threads/, `${p.policyname}: only into an event with a conversation`);

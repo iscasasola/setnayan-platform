@@ -351,9 +351,10 @@ export async function shopFormsRefusal(supabase: SupabaseClient, userId: string,
 
 /**
  * The same for the shop's songs, its segments and My lines, as the database asks it (`shops_i_only_read`): the shop page's
- * people and whoever has clients; lines are also Event Crew's, who write them on the day, and not Marketing's.
+ * people and whoever has clients; lines are also Event Crew's, who write them on the day, and not Marketing's. `tasks` is
+ * "Do it tomorrow" on the shop's Today, which is one record for the whole shop.
  */
-export async function shopListRefusal(supabase: SupabaseClient, userId: string, vendorProfileId: string, list: 'songs' | 'segments' | 'lines'): Promise<string | null> {
+export async function shopListRefusal(supabase: SupabaseClient, userId: string, vendorProfileId: string, list: 'songs' | 'segments' | 'lines' | 'tasks'): Promise<string | null> {
   const standing = await standingOnce(supabase, userId, vendorProfileId);
   if (standing === 'unread') return ROLE_NOT_READ_NOTHING_SAVED;
   if (standing && standing.role !== 'viewer') return null;

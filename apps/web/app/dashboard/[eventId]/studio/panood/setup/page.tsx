@@ -325,7 +325,7 @@ export default async function PanoodSetupPage({ params, searchParams }: Props) {
         titleNode={
           <span>
             <Tv aria-hidden className="h-7 w-7 text-terracotta" strokeWidth={1.75} />
-            Broadcast your wedding live
+            Broadcast your event live
           </span>
         }
       />
@@ -727,7 +727,7 @@ function SetupStatus({ eventId }: { eventId: string }) {
       <p className="text-sm text-ink/70">
         Single-camera live broadcast &middot; embedded on your event page, YouTube
         delivery + auto-archive on your own channel &middot;{' '}
-        <span className="font-medium text-success-700">free for every couple</span>
+        <span className="font-medium text-success-700">free for every event</span>
       </p>
 
       <div className="grid gap-3 sm:grid-cols-3">

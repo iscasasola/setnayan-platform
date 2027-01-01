@@ -1638,11 +1638,11 @@ async function controlRoom({ params, searchParams }: Props) {
               once per render and this page has no timer of its own, so without this
               the honest status freezes at page load — which is how a card was seen
               reading "Camera connected" over a heartbeat 140 seconds stale. Renders
-              nothing; installs no timer at all when no seat is bound. It sits here,
+              nothing; watches with a camera or without (two people can have it open). It sits here,
               beside ProgramBridgeHost and OUTSIDE the setup sheet, for the same
               reason that one does: a component the sheet can unmount is a component
               that stops working the moment the host closes the sheet. */}
-          <ChannelFreshness eventId={eventId} channels={zones.map((z) => ({ hasSeat: Boolean(z.camera) }))} />
+          <ChannelFreshness eventId={eventId} />
 
           {/* THE CUT THAT DID NOT REACH AIR — stated on the controller, in plain
               words, rather than left for the host to discover from their own

@@ -36,6 +36,7 @@
 
 import { CoupleBookingEndPanel, CoupleEndAskDoor } from '@/app/_components/booking-end/for-the-couple';
 import { hostsLeft } from '@/lib/booked-by-payment';
+import { isBookedStatus } from '@/lib/booked-status';
 import { BOOKING_END_WORDS, bookingHasEnded } from '@/lib/booking-end';
 import { LEFT_WORDS } from '@/lib/left-supplier';
 import { LeaveSupplierButton, StillHaveSupplierButton } from './_components/left-supplier-buttons';
@@ -2440,7 +2441,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         vendor_name: ev.vendor_name,
         contact_email: ev.contact_email,
         marketplace_vendor_id: ev.marketplace_vendor_id,
-        status: ev.status,
+        booked: headState === 'booked' || (isBookedStatus(ev.status) && !left),
       }}
       flash={{
         invite_sent: search.invite_sent,

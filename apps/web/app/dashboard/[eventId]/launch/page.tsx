@@ -765,7 +765,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     PUBLIC_SITE_PAGES.map((page) => [
       page.phaseParam,
       offeredRoles.map((role) =>
-        resolveHubRoleView({ role, standing, slug: eventSlug, guests: guestFacts, stage: page.phaseParam }),
+        resolveHubRoleView({ role, standing, slug: eventSlug, guests: guestFacts, stage: page.phaseParam, isHost: isHostHere }),
       ),
     ]),
   );

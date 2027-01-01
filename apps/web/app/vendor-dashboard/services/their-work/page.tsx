@@ -14,6 +14,7 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { cardName } from '@/lib/card-portfolio-albums';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Their work' };
 
@@ -30,6 +31,9 @@ export const metadata = { title: 'Their work' };
  * shows. A refused read is said with Retry, never drawn as "no work yet".
  */
 export default async function TheirWorkPage() {
+  const shut = await shopPageLock('Their work');
+  if (shut) return shut;
+
   if (!cardRecordEnabled()) notFound();
   const supabase = await createClient();
   const user = await getCurrentUser();

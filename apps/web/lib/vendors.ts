@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { WEDDING_TILE_LABEL, type WeddingTile } from '@/lib/taxonomy';
-import { withBookedByPayment, type PaymentFact } from '@/lib/booked-by-payment';
+import { BOOKING_ENDS_EMBED, withBookedByPayment, type PaymentFact } from '@/lib/booked-by-payment';
 import { mergeBookingMoney, readBookingMoney, type BookingMoneyColumn } from '@/lib/event-vendor-money';
 
 export type VendorCategory =
@@ -348,7 +348,7 @@ export async function fetchEventVendors(
       .from('event_vendors')
       .select(
         // 🔒 the five amounts are NOT selectable on a user session (#5936) — they come from readBookingMoney below.
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,host_inclusions,covers_plan_groups,covered_where,category_key,created_at,marketplace_vendor_id,manual_vendor_id,pax_quote_base,cost_basis_pax,lock_request_state,lock_requested_at,lock_agreed_at,lock_request_expires_at',
+        `vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,host_inclusions,covers_plan_groups,covered_where,category_key,created_at,marketplace_vendor_id,manual_vendor_id,pax_quote_base,cost_basis_pax,lock_request_state,lock_requested_at,lock_agreed_at,lock_request_expires_at,${BOOKING_ENDS_EMBED}`,
       )
       .eq('event_id', eventId)
       .order('created_at', { ascending: true }),

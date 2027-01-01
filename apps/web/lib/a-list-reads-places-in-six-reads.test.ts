@@ -90,6 +90,8 @@ const CASES: Record<string, () => void> = {
   'a hand-added venue with a logged payment': () => paid('venue', 'Paid House', '7 Paid St'),
   'a hand-added church with a logged payment': () => paid('religious_venue', 'Paid Church', '8 Paid St'),
   'a payment the supplier says never arrived': () => paid('venue', 'Paid House', '7 Paid St', { vendor_payments: [{ payment_refused_at: '2026-12-03' }] }),
+  'a venue that joined, whose booking ended with its payment on record': () => paid('venue', 'Ended House', '7 Ended St', { marketplace_vendor_id: 'shop', booking_ends: [{ state: 'agreed' }] }),
+  'a venue that joined, released by a new date with its payment on record': () => paid('venue', 'Released House', '8 Ended St', { marketplace_vendor_id: 'shop', date_answers: [{ answer: 'unlocked' }] }),
   'a paid venue, but Enter your own': () => {
     paid('venue', 'Paid House', '7 Paid St');
     tables.invitation_widgets!.push(own(tables.events!.at(-1)!.event_id as string));
@@ -157,7 +159,7 @@ test('a list says the same places as the page, case by case', async () => {
   const TYPED = [['Typed Church', '2 Typed St'], ['Typed Hall', '1 Typed St']];
   assert.deepEqual(names('a hand-added venue with a logged payment'), [TYPED[0], ['Paid House', '7 Paid St']]);
   assert.deepEqual(names('a hand-added church with a logged payment'), [['Paid Church', '8 Paid St'], TYPED[1]]);
-  for (const same of ['a payment the supplier says never arrived', 'a paid venue, but Enter your own', 'a paid venue with no address, over a typed one that has', 'a shop found on Setnayan is booked by its yes, not by a payment'])
+  for (const same of ['a payment the supplier says never arrived', 'a paid venue, but Enter your own', 'a paid venue with no address, over a typed one that has', 'a shop found on Setnayan is booked by its yes, not by a payment', 'a venue that joined, whose booking ended with its payment on record', 'a venue that joined, released by a new date with its payment on record'])
     assert.deepEqual(names(same), TYPED, same);
   assert.deepEqual(names('a paid venue with no address, and nothing typed to find')[1], ['Paid House', null]);
   assert.deepEqual(names('a paid venue beside a confirmed one')[1], ['Confirmed House', null]);

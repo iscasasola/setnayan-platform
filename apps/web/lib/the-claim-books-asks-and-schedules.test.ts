@@ -20,7 +20,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from './strip-comments';
@@ -35,6 +35,8 @@ import { scheduleSuppliersFrom } from './schedule-suppliers';
 import { claimAskLine, claimAsksDoorwayTitle } from './claim-access-asks';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
+const filesUnder = (web: string, roots: string[]) =>
+  roots.flatMap((r) => (readdirSync(join(web, r), { recursive: true }) as string[]).map((f) => `${r}/${f}`)).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
 const read = (p: string) => stripComments(readFileSync(join(WEB, p), 'utf8'));
 
 // ── A · the resolver ───────────────────────────────────────────────────────
@@ -81,6 +83,36 @@ const LOADERS: Array<[string, string, RegExp]> = [
   ['Schedule · scheduleSuppliersFrom', 'lib/schedule-suppliers.ts', /supplierStandingWord\(r, paid\)/],
   ['Schedule · readScheduleSuppliers', 'lib/schedule-suppliers-read.ts', /return scheduleSuppliersFrom\(rows, names(, marks)?\)/],
 ];
+
+test('A5b · a booking that ended is not booked by the payment that stays on record', () => {
+  const paid = paidSupplierIds([{ vendor_id: 'c' }]);
+  for (const ended of [
+    { booking_ends: [{ state: 'agreed' }] },
+    { booking_ends: [{ state: 'stands' }, { state: 'ended_by_setnayan' }] },
+    { date_answers: [{ answer: 'unlocked' }] },
+    { date_answers: [{ answer: 'moved' }, { answer: 'dropped' }] },
+  ]) {
+    assert.equal(supplierStandingWord({ ...claimed, ...ended }, paid), 'Shortlisted', JSON.stringify(ended));
+    const [row] = withEmbeddedPayments([{ ...claimed, ...ended, vendor_payments: [{ payment_refused_at: null }] }]);
+    assert.equal(row!.status, 'considering', JSON.stringify(ended));
+    const [again] = withBookedByPayment([{ ...claimed, ...ended, status: 'contracted' }], [{ vendor_id: 'c' }]);
+    assert.equal(again!.status, 'contracted', 'booked again after it ended: the stored status stands');
+  }
+  for (const stands of [
+    { booking_ends: [{ state: 'open' }, { state: 'taken_back' }, { state: 'stands' }, { state: 'day_came' }, { state: 'booking_gone' }] },
+    { date_answers: [{ answer: 'asked' }, { answer: 'moved' }, { answer: 'ended' }] },
+  ]) assert.equal(isBookedSupplier({ ...claimed, ...stands }, paid), true, JSON.stringify(stands));
+});
+
+test('A5c · every file that asks the resolver reads what ended a booking, in the same select', () => {
+  const asks = filesUnder(WEB, ['app', 'lib']).filter((f) => /\b(withBookedByPayment|withEmbeddedPayments|supplierStandingWord|isBookedSupplier)\(/.test(read(f)));
+  // The resolver itself, a pure shaper whose rows come from `schedule-suppliers-read`, and the labs' made-up rows.
+  const readsNothing = new Set(['lib/booked-by-payment.ts', 'lib/schedule-suppliers.ts', 'app/dev/suppliers-lab/booked-fixtures.ts']);
+  const reading = asks.filter((f) => !readsNothing.has(f));
+  assert.ok(reading.length >= 8, `the scan is blind: ${reading.join(', ')}`);
+  for (const f of reading) assert.match(read(f), /\$\{(BOOKED_BY_PAYMENT_EMBED|BOOKING_ENDS_EMBED)\}|\+\s*BOOKING_ENDS_EMBED/, `${f} asks who is booked and does not read what ended`);
+  assert.equal((read('lib/budget.ts').match(/\$\{BOOKING_ENDS_EMBED\}/g) ?? []).length, 2, 'the whole budget and one supplier of it');
+});
 
 test('A6 · every couple read that draws a supplier\'s standing goes through the resolver', () => {
   for (const [what, file, mark] of LOADERS) assert.match(read(file), mark, `${what} reads the status without the booked-if-paid resolver`);

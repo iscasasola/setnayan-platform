@@ -34,7 +34,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { canManageVendor, resolveVendorStandingForProfile } from '@/lib/vendor-role';
 import { dutyMay } from '@/lib/vendor-duties';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { BOOKINGS_UNREAD, openBookingsRefusal, readCardBookings, refuseEditOfBookedCard, CARD_EDIT_UNREAD } from '@/lib/service-open-bookings';
+import { BOOKINGS_UNREAD, openBookingsRefusal, readCardBookings, refuseEditOfBookedCard } from '@/lib/service-open-bookings';
 import { cardCountHasNoCap, isCardPickableStyle, type AvailabilityStyle } from '@/lib/availability-styles';
 import {
   deriveBranchStatus,
@@ -63,7 +63,6 @@ import { bookingsPerDateRefusal } from '@/lib/card-bookings-per-date';
 import {
   assignCardSchedule,
   linkServiceHalls,
-  checkSlot,
   parseAddonRows,
   parseNewSlotRows,
   parsePaymentScheduleForm,
@@ -1080,86 +1079,6 @@ export async function proposeCategory(formData: FormData) {
     return redirect(`/vendor-dashboard/services/new/${encodeURIComponent(existing)}?fromRequest=1${fromLockedKind}`);
   }
   redirect(`${SERVICE_REQUESTS_HREF}/${created?.request_id ?? ''}?requested=1${fromLockedKind}`);
-}
-
-/**
- * Vendor Transaction Lifecycle · Phase 2 · PR-A — define/replace a service's
- * PAYMENT SCHEDULE (downpayment + payment 1…X). The schedule is a reusable
- * TEMPLATE on the service; couples read it for display (PR-B renders it). It is
- * OPTIONAL — submitting zero installments clears the schedule.
- *
- * The client editor submits parallel arrays (one entry per installment):
- *   item_label[] · item_amount_kind[] · item_value[] · item_due_anchor[] ·
- *   item_due_offset_days[]
- * Order in the arrays IS the order — seq is assigned 0..N here (0 = the first /
- * downpayment row), NOT trusted from the client.
- *
- * Persisted as a replace-all set: clear the service's rows, re-insert. Both
- * writes are owner-scoped (RLS + explicit vendor_profile_id filter), mirroring
- * setServiceLinks. The anchor service's ownership is re-checked here too.
- */
-export async function setServicePaymentSchedule(formData: FormData) {
-  const { supabase, profile } = await ensureProfile();
-
-  const serviceId = formData.get('vendor_service_id');
-  if (typeof serviceId !== 'string' || serviceId.length === 0) {
-    return redirect(`${await servicesReturnBase()}?error=Missing+service+id`);
-  }
-
-  // Ownership: the service must belong to THIS vendor profile.
-  const { data: svc } = await supabase
-    .from('vendor_services')
-    .select('vendor_service_id')
-    .eq('vendor_service_id', serviceId)
-    .eq('vendor_profile_id', profile.vendor_profile_id)
-    .maybeSingle();
-  if (!svc) {
-    return redirect(`${await servicesReturnBase()}?error=Service+not+found`);
-  }
-  // 🔒 A booked client is using this card → its payment schedule stays as booked (owner 19 Nov 2026).
-  const lockedSchedule = await refuseEditOfBookedCard(supabase, createAdminClient(), profile.vendor_profile_id, serviceId);
-  if (lockedSchedule) return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(lockedSchedule)}`);
-
-  // Parse the parallel arrays — the SAME parser the maker's one save uses (`parsePaymentScheduleForm`, 2026-10-14),
-  // no-show terms on the first payment included. Any malformed row aborts the whole save.
-  let rows: Array<ParsedScheduleRow & { vendor_service_id: string; vendor_profile_id: string }>;
-  try {
-    rows = parsePaymentScheduleForm(formData).map((r) => ({
-      ...r,
-      vendor_service_id: serviceId,
-      vendor_profile_id: profile.vendor_profile_id,
-    }));
-  } catch (e) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent((e as Error).message)}`,
-    );
-  }
-
-  // Replace the service's schedule. Both writes are owner-scoped (RLS + explicit
-  // profile filter), same as setServiceLinks.
-  const del = await supabase
-    .from('vendor_service_payment_schedules')
-    .delete()
-    .eq('vendor_service_id', serviceId)
-    .eq('vendor_profile_id', profile.vendor_profile_id);
-  if (del.error) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(del.error.message)}`,
-    );
-  }
-
-  if (rows.length > 0) {
-    const ins = await supabase.from('vendor_service_payment_schedules').insert(rows);
-    if (ins.error) {
-      return redirect(
-        `${await servicesReturnBase()}?error=${encodeURIComponent(ins.error.message)}`,
-      );
-    }
-  }
-
-  revalidatePath('/vendor-dashboard/services');
-  revalidatePath('/vendor-dashboard/shop');
-  redirect(`${await servicesReturnBase()}?saved=1`);
 }
 
 /**
@@ -2330,106 +2249,6 @@ export async function toggleVendorServiceActive(formData: FormData) {
   }
 
   revalidateShopPage(profile.vendor_profile_id);
-  revalidatePath('/vendor-dashboard/services');
-  revalidatePath('/vendor-dashboard/shop');
-  redirect(`${await servicesReturnBase()}?saved=1`);
-}
-
-// ============================================================================
-// Exact time slots — on EVERY plan (owner 2026-10-14, DECISION_LOG 🧑‍🤝‍🧑 call 3;
-// were Enterprise-only, "tier feature #3").
-//
-// A service with >=1 ACTIVE slot uses the per-slot capacity model and SKIPS
-// the #2 daily_capacity gate (finalizeVendor branches on slot presence).
-// 🗑 The Enterprise check that lived here (`assertCanPlotSlots`, one
-// `vendor_profiles` read per plot) is gone with the ruling — `canPlotTimeSlots`
-// answers true for every plan, so the read could only ever cost a request.
-// Ownership is still checked on every write below. Deleting (soft-deactivating)
-// was never tier-gated.
-// ============================================================================
-
-export async function addServiceTimeSlot(formData: FormData) {
-  const { supabase, profile } = await ensureProfile();
-
-  try {
-    const serviceId = String(formData.get('vendor_service_id') ?? '');
-    // The one set of slot checks — shared with the maker's one save (lib/service-card-save-parts.ts).
-    const slot = checkSlot({
-      label: String(formData.get('slot_label') ?? ''),
-      start: String(formData.get('start_time') ?? ''),
-      end: String(formData.get('end_time') ?? ''),
-      capRaw: String(formData.get('slot_capacity') ?? ''),
-      orderRaw: String(formData.get('display_order') ?? ''),
-    });
-
-    // Ownership: the service must belong to THIS vendor profile.
-    const { data: svc } = await supabase
-      .from('vendor_services')
-      .select('vendor_service_id')
-      .eq('vendor_service_id', serviceId)
-      .eq('vendor_profile_id', profile.vendor_profile_id)
-      .maybeSingle();
-    if (!svc) {
-      throw new Error('Service not found.');
-    }
-    // 🔒 A booked client is using this card → no new time slot on it (owner 19 Nov 2026).
-    const lockedSlot = await refuseEditOfBookedCard(supabase, createAdminClient(), profile.vendor_profile_id, serviceId);
-    if (lockedSlot) throw new Error(lockedSlot);
-
-    const { error } = await supabase.from('vendor_service_time_slots').insert({
-      vendor_profile_id: profile.vendor_profile_id, // stamped server-side
-      vendor_service_id: serviceId,
-      ...slot,
-    });
-    if (error) throw new Error(error.message);
-  } catch (e) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent((e as Error).message)}`,
-    );
-  }
-
-  revalidatePath('/vendor-dashboard/services');
-  revalidatePath('/vendor-dashboard/shop');
-  redirect(`${await servicesReturnBase()}?saved=1`);
-}
-
-export async function deleteServiceTimeSlot(formData: FormData) {
-  const { supabase, profile } = await ensureProfile();
-
-  // No tier gate — a downgraded vendor must still be able to remove slots that
-  // are otherwise still enforcing against their bookings (verifier C8).
-  const slotId = String(formData.get('slot_id') ?? '');
-  if (!slotId) {
-    return redirect(`${await servicesReturnBase()}?error=Missing+slot+id`);
-  }
-
-  // 🔒 A booked client is using the slot's card → the slot stays (owner 19 Nov 2026). The slot names its card; a slot
-  // that cannot be read refuses (nothing is changed on no evidence).
-  const { data: slotRow, error: slotReadErr } = await supabase
-    .from('vendor_service_time_slots')
-    .select('vendor_service_id')
-    .eq('slot_id', slotId)
-    .eq('vendor_profile_id', profile.vendor_profile_id)
-    .maybeSingle();
-  if (slotReadErr) return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(CARD_EDIT_UNREAD)}`);
-  const slotCard = (slotRow as { vendor_service_id?: string | null } | null)?.vendor_service_id ?? null;
-  if (slotCard) {
-    const lockedSlot = await refuseEditOfBookedCard(supabase, createAdminClient(), profile.vendor_profile_id, slotCard);
-    if (lockedSlot) return redirect(`${await servicesReturnBase()}?error=${encodeURIComponent(lockedSlot)}`);
-  }
-
-  const { error } = await supabase
-    .from('vendor_service_time_slots')
-    .update({ is_active: false, updated_at: new Date().toISOString() })
-    .eq('slot_id', slotId)
-    .eq('vendor_profile_id', profile.vendor_profile_id); // double-scoped
-
-  if (error) {
-    return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(shopRefusal('deleteServiceTimeSlot', error))}`,
-    );
-  }
-
   revalidatePath('/vendor-dashboard/services');
   revalidatePath('/vendor-dashboard/shop');
   redirect(`${await servicesReturnBase()}?saved=1`);

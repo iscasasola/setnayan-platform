@@ -324,3 +324,41 @@ test('the plan asks Marketing what it asks the owner', async () => {
     delete process.env.VENDOR_TIER_FEATURE_GATE;
   }
 });
+
+test('a locked detail is asked about by the owner or a Shop Manager, filed for the gate’s shop with the asker’s own name', async () => {
+  const ask = () => A.requestProfileCorrection(null, form({ field_key: 'hq_address', requested_value: '1 Sample St', requested_by: OTHER, status: 'applied', resolved_by: OTHER }));
+  for (const who of [{ owns: [SHOP] }, { seats: [seat('shop_manager')] }]) {
+    as(who);
+    const r = await ask();
+    assert.equal(r.ok, true);
+    const on = writes.filter((w) => w.table === 'vendor_correction_requests');
+    assert.equal(on.length, 1);
+    assert.equal(on[0]!.by, 'server');
+    assert.deepEqual(Object.keys(on[0]!.row).sort(), ['current_value', 'field_key', 'note', 'requested_by', 'requested_value', 'vendor_profile_id']);
+    assert.equal(on[0]!.row.requested_by, ME);
+    assert.equal(on[0]!.row.vendor_profile_id, SHOP);
+  }
+  for (const duty of ['marketing', 'helper', 'event_crew', 'account_manager', 'branch_manager'] as const) {
+    as({ seats: [seat(duty)] });
+    const r = await ask();
+    assert.ok(!r.ok && /owner or a Shop Manager/.test(r.error), duty);
+    assert.equal(writes.length, 0, duty);
+  }
+});
+
+test('before the database keeps the asker, the owner’s ask files as before and a Shop Manager’s is not filed without a name', async () => {
+  const F = require('./correction-request.server') as typeof import('./correction-request.server');
+  const db = (answers: unknown[], rows: unknown[]) => ({ from: () => ({ insert: async (row: unknown) => (rows.push(row), { error: answers.shift() ?? null }) }) }) as never;
+  const ask = { fieldKey: 'hq_address', currentValue: null, requestedValue: 'x', note: null };
+  const by = (isOwner: boolean) => ({ ok: true as const, vendorProfileId: SHOP, userId: ME, owned: isOwner, manages: true });
+  for (const code of ['42703', 'PGRST204']) {
+    const session: unknown[] = [];
+    assert.equal(await F.fileCorrectionRequest(db([], session), by(true), ask, () => db([{ code, message: 'm' }], [])), true);
+    assert.equal(session.length, 1);
+    assert.equal(await F.fileCorrectionRequest(db([], session), by(false), ask, () => db([{ code, message: 'm' }], [])), false);
+    assert.equal(session.length, 1);
+  }
+  const session: unknown[] = [];
+  assert.equal(await F.fileCorrectionRequest(db([], session), by(true), ask, () => db([{ code: '42501', message: 'm' }], [])), false, 'another refusal is a refusal');
+  assert.equal(session.length, 0);
+});

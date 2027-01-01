@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import PaymentOptionsSurface from '../payment-options/surface';
 import { BranchPanel } from '../shop/_components/branch-panel';
+import { fetchCorrectionRequests } from '@/lib/vendor-corrections';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { readShopPageSeat } from '@/lib/shop-page-edit.server';
 import { loadDetailsData } from './details-data';
 import { DetailsScreen } from './_components/details-screen';
@@ -51,6 +53,8 @@ export default async function YourDetailsPage({
     readTourSeen(supabase, user.id, SETUP_TOUR_KEY).catch(() => null),
     readShopPageSeat(supabase, user.id),
   ]);
+  // The asks already waiting: the owner's own session read them; for a Shop Manager the server reads the gate's shop.
+  if (seat.manages && !seat.owned) d.openCorrections = await fetchCorrectionRequests(createAdminClient(), { status: 'open', vendorProfileId: d.vendorId });
   const live =
     rail === undefined
       ? ('unread' as const)

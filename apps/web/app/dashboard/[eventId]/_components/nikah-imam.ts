@@ -26,7 +26,7 @@ export async function readNikahImam(
   supabase: SupabaseClient,
   eventId: string,
   userId: string,
-): Promise<{ nikahImamBooked: boolean; nikahImamNote: string | null }> {
+): Promise<{ nikahImamBooked: boolean; nikahImamNote: string | null; nikahImamUnread: boolean }> {
   let nikahImamBooked = false;
   let nikahImamNote: string | null = null;
   const officiantRowsRes = await (async () => {
@@ -43,9 +43,14 @@ export async function readNikahImam(
         { event_id: eventId, user_id: userId },
         'graceful_degrade',
       );
-      return { data: [], error: null } as never;
+      return { data: null, error: null } as never;
     }
   })();
+  // Refused or broken is not "no imam booked": the caller says it could not check (walk, 2 Jan 2027).
+  if (officiantRowsRes.error) {
+    logQueryError('Nikah (officiant event_vendors SELECT)', officiantRowsRes.error, { event_id: eventId, user_id: userId }, 'graceful_degrade');
+  }
+  const nikahImamUnread = !officiantRowsRes.data;
   const officiantRows = (officiantRowsRes.data ?? []) as Array<{
     marketplace_vendor_id: string | null;
     source_venue_directory_id: string | null;
@@ -66,5 +71,5 @@ export async function readNikahImam(
       nikahImamNote = getOfficiantAutoResolvedHint('muslim_mosque');
     }
   }
-  return { nikahImamBooked, nikahImamNote };
+  return { nikahImamBooked, nikahImamNote, nikahImamUnread };
 }

@@ -1,0 +1,9 @@
+## 2027-01-02 · fix(disputes): the supplier hears how a report about them was settled
+
+- When the hosts said something was missing and Setnayan settled the report, only the hosts were told. The shop was told of the report but never of the answer, though the answer can count against its rating. The same people of the shop now hear the outcome and the same note, in the app. The box says both sides read the note, and the hosts' notice opens the report.
+- Nikah essentials and its line on Home: when the suppliers could not be read, the couple was told to "Add the imam" and the count said one fewer. Both now say it could not be read.
+- A supplier's photos for the Story: when the count of what they already added could not be read, the limit of 3 was skipped. Nothing is sent now, and the page says why.
+- "Not yet ready for a review" showed a raw status code; it now says it in words.
+- The walk covers a delivery report from both sides and its settling, the supplier's seat plan, cocktail area and Story page, the Nikah page, and eight pages it had never opened.
+
+SPEC IMPACT: None

@@ -131,7 +131,10 @@ test('the gallery’s own save asks the same of each photo', async () => {
   const held = (await one<{ k: string[] }>(`SELECT portfolio_r2_keys AS k FROM public.vendor_profiles WHERE vendor_profile_id = $1`, [shop])).k;
   assert.equal(await save(U.owner, [...held, mine('portfolio/new.jpg')]), 'ok', 'what it holds, and a new one of its own');
   assert.equal(await save(U.owner, [theirs('portfolio/p.jpg')]), 'invalid');
-  assert.equal(await save(U.manager, [mine('portfolio/new.jpg')]), 'not_owner');
+  // A Shop Manager saves it too, and is asked the same of each photo; a person given one card doesn't.
+  assert.equal(await save(U.manager, [theirs('portfolio/p.jpg')]), 'invalid');
+  assert.equal(await save(U.manager, [...held, mine('portfolio/new.jpg')]), 'ok');
+  assert.equal(await save(U.agent, [mine('portfolio/new.jpg')]), 'not_owner');
   assert.deepEqual((await one<{ k: string[] }>(`SELECT portfolio_r2_keys AS k FROM public.vendor_profiles WHERE vendor_profile_id = $1`, [shop])).k, [...held, mine('portfolio/new.jpg')], 'a refused save changes nothing');
 });
 

@@ -14,6 +14,7 @@ import {
 import { ToolPage, ToolPin } from '../_components/tool-page';
 import { AttributesUnread, AttributesView } from './_components/attributes-view';
 import { missingLabels } from './_components/missing-labels';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Service attributes · Supplier' };
 
@@ -52,6 +53,9 @@ type Props = {
  */
 
 export default async function VendorAttributesPage({ searchParams }: Props) {
+  const shut = await shopPageLock('Attributes');
+  if (shut) return shut;
+
   const search = await searchParams;
   const supabase = await createClient();
   const user = await getCurrentUser();

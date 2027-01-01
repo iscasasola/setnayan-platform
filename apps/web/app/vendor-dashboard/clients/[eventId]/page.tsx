@@ -3309,7 +3309,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     quoteWaiting: proposalRowsError || !money ? null : isQuoted && !isAccepted && !lockRequest,
     nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}), ...(nextDueRollup.toAgree ? { toAgree: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
-    handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
+    // Sent by whoever has every client (the send asks it): nobody else is told to.
+    handoverSent: mayBuy && handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
   });
 
   // 💬 THE CHAT STRIP (owner 19 Nov 2026 — the client page is ONE chat that holds everything; `lib/client-chat-strip.ts`).

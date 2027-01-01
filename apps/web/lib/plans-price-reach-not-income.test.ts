@@ -132,7 +132,7 @@ test('3 · the gallery save has no count and no price — one step, never trunca
   const src = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/actions.ts'), 'utf8'));
   const portfolioCase = src.slice(src.indexOf("case 'portfolio':"), src.indexOf("case 'gallery_videos':"));
   assert.ok(portfolioCase.length > 100, "the portfolio case of updateVendorProfileField moved — re-point this guard");
-  assert.match(portfolioCase, /\.rpc\('shop_portfolio_commit'/, 'the gallery save no longer goes through the one-step commit');
+  assert.match(portfolioCase, /commitPortfolio\(supabase, shopId, refs, /, 'the gallery save no longer goes through the one-step commit');
   assert.doesNotMatch(portfolioCase, /insufficient|walletShort|charged/, 'the gallery save prices photos again');
   // The old silent truncation must not come back inside the parser.
   const parser = src.slice(src.indexOf('function parsePortfolioRefs('), src.indexOf('function parseVideoLinks('));

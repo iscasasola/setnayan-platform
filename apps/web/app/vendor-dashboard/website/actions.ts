@@ -100,7 +100,7 @@ async function managedVendorId(): Promise<{ vendorId: string } | { error: string
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const role = user ? await resolveVendorRoleForProfile(supabase, user.id, owner.vendorId) : null;
-  return canManageVendor(role) ? owner : { error: 'Only the shop’s owner or an admin can change the web address.' };
+  return canManageVendor(role) ? owner : { error: 'Only the shop’s owner or a Shop Manager can change the web address.' };
 }
 
 export async function addVendorDomain(rawDomain: string): Promise<DomainActionResult> {

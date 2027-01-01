@@ -1,5 +1,8 @@
 import 'server-only';
 
+import { commitPortfolio } from '@/lib/shop-portfolio-commit.server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { PHOTOS_ARE_DELETED_BY } from '@/lib/shop-page-editor';
 import { randomUUID } from 'node:crypto';
 import { after } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -52,12 +55,12 @@ import {
  *     `missing`; a filed photo is `kept` — it is never deleted or moved.
  *
  * 🗑 DELETE IS FOR GOOD (owner 3 Dec 2026, DECISION_LOG "PORTFOLIO DELETE IS FOR GOOD"; it runs only after the
- * confirmation sheet's "Delete for good"). In this order:
+ * confirmation sheet's "Delete for good", and only for the owner and a Shop Manager). In this order:
  *   1 · a page photo leaves `portfolio_r2_keys` through `shop_portfolio_commit` (the page gallery's own save); a card
  *       photo leaves the card through the card maker's own list rule (`cardPhotoFields`) and its hashes let go
  *       (`releaseCardPhotos`);
- *   2 · then its view counts go (`shop_portfolio_forget_views`, owner-only; it re-checks the photo is really gone);
- *   3 · an event-album photo is HIDDEN by `shop_album_photos_remove` (owner-only, never a hard delete: its
+ *   2 · then its view counts go (`shop_portfolio_forget_views`, owner and Shop Manager; it re-checks the photo is really gone);
+ *   3 · an event-album photo is HIDDEN by `shop_album_photos_remove` (owner and Shop Manager, never a hard delete: its
  *       `credits_spent` stays — the import credit is not returned), which also pulls its page copy off the page;
  *   4 · then each stored file that NO row still names (`portfolioFilesToDelete`: page, any card, a filed event file, a
  *       page notice, another album row) is deleted through the pinned path only — `planCleanupDelete` with the row's
@@ -98,7 +101,8 @@ async function readShopPhotos(
     supabase.from('vendor_profiles').select('portfolio_r2_keys').eq('vendor_profile_id', shopId).maybeSingle(),
     supabase.from('vendor_services').select('vendor_service_id, primary_photo_r2_key, showcase_photo_r2_keys').eq('vendor_profile_id', shopId),
     refs.length
-      ? supabase.from('event_supplier_files').select('portfolio_ref').eq('vendor_profile_id', shopId).eq('grp', 'linked').in('portfolio_ref', [...refs])
+      ? // The server asks, under the gate's shop: Marketing doesn't read a client's files, and would see none as filed.
+        createAdminClient().from('event_supplier_files').select('portfolio_ref').eq('vendor_profile_id', shopId).eq('grp', 'linked').in('portfolio_ref', [...refs])
       : Promise.resolve({ data: [], error: null }),
     albumRefs.length
       ? supabase.from('vendor_papic_portfolio_photos').select('photo_id, r2_object_key').eq('vendor_profile_id', shopId).is('hidden_at', null).in('r2_object_key', [...albumRefs])
@@ -125,7 +129,7 @@ async function readShopPhotos(
 /** An album photo `shop_album_photos_remove` hid: its keys and its page copy, for the file delete. */
 type RemovedAlbumPhoto = { photo_id: string; event_id: string; key: string | null; video: string | null; page_ref: string | null };
 
-/** 🗑 Hide the picked album photos (owner-only; credits_spent untouched). Null = the call failed — nothing was hidden. */
+/** 🗑 Hide the picked album photos (owner and Shop Manager; credits_spent untouched). Null = the call failed — nothing was hidden. */
 async function removeAlbumPhotos(supabase: SupabaseClient, shopId: string, photoIds: string[]): Promise<RemovedAlbumPhoto[] | null> {
   const { data, error } = await supabase.rpc('shop_album_photos_remove', { p_vendor_profile_id: shopId, p_photo_ids: photoIds });
   const out = data as { status?: string; removed?: RemovedAlbumPhoto[] } | null;
@@ -136,7 +140,7 @@ async function removeAlbumPhotos(supabase: SupabaseClient, shopId: string, photo
   return Array.isArray(out.removed) ? out.removed : [];
 }
 
-/** The view counts of photos that are gone (owner-only; it re-checks each is off the page, every card, and not filed). */
+/** The view counts of photos that are gone (owner and Shop Manager; it re-checks each is off the page, every card, and not filed). */
 async function forgetViews(supabase: SupabaseClient, shopId: string, refs: string[]): Promise<void> {
   const { data, error } = await supabase.rpc('shop_portfolio_forget_views', { p_vendor_profile_id: shopId, p_refs: refs });
   const status = (data as { status?: string } | null)?.status;
@@ -239,12 +243,17 @@ async function deleteStoredFiles(supabase: SupabaseClient, shopId: string, goneR
   );
 }
 
-/** The page list written through the gallery's own one step (owner-only, under the shop row's lock). */
-async function writePage(supabase: SupabaseClient, shopId: string, refs: string[]): Promise<boolean> {
-  const commit = await supabase.rpc('shop_portfolio_commit', { p_vendor_profile_id: shopId, p_refs: refs, p_spend_ref: `portfolio:select:${randomUUID()}` });
-  const status = (commit.data as { status?: string } | null)?.status;
-  if (commit.error || (status !== 'ok' && status !== 'duplicate')) {
-    logQueryError('portfolioSelect.page', commit.error ?? { message: `status ${status ?? 'none'}` }, { vendor_profile_id: shopId });
+/** The page list written through the gallery's own one step (under the shop row's lock). */
+async function writePage(supabase: SupabaseClient, shopId: string, refs: string[], seen: readonly string[]): Promise<boolean> {
+  // `seen` = the page as this press read it: a photo added or taken away since then is neither dropped nor put back.
+  const r = await commitPortfolio(supabase, shopId, refs, `portfolio:select:${randomUUID()}`, seen);
+  if (r.status !== 'ok' && r.status !== 'duplicate') {
+    logQueryError('portfolioSelect.page', (r.error as { message?: string } | null) ?? { message: `status ${r.status ?? 'none'}` }, { vendor_profile_id: shopId });
+    return false;
+  }
+  // A photo that should have left the page is still on it: this press didn't do what it says.
+  if (r.kept > 0) {
+    logQueryError('portfolioSelect.page', { message: `${r.kept} photo(s) stayed on the page` }, { vendor_profile_id: shopId });
     return false;
   }
   if (refs.length > 0) after(() => hashAndScanVendorImages({ vendorProfileId: shopId, refs, surface: 'portfolio' }));
@@ -298,9 +307,10 @@ function failedIds(picks: readonly Pick[], plan: PortfolioPlan, pageOk: boolean,
 }
 
 /** `updateVendorProfileField`'s `portfolio_select` field: `op` delete | move, `picks` (JSON), `to` (move). */
-export async function runPortfolioSelect(supabase: SupabaseClient, shopId: string, fd: FormData): Promise<PortfolioSelectResult> {
+export async function runPortfolioSelect(supabase: SupabaseClient, shopId: string, fd: FormData, may: { mayDelete: boolean }): Promise<PortfolioSelectResult> {
   const op = String(fd.get('op') ?? '');
   if (op !== 'delete' && op !== 'move') return { ok: false, error: NOTHING_CHANGED };
+  if (op === 'delete' && !may.mayDelete) return { ok: false, error: PHOTOS_ARE_DELETED_BY };
   const picks = parsePicks(fd.get('picks'));
   if (picks.length === 0) return { ok: false, error: 'Pick a photo first.' };
   const to = String(fd.get('to') ?? '');
@@ -324,7 +334,7 @@ export async function runPortfolioSelect(supabase: SupabaseClient, shopId: strin
     let pageOk = true;
     const cardOk = new Map<string, boolean>();
     if (plan.done.length > 0) {
-      pageOk = plan.page === null ? true : await writePage(supabase, shopId, plan.page);
+      pageOk = plan.page === null ? true : await writePage(supabase, shopId, plan.page, shop.page);
       for (const [id, order] of plan.cards) cardOk.set(id, await writeCard(supabase, shopId, id, order));
     }
     const bad = failedIds(ownPicks, plan, pageOk, cardOk, 'delete', '');
@@ -397,7 +407,7 @@ export async function runPortfolioSelect(supabase: SupabaseClient, shopId: strin
   const cardOk = new Map<string, boolean>();
   let pageOk = true;
   if (to === PAGE_GROUP) {
-    if (plan.page) pageOk = await writePage(supabase, shopId, plan.page);
+    if (plan.page) pageOk = await writePage(supabase, shopId, plan.page, shop.page);
     if (!pageOk) return { ok: false, error: NOTHING_CHANGED };
     for (const [id, order] of plan.cards) cardOk.set(id, await writeCard(supabase, shopId, id, order));
   } else {
@@ -405,7 +415,7 @@ export async function runPortfolioSelect(supabase: SupabaseClient, shopId: strin
     if (!intoOk) return { ok: false, error: NOTHING_CHANGED };
     cardOk.set(targetCard!, true);
     for (const [id, order] of plan.cards) if (id !== targetCard) cardOk.set(id, await writeCard(supabase, shopId, id, order));
-    if (plan.page) pageOk = await writePage(supabase, shopId, plan.page);
+    if (plan.page) pageOk = await writePage(supabase, shopId, plan.page, shop.page);
   }
   const bad = failedIds(picks, plan, pageOk, cardOk, 'move', to);
   return answer(plan, plan.done.filter((id) => !bad.has(id)), bad.size, extraFull);

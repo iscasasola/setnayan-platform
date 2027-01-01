@@ -87,14 +87,14 @@ function UploadRow({ onPick, data }: { onPick: (files: File[]) => void; data: st
   );
 }
 
-export function CoverPhotoMenu({ coverUrl, facts, chooseHref }: { coverUrl: string | null; facts: PortfolioUploadFacts; chooseHref: string }) {
+export function CoverPhotoMenu({ coverUrl, facts, chooseHref }: { coverUrl: string | null; facts: PortfolioUploadFacts | null; chooseHref: string }) {
   const [files, setFiles] = useState<File[] | null>(null);
-  if (files) return <PortfolioUploadBody facts={facts} files={files} coverPick />;
+  if (files && facts) return <PortfolioUploadBody facts={facts} files={files} coverPick />;
   return (
     <div data-photo-menu="cover">
       <ul>
         <SeeRow word="See cover photo" url={coverUrl} album="Cover photo" data="cover-see" />
-        <UploadRow onPick={setFiles} data="cover-upload" />
+        {facts ? <UploadRow onPick={setFiles} data="cover-upload" /> : null}
         <li data-photo-menu-row="cover-choose">
           <Link href={chooseHref} className={`sn-press ${ROW}`}>
             <RowLead icon={Images} />

@@ -1,7 +1,9 @@
 'use server';
 
 import { shopSaveRefused } from '@/lib/shop-save-refused';
-import { shopWriter } from '@/lib/shop-words.server';
+import { resolveShopPageEditor, writeShopPage } from '@/lib/shop-page-edit.server';
+import { commitPortfolio } from '@/lib/shop-portfolio-commit.server';
+import { DRAWN_FOR_SHOP, SHOP_PAGE_NOT_YOURS } from '@/lib/shop-page-editor';
 import { parseVenueSize } from '@/lib/venue-size';
 import { shopPath } from '@/lib/shop-address';
 import { DEFAULT_LOGO_FRAME, formCarriesLogoFrame, logoFrameColumns, logoNeedsQrScan, readLogoFrameFromForm } from '@/lib/open-shop-logo';
@@ -344,7 +346,7 @@ function parseServices(
  * same parse helpers apply.
  */
 /** What a portfolio save added. No charge since 2026-11-23 (owner: the portfolio cap is dropped — storage only). */
-export type PortfolioSaved = { added: number };
+export type PortfolioSaved = { added: number; /** Left out by somebody who takes no photos away: still there. */ kept: number; /** Taken away by somebody else meanwhile: not put back. */ gone: number; /** Added by somebody else meanwhile. */ others: number };
 export type FieldSaveResult =
   | {
       ok: true;
@@ -402,6 +404,9 @@ const GALLERY_MEDIA_FIELDS = new Set(['portfolio', 'gallery_videos', 'portfolio_
 /** Fields that are not identity at all — the verified-lock never applies (the Portfolio's own section order). */
 const NOT_IDENTITY_FIELDS = new Set(['portfolio_order']);
 
+/** The Portfolio — its photos, its order and its video links: saved by whoever edits the shop's page, not by its owner alone. */
+const PAGE_PROFILE_FIELDS = new Set(['portfolio', 'portfolio_select', 'portfolio_order', 'gallery_videos']);
+
 const badSinceYear = () => `Enter a year from ${SINCE_FLOOR} to ${new Date().getFullYear()}.`;
 
 export async function updateVendorProfileField(
@@ -414,16 +419,19 @@ export async function updateVendorProfileField(
   } = await supabase.auth.getUser();
   // Do NOT redirect — the panel must stay mounted so the client can toast.
   if (!user) return { ok: false, error: 'Please sign in again.' };
-  // 🔀 THE SHOP IS THE ACTIVE ONE (lib/active-shop.ts) — never "the shop whose owner I am": an account that
-  // switched shops in the avatar sheet must save to the shop on screen. Owner-only, as the write policy is.
-  const shopAuth = await resolveOwnedActiveShop(supabase, user.id);
-  if (!shopAuth.ok) return { ok: false, error: shopAuth.error };
-  const shopId = shopAuth.vendorProfileId;
-
   const field = String(formData.get('field') ?? '');
   if (!INLINE_PROFILE_FIELDS.has(field)) {
     return { ok: false, error: 'That field can’t be edited here.' };
   }
+  // 🔀 THE SHOP IS THE ACTIVE ONE (lib/active-shop.ts) — never "the shop whose owner I am": an account that
+  // switched shops in the avatar sheet must save to the shop on screen. Owner-only, as the write policy is; the
+  // Portfolio's order and its video links are the page's own (`lib/shop-page-edit.server.ts`).
+  const pageEditor = PAGE_PROFILE_FIELDS.has(field)
+    ? await resolveShopPageEditor(supabase, user.id, formData.get(DRAWN_FOR_SHOP))
+    : null;
+  const shopAuth = pageEditor ?? (await resolveOwnedActiveShop(supabase, user.id));
+  if (!shopAuth.ok) return { ok: false, error: shopAuth.error };
+  const shopId = shopAuth.vendorProfileId;
 
   // Verified-lock (owner 2026-07-02): the 8 IDENTITY inline fields can't be
   // patched by a verified shop — corrections go through
@@ -648,6 +656,8 @@ export async function updateVendorProfileField(
             vendor_profile_id?: string;
           }
         | null;
+      // Without the row there is no list to keep: an unread page is never written.
+      if (!tr?.vendor_profile_id) return { ok: false, error: PORTFOLIO_SAVE_FAILED };
       // SEC-1: same pinning as the full-profile save. Same fail-closed reasoning —
       // `vendor_profile_id` is the PK of this user's own row, so a missing id pins nothing.
       // ⏳ An event-album photo reaches the page ONLY through the guests' 7-day notice (owner 2026-10-03) — a save
@@ -663,26 +673,25 @@ export async function updateVendorProfileField(
       if (toScan.length > 0 && (await vendorQrGuardRejects(toScan))) {
         return { ok: false, error: VENDOR_QR_MEDIA_ERROR };
       }
-      // 📸 ONE STEP, NO CHARGE: `shop_portfolio_commit` writes `portfolio_r2_keys` (owner-only, under the shop row's
+      // 📸 ONE STEP, NO CHARGE: `shop_portfolio_commit` writes `portfolio_r2_keys` (under the shop row's
       // lock). Since 2026-11-23 there is no free room and no wallet charge — the portfolio cap is dropped and storage is
       // the only limit (owner: *"Yes, drop it"*); `/api/upload` checked the storage before the bytes moved.
-      const commit = await supabase.rpc('shop_portfolio_commit', {
-        p_vendor_profile_id: shopId,
-        p_refs: refs,
-        p_spend_ref: `portfolio:${randomUUID()}`,
-      });
-      const answer = (commit.data ?? null) as { status?: string } | null;
-      if (commit.error || !answer?.status) {
-        console.error('[supabase-error] app/vendor-dashboard/actions.ts · rpc:shop_portfolio_commit', commit.error);
+      // 👀 What the page showed goes with it (`lib/shop-portfolio-commit.server.ts`).
+      const seen = formData.get('portfolio_seen_sent') === '1' ? formData.getAll('portfolio_seen').map(String).filter(Boolean) : null;
+      const answer = await commitPortfolio(supabase, shopId, refs, `portfolio:${randomUUID()}`, seen);
+      if (!answer.status) {
+        console.error('[supabase-error] app/vendor-dashboard/actions.ts · rpc:shop_portfolio_commit', answer.error);
         return { ok: false, error: PORTFOLIO_SAVE_FAILED };
       }
       if (answer.status === 'not_owner') {
-        return { ok: false, error: 'Only the shop owner can change the portfolio.' };
+        return { ok: false, error: SHOP_PAGE_NOT_YOURS };
       }
       if (answer.status !== 'ok' && answer.status !== 'duplicate') {
         return { ok: false, error: PORTFOLIO_SAVE_FAILED };
       }
-      portfolioSaved = { added: toScan.length };
+      // One this page already showed isn't new: somebody took it away meanwhile (`gone`).
+      const shown = new Set(seen ?? []);
+      portfolioSaved = { added: toScan.filter((r) => !shown.has(r)).length, kept: answer.kept, gone: answer.gone, others: answer.others };
       // The commit already wrote the column; the shared update below only stamps `updated_at`.
       patch = {};
       // Repost-watch: hash the gallery post-write (cron-free, self-swallowing).
@@ -700,10 +709,10 @@ export async function updateVendorProfileField(
     }
     case 'portfolio_select': {
       // ✋ MOVE TO GROUP · DELETE ON MANY PORTFOLIO PHOTOS (owner 3 Dec 2026; DECISION_LOG "OWNER — PORTFOLIO DELETE /
-      // MOVE RULE"). Owner-only like the gallery save above (the active-shop gate ran first). The picked list is a wish:
+      // MOVE RULE"). The gate ran first; Delete is the owner's and a Shop Manager's. The picked list is a wish:
       // `runPortfolioSelect` reads what THIS shop holds, keeps every photo filed into a client's event files, and
       // writes through the gallery's and the card maker's own paths.
-      const r = await runPortfolioSelect(supabase, shopId, formData);
+      const r = await runPortfolioSelect(supabase, shopId, formData, { mayDelete: pageEditor?.ok === true && pageEditor.manages });
       if (!r.ok) return { ok: false, error: r.error };
       pickedAnswer = r.picked;
       // The writes are done; the shared update below only stamps `updated_at`.
@@ -761,10 +770,12 @@ export async function updateVendorProfileField(
   // The shop's name is written by the server, once both questions above were asked (`resolveOwnedActiveShop` proved the
   // owner). Everything else goes through the owner's own session.
   const writer = field === 'business_name' ? createAdminClient() : supabase;
-  const { error } = await writer
-    .from('vendor_profiles')
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('vendor_profile_id', shopId);
+  const { error } = pageEditor?.ok
+    ? await writeShopPage(supabase, pageEditor, patch)
+    : await writer
+        .from('vendor_profiles')
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq('vendor_profile_id', shopId);
   if (error) return { ok: false, error: shopSaveRefused(`updateVendorProfileField · ${field}`, error) };
 
   // ── A RENAMED SHOP RENAMES ITS BUSINESS ALAGA — OR IS NAMED INTO ONE ────────
@@ -1212,11 +1223,10 @@ export async function updateVendorWebsiteField(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in again.' };
-  // 🔀 THE SHOP IS THE ACTIVE ONE (lib/active-shop.ts) — never "the shop whose owner I am": an account that
-  // switched shops in the avatar sheet must save to the shop on screen. Owner-only, as the write policy is.
-  const shopAuth = await resolveOwnedActiveShop(supabase, user.id);
-  if (!shopAuth.ok) return { ok: false, error: shopAuth.error };
-  const shopId = shopAuth.vendorProfileId;
+  // 🔀 The active shop, for its owner, a Shop Manager or Marketing (`lib/shop-page-edit.server.ts`).
+  const editor = await resolveShopPageEditor(supabase, user.id, formData.get(DRAWN_FOR_SHOP));
+  if (!editor.ok) return { ok: false, error: editor.error };
+  const shopId = editor.vendorProfileId;
 
   const field = String(formData.get('field') ?? '');
   if (!INLINE_WEBSITE_FIELDS.has(field)) {
@@ -1263,11 +1273,7 @@ export async function updateVendorWebsiteField(
     if (pin) return { ok: false, error: pin };
   }
 
-  const { error } = await shopWriter(supabase, patch)
-    .from('vendor_profiles')
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('vendor_profile_id', shopId)
-    .eq('user_id', user.id);
+  const { error } = await writeShopPage(supabase, editor, patch);
   if (error) {
     // Surface the common slug-collision case with friendly copy.
     return { ok: false, error: shopSaveRefused(`updateVendorWebsiteField · ${field}`, error) };
@@ -1308,11 +1314,10 @@ export async function applyVendorPageDraft(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in again.' };
-  // 🔀 THE SHOP IS THE ACTIVE ONE (lib/active-shop.ts) — never "the shop whose owner I am": an account that
-  // switched shops in the avatar sheet must save to the shop on screen. Owner-only, as the write policy is.
-  const shopAuth = await resolveOwnedActiveShop(supabase, user.id);
-  if (!shopAuth.ok) return { ok: false, error: shopAuth.error };
-  const shopId = shopAuth.vendorProfileId;
+  // 🔀 The active shop, for its owner, a Shop Manager or Marketing (`lib/shop-page-edit.server.ts`).
+  const editor = await resolveShopPageEditor(supabase, user.id, formData.get(DRAWN_FOR_SHOP));
+  if (!editor.ok) return { ok: false, error: editor.error };
+  const shopId = editor.vendorProfileId;
 
   const fields = [...new Set(formData.getAll('field').map(String))];
   if (fields.length === 0) return { ok: false, error: 'Nothing to apply — your page already shows this.' };
@@ -1355,11 +1360,7 @@ export async function applyVendorPageDraft(
     if (pin) return { ok: false, error: `Nothing was applied. ${pin}` };
   }
 
-  const { error } = await shopWriter(supabase, patch)
-    .from('vendor_profiles')
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('vendor_profile_id', shopId)
-    .eq('user_id', user.id);
+  const { error } = await writeShopPage(supabase, editor, patch);
   if (error) return { ok: false, error: 'Your page could not be updated just now. Nothing was changed — please try again.' };
 
   revalidateShopPage(shopId);

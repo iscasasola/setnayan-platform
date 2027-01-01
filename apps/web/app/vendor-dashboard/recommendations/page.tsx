@@ -182,7 +182,7 @@ export default async function VendorRecommendationsPage({ searchParams }: Props)
   ]);
   // 🪪 Any refused read here would draw "none", a raw service code with no price, or a wrong On/Off (A5-G6-10).
   const cardsReadFailed = Boolean(recError || optinRes.error || feedbackRes.error || catalogRes.error || leafRes.error);
-  const recs = (recRows ?? []) as {
+  const allRecs = (recRows ?? []) as {
     tile_id: string;
     service_code: string;
     is_opt_in: boolean;
@@ -196,6 +196,8 @@ export default async function VendorRecommendationsPage({ searchParams }: Props)
   };
   const catalog = (catalogRes.data ?? []) as CatalogRow[];
   const catalogByCode = new Map(catalog.map((c) => [c.service_code, c]));
+  // An add-on that isn't sold any more is not recommended (it has no name here either).
+  const recs = catalogRes.error ? allRecs : allRecs.filter((r) => catalogByCode.has(r.service_code));
 
   const leafLabelById = new Map(
     ((leafRes.data ?? []) as { id: string; label_en: string }[]).map((l) => [
@@ -231,8 +233,8 @@ export default async function VendorRecommendationsPage({ searchParams }: Props)
     }
   }
 
-  // Build the price label for a recommended SKU. Missing catalog row (a rec
-  // pointing at an inactive/removed SKU) → show the title only, no price.
+  // Build the price label for a recommended SKU. Missing catalog row (the
+  // catalogue wasn't read) → no price; the page says above that it wasn't.
   //
   // 🔒 Every SKU here is a paid Setnayan feature. The App Store / Play Store
   // shell shows none of their prices (guideline 3.1.1; lib/store-shell.ts), so

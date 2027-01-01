@@ -71,6 +71,7 @@ export function SiteStage({
   workroomHref = null,
   initialDevice = 'desktop',
   urlParam = null,
+  isHost = true,
   frameQuery = '',
   frameRef,
   interactive = false,
@@ -94,6 +95,8 @@ export function SiteStage({
   initialDevice?: Device;
   /** When set, the picked stage is mirrored into this search param, no navigation. */
   urlParam?: string | null;
+  /** False for somebody who doesn't host: the line about the host's own page isn't written to them. */
+  isHost?: boolean;
   /** Extra query for the FRAME only (the editor passes `editor=1`). */
   frameQuery?: string;
   /** For a client parent that talks to the frame. Never passed from a server. */
@@ -228,7 +231,7 @@ export function SiteStage({
           ))}
           <InfoTip label="What View as shows">
             Pick who — the read under the frame becomes theirs, at the stage you picked. The frame
-            itself stays your own signed-in page: you cannot un-be the host.
+            itself stays your own signed-in page{isHost ? ': you cannot un-be the host' : ''}.
           </InfoTip>
         </div>
       ) : null}

@@ -4,6 +4,7 @@ import { startTransition, Suspense, useCallback, useEffect, useRef, useState, ty
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import { FoldRowsSkeleton } from '@/components/skeletons';
 import { MAKER_REFRESH_EVENT } from '@/lib/maker-refresh';
+import { layerHolder } from '@/lib/use-back-closes';
 import { HOME_HELPER_SHEET } from '@/lib/menu-settings';
 import { OWN_READ } from '@/lib/own-read';
 import type { EventSettingsResult } from './open-event-settings';
@@ -137,7 +138,14 @@ export function HomeSettingsGear({
        `history.back()`, which lands on the entry the link ARRIVED on — still `?settings=1` — and the next render opened
        the sheet again. So the entry the step-back lands on loses the words too, before that render reads them. */
     window.addEventListener('popstate', dropLinkWords, { once: true });
-    window.setTimeout(() => window.removeEventListener('popstate', dropLinkWords), LANDING_WINDOW_MS);
+    /* …AND UNDER A LAYER THAT OPENED IN THE SAME BREATH (walk, 1 Jan 2027): Home's tour starts as the sheet closes and
+       stands on the sheet's entry, so the step back comes only when the tour is over — and landed on `?settings=1`:
+       the sheet opened by itself. While a layer holds the entry, the landing is still this close's. */
+    const letGo = () => {
+      if (layerHolder(window.history.state)) window.setTimeout(letGo, LANDING_WINDOW_MS);
+      else window.removeEventListener('popstate', dropLinkWords);
+    };
+    window.setTimeout(letGo, LANDING_WINDOW_MS);
   }, []);
   const [got, setGot] = useState<{ body: ReactNode } | { reason: string } | null>(null);
   const [reads, setReads] = useState(0);

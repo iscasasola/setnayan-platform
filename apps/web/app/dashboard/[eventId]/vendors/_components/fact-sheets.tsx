@@ -693,6 +693,7 @@ function HelpBody({
   }
   const shown = all ? ranked : ranked.slice(0, TOP);
   const current = ranked.find((d) => d.dateKey === pick) ?? ranked[0] ?? null;
+  const shops = data.bookedShops ?? data.bookedNames;
   return (
     <div className="flex flex-col gap-3" data-help-me-choose="">
       <p className={SHEET_LABEL}>The days you’re considering — ranked by your suppliers</p>

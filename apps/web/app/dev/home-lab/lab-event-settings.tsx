@@ -182,7 +182,8 @@ function labTypedYourEvent(typed: LabTypedEvent): YourEventInput {
  * seats: a limited helper (every part View, the grant `setGuestAccess` writes) and the hired coordinator on the default
  * coordinator grant (`COORDINATOR_AREAS`). The fixture wedding is 18 Dec, so the last day reads 25 Dec.
  */
-export function labYourAccessRows(eventId: string, as: 'helper' | 'coordinator', asked = false) {
+/** `eventDate` — the lab event's own day (`?type=` moves it), so "until …" follows that event, not the wedding fixture's 18 Dec. */
+export function labYourAccessRows(eventId: string, as: 'helper' | 'coordinator', asked = false, eventDate = '2026-12-18') {
   const yours = ownAccessOf({
     roleSubtype: as === 'coordinator' ? 'wedding_planner_external' : 'viewer',
     permissions: {
@@ -192,7 +193,7 @@ export function labYourAccessRows(eventId: string, as: 'helper' | 'coordinator',
       remove_hosts: false,
       areas: as === 'coordinator' ? { ...COORDINATOR_AREAS } : { ...LIMITED_AREAS },
     },
-    window: { eventDate: '2026-12-18', eventEndDate: null, precision: 'day' },
+    window: { eventDate, eventEndDate: null, precision: 'day' },
   });
   // `&asked=1` — the button after a Send: a fixed moment today, 3:04 PM Philippine time (the Send itself goes to the real
   // door, which refuses the lab's made-up event — the lab shows the sheet, not a send).

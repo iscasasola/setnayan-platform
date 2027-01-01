@@ -468,7 +468,9 @@ export default async function HomeLab({
   // 🎂 A typed event's own date stands in where none was picked, so its countdown is the real `homeFacts` too.
   const pickedDay = dayOf(q.picked) ?? (q.nodate === '1' ? dayOf((await cookies()).get('lab_home_date')?.value) : T?.eventDate ?? null);
   const labDated = pickedDay
-    ? homeFacts({ eventDate: pickedDay, precision: 'day', timezone: null, guests: { stats: LAB_NO_GUEST_STATS, measured: false, noReply: 0, coming: 0 }, money: 'hidden' })
+    ? homeFacts({ eventDate: pickedDay, precision: 'day', timezone: null, guests: { stats: LAB_NO_GUEST_STATS, measured: false, noReply: 0, coming: 0 }, money: 'hidden',
+        // 🕯 A wake names its day, as the real page does (#9472: `composeEventToday` hands `solemnWord` to `homeFacts`).
+        solemnWord: T?.profile.terminology?.register === 'solemn' ? T.profile.terminology.eventWord : null })
     : null;
   const labDate: { cover: Partial<typeof F>; countdown: { value: string; label: string; days: number | null; hasDate: boolean; long: string; placeLine: string } } | null = pickedDay && labDated
     ? {
@@ -935,7 +937,7 @@ export default async function HomeLab({
         /* `&as=helper|coordinator` — 🪪 a helper's ⚙ (owner 2026-10-31): the same sheet, "Your access" alone, read-only. */
         eventSettings={labAs === null}
         helperSettings={labAs !== null}
-        eventSettingsRows={labAs ? labYourAccessRows(E, labAs, q.asked === '1') : labEventSettingsRows(E, q.asked === '1', T)}
+        eventSettingsRows={labAs ? labYourAccessRows(E, labAs, q.asked === '1', T?.eventDate) : labEventSettingsRows(E, q.asked === '1', T)}
         /* `?settings=1[&row=access]` — the sheet opens with the page, as Home's own link does (the ☰'s mark). */
         dateFinderOpen={q.date === 'find'}
         eventSettingsLink={{

@@ -24,6 +24,7 @@ import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
 import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
+import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { whyBookingNotTakenBack, type CancelRefusal } from '@/lib/booking-cancel-refusal';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
 import {
@@ -435,6 +436,15 @@ export async function updateVendorCosts(formData: FormData): Promise<void | { st
 /** The statuses a row becomes when it is BOOKED (`BOOKED_EVENT_VENDOR_STATUSES`) — reaching one is a booking. */
 const BOOKING_STATUSES: ReadonlySet<string> = new Set(BOOKED_EVENT_VENDOR_STATUSES);
 
+/** 🔒 Undoing a booking is the hosts' alone, as booking is (owner 2026-11-21). Null = it may go on. The database refuses it
+ *  too (`event_vendors_only_a_host_cancels`); a supplier who isn't booked stays anybody's to take off who may edit the list. */
+async function onlyTheyCancelABooking(eventId: string, userId: string, status: string | null | undefined): Promise<string | null> {
+  if (!status || !(CONFIRMED_VENDOR_STATUSES as readonly string[]).includes(status)) return null;
+  if (await coordinatorMoneyScopeAllowed(createAdminClient(), eventId, userId, 'vendor_lock')) return null;
+  const words = await eventWordsForEvent(eventId).catch(() => null);
+  return `Only ${words?.theOrganizer ?? 'the hosts'} can cancel a booking.`;
+}
+
 async function updateVendorStatus(formData: FormData) {
   const eventId = formData.get('event_id');
   const vendorId = formData.get('vendor_id');
@@ -485,8 +495,8 @@ async function updateVendorStatus(formData: FormData) {
 
   // 🔒 ONLY A HOST BOOKS (owner 2026-11-21, *"no booking, no paying"*). `event_vendors_moderator_write` lets a
   // coordinator change a supplier row, so the status flip INTO booked — contracted or downpaid, from a row that was not
-  // booked — is refused here for anybody who is not a host. Moving a booked row along (delivered, complete) or back is
-  // not booking and stays theirs.
+  // booked — is refused here for anybody who is not a host. Moving a booked row along (delivered, complete) is
+  // not booking and stays theirs; taking it back is the hosts' too (`event_vendors_only_a_host_cancels`).
   if (
     BOOKING_STATUSES.has(status)
     && !(prevRow?.status && BOOKING_STATUSES.has(prevRow.status))
@@ -642,6 +652,8 @@ export async function deleteVendor(formData: FormData): Promise<void | { status:
   // Route through the cancel/dispute flow instead (2026-06-04 conflict
   // audit finding #6; owner status-flip lock 2026-06-12).
   const removingStatus = (removing as { status?: VendorStatus } | null)?.status;
+  const notTheirs = await onlyTheyCancelABooking(eventId, user.id, removingStatus);
+  if (notTheirs) return { status: 'error', message: notTheirs };
   if (removingStatus && DOWNPAID_STATUSES.has(removingStatus)) {
     throw new Error(
       'This supplier is already booked (first payment recorded). Use the cancel flow on their workspace page instead of deleting.',
@@ -3348,6 +3360,9 @@ export async function revertVendorToConsidering(
     return { status: 'not_locked' };
   }
 
+  const notTheirs = await onlyTheyCancelABooking(eventId, user.id, current.status);
+  if (notTheirs) return { status: 'error', message: notTheirs };
+
   // A paid booking ends through the same steps whichever button is pressed (`lib/booking-cancel-refusal.ts`).
   const refusal = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo');
   if (refusal) return { status: 'refused', refusal };
@@ -4720,6 +4735,9 @@ export async function cancelBookingAsHost(
     event_id: string;
   };
 
+  const notTheirs = await onlyTheyCancelABooking(eventIdRaw, user.id, ev.status);
+  if (notTheirs) return { status: 'error', message: notTheirs };
+
   // MAY IT BE CANCELLED BY A BUTTON? The one shared question (`lib/booking-cancel-refusal.ts`): the statuses past
   // `contracted`, a typed deposit, the couple's own "Record deposit" (`deposit_recorded_at`), and ANY row in the payment
   // log (SUP-67: the Budget page records one without touching the status, and the delete below would cascade it away; the
@@ -4743,8 +4761,6 @@ export async function cancelBookingAsHost(
     .eq('vendor_id', vendorIdRaw)
     .eq('event_id', eventIdRaw)
     .select('vendor_id');
-  // Somebody who can't read the payments is offered the button, and the database keeps the row: said in plain words.
-  if (deleteErr?.hint?.startsWith('SUP-67')) return { status: 'has_logged_payments', message: 'This booking can’t be removed here. Ask the hosts.' };
   if (deleteErr) {
     await insertFaultLog({
       event_type: 'SUPABASE_SAVE_ERROR',

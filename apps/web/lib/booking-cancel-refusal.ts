@@ -34,14 +34,6 @@ export const PACKAGE_LINE_WORDS = {
 } as const;
 const BOOKED = new Set(['contracted', ...MONEY_MOVED_STATUSES]);
 
-/** The same answer for somebody who is not a host: they can neither report a payment nor delete one. */
-export function cancelRefusalForHelper(refusal: CancelRefusal): string {
-  if (refusal.way === 'dispute' || refusal.way === 'answer') {
-    return 'Money has already moved on this booking, so it can’t be removed with a button. Only the hosts can report a problem with a payment.';
-  }
-  return refusal.way === 'budget' ? 'A payment is logged on this booking, so it can’t be removed. Ask the hosts.' : refusal.message;
-}
-
 /** What the button does: take the supplier off, walk the booking back to the shortlist, or release a package. */
 export type TakeBack = 'remove' | 'undo' | 'release';
 

@@ -259,7 +259,7 @@ import { ContactShortlistVendorButton } from '../../_components/contact-shortlis
 import { actionButtonClass } from '@/components/action-button-class';
 import { ChangePickButton } from '../../_components/accordion-lock';
 import { CancelRefusalNote } from '../../_components/cancel-refusal-note';
-import { cancelRefusalForHelper, whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
+import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
   deriveBookingContractState,
@@ -1650,8 +1650,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const hasWayBack = isHost && moneyMoved && (ev.status === 'contracted' || ev.status === 'deposit_paid') && Boolean(shopId) && !inPackage;
   const wayBack = hasWayBack ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo') : null;
 
-  // CANCEL is offered only where the press would go through: the server's own question, logged payments included.
-  const offersCancel = !moneyMoved && ev.status === 'contracted' && !reads && !inPackage;
+  // CANCEL is offered only where the press would go through: to a host (`onlyTheyCancelABooking`), and by the server's own
+  // question, logged payments included.
+  const offersCancel = isHost && !moneyMoved && ev.status === 'contracted' && !reads && !inPackage;
   const cancelStands = offersCancel ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'remove') : null;
 
   // A booking with a confirmed payment ends by two people. A line of a package reads where its package stands and asks there.
@@ -1834,9 +1835,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             if (cancelStands) {
               // While an ask to end it waits, the panel above says how it goes on; the report stays.
               const endAsked = endRead?.ask?.state === 'open' && cancelStands.way === 'dispute';
-              if (isHost && !endAsked) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
-              if (isHost) return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
-              return <p className="text-sm text-ink/70">{cancelRefusalForHelper(cancelStands)}</p>;
+              if (!endAsked) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
+              return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
             }
             if (offersCancel) {
               return (

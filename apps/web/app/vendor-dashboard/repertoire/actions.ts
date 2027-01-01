@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { findOrCreateSongId, isMusicToolCategory } from '@/lib/songs';
 import { parseVideoLink } from '@/lib/video-embed';
+import { shopListRefusal } from '@/lib/vendor-role';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readShopSpecialToolOpen } from '@/lib/paid-widget-open.server';
@@ -35,7 +36,7 @@ async function ensureProfile() {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
-  return { supabase, profile };
+  return { supabase, profile, notYours: await shopListRefusal(supabase, user.id, profile.vendor_profile_id, 'songs') };
 }
 
 /**
@@ -65,8 +66,9 @@ const SONG_BANK_UNREAD = 'We couldn’t check your Song bank just now. Nothing w
  * the write to the vendor's own profile.
  */
 export async function addRepertoireSong(formData: FormData) {
-  const { supabase, profile } = await ensureProfile();
+  const { supabase, profile, notYours } = await ensureProfile();
   const q = String(formData.get('q') ?? '').trim();
+  if (notYours) back({ q, error: notYours });
 
   // D2 (2026-09-11): this page's OWN access gate already redirects a
   // non-music vendor away before they ever see the form (isMusicVendor,
@@ -109,7 +111,8 @@ export async function addRepertoireSong(formData: FormData) {
 }
 
 export async function removeRepertoireSong(songId: number): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { supabase, profile } = await ensureProfile();
+  const { supabase, profile, notYours } = await ensureProfile();
+  if (notYours) return { ok: false, error: notYours };
   if (!Number.isInteger(songId) || songId <= 0) return { ok: false, error: 'Missing song.' };
   const shut = await songBankRefusal(profile.vendor_profile_id);
   if (shut) return { ok: false, error: shut };
@@ -147,11 +150,12 @@ export async function removeRepertoireSong(songId: number): Promise<{ ok: true }
  * would believe the link saved.
  */
 export async function setPerformanceLink(formData: FormData) {
-  const { supabase, profile } = await ensureProfile();
+  const { supabase, profile, notYours } = await ensureProfile();
   const songId = Number(String(formData.get('song_id') ?? '').trim());
   const raw = String(formData.get('performance_url') ?? '').trim();
   const q = String(formData.get('q') ?? '').trim();
 
+  if (notYours) back({ q, error: notYours });
   if (!Number.isInteger(songId) || songId <= 0) back({ q, error: 'Missing song.' });
   const shut = await songBankRefusal(profile.vendor_profile_id);
   if (shut) back({ q, error: shut });

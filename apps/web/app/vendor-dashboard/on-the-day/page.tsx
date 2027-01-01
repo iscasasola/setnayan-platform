@@ -31,6 +31,8 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { shopPlaceNames } from '@/lib/shop-places';
+import { readShopPlaces } from '@/lib/shop-places.server';
 import { routes } from '@/lib/routes';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readEventsYouRun } from '@/lib/events-you-run.server';
@@ -396,7 +398,10 @@ export default async function VendorOnTheDayPage({
     if (data) brief = data as Brief;
   }
   const coupleName = brief?.event.display_name ?? selected.name;
-  const place = brief?.event.venue_name ?? null;
+  // 📍 Both places, as on the client's page, behind the gate this list already asked (a day gone by keeps the typed one).
+  const placeGate = gates.get(selected.eventId);
+  const places = placeGate && brief ? await readShopPlaces(selected.eventId, { booked: open, gate: placeGate, brief }) : null;
+  const place = (places ? shopPlaceNames(places) : brief?.event.venue_name) ?? null;
   // null = not read. A headcount of 0 on the day of the event is a statement
   // that nobody is coming; an em-dash is the truth when the read was refused.
   // Not asked (not booked, or locked) is "not read" too — an event only run has no brief, and "0 invited" there

@@ -159,7 +159,7 @@ test('all four columns are WRITTEN by a vendor-reachable action', () => {
   assert.match(visibility, /same_day_available:\s*sameDayAvailable/);
   assert.match(visibility, /social_feature_opt_out:\s*socialFeatureOptOut/);
   assert.match(visibility, /await writeShopWork\(supabase, editor, \{/);
-  assert.match(read('lib/shop-page-edit.server.ts'), /\.from\('vendor_profiles'\)\s*\.update\(patch\)[\s\S]*\.eq\('vendor_profile_id', editor\.vendorProfileId\)/);
+  assert.match(read('shop-page-edit.server.ts'), /\.from\('vendor_profiles'\)\s*\.update\(patch\)[\s\S]*\.eq\('vendor_profile_id', editor\.vendorProfileId\)/);
 });
 
 test('the cards that post to those actions are actually RENDERED', () => {

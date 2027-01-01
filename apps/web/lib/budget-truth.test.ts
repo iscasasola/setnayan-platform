@@ -200,6 +200,21 @@ test('a vendor still being shopped but already PAID counts only what was paid', 
   invariantHolds(m, 'paid-but-unbooked');
 });
 
+test('added by hand and paid before a price is typed: counted as paid, never "past what was agreed"', () => {
+  const pay = [{ payment_id: 'p1', vendor_id: 'g', line_item_id: null, amount_php: 5000, paid_at: '2027-01-01' }];
+  const row = { vendor_id: 'g', status: 'contracted' as const, marketplace_vendor_id: null, total_cost_php: null };
+  const m = computeEventMoney(base({ vendors: [vendor(row)], payments: pay }));
+  assert.equal(m.overpaid, 0);
+  assert.equal(m.paid, 5000);
+  assert.equal(m.stillOwed, 0);
+  assert.ok(m.warnings.some((w) => w.code === 'committed_without_price' && w.vendorId === 'g'), 'the list keeps them, with no agreed total yet');
+  assert.ok(!m.warnings.some((w) => w.code === 'overpaid_vendor' || w.code === 'payment_without_commitment'));
+  invariantHolds(m, 'paid before a price');
+  // With a price, more than it is still said.
+  const over = computeEventMoney(base({ vendors: [vendor({ ...row, total_cost_php: 4000 })], payments: pay }));
+  assert.equal(over.overpaid, 1000);
+});
+
 test('§18.5 rule 4 · only agreed money can make an event over budget', () => {
   const m = computeEventMoney(
     base({

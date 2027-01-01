@@ -37,8 +37,8 @@ import {
   type GuestAccessState,
 } from '@/lib/guest-access';
 import { limitedHelperRefusal } from '@/lib/host-gate';
-import { HELPER_LINK_DAYS } from '@/lib/helper-link';
 import { generateInvitationToken } from '@/lib/event-moderators';
+import { writeHelperLink } from '@/lib/write-helper-link';
 import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 const LEVELS: readonly GuestAccessLevel[] = ['none', 'co_host', 'limited_helper'];
@@ -73,16 +73,13 @@ export type SetGuestAccessResult =
   | { ok: true; state: GuestAccessState }
   | { ok: false; error: string };
 
-export async function setGuestAccess(
-  eventId: string,
-  guestId: string,
-  level: GuestAccessLevel,
-  /** 🔗 Also make the link a waiting helper joins by. The hosts send it themselves. */
-  opts: { link?: boolean } = {},
-): Promise<SetGuestAccessResult> {
+type AccessGuest = { guest_id: string; email: string | null; role: string; person_id: string | null; first_name: string };
+type AccessGates = { ok: true; admin: ReturnType<typeof createAdminClient>; user: { id: string }; guest: AccessGuest } | { ok: false; error: string };
+
+/** Who may press, and for whom: a host, and a guest still on the list who isn't the creator. `gives` = what the press would give them. */
+async function accessGates(eventId: string, guestId: string, gives: string | null): Promise<AccessGates> {
   const helperRefusal = await limitedHelperRefusal(eventId, null);
   if (helperRefusal) return { ok: false, error: helperRefusal };
-  if (!LEVELS.includes(level)) return { ok: false, error: 'Pick an access level.' };
 
   const supabase = await createClient();
   const {
@@ -102,7 +99,7 @@ export async function setGuestAccess(
 
   const admin = createAdminClient();
   // Setting access back to None takes something away, and stays open.
-  const asking = level === 'none' ? null : await letInFirstRefusal(admin, eventId, [guestId], 'give them access');
+  const asking = gives ? await letInFirstRefusal(admin, eventId, [guestId], gives) : null;
   if (asking) return { ok: false, error: asking };
   const { data: guest } = await admin
     .from('guests')
@@ -112,18 +109,24 @@ export async function setGuestAccess(
     .is('deleted_at', null)
     .maybeSingle();
   if (!guest) return { ok: false, error: 'That guest is no longer on the list.' };
-  const g = guest as {
-    guest_id: string;
-    email: string | null;
-    role: string;
-    person_id: string | null;
-    first_name: string;
-  };
+  const g = guest as AccessGuest;
 
   const isCreator = await guestIsCreator(admin, eventId, g.guest_id, g.person_id);
   if (isCreator) {
     return { ok: false, error: 'The person who created the event is always the host.' };
   }
+  return { ok: true, admin, user, guest: g };
+}
+
+export async function setGuestAccess(
+  eventId: string,
+  guestId: string,
+  level: GuestAccessLevel,
+): Promise<SetGuestAccessResult> {
+  if (!LEVELS.includes(level)) return { ok: false, error: 'Pick an access level.' };
+  const gate = await accessGates(eventId, guestId, level === 'none' ? null : 'give them access');
+  if (!gate.ok) return gate;
+  const { admin, user, guest: g } = gate;
 
   const { data: seatRow } = await admin
     .from('event_moderators')
@@ -201,12 +204,6 @@ export async function setGuestAccess(
     return { ok: false, error: 'Could not change access. Try again.' };
   }
 
-  if (opts.link) {
-    const made = level === 'limited_helper' ? await makeHelperLink(admin, eventId, guestId) : 'not_waiting';
-    if (made === 'not_waiting') return { ok: false, error: `${g.first_name} isn’t waiting to join as a helper. Reload the page to see what changed.` };
-    if (made === 'failed') return { ok: false, error: 'We couldn’t make the link. Try again.' };
-  }
-
   // Read the seat back — the database decided whether it is live.
   const { data: after } = await admin
     .from('event_moderators')
@@ -231,46 +228,18 @@ export async function setGuestAccess(
 }
 
 /**
- * 🔗 One live link a seat. A link that still runs is kept, so a second press hands out the same one; a new one is made only after it
- * ran out. Token, day sent and last day go in one write, and only while the seat still waits: nobody in it, not taken away, a
- * limited helper's. The link itself is never sent back from here: the hosts' own page reads it.
+ * 🔗 Make the link a waiting helper joins by. The hosts send it themselves. It writes the link and nothing else of the seat: what the
+ * hosts picked, here or on another screen, stands (`writeHelperLink`). The link is not in the answer; the hosts' own page reads it.
  */
-async function makeHelperLink(admin: ReturnType<typeof createAdminClient>, eventId: string, guestId: string): Promise<'made' | 'not_waiting' | 'failed'> {
-  const waiting = () =>
-    admin
-      .from('event_moderators')
-      .select('moderator_id, invitation_token, invitation_expires_at')
-      .eq('event_id', eventId)
-      .eq('guest_id', guestId)
-      .eq('role_subtype', ACCESS_SEAT_KIND.limited_helper)
-      .is('user_id', null)
-      .is('removed_at', null)
-      .maybeSingle();
-  const { data: seat, error } = await waiting();
-  if (error) return 'failed';
-  if (!seat) return 'not_waiting';
-  const now = Date.now();
-  if (seat.invitation_token && seat.invitation_expires_at && Date.parse(seat.invitation_expires_at) > now) return 'made';
-  let write = admin
-    .from('event_moderators')
-    .update({
-      invitation_token: generateInvitationToken(),
-      invitation_sent_at: new Date(now).toISOString(),
-      invitation_expires_at: new Date(now + HELPER_LINK_DAYS * 86_400_000).toISOString(),
-      updated_at: new Date(now).toISOString(),
-    })
-    .eq('moderator_id', seat.moderator_id)
-    .eq('role_subtype', ACCESS_SEAT_KIND.limited_helper)
-    .is('user_id', null)
-    .is('removed_at', null);
-  // Two hosts pressing at once: the second write finds the first one's link and keeps it.
-  write = seat.invitation_token ? write.eq('invitation_token', seat.invitation_token) : write.is('invitation_token', null);
-  const { data: written, error: writeError } = await write.select('moderator_id');
-  if (writeError) return 'failed';
-  if (written?.length) return 'made';
-  const { data: after, error: afterError } = await waiting();
-  if (afterError) return 'failed';
-  return after?.invitation_token ? 'made' : 'not_waiting';
+export async function makeHelperLink(eventId: string, guestId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const gate = await accessGates(eventId, guestId, 'send them a link');
+  if (!gate.ok) return gate;
+  const made = await writeHelperLink(gate.admin, eventId, guestId, generateInvitationToken);
+  if (made === 'not_waiting')
+    return { ok: false, error: `${gate.guest.first_name} isn’t waiting to join as a helper. Reload the page to see what changed.` };
+  if (made === 'failed') return { ok: false, error: 'We couldn’t make the link. Try again.' };
+  revalidatePath(`/dashboard/${eventId}/details`);
+  return { ok: true };
 }
 
 /**

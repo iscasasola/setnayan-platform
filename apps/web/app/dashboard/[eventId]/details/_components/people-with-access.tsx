@@ -33,7 +33,7 @@ import {
   type PersonRow,
 } from '@/lib/people-with-access';
 import { setDelegateArea, removeHost } from '@/app/dashboard/[eventId]/hosts/actions';
-import { setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
+import { makeHelperLink, setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
 import { BOARD_ON_THEIR_PAGE_LINE, SEATS_WAIT_LINE, SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ClaimAccessCard } from '@/app/dashboard/[eventId]/access-requests/_components/claim-access-card';
@@ -356,7 +356,7 @@ function HelperLink({ eventId, row }: { eventId: string; row: PersonRow }) {
     setError(null);
     startTransition(async () => {
       // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
-      const res = await setGuestAccess(eventId, guestId, 'limited_helper', { link: true }).catch(unheard);
+      const res = await makeHelperLink(eventId, guestId).catch(unheard);
       if (!res.ok) setError(res.error);
     });
   };

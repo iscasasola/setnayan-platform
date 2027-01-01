@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { stripComments } from './strip-comments';
+import { writeHelperLink } from './write-helper-link';
 import { helperLinkAnswer, isHelperLinkSeat, linkUntilWords } from './helper-link';
 import { areasOpenLine, buildPeopleWithAccess, helperCells, seatJoinsLine, type SeatInput } from './people-with-access';
 import { DELEGATE_AREA_DOES } from './delegate-areas';
@@ -56,15 +57,76 @@ test('the hosts’ row: a link while the seat waits, and the account once somebo
   assert.equal(linkUntilWords('2027-01-07T17:00:00Z'), 'Jan 8', 'the day in Manila');
 });
 
-test('the press: hosts only, one write while the seat waits, and the link that runs is kept', () => {
+/** A table that keeps its rows and answers the filters it is asked with. */
+type Row = Record<string, string | null>;
+function table(rows: Row[], onWrite: () => void = () => {}) {
+  const query = (patch: Row | null) => {
+    const wants: [string, string | null][] = [];
+    const hit = () => rows.filter((r) => wants.every(([k, v]) => r[k] === v));
+    const q = {
+      eq: (k: string, v: string) => (wants.push([k, v]), q),
+      is: (k: string, v: null) => (wants.push([k, v]), q),
+      maybeSingle: async () => ({ data: hit()[0] ? { ...hit()[0] } : null, error: null }),
+      select: async () => {
+        onWrite();
+        const got = hit();
+        for (const r of got) Object.assign(r, patch);
+        return { data: got.map((r) => ({ ...r })), error: null };
+      },
+    };
+    return q;
+  };
+  return { from: () => ({ select: () => query(null), update: (patch: Row) => query(patch) }) } as never;
+}
+let made = 0;
+const newToken = () => `link-${++made}`;
+const waiting = (over: Row = {}): Row => ({
+  moderator_id: 'm', event_id: 'e', guest_id: 'joy', role_subtype: 'viewer', user_id: null, removed_at: null, accepted_at: null, permissions_json: '{"areas":{}}',
+  invitation_token: null, invitation_sent_at: null, invitation_expires_at: null, updated_at: 'then', ...over,
+});
+
+test('a co-host’s, a removed and a joined seat keep their row as it is and get no link', async () => {
+  for (const over of [{ role_subtype: 'co_host' }, { removed_at: 'then' }, { user_id: 'u', accepted_at: 'then' }] as Row[]) {
+    const row = waiting(over);
+    const before = JSON.stringify(row);
+    assert.equal(await writeHelperLink(table([row]), 'e', 'joy', newToken), 'not_waiting');
+    assert.equal(JSON.stringify(row), before);
+  }
+  // Raised on another screen between the read and the write: the write finds no such seat.
+  const row = waiting();
+  assert.equal(await writeHelperLink(table([row], () => (row.role_subtype = 'co_host')), 'e', 'joy', newToken), 'not_waiting');
+  assert.equal(row.invitation_token, null);
+});
+
+test('a waiting helper’s seat gets a link, its day and its last day, and nothing else changes; a running link is kept', async () => {
+  const row = waiting();
+  assert.equal(await writeHelperLink(table([row]), 'e', 'joy', newToken), 'made');
+  const { invitation_token, invitation_sent_at, invitation_expires_at, updated_at, ...rest } = row;
+  const { invitation_token: _t, invitation_sent_at: _s, invitation_expires_at: _e, updated_at: _u, ...was } = waiting();
+  assert.deepEqual(rest, was);
+  assert.ok(invitation_token && updated_at);
+  assert.equal(Date.parse(invitation_expires_at!) - Date.parse(invitation_sent_at!), 7 * 86_400_000);
+  const kept = JSON.stringify(row);
+  assert.equal(await writeHelperLink(table([row]), 'e', 'joy', newToken), 'made');
+  assert.equal(JSON.stringify(row), kept);
+  row.invitation_expires_at = new Date(Date.now() - 1000).toISOString();
+  await writeHelperLink(table([row]), 'e', 'joy', newToken);
+  assert.notEqual(row.invitation_token, invitation_token, 'a new one once the old has run out');
+});
+
+test('two hosts at once: the second keeps the first one’s link', async () => {
+  const row = waiting();
+  assert.equal(await writeHelperLink(table([row], () => (row.invitation_token = 'first')), 'e', 'joy', newToken), 'made');
+  assert.equal(row.invitation_token, 'first');
+});
+
+test('the press is the hosts’ only, writes no pick and answers without the link', () => {
   const src = read('app/dashboard/[eventId]/guests/[guestId]/access-actions.ts');
-  const action = src.slice(src.indexOf('export async function setGuestAccess'));
-  assert.ok(action.indexOf("eq('member_type', 'couple')") > 0 && action.indexOf("eq('member_type', 'couple')") < action.indexOf('makeHelperLink('), 'a host is asked first');
-  const make = src.slice(src.indexOf('async function makeHelperLink'));
-  assert.ok(make.indexOf("return 'made'") < make.indexOf('generateInvitationToken()'), 'a running link is kept');
-  const write = make.slice(make.indexOf('.update({'), make.indexOf("select('moderator_id')"));
-  for (const must of ['invitation_token:', 'invitation_sent_at:', 'invitation_expires_at:', "eq('role_subtype'", "is('user_id', null)", "is('removed_at', null)", "is('invitation_token', null)"]) assert.ok(write.includes(must), must);
-  assert.doesNotMatch(action.slice(0, action.indexOf('async function makeHelperLink')), /invitation_token/, 'the answer carries no link');
+  const gates = src.slice(src.indexOf('async function accessGates'), src.indexOf('export async function setGuestAccess'));
+  for (const must of ["eq('member_type', 'couple')", 'limitedHelperRefusal(', 'letInFirstRefusal(', "is('deleted_at', null)", 'guestIsCreator(']) assert.ok(gates.includes(must), must);
+  const press = src.slice(src.indexOf('export async function makeHelperLink'), src.indexOf('async function guestIsCreator'));
+  assert.ok(press.indexOf('accessGates(') < press.indexOf('writeHelperLink('));
+  assert.doesNotMatch(press, /\.update\(|\.insert\(|setGuestAccess|invitation_token/);
 });
 
 test('the link reaches nobody but the hosts: not the notice, and not a helper’s own page', () => {

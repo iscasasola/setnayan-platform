@@ -24,7 +24,7 @@ import { TypedRow } from '@/app/_components/form-row';
 import { DateRow } from '@/app/_components/form-row-date';
 import { sendCustomProposalFromChat } from '@/app/vendor-dashboard/messages/[threadId]/proposal-actions';
 import { openPlusDoor, plusDoor } from '@/app/vendor-dashboard/messages/[threadId]/_components/thread-tools-sheet';
-import { formatCentavosPhp } from '@/lib/php';
+import { formatCentavosPhp, formatPhp } from '@/lib/php';
 import { manilaTodayIsoFor, addDaysIso } from '@/lib/quote-valid-until';
 import {
   goodUntilWords,
@@ -302,7 +302,7 @@ function MakeQuoteForm({
                   {on ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : null}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                {c.fromCentavos != null ? <span className="font-mono text-[12px] text-ink/55">{formatCentavosPhp(c.fromCentavos)}</span> : null}
+                {c.fromCentavos != null ? <span className="font-mono text-[12px] text-ink/55">{formatCentavosPhp(c.fromCentavos)}</span> : c.each ? <span className="font-mono text-[12px] text-ink/55">{`${formatPhp(c.each.pricePhp)} / ${c.each.of}`}</span> : null}
               </button>
               {on && c.priceNote ? (
                 <p className="px-3 pt-1 text-sn-base text-ink/70" data-make-quote-price-note="">

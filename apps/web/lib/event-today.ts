@@ -335,7 +335,7 @@ export function buildEventToday(i: {
     unread = true;
     rows.push(unreadRow('unread:suppliers', 'Your suppliers couldn’t load', `/dashboard/${e}/vendors`, 'Suppliers'));
   } else if (sup && sup.toDecide.length > 0 && today.target !== 'sup') {
-    const href = `/dashboard/${e}/vendors?tab=shortlist`;
+    const href = `/dashboard/${e}/vendors?tab=budget`;
     const one = sup.toDecide.length === 1 ? sup.toDecide[0]! : null;
     rows.push({
       key: 'decide:suppliers',

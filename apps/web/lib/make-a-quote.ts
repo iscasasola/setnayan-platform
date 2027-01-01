@@ -6,6 +6,8 @@
  *
  * Pure: no I/O, no clock of its own (today is handed in, Manila's, as the send path counts it).
  */
+import { formatCount } from './format-number';
+import { formatPhp } from './php';
 import { flatPriceFor, twoPricesLine, type PriceBracket } from './price-brackets';
 import { addDaysIso, validUntilRefusal } from './quote-valid-until';
 
@@ -34,6 +36,8 @@ export type MakeQuoteCardOption = {
   fromCentavos: number | null;
   /** 👥 Its prices by guest count, when it is sold at one price (`flatPriceFor`). */
   brackets?: readonly PriceBracket[];
+  /** 👥 Sold by the head: its rate, its least number, and whose heads (a crew meal is never counted by the guests). */
+  each?: { pricePhp: number; min: number; of: 'guest' | 'meal' };
   /** Said under the card once it is picked: two prices fit the count, or the count is not known. */
   priceNote?: string;
 };
@@ -44,6 +48,7 @@ export type QuoteGuestCount = number | 'unread' | null;
 /** 👥 Each card at the price of THIS guest count, by the full quotation's own reading. No count → its "from" price, and why. */
 export function cardsForGuests(cards: readonly MakeQuoteCardOption[], guests: QuoteGuestCount): MakeQuoteCardOption[] {
   return cards.map((c) => {
+    if (c.each) return byTheHead(c, c.each, guests);
     if (!c.brackets?.length) return c;
     const pax = typeof guests === 'number' ? guests : null;
     const { php, fits } = flatPriceFor(c.fromCentavos == null ? null : c.fromCentavos / 100, c.brackets, pax);
@@ -51,6 +56,24 @@ export function cardsForGuests(cards: readonly MakeQuoteCardOption[], guests: Qu
     return { ...c, fromCentavos: php == null ? null : Math.round(php * 100), priceNote };
   });
 }
+/**
+ * 👥 A card sold by the head, for THIS many guests, as the full quotation bills it: the rate × the guests, or × the card's
+ * least number when that is more. Nobody to count and no least number → NO price (never one guest's price as the whole
+ * offer): the supplier types it.
+ */
+function byTheHead(c: MakeQuoteCardOption, each: NonNullable<MakeQuoteCardOption['each']>, guests: QuoteGuestCount): MakeQuoteCardOption {
+  const rate = formatPhp(each.pricePhp);
+  const pax = each.of === 'guest' && typeof guests === 'number' && guests > 0 ? guests : null;
+  const heads = Math.max(pax ?? 0, each.min);
+  if (heads === 0) {
+    const why = each.of === 'meal' ? '' : guests === 'unread' ? ', and we couldn’t read the guest count' : ', and there is no guest count yet';
+    return { ...c, fromCentavos: null, priceNote: `Your price is ${rate} a ${each.of}${why}. Type the whole price.` };
+  }
+  const times = `${rate} × ${formatCount(heads)} ${each.of}${heads === 1 ? '' : 's'}`;
+  const least = pax != null && pax >= each.min ? '.' : ', the least this card is sold for.';
+  return { ...c, fromCentavos: Math.round(each.pricePhp * 100) * heads, priceNote: `${times}${least}` };
+}
+
 const NO_COUNT = 'No guest count yet, so this is the card’s starting price.';
 const COUNT_UNREAD = 'We couldn’t read the guest count, so this is the card’s starting price.';
 
@@ -72,8 +95,12 @@ export function goodUntilWords(validUntil: string, todayIso: string): string {
   return `${day} · ${n} ${n === 1 ? 'day' : 'days'}`;
 }
 
-/** What the offer starts at: the picked cards' own "from" prices added up (a card with none adds nothing). */
+/**
+ * What the offer starts at: the picked cards' own "from" prices added up (a card with none adds nothing). One sold by the
+ * head with nobody to count leaves it empty: a sum without that card would read as the whole price.
+ */
 export function makeQuoteOfferStart(picked: readonly MakeQuoteCardOption[]): number {
+  if (picked.some((c) => c.each && c.fromCentavos == null)) return 0;
   return picked.reduce((sum, c) => sum + Math.max(0, c.fromCentavos ?? 0), 0);
 }
 

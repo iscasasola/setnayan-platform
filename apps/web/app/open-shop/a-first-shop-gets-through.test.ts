@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { ownTradeFirst } from '@/lib/service-picker-order';
 import { TOUR_ATTR, inertBehind } from '@/lib/popup-behind';
 
 /**
@@ -67,4 +68,13 @@ test('the step that asks for a code is brought into view, and its door opens on 
 test('the first steps say "clients", whatever the event', () => {
   for (const f of ['lib/vendor-first-steps.ts', 'lib/supplier-setup.ts'])
     for (const m of src(f).matchAll(/(?:body|title|line|label): (['`])(.*?)\1/g)) assert.doesNotMatch(m[2]!, /\bcouples?\b/i, `${f}: ${m[2]}`);
+});
+
+test('the picker of a first card starts with what the shop signed up for', () => {
+  const tree = [
+    { folderId: 'venue', label: 'Venues', branches: [{ tileId: 'v', label: 'Halls', leaves: [{ canonicalService: 'hall', label: 'Hall' }] }] },
+    { folderId: 'food', label: 'Food', branches: [{ tileId: 'c', label: 'Cakes', leaves: [{ canonicalService: 'cake', label: 'Cake' }] }, { tileId: 'k', label: 'Catering', leaves: [{ canonicalService: 'catering', label: 'Catering' }] }] },
+  ];
+  assert.deepEqual(ownTradeFirst(tree, ['catering']).map((p) => [p.label, ...p.branches.map((b) => b.label)]), [['Food', 'Catering', 'Cakes'], ['Venues', 'Halls']]);
+  assert.deepEqual(ownTradeFirst(tree, []), tree);
 });

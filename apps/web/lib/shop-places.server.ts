@@ -5,7 +5,20 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { readInChunks } from '@/lib/read-all-pages';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { resolveEventFeeGates } from '@/lib/vendor-event-fee-access.server';
-import { loadVenueBookings, PLACE_CATEGORIES, resolveEventVenues, type EventVenueColumns } from '@/lib/event-venues';
+import {
+  applyVenueChoices,
+  coord,
+  loadVenueBookings,
+  pickVenueBookingRows,
+  pickVenueBookings,
+  PLACE_CATEGORIES,
+  readVenueChoices,
+  resolveEventVenues,
+  VENUE_CHOICES_KEY,
+  type EventVenueColumns,
+  type PlaceRecord,
+  type VenueBookingRow,
+} from '@/lib/event-venues';
 import { reconcileStageWithPayload, type EventAccessStage, type EventAccessDecision, type RedactableBrief } from '@/lib/event-access-stage';
 import { shopPlaces, type ShopPlace } from '@/lib/shop-places';
 
@@ -37,10 +50,16 @@ export async function readShopPlaces(
   }
 }
 
+const BOOKING_COLUMNS =
+  'event_id, vendor_id, category, status, vendor_name, updated_at, archived_at, manual_vendor_id, source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id';
+
 /**
- * THE PLACES OF MANY EVENTS, for a list. Ungated: only for events whose place the caller may read already. One read of
- * the events and one that asks which of them have a booked place; only those read their bookings. An event that could not be
- * read is not in the answer, and no place in a list beats a wrong one.
+ * THE PLACES OF MANY EVENTS, for a list. Ungated: only for events whose place the caller may read already.
+ *
+ * At most six reads, however many events: the events and their booked places; then, for the booked ones, the hosts' choices and
+ * where each place is recorded. The picking is `event-venues`' own, event by event, so a list and a page cannot differ
+ * (`a-list-reads-places-in-six-reads.test.ts` gives both the same rows). No photos: a list shows none. An event that could not
+ * be read is not in the answer: in a list, no place is better than a wrong one.
  */
 export async function placesOfEvents(eventIds: readonly string[]): Promise<Map<string, ShopPlace[]>> {
   const out = new Map<string, ShopPlace[]>();
@@ -49,10 +68,10 @@ export async function placesOfEvents(eventIds: readonly string[]): Promise<Map<s
   const admin = createAdminClient();
   const [events, booked] = await Promise.all([
     readInChunks<EventVenueColumns & { event_id: string }>(ids, (part) => admin.from('events').select(`event_id, ${PLACE_COLUMNS}`).in('event_id', part)),
-    readInChunks<{ event_id: string }>(ids, (part) =>
+    readInChunks<VenueBookingRow & { event_id: string }>(ids, (part) =>
       admin
         .from('event_vendors')
-        .select('event_id')
+        .select(BOOKING_COLUMNS)
         .in('event_id', part)
         .in('category', [...PLACE_CATEGORIES])
         .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
@@ -64,13 +83,44 @@ export async function placesOfEvents(eventIds: readonly string[]): Promise<Map<s
     logQueryError('placesOfEvents', refused, { events: ids.length }, 'graceful_degrade');
     return out;
   }
-  const withBooking = new Set((booked.rows ?? []).map((r) => r.event_id));
-  await Promise.all(
-    (events.rows ?? []).map(async (e) => {
-      const bookings = withBooking.has(e.event_id) ? await loadVenueBookings(admin, e.event_id) : { ceremony: null, reception: null };
-      out.set(e.event_id, shopPlaces(resolveEventVenues(bookings, e)));
-    }),
-  );
+  const rowsOf = new Map<string, VenueBookingRow[]>();
+  for (const r of booked.rows) rowsOf.set(r.event_id, [...(rowsOf.get(r.event_id) ?? []), r]);
+  const winners = [...rowsOf.values()].flatMap((rows) => {
+    const won = pickVenueBookingRows(rows);
+    return [won.ceremony, won.reception].filter((r): r is VenueBookingRow => r !== null);
+  });
+  const idsOf = (pick: (r: VenueBookingRow) => Array<string | null | undefined>) => [...new Set(winners.flatMap(pick).filter((x): x is string => Boolean(x)))];
+  /** What could not be read is left out, as on the page: the name stands without its address. */
+  const read = async (table: string, of: string[], chunk: Parameters<typeof readInChunks>[1]) => {
+    const { rows, error } = await readInChunks<Record<string, unknown>>(of, chunk);
+    if (error) logQueryError(`placesOfEvents.${table}`, error, { ids: of.length }, 'graceful_degrade');
+    return error ? [] : rows;
+  };
+  const record = (r: Record<string, unknown>, of: 'address' | 'hq'): PlaceRecord => ({
+    address: ((of === 'hq' ? r.hq_address : r.address) as string | null) ?? null,
+    latitude: coord(r[`${of}_latitude`]),
+    longitude: coord(r[`${of}_longitude`]),
+  });
+  const [choices, cards, listed, shops] = await Promise.all([
+    read('choices', [...rowsOf.keys()], (part) => admin.from('invitation_widgets').select(`event_id, choices:config_json->${VENUE_CHOICES_KEY}`).in('event_id', part).eq('widget_type', 'venue_map')),
+    read('cards', idsOf((r) => [r.manual_vendor_id]), (part) => admin.from('event_manual_vendors').select('manual_vendor_id, event_id, address, address_latitude, address_longitude').in('manual_vendor_id', part)),
+    read('directory', idsOf((r) => [r.source_venue_directory_id]), (part) => admin.from('venue_directory').select('venue_directory_id, hq_address, hq_latitude, hq_longitude').in('venue_directory_id', part)),
+    read('shops', idsOf((r) => [r.marketplace_vendor_id, r.linked_vendor_profile_id]), (part) => admin.from('vendor_profiles').select('vendor_profile_id, hq_address, hq_latitude, hq_longitude').in('vendor_profile_id', part)),
+  ]);
+  const chosen = new Map(choices.map((c) => [String(c.event_id), c.choices]));
+  const directory = new Map(listed.map((r) => [String(r.venue_directory_id), record(r, 'hq')]));
+  const profile = new Map(shops.map((r) => [String(r.vendor_profile_id), record(r, 'hq')]));
+  // A contact card answers for its own event only.
+  const cardsOf = new Map<string, Map<string, PlaceRecord>>();
+  for (const c of cards) {
+    const of = cardsOf.get(String(c.event_id)) ?? new Map<string, PlaceRecord>();
+    cardsOf.set(String(c.event_id), of.set(String(c.manual_vendor_id), record(c, 'address')));
+  }
+  for (const e of events.rows) {
+    const bookings = pickVenueBookings(rowsOf.get(e.event_id) ?? [], { manual: cardsOf.get(e.event_id), directory, profile });
+    const choice = readVenueChoices({ [VENUE_CHOICES_KEY]: chosen.get(e.event_id) }, e.event_id);
+    out.set(e.event_id, shopPlaces(resolveEventVenues(applyVenueChoices(bookings, choice, e.event_id), e)));
+  }
   return out;
 }
 

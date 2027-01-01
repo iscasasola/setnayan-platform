@@ -36,6 +36,7 @@ test('while the fee is due the place keeps its row in the supplier list, and eve
   assert.ok(rows.every((r) => r.name.trim() && !/null/.test(r.name + r.key)));
   assert.equal(rows[0]!.service, null, 'the service is said once');
   assert.equal(rows[3]!.name, 'Ana Photo');
+  assert.deepEqual(supplierRows([{ vendor_name: { a: 1 }, category: 'venue' }, { category: 'venue' }]), [], 'a name is a text or null, nothing else');
   assert.equal(roster[0]!.vendor_name, 'Blue Lake House', 'the brief itself is not changed');
 });
 

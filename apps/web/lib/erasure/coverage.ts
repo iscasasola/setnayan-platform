@@ -636,6 +636,11 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
   },
   {
     table: 'vendor_correction_requests',
+    column: 'requested_by',
+    why: 'Who asked for the shop: its owner or a Shop Manager. SET NULL ⇒ actor stamp; the request is the shop’s own record.',
+  },
+  {
+    table: 'vendor_correction_requests',
     column: 'resolved_by',
     why: 'The staff member who resolved it. An admin actor stamp on someone else’s correction request.',
   },

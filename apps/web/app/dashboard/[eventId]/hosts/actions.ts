@@ -30,7 +30,7 @@ import { isCoordinatorConsentGateEnabled } from '@/lib/coordinator-consent-gate'
 import { stampCoordinatorConsentRevoked } from '@/lib/coordinator-consent-revoke';
 import { seatIsFullCohost } from '@/lib/guest-access';
 import { ACCESS_LEVEL_AREA, LEVEL_CHOICE_RETIRED, coordinatorSeatRefusal } from '@/lib/coordinator-access-level';
-import { BOOKED_BY_PAYMENT_EMBED } from '@/lib/booked-by-payment';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
 import { plannerInviteRefusal } from '@/lib/planner-seats';
 import { seatReturnPath, seatReturnScreen } from '@/lib/seat-return-path';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
@@ -135,7 +135,8 @@ export async function inviteHost(formData: FormData) {
             .maybeSingle()
         : { data: null, error: null };
     if (bookingError) console.error('[inviteHost] booking unread', bookingError.message, { event_id: eventId });
-    const refusal = plannerInviteRefusal(bookingError ? 'unread' : (booking as unknown as Parameters<typeof plannerInviteRefusal>[0]));
+    const [booked] = withEmbeddedPayments(booking ? [booking as unknown as BookedByPaymentRow & { category: string | null }] : []);
+    const refusal = plannerInviteRefusal(bookingError ? 'unread' : (booked ?? null));
     if (refusal) throw new Error(refusal);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + INVITE_TTL_DAYS * MS_PER_DAY);

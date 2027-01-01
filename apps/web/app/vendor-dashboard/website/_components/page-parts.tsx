@@ -31,6 +31,7 @@ import {
 import { DatesRow } from '../../customers/_components/dates-row';
 import { ThumbRow } from '@/components/thumb-row';
 import { SupplierThumbRow } from '../../_components/supplier-thumb-row';
+import { DRAWN_FOR_SHOP } from '@/lib/shop-page-editor';
 import { applyVendorPageDraft } from '../../actions';
 import { setShopPublished } from '../actions';
 import { usePageDraft } from './use-page-draft';
@@ -154,6 +155,7 @@ export function PageParts({
     if (entries.length === 0) return;
     const fd = new FormData();
     for (const [k, v] of entries) fd.append(k, v);
+    fd.set(DRAWN_FOR_SHOP, d.vendorId);
     setStatus('Applying to your page…');
     start(async () => {
       const res = await applyVendorPageDraft(null, fd).catch(notThrough);

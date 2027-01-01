@@ -46,6 +46,7 @@ import { ProfileChecklistEditor } from './profile-checklist-editor';
 import type { ProfileFieldData } from './editable-row';
 import { YOUR_PAGE_HREF } from './shop-gear-sections';
 import { SHOP_TOOL_HREF } from './shop-sections';
+import { DETAILS_ARE_THE_OWNERS, OWNERS_SEAT, type ShopPageSeat } from '@/lib/shop-page-editor';
 import { AboutEditor, ShopOldAnchors } from './shop-face-parts';
 
 /**
@@ -90,6 +91,8 @@ export type FaceData = {
   /** Couples can see the page (admin-approved). Before that, View my page opens the team preview. */
   websiteLive: boolean;
   uploadFacts: PortfolioUploadFacts;
+  /** Which pens are drawn; absent (a lab) = the owner's. */
+  seat?: ShopPageSeat;
   /** ⚖️ The fair-presentation words the About note asks (null = unread: the note still runs on the built-in words). */
   fairWords: ClaimWord[] | null;
   /** 🏅 The Awards card's model (`lib/shop-awards.ts`) — null = the read was refused (said, never "0 earned"). */
@@ -161,7 +164,10 @@ const READ_FAILED = 'Couldn’t read';
  */
 export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNode }) {
   const params = useSearchParams();
-  const inAddress = sheetInAddress(params);
+  const asked = sheetInAddress(params);
+  // A link to a sheet this person's role doesn't open stays on the face, which says who changes it.
+  const allowed = d.seat ?? OWNERS_SEAT;
+  const inAddress = asked && (asked === 'cover' || asked === 'about' ? allowed.page : allowed.owned) ? asked : null;
   const [sheet, setSheet] = useState<FaceSheet | null>(inAddress);
   useEffect(() => setSheet(inAddress), [inAddress]);
   const [logoFiles, setLogoFiles] = useState<File[] | null>(null);
@@ -179,8 +185,9 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
   };
 
   const logoItem = d.checklist.find((i) => i.key === 'logo') ?? null;
-  const logoPicks = !d.isVerified && !d.logoUnavailable;
-  const gaps = d.checklist.filter((i) => !i.ok && i.key !== 'logo');
+  const seat = allowed;
+  const logoPicks = seat.owned && !d.isVerified && !d.logoUnavailable;
+  const gaps = seat.owned ? d.checklist.filter((i) => !i.ok && i.key !== 'logo') : [];
   const where = [
     ...(d.categories === null ? [`${READ_FAILED} your services`] : d.categories.slice(0, 2)),
     ...(d.city ? [d.city] : []),
@@ -205,7 +212,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
           {d.coverUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={d.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" data-shop-cover-photo="" />
-          ) : (
+          ) : !seat.page ? null : (
             <button
               type="button"
               onClick={() => openSheet('cover')}
@@ -216,7 +223,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
               Add a cover photo
             </button>
           )}
-          {d.coverUrl ? (
+          {d.coverUrl && seat.page ? (
             <button
               type="button"
               onClick={() => openSheet('cover')}
@@ -247,6 +254,10 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
                 <span className="sr-only">{d.logoUrl ? 'Change your logo' : 'Add your logo'}</span>
                 <LogoFace d={d} />
               </PhotoPickLabel>
+            ) : !seat.owned ? (
+              <span className="relative shrink-0" data-shop-logo="">
+                <LogoFace d={d} still />
+              </span>
             ) : (
               <button type="button" onClick={() => openSheet('logo')} className="relative shrink-0 rounded-full" aria-label="Your logo — view or change" data-shop-logo="">
                 <LogoFace d={d} />
@@ -259,7 +270,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
             <h1 className="min-w-0 truncate text-sn-3xl font-bold text-ink" data-shop-name="">
               {d.name}
             </h1>
-            <EditPen label="Edit your name" onClick={() => openSheet('name')} data="name" />
+            {seat.owned ? <EditPen label="Edit your name" onClick={() => openSheet('name')} data="name" /> : null}
           </div>
 
           {/* 🏅 Status only — couples see the same seal (`verifiedBadge`). Papers live in Settings › Papers. */}
@@ -281,8 +292,13 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
             <p className="min-w-0 flex-1 text-sn-base text-[color:var(--m-slate-2)]" data-shop-where="">
               {where.length ? where.join(' · ') : 'What you do · where'}
             </p>
-            <EditPen label="Edit what you do, where and since" onClick={() => openSheet('details')} data="details" />
+            {seat.owned ? <EditPen label="Edit what you do, where and since" onClick={() => openSheet('details')} data="details" /> : null}
           </div>
+          {!seat.owned ? (
+            <p className="text-sn-sm text-[color:var(--m-slate-2)]" data-shop-who-edits="">
+              {seat.page ? DETAILS_ARE_THE_OWNERS : seat.why}
+            </p>
+          ) : null}
 
           {d.about === null ? (
             <p className="text-sn-base text-[rgb(var(--color-warn))]" data-shop-about="unread">
@@ -293,7 +309,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
               <p className="min-w-0 flex-1 text-sn-lg text-ink" data-shop-about="">
                 {d.about}
               </p>
-              <EditPen label="Edit your About" onClick={() => openSheet('about')} data="about" />
+              {seat.page ? <EditPen label="Edit your About" onClick={() => openSheet('about')} data="about" /> : null}
             </div>
           ) : null}
 
@@ -301,7 +317,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
           {gaps.map((g) => (
             <Slot key={g.key} word={SLOT_WORD[g.key] ?? `Add ${g.label.toLowerCase()}`} onClick={() => openSheet(slotSheetOf(g.key))} data={g.key} />
           ))}
-          {d.about === '' ? <Slot word="Add a short About" onClick={() => openSheet('about')} data="about" /> : null}
+          {d.about === '' && seat.page ? <Slot word="Add a short About" onClick={() => openSheet('about')} data="about" /> : null}
         </div>
       </section>
 
@@ -354,7 +370,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
         </PickedLogoFiles.Provider>
       </FaceSheetFrame>
       <FaceSheetFrame open={sheet === 'cover'} onClose={() => closeSheet('cover')} title={SHEET_TITLE.cover} data="cover">
-        <CoverPhotoMenu coverUrl={d.coverUrl} facts={d.uploadFacts} chooseHref={`${YOUR_PAGE_HREF}#cover`} />
+        <CoverPhotoMenu coverUrl={d.coverUrl} facts={seat.owned ? d.uploadFacts : null} chooseHref={`${YOUR_PAGE_HREF}#cover`} />
       </FaceSheetFrame>
       {(['name', 'details'] as const).map((k) => (
         <FaceSheetFrame key={k} open={sheet === k} onClose={() => closeSheet(k)} title={SHEET_TITLE[k]} data={k}>
@@ -368,14 +384,14 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
         </FaceSheetFrame>
       ))}
       <FaceSheetFrame open={sheet === 'about'} onClose={() => closeSheet('about')} title={SHEET_TITLE.about} data="about">
-        <AboutEditor initial={d.about ?? ''} words={d.fairWords} onSaved={() => closeSheet('about')} />
+        <AboutEditor vendorId={d.uploadFacts.vendorProfileId} initial={d.about ?? ''} words={d.fairWords} onSaved={() => closeSheet('about')} />
       </FaceSheetFrame>
     </div>
   );
 }
 
-function LogoFace({ d }: { d: FaceData }) {
-  if (!d.logoUrl && !d.logoUnavailable) {
+function LogoFace({ d, still = false }: { d: FaceData; /** Drawn without the camera: this person doesn't change it. */ still?: boolean }) {
+  if (!d.logoUrl && !d.logoUnavailable && !still) {
     return (
       <span
         className="grid h-20 w-20 place-items-center rounded-full border-2 border-dashed border-[rgb(var(--color-link))] bg-[color:var(--surface-soft)] text-[rgb(var(--color-link))]" // no-card-ok: the logo's dashed slot, a pressable
@@ -393,9 +409,11 @@ function LogoFace({ d }: { d: FaceData }) {
         initials={d.initials}
         className="flex h-20 w-20 items-center justify-center rounded-full text-sn-2xl font-semibold ring-4 ring-[color:var(--m-paper)]"
       />
-      <span className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full bg-[color:var(--m-paper)] text-ink shadow-sn-sm">
-        <Camera aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-      </span>
+      {still ? null : (
+        <span className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full bg-[color:var(--m-paper)] text-ink shadow-sn-sm">
+          <Camera aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+        </span>
+      )}
     </span>
   );
 }

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { loadRequestTree } from '@/lib/service-requests.server';
+import { WhoMakesACard } from './_components/who-makes-a-card';
+import { canManageVendor, readVendorStanding } from '@/lib/vendor-role';
 import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
 import { TellUsHost } from '../requests/_components/tell-us-host';
 import { BackWhenNotRisen } from '../../_components/back-when-not-risen';
@@ -49,6 +51,9 @@ export default async function NewServiceCardPage({
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // ＋ A new card is made by the owner or a Shop Manager: said here, before the maker opens and anything is typed.
+  const standing = await readVendorStanding(supabase, user.id, profile.vendor_profile_id).catch(() => 'unread' as const);
+  if (standing === 'unread' || !canManageVendor(standing?.role)) return <WhoMakesACard unread={standing === 'unread'} />;
   const { error, quote, tell, group, tile, tell_error, halls } = await searchParams;
   // 📐 "Sell them joined" from Spaces (floor plan read, owner 5 Dec 2026): the halls the new card uses, kept only when
   // they are this shop's own active halls (RLS + the shop id), in the order they were asked.

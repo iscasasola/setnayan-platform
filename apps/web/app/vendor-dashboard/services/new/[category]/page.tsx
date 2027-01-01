@@ -1,3 +1,5 @@
+import { WhoMakesACard } from '../_components/who-makes-a-card';
+import { canManageVendor, readVendorStanding } from '@/lib/vendor-role';
 import { getCurrentUser } from '@/lib/auth';
 import { BackButton } from '@/app/_components/back-button';
 import { loadRequestTree } from '@/lib/service-requests.server';
@@ -119,6 +121,9 @@ export default async function NewServicePage({
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // ＋ A new card is made by the owner or a Shop Manager: said here, before the maker opens and anything is typed.
+  const standing = await readVendorStanding(supabase, user.id, profile.vendor_profile_id).catch(() => 'unread' as const);
+  if (standing === 'unread' || !canManageVendor(standing?.role)) return <WhoMakesACard unread={standing === 'unread'} />;
 
   // PR-C — claim context. When the vendor arrived here from a couple's claim
   // QR (?claim=<token>), resolve the claim so we can (a) show the "set up your

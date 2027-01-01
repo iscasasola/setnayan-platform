@@ -49,8 +49,8 @@ test('2 · Apply runs every part through the one-field rules, then writes ONCE',
   const apply = fnBody(ACTIONS, 'applyVendorPageDraft');
   assert.match(apply, /for \(const field of fields\) \{\s*const part = websiteFieldPatch\(field, formData, ctx\);/, 'a part skips websiteFieldPatch');
   assert.match(apply, /if \(!part\.ok\) return \{ ok: false, error: `Nothing was applied\./, 'a refused part does not stop the whole Apply');
-  assert.equal((apply.match(/\.update\(/g) ?? []).length, 1, 'Apply must write the page in exactly one update');
-  assert.ok(apply.indexOf('.update(') > apply.indexOf('websiteFieldPatch('), 'the write happens before every part was checked');
+  assert.equal((apply.match(/writeShopPage\(|\.update\(/g) ?? []).length, 1, 'Apply must write the page in exactly one update');
+  assert.ok(apply.indexOf('writeShopPage(') > apply.indexOf('websiteFieldPatch('), 'the write happens before every part was checked');
   // …and the one-field save still uses the same helper, so the two can never disagree.
   const one = fnBody(ACTIONS, 'updateVendorWebsiteField');
   assert.match(one, /websiteFieldPatch\(field, formData,/, 'the one-field save no longer shares the part rules');

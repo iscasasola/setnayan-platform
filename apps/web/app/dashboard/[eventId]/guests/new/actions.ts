@@ -26,6 +26,7 @@ import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { resolveSubmittedSide } from '@/lib/guest-side-question';
 import { HOST_NOTE_MAX } from '@/lib/guest-host-note';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { saveGuestNote } from '@/lib/guest-private-note.server';
 
 // Iteration 0053 P2: the valid role set is per event type (resolveRoleSetForEvent).
 // The SIDE list + the "is a side meaningful here?" decision live in
@@ -201,7 +202,6 @@ export async function createGuest(eventId: string, formData: FormData) {
       meal_preference,
       rsvp_status,
       photo_consent,
-      notes,
       ...(host_note_for_guest ? { host_note_for_guest } : {}),
       custom_tags,
       invited_to_blocks,
@@ -227,6 +227,9 @@ export async function createGuest(eventId: string, formData: FormData) {
     if (!dupRole) logQueryError('NewGuest.insert', error, { eventId }, 'graceful_degrade');
     return redirect(`/dashboard/${eventId}/guests/new?error=${dupRole ? `dup_${dupRole}` : 'save_failed'}`);
   }
+
+  // 🔒 The hosts' private note: a host's own, kept by the server (a form of anybody else's carries no box for it).
+  const noteMissed = notes ? (await saveGuestNote(eventId, inserted.guest_id, notes)) === 'not_saved' : false;
 
   if (groupIds.length > 0) {
     const { data: ours, error: oursError } = await supabase.from('guest_groups').select('group_id').eq('event_id', eventId).in('group_id', groupIds);
@@ -316,5 +319,8 @@ export async function createGuest(eventId: string, formData: FormData) {
   await maybeAutoSurfaceEventForGuest(createAdminClient(), eventId, inserted.guest_id);
 
   revalidatePath(`/dashboard/${eventId}/guests`);
+  if (noteMissed) {
+    return redirect(`/dashboard/${eventId}/guests?added=1&error=${encodeURIComponent('Added, but your private note could not be saved. Write it again on their card.')}`);
+  }
   return redirect(`/dashboard/${eventId}/guests?added=1`);
 }

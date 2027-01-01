@@ -225,7 +225,7 @@ test('6 · every add path posts the row, and both add actions write the checked 
   // Owner 3 Dec 2026: retire the old bench — Find opens the add with its row, and the page builds the dropdown one
   // entry per row. (The bench's "land on the row it went under" left with the bench: Find has no rows to land on.)
   const find = strip(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx'), 'utf8'));
-  assert.match(find, /<AddYourOwnWalk[\s\S]{0,400}tile=\{tile \?\? addOwn\.categories\[0\]\?\.tile \?\? null\}/, 'the walk opens without its row');
+  assert.match(find, /<AddYourOwnWalk[\s\S]{0,400}tile=\{walkTile \?\? addOwn\.categories\[0\]\?\.tile \?\? null\}/, 'the walk opens without its row');
   assert.match(find, /categories=\{addOwn\.categories\}/, 'the walk’s dropdown is not the page’s list of rows');
   const page = strip(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/page.tsx'), 'utf8'));
   assert.match(page, /categories: addOwnCategoriesFromRows\(/, 'the walk’s dropdown is not built one entry per row');

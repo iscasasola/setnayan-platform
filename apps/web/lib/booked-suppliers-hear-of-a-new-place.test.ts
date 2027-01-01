@@ -340,6 +340,34 @@ test('a booking that is no place, or a read that failed, tells nobody', async ()
   assert.deepEqual(notes(), [], 'not read is never "taken off"');
 });
 
+test('two watches of one press start together and are still one notice, with the newest names', async () => {
+  const row = venue({ vendor_name: 'Old House' });
+  tables.event_vendors!.push(row);
+  await tellIfThisBookingIsAPlace('v');
+  await tellIfThePlacesChange('e');
+  await tellIfThePlacesChange('e');
+  row.vendor_name = 'Garden Hall';
+  // As `after` runs them: all at once, and the first one fails.
+  const [first, ...rest] = later.splice(0);
+  assert.equal(rest.length, 2);
+  const said = console.error;
+  const from = db.from;
+  let asked = 0;
+  console.error = () => {};
+  db.from = (table: string) => {
+    if (asked++ === 0) throw new Error('down');
+    return from(table);
+  };
+  try {
+    await Promise.all([first!(), ...rest.map((f) => f())]);
+  } finally {
+    console.error = said;
+    db.from = from;
+  }
+  assert.deepEqual(notes().map((n) => n.user_id).sort(), ['am', 'food-owner'], 'one each');
+  for (const n of notes()) assert.match(String(n.body), /Garden Hall/);
+});
+
 test('every door that can change a place asks before its own write', () => {
   const src = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
   const V = 'app/dashboard/[eventId]/vendors/actions.ts';

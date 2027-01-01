@@ -56,6 +56,23 @@ async function aShopIsBooked(eventId: string): Promise<boolean> {
   return ((data ?? []) as unknown[]).length > 0;
 }
 
+/** The last piece of telling that is still under way, per event. */
+const telling = new Map<string, Promise<void>>();
+
+/**
+ * ONE AT A TIME PER EVENT. `after` starts all its callbacks together, and one press can be watched twice (a contact card
+ * with a new name and a new address). Side by side, both would look for a standing notice before either has written one,
+ * and each person would get two. One that fails does not stop the next.
+ */
+function oneByOne(eventId: string, work: () => Promise<void>): Promise<void> {
+  const before = telling.get(eventId) ?? Promise.resolve();
+  const mine = before.then(work).catch((e) => console.error('[place-moved] not told:', e));
+  telling.set(eventId, mine);
+  return mine.finally(() => {
+    if (telling.get(eventId) === mine) telling.delete(eventId);
+  });
+}
+
 /** Reads the places as they stand, for at most a second; what changed is asked and told after the door's answer. */
 async function watchFrom(where: () => Promise<string | null>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -67,10 +84,12 @@ async function watchFrom(where: () => Promise<string | null>): Promise<void> {
     read.catch(() => {}); // Late and failed: nobody waits for it any more.
     const before = await Promise.race([read, new Promise<null>((late) => (timer = setTimeout(late, BEFORE_WAITS_MS, null)))]);
     if (!before) return;
-    after(async () => {
-      const now = await readEventPlaces(before.eventId);
-      if (now?.sure) await tellBookedOfPlace({ eventId: before.eventId, before: placesOf(before.places), after: placesOf(now), shops: now.shops });
-    });
+    after(() =>
+      oneByOne(before.eventId, async () => {
+        const now = await readEventPlaces(before.eventId);
+        if (now?.sure) await tellBookedOfPlace({ eventId: before.eventId, before: placesOf(before.places), after: placesOf(now), shops: now.shops });
+      }),
+    );
   } catch (e) {
     console.error('[place-moved] not watched:', e);
   } finally {

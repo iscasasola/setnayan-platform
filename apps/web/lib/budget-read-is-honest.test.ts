@@ -341,7 +341,7 @@ test('an unknown figure says "Couldn’t read", and its meter draws no bar', () 
 test('the list is built from the resolver — and from an UNREAD ledger when it was never asked', () => {
   assert.match(
     page(),
-    /const list = buildBudgetList\(moneyRead \?\? unreadEventMoney\(\)\);/,
+    /const list = buildBudgetList\(moneyRead \?\? unreadEventMoney\(\), tileLabel\);/,
     'with the resolver switched off there are no lines; three "nothing yet" groups would be a failure drawn as emptiness',
   );
 });

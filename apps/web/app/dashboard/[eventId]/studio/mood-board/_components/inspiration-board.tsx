@@ -156,8 +156,8 @@ export function InspirationBoard({
   gallerySlots,
   fetchGalleryAction,
   applyGalleryAction,
-  roomWord = 'Reception',
   wedding = true,
+  roomWord = 'Reception',
 }: Props) {
   const GROUPS = groupsFor(roomWord);
   const [tiles, setTilesState] = useState<Record<string, Tile>>(() => {

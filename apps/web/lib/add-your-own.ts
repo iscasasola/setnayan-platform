@@ -56,9 +56,10 @@ export function addOwnContactError(who: string, mobile: string): string | null {
     : null;
 }
 
-/** The note under the link: the record is the hosts', and a payment they log books the supplier (owner, 20 Oct 2026). */
+/** The note under the link: the record is the hosts', and a payment they log books the supplier (owner, 20 Oct 2026); so
+ *  does their Approve once the supplier joined from the link (owner, 13 Dec 2026). */
 export function addOwnRecordNote(name: string): { lead: string; strong: string; tail: string } {
-  return { lead: `Until they join, what you write about ${name} is `, strong: 'your record', tail: '. A payment you log books them.' };
+  return { lead: `Until they join, what you write about ${name} is `, strong: 'your record', tail: '. A payment you log books them, and so does your Approve when they join.' };
 }
 export function addOwnDoneLine(name: string): string {
   return `You added ${name} — your record, not a booking`;

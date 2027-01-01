@@ -46,3 +46,32 @@ export function plannerSeatsForVendor<T extends { role_subtype: string; invitati
     return email === mine;
   });
 }
+
+type InviteSeat = { user_id: string | null; display_label: string | null; invitation_email: string | null; invitation_expires_at: string | null };
+
+/**
+ * MAY THE HOSTS INVITE THIS PLANNER NOW? Booked ("booked" as every list says it, a logged payment included), and nobody
+ * holds or waits on an invitation for them. An invitation that ran out is not one: it can be sent again.
+ *
+ * ✍️ A planner added by hand has no email on the booking, so the hosts type it on the card, and the seat is known by
+ * the name the invitation carries (`display_label`). A seat with neither email nor name may be theirs: no second one.
+ */
+export function plannerMayBeInvited(
+  planner: { booked: boolean; name: string; email: string | null; offPlatform: boolean },
+  seats: readonly InviteSeat[],
+  now: number,
+): boolean {
+  if (!planner.booked) return false;
+  const email = fold(planner.email);
+  if (email === null && !planner.offPlatform) return false;
+  const name = plannerInviteLabel(planner.name);
+  return !seats.some((s) => {
+    const live = Boolean(s.user_id) || !s.invitation_expires_at || new Date(s.invitation_expires_at).getTime() > now;
+    if (!live) return false;
+    if (email !== null) return fold(s.invitation_email) === email;
+    return s.display_label ? plannerInviteLabel(s.display_label) === name : fold(s.invitation_email) === null;
+  });
+}
+
+/** The name an invitation carries, as `inviteHost` stores it. */
+export const plannerInviteLabel = (name: string): string => name.trim().slice(0, 80).trim();

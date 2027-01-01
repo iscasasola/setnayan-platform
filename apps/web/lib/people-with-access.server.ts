@@ -18,11 +18,12 @@ import {
   type SupplierInput,
 } from '@/lib/people-with-access';
 import { readSupplierSeats } from '@/lib/supplier-seat.server';
-import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { isBookedStatus } from '@/lib/booked-status';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
+import { isPlaceholderEmail } from '@/lib/anon-onboarding';
 import { someoneStillAsks } from '@/lib/let-in-first';
 
 /** The statuses that make a booking real (the Hosts page's, `promote-coordinator-card`'s). */
-const BOOKED = BOOKED_EVENT_VENDOR_STATUSES;
 
 export type AddableGuest = { guestId: string; name: string };
 
@@ -68,10 +69,10 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     ),
     admin
       .from('event_vendors')
-      .select('vendor_id, vendor_name, category, status, marketplace_vendor_id')
+      // Every supplier, with what was paid: one added by hand and paid is booked too (`lib/booked-by-payment.ts`).
+      .select(`vendor_id, vendor_name, category, status, marketplace_vendor_id, manual_vendor_id, ${BOOKED_BY_PAYMENT_EMBED}`)
       .eq('event_id', eventId)
-      .is('archived_at', null)
-      .in('status', BOOKED as unknown as string[]),
+      .is('archived_at', null),
     admin.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle(),
     // 🪪 The helpers' asks this viewer was sent ("Ask the hosts", owner 2026-10-31) — their own notices, this event only.
     admin
@@ -125,7 +126,8 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       return { measured: false };
     }
     for (const u of (users ?? []) as { user_id: string; display_name: string | null; email: string | null }[]) {
-      const name = u.display_name?.trim() || u.email?.trim();
+      // Someone planning without an account yet has a stand-in address, which is nobody's name.
+      const name = u.display_name?.trim() || (isPlaceholderEmail(u.email) ? 'No account yet' : u.email?.trim());
       if (name) userNames.set(u.user_id, name);
     }
   }
@@ -187,10 +189,14 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     invitationExpiresAt: s.invitation_expires_at,
     permissions: s.permissions_json,
   }));
-  const suppliers: SupplierInput[] = (
-    (vendorsRes.data ?? []) as { vendor_id: string; vendor_name: string | null; category: string | null; status: string; marketplace_vendor_id: string | null }[]
-  )
-    .filter((v) => (v.vendor_name ?? '').trim())
+  type SupplierRow = BookedByPaymentRow & {
+    vendor_name: string | null;
+    category: string | null;
+    marketplace_vendor_id: string | null;
+    vendor_payments: { payment_refused_at: string | null }[] | null;
+  };
+  const suppliers: SupplierInput[] = withEmbeddedPayments((vendorsRes.data ?? []) as unknown as SupplierRow[])
+    .filter((v) => isBookedStatus(v.status) && (v.vendor_name ?? '').trim())
     .map((v) => ({
       vendorId: v.vendor_id,
       name: (v.vendor_name ?? '').trim(),

@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { layerHolder, layerMayStepBack, layerOpens, layerPopCloses } from './use-back-closes';
+import { knownToNext, layerHolder, layerMayStepBack, layerOpens, layerPopCloses } from './use-back-closes';
 import { stripComments } from './strip-comments';
 
 const NEXT = { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: 'x' };
@@ -83,4 +83,16 @@ test('✋ select mode opens with `over`, and a pop on a layer’s own entry neve
   assert.match(hook, /if \(!layerPopCloses\(window\.history\.state, id\.current, openLayers\)\) return;/);
   const sel = stripComments(readFileSync(join(process.cwd(), 'app/_components/memories/use-photo-select.ts'), 'utf8'));
   assert.match(sel, /useBackCloses\(on, leave, \{ over: true \}\)/);
+});
+
+test('after a jump to a part of the page (an entry with no state) every layer’s entry is still one Next knows', () => {
+  // Next reloads the whole page on a step back to an entry with a state and no `__NA`.
+  const sheet = layerOpens(null, 'layer-1') as { push: Record<string, unknown> };
+  assert.deepEqual(sheet.push, { __NA: true, snLayer: 'layer-1' });
+  const second = layerOpens(sheet.push, 'layer-2', true) as { push: Record<string, unknown> };
+  assert.deepEqual(second.push, { __NA: true, snLayer: 'layer-2' });
+  const swapped = layerOpens(sheet.push, 'layer-3') as { replace: Record<string, unknown> };
+  assert.equal(swapped.replace.__NA, true);
+  // An entry Next marked is handed on as it is, its tree with it.
+  assert.equal(knownToNext(NEXT), NEXT);
 });

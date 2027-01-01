@@ -31,6 +31,19 @@ export function layerHolder(state: unknown): unknown {
 }
 
 /**
+ * 🧭 AN ENTRY OF OURS IS ALWAYS ONE NEXT KNOWS (1 Jan 2027: a photo picked under two sheets was gone after "Looks good").
+ * Next marks its entries `__NA` and copies the mark onto each one we push, from the entry we stand on. A jump to a part of
+ * the page (`location.hash`, a plain `#` link) makes the browser push an entry with no state at all, so a layer's entry
+ * over it had no `__NA` either, and stepping back onto it (the second layer closing) made Next load the whole page again
+ * (`onPopState`, app-router.js), with everything typed or picked on it. Without the tree beside it Next keeps the one it
+ * has (`restoreReducer`). An entry Next already marked is left as it is.
+ */
+export function knownToNext(state: unknown): Record<string, unknown> {
+  const st = (state ?? {}) as Record<string, unknown>;
+  return st.__NA ? st : { ...st, __NA: true };
+}
+
+/**
  * What a layer does to the history when it opens (pure): push its own entry when none is marked; take over an entry
  * another layer marked (the screen it replaced); nothing when the entry is already its own (React's dev double-effect).
  */
@@ -39,7 +52,7 @@ export function layerOpens(
   id: string,
   over = false,
 ): { push: Record<string, unknown> } | { replace: Record<string, unknown> } | null {
-  const st = (state ?? {}) as Record<string, unknown>;
+  const st = knownToNext(state);
   const held = st[MARK];
   if (!held) return { push: { ...st, [MARK]: id } };
   // ✋ A layer opened OVER another (select mode inside a risen screen) stacks its own entry: taking the screen's over
@@ -311,7 +324,7 @@ const openLayers: string[] = [];
 export function entryMarkFor(state: unknown, open: readonly string[]): Record<string, unknown> | null {
   const top = open[open.length - 1];
   if (!top || layerHolder(state)) return null;
-  return { ...((state ?? {}) as Record<string, unknown>), [MARK]: top };
+  return { ...knownToNext(state), [MARK]: top };
 }
 
 /** True when the entry took the mark now: the page is a step just made, not one stepped back to. */

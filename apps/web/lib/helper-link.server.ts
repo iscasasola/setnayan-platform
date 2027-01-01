@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BOOKED_EVENT_VENDOR_STATUSES } from './booked-status';
+import { ENTOURAGE_COLUMNS } from './entourage';
 import { emitNotification } from './notification-emit';
 import { helperLinkAnswer, type HelperLinkAnswer } from './helper-link';
 import { peopleWithAccessHref } from './people-with-access-href';
@@ -44,12 +45,12 @@ export async function readHelperLinkAnswer(
 export async function tellTheHostsAHelperJoined(admin: SupabaseClient, seat: { event_id: string; guest_id: string }, userId: string): Promise<void> {
   const [hosts, guest, who] = await Promise.all([
     admin.from('event_members').select('user_id').eq('event_id', seat.event_id).eq('member_type', 'couple'),
-    admin.from('guests').select('display_name, first_name, last_name').eq('guest_id', seat.guest_id).maybeSingle(),
+    admin.from('guests').select(ENTOURAGE_COLUMNS).eq('guest_id', seat.guest_id).maybeSingle(),
     admin.from('users').select('display_name, email').eq('user_id', userId).maybeSingle(),
   ]);
   const error = hosts.error ?? guest.error ?? who.error;
   if (error) logQueryError('tellTheHostsAHelperJoined', error, { eventId: seat.event_id }, 'graceful_degrade');
-  const g = guest.data;
+  const g = guest.data as { display_name: string | null; first_name: string | null; last_name: string | null } | null;
   const name = g?.display_name?.trim() || [g?.first_name, g?.last_name].filter(Boolean).join(' ').trim() || 'Your helper';
   const account = who.data?.display_name?.trim() || who.data?.email;
   for (const h of hosts.data ?? []) {

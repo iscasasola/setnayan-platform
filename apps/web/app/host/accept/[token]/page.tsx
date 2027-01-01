@@ -255,7 +255,7 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
         {opens}
         <DoorActions>
           <Link
-            href={`/signup?next=${encodeURIComponent(nextUrl)}${helper ? '' : `&email=${encodeURIComponent(invite.invitation_email ?? '')}`}`}
+            href={helper ? `/signup?next=${encodeURIComponent(nextUrl)}` : `/signup?next=${encodeURIComponent(nextUrl)}&email=${encodeURIComponent(invite.invitation_email ?? '')}`}
             className={actionButtonClass('brand', { main: true, extra: '!h-11' })}
           >
             Create account

@@ -338,7 +338,10 @@ test('every part Off: a suggestion of their own stays theirs, somebody else’s 
 test('a part nobody pressed closes nothing new, and the hosts, the coordinator and the guests read what they read', async () => {
   const nobody = seatOf(Object.fromEntries(DELEGATE_AREAS.map((a) => [a, null])));
   const left = await tables('helper', nobody);
-  for (const t of ['guest_checkins', 'photo_messages', 'photo_tags', 'chat_messages', 'patiktok_source_clips', 'supplier_scan_claims', 'event_vendor_working_notes']) {
+  // The stories are read by whom the photos part was opened to, not by everybody it wasn't closed for (20271417500491).
+  assert.ok(!left.includes('photo_messages'), 'photo_messages: photos was never opened to this helper');
+  for (const who of ['host', 'coord']) assert.ok((await tables(who, who === 'coord' ? seatOf({ ...COORDINATOR_AREAS }) : undefined)).includes('photo_messages'), `${who}: photo_messages`);
+  for (const t of ['guest_checkins', 'photo_tags', 'chat_messages', 'patiktok_source_clips', 'supplier_scan_claims', 'event_vendor_working_notes']) {
     assert.ok(left.includes(t), `${t}: nobody pressed Off`);
     for (const who of t === 'event_vendor_working_notes' ? ['coord'] : ['host', 'coord']) assert.ok((await tables(who, who === 'coord' ? seatOf({ ...COORDINATOR_AREAS }) : undefined)).includes(t), `${who}: ${t}`);
   }

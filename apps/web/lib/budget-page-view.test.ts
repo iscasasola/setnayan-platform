@@ -325,3 +325,10 @@ test('a booking that ended keeps what was paid in the total, and asks for nothin
   assert.deepEqual([ended.paid, ended.stillOwed, ended.committed, pickNextPayment(ended.lines)], [15_000, 0, 15_000, null]);
   assert.equal(buildBudgetList(ended).suppliers?.[0]?.notBooked, true, 'the row stays findable, for what was paid');
 });
+
+test('a supplier’s service is named as My list names it; money nobody filed keeps its bucket', () => {
+  const m = { ...money({ vendors: [{ ...supplier('k', 'Kuya Jun', 'contracted', 8_000), category: 'misc' as never }, supplier('sv', 'Seda', 'contracted', 1_000)] }), homeTiles: { k: 'kids_entertainer' } };
+  const names = { kids_entertainer: 'Kids’ Party Entertainers' };
+  assert.deepEqual(buildBudgetList(m, names).suppliers!.map((r) => r.service), ['Kids’ Party Entertainers', buildBudgetList(m).suppliers![1]!.service]);
+  assert.equal(buildBudgetList(m).suppliers![0]!.service, 'Logistics & Misc', 'no names read: the bucket, never a blank');
+});

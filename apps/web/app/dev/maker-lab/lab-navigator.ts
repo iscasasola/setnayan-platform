@@ -1,3 +1,4 @@
+import { lookSampleWords } from '@/lib/hub-part-words';
 import { buildMakerNavigatorData } from '@/app/dashboard/[eventId]/website/editor/_components/maker-navigator-data';
 import { WEDDING_PROFILE } from '@/lib/event-type-profile';
 import { INVITE_THEMES } from '@/lib/invite-themes';
@@ -42,6 +43,7 @@ export function labNavigatorInput(rows: readonly InvitationWidgetRow[], typed: L
       setupLocks: true,
     },
     sectionRows: rows,
+    sampleWords: lookSampleWords(eventWordsFromProfile(profile)),
     tint: { canvas: pal.canvas, ink: pal.ink, accent: pal.accent },
     facts: {
       names: typed ? typed.displayName : LAB_SAMPLE.names,

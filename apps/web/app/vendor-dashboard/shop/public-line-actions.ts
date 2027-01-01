@@ -2,7 +2,8 @@
 
 import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { shopWriter } from '@/lib/shop-words.server';
-import { resolveOwnedActiveShop } from '@/lib/active-shop';
+import { resolveShopPageEditor, writeShopPage } from '@/lib/shop-page-edit.server';
+import { DRAWN_FOR_SHOP } from '@/lib/shop-page-editor';
 import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
@@ -54,13 +55,16 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
  * `visibility-actions.ts`, and `saveVendorProfile`'s `compatible_fields_present`
  * for the original of that pattern.
  *
- * The owner is proved first (`resolveOwnedActiveShop`). The tagline is then
- * written by the server, after its checks; a website alone is written by the
+ * Who may is asked first (`resolveShopPageEditor`): the line is the page's, so a
+ * Shop Manager or Marketing saves it too; the website is the owner's. The tagline
+ * is written by the server, after its checks; a website alone is written by the
  * owner's own session (`lib/shop-words.server.ts`).
  */
 
+const WEBSITE_IS_THE_OWNERS = 'Your line is saved. The website link is the owner’s to change, so it stays as it was.';
+
 export type PublicLineSaveResult =
-  | { ok: true; tagline: string | null; website: string | null }
+  | { ok: true; tagline: string | null; website: string | null; /** What was left as it was, and why. */ note?: string | null }
   | { ok: false; error: string };
 
 export async function updatePublicLine(
@@ -76,9 +80,10 @@ export async function updatePublicLine(
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No shop found for this account.' };
   const vendorProfileId = profile.vendor_profile_id as string;
-  // Owner only, as the row's own rule is: a helper is told so, and nothing is written.
-  const shopAuth = await resolveOwnedActiveShop(supabase, user.id);
-  if (!shopAuth.ok) return { ok: false, error: shopAuth.error };
+  // The line is the page's: the owner, a Shop Manager or Marketing saves it. The website stays the owner's.
+  const editor = await resolveShopPageEditor(supabase, user.id, formData.get(DRAWN_FOR_SHOP));
+  if (!editor.ok) return { ok: false, error: editor.error };
+  let note: string | null = null;
 
   const patch: Record<string, unknown> = {};
 
@@ -87,8 +92,12 @@ export async function updatePublicLine(
   }
   if (formData.has('website')) {
     const parsed = parseWebsiteUrl(formData.get('website'));
-    if (!parsed.ok) return { ok: false, error: parsed.error };
-    patch.website = parsed.value;
+    if (editor.owned) {
+      if (!parsed.ok) return { ok: false, error: parsed.error };
+      patch.website = parsed.value;
+    } else if (!parsed.ok || parsed.value !== (profile.website ?? null)) {
+      note = WEBSITE_IS_THE_OWNERS;
+    }
   }
 
   // E2 (2026-09-11) — the card-text integrity gate (owner 2026-07-23 chat;
@@ -114,16 +123,14 @@ export async function updatePublicLine(
 
   // A submission carrying neither key is a no-op, not a write of two NULLs.
   if (Object.keys(patch).length === 0) {
-    return { ok: true, tagline: profile.tagline, website: profile.website };
+    return { ok: true, tagline: profile.tagline, website: profile.website, note };
   }
 
   patch.updated_at = new Date().toISOString();
 
-  const { error } = await shopWriter(supabase, patch)
-    .from('vendor_profiles')
-    .update(patch)
-    .eq('vendor_profile_id', shopAuth.vendorProfileId)
-    .eq('user_id', user.id);
+  const { error } = editor.owned
+    ? await shopWriter(supabase, patch).from('vendor_profiles').update(patch).eq('vendor_profile_id', editor.vendorProfileId).eq('user_id', user.id)
+    : await writeShopPage(supabase, editor, patch);
 
   if (error) {
     return { ok: false, error: shopSaveRefused('shop/public-line-actions.ts', error, 'Only shop admins can change your public line.') };
@@ -168,5 +175,6 @@ export async function updatePublicLine(
     ok: true,
     tagline: 'tagline' in patch ? (patch.tagline as string | null) : profile.tagline,
     website: 'website' in patch ? (patch.website as string | null) : profile.website,
+    note,
   };
 }

@@ -793,7 +793,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
             </SubmitButton>
           </StayForm>
           <p className="w-full text-xs text-ink/45">
-            Accepting tells {businessName} you&rsquo;re going with this — it doesn&rsquo;t
+            Accepting tells {businessName} you accept this price. Nothing is booked, and it doesn&rsquo;t
             charge you anything.
           </p>
           {/* 📜 Terms at Accept (Unichat part H2, 20 Nov 2026): said beside the press, only when this quote states terms. */}

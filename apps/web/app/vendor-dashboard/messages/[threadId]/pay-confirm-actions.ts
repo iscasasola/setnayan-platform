@@ -15,6 +15,7 @@
  * inside the RPC; a failed notify must never roll it back.
  */
 
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { routes } from '@/lib/routes';
 import { revalidatePath } from 'next/cache';
@@ -112,6 +113,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<PaymentA
   // touch the row, but RPC EXECUTE is granted to authenticated, so call it via
   // the authed client — the function runs as definer + reads auth.uid() = us.
   const wasUnconfirmed = pay.vendor_confirmed_at == null;
+  await tellIfThisBookingIsAPlace(pay.vendor_id);
   const { error } = await supabase.rpc('confirm_vendor_payment', {
     p_payment_id: paymentId,
   });
@@ -218,6 +220,7 @@ export async function refuseVendorPayment(formData: FormData): Promise<PaymentAn
     .maybeSingle();
   if (!ev || ev.marketplace_vendor_id !== profile.vendor_profile_id) return;
 
+  await tellIfThisBookingIsAPlace(pay.vendor_id);
   const { data, error } = await supabase.rpc('refuse_vendor_payment', {
     p_payment_id: paymentId,
     p_reason: reason,

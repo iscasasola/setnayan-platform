@@ -35,7 +35,9 @@ import {
   papicLabel,
 } from '@/lib/event-answers';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
-import { pickVenueBookingRows, type VenueBookingRow } from '@/lib/event-venues';
+import { bookedPlaceLine } from '@/lib/venue-pin-door';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments } from '@/lib/booked-by-payment';
+import { coord, pickVenueBookingRows, pickVenueBookings, standingVenueBookings, type EventVenueColumns, type VenueBookingRow, type VenueBookingRows } from '@/lib/event-venues';
 import { planGroupLabelForCategory } from '@/lib/lock-impact-inputs';
 import { CEREMONY_LABEL, VENUE_LABEL, titleCase } from '@/lib/personalized-menu';
 import { CEREMONY_VENUE_SETTING_SHORT_LABEL } from '@/lib/venue-settings';
@@ -142,6 +144,9 @@ export const metadata = { title: 'Event Details' };
  * showed its SETTING ("Banquet hall") as the venue, and the copy said
  * "vendors". Venues now come from the confirmed bookings themselves.
  */
+/** The suppliers with their payments, and the contact card of one the hosts added by hand. */
+type DetailsVendorRows = Array<VenueBookingRows[number] & { card?: { address: string | null; address_latitude: unknown; address_longitude: unknown } | null }>;
+
 export default async function EventDetailsPage({
   params,
   searchParams,
@@ -168,7 +173,8 @@ export default async function EventDetailsPage({
         'guest_list_edit_deadline, adaptive_pricing_mode, monogram_text, invite_theme, role_palette, ' +
         'site_font_key, site_button_style, site_button_color, site_bg_music_r2_key, site_bg_music_enabled, landing_page_hero_image_url, ' +
         'setnayan_ai_active, planning_mode, rsvp_ask_config, love_story, dress_code_config, special_message, ' +
-        'std_film_ceremony_name, std_film_venue_name, venue_name, ' +
+        'std_film_ceremony_name, std_film_venue_name, venue_name, venue_address, venue_latitude, venue_longitude, ' +
+        'ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude, ' +
         // 🗂 The onboarding's last answers, each in its own column (owner 2026-10-02).
         'papic_on, gifts_on, logo_wanted, cover_photo_wanted, ' +
         // 🪪 The logo row's thumbnail ("Your logo", 3 Dec 2026) — the logo guests see.
@@ -271,12 +277,12 @@ export default async function EventDetailsPage({
             .from('event_vendors')
             .select(
               'vendor_id, category, status, vendor_name, updated_at, archived_at, manual_vendor_id, ' +
-                'source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id',
+                `source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id, ${BOOKED_BY_PAYMENT_EMBED}, card:event_manual_vendors(address, address_latitude, address_longitude)`,
             )
             .eq('event_id', eventId)
             .is('archived_at', null);
           if (error) throw new Error(error.message);
-          return (data ?? []) as unknown as (VenueBookingRow & { vendor_id: string })[];
+          return (data ?? []) as unknown as DetailsVendorRows;
         })(),
       ),
       settle(fetchScheduleBlocks(supabase, eventId)),
@@ -328,7 +334,11 @@ export default async function EventDetailsPage({
   // The governed facts (kind · date · guest estimate) lock to support once any
   // supplier is confirmed — the same rule `GovernedFields` enforces.
   const bookingLocks = lockedSuppliers.length > 0;
-  const venuesWon = vendorsRead.ok ? pickVenueBookingRows(vendorsRead.v) : { ceremony: null, reception: null };
+  const venuesWon = vendorsRead.ok ? pickVenueBookingRows(withEmbeddedPayments(vendorsRead.v)) : { ceremony: null, reception: null };
+  // 📍 A paid venue with no address gives way to a typed one that has (`standingVenueBookings`): the row says what guests see.
+  const cards = new Map((vendorsRead.ok ? vendorsRead.v : []).flatMap((r) => (r.manual_vendor_id && r.card ? [[r.manual_vendor_id, { address: r.card.address, latitude: coord(r.card.address_latitude), longitude: coord(r.card.address_longitude) }] as const] : [])));
+  const venueAt = pickVenueBookings([venuesWon.ceremony, venuesWon.reception].filter((r) => r !== null), { manual: cards });
+  const venuesStand = standingVenueBookings(venueAt, e as EventVenueColumns);
 
   // ── The look (as drafted) ─────────────────────────────────────────────────
   // 💎 Part by part (owner 2026-10-22): "Event Pro · Active" is everything; a Pro theme is gate 13 — the Style part's,
@@ -441,6 +451,7 @@ export default async function EventDetailsPage({
     typed: string | null,
     setting: string | null,
   ) => {
+    const typedStands = Boolean(row && !venuesStand[slot]);
     const settingWord =
       slot === 'ceremony'
         ? setting
@@ -449,6 +460,9 @@ export default async function EventDetailsPage({
         : setting
           ? (VENUE_LABEL[setting] ?? titleCase(setting))
           : null;
+    if (row && typedStands) {
+      return { value: row.vendor_name, hint: [bookedPlaceLine(typed || 'the place you typed', false), settingWord].filter(Boolean).join(' · '), locked: false };
+    }
     if (row) {
       return {
         value: row.vendor_name,

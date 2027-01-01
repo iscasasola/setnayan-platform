@@ -287,6 +287,8 @@ const FUNCTION_EXCEPTIONS: Record<string, string> = {
   ensure_papic_board: 'fills the standard photo board; it takes no choice, and is refused where Photos is Off',
   expire_lapsed_quotes: 'marks quotes past their own Valid until, whoever reads them first',
   host_agree_coordinator_access: 'the hosts only (current_couple_event_ids)',
+  hosts_leave_supplier: 'the hosts only (current_couple_event_ids)',
+  hosts_still_have_supplier: 'the hosts only (current_couple_event_ids)',
   set_coordinator_colour_access: 'the hosts only (colour_access_caller_is_couple)',
   set_supplier_where: 'the hosts only (current_couple_event_ids)',
   supplier_scan_ready: 'the booked shop’s own scanner',
@@ -345,7 +347,7 @@ const CALLED_WITH_THE_PART_OFF = [
 ];
 
 /** The hosts alone: no seat gets past the first line (current_couple_event_ids). */
-const THE_COUPLE_ONLY = ['work_credit_host', 'work_credit_price'];
+const THE_COUPLE_ONLY = ['hosts_leave_supplier', 'hosts_still_have_supplier', 'work_credit_host', 'work_credit_price'];
 
 /** Of no part, so no part opens it to a helper: called by each kind of helper in event-group-chats-and-a-private-line-to-several. */
 const OF_NO_PART = ['chat_group_add'];

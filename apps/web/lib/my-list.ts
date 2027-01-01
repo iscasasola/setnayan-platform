@@ -31,6 +31,7 @@ import type { HomeMoneyRead } from './home-facts';
 /** A refused money read on the Suppliers tab: said, never ₱0. */
 export const TO_PAY_UNREAD = 'Couldn’t read what’s to pay';
 import { formatCount } from './format-number';
+import { leftLine } from './left-supplier';
 import { joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
 
 /** Where one supplier stands, as the cart says it — one per row, in this order of weight. */
@@ -221,6 +222,9 @@ export function buildMyList(args: {
   /** 🧾 Suppliers with no shop on Setnayan and a payment the hosts logged (`own_paid`) → what is still owed; null = the
    *  money could not be read. Their row says that, never "Pay the reservation fee", and opens the hosts' own record. */
   ownPaidOwedPhp?: ReadonlyMap<string, number | null>;
+  /** 🚪 Suppliers with no shop here whom the hosts left → what was paid; null = this person doesn't see payments, or unread.
+   *  "You left · ₱10,000 paid", and the row opens the hosts' own record, where "We still have them" stands. */
+  leftPaidPhp?: ReadonlyMap<string, number | null>;
   /** 📦 Lines of a booked package → "part of <package>" (`lib/package-part.ts`). */
   partOfByVendorId?: Readonly<Record<string, string>>;
   /** 🤝 Bookings registered after the event → their review page, or null once it is written (`teamRows`' own answer). */
@@ -254,6 +258,7 @@ export function buildMyList(args: {
         const state = listStateOf({ v, standing, inAskedPackage: pack !== undefined, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) || args.ownPaidOwedPhp?.get(v.vendorId) === null });
         const owedPhp = args.ownPaidOwedPhp?.get(v.vendorId);
         const ownPaid = owedPhp !== undefined;
+        const left = args.leftPaidPhp?.has(v.vendorId) === true;
         const locked = state === 'booked' || state === 'to_pay';
         const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
         const inAsk = state === 'asked' ? pack : undefined;
@@ -272,17 +277,19 @@ export function buildMyList(args: {
           ...(ownPaid && state === 'to_pay' ? { line: owedPhp === null ? TO_PAY_UNREAD : `${formatPhp(owedPhp)} still to pay` } : {}),
           ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
+          ...(left ? { line: leftLine(args.leftPaidPhp?.get(v.vendorId) ?? null) } : {}),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,
-          href: review ?? (inAsk ? routes.dashboard.vendors.packages.detail(args.eventId, inAsk.bookingId) : null) ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
+          href: review ?? (left ? routes.dashboard.vendors.workspace(args.eventId, v.vendorId) : null) ?? (inAsk ? routes.dashboard.vendors.packages.detail(args.eventId, inAsk.bookingId) : null) ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
           marketplaceVendorId: v.marketplaceVendorId,
           threadId: v.threadId,
           chatHref: v.threadId ? routes.dashboard.messages.detail(args.eventId, v.threadId) : null,
           // A booking outranks the calendar: only a supplier still in play is said to be taken.
           // The card's own predicate (`isUnavailableOnDate`): a couple's own pending ask is never "taken".
-          takenOn: state !== 'booked' && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
-          link: linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true),
-          ownRecord: v.marketplaceVendorId == null ? ownRecordLine(state === 'booked' || ownPaid) : null,
+          takenOn: state !== 'booked' && !left && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
+          // A link sent before the hosts left asks nothing any more; one that was answered still says so.
+          link: notSentAnyMore(left, linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true)),
+          ownRecord: v.marketplaceVendorId == null && !left ? ownRecordLine(state === 'booked' || ownPaid) : null,
           ...(ownPaid ? { ownPaid } : {}),
           quotePhp: quoteOf(standing),
         };
@@ -311,6 +318,11 @@ export function linkOf(
   if (!s) return null;
   if (v.marketplaceVendorId != null && s.key !== 'joined') return null;
   return { key: s.key, line: s.key === 'joined' ? joinedLine(hasOwnCard) : s.line, tone: s.tone };
+}
+
+/** The hosts left a supplier who has no shop here: only that they joined is still worth saying. */
+function notSentAnyMore(left: boolean, link: ListRow['link']): ListRow['link'] {
+  return left && link !== null && link !== 'unread' && link.key !== 'joined' ? null : link;
 }
 
 /** "1 not asked yet" — beside the checkout. */

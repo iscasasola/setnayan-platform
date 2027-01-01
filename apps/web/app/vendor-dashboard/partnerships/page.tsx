@@ -46,6 +46,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchShopTrust, TRUSTED_BY_UNREADABLE } from '@/lib/vendor-trusted-by';
 import { PreferredSupplierCard, type AddableShop } from './_components/preferred-supplier-card';
 import { PartnerRemoveRow } from './_components/partner-remove-row';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 // The TAB keeps its shipped word (review 19 Nov: the owner ruled "Trusted partners" for the tie and the page section,
 // not the tab — renaming the tab is an open owner question).
@@ -93,6 +94,9 @@ type Props = {
 const WAITING_FOR_FIRST_EVENT = 'Waiting for your first event together';
 
 export default async function VendorPartnershipsPage({ searchParams }: Props) {
+  const shut = await shopPageLock('Partnerships');
+  if (shut) return shut;
+
   const sp = await searchParams;
 
   const supabase = await createClient();

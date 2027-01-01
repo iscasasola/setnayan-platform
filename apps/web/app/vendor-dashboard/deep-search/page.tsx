@@ -18,6 +18,7 @@ import { SharePdfButton } from '@/app/_components/share-pdf-button';
 import { DeepSearchRunner } from './_components/deep-search-runner';
 import { DossierView } from './_components/dossier-view';
 import { ReadFailedNote } from '../_components/set-two/read-failed';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 /**
  * /vendor-dashboard/deep-search — the Deep Search surface (owner-locked
@@ -71,6 +72,9 @@ type DossierRow = {
 };
 
 export default async function VendorDeepSearchPage() {
+  const shut = await shopPageLock('Deep Search');
+  if (shut) return shut;
+
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');

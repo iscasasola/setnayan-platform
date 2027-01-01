@@ -52,4 +52,7 @@ begin
 -- Shapes the filler cannot guess.
 insert into public.event_colour_changes (event_id, vendor_id, domain, target_kind, target_key, new_value, actor_kind, actor_user_id)
 values (current_setting('sweep.event')::uuid, gen_random_uuid(), 'decor', 'room_dressing', 'linen', '#a1b2c3', 'coordinator', gen_random_uuid());
+-- No shop means that the hosts left a supplier who has none (a check over two columns).
+insert into public.booking_end_asks (event_id, event_vendor_id, asked_side, reason, answer_until, state, closed_at)
+select event_id, vendor_id, 'couple', 'sweep', now(), 'ended_by_hosts', now() from public.event_vendors where event_id = current_setting('sweep.event')::uuid limit 1;
 set local session_replication_role = origin;

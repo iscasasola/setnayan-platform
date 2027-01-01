@@ -45,7 +45,7 @@ test('1 · a face sheet opens and closes without asking the server', () => {
 
 test('2 · the address still opens a sheet on arrival', () => {
   assert.match(COVER, /logo: \['view', 'logo'\],\s*cover: \['view', 'cover'\],\s*name: \['edit', 'name'\],\s*details: \['edit', 'details'\],\s*about: \['edit', 'about'\],/, 'a sheet lost its address');
-  assert.match(COVER, /const inAddress = sheetInAddress\(params\);\s*const \[sheet, setSheet\] = useState<FaceSheet \| null>\(inAddress\);/, 'a deep link no longer opens its sheet');
+  assert.match(COVER, /const asked = sheetInAddress\(params\);[\s\S]{0,400}const inAddress = asked && \([^;]*\) \? asked : null;\s*const \[sheet, setSheet\] = useState<FaceSheet \| null>\(inAddress\);/, 'a deep link no longer opens its sheet');
   assert.match(COVER, /useEffect\(\(\) => setSheet\(inAddress\), \[inAddress\]\);/, 'the sheet no longer follows its address');
 });
 

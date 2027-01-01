@@ -18,7 +18,7 @@ import { PickSheetContext, pickOpensAsSheet } from '../../website/editor/_compon
 import { SP_ROWS_ROW } from '@/lib/maker-stage-room';
 import { FileUpload } from '@/app/_components/file-upload';
 import type { VenueChoice, VenuePinSource, VenueSlotKey } from '@/lib/event-venues';
-import { shopPinLine, venuePinDoor } from '@/lib/venue-pin-door';
+import { bookedPlaceLine, shopPinLine, venuePinDoor } from '@/lib/venue-pin-door';
 import { ManualVenuePin, ShopPinNote } from '../../_components/venue-pin-part';
 import { useStudioActions } from './studio-actions-context';
 import { sceneBackgroundPathPrefix } from '@/lib/scene-media-choices';
@@ -609,6 +609,8 @@ export type VenueSlot = {
     pinFrom?: VenuePinSource | null;
     /** The booking (`event_vendors.vendor_id`) — the manual card's pin is saved through it. */
     vendorId?: string | null;
+    /** The typed place the guests read while this one has no address (`standingVenueBookings`). */
+    standsInstead?: string | null;
   } | null;
   /** The `events` columns this card's own details draft into (`HUB_DRAFT_VENUE_COLUMNS`). */
   columns: {
@@ -813,7 +815,7 @@ export function VenuesEditor({
                   <p className="text-sm font-medium text-ink">{s.booked.name}</p>
                   {s.booked.address ? <p className="text-xs text-ink/65">{s.booked.address}</p> : null}
                   <p className="mt-1 text-[11.5px] text-ink/55">
-                    Booked · follows the booking{s.booked.pin && doorOf(s) !== 'shop' ? ' · pinned on the map' : ''}
+                    {bookedPlaceLine(s.booked.standsInstead, s.booked.pin !== null && doorOf(s) !== 'shop', doorOf(s) === 'manual' && !s.booked.address && !s.booked.pin ? s.booked.name : null)}
                   </p>
                   {doorOf(s) === 'shop' ? <ShopPinNote shop={s.booked.name} pinned={s.booked.pin != null} /> : null}
                 </div>
@@ -846,6 +848,7 @@ export function VenuesEditor({
                   initialPin={v.pin}
                   hideHints
                   onChange={(next) => edit(s.slot, next)}
+                  placeName={v.name}
                   pinLocked={doorOf(s) === 'shop' && s.booked ? shopPinLine(s.booked.name, s.booked.pin != null) : null}
                 />
               </>

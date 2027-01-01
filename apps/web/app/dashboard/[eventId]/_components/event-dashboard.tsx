@@ -139,6 +139,7 @@ import {
 } from '@/lib/budget-tile-committed';
 import { querySponsorGuests } from '@/lib/sponsor-guests';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { isPlaceholderEmail } from '@/lib/anon-onboarding';
 
 /**
  * <EventDashboard> — the couple's event dashboard, extracted verbatim from the
@@ -652,12 +653,14 @@ export async function EventDashboard({
           m.display_label ??
           seatAccessWord(m.role_subtype) ??
           (isRoleSubtype(m.role_subtype) ? ROLE_SUBTYPE_LABEL[m.role_subtype] : 'Host');
+        // Someone planning without an account yet has a stand-in address, which is nobody's name.
+        const emailOf = (id: string) => (isPlaceholderEmail(usersById[id]?.email) ? 'No account yet' : usersById[id]?.email);
         return [
           ...owners.map((m) => ({
             key: `member-${m.user_id}`,
             name:
               usersById[m.user_id]?.display_name ??
-              usersById[m.user_id]?.email ??
+              emailOf(m.user_id) ??
               'Event owner',
             roleLabel: creatorIds.has(m.user_id) ? CREATOR_WORD : 'Owner',
             state: 'active' as const,
@@ -666,7 +669,7 @@ export async function EventDashboard({
             key: m.moderator_id,
             name:
               (m.user_id
-                ? (usersById[m.user_id]?.display_name ?? usersById[m.user_id]?.email)
+                ? (usersById[m.user_id]?.display_name ?? emailOf(m.user_id))
                 : null) ??
               m.invitation_email ??
               'Host',

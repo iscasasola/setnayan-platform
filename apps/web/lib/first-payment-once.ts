@@ -78,7 +78,7 @@ export function firstPaymentRecordedAt(mark: FirstPaymentMark, rowThere: boolean
 /** What the shop reads when it answers a first payment that is not there. The mark went with the row = it was removed. */
 export const NO_FIRST_PAYMENT_WORDS = {
   takenBack: 'The couple took this payment back.',
-  noRow: 'There is no payment on this booking. Ask the couple to record it again.',
+  noRow: 'There is no payment on this booking. Ask the hosts to record it again.',
   unread: 'We couldn’t check this payment, so nothing was saved. Try again.',
 } as const;
 

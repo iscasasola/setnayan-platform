@@ -689,7 +689,7 @@ export async function disconnectPatiktokTiktok(formData: FormData) {
     .eq('user_id', user.id)
     .maybeSingle();
   if (!membership || membership.member_type !== 'couple') {
-    throw new Error('Only the couple can disconnect TikTok for this event');
+    throw new Error('Only the hosts can disconnect TikTok for this event');
   }
 
   const admin = createAdminClient();

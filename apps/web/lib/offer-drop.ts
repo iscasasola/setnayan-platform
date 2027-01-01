@@ -114,7 +114,7 @@ export function applyRefusalWords(message: string | null | undefined): string {
   const m = message ?? '';
   if (m.includes('OFFER_DROP_EXPIRED')) return 'This offer’s Good-until day has passed — ask again.';
   if (m.includes('OFFER_ENDED')) return 'This offer has ended — ask the supplier for a new one.';
-  if (m.includes('NOT_THE_COUPLE')) return 'Only the couple applies an offer to their quote.';
+  if (m.includes('NOT_THE_COUPLE')) return 'Only the hosts apply an offer to their quote.';
   if (m.includes('NO_LIVE_QUOTE')) return 'There is no quote to apply it to yet.';
   if (m.includes('QUOTE_EXPIRED')) return 'Your quote’s Valid until has passed — ask for a new quote first.';
   if (m.includes('DEAL_LOCKED')) return 'This booking is confirmed — changes go through a change request now.';

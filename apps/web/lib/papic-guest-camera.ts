@@ -88,7 +88,7 @@ export function checkGuestCredits(text: string): string | null {
 export function guestCameraRefusal(code: string): string {
   switch (code) {
     case 'not_a_couple':
-      return 'Only the couple can set a guest’s camera.';
+      return 'Only the hosts can set a guest’s camera.';
     case 'still_asking':
       return 'They are still asking to join. Let them in first, then set their camera.';
     case 'list_unread':

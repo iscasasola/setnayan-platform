@@ -68,7 +68,7 @@ export async function GET(req: Request, { params }: Params) {
 
   const access = await resolveBudgetVisibility(supabase, eventId, user.id);
   if (!access.mayRead) {
-    return new NextResponse("The budget isn't shared with you. Ask the couple for budget access.", {
+    return new NextResponse("The budget isn't shared with you. Ask the hosts for budget access.", {
       status: 403,
     });
   }

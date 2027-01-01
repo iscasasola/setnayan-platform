@@ -456,7 +456,7 @@ export type NotificationType =
   | 'date_change_closed'
   | 'date_moved'
   /* The shared Papic pot is empty and guests are being refused AT THE
-     CELEBRATION. Only the couple can top it up, and before this nothing
+     CELEBRATION. Only the hosts can top it up, and before this nothing
      anywhere told them — the guest's own screen was the only place the fact
      appeared. Emailed (EMAIL_ENABLED_TYPES), never marketing-gated. */
   | 'papic_pool_spent'

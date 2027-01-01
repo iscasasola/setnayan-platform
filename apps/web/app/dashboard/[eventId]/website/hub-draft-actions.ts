@@ -215,7 +215,7 @@ export async function hubDraftAction(
     if (intent === 'peek') {
       const on = formData.get('on') === '1';
       if (!(await writeChaptersPeek(supabase, eventId, on))) {
-        return { ok: false, intent, error: 'Only the couple can peek — nothing was changed.' };
+        return { ok: false, intent, error: 'Only the hosts can peek — nothing was changed.' };
       }
       revalidatePath(`/dashboard/${eventId}/memories`);
       return done();

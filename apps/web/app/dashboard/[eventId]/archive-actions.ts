@@ -93,7 +93,7 @@ export async function setEventArchived(formData: FormData): Promise<ArchiveResul
     return {
       ok: false,
       code: 'unauthorized',
-      message: 'Only the couple can put this event away.',
+      message: 'Only the hosts can put this event away.',
     };
   }
 

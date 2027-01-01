@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   if (!membership || membership.member_type !== 'couple') {
     return NextResponse.json(
-      { error: 'Only the couple can disconnect Google Drive for this event' },
+      { error: 'Only the hosts can disconnect Google Drive for this event' },
       { status: 403 },
     );
   }

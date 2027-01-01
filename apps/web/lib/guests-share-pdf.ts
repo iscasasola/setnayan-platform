@@ -51,12 +51,12 @@ export type GuestsShareDoor = { ok: false; status: 403 | 404; words: string } | 
 export function guestsShareDoor(viewer: EventViewer, doc: GuestsShareDocKey): GuestsShareDoor {
   if (!viewer.isCouple && viewer.delegatePermissions === null) return { ok: false, status: 404, words: 'Event not found.' };
   if (isDelegateWithoutArea(viewer, 'guest_list')) {
-    return { ok: false, status: 403, words: "The guest list isn't shared with you. Ask the couple for guest list access." };
+    return { ok: false, status: 403, words: "The guest list isn't shared with you. Ask the hosts for guest list access." };
   }
-  if (doc === 'march' && !viewer.isCouple) return { ok: false, status: 403, words: 'Only the couple can share the march.' };
+  if (doc === 'march' && !viewer.isCouple) return { ok: false, status: 403, words: 'Only the hosts can share the march.' };
   const tables = !isDelegateWithoutArea(viewer, 'seat_plan');
   if (doc === 'table-list' && !tables) {
-    return { ok: false, status: 403, words: "The seat plan isn't shared with you. Ask the couple for seat plan access." };
+    return { ok: false, status: 403, words: "The seat plan isn't shared with you. Ask the hosts for seat plan access." };
   }
   return { ok: true, tables };
 }

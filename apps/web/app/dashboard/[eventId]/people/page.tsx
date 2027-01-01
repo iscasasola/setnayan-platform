@@ -217,7 +217,7 @@ export default async function EventPeoplePage({ params }: Props) {
         // person who can change it — never a create-CTA for somebody else's list.
         <div className="sn-tile p-5">
           <p className="text-sm text-ink/70">
-            None of this event&rsquo;s lists are shared with you. Ask the couple if you
+            None of this event&rsquo;s lists are shared with you. Ask the hosts if you
             need to see who is coming.
           </p>
         </div>

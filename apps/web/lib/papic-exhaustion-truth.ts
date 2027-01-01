@@ -134,14 +134,14 @@ export function exhaustionDetail(
       'The credits added to this camera are spent, and a camera’s own credits don’t come back.',
       opts.buyOffered
         ? 'Add more credits below, or ask the couple to top up this camera.'
-        : 'Ask the couple to add more credits to this camera.',
+        : 'Ask the hosts to add more credits to this camera.',
     ].join(' ');
   }
   return [
     'Everybody here shares one set of credits and they’re all spent. The shared set doesn’t refill.',
     opts.buyOffered
-      ? 'Only the couple can add more to it — or you can add your own credits below.'
-      : 'Only the couple can add more.',
+      ? 'Only the hosts can add more to it — or you can add your own credits below.'
+      : 'Only the hosts can add more.',
   ].join(' ');
 }
 

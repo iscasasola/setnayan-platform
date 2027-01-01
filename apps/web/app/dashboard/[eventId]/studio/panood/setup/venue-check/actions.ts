@@ -116,7 +116,7 @@ async function startCheck(eventId: string): Promise<StartVenueCheckResult> {
     logQueryError('venueCheck.start', error, { event_id: eventId }, 'graceful_degrade');
     // 42501 is RLS saying no — this person is not on the event's team. Anything else is a failed write.
     return error?.code === '42501'
-      ? { ok: false, error: 'Only the couple, their co-hosts and their coordinator can run this check.' }
+      ? { ok: false, error: 'Only the hosts and their coordinator can run this check.' }
       : { ok: false, error: 'We couldn’t start the check. Try again.' };
   }
   const checkId = (data as { check_id: string }).check_id;

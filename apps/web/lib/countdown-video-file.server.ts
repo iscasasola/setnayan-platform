@@ -89,7 +89,7 @@ async function openGate(eventId: string): Promise<
   const user = await getCurrentUser();
   if (!user) return { ok: false, reason: 'Sign in again, then try.' };
   const who = await viewerCoupleOrAdmin(eventId);
-  if (!who) return { ok: false, reason: 'Only the couple can do this.' };
+  if (!who) return { ok: false, reason: 'Only the hosts can do this.' };
   // An admin who is not on the event has no host entitlement client (it refuses them) — the service role, as the
   // download door below already reads with.
   const service = who === 'couple' ? await eventEntitlementClient(eventId) : createAdminClient();

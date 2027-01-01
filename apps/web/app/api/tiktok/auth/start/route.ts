@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
     .maybeSingle();
   if (!membership || membership.member_type !== 'couple') {
     return NextResponse.json(
-      { error: 'Only the couple can connect TikTok for this event' },
+      { error: 'Only the hosts can connect TikTok for this event' },
       { status: 403 },
     );
   }

@@ -53,7 +53,7 @@ export async function InvitePanel({
         .maybeSingle()
     : { data: null };
   if (!membership) {
-    return <p className="mt-6 text-center text-sm text-ink/70">Only the couple can change the guest setup.</p>;
+    return <p className="mt-6 text-center text-sm text-ink/70">Only the hosts can change the guest setup.</p>;
   }
 
   const [eventRes, draft, guests, finalize, oneLink, livePax] = await Promise.all([

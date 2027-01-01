@@ -965,7 +965,7 @@ export async function updateEventMatchCriteria(
     }
     // 🪤 A zero-row UPDATE is success-shaped: RLS lets only the couple write `events`, so a coordinator lands here.
     if (!moved || moved.length === 0) {
-      return { ok: false, code: 'unauthorized', message: 'Only the couple can change the kind of this event.' };
+      return { ok: false, code: 'unauthorized', message: 'Only the hosts can change the kind of this event.' };
     }
     const { error: kindAuditError } = await createAdminClient().from('admin_audit_log').insert({
       action: 'event_type_switched',
@@ -1003,7 +1003,7 @@ export async function updateEventMatchCriteria(
     return {
       ok: false,
       code: 'unauthorized',
-      message: 'Only the couple can change the budget for this event',
+      message: 'Only the hosts can change the budget for this event',
     };
   }
 

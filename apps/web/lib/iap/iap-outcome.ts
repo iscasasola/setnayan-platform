@@ -62,7 +62,7 @@ const START_COPY: Record<IapStartRefusal, string> = {
   unavailable: 'This is not available in the app right now.',
   sign_in: 'Sign in to your account to buy this.',
   not_member: 'You can only buy this for an event you are part of.',
-  couple_only: 'Only the couple can add credits.',
+  couple_only: 'Only the hosts can add credits.',
   no_money_consent: 'The couple has not given you permission to pay for this event.',
   not_on_sale: 'This is not on sale right now.',
   event_over: 'Your day is over — this can no longer be added.',

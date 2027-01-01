@@ -910,7 +910,7 @@ export async function generateEventConnections(
       .is('removed_at', null)
       .maybeSingle(),
   ]);
-  if (!couple && !mod) return { ok: false, error: 'Only the couple can do this.' };
+  if (!couple && !mod) return { ok: false, error: 'Only the hosts can do this.' };
 
   const { data, error } = await supabase.rpc('generate_event_connections', {
     p_event_id: eventId,

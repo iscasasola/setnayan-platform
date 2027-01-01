@@ -16,7 +16,7 @@ const PHOTO_DELIVERY_WORDS: StayWords = {
   refuse: (q) => {
     const release = q.get('release_error');
     if (release) return plainRefusal(release, NOTHING_CHANGED);
-    if (q.get('sync_mode_error') === 'not_a_couple') return 'Only the couple can change how photos reach your Drive.';
+    if (q.get('sync_mode_error') === 'not_a_couple') return 'Only the hosts can change how photos reach your Drive.';
     return null;
   },
 };

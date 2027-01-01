@@ -79,7 +79,7 @@ export async function sendCoordinatorBroadcast(
   // resolver uses, and revokes the browser's privilege to name either.
   const authority = await resolveBroadcastAuthority(supabase, eventId, user.id);
   if (!authority.canSend) {
-    return { ok: false, error: 'Only the couple or their coordinator can broadcast.' };
+    return { ok: false, error: 'Only the hosts or their coordinator can broadcast.' };
   }
 
   // sender_user_id / sender_role are NOT sent — `authenticated` holds no INSERT

@@ -772,13 +772,18 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   const eventHasHappened = standing.phase === 'after';
   const activeChannel = PUBLIC_SITE_PAGES.find((p) => p.phaseParam === standing.stage) ?? null;
 
+  /* 🚪 Some of the doors below open for the hosts alone: their pages send everybody else back to Today. A coordinator or
+     a helper is not handed a door that turns them away. */
+  const isHostHere = (membership as { member_type?: string | null } | null)?.member_type === 'couple';
+
   type Service = {
     key: string;
     name: string;
     blurb: string;
     owned: boolean;
     launchLabel: string;
-    launchHref: string;
+    /** Null = that page opens for the hosts only, and this reader isn't one. */
+    launchHref: string | null;
     addHref: string;
     Icon: LucideIcon;
   };
@@ -833,7 +838,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
           : 'Hand a camera to anyone you trust and the day gets caught from every angle.',
       owned: hasPapic,
       launchLabel: 'Hand out cameras',
-      launchHref: `${base}/studio/papic/crew`,
+      launchHref: isHostHere ? `${base}/studio/papic/crew` : null,
       addHref: papicCardHref(eventId),
       Icon: Camera,
     },
@@ -905,9 +910,9 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     (await getHostUserId(eventId)) !== null;
 
   const setOnce: Array<{ key: string; label: string; hint: string; href: string }> = [
-    { key: 'editor', label: 'The page itself', hint: 'Copy, photos, colours, music', href: `${base}/website/editor` },
+    ...(isHostHere ? [{ key: 'editor', label: 'The page itself', hint: 'Copy, photos, colours, music', href: `${base}/website/editor` }] : []),
     { key: 'story', label: 'The story', hint: 'Chapters, guest columns, the album', href: `${base}/story` },
-    ...(eventRow?.event_type === 'wedding'
+    ...(isHostHere && eventRow?.event_type === 'wedding'
       ? [{ key: 'ourstory', label: 'Our story', hint: 'How you met, the spark, the yes', href: `${base}/website/our-story` }]
       : []),
     ...(guestColumnsOn
@@ -929,7 +934,9 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
       each. This one was already in that state before the fold — it simply had
       no hub entry to lose.
     */
-    { key: 'stories', label: 'Stories about your day', hint: 'Choose which supplier stories appear on your page', href: `${base}/website/stories` },
+    ...(isHostHere
+      ? [{ key: 'stories', label: 'Stories about your day', hint: 'Choose which supplier stories appear on your page', href: `${base}/website/stories` }]
+      : []),
     { key: 'guests', label: 'Guests and replies', hint: 'Names, invites, who is coming', href: `${base}/guests` },
     { key: 'schedule', label: 'The running order', hint: 'What happens, and when', href: `${base}/schedule` },
     /*
@@ -940,7 +947,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
       names on the couple's own side.
     */
     ...(websiteOn
-      ? [{ key: 'pabuya', label: 'E-Gifts', hint: 'Your own GCash, Maya or bank account', href: `${base}/pabuya` }]
+      ? [{ key: 'pabuya', label: 'E-Gifts', hint: isHostHere ? 'Your own GCash, Maya or bank account' : 'Where guests send a gift to the hosts', href: `${base}/pabuya` }]
       : []),
     ...(savesPrints ? [{ key: 'prints', label: 'Prints', hint: 'Invitations, signs, lists and tickets to save', href: printsPageHref(eventId) }] : []),
   ];
@@ -1020,7 +1027,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
            stage, and the stage is a client component. A component crossing
            server→client took production down on 2026-09-23. */
         stages={PUBLIC_SITE_PAGES.map((page) => ({ phase: page.phaseParam, blurb: page.blurb }))}
-        editHref={`${base}/website/editor`}
+        editHref={isHostHere ? `${base}/website/editor` : null}
         rolesByPhase={roleViewsByPhase}
         armedRole={armedRole}
         /* EH5 · channel 4 opens a workroom — same tab, the SHIPPED route. */
@@ -1135,7 +1142,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
                       <p className="text-xs text-ink/55">{s.blurb}</p>
                     </div>
                   </div>
-                  {s.owned ? (
+                  {s.owned && !s.launchHref ? null : s.owned && s.launchHref ? (
                     /* ⛔ NO CONFIRMATION DIALOG. One press, at a ceremony. */
                     <Link
                       href={s.launchHref}

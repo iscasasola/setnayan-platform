@@ -24,3 +24,10 @@ test('the papers rows ask for nothing that was sent and promise no badge', () =>
   assert.match(src('app/vendor-dashboard/shop/_components/shop-settings-rows.tsx'), /badge=\{docsChecking \? null : docs\.permit\.badge/);
   assert.doesNotMatch(src('app/vendor-dashboard/shop/_components/verify-section.tsx'), /badge stays either way/);
 });
+
+test('the Hub’s page hands a coordinator or a helper no door that is the hosts’ alone', () => {
+  const page = src('app/dashboard/[eventId]/launch/page.tsx');
+  assert.match(page, /const isHostHere = \(membership as [^)]*\)\?\.member_type === 'couple';/);
+  for (const door of [/isHostHere \? \[\{ key: 'editor'/, /isHostHere && eventRow\?\.event_type === 'wedding'\s*\? \[\{ key: 'ourstory'/, /isHostHere\s*\? \[\{ key: 'stories'/, /isHostHere \? `\$\{base\}\/studio\/papic\/crew` : null/, /editHref=\{isHostHere \? `/])
+    assert.match(page, door);
+});

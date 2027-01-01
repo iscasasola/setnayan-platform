@@ -5,5 +5,6 @@
 - The clock on the live page keeps a space between its words for a screen reader.
 - A booked client without a chat reads what is agreed on their Details.
 - While Setnayan checks a shop's papers, the permit row doesn't ask to renew again, and the papers page makes no promise about the badge.
+- The Event Hub page shows a coordinator or a helper only the doors that open for them.
 
 SPEC IMPACT: None.

@@ -718,6 +718,10 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
      through, so the switch's state and what the page drew cannot disagree. */
   const freeSwitch = await viewAsFreeSwitch();
 
+  /* 🚪 Some of the doors below open for the hosts alone: their pages send everybody else back to Today. A coordinator or
+     a helper is not handed a door that turns them away. */
+  const isHostHere = (membership as { member_type?: string | null } | null)?.member_type === 'couple';
+
   /*
     ─── VIEW AS ──────────────────────────────────────────────────────────────
     Owner 2026-09-02: "make sure it also has view as (they pick what each role
@@ -737,11 +741,12 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     either way: even with the flag on, the seat-holder door is the FABRICATED
     sample that `lib/simulated-guest-preview.ts` already ships.
   */
+  // "You" and "Coordinator" are written to the hosts; who doesn't host looks at the page as the people it is for.
   const offeredRoles = hubPreviewRoles({
     memberType: (membership as { member_type?: string | null } | null)?.member_type,
     namedGuestEnabled: hubNamedGuestPreviewEnabled(),
-  });
-  const armedRole = resolveArmedHubRole({ param: search.viewas, offered: offeredRoles });
+  }).filter((role) => isHostHere || (role !== 'host' && role !== 'coordinator'));
+  const armedRole = resolveArmedHubRole({ param: search.viewas ?? (isHostHere ? undefined : 'guest'), offered: offeredRoles });
   /*
     ─── WHO × WHEN ─────────────────────────────────────────────────────────
     Owner 2026-09-24, pointing at "View as" and the four stage cards: *"this 2
@@ -771,10 +776,6 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   */
   const eventHasHappened = standing.phase === 'after';
   const activeChannel = PUBLIC_SITE_PAGES.find((p) => p.phaseParam === standing.stage) ?? null;
-
-  /* 🚪 Some of the doors below open for the hosts alone: their pages send everybody else back to Today. A coordinator or
-     a helper is not handed a door that turns them away. */
-  const isHostHere = (membership as { member_type?: string | null } | null)?.member_type === 'couple';
 
   type Service = {
     key: string;

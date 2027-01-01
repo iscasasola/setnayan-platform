@@ -6,5 +6,6 @@
 - A booked client without a chat reads what is agreed on their Details.
 - While Setnayan checks a shop's papers, the permit row doesn't ask to renew again, and the papers page makes no promise about the badge.
 - The Event Hub page shows a coordinator or a helper only the doors that open for them.
+- There, "View as" opens on a guest for who does not host; the two lines written to the hosts are theirs.
 
 SPEC IMPACT: None.

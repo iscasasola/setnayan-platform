@@ -30,4 +30,7 @@ test('the Hub’s page hands a coordinator or a helper no door that is the hosts
   assert.match(page, /const isHostHere = \(membership as [^)]*\)\?\.member_type === 'couple';/);
   for (const door of [/isHostHere \? \[\{ key: 'editor'/, /isHostHere && eventRow\?\.event_type === 'wedding'\s*\? \[\{ key: 'ourstory'/, /isHostHere\s*\? \[\{ key: 'stories'/, /isHostHere \? `\$\{base\}\/studio\/papic\/crew` : null/, /editHref=\{isHostHere \? `/])
     assert.match(page, door);
+  // "You" and "Coordinator" speak to the hosts: the rest look at the page as its guests do.
+  assert.match(page, /\.filter\(\(role\) => isHostHere \|\| \(role !== 'host' && role !== 'coordinator'\)\)/);
+  assert.match(page, /search\.viewas \?\? \(isHostHere \? undefined : 'guest'\)/);
 });

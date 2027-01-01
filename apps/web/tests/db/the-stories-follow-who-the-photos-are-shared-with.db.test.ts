@@ -120,3 +120,25 @@ test('who does not read a story or a screen does not change one either', async (
   assert.deepEqual(await changes('host'), [1, 1]);
   assert.deepEqual(open, await changes('planner'));
 });
+
+test('a helper the photos are not shared with reads the note they wrote as a guest, and changes none', async () => {
+  const approves = async (who: string, body: string): Promise<number | string> => {
+    await setAuthUid(db, uid[who]!);
+    await db.exec('SAVEPOINT n; SET LOCAL ROLE authenticated');
+    try {
+      return (await db.query(`UPDATE public.photo_messages SET status = 'approved' WHERE event_id = $1 AND body_text = $2 RETURNING 1`, [event, body])).rows.length;
+    } catch (e) {
+      return (e as { code?: string }).code ?? 'refused';
+    } finally {
+      await db.exec('ROLLBACK TO SAVEPOINT n');
+      await setAuthUid(db, null);
+    }
+  };
+  assert.equal(await approves('both', 'Helper waits'), '42501');
+  assert.equal(await approves('both', 'Ana waits'), 0);
+  assert.equal((await reads('both')).notes, 'Helper waits');
+  await photos('both', 'edit');
+  assert.equal(await approves('both', 'Helper waits'), 1);
+  await photos('both', null);
+  assert.equal(await approves('host', 'Ana waits'), 1);
+});

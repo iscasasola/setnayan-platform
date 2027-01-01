@@ -33,7 +33,8 @@ GRANT EXECUTE ON FUNCTION public.photos_not_shared_event_ids() TO authenticated,
 DROP POLICY IF EXISTS ph_open_photo_messages ON public.photo_messages;
 CREATE POLICY ph_open_photo_messages ON public.photo_messages AS RESTRICTIVE FOR ALL TO authenticated
   USING (NOT (event_id IN (SELECT public.photos_not_shared_event_ids()))
-         OR guest_id IN (SELECT public.current_user_guest_ids()));
+         OR guest_id IN (SELECT public.current_user_guest_ids()))
+  WITH CHECK (NOT (event_id IN (SELECT public.photos_not_shared_event_ids())));
 
 DROP POLICY IF EXISTS ph_read_wall_feed ON public.wall_feed;
 CREATE POLICY ph_read_wall_feed ON public.wall_feed AS RESTRICTIVE FOR SELECT TO authenticated

@@ -5,13 +5,16 @@ import { vendorQrGuardRejects } from '@/lib/vendor-qr-media-guard';
 import { VENDOR_QR_MEDIA_ERROR } from '@/lib/vendor-qr-guard-shared';
 import { sanitizeBoothStudioContent, type BoothStudioContent } from '@/lib/booth-studio';
 import { boothStudioEnabled } from '@/lib/booth-studio-flag';
+import { callerClientRefusal, callerDayRefusal } from '@/lib/caller-client-refusal.server';
+import { DAY_ONLY_LOOKS } from '@/lib/vendor-duties';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 
 /**
  * Vendor cocktail-area write actions — thin wrappers over the SECURITY DEFINER
  * RPCs that carry ALL the authorization (booked + eligible category + couple
  * revoke switch + own-booth-only for the booth tier). Nothing here is trusted
- * to gate; the database does. Each returns { ok } or { error } so the client
+ * to gate; the database does. Who of the shop may change this client is asked first
+ * (`callerClientRefusal`): a seat that only looks at clients writes nothing. Each returns { ok } or { error } so the client
  * can roll back an optimistic update.
  */
 
@@ -27,7 +30,7 @@ function rpcError(message: string | undefined): string {
     case 'not_your_booth':
       return 'You can only move your own booth.';
     case 'vendor_edit_off':
-      return 'The couple has turned off supplier editing for this area.';
+      return 'The hosts have turned off supplier editing for this area.';
     case 'too_many_booths':
       return 'This area is full — remove a booth first.';
     case 'too_many_signs':
@@ -36,8 +39,10 @@ function rpcError(message: string | undefined): string {
       return 'Only a supplier account can do that.';
     case 'not_booked':
       return 'You’re not booked on this event yet.';
+    case 'not_your_day':
+      return DAY_ONLY_LOOKS;
     case 'booth_frozen':
-      return 'Booth designs lock 24 hours before the event, so nothing changes under the couple on the day.';
+      return 'Booth designs lock 24 hours before the event, so nothing changes under the hosts on the day.';
     case 'poster_ref_too_long':
       return 'That upload reference is too long. Please re-upload the poster.';
     case 'poster_content_too_large':
@@ -61,6 +66,8 @@ export async function upsertCocktailBooth(
   offerings: string | null = null,
 ): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { data, error } = await supabase.rpc('vendor_upsert_cocktail_booth', {
@@ -84,6 +91,8 @@ export async function moveCocktailBooth(
   y: number,
 ): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_move_cocktail_booth', {
@@ -97,6 +106,8 @@ export async function moveCocktailBooth(
 
 export async function deleteCocktailBooth(eventId: string, boothId: string): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_delete_cocktail_booth', {
@@ -115,6 +126,8 @@ export async function upsertSign(
   rotation: number,
 ): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { data, error } = await supabase.rpc('vendor_upsert_sign', {
@@ -138,6 +151,8 @@ export async function moveSign(
   rotation: number,
 ): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_move_sign', {
@@ -152,6 +167,8 @@ export async function moveSign(
 
 export async function deleteSign(eventId: string, signId: string): Promise<Result> {
   const supabase = await createClient();
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_delete_sign', {
@@ -189,6 +206,8 @@ export async function setBoothPoster(
   }
 
   const supabase = await createClient();
+  const onlyLooks = await callerDayRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_set_booth_poster', {
@@ -224,6 +243,8 @@ export async function setBoothStudioContent(
   }
   const clean = content ? sanitizeBoothStudioContent(content) : null;
   const supabase = await createClient();
+  const onlyLooks = await callerDayRefusal(supabase, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
   const { error } = await supabase.rpc('vendor_set_booth_studio_content', {

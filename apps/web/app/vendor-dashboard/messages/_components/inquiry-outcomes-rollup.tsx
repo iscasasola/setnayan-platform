@@ -109,7 +109,7 @@ export function InquiryOutcomesRollup({
         labelClassName="text-[13px] text-[color:var(--m-slate-2)]"
         align="start"
       >
-        “Won” means the couple booked you — Setnayan settles off-platform, so it’s your signal, not a verified payment.
+        “Won” means the client booked you — Setnayan settles off-platform, so it’s your signal, not a verified payment.
       </InfoTip>
     </section>
   );

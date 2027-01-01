@@ -31,6 +31,11 @@
  * (`payment_refused_at`). A refused payment is a payment the supplier says
  * never reached them.
  *
+ * ── A BOOKING THAT ENDED ──────────────────────────────────────────────────
+ * Once the hosts and the shop ended a booking, or a new date released it, its payments stay on record (a first payment is often
+ * not given back) and book nothing. Only a supplier with a shop can end one: with nobody to answer, the hosts delete the
+ * payment first. Booked again = the stored status says so, as for everybody.
+ *
  * PURE — no I/O. `the-claim-books-asks-and-schedules.test.ts` holds the wiring.
  */
 
@@ -44,6 +49,9 @@ export type BookedByPaymentRow = {
   status: string | null;
   marketplace_vendor_id?: string | null;
   manual_vendor_id?: string | null;
+  /** From {@link BOOKING_ENDS_EMBED}: what was asked about ending it, and the shop's answers to a new date. */
+  booking_ends?: ReadonlyArray<{ state: string | null }> | null;
+  date_answers?: ReadonlyArray<{ answer: string | null }> | null;
 };
 
 export type PaymentFact = {
@@ -63,10 +71,34 @@ export function paidSupplierIds(payments: ReadonlyArray<PaymentFact>): Set<strin
   return ids;
 }
 
+/** The hosts left a supplier who has no shop here (`hosts_leave_supplier`): nobody else could agree. */
+export const HOSTS_LEFT = 'ended_by_hosts';
+
+/**
+ * What ends a booking: the closing words of `booking_end_asks`, and the answers to a new date in `event_date_change_answers`
+ * ('ended' is the answer a booking's end gives to a question that was still open). The database's own rule has the same two lists.
+ */
+export const ENDED_STATES: readonly string[] = ['agreed', 'ended_by_setnayan', HOSTS_LEFT];
+export const RELEASED_ANSWERS: readonly string[] = ['unlocked', 'dropped', 'ended'];
+
+/** Did a booking of this supplier on this event end? */
+export function bookingEnded(row: Pick<BookedByPaymentRow, 'booking_ends' | 'date_answers'>): boolean {
+  return (row.booking_ends ?? []).some((e) => ENDED_STATES.includes(e.state ?? '')) || (row.date_answers ?? []).some((a) => RELEASED_ANSWERS.includes(a.answer ?? ''));
+}
+
+export type EndedFacts = Pick<BookedByPaymentRow, 'booking_ends' | 'date_answers'> & { status?: string | null };
+/** A booking that ended and was not booked again since: its dates stay on record, and none of them is asked for. */
+export const endedForNow = (row: EndedFacts): boolean => !isBookedStatus(row.status) && bookingEnded(row);
+
+/** The hosts left them, and did not book them again since. One who has a shop here is no such supplier any more. */
+export function hostsLeft(row: BookedByPaymentRow): boolean {
+  return !row.marketplace_vendor_id && !isBookedStatus(row.status) && (row.booking_ends ?? []).some((e) => e.state === HOSTS_LEFT);
+}
+
 /** Is this supplier booked — by its status, or (hand-added) by a recorded payment? */
 export function isBookedSupplier(row: BookedByPaymentRow, paid: ReadonlySet<string>): boolean {
   if (isBookedStatus(row.status)) return true;
-  return isHandAdded(row) && paid.has(row.vendor_id);
+  return isHandAdded(row) && paid.has(row.vendor_id) && !bookingEnded(row);
 }
 
 /** True only when the PAYMENT is what makes it booked (the stored status is not a booking). */
@@ -82,11 +114,16 @@ export function bookedByPaymentOnly(row: BookedByPaymentRow, paid: ReadonlySet<s
 export function withBookedByPayment<T extends BookedByPaymentRow>(
   rows: ReadonlyArray<T>,
   payments: ReadonlyArray<PaymentFact> | ReadonlySet<string>,
-): Array<T & { stored_status?: T['status'] }> {
+): Array<T & { stored_status?: T['status']; own_paid?: true; hosts_left?: true }> {
   const paid = payments instanceof Set ? (payments as ReadonlySet<string>) : paidSupplierIds(payments as ReadonlyArray<PaymentFact>);
-  return rows.map((r) =>
-    bookedByPaymentOnly(r, paid) ? { ...r, status: BOOKED_BY_PAYMENT_STATUS as unknown as T['status'], stored_status: r.status } : r,
-  );
+  return rows.map((r) => {
+    // They left them: whatever was paid, nothing is asked for.
+    if (hostsLeft(r)) return { ...r, hosts_left: true as const };
+    // No shop on Setnayan, and a payment is logged: nobody asks for its reservation fee again.
+    const own = !r.marketplace_vendor_id && paid.has(r.vendor_id) ? { own_paid: true as const } : null;
+    if (bookedByPaymentOnly(r, paid)) return { ...r, ...own, status: BOOKED_BY_PAYMENT_STATUS as unknown as T['status'], stored_status: r.status };
+    return own ? { ...r, ...own } : r;
+  });
 }
 
 /** The one word the schedule (and any small label) uses for a supplier's standing. */
@@ -95,11 +132,15 @@ export function supplierStandingWord(row: BookedByPaymentRow, paid: ReadonlySet<
   return isBookedSupplier(row, paid) ? 'Booked' : 'Shortlisted';
 }
 
+/** What ended a booking, read INSIDE an `event_vendors` select. Every read that asks the resolver carries it. */
+export const BOOKING_ENDS_EMBED =
+  'booking_ends:booking_end_asks!booking_end_asks_event_vendor_id_fkey(state),date_answers:event_date_change_answers!event_date_change_answers_event_vendor_id_fkey(answer)';
+
 /**
  * The same payments, read INSIDE an `event_vendors` select (one round trip):
  * `select(\`…, ${BOOKED_BY_PAYMENT_EMBED}\`)` then `withEmbeddedPayments(rows)`.
  */
-export const BOOKED_BY_PAYMENT_EMBED = 'vendor_payments:event_vendor_payments!event_vendor_payments_event_vendor_fk(payment_refused_at)';
+export const BOOKED_BY_PAYMENT_EMBED = `vendor_payments:event_vendor_payments!event_vendor_payments_event_vendor_fk(payment_refused_at),${BOOKING_ENDS_EMBED}`;
 
 export function withEmbeddedPayments<
   T extends BookedByPaymentRow & { vendor_payments?: ReadonlyArray<{ payment_refused_at?: string | null }> | null },

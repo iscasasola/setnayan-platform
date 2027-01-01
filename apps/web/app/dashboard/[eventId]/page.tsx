@@ -1,4 +1,6 @@
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
+import { SafeForm } from './_components/safe-form';
+import { NOT_HEARD_BACK } from '@/app/dashboard/(account)/create-event/error-copy';
 import { partIsClosed } from '@/lib/part-closed.server';
 import { type PapicOutcomes } from './studio/papic/_components/papic-outcome-banners';
 import { withDisplayNames } from '@/lib/table-auto-name';
@@ -89,6 +91,9 @@ import { DATE_FINDER_VALUE } from '@/lib/home-date-finder';
    work". This side-effect import puts the action, and so the editors it draws, in Home's server graph.
    🔒 `_components/the-settings-sheet-is-in-homes-graph.test.ts`. */
 import './_components/open-event-settings';
+import { openEventSettings } from './_components/open-event-settings';
+import { headers } from 'next/headers';
+import { OWN_READ, drawnInAnswerTo } from '@/lib/own-read';
 import { toInviteNames } from '@/lib/guest-roster-view';
 import { homeCoverFor } from '@/lib/home-cover.server';
 import { DateChangeDoorway } from './_components/date-change-doorway';
@@ -658,7 +663,7 @@ export default async function EventHomePage({
           2026-10-30, "THE OWNERS HAVE 24 HOURS TO UNDO"). One read; self-hiding; the database decides who sees which. */}
       <MoodBoardAsksDoorway eventId={eventId} read={moodAsks} />
       {/* 🗓 "Date change: n of N suppliers answered" — self-hiding: renders nothing unless the couple asked booked
-          suppliers to move (owner 2026-10-01, the clashing-date flow). Couple-only by RLS. */}
+          suppliers to move (owner 2026-10-01, the clashing-date flow). For a host only (`readDateChange`). */}
       <DateChangeDoorway eventId={eventId} read={dateChange} />
       {/* "EVENT DAY SOON" was rendering for a full day AFTER the celebration — its own window is T-3d..T+1d and it
           never asked whether the day had been and gone. It is TOLD, from the one resolver. */}
@@ -701,7 +706,8 @@ export default async function EventHomePage({
         person: search.settings === '1' && isUuid(search.person) ? search.person : null,
         landed: search.settings === '1' ? { host_removed: search.host_removed, invite_error: search.invite_error } : null,
         // A fresh server render of Home (a save's redraw) re-reads the open sheet's rows once.
-        renderKey: `${Date.now()}`,
+        // …but not a draw that only came along with the sheet's own read, or it would read itself for ever.
+        renderKey: drawnInAnswerTo(await headers(), openEventSettings) ? OWN_READ : `${Date.now()}`,
       }}
       next={homeNext}
       control={homeControl}
@@ -848,9 +854,10 @@ export default async function EventHomePage({
        *  clone this event's details forward into next year's fresh planning
        *  instance; the guest list starts fresh ("Details, not the guest list"). */}
       {canRecur ? (
-        <form
+        <SafeForm
           action={planNextYearEvent}
-          className="flex items-center gap-3 rounded-xl border border-mulberry/25 bg-mulberry/[0.04] px-4 py-3"
+          notSaved={NOT_HEARD_BACK}
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-mulberry/25 bg-mulberry/[0.04] px-4 py-3"
         >
           <input type="hidden" name="event_id" value={eventId} />
           <span
@@ -859,7 +866,7 @@ export default async function EventHomePage({
           >
             <CalendarPlus className="h-4 w-4" strokeWidth={1.75} />
           </span>
-          <span className="min-w-0 flex-1">
+          <span className="min-w-[12rem] flex-1">
             <span className="block text-sm font-semibold text-ink">
               Make it an annual tradition
             </span>
@@ -874,7 +881,7 @@ export default async function EventHomePage({
           >
             Plan next year
           </SubmitButton>
-        </form>
+        </SafeForm>
       ) : null}
     </>
   );

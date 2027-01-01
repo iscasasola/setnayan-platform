@@ -31,6 +31,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { emitShopNotice } from '@/lib/shop-notice.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientChangeRefusal } from '@/lib/vendor-role';
 import type { NotificationType } from '@/lib/notifications';
 import {
   APPOINTMENT_KIND_LABEL,
@@ -50,6 +51,16 @@ import { revalidationTarget } from '@/lib/return-path';
 import { safeNext } from '@/lib/safe-next';
 import { routes } from '@/lib/routes';
 import { customerCardHref } from '@/lib/upcoming-schedule-door';
+
+/** A refusal is an ANSWER the form keeps under its button (`NotThroughForm`): what was typed stays, nothing moves. */
+type Refused = { status: 'error'; message: string };
+const refused = (message: string): Refused => ({ status: 'error', message });
+const NOT_SAVED = 'We could not save that. Try again.';
+const NOT_FOUND = 'This meeting could not be found. Refresh the page.';
+const PICK_A_TIME = 'Pick a day and a time for the meeting.';
+/** Another screen was first. The page is NOT read again here: the button and these words would go away together. */
+const NO_LONGER_OPEN = 'This meeting was already answered. Refresh the page to see it.';
+const NO_LONGER_LIVE = 'This meeting is already off, or over. Refresh the page to see it.';
 
 function str(v: FormDataEntryValue | null, max = 200): string | null {
   if (typeof v !== 'string') return null;
@@ -190,10 +201,25 @@ async function resolveRole(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   vendorProfileId: string | null,
-): Promise<AppointmentInitiator> {
+  eventId: string,
+): Promise<AppointmentInitiator | Refused> {
   if (!vendorProfileId) return 'couple';
   const profile = await fetchOwnVendorProfile(supabase, userId);
-  return profile?.vendor_profile_id === vendorProfileId ? 'vendor' : 'couple';
+  if (profile?.vendor_profile_id !== vendorProfileId) return 'couple';
+  const refusal = await clientChangeRefusal(supabase, userId, vendorProfileId, eventId);
+  if (!refusal) return 'vendor';
+  // Somebody who only looks at the shop's clients answers no meeting for the shop. On the event themselves (a host, its
+  // coordinator), they answer as what they are there.
+  const { data, error } = await supabase
+    .from('event_members')
+    .select('member_type')
+    .eq('event_id', eventId)
+    .eq('user_id', userId)
+    .in('member_type', ['couple', 'coordinator'])
+    .limit(1);
+  if (error) logQueryError('appointments.resolveRole', error, { event_id: eventId }, 'graceful_degrade');
+  if (data && data.length > 0) return 'couple';
+  return refused(refusal);
 }
 
 /**
@@ -202,7 +228,7 @@ async function resolveRole(
  * 'proposed'; initiated_by = the caller's resolved role; proposed_by_user_id =
  * auth.uid(). Notifies the OTHER party best-effort.
  */
-export async function proposeAppointment(formData: FormData): Promise<void> {
+export async function proposeAppointment(formData: FormData): Promise<void | Refused> {
   const eventId = str(formData.get('event_id'), 64);
   const vendorProfileId = str(formData.get('vendor_profile_id'), 64);
   const returnPath = safeReturnPath(formData.get('return_path'));
@@ -210,7 +236,8 @@ export async function proposeAppointment(formData: FormData): Promise<void> {
   // new is written as 'voice' (owner 2026-10-28: no calls inside Setnayan).
   const kind = postedKindToStored(formData.get('kind'));
   const type = str(formData.get('type'), 60);
-  if (!eventId || !kind || !type) redirect(returnPath);
+  if (!type) return refused('Pick what the meeting is for.');
+  if (!eventId || !kind) return refused(NOT_SAVED);
   // A Virtual meeting is a Jitsi link of ours — made here when the form's is missing or not ours
   // (owner 2026-11-04 "VIRTUAL = JITSI ONLY"). Nothing another app's is ever written.
   const virtualLocation = kind === 'video' ? virtualLocationFromForm(formData) : null;
@@ -221,11 +248,12 @@ export async function proposeAppointment(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const initiatedBy = await resolveRole(supabase, user.id, vendorProfileId);
-
   // Custom meetings require a free-text name.
   const customLabel = type === 'custom' ? str(formData.get('custom_label'), 120) : null;
-  if (type === 'custom' && !customLabel) redirect(returnPath);
+  if (type === 'custom' && !customLabel) return refused('Give the meeting a name.');
+
+  const initiatedBy = await resolveRole(supabase, user.id, vendorProfileId, eventId);
+  if (typeof initiatedBy !== 'string') return initiatedBy;
 
   const { error } = await supabase.from('event_appointments').insert({
     event_id: eventId,
@@ -248,8 +276,8 @@ export async function proposeAppointment(formData: FormData): Promise<void> {
 
   // Said, never swallowed: the form keeps what was typed and shows its one plain line.
   if (error) {
-    logQueryError('proposeAppointment', error, { event_id: eventId }, 'will_throw');
-    throw new Error('The meeting was not proposed.');
+    logQueryError('proposeAppointment', error, { event_id: eventId });
+    return refused(NOT_SAVED);
   }
   {
     const label = str(formData.get('label'), 120) ?? customLabel ?? type;
@@ -273,7 +301,7 @@ export async function proposeAppointment(formData: FormData): Promise<void> {
  * flips initiated_by to the responder and keeps the row proposed). Notifies the
  * other side best-effort.
  */
-export async function respondAppointment(formData: FormData): Promise<void> {
+export async function respondAppointment(formData: FormData): Promise<void | Refused> {
   // Withdraw / Cancel meeting ride this export (decision=cancel) instead of an export of their own: every
   // exported server action is one Vercel route (lint-server-action-budget.mjs), and createMeetingRoom needed the slot.
   if (formData.get('decision') === 'cancel') return cancelAppointment(formData);
@@ -286,7 +314,7 @@ export async function respondAppointment(formData: FormData): Promise<void> {
     decisionRaw === 'confirm' || decisionRaw === 'decline' || decisionRaw === 'propose_new'
       ? decisionRaw
       : null;
-  if (!appointmentId || !eventId || !decision) redirect(returnPath);
+  if (!appointmentId || !eventId || !decision) return refused(NOT_FOUND);
 
   const supabase = await createClient();
   const {
@@ -294,11 +322,12 @@ export async function respondAppointment(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const actorRole = await resolveRole(supabase, user.id, vendorProfileId);
+  const actorRole = await resolveRole(supabase, user.id, vendorProfileId, eventId);
+  if (typeof actorRole !== 'string') return actorRole;
 
   // Read the current row (RLS-scoped) to enforce the counterparty rule + the
   // single-winner precondition, and to build a readable notification label.
-  const { data: apptRow } = await supabase
+  const { data: apptRow, error: readErr } = await supabase
     .from('event_appointments')
     .select('status, initiated_by, type, custom_label, kind, scheduled_at')
     .eq('appointment_id', appointmentId)
@@ -313,10 +342,14 @@ export async function respondAppointment(formData: FormData): Promise<void> {
         scheduled_at: string | null;
       }
     | null;
+  if (readErr) {
+    logQueryError('respondAppointment.read', readErr, { event_id: eventId });
+    return refused(NOT_SAVED);
+  }
+  if (!appt) return refused(NOT_FOUND);
   // Act only on a live proposal you did NOT author.
-  if (!appt || appt.status !== 'proposed' || appt.initiated_by === actorRole) {
-    revalidatePath(revalidationTarget(returnPath));
-    redirect(returnPath);
+  if (appt.status !== 'proposed' || appt.initiated_by === actorRole) {
+    return refused(appt.status === 'proposed' ? 'A new time was already sent. The other side answers now.' : NO_LONGER_OPEN);
   }
 
   const label =
@@ -333,7 +366,7 @@ export async function respondAppointment(formData: FormData): Promise<void> {
     // propose_new — carry a fresh time, flip authorship to the responder, and
     // keep the row proposed so the original proposer confirms next.
     const newAt = toIso(formData.get('scheduled_at'));
-    if (!newAt) redirect(returnPath);
+    if (!newAt) return refused(PICK_A_TIME);
     // 🔑 KEEP WHAT WE ARE ABOUT TO DESTROY. This UPDATE is the only writer of
     // `scheduled_at` after creation, so without the line below the time a
     // meeting moved FROM is gone forever — and the conversation's Decisions
@@ -352,39 +385,43 @@ export async function respondAppointment(formData: FormData): Promise<void> {
     if (newDuration) update.duration_min = newDuration;
   }
 
-  const { data: updated } = await supabase
+  const { data: updated, error: writeErr } = await supabase
     .from('event_appointments')
     .update(update)
     .eq('appointment_id', appointmentId)
     .eq('status', 'proposed')
     .select('appointment_id');
-
-  // Only notify on a real transition (single-winner: the loser updated 0 rows).
-  if (updated && updated.length > 0) {
-    const otherParty: AppointmentInitiator = actorRole === 'vendor' ? 'couple' : 'vendor';
-    if (decision === 'confirm') {
-      // CONFIRM → the appointment_reminder template (PR 12 follow-up MVP): the
-      // OTHER party (who proposed) gets a "you're confirmed for X on <date>"
-      // notification + branded email. Best-effort — never blocks the write.
-      const kindLabel = (APPOINTMENT_KIND_LABEL[appt!.kind] ?? 'Meeting').toLowerCase();
-      const when = formatWhenManila(appt!.scheduled_at);
-      await notifyOtherParty({
-        party: otherParty,
-        eventId,
-        vendorProfileId,
-        type: 'appointment_reminder',
-        title: `Appointment confirmed: ${label}`,
-        body: `Your ${kindLabel} "${label}" is confirmed for ${when}. Open Schedule in this booking to add it to your calendar, or to join when it starts.`,
-      });
-    } else {
-      const title =
-        decision === 'decline' ? `Meeting declined: ${label}` : `New time proposed: ${label}`;
-      const body =
-        decision === 'propose_new'
-          ? askedTime(toIso(formData.get('scheduled_at')))
-          : 'If you still want to meet, pick another time.';
-      await notifyOtherParty({ party: otherParty, eventId, vendorProfileId, title, body });
-    }
+  if (writeErr) {
+    logQueryError('respondAppointment.write', writeErr, { event_id: eventId });
+    return refused(NOT_SAVED);
+  }
+  // Single-winner: the loser updated 0 rows. Nobody is notified, and the loser is told.
+  if (!updated || updated.length === 0) {
+    return refused(NO_LONGER_OPEN);
+  }
+  const otherParty: AppointmentInitiator = actorRole === 'vendor' ? 'couple' : 'vendor';
+  if (decision === 'confirm') {
+    // CONFIRM → the appointment_reminder template (PR 12 follow-up MVP): the
+    // OTHER party (who proposed) gets a "you're confirmed for X on <date>"
+    // notification + branded email. Best-effort — never blocks the write.
+    const kindLabel = (APPOINTMENT_KIND_LABEL[appt!.kind] ?? 'Meeting').toLowerCase();
+    const when = formatWhenManila(appt!.scheduled_at);
+    await notifyOtherParty({
+      party: otherParty,
+      eventId,
+      vendorProfileId,
+      type: 'appointment_reminder',
+      title: `Appointment confirmed: ${label}`,
+      body: `Your ${kindLabel} "${label}" is confirmed for ${when}. Open Schedule in this booking to add it to your calendar, or to join when it starts.`,
+    });
+  } else {
+    const title =
+      decision === 'decline' ? `Meeting declined: ${label}` : `New time proposed: ${label}`;
+    const body =
+      decision === 'propose_new'
+        ? askedTime(toIso(formData.get('scheduled_at')))
+        : 'If you still want to meet, pick another time.';
+    await notifyOtherParty({ party: otherParty, eventId, vendorProfileId, title, body });
   }
 
   revalidatePath(revalidationTarget(returnPath));
@@ -397,12 +434,12 @@ export async function respondAppointment(formData: FormData): Promise<void> {
  * keeps done/cancelled rows immutable. Notifies the other side best-effort.
  * Reached through respondAppointment with decision=cancel (not exported — see there).
  */
-async function cancelAppointment(formData: FormData): Promise<void> {
+async function cancelAppointment(formData: FormData): Promise<void | Refused> {
   const appointmentId = str(formData.get('appointment_id'), 64);
   const eventId = str(formData.get('event_id'), 64);
   const vendorProfileId = str(formData.get('vendor_profile_id'), 64);
   const returnPath = safeReturnPath(formData.get('return_path'));
-  if (!appointmentId || !eventId) redirect(returnPath);
+  if (!appointmentId || !eventId) return refused(NOT_FOUND);
 
   const supabase = await createClient();
   const {
@@ -410,25 +447,30 @@ async function cancelAppointment(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const actorRole = await resolveRole(supabase, user.id, vendorProfileId);
+  const actorRole = await resolveRole(supabase, user.id, vendorProfileId, eventId);
+  if (typeof actorRole !== 'string') return actorRole;
   const label = str(formData.get('label'), 120) ?? 'appointment';
 
-  const { data: updated } = await supabase
+  const { data: updated, error: writeErr } = await supabase
     .from('event_appointments')
     .update({ status: 'cancelled', updated_at: new Date().toISOString() })
     .eq('appointment_id', appointmentId)
     .in('status', ['proposed', 'confirmed'])
     .select('appointment_id');
-
-  if (updated && updated.length > 0) {
-    await notifyOtherParty({
-      party: actorRole === 'vendor' ? 'couple' : 'vendor',
-      eventId,
-      vendorProfileId,
-      title: `Meeting cancelled: ${label}`,
-      body: 'The other party cancelled this meeting.',
-    });
+  if (writeErr) {
+    logQueryError('cancelAppointment', writeErr, { event_id: eventId });
+    return refused(NOT_SAVED);
   }
+  if (!updated || updated.length === 0) {
+    return refused(NO_LONGER_LIVE);
+  }
+  await notifyOtherParty({
+    party: actorRole === 'vendor' ? 'couple' : 'vendor',
+    eventId,
+    vendorProfileId,
+    title: `Meeting cancelled: ${label}`,
+    body: 'The other party cancelled this meeting.',
+  });
 
   revalidatePath(revalidationTarget(returnPath));
   redirect(returnPath);

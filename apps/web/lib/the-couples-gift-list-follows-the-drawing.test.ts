@@ -437,8 +437,9 @@ test('11 · "Gifts sent to you" is a screen of its own — the rest of E-Gifts s
   assert.match(details, /<div className="flex flex-col gap-3" data-details-egifts="">\s*\{ap\.editors\.gifts\}\s*<StudioTool part="gifts"/, 'the wrapper the rule keys on is gone');
   /* …and the mark it keys on is the one the wish list wears while the gifts screen is open — and only then. */
   const list = flat(LIST);
-  assert.match(list, /if \(allGifts\) \{ return \( <section data-studio-wish-list="gifts" className="flex flex-col"> <GiftsSent/);
+  assert.match(list, /if \(allGifts\) \{ return \( <section ref=\{giftsRef\} data-studio-wish-list="gifts" className="flex scroll-mt-20 flex-col"> <GiftsSent/);
   assert.equal([...list.matchAll(/data-studio-wish-list="gifts"/g)].length, 1);
   /* ✓ Done brings everything back; nothing was unmounted to hide it. */
-  assert.match(list, /onDone=\{\(\) => setAllGifts\(false\)\}/);
+  assert.match(list, /const closeGifts = \(\) => \{ setAllGifts\(false\);/);
+  assert.match(list, /onDone=\{closeGifts\}/);
 });

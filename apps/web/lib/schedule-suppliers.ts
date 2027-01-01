@@ -1,6 +1,7 @@
 import {
   paidSupplierIds,
   supplierStandingWord,
+  type BookedByPaymentRow,
   type SupplierStandingWord,
 } from '@/lib/booked-by-payment';
 import { timesMarkOf, type ScheduleMarkFacts, type TimesMark } from '@/lib/supplier-schedule-marks';
@@ -41,6 +42,9 @@ export type ScheduleSupplierRow = {
   marketplace_vendor_id: string | null;
   manual_vendor_id: string | null;
   vendor_payments?: Array<{ payment_refused_at: string | null }> | null;
+  /** What ended a booking (`bookingEnded`). */
+  booking_ends?: BookedByPaymentRow['booking_ends'];
+  date_answers?: BookedByPaymentRow['date_answers'];
 };
 
 /** Pure: rows (+ shop names by shop id) → what the schedule names. Booked first, then by name. */

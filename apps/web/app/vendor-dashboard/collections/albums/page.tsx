@@ -12,7 +12,9 @@ import { ShopSegments } from '../../shop/_components/shop-segments';
 import { DatesRow } from '../../customers/_components/dates-row';
 import { ToolPin } from '../../_components/tool-page';
 import { albumEventRows } from '@/lib/album-event-rows';
+import { readAllPages } from '@/lib/read-all-pages';
 import { shopGearBody } from '../../shop/_components/shop-settings-body';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Albums by event' };
 
@@ -41,6 +43,9 @@ export default async function AlbumsByEventPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const shut = await shopPageLock('Albums by event');
+  if (shut) return shut;
+
   const sp = await searchParams;
   const supabase = await createClient();
   const user = await getCurrentUser();
@@ -52,17 +57,23 @@ export default async function AlbumsByEventPage({
   const [room, albumRes] = papicOn
     ? await Promise.all([
         fetchVendorRoomEventsDetailed(supabase, profile.vendor_profile_id),
-        supabase
-          .from('vendor_papic_portfolio_photos')
-          .select('event_id')
-          .eq('vendor_profile_id', profile.vendor_profile_id)
-          .is('hidden_at', null),
+        // Read to the end: one request stops at about 1,000 rows, and a short count looks like a true one.
+        readAllPages(async (from, to) => {
+          const { data, error, count } = await supabase
+            .from('vendor_papic_portfolio_photos')
+            .select('event_id', { count: 'exact' })
+            .eq('vendor_profile_id', profile.vendor_profile_id)
+            .is('hidden_at', null)
+            .order('photo_id', { ascending: true })
+            .range(from, to);
+          return { rows: data, error: error?.message ?? null, total: count };
+        }),
       ])
-    : [{ events: [], complete: true }, { data: [], error: null }];
-  if (albumRes.error) logQueryError('AlbumsByEvent.counts', albumRes.error, { vendorId: profile.vendor_profile_id }, 'graceful_degrade');
-  const counts = albumRes.error
+    : [{ events: [], complete: true }, { rows: [], error: null, complete: true }];
+  if (albumRes.error) logQueryError('AlbumsByEvent.counts', new Error(albumRes.error), { vendorId: profile.vendor_profile_id }, 'graceful_degrade');
+  const counts = !albumRes.complete
     ? null
-    : ((albumRes.data ?? []) as { event_id: string }[]).reduce<Record<string, number>>((m, r) => {
+    : (albumRes.rows as { event_id: string }[]).reduce<Record<string, number>>((m, r) => {
         m[r.event_id] = (m[r.event_id] ?? 0) + 1;
         return m;
       }, {});
@@ -95,7 +106,7 @@ export default async function AlbumsByEventPage({
         <ReadFailedNote mark="albums-bookings">We couldn&rsquo;t load your booked events right now.</ReadFailedNote>
       ) : upcoming.length + past.length === 0 ? (
         <TemplateEmpty data="albums">
-          No booked events yet — an album fills when a couple shares their Papic photos with you.
+          No booked events yet — an album fills when a client shares their Papic photos with you.
         </TemplateEmpty>
       ) : (
         <>

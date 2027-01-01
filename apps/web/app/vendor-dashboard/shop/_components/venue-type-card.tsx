@@ -64,7 +64,7 @@ export function VenueTypeCard({ initialVenueType }: { initialVenueType: string |
         labelClassName={SECTION_LABEL}
         align="start"
       >
-        Shown on your public profile and used to match couples searching for your kind of venue. Leave unset and you
+        Shown on your public profile and used to match clients searching for your kind of venue. Leave unset and you
         match every reception style.
       </InfoTip>
 

@@ -267,7 +267,7 @@ function YourCoverage({
             </p>
           </div>
           <div className="space-y-2">
-            <SubLabel>Event types you cater · couples planning these find you</SubLabel>
+            <SubLabel>Event types you cater · clients planning these find you</SubLabel>
             <div className="flex flex-wrap gap-2">
               {allowedEventOptions(eventTypeOptions, open.allowedEventTypes).map((e) => (
                 <CheckChip key={`${open.id}-${e.key}`} name="event_types" value={e.key} defaultChecked={open.eventTypes.includes(e.key)}>

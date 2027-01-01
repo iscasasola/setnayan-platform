@@ -35,6 +35,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2, Lock, ChevronDown, Check, Send, Settings, AlertCircle, Info } from 'lucide-react';
 
@@ -133,6 +134,7 @@ export function PackageEditor({
   initial,
   version,
   frozen,
+  live = false,
   canonicalServices,
   cards,
   shopName,
@@ -146,6 +148,8 @@ export function PackageEditor({
   version?: string;
   /** True when a live booking exists — structure is locked, metadata is not. */
   frozen: boolean;
+  /** Online: couples see it on the shop's page. A new bundle starts offline (its switch is under Service cards). */
+  live?: boolean;
   canonicalServices: { value: string; label: string }[];
   /** The shop's service cards with their prices — `null` = the read was refused (said on the page, never "none"). */
   cards: BundleCard[] | null;
@@ -351,7 +355,7 @@ export function PackageEditor({
         return;
       }
       if (res.status === 'frozen') {
-        setServerError('A couple has booked this bundle, so its contents and price stay as agreed. Nothing was saved. You can still change its name, or make a new bundle.');
+        setServerError('A client has booked this bundle, so its contents and price stay as agreed. Nothing was saved. You can still change its name, or make a new bundle.');
         return;
       }
       if (res.status === 'invalid') {
@@ -453,7 +457,7 @@ export function PackageEditor({
         <ActionButton tone="ok" main icon={Check} label={pending ? 'Saving…' : 'Save to my shop'} onClick={save} waiting={pending || nameFair.length > 0} data-testid="bundle-save" />
         {/* ⏸ NOT WIRED YET, drawn waiting: sending a bundle as a quote must copy each card at its lowest, the extra
             discount and this plan into the quote's own lines (9 Nov freeze ruling) — the quote maker's job, next slice. */}
-        <ActionButton tone="brand" main icon={Send} label="Send to this couple" title="Send to this couple — opens from a couple’s chat, coming next" waiting data-bundle-send="" />
+        <ActionButton tone="brand" main icon={Send} label="Send to this client" title="Send to this client — opens from a client’s chat, coming next" waiting data-bundle-send="" />
       </EqualRow>
     </>
   );
@@ -515,7 +519,16 @@ export function PackageEditor({
           ) : null}
           {saved ? (
             <p role="status" className="flex items-center gap-2 px-4 text-[13px] font-medium text-success-700">
-              <Check aria-hidden className="h-4 w-4" strokeWidth={2} /> Saved · the bundle shows under Bundles.
+              <Check aria-hidden className="h-4 w-4" strokeWidth={2} /> {live ? (
+                'Saved · clients see it on your page.'
+              ) : (
+                <span data-bundle-saved-offline="">
+                  Saved · clients don’t see it yet.{' '}
+                  <Link href="/vendor-dashboard/services#bundles" className="font-semibold text-link underline">
+                    Turn it online
+                  </Link>
+                </span>
+              )}
             </p>
           ) : null}
 
@@ -611,7 +624,7 @@ export function PackageEditor({
           {/* ---- What the couple gets — gathered from the cards, then the extra lines ---- */}
           <div className={topic} data-bundle-gets="">
             <div className={lab}>
-              <span>What the couple gets</span>
+              <span>What the client gets</span>
               <InfoTip label="" ariaLabel="About inclusions" align="end">
                 <span className="block font-semibold">What’s included</span>
                 <span className="mt-1 block">Everything the picked cards include gathers here, merged, each line labelled with its card. Add a line for anything beyond the cards.</span>
@@ -878,7 +891,7 @@ export function PackageEditor({
                   </label>
                   <InfoTip label="" ariaLabel="About money freed" align="end">
                     <span className="block font-semibold">Money freed</span>
-                    <span className="mt-1 block">Off: the couple simply pays less. On: they spend it on something else of yours — so you keep the full price.</span>
+                    <span className="mt-1 block">Off: the client simply pays less. On: they spend it on something else of yours — so you keep the full price.</span>
                   </InfoTip>
                 </div>
               </div>
@@ -887,9 +900,9 @@ export function PackageEditor({
         </div>
 
         {/* ---- What the couple gets, as they will see it — beside the form from 701 ---- */}
-        <aside className="hidden pt-4 tab:block" aria-label="As couples see it">
+        <aside className="hidden pt-4 tab:block" aria-label="As clients see it">
           <div className="sticky top-4 space-y-3 pr-4">
-            <p className={SHEET_LABEL}>As couples see it · live</p>
+            <p className={SHEET_LABEL}>As clients see it · live</p>
             {preview}
           </div>
         </aside>

@@ -73,7 +73,7 @@ function RunOfDay({
 
       {run.empty ? (
         <p className="mt-2 text-sm leading-relaxed text-[color:var(--m-slate-2)]">
-          This trade has no booked moment on this programme — you are seeing the couple’s full night for
+          This trade has no booked moment on this programme — you are seeing the hosts’ full night for
           context.
         </p>
       ) : (
@@ -141,6 +141,7 @@ export function SpecializationSlot({
   coupleName,
   blocks,
   bookedCategories,
+  look = false,
 }: {
   model: DayOfFrameModel;
   eventId: string;
@@ -150,6 +151,8 @@ export function SpecializationSlot({
   blocks?: readonly RunBlock[];
   /** `get_vendor_event_brief().booked_categories` — couple-side vocabulary. */
   bookedCategories?: readonly string[] | null;
+  /** This person reads the day and changes nothing in it. */
+  look?: boolean;
 }) {
   const spec = model.specialization;
   if (!spec) return null; // category has no specialization — generic is the whole kit
@@ -212,6 +215,7 @@ export function SpecializationSlot({
             eventId={eventId}
             vendorProfileId={vendorProfileId}
             coupleName={coupleName}
+            look={look}
           />
         </div>
       ) : spec.state === 'coming_soon' ? (

@@ -29,6 +29,7 @@
  */
 import type { GiftsMode } from '@/lib/event-type-profile';
 import { HUB_SETUP_LOCKED_SCENES, lockedLine } from '@/lib/hub-setup-locks';
+import { entourageWord } from '@/lib/entourage-word';
 import { resolveSiteBodyPlan } from './site-body-plan';
 import {
   WIDGET_PHASES,
@@ -606,7 +607,8 @@ export function makerStageList(input: MakerStageInput): MakerStageList {
     kind: 'fixed',
     key: `f:${k}`,
     fixed: k,
-    label: MAKER_FIXED_LABEL[k].label,
+    // 🕯 A wake's role-holders are its pallbearers (`entourageWord`).
+    label: k === 'entourage' ? entourageWord(input.solemn).the : MAKER_FIXED_LABEL[k].label,
     why: MAKER_FIXED_LABEL[k].why,
   });
 

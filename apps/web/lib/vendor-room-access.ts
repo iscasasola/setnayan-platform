@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchVendorPoolBookingsDetailed } from '@/lib/vendor-schedule';
+import { readCrewDaysOf } from '@/lib/crew-days.server';
 import {
   readClaimedQrEventVendorIds,
   readApprovedClaimEventVendorIds,
@@ -160,6 +161,15 @@ export async function fetchVendorRoomEventsDetailed(
   client: SupabaseClient,
   vendorProfileId: string,
 ): Promise<{ events: VendorRoomEvent[]; complete: boolean }> {
+  // Event Crew have the days the shop gave them, and every list and door asks here. Not read = none, and said.
+  const [room, crewDays] = await Promise.all([readRoomEvents(client, vendorProfileId), readCrewDaysOf(client, vendorProfileId)]);
+  if (crewDays === 'all') return room;
+  if (crewDays === 'unread') return { events: [], complete: false };
+  return { events: room.events.filter((e) => crewDays.has(e.eventId)), complete: room.complete };
+}
+
+/** Every booked day of the shop, whoever asks. */
+async function readRoomEvents(client: SupabaseClient, vendorProfileId: string): Promise<{ events: VendorRoomEvent[]; complete: boolean }> {
   const { bookings: pool, complete: poolComplete } = await fetchVendorPoolBookingsDetailed(client, vendorProfileId);
   const entries: VendorRoomEvent[] = pool.map((b) => ({
     ...b,

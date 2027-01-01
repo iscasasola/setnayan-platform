@@ -45,7 +45,6 @@ import { SupplierThumbRow } from '../../../_components/supplier-thumb-row';
 import { BookingMoneySummary } from '../_components/booking-money-summary';
 import { customerLandingHref } from '../../../customers/anchors';
 import type { ClientRefundView } from '../_components/client-refunds';
-import { refundedTotalPhp } from '@/lib/client-refunds';
 import type { PickedPageProps } from './context';
 
 /** "Oct 3" — the Manila day the couple logged it (the money fold's own words). */
@@ -107,8 +106,8 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
   const cardPath = `/vendor-dashboard/clients/${ctx.eventId}?tab=payments`;
   // Answering a payment they logged asks for nothing, so it stays also where payments are not tracked.
   const logged = money.pending.length > 0 ? (
-    <section id="payment-logged" aria-label="Payments the couple logged" data-client-payment-logged={money.pending.length}>
-      <p className={H}>Payments the couple logged</p>
+    <section id="payment-logged" aria-label="Payments the hosts logged" data-client-payment-logged={money.pending.length}>
+      <p className={H}>Payments the hosts logged</p>
       <ul role="list">
         {money.pending.map((p) => (
           <li key={p.paymentId} className="border-t border-ink/10 py-3 first:border-t-0" data-client-payment-pending={p.paymentId}>
@@ -144,8 +143,8 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
   }
   const view = clientPaymentView({
     ...money,
-    // Paid is what they paid LESS what the shop gave back; a refused refunds read is "part of this couldn't load".
-    refundedPhp: refunds ? (refunds.measured ? refundedTotalPhp(refunds.rows) : null) : 0,
+    // What the shop gave back is off the steps already; a refused list of it is "part of this couldn't load".
+    refundsUnread: refunds ? !refunds.measured : false,
   });
   const nothing = view.plan === null && !view.partial && money.ledgerMoney.rows.length === 0;
   return (

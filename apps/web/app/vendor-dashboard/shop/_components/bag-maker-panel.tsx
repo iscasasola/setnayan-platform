@@ -259,7 +259,7 @@ function BagMakerEditor({ start, saved }: { start: BagShopOptions; saved: boolea
           {o.flowers ? <PriceRow name="Fabric flowers: your price" unit="per bag" price={o.flowers} onChange={(flowers) => patch({ flowers })} data="bag-flowers-price" /> : null}
           <SwitchRow name="Embroidered initials" on={o.initials !== null} onChange={(v) => patch({ initials: v ? { centavos: null } : null })} data="bag-initials" />
           {o.initials ? <PriceRow name="Initials: your price" unit="per bag" price={o.initials} onChange={(initials) => patch({ initials })} data="bag-initials-price" /> : null}
-          <SwitchRow name="The couple’s event monogram" on={o.monogram} onChange={(monogram) => patch({ monogram })} note="Stitched instead of initials, at the initials’ price." data="bag-monogram" />
+          <SwitchRow name="The client’s event monogram" on={o.monogram} onChange={(monogram) => patch({ monogram })} note="Stitched instead of initials, at the initials’ price." data="bag-monogram" />
           <SwitchRow name="Your label inside" on={o.label} onChange={(label) => patch({ label })} data="bag-label" />
         </FormRows>
       </section>

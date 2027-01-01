@@ -12,7 +12,7 @@ import type { SettlePay } from '@/app/_components/payment/settle-pay-by';
  * The figure is `fetchPayableByReference(...).amountPhp` — /pay's own read, so the code in the settle sheet and the
  * code on /pay carry the same digits (never a second money rule). Every OPEN receiving account, in the admin's order
  * (`openAccounts`), gets its amount-carrying code painted HERE on the server (`mintedQrImage`), exactly as /pay and
- * the Papic order page do. Null when the bill cannot be read — the caller then keeps its shipped door to the pay page,
+ * the Papic order page do. Null when the bill cannot be read or is on hold — the caller then keeps its shipped door to the pay page,
  * never a sheet with nothing in it.
  */
 export async function readSettlePay(
@@ -23,7 +23,8 @@ export async function readSettlePay(
 ): Promise<SettlePay | null> {
   if (!referenceCode) return null;
   const payable = await fetchPayableByReference(supabase, referenceCode, viewerUserId).catch(() => null);
-  if (!payable) return null;
+  // On hold, or not checked: nothing to pay now, so no code to pay with.
+  if (!payable || payable.onHold) return null;
   const open = openAccounts(settings);
   const images = await Promise.all(open.map((a) => mintedQrImage(a.qrPayload, payable.amountPhp)));
   return {

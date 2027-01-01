@@ -74,8 +74,9 @@ test('4 · somebody the fee is not billed to never lands on its pay page: the cl
   const theirs = agree.indexOf('fee=${LOCK_AGREE_FEE_THEIRS}');
   const pay = agree.indexOf('redirect(yesLandsOnPayHref(');
   assert.ok(theirs > 0 && theirs < pay, 'the payer must be asked before the pay page');
-  assert.match(agree, /if \(feePayer && feePayer !== user\.id && eventId\) \{\s*redirect\(`\$\{routes\.vendorDashboard\.clients\.detail\(eventId\)\}\?tab=details&lock_agree=ok/);
-  assert.match(agree, /feeBilledUnpaid && feePayer === user\.id && /, 'only the account the fee is billed to goes to the pay page');
+  assert.match(agree, /if \(feePayer && !paysIt && eventId\) \{\s*redirect\(`\$\{routes\.vendorDashboard\.clients\.detail\(eventId\)\}\?tab=details&lock_agree=ok/);
+  assert.match(agree, /const paysIt = feePayer === user\.id \|\| Boolean\(feePayer && feeOrder && \(await paysThisFeeForTheShop\(supabase, feeOrder\)\)\);/, 'the account billed, or who runs the shop');
+  assert.match(agree, /feeBilledUnpaid && paysIt && /, 'only who may open the bill goes to the pay page');
   // The page asks who that is itself: a name never travels in the address.
   const page = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
   assert.match(page, /search\.fee === LOCK_AGREE_FEE_THEIRS \? \(await shopFeePayer\(profile\.vendor_profile_id\)\)\.name : null/);
@@ -89,7 +90,7 @@ test('4 · somebody the fee is not billed to never lands on its pay page: the cl
 test('5 · what that answer says: booked, with whom, who pays, and no door to pay', () => {
   const said = lockAnswerFor(lockAgreeNotice('ok', { feePayer: 'Nena Cruz', bookedWith: 'Ana & Miguel', feeHeld: lockAgreeFeeHeld(LOCK_AGREE_FEE_THEIRS) }), false);
   assert.equal(said?.tone, 'ok');
-  assert.equal(said?.text, 'You’re booked with Ana & Miguel. The couple has been told. Nena Cruz pays the booking fee, not you.');
+  assert.equal(said?.text, 'You’re booked with Ana & Miguel. The hosts have been told. Nena Cruz pays the booking fee, not you.');
   assert.equal(said?.door, undefined);
   // No name to read: the role.
   assert.match(lockAgreeNotice('ok', { feePayer: SHOP_FEE_PAYER, bookedWith: null })?.text ?? '', /^You’re booked\. .* The shop’s owner pays the booking fee, not you\.$/);

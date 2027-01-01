@@ -197,9 +197,9 @@ export function ShopMakers({
   // maker · Payment plan (Templates › Payment Strategies). Each opens what it opened before.
   const hasTemplates = templatesBody !== false && templatesBody !== undefined;
   const list: TemplateTile[] = [
-    ...(formsOn ? [{ id: 'chat_forms' as const, k: 'forms' as const, title: 'Chat forms', sub: formsSub(formsSaved), icon: ClipboardList, head: 'Sent to couples as a chat card' }] : []),
+    ...(formsOn ? [{ id: 'chat_forms' as const, k: 'forms' as const, title: 'Chat forms', sub: formsSub(formsSaved), icon: ClipboardList, head: 'Sent to clients as a chat card' }] : []),
     ...(hasTemplates ? [{ id: 'card_forms' as const, k: 'templates' as const, tpl: 'forms' as const, title: 'Card forms', sub: 'Used on any card', icon: FileText, head: 'Saved once, used on any card' }] : []),
-    ...(offers ? [{ id: 'offers' as const, k: 'offers' as const, title: 'Offer maker', sub: offersSub(offers), icon: Tag, head: 'Couples get the single best offer' }] : []),
+    ...(offers ? [{ id: 'offers' as const, k: 'offers' as const, title: 'Offer maker', sub: offersSub(offers), icon: Tag, head: 'Clients get the single best offer' }] : []),
     ...(hasTemplates ? [{ id: 'plans' as const, k: 'templates' as const, tpl: 'plans' as const, title: 'Payment plans', sub: savedSub(plansSaved), icon: ReceiptText, head: 'Saved once, used on any card' }] : []),
   ];
   const picked = tool ? (tools.find((t) => t.tool.key === tool)?.tool ?? null) : null;
@@ -599,7 +599,7 @@ function ToolBody({ tool, scanners, booked }: { tool: SpecializedTool; scanners:
       ) : booked.length === 0 ? (
         <p className="flex items-start gap-2 py-2 text-[13.5px] text-ink/70" data-tool-no-events="">
           <CalendarDays aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink/70" strokeWidth={1.9} />
-          Runs on your booked events · it shows up here once a couple books you.
+          Runs on your booked events · it shows up here once a client books you.
         </p>
       ) : (
         <ul className="divide-y divide-ink/10">

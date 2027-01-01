@@ -9,7 +9,7 @@ import { CLAIM_WAIT_LINE, CLAIM_WAIT_UNREADABLE, claimWaitTitle, type ClaimWaits
 export function ClaimWaitLines({ read }: { read: ClaimWaitsRead }) {
   if (read.ok && read.waits.length === 0) return null;
   return (
-    <section aria-label="Couples to let you in" className="mb-3 divide-y divide-ink/10 border-b border-ink/10">
+    <section aria-label="Clients to let you in" className="mb-3 divide-y divide-ink/10 border-b border-ink/10">
       {read.ok ? (
         read.waits.map((w) => (
           <div key={w.requestId} className="flex items-start gap-3 py-3">

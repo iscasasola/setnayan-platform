@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { packageCalled } from './client-words';
 import { moneyStep, moneyStepLine } from './accepted-quote-terms';
 import { bookingCostWrite } from './booking-cost-write';
 import { PACKAGE_PRICE_WORDS, packagePriceOf, pricedInPackageWords } from './package-part';
@@ -68,7 +69,7 @@ test('a package with no payment dates says so, and says nothing of it beside its
 
 test('a line of a booked package asks for no price, and none is saved on it', () => {
   assert.equal(pricedInPackageWords({ packageName: 'Garden table', main: null }), 'Its price is in Garden table, on the package’s main line.');
-  assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx'), /paymentModeSection = paidOnMainLine \|\| \(!showManualCosting && !packagePrice\) \? quoteCostingSection/);
+  assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx'), /paymentModeSection = left \? null : paidOnMainLine \|\| \(!showManualCosting && !packagePrice\) \? quoteCostingSection/);
   const save = src('app', 'dashboard', '[eventId]', 'vendors', 'actions.ts');
   // A package that could not be read: the function leaves, by an answer or a throw, before it writes anything.
   const costs = save.slice(save.indexOf('export async function updateVendorCosts('));
@@ -101,4 +102,13 @@ test('a package’s price stands and the rest of the form still saves', () => {
   const page = src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx');
   assert.match(page, /packagePrice === 'asked' && isHost \? \( <WithdrawAskButton/);
   assert.ok(page.indexOf('{moneyHidden ? hostsOnlyPanel : statusSection}') < page.lastIndexOf('{moneyHidden ? null : paymentModeSection}'), '“Propose a change” stands above the price');
+});
+
+test('a package whose name ends in "package" is not called one twice', () => {
+  assert.equal(packageCalled('Full Day'), 'Full Day package');
+  assert.equal(packageCalled('Dinner Package '), 'Dinner Package');
+  for (const f of [src('lib', 'booking-cancelled-notice.server.ts'), src('lib', 'vendor-autoreply', 'answer.ts')]) {
+    assert.match(f, /\$\{packageCalled\(/);
+    assert.doesNotMatch(f, /ame\} package\b/);
+  }
 });

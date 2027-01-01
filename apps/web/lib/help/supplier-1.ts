@@ -70,7 +70,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // app/vendor/claim/[token]/page.tsx "No duplicate profile created.", "This invite link has expired."; claim-parts.tsx "I'm not this supplier"
         slug: 'supplier-claim-link',
         title: 'Suppliers: I was sent a link to claim a shop. What is it?',
-        body: 'A couple who added you to their event, or the Setnayan team, can make a shop for you and send you a link to claim it. Open the link to claim it and sign up, or sign in if you already have an account. If you already run a shop, connecting the link adds that couple to your Clients at the Inquiry stage — no second shop is made. If the shop is not yours, tap I’m not this supplier. A link that was already claimed, has expired or was declined says so when you open it.',
+        body: 'A client who added you to their event, or the Setnayan team, can make a shop for you and send you a link to claim it. Open the link to claim it and sign up, or sign in if you already have an account. If you already run a shop, connecting the link adds that client to your Clients at the Inquiry stage — no second shop is made. If the shop is not yours, tap I’m not this supplier. A link that was already claimed, has expired or was declined says so when you open it.',
       },
     ],
   },
@@ -89,7 +89,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // app/vendor-dashboard/_components/supplier-today-screen.tsx "Nothing is ANSWERED here any more"
         slug: 'supplier-today-opens-the-page',
         title: 'Suppliers: can I answer an inquiry right on Today?',
-        body: 'No — Today is the list of what is waiting, and each row opens the page where you answer it: a couple’s ask opens their chat in Clients, a missing document opens your documents, and so on.',
+        body: 'No — Today is the list of what is waiting, and each row opens the page where you answer it: a client’s ask opens their chat in Clients, a missing document opens your documents, and so on.',
       },
       {
         // app/vendor-dashboard/page.tsx "a shop not yet approved"; lib/vendor-first-steps.server.ts `if (verified) return null;`
@@ -124,9 +124,9 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
       },
       {
         // lib/findable-shop.ts — DECISION_LOG 2026-11-15 "Verified only"; for-suppliers plan-table-data.ts FREE_FINDABLE
-        slug: 'supplier-when-couples-find-you',
-        title: 'Suppliers: when can couples find my shop?',
-        body: 'Before Setnayan verifies you, couples reach your shop by its own link and QR code — they can message and book you there. Once you are verified, your shop also shows in Discover and Suppliers › Find, with its verified mark.',
+        slug: 'supplier-when-clients-find-you',
+        title: 'Suppliers: when can clients find my shop?',
+        body: 'Before Setnayan verifies you, clients reach your shop by its own link and QR code — they can message and book you there. Once you are verified, your shop also shows in Discover and Suppliers › Find, with its verified mark.',
       },
     ],
   },
@@ -172,7 +172,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // Until 2026-11-18 this said a booking was refused before verification and the shop "always" showed in search — both false.
         slug: 'supplier-what-verified-changes',
         title: 'Suppliers: what changes once I am verified?',
-        body: 'Your shop starts showing in search, Discover and Suppliers › Find, with its verified mark, and the not-yet-verified notice leaves your page. Before that, couples reach you only through your own link or QR — they can still message and book you there. Your shop name, address and web address are then changed only by request, so couples can trust what they booked.',
+        body: 'Your shop starts showing in search, Discover and Suppliers › Find, with its verified mark, and the not-yet-verified notice leaves your page. Before that, clients reach you only through your own link or QR — they can still message and book you there. Your shop name, address and web address are then changed only by request, so clients can trust what they booked.',
       },
     ],
   },
@@ -184,14 +184,14 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
       {
         // app/vendor-dashboard/website/_components/page-parts.tsx `title=` strings; shop-sections.ts page: 'Page'
         slug: 'supplier-edit-your-page',
-        title: 'Suppliers: where do I change what couples see?',
+        title: 'Suppliers: where do I change what clients see?',
         body: 'Shop › Page. It holds your details, cover photo, About, the services shown first, photos and videos, reviews and stories, where you work, awards and badges, your colour, and your web address.',
       },
       {
         // page-parts.tsx "not on your page until you Apply", 'Your page is updated — couples see it now.', "View my page", "Share my page"
         slug: 'supplier-apply-your-page',
-        title: 'Suppliers: why don’t couples see my changes yet?',
-        body: 'Changes to your page wait as a draft until you tap Apply — a changed part says it is not on your page until you Apply. Once you apply, couples see it at once (or, if Setnayan has not listed your shop yet, as soon as it does). Use View my page to check it and Share my page to send the link.',
+        title: 'Suppliers: why don’t clients see my changes yet?',
+        body: 'Changes to your page wait as a draft until you tap Apply — a changed part says it is not on your page until you Apply. Once you apply, clients see it at once (or, if Setnayan has not listed your shop yet, as soon as it does). Use View my page to check it and Share my page to send the link.',
       },
       {
         // page-parts.tsx "Use as cover", "Add photos to your collections first"
@@ -201,16 +201,16 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
       },
       {
         // app/v/[slug]/_components/shop-section-bar.tsx; app/v/[slug]/page.tsx 'Price on request'
-        slug: 'supplier-what-couples-see',
-        title: 'Suppliers: what does a couple see on my page?',
+        slug: 'supplier-what-clients-see',
+        title: 'Suppliers: what does a client see on my page?',
         body: 'Your shop’s sections — About, Services, Portfolio and Reviews — and one Inquire button that opens a chat with you. Each card shows its price as “from” its starting price, or Price on request. A shop not yet verified also shows a short notice saying so.',
         appBody: "Your shop’s sections — About, Services, Portfolio and Reviews — and one Inquire button that opens a chat with you. A shop not yet verified also shows a short notice saying so.",
       },
       {
         // lib/supplier-qr-codes.ts `OWN_LINK_SRC = 'own'`, `ownPageUrl`; lib/booking-fee-disclosure.ts own clients
         slug: 'supplier-your-own-link',
-        title: 'Suppliers: does a couple who comes from my own QR count as Setnayan’s?',
-        body: 'No. Your QR from setup and the links you share from your page are marked as yours, so a couple who reaches you through them is brought by you. ' + FEE_FREE_RULE,
+        title: 'Suppliers: does a client who comes from my own QR count as Setnayan’s?',
+        body: 'No. Your QR from setup and the links you share from your page are marked as yours, so a client who reaches you through them is brought by you. ' + FEE_FREE_RULE,
       },
     ],
   },
@@ -223,15 +223,15 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // app/vendor-dashboard/services/_components/canvas-maker.tsx field labels; shop-sections.ts 'Bundles and services'
         slug: 'supplier-add-a-service-card',
         title: 'Suppliers: how do I add a service?',
-        body: 'Open Shop › Bundles and services and make a card. Give it a service name, how the price works, a cover photo and what it is about. Extras are optional add-ons a couple can pick, each with its own price. More settings holds the rest — schedule, discounts, what’s included, crew and transport, booking terms, the payment schedule, who it is for, and the events and faiths you serve.',
+        body: 'Open Shop › Bundles and services and make a card. Give it a service name, how the price works, a cover photo and what it is about. Extras are optional add-ons a client can pick, each with its own price. More settings holds the rest — schedule, discounts, what’s included, crew and transport, booking terms, the payment schedule, who it is for, and the events and faiths you serve.',
         appBody: "Open Shop › Bundles and services and make a card. Give it a service name, a cover photo and what it is about. More settings holds the rest — schedule, what’s included, crew and transport, booking terms, who it is for, and the events and faiths you serve.",
       },
       {
         // lib/service-publish-gate.ts "a PRICE", "a COVER PHOTO and WHAT'S INCLUDED"; canvas-maker.tsx "Couples can see it", "Hidden cards keep their bookings"
         slug: 'supplier-card-goes-live',
-        title: 'Suppliers: why can’t couples see my card?',
-        body: 'A card shows once it has a name, a price, a cover photo and what’s included, and its Couples can see it switch is on. Turn the switch off to hide a card at any time — a hidden card keeps its bookings.',
-        appBody: "A card shows once it is complete — its name, cover photo and what’s included all filled in — and its Couples can see it switch is on. Turn the switch off to hide a card at any time — a hidden card keeps its bookings.",
+        title: 'Suppliers: why can’t clients see my card?',
+        body: 'A card shows once it has a name, a price, a cover photo and what’s included, and its Clients can see it switch is on. Turn the switch off to hide a card at any time — a hidden card keeps its bookings.',
+        appBody: "A card shows once it is complete — its name, cover photo and what’s included all filled in — and its Clients can see it switch is on. Turn the switch off to hide a card at any time — a hidden card keeps its bookings.",
       },
       {
         // canvas-maker.tsx label="How many events a day can this service take?", "Slot name"; services/actions.ts `bookingsPerDatePlanRefusal`
@@ -243,11 +243,11 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // pricing-basis-editor.tsx `PRICING_BASIS_OPTIONS`; canvas-maker.tsx 'One price'; claim-door.tsx "Minimum guests", "Minimum hours", "Each extra hour"
         slug: 'supplier-how-the-price-works',
         title: 'Suppliers: what are the ways to charge for a card?',
-        body: 'Three. One price — a flat price, with how many guests it covers and what each extra guest costs. Per guest — a rate per head with a minimum number of guests, as catering and mobile bars price. Per hour — a rate by time with a minimum number of hours and what each extra hour costs. Couples see the price as “from”, and your final price is still the quote you agree with them.',
-        appBody: "Each card says how you charge: one amount for the whole service, by the number of guests with a minimum, or by the hour with a minimum number of hours. What you finally agree is still the quote you send the couple.",
+        body: 'Three. One price — a flat price, with how many guests it covers and what each extra guest costs. Per guest — a rate per head with a minimum number of guests, as catering and mobile bars price. Per hour — a rate by time with a minimum number of hours and what each extra hour costs. Clients see the price as “from”, and your final price is still the quote you agree with them.',
+        appBody: "Each card says how you charge: one amount for the whole service, by the number of guests with a minimum, or by the hour with a minimum number of hours. What you finally agree is still the quote you send the hosts.",
       },
       {
-        // services/actions.ts 'Your plan allows … per category', 'Your plan covers … Upgrade to list under more.'; lib/vendor-tier-caps.ts TIER_CAPS
+        // services/actions.ts 'Your plan allows … per category', 'Your plan covers … This service needs a bigger plan.'; lib/vendor-tier-caps.ts TIER_CAPS
         slug: 'supplier-cards-per-category',
         title: 'Suppliers: is there a limit to how many cards I can add?',
         body: 'Your plan sets how many cards you can put up in each category and how many categories you list under. When you reach the limit, the card maker tells you and offers a higher plan. What each plan allows is in the plan table on the For suppliers page.',
@@ -263,8 +263,8 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // app/vendor-dashboard/settings/settings-rows.ts 'They ask · you agree · the fee · they are told'; lib/booking-fee-lock.ts `decideLockFee`
         slug: 'how-booking-works',
         title: 'Suppliers: how does a booking work?',
-        body: 'They ask · you agree · the fee · they are told. A couple asks you from your page or their event. You agree on the details and the price in your chat and send your quote. When both of you agree, the booking is made — and if Setnayan brought you that couple, the booking fee is due then. The couple is told the booking is confirmed, and they pay you directly, as you agreed.',
-        appBody: "They ask · you agree · the fee · they are told. A couple asks you from your page or their event. You agree on the details in your chat and send your quote. When both of you agree, the booking is made, and the couple is told it is confirmed.",
+        body: 'They ask · you agree · the fee · they are told. A client asks you from your page or their event. You agree on the details and the price in your chat and send your quote. When both of you agree, the booking is made — and if Setnayan brought you that client, the booking fee is due then. The hosts are told the booking is confirmed, and they pay you directly, as you agreed.',
+        appBody: "They ask · you agree · the fee · they are told. A client asks you from your page or their event. You agree on the details in your chat and send your quote. When both of you agree, the booking is made, and the hosts are told it is confirmed.",
       },
       {
         // lib/booking-fee-who-words.ts FEE_FREE_RULE — 20 Nov: there is no free first booking any more

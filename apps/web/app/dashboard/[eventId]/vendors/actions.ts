@@ -8,13 +8,25 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
+import { isBookedStatus } from '@/lib/booked-status';
+import type { BookingEndOutcome } from '@/lib/booking-end';
+import { leftSaid, type LeftSaid } from '@/lib/left-supplier';
+import { logQueryError } from '@/lib/supabase/error-detect';
+import { runBookingEnd } from '@/lib/booking-end.server';
+import { formatPhp } from '@/lib/php';
+import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
+import { SENT_FIELD, repeatWords, savedAlreadyAs } from '@/lib/sent-once-words';
+import { theChangeAlreadyThere } from '@/lib/shop-change-order.server';
 import { AGREED_PRICE_REFUSED, agreedPriceWords } from '@/lib/agreed-price';
 import { readAgreedPriceStands } from '@/lib/agreed-price.server';
+import { NOBODY_ANSWERS_A_CHANGE } from '@/lib/change-order-answer';
 import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
 import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
+import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { whyBookingNotTakenBack, type CancelRefusal } from '@/lib/booking-cancel-refusal';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
 import {
@@ -31,6 +43,7 @@ import { revalidatePath } from 'next/cache';
 import { ANSWER_IN_PLACE_FIELD, answersInPlace } from '@/lib/answer-in-place';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThePlacesChange, tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { readCoverCatalog, type CoverCatalogRead } from '@/lib/cover-catalog.server';
 import { categoryKeyForAdd, homeTileForRow } from '@/lib/shortlist-taxonomy';
 import { getTaxonomy } from '@/lib/taxonomy-db';
@@ -168,10 +181,30 @@ import {
   type EditablePlanRow,
 } from '@/lib/self-added-payment-plan';
 import { lastPlanReplot } from '@/lib/plan-replot';
+import { COSTS_START_FIELD, costLines, costsTouched } from '@/lib/costs-from-base';
+import {
+  DETAILS_START_FIELD,
+  DETAIL_BOXES,
+  PAY_WAYS_START_FIELD,
+  PLACE_BOXES,
+  PLAN_BOXES,
+  PLAN_EDITED_FIELD,
+  PLAN_START_FIELD,
+  SHEET_RELOAD,
+  detailsStart,
+  isBoxes,
+  nextRecordStart,
+  planStartOf,
+  readJson,
+  recordStart,
+  recordWork,
+  typedLines,
+} from '@/lib/record-save';
+import { CARD_BASE_FIELD, CARD_OPENED_FIELD } from '@/lib/card-merge-fields';
 import { PLAN_PAYMENT_COLUMNS, planMoney, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
 import { budgetPaymentProofPolicy, parseClientRef } from '@/lib/r2-client-ref';
-import { readPayWaysForRecord, writePayWaysToContactCard } from '@/lib/self-added-pay-ways.server';
+import { contactCardHasPayWays, readPayWaysForRecord, writePayWaysToContactCard } from '@/lib/self-added-pay-ways.server';
 import {
   PAY_WAYS_PRESENT_FIELD,
   PAY_WAY_NEEDED_WORDS,
@@ -186,6 +219,7 @@ import { readOneBookingMoney } from '@/lib/event-vendor-money';
 import { bookingCostWrite, totalDiffers } from '@/lib/booking-cost-write';
 import { floorFlagOf, floorFlagWords } from '@/lib/change-floor';
 import { pieceBookingIdsOf } from '@/lib/piece-seats';
+import { moveScheduleWithDate } from '@/lib/ceremony-time.server';
 import { routes } from '@/lib/routes';
 import {
   AGREED_COUNT_FIELD,
@@ -244,7 +278,7 @@ function nullIfBlank(raw: FormDataEntryValue | null): string | null {
 // ============================================================================
 
 /** A refusal with a reason is the ANSWER (`refusalWords`): production hides the words of anything thrown. */
-export async function updateVendorCosts(formData: FormData): Promise<void | { status: 'error'; message: string }> {
+export async function updateVendorCosts(formData: FormData): Promise<void | { status: 'error'; message: string } | { status: 'ok'; note: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
   const eventId = formData.get('event_id');
   const vendorId = formData.get('vendor_id');
@@ -260,6 +294,12 @@ export async function updateVendorCosts(formData: FormData): Promise<void | { st
 
   const newTotal = parseMoney(formData.get('total_cost_php'));
 
+  // 🔀 A form with every cost on it says what each read when it was opened, and only what was changed on it is written
+  // (`lib/costs-from-base.ts`). A page from before that would write every old figure back: it is told to reload.
+  const base = readJson(formData.get(COSTS_START_FIELD));
+  if (formData.get('price_only') !== '1' && !isBoxes(base)) return { status: 'error', message: SHEET_RELOAD };
+  const touched = isBoxes(base) ? costsTouched(base, formData) : undefined;
+
   // #7 (money bug-hunt): a manual edit of the base total must re-baseline the
   // pax-surcharge bookkeeping — otherwise the stale pax_surcharge_php /
   // pax_quote_base would charge against the NEW total on the next guest-count
@@ -270,7 +310,7 @@ export async function updateVendorCosts(formData: FormData): Promise<void | { st
   // 🔒 the booking amounts come from event_vendor_money_read (#5936), not the row select.
   const { data: existingRow } = await supabase
     .from('event_vendors')
-    .select('marketplace_vendor_id')
+    .select('marketplace_vendor_id, crew_size, crew_meal_covered')
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -320,7 +360,7 @@ export async function updateVendorCosts(formData: FormData): Promise<void | { st
     const stands = await readAgreedPriceStands(createAdminClient(), vendorId);
     if (stands === null) throw new Error('We couldn’t check the price you agreed to, so nothing was saved. Please try again.');
     if (stands) {
-      if (formData.has('total_cost_php') && totalDiffers(existing, newTotal)) throw new Error(AGREED_PRICE_REFUSED);
+      if (formData.has('total_cost_php') && (!touched || touched.has('total_cost_php')) && totalDiffers(existing, newTotal)) throw new Error(AGREED_PRICE_REFUSED);
       packageSettlesPrice = true;
     }
   }
@@ -364,6 +404,8 @@ export async function updateVendorCosts(formData: FormData): Promise<void | { st
     foodAllowance: parseMoney(formData.get('food_allowance_php')),
     crewSize,
     crewMealCovered,
+    touched,
+    crewFedNow: existing?.crew_meal_covered === true,
   });
   if (totalChanged) {
     // ⚖ OWNER ADD 35: an unread count prices nothing — the save is REFUSED with the words and nothing is written
@@ -389,10 +431,21 @@ export async function updateVendorCosts(formData: FormData): Promise<void | { st
 
   revalidatePath(`/dashboard/${eventId}/vendors`, 'layout');
   revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');
+  const lines = isBoxes(base) && existing ? costLines(base, formData, existing.money_shown ? existing : { crew_size: existing.crew_size }, new Set(Object.keys(updatePayload))) : [];
+  if (lines.length > 0) return { status: 'ok', note: lines.join(' ') };
 }
 
 /** The statuses a row becomes when it is BOOKED (`BOOKED_EVENT_VENDOR_STATUSES`) — reaching one is a booking. */
 const BOOKING_STATUSES: ReadonlySet<string> = new Set(BOOKED_EVENT_VENDOR_STATUSES);
+
+/** 🔒 Undoing a booking is the hosts' alone, as booking is (owner 2026-11-21). Null = it may go on. The database refuses it
+ *  too (`event_vendors_only_a_host_cancels`); a supplier who isn't booked stays anybody's to take off who may edit the list. */
+async function onlyTheyCancelABooking(eventId: string, userId: string, status: string | null | undefined): Promise<string | null> {
+  if (!status || !(CONFIRMED_VENDOR_STATUSES as readonly string[]).includes(status)) return null;
+  if (await coordinatorMoneyScopeAllowed(createAdminClient(), eventId, userId, 'vendor_lock')) return null;
+  const words = await eventWordsForEvent(eventId).catch(() => null);
+  return `Only ${words?.theOrganizer ?? 'the hosts'} can cancel a booking.`;
+}
 
 async function updateVendorStatus(formData: FormData) {
   const eventId = formData.get('event_id');
@@ -412,6 +465,7 @@ async function updateVendorStatus(formData: FormData) {
   // Snapshot the prior state so we can detect the "first-time delivered"
   // transition that triggers the review-request notification below, and
   // the white→BOOKED capacity transition for the schedule-pool gate.
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const { data: prev } = await supabase
     .from('event_vendors')
     .select('status, vendor_name, marketplace_vendor_id, service_id, category, contact_email, event_vendor_package_id')
@@ -443,8 +497,8 @@ async function updateVendorStatus(formData: FormData) {
 
   // 🔒 ONLY A HOST BOOKS (owner 2026-11-21, *"no booking, no paying"*). `event_vendors_moderator_write` lets a
   // coordinator change a supplier row, so the status flip INTO booked — contracted or downpaid, from a row that was not
-  // booked — is refused here for anybody who is not a host. Moving a booked row along (delivered, complete) or back is
-  // not booking and stays theirs.
+  // booked — is refused here for anybody who is not a host. Moving a booked row along (delivered, complete) is
+  // not booking and stays theirs; taking it back is the hosts' too (`event_vendors_only_a_host_cancels`).
   if (
     BOOKING_STATUSES.has(status)
     && !(prevRow?.status && BOOKING_STATUSES.has(prevRow.status))
@@ -491,6 +545,7 @@ async function updateVendorStatus(formData: FormData) {
     }
   }
 
+  await placesRead;
   const { data: moved, error } = await supabase
     .from('event_vendors')
     .update({ status, updated_at: new Date().toISOString() })
@@ -599,6 +654,8 @@ export async function deleteVendor(formData: FormData): Promise<void | { status:
   // Route through the cancel/dispute flow instead (2026-06-04 conflict
   // audit finding #6; owner status-flip lock 2026-06-12).
   const removingStatus = (removing as { status?: VendorStatus } | null)?.status;
+  const notTheirs = await onlyTheyCancelABooking(eventId, user.id, removingStatus);
+  if (notTheirs) return { status: 'error', message: notTheirs };
   if (removingStatus && DOWNPAID_STATUSES.has(removingStatus)) {
     throw new Error(
       'This supplier is already booked (first payment recorded). Use the cancel flow on their workspace page instead of deleting.',
@@ -616,6 +673,7 @@ export async function deleteVendor(formData: FormData): Promise<void | { status:
   if (refusal) return { status: 'error', message: refusal.message };
 
   // Any seat it still holds in the shop's calendar goes with the row (ON DELETE CASCADE), and only if the row goes.
+  await tellIfThisBookingIsAPlace(vendorId);
   const { error } = await supabase
     .from('event_vendors')
     .delete()
@@ -1160,6 +1218,7 @@ export async function finalizeVendor(
   // OTHER services to cascade in from, so the cascade is gated on the
   // marketplace link being non-null.
   // 🔒 the booking amounts come from event_vendor_money_read (#5936), not the row select.
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const { data: targetVendorRow, error: targetErr } = await supabase
     .from('event_vendors')
     // The change lines ride along (named-FK embed) so the downpayment below is a
@@ -1352,6 +1411,7 @@ export async function finalizeVendor(
     };
   }
 
+  await placesRead;
   // Switch flow: revert the existing locked vendor to 'considering' so the
   // host's prior research stays on the card but doesn't double-occupy the
   // hard-single slot. We don't delete the row — the host can re-lock the
@@ -2880,6 +2940,11 @@ export async function finalizeVendor(
         .is('event_date', null)
         .select('event_id');
       dateLockedNow = !dateErr && (dateRows?.length ?? 0) > 0;
+      if (dateLockedNow) {
+        // The Schedule follows this date as it follows a picked one. The booking and the date stand either way.
+        const shifted = await moveScheduleWithDate({ supabase, eventId, fromDay: null, toDay: forcedDateKey });
+        if (!shifted.ok) console.error('[finalizeVendor] the schedule did not follow the date:', shifted.error);
+      }
     }
   }
 
@@ -2972,10 +3037,11 @@ export async function finalizeVendor(
       // (two tabs / a server-action retry race here since the generic-write
       // status precondition doesn't exclude 'contracted'). Only the winner logs
       // the ledger row + notifies — no double-log, no duplicate notification.
+      const markedAt = new Date().toISOString();
       const { data: stampWon } = await supabase
         .from('event_vendors')
         .update({
-          deposit_recorded_at: new Date().toISOString(),
+          deposit_recorded_at: markedAt,
           deposit_method_id: dpChosen.payment_method_id,
           deposit_method_label: methodLabel,
           ...(proofUrl ? { deposit_proof_url: proofUrl } : {}),
@@ -3008,8 +3074,17 @@ export async function finalizeVendor(
             `[finalizeVendor] downpayment ledger insert failed for vendor_id=${vendorId}:`,
             payErr.message,
           );
+          // The mark never stands without its payment: it goes again, with the day it held, and the shop is asked nothing.
+          const { error: unmarkErr } = await supabase
+            .from('event_vendors')
+            .update({ deposit_recorded_at: null, updated_at: new Date().toISOString() })
+            .eq('vendor_id', vendorId)
+            .eq('event_id', eventId)
+            .eq('deposit_recorded_at', markedAt);
+          if (unmarkErr) console.error(`[finalizeVendor] the mark could not be taken off for vendor_id=${vendorId}:`, unmarkErr.message);
+          await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
         }
-        if (targetVendor.marketplace_vendor_id) {
+        if (!payErr && targetVendor.marketplace_vendor_id) {
           const { data: vp } = await createAdminClient()
             .from('vendor_profiles')
             .select('user_id')
@@ -3287,6 +3362,9 @@ export async function revertVendorToConsidering(
     return { status: 'not_locked' };
   }
 
+  const notTheirs = await onlyTheyCancelABooking(eventId, user.id, current.status);
+  if (notTheirs) return { status: 'error', message: notTheirs };
+
   // A paid booking ends through the same steps whichever button is pressed (`lib/booking-cancel-refusal.ts`).
   const refusal = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo');
   if (refusal) return { status: 'refused', refusal };
@@ -3310,6 +3388,7 @@ export async function revertVendorToConsidering(
   // 'cancelled' and is refused only 'agreed' / 'declined' / 'expired'. So this
   // needs no RPC, and `cancel_vendor_lock_request` could not do it anyway — that
   // one refuses everything except a still-pending request, by design.
+  await tellIfThisBookingIsAPlace(vendorId);
   const { error: revertErr } = await supabase
     .from('event_vendors')
     .update({
@@ -3548,7 +3627,7 @@ export async function revertVendorToConsidering(
 // ============================================================================
 
 export type ManualVendorResult =
-  | { status: 'ok'; manualVendorId: string }
+  | { status: 'ok'; manualVendorId: string; userId: string; /** The same sheet a second time: the card was already there. */ again?: 'same' | 'partly' }
   | { status: 'not_signed_in' }
   | { status: 'error'; message: string };
 
@@ -3692,14 +3771,16 @@ async function createManualVendor(
     photoR2Key = uploadResult.key;
   }
 
+  const main = { business_name: businessName.value };
+  const rest = { contact_person: contactPerson.value, contact_number: contactNumber.value, address: address.value };
+  const cardId = sentRowId({ kind: 'own_supplier', userId: user.id, place: eventIdRaw, form: formData });
   const { data: inserted, error } = await supabase
     .from('event_manual_vendors')
     .insert({
+      ...(cardId ? { manual_vendor_id: cardId } : {}),
       event_id: eventIdRaw,
-      business_name: businessName.value,
-      contact_person: contactPerson.value,
-      contact_number: contactNumber.value,
-      address: address.value,
+      ...main,
+      ...rest,
       address_latitude: hasPin ? pinLat : null,
       address_longitude: hasPin ? pinLng : null,
       photo_r2_key: photoR2Key,
@@ -3708,6 +3789,18 @@ async function createManualVendor(
     .select('manual_vendor_id')
     .single();
 
+  // 🧾 The same sheet a second time (`lib/sent-once.ts`): the card is there, so `addManualSupplier` finishes the rest.
+  if (cardId && isTheSameRow(error, 'event_manual_vendors')) {
+    const { data: first } = await supabase
+      .from('event_manual_vendors')
+      .select('event_id, business_name, contact_person, contact_number, address')
+      .eq('manual_vendor_id', cardId)
+      .maybeSingle();
+    const repeat = repeatOf(first, (r) => r.event_id === eventIdRaw, main, rest, () => ({ amountPhp: 0 }));
+    if (repeat.state === 'other') return { status: 'error', message: savedAlreadyAs(first!.business_name) };
+    if (repeat.state === 'unread') return { status: 'error', message: repeatWords(repeat)! };
+    return { status: 'ok', manualVendorId: cardId, userId: user.id, again: repeat.state };
+  }
   if (error || !inserted) {
     return { status: 'error', message: error?.message ?? 'Insert failed' };
   }
@@ -3717,7 +3810,7 @@ async function createManualVendor(
     revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
     revalidatePath(`/dashboard/${eventIdRaw}/vendors`, 'layout');
   }
-  return { status: 'ok', manualVendorId: inserted.manual_vendor_id };
+  return { status: 'ok', manualVendorId: inserted.manual_vendor_id, userId: user.id };
 }
 
 /**
@@ -3756,6 +3849,7 @@ async function deleteManualVendor(
     .maybeSingle();
   const eventIdForRevalidate = row?.event_id as string | undefined;
 
+  if (eventIdForRevalidate) await tellIfThePlacesChange(eventIdForRevalidate);
   const { error } = await supabase
     .from('event_manual_vendors')
     .delete()
@@ -3855,6 +3949,7 @@ async function attachManualVendorToCategory(
   }
 
   // The row it was added from, when the enum cannot name it (Food Truck).
+  const rowId = sentRowId({ kind: 'own_supplier_row', userId: user.id, place: eventIdRaw, form: formData });
   const categoryKey = await categoryKeyFromAdd(formData, categoryRaw);
   const { data: inserted, error: insertErr } = await supabase
     .from('event_vendors')
@@ -3862,6 +3957,7 @@ async function attachManualVendorToCategory(
       event_id: eventIdRaw,
       category: categoryRaw,
       ...(categoryKey ? { category_key: categoryKey } : {}),
+      ...(rowId ? { vendor_id: rowId } : {}),
       vendor_name: manualVendor.business_name,
       manual_vendor_id: manualVendorIdRaw,
       status: 'considering',
@@ -3871,6 +3967,13 @@ async function attachManualVendorToCategory(
     })
     .select('vendor_id')
     .single();
+  // 🧾 The same sheet a second time: the supplier is under its category already.
+  if (rowId && isTheSameRow(insertErr, 'event_vendors')) {
+    const { data: first } = await supabase.from('event_vendors').select('event_id, manual_vendor_id').eq('vendor_id', rowId).maybeSingle();
+    return first?.event_id === eventIdRaw && first.manual_vendor_id === manualVendorIdRaw
+      ? { status: 'ok', eventVendorId: rowId, manualVendorId: manualVendorIdRaw }
+      : { status: 'error', message: repeatWords({ state: 'unread' })! };
+  }
   if (insertErr || !inserted) {
     return { status: 'error', message: insertErr?.message ?? 'Insert failed' };
   }
@@ -3908,7 +4011,7 @@ export type ManualVendorInviteResult =
        */
       share?: SupplierSharePayload | null;
       /**
-       * 📶 Where this link stands — "Link sent today · not opened yet" / "They opened your link · not joined yet"
+       * 📶 Where this link stands — "Link made today · not opened yet" / "They opened your link · not joined yet"
        * (`supplierInviteStatus`, the one sentence the My list row says too). Absent when it could not be read.
        */
       status?: SupplierInviteStatus | null;
@@ -4528,6 +4631,10 @@ export type CancelBookingAsHostResult =
   // SUP-67: money is logged against this supplier. Not a dispute — the couple
   // may simply have recorded it on the budget page — so it carries the words.
   | { status: 'has_logged_payments'; message: string }
+  // A booking with a confirmed payment ends by two people (`lib/booking-end.server.ts`); the outcome carries its own words.
+  | { status: 'booking_end'; outcome: BookingEndOutcome }
+  // A supplier with no shop here: a host ends it alone, and takes that back alone (`lib/left-supplier.ts`).
+  | { status: 'hosts_left'; outcome: LeftSaid }
   | { status: 'error'; message: string };
 
 const DOWNPAID_STATUSES = new Set<VendorStatus>([
@@ -4575,6 +4682,24 @@ export async function cancelBookingAsHost(
     return { status: 'not_signed_in' };
   }
 
+  // Ask to end it, take that back, agree or refuse: the database decides, nothing below runs.
+  if (formData.get('booking_end')) {
+    const outcome = await runBookingEnd(supabase, formData, 'couple');
+    if (outcome.ok) revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
+    return { status: 'booking_end', outcome };
+  }
+  // "We left this supplier" · "We still have them": the same, for a supplier who has no shop here.
+  const left = formData.get('hosts_left');
+  if (left === 'leave' || left === 'back') {
+    await tellIfThisBookingIsAPlace(vendorIdRaw);
+    const { data, error } = await supabase.rpc(left === 'leave' ? 'hosts_leave_supplier' : 'hosts_still_have_supplier', { p_event_vendor_id: vendorIdRaw });
+    if (error && error.code !== '42501') logQueryError('cancelBookingAsHost (hosts left)', error, { vendor_id: vendorIdRaw });
+    const name = String(formData.get('vendor_name') ?? '').trim() || 'This supplier';
+    const outcome = leftSaid(error ? (error.code === '42501' ? 'not_yours' : null) : (data as { result?: string } | null)?.result, name);
+    if (outcome.ok) revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
+    return { status: 'hosts_left', outcome };
+  }
+
   // Read the target row — RLS gates this to host-on-event members. A
   // forged vendor_id from outside the event will return null (RLS deny
   // is indistinguishable from row-missing in PostgREST), which we
@@ -4612,6 +4737,9 @@ export async function cancelBookingAsHost(
     event_id: string;
   };
 
+  const notTheirs = await onlyTheyCancelABooking(eventIdRaw, user.id, ev.status);
+  if (notTheirs) return { status: 'error', message: notTheirs };
+
   // MAY IT BE CANCELLED BY A BUTTON? The one shared question (`lib/booking-cancel-refusal.ts`): the statuses past
   // `contracted`, a typed deposit, the couple's own "Record deposit" (`deposit_recorded_at`), and ANY row in the payment
   // log (SUP-67: the Budget page records one without touching the status, and the delete below would cascade it away; the
@@ -4628,6 +4756,7 @@ export async function cancelBookingAsHost(
   // this delete (multi-host race), the delete affects 0 rows but doesn't
   // throw — we still return 'ok' because the desired state (row gone) is
   // achieved. Only the press that took the row away tells the shop, so two at once tell it once.
+  await tellIfThisBookingIsAPlace(vendorIdRaw);
   const { data: taken, error: deleteErr } = await supabase
     .from('event_vendors')
     .delete()
@@ -4727,6 +4856,7 @@ export async function recordDeposit(
   // 🔒 ONLY A HOST RECORDS A PAYMENT (owner 2026-11-21, `lib/coordinator-money-scope.ts`): the invite-time scopes are
   // retired, so whoever is not a couple member is refused here, whatever they were granted. Recording stamps money and
   // holds the supplier's day, and everything below runs as a host.
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const { data: callerMember } = await supabase
     .from('event_members')
     .select('member_type')
@@ -4756,7 +4886,7 @@ export async function recordDeposit(
   const { data: row, error: readErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, vendor_name, marketplace_vendor_id, service_id, category, deposit_recorded_at, deposit_declined_at, contact_email',
+      'vendor_id, vendor_name, marketplace_vendor_id, service_id, category, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, updated_at, contact_email',
     )
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
@@ -4771,7 +4901,9 @@ export async function recordDeposit(
     service_id: string | null;
     category: string | null;
     deposit_recorded_at: string | null;
+    deposit_acknowledged_at: string | null;
     deposit_declined_at: string | null;
+    updated_at: string | null;
     contact_email: string | null;
   };
 
@@ -4843,25 +4975,29 @@ export async function recordDeposit(
   // the ledger's RLS is couple-only, and a coordinator is held to the same rule.
   let ledgerCount: number | null = null;
   let ledgerPhp: number | null = null;
-  if (!ev.deposit_recorded_at) {
+  // 💳 A mark that nobody confirmed, with no payment behind it, is not a recorded payment: this record writes the row,
+  // and keeps the first moment and the picture that is there (a new picture replaces it).
+  let markAlone = false;
+  if (!ev.deposit_acknowledged_at) {
     const { data: ledgerRows, error: ledgerErr } = await createAdminClient()
       .from('event_vendor_payments')
-      .select('amount_php')
+      .select(PLAN_PAYMENT_COLUMNS)
       .eq('event_id', eventId)
-      .eq('vendor_id', vendorId)
-      // A payment that was "Not received" is not money on the ledger, and it can't be deleted either.
-      .is('payment_refused_at', null);
+      .eq('vendor_id', vendorId);
     if (ledgerErr) {
       // eslint-disable-next-line no-console
       console.error(`[recordDeposit] ledger read failed for vendor_id=${vendorId}:`, ledgerErr.message);
     } else {
-      const rows = (ledgerRows ?? []) as { amount_php: number | string | null }[];
+      const all = (ledgerRows ?? []) as { amount_php: number | string | null; is_deposit_record: boolean | null; payment_refused_at: string | null }[];
+      markAlone = Boolean(ev.deposit_recorded_at) && !all.some((r) => r.is_deposit_record);
+      // A payment that was "Not received" is not money on the ledger, and it can't be deleted either.
+      const rows = all.filter((r) => !r.payment_refused_at);
       ledgerCount = rows.length;
       ledgerPhp = rows.reduce((sum, r) => sum + (Number(r.amount_php) || 0), 0);
     }
   }
   const depositRecord = decideDepositRecord({
-    depositRecordedAt: ev.deposit_recorded_at,
+    depositRecordedAt: markAlone ? null : ev.deposit_recorded_at,
     paymentsOnLedger: ledgerCount,
     paymentsLoggedPhp: ledgerPhp,
     vendorName: ev.vendor_name,
@@ -4948,6 +5084,7 @@ export async function recordDeposit(
   // never reopens the vendor's acknowledgement (we leave deposit_acknowledged_at alone — only the RPC may set it).
   // Update proof_url only when a new file was uploaded.
   const markedAt = new Date().toISOString();
+  await placesRead;
   const update: Record<string, unknown> = {
     deposit_recorded_at: ev.deposit_recorded_at ?? markedAt,
     updated_at: markedAt,
@@ -4967,13 +5104,12 @@ export async function recordDeposit(
     const instalmentSeq = await installmentForPayment(ledgerClient, eventId, vendorId, amountPhp);
     const first = await saveFirstPayment({
       mark: async () => {
-        const { data, error } = await supabase
-          .from('event_vendors')
-          .update(update)
-          .eq('vendor_id', vendorId)
-          .eq('event_id', eventId)
-          .is('deposit_recorded_at', null)
-          .select('vendor_id');
+        const booking = supabase.from('event_vendors').update(update).eq('vendor_id', vendorId).eq('event_id', eventId);
+        // A mark that stands alone is taken by whoever still finds the booking as it was read.
+        const { data, error } = await (markAlone
+          ? booking.eq('updated_at', ev.updated_at ?? '')
+          : booking.is('deposit_recorded_at', null)
+        ).select('vendor_id');
         if (error) return { error: error.message };
         return (data ?? []).length > 0 ? 'mine' : 'taken';
       },
@@ -5003,6 +5139,8 @@ export async function recordDeposit(
       },
       read: readFirstPayment,
       letDayGo: async () => {
+        // A day held since the first record stays with it.
+        if (markAlone) return;
         await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
       },
     });
@@ -5315,6 +5453,8 @@ export async function raiseChangeOrder(
     vendor_name: string | null;
     marketplace_vendor_id: string | null;
   };
+  // ✋ A supplier without a shop can't answer, so nothing is asked: the hosts keep that price themselves.
+  if (!ev.marketplace_vendor_id) return { status: 'error', message: NOBODY_ANSWERS_A_CHANGE };
 
   // ⚖ NO HANDSHAKE, NO RECORD (owner 2026-10-07; audit F2). A change order is
   // money against a BOOKED supplier — its own docblock says so — and nothing
@@ -5332,19 +5472,27 @@ export async function raiseChangeOrder(
     if (demoRefusal) return { status: 'error', message: demoRefusal };
   }
 
+  const main = { delta_amount_php: delta, proposed_due_date: dueDate };
+  const rest = { title: title.slice(0, 120), description };
+  const orderId = sentRowId({ kind: 'change_order', userId: user.id, place: vendorId, form: formData });
   const { error: insertErr } = await supabase.from('vendor_change_orders').insert({
+    ...(orderId ? { change_order_id: orderId } : {}),
     event_vendor_id: vendorId,
     event_id: eventId,
     vendor_profile_id: ev.marketplace_vendor_id,
     raised_by: 'couple',
-    title: title.slice(0, 120),
-    description,
-    delta_amount_php: delta,
-    proposed_due_date: dueDate,
+    ...main,
+    ...rest,
     status: 'proposed',
     proposed_by_user_id: user.id,
   });
-  if (insertErr) return notSaved('raiseChangeOrder', insertErr, floorFlagWords(floorFlagOf(insertErr.message), 'ask', 'hosts') ?? NOT_SENT);
+  // 🧾 The same sheet a second time (`lib/sent-once.ts`): nothing was written, so nobody is told again.
+  if (orderId && isTheSameRow(insertErr, 'vendor_change_orders')) {
+    const words = repeatWords(await theChangeAlreadyThere(supabase, orderId, vendorId, main, rest));
+    revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');
+    return words ? { status: 'error', message: words } : { status: 'ok' };
+  }
+  if (insertErr) return notSaved('raiseChangeOrder', insertErr, floorFlagWords(floorFlagOf(insertErr.message), 'ask') ?? NOT_SENT);
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
@@ -5426,7 +5574,7 @@ export async function respondChangeOrder(
           p_reason: nullIfBlank(formData.get('reason')),
         });
   if (error) {
-    const under = floorFlagWords(floorFlagOf(error.message), 'accept', 'hosts');
+    const under = floorFlagWords(floorFlagOf(error.message), 'accept');
     return notSaved('respondChangeOrder', error, under ?? 'Your answer was not saved, so the change still waits for you. Please try again.');
   }
   const env = (data ?? {}) as { status?: string };
@@ -5644,6 +5792,30 @@ export type AddManualSupplierResult =
   | { status: 'not_signed_in' }
   | { status: 'error'; message: string };
 
+type AddLeft = { pricePhp: number | null; payWays: boolean; details: boolean; plan: boolean; /** payment id → has a receipt */ payments: ReadonlyMap<string, boolean> };
+const NOTHING_YET: AddLeft = { pricePhp: null, payWays: false, details: false, plan: false, payments: new Map() };
+
+/** What the first press of an "Add a supplier" sheet already wrote. Null = not readable, so nothing more is written. */
+async function whatTheAddLeft(eventId: string, eventVendorId: string, manualVendorId: string): Promise<AddLeft | null> {
+  const supabase = await createClient();
+  const [row, card, plan, payments, money] = await Promise.all([
+    supabase.from('event_vendors').select('host_inclusions, covers_plan_groups').eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
+    contactCardHasPayWays(supabase, eventId, manualVendorId),
+    supabase.from('event_vendor_payment_plan').select('plan_id').eq('event_id', eventId).eq('event_vendor_id', eventVendorId).maybeSingle(),
+    supabase.from('event_vendor_payments').select('payment_id, proof_r2_key').eq('event_id', eventId).eq('vendor_id', eventVendorId),
+    readOneBookingMoney(supabase, eventId, eventVendorId),
+  ]);
+  if (row.error || !row.data || card === null || plan.error || payments.error || !money.money_shown) return null;
+  const some = (v: unknown) => Array.isArray(v) && v.length > 0;
+  return {
+    pricePhp: money.total_cost_php == null ? null : Number(money.total_cost_php),
+    payWays: card,
+    details: some(row.data.host_inclusions) || some(row.data.covers_plan_groups),
+    plan: Boolean(plan.data),
+    payments: new Map((payments.data ?? []).map((p) => [p.payment_id as string, p.proof_r2_key != null])),
+  };
+}
+
 export async function addManualSupplier(
   formData: FormData,
 ): Promise<AddManualSupplierResult> {
@@ -5683,6 +5855,8 @@ export async function addManualSupplier(
   const rowKey = formData.get('category_key');
   if (typeof rowKey === 'string' && rowKey.length > 0) attachFd.set('category_key', rowKey);
   if (answersInPlace(formData)) attachFd.set(ANSWER_IN_PLACE_FIELD, '1');
+  const sentId = formData.get(SENT_FIELD);
+  if (typeof sentId === 'string') attachFd.set(SENT_FIELD, sentId);
   const attached = await attachManualVendorToCategory(attachFd);
   if (attached.status !== 'ok') return attached;
 
@@ -5704,11 +5878,18 @@ export async function addManualSupplier(
   const basis = parseSelfAddedBasis(formData.get(PRICE_BASIS_FIELD));
   const priceRaw = formData.get('total_cost_php');
   const priceNum = typeof priceRaw === 'string' ? Number(priceRaw.replace(/,/g, '')) : NaN;
-  if (basis === 'per_pax' || basis === 'per_hour') {
-    const priced = await saveSelfAddedPriceBasis(eventId, eventVendorId, basis, formData.get(AGREED_COUNT_FIELD));
-    if (!priced.ok) warnings.push('how the price works');
+  // 🧾 The same sheet a second time: what is there stays as it is, what is missing is written now.
+  const there = created.again ? await whatTheAddLeft(eventId, eventVendorId, created.manualVendorId) : NOTHING_YET;
+  if (!there) return { status: 'error', message: repeatWords({ state: 'unread' })! };
+  if (there.pricePhp !== null && Number.isFinite(priceNum) && priceNum > 0 && Math.round(there.pricePhp * 100) !== Math.round(priceNum * 100)) {
+    return { status: 'error', message: savedAlreadyAs(formatPhp(there.pricePhp)) };
   }
-  if (Number.isFinite(priceNum) && priceNum > 0) {
+  const priced = there.pricePhp !== null;
+  if (!priced && (basis === 'per_pax' || basis === 'per_hour')) {
+    const kept = await saveSelfAddedPriceBasis(eventId, eventVendorId, basis, formData.get(AGREED_COUNT_FIELD));
+    if (!kept.ok) warnings.push('how the price works');
+  }
+  if (!priced && Number.isFinite(priceNum) && priceNum > 0) {
     try {
       const costFd = new FormData();
       costFd.set('event_id', eventId);
@@ -5727,7 +5908,7 @@ export async function addManualSupplier(
   //      RLS, exactly where the record card writes them.
   //      Written by the pay-ways module, never here: this file writes the event's money, and a way to pay is inert
   //      (`the-payment-note-is-inert.test.ts`).
-  if (payWays?.ok && payWays.ways.length > 0) {
+  if (!there.payWays && payWays?.ok && payWays.ways.length > 0) {
     const wrote = await writePayWaysToContactCard(await createClient(), eventId, created.manualVendorId, payWays.ways);
     if (!wrote) warnings.push('how to pay them');
   }
@@ -5735,14 +5916,15 @@ export async function addManualSupplier(
   // 4 · Services covered + inclusions, through the shipped host-authored path.
   const covers = formData.getAll('covers').filter((c): c is string => typeof c === 'string');
   const inclusions = formData.get('inclusions');
-  if (covers.length > 0 || (typeof inclusions === 'string' && inclusions.trim().length > 0)) {
+  if (!there.details && (covers.length > 0 || (typeof inclusions === 'string' && inclusions.trim().length > 0))) {
     try {
       const detailsFd = new FormData();
       detailsFd.set('event_id', eventId);
       detailsFd.set('vendor_id', eventVendorId);
       detailsFd.set('inclusions', typeof inclusions === 'string' ? inclusions : '');
       for (const c of covers) detailsFd.append('covers', c);
-      await updateHostServiceDetails(detailsFd);
+      detailsFd.set(DETAILS_START_FIELD, detailsStart({ inclusions: [], covers: [] }, {}));
+      if (await updateHostServiceDetails(detailsFd)) warnings.push('what they cover');
     } catch {
       warnings.push('what they cover');
     }
@@ -5762,8 +5944,8 @@ export async function addManualSupplier(
   const hasPlanRows = planLabels.some(
     (l, i) => typeof l === 'string' && l.trim().length > 0 && (filledAt('plan_value', i) || filledAt('plan_anchor', i)),
   );
-  let planSaved = false;
-  if (hasPlanRows) {
+  let planSaved = there.plan;
+  if (hasPlanRows && !planSaved) {
     try {
       const planFd = new FormData();
       planFd.set('event_id', eventId);
@@ -5813,7 +5995,13 @@ export async function addManualSupplier(
       const today = manilaTodayIso();
       const logged: Array<PaidAtAdd & { withProof: boolean }> = [];
       let proofLost = false;
+      await tellIfThisBookingIsAPlace(eventVendorId);
       for (const line of lines) {
+        const paymentId = sentRowId({ kind: 'own_supplier_payment', userId: created.userId, place: eventId, form: formData, part: line.seq });
+        if (paymentId && there.payments.has(paymentId)) {
+          logged.push({ ...line, withProof: there.payments.get(paymentId)! });
+          continue;
+        }
         let proofR2Key: string | null = null;
         const file = formData.get(planProofField(line.index));
         if (file && typeof file !== 'string' && file.size > 0) {
@@ -5822,6 +6010,7 @@ export async function addManualSupplier(
           else proofLost = true;
         }
         const { error: payErr } = await supabase.from('event_vendor_payments').insert({
+          ...(paymentId ? { payment_id: paymentId } : {}),
           event_id: eventId,
           vendor_id: eventVendorId,
           line_item_id: null,
@@ -5833,7 +6022,8 @@ export async function addManualSupplier(
           proof_r2_key: proofR2Key,
           schedule_instance_seq: line.seq,
         });
-        if (payErr) throw new Error(payErr.message);
+        // The same line from the same sheet, written a moment ago by its first press.
+        if (payErr && !(paymentId && isTheSameRow(payErr, 'event_vendor_payments'))) throw new Error(payErr.message);
         logged.push({ ...line, withProof: proofR2Key != null });
       }
       paid = logged;
@@ -5889,7 +6079,7 @@ export async function addManualSupplier(
     r.status === 'ok'
       ? { ...r, ...(invite !== undefined ? { invite } : {}), ...(paid && paid.length > 0 ? { paid } : {}) }
       : r;
-  if (warnings.length === 0) return withLink(ok());
+  if (warnings.length === 0) return withLink(ok(created.again === 'partly' ? repeatWords({ state: 'partly' })! : undefined));
   return withLink(
     ok(`Added — but we could not save ${warnings.join(' and ')}. Open their page to finish.`),
   );
@@ -5965,6 +6155,8 @@ export type SelfAddedSupplierPrefill = {
   covers: string[];
   /** The row the card is drawn under (`homeTileForRow`) — finer than `category` for a moved supplier. */
   homeTile?: string | null;
+  /** Booked as every list says it, a payment logged to them included. */
+  booked?: boolean;
   /** They claimed the couple's link and wait for Approve (#6709). */
   claimAsk?: boolean;
   inclusions: string;
@@ -5974,6 +6166,8 @@ export type SelfAddedSupplierPrefill = {
   basis?: SelfAddedBasis;
   /** The guests / hours agreed when the basis is per guest / per hour; '' otherwise (v2). */
   agreedCount?: string;
+  /** The plan's payments as stored: what a save of this sheet is worked out over (`lib/record-save.ts`). */
+  planStored?: unknown;
   planRows: EditablePlanRow[];
   /** A plan row EXISTS — so an empty `planRows` means "saved with no payments",
    *  not "no plan yet" (which opens on the 50/50 starter). */
@@ -6019,7 +6213,7 @@ export async function loadSelfAddedSupplier(
   const { data: evRow, error: evErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, category, vendor_name, host_inclusions, covers_plan_groups, category_key, manual_vendor_id, marketplace_vendor_id, pricing_basis, pax_quote_base, agreed_hours',
+      `vendor_id, status, category, vendor_name, host_inclusions, covers_plan_groups, category_key, manual_vendor_id, marketplace_vendor_id, pricing_basis, pax_quote_base, agreed_hours, ${BOOKED_BY_PAYMENT_EMBED}`,
     )
     .eq('event_id', eventId)
     .eq('vendor_id', vendorId)
@@ -6117,6 +6311,7 @@ export async function loadSelfAddedSupplier(
     prefill: {
       vendorId: row.vendor_id,
       category: row.category ?? '',
+      booked: isBookedStatus(withEmbeddedPayments([evRow as unknown as BookedByPaymentRow])[0]!.status),
       name: (m?.business_name ?? row.vendor_name ?? '').trim(),
       contactPerson: m?.contact_person ?? '',
       contactNumber: m?.contact_number ?? '',
@@ -6134,6 +6329,7 @@ export async function loadSelfAddedSupplier(
       })(),
       // The lock's own 50/50 estimate comes back as its rule (on lock · 14 days
       // before), not as two blank-dated rows every later save would refuse.
+      planStored: planRow?.instances_json ?? null,
       planRows: planInstancesToRows(planRow?.instances_json, { defaultSeeded: planRow?.is_default_seeded === true }),
       planSaved: planRes.data != null,
       planDates: {
@@ -6151,7 +6347,8 @@ export async function loadSelfAddedSupplier(
 }
 
 export type UpdateSelfAddedSupplierResult =
-  | { status: 'ok'; warning?: string }
+  /** `warning` = some of it did not save. `note` = it did, over a change made on another screen. `next` = what the open sheet starts from now, `now` = the record as it stands. */
+  | { status: 'ok'; warning?: string; note?: string; next?: { base: string; opened: string }; now?: SelfAddedSupplierPrefill }
   | { status: 'not_signed_in' }
   | { status: 'error'; message: string };
 
@@ -6183,10 +6380,28 @@ export async function updateSelfAddedSupplier(
   } = await supabase.auth.getUser();
   if (!user) return { status: 'not_signed_in' };
 
+  // 🔀 TWO HOSTS, ONE RECORD (`lib/record-save.ts`): the sheet says what it started from, and only what was changed on it
+  // is written. A sheet from before that would put every old value back: it is told to reload, and nothing is written.
+  const start = recordStart(formData);
+  if (!start) return { status: 'error', message: SHEET_RELOAD };
+  const standing = await loadSelfAddedSupplier(eventId, vendorId);
+  if (standing.status !== 'ok') return standing;
+  const now = standing.prefill;
+  const { write, basis, lines } = recordWork(start, formData, now);
+
   // 1 · The contact card — name, contact, address, pin. It throws the
   //     couple-facing sentence on a bad address, before anything is written.
   try {
-    await saveSelfAddedServiceCard(formData);
+    const cardFd = new FormData();
+    for (const [k, v] of formData) if (k !== CARD_BASE_FIELD && k !== CARD_OPENED_FIELD) cardFd.append(k, v);
+    for (const k of ['business_name', 'contact_person', 'contact_number', ...PLACE_BOXES]) cardFd.set(`${k}_was`, start.base[k]?.[0] ?? '');
+    if (!PLACE_BOXES.some((k) => (start.base[k]?.[0] ?? '') !== String(formData.get(k) ?? ''))) {
+      // The place was not touched: it is asked about as it stands, and not written.
+      for (const k of ['address', 'address_was']) cardFd.set(k, now.address);
+    }
+    cardFd.set(PAY_WAYS_START_FIELD, JSON.stringify({ was: start.opened.payWays ?? [], base: start.base }));
+    const refusal = await saveSelfAddedServiceCard(cardFd);
+    if (refusal) return refusal;
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';
     return { status: 'error', message: msg || 'Could not save their details.' };
@@ -6194,29 +6409,31 @@ export async function updateSelfAddedSupplier(
 
   /** What did not save, and — when it has one the couple can act on — why. */
   const warnings: Array<{ what: string; why?: string }> = [];
+  /** The boxes of a part that did not save: the next press still counts them as changed. */
+  const unsaved: string[] = [];
+  const failed = (what: string, boxes: readonly string[], why?: string) => {
+    warnings.push({ what, ...(why ? { why } : {}) });
+    unsaved.push(...boxes);
+  };
 
+  await tellIfThisBookingIsAPlace(vendorId);
   // 2 · The booking's own name, which is what the bench card prints.
   const name = formData.get('business_name');
-  if (typeof name === 'string' && name.trim().length > 0) {
+  if (write.name && typeof name === 'string' && name.trim().length > 0) {
     const { error } = await supabase
       .from('event_vendors')
       .update({ vendor_name: name.trim().slice(0, 128) })
       .eq('event_id', eventId)
       .eq('vendor_id', vendorId)
       .is('marketplace_vendor_id', null);
-    if (error) warnings.push({ what: 'the name on your suppliers list' });
+    if (error) failed('the name on your suppliers list', ['business_name']);
   }
 
   // 3 · Price — price-only, so nothing else on the row moves.
   //     🧾 How the price works (v2, owner 2026-11-13): the total is typed for every basis and written here as it always
-  //     was; Per guest / Per hour also save the guests / hours agreed, One price clears them. A form that posted no
-  //     basis (an older caller) leaves the facts alone.
-  const basis = parseSelfAddedBasis(formData.get(PRICE_BASIS_FIELD));
-  if (basis) {
-    const priced = await saveSelfAddedPriceBasis(eventId, vendorId, basis, formData.get(AGREED_COUNT_FIELD));
-    if (!priced.ok) warnings.push({ what: 'how the price works' });
-  }
-  {
+  //     was; Per guest / Per hour also save the guests / hours agreed, One price clears them. The guests agreed go in
+  //     AFTER the total: a new total starts the count over from the guest list (`updateVendorCosts`).
+  if (write.price) {
     try {
       const costFd = new FormData();
       costFd.set('event_id', eventId);
@@ -6224,10 +6441,15 @@ export async function updateSelfAddedSupplier(
       const p = formData.get('total_cost_php');
       costFd.set('total_cost_php', typeof p === 'string' ? p.replace(/,/g, '') : '');
       costFd.set('price_only', '1');
-      if (refusalWords(await updateVendorCosts(costFd))) warnings.push({ what: 'the price' });
+      if (refusalWords(await updateVendorCosts(costFd))) failed('the price', ['total_cost_php']);
     } catch {
-      warnings.push({ what: 'the price' });
+      failed('the price', ['total_cost_php']);
     }
+  }
+  const way = basis ? parseSelfAddedBasis(basis.way) : null;
+  if (basis && way) {
+    const priced = await saveSelfAddedPriceBasis(eventId, vendorId, way, basis.count);
+    if (!priced.ok) failed('how the price works', [PRICE_BASIS_FIELD, AGREED_COUNT_FIELD]);
   }
 
   // 3b · THE PRICE CHECK (owner 2026-10-10: "10% allowance +-"). The record
@@ -6236,7 +6458,7 @@ export async function updateSelfAddedSupplier(
   //      stamps the record with that shop. Name half off: a renamed record is not
   //      the couple saying who they meant. Silent to the couple, never an error.
   {
-    const p = formData.get('total_cost_php');
+    const p = write.price ? formData.get('total_cost_php') : now.price;
     const priced = typeof p === 'string' ? Number(p.replace(/,/g, '')) : NaN;
     if (Number.isFinite(priced) && priced > 0) {
       const { data: rec } = await supabase
@@ -6261,18 +6483,21 @@ export async function updateSelfAddedSupplier(
   }
 
   // 4 · Services covered + inclusions.
-  try {
-    const detailsFd = new FormData();
-    detailsFd.set('event_id', eventId);
-    detailsFd.set('vendor_id', vendorId);
-    const inc = formData.get('inclusions');
-    detailsFd.set('inclusions', typeof inc === 'string' ? inc : '');
-    for (const c of formData.getAll('covers')) {
-      if (typeof c === 'string') detailsFd.append('covers', c);
+  if (write.details) {
+    try {
+      const detailsFd = new FormData();
+      detailsFd.set('event_id', eventId);
+      detailsFd.set('vendor_id', vendorId);
+      const inc = formData.get('inclusions');
+      detailsFd.set('inclusions', typeof inc === 'string' ? inc : '');
+      for (const c of formData.getAll('covers')) {
+        if (typeof c === 'string') detailsFd.append('covers', c);
+      }
+      detailsFd.set(DETAILS_START_FIELD, detailsStart({ inclusions: typedLines(start.opened.inclusions), covers: start.opened.covers }, start.base));
+      if (await updateHostServiceDetails(detailsFd)) failed('what they cover', DETAIL_BOXES);
+    } catch {
+      failed('what they cover', DETAIL_BOXES);
     }
-    await updateHostServiceDetails(detailsFd);
-  } catch {
-    warnings.push({ what: 'what they cover' });
   }
 
   // 5 · The payment plan — saved as typed, INCLUDING typed down to none.
@@ -6288,32 +6513,36 @@ export async function updateSelfAddedSupplier(
     postedLabels: formData.getAll('plan_label'),
     postedValues: formData.getAll('plan_value'),
   });
-  if (planStep !== 'skip') {
+  if (write.plan && planStep !== 'skip') {
     try {
       const planFd = new FormData();
       planFd.set('event_id', eventId);
       planFd.set('vendor_id', vendorId);
-      planFd.set(PLAN_PRESENT_FIELD, '1');
-      for (const k of ['plan_label', 'plan_value', 'plan_kind', 'plan_anchor', 'plan_days', 'plan_seq']) {
+      for (const k of [PLAN_PRESENT_FIELD, PLAN_EDITED_FIELD, ...PLAN_BOXES]) {
         for (const v of formData.getAll(k)) planFd.append(k, typeof v === 'string' ? v : '');
       }
-      await saveSelfAddedPaymentPlan(planFd);
+      planFd.set(PLAN_START_FIELD, JSON.stringify(planStartOf(start.opened)));
+      planFd.set('plan_over', JSON.stringify(planStartOf(now)));
+      planFd.set('plan_sheet_total', String(formData.get('total_cost_php') ?? '').replace(/,/g, ''));
+      const { apart } = await saveSelfAddedPaymentPlan(planFd);
+      if (apart) lines.push(apart);
     } catch (e) {
       // The plan's own refusal ("₱60,000 of ₱80,000") is the only sentence
       // that says what to fix, so it is passed through as the WHY, after
       // naming what did not save.
       const msg = e instanceof Error ? e.message : '';
-      warnings.push({
-        what: 'the payment plan',
-        ...(msg && !msg.startsWith('An error occurred') ? { why: msg } : {}),
-      });
+      failed('the payment plan', PLAN_BOXES, msg && !msg.startsWith('An error occurred') ? msg : undefined);
     }
   }
 
   revalidatePath(`/dashboard/${eventId}`, 'layout');
   revalidatePath(`/dashboard/${eventId}/vendors`, 'layout');
-  const warning = partialSaveSentence(warnings);
-  return warning ? { status: 'ok', warning } : { status: 'ok' };
+  const said = [partialSaveSentence(warnings), warnings.length > 0 ? null : lines.length > 0 ? 'Saved.' : null, ...lines].filter(Boolean).join(' ');
+  if (!said) return { status: 'ok' };
+  // The sheet stays open on that sentence, so the next press starts from what was just saved.
+  const after = await loadSelfAddedSupplier(eventId, vendorId);
+  const next = nextRecordStart(start, formData, unsaved, after.status === 'ok' ? after.prefill : now);
+  return warnings.length > 0 ? { status: 'ok', warning: said, next } : { status: 'ok', note: said, next, ...(after.status === 'ok' ? { now: after.prefill } : {}) };
 }
 
 export type SupplierInviteView = {

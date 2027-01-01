@@ -47,6 +47,8 @@ import { stylistAssetObjectKey } from '@/lib/moodboard-library-key';
 import { revalidatePath } from 'next/cache';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@/lib/supabase/server';
+import { CREW_DAY_NOT_GIVEN } from '@/lib/crew-days';
+import { onlyMyCrewDays } from '@/lib/crew-days.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parseStoredAsset } from '@/lib/uploads';
 import { R2_BUCKETS, r2GetBytes } from '@/lib/r2';
@@ -471,7 +473,7 @@ async function uploadStylistAssetOrThrow(
   if (file && shopPhotoRef) throw new Error('Pick one photo at a time.');
   if (!label && assetType !== SUPPLIER_GALLERY_ASSET_TYPE) throw new Error('label required');
   if (shopPhotoRef && assetType !== SUPPLIER_GALLERY_ASSET_TYPE) {
-    throw new Error('Photos from your shop go to the couples’ inspiration library.');
+    throw new Error('Photos from your shop go to the clients’ inspiration library.');
   }
 
   const isGallery = assetType === SUPPLIER_GALLERY_ASSET_TYPE;
@@ -616,7 +618,7 @@ export async function listImportableEditorialMedia(): Promise<ImportableEditoria
   if (rows.length === 0) return [];
 
   // Re-check the pick ONCE per event, not once per photo.
-  const eventIds = Array.from(new Set(rows.map((r) => r.event_id)));
+  const eventIds = await onlyMyCrewDays(await createClient(), profile.vendor_profile_id, rows.map((r) => r.event_id));
   const eligibleEvents = new Set<string>();
   for (const eventId of eventIds) {
     const e = await getEditorialEligibility(admin, eventId, profile.vendor_profile_id);
@@ -704,13 +706,14 @@ export async function importEditorialMediaToGallery(input: ImportToGalleryInput)
   if (row.vendor_profile_id !== profile.vendor_profile_id) {
     throw new Error('That photo belongs to another shop.');
   }
+  if ((await onlyMyCrewDays(await createClient(), profile.vendor_profile_id, [row.event_id])).length === 0) throw new Error(CREW_DAY_NOT_GIVEN);
   if (row.media_type !== 'photo') throw new Error('Only photos can join Inspiration.');
   if (row.moderation_state !== 'clean') {
     throw new Error('That photo has not cleared review yet.');
   }
   if (row.hidden_by_couple) {
     throw new Error(
-      'The couple hid this photo on their own story, so it can’t go on other couples’ mood boards.',
+      'The hosts hid this photo on their own story, so it can’t go on other clients’ mood boards.',
     );
   }
 
@@ -718,7 +721,7 @@ export async function importEditorialMediaToGallery(input: ImportToGalleryInput)
   const eligibility = await getEditorialEligibility(admin, row.event_id, profile.vendor_profile_id);
   if (!eligibility.eligible) {
     throw new Error(
-      'You’re no longer the couple’s recommended supplier on that event, so its photos can’t be added.',
+      'You’re no longer the hosts’ recommended supplier on that event, so its photos can’t be added.',
     );
   }
 
@@ -839,6 +842,7 @@ async function importSuggestionToGallery(
   } | null;
   if (!sugg || !sugg.image_url) throw new Error(SUGGESTION_POOL_REFUSAL.gone);
   if (sugg.vendor_profile_id !== profile.vendor_profile_id) throw new Error('That photo belongs to another shop.');
+  if ((await onlyMyCrewDays(await createClient(), profile.vendor_profile_id, [sugg.event_id])).length === 0) throw new Error(CREW_DAY_NOT_GIVEN);
   if (!(POOLABLE_SUGGESTION_STATES as readonly string[]).includes(sugg.state)) throw new Error(SUGGESTION_POOL_REFUSAL.gone);
   if (!sugg.event_vendor_id) throw new Error(SUGGESTION_POOL_REFUSAL.notBooked);
 
@@ -887,7 +891,7 @@ async function importSuggestionToGallery(
     row: {
       asset_type: SUPPLIER_GALLERY_ASSET_TYPE,
       asset_subtype: slot.slotKey,
-      label: `${libraryPartLabel(slot.slotKey, parts) ?? 'Inspiration'} · suggested to a couple`,
+      label: `${libraryPartLabel(slot.slotKey, parts) ?? 'Inspiration'} · suggested to a client`,
       source: 'stylist_upload',
       // EVENT-LINKED: the event it was suggested on (the "event" of the four links). Never read by a couple —
       // source_event_id stays revoked from anon/authenticated (MB11).
@@ -947,6 +951,7 @@ async function importEventFileToGallery(
   } | null;
   if (!file) throw new Error('That photo is no longer in Files.');
   if (file.vendor_profile_id !== profile.vendor_profile_id) throw new Error('That photo belongs to another shop.');
+  if ((await onlyMyCrewDays(await createClient(), profile.vendor_profile_id, [file.event_id])).length === 0) throw new Error(CREW_DAY_NOT_GIVEN);
   if (file.kind !== 'photo') throw new Error('Only photos can be tagged to an inspiration.');
   if (file.grp !== 'service' || !file.vendor_service_id) {
     throw new Error('File this photo under one of your service cards first — only a filed photo can be tagged.');

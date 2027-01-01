@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import { getCurrentUser } from '@/lib/auth';
 import { readInvitedEvents } from '@/lib/invited-event-reads.server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -1012,7 +1013,7 @@ export default async function ProfilePage({ searchParams }: Props) {
                       </p>
                       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink/60">
                         {c.credit_mode === 'anonymous' ? 'Anonymous' : 'First names'} · allowed{' '}
-                        {c.consented_at.slice(0, 10)} ·{' '}
+                        {manilaDayKey(c.consented_at)} ·{' '}
                         {c.posted_at ? (
                           c.post_url ? (
                             <a
@@ -1435,7 +1436,7 @@ export default async function ProfilePage({ searchParams }: Props) {
                   Account-deletion request pending review
                 </p>
                 <p className="text-xs text-warn-900/85">
-                  Filed {pendingDeletion.created_at.slice(0, 10)}. Our team reviews
+                  Filed {manilaDayKey(pendingDeletion.created_at)}. Our team reviews
                   deletion requests within 24 hours. If you have active events,
                   bookings, or an outstanding balance, we may reach out before
                   removing your account. Changed your mind? Cancel below.

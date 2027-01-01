@@ -1,9 +1,11 @@
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
+import { BOOKED_FOR_NOTHING, bookedForOf, type BookedFor } from '@/lib/vendor-event-roles';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveVendorSpecializationAccessForVendor } from '@/lib/vendor-specialization-gate.server';
-import { holdsSpecialization } from '@/lib/vendor-specialization-gate';
+import { holdsAnySpecialization } from '@/lib/vendor-specialization-gate';
+import { BOOKING_NAMES_NO_SERVICE } from '@/lib/vendor-dayof-frame';
 
 /**
  * The song-desk access DECISION, with the identity passed in rather than read
@@ -43,34 +45,33 @@ export type SongDeskAccess =
   | {
       ok: true;
       /** The tiles this vendor is booked under — reused by callers that seed a
-       *  `vendor_dayof_configs` row, so the brief is fetched once. */
+       *  `vendor_dayof_configs` row, so the brief is fetched once. Null = the booking names none. */
       eventTiles: string[] | null;
     }
   | { ok: false; error: string };
 
+/** Said when the booking couldn't be read: never "you have no desk", never the shop's own kinds in its place. */
+export const BOOKING_NOT_READ = 'We couldn’t load what you’re booked for just now. Try again in a moment. Nothing was lost.';
+
 /**
- * The event's booked categories, translated into the TILE vocabulary.
- *
- * `booked_categories` speaks the COUPLE-SIDE vocabulary (`band_dj`); `services`
- * speaks TILES (`live_band`). Intersecting them raw is what made all three
- * specialization desks unreachable for the entire song-desk build, so the
- * translation happens here, once, and never at a call site.
- *
- * Returns NULL when nothing maps — a deliberate "decline to narrow", not an
- * empty narrowing. Reading null as "no tiles" locks out every vendor on an
- * event the data cannot classify.
+ * What the caller's shop is booked for on this event, as the desks need it (`desksForBooking`): the booking's own
+ * categories and the services on it, the same two the live page reads. The brief's gate is the caller's; a trusted
+ * server passes what it already holds instead of asking here.
  */
-export async function fetchBookedTiles(
-  supabase: SupabaseClient,
-  eventId: string,
-): Promise<string[] | null> {
-  const { data: brief, error } = await supabase.rpc('get_vendor_event_brief', {
-    p_event_id: eventId,
+export async function readBookedFor(supabase: SupabaseClient, eventId: string): Promise<BookedFor> {
+  const [brief, svc] = await Promise.all([
+    supabase.rpc('get_vendor_event_brief', { p_event_id: eventId }),
+    supabase.rpc('get_vendor_booked_service_categories', { p_event_id: eventId }),
+  ]);
+  // Somebody else's client: no part of it is this person's.
+  if (brief.error?.message === NOT_YOUR_CLIENT) return BOOKED_FOR_NOTHING;
+  if (brief.error) logQueryError('songDeskGate.bookedFor', brief.error, { eventId }, 'graceful_degrade');
+  if (svc.error) logQueryError('songDeskGate.bookedServices', svc.error, { eventId }, 'graceful_degrade');
+  const categories = (brief.data as { booked_categories?: unknown } | null)?.booked_categories;
+  return bookedForOf({
+    categories: brief.error || !Array.isArray(categories) ? 'unread' : (categories as string[]),
+    serviceCategories: svc.error ? 'unread' : Array.isArray(svc.data) ? (svc.data as string[]) : null,
   });
-  // Somebody else's client: no part of it is this person's, which is not "decline to narrow".
-  if (error?.message === NOT_YOUR_CLIENT) return [];
-  const raw = (brief as { booked_categories?: unknown } | null)?.booked_categories;
-  return tilesForVendorCategories(Array.isArray(raw) ? (raw as string[]) : null);
 }
 
 /**
@@ -88,42 +89,25 @@ export async function resolveSongDeskAccess(
   eventId: string,
   bookedEventIds: string[],
   /**
-   * The event's tiles, when the caller ALREADY KNOWS them — pass `undefined` to
-   * have them fetched here (every vendor-facing caller does).
-   *
-   * 🔴 THIS EXISTS BECAUSE THE HEALTH PROBE COULD NOT SEE WHAT IT WAS BUILT TO
-   * WATCH. `fetchBookedTiles` reads `get_vendor_event_brief`, whose gate refuses
-   * anyone who is not a vendor booked on that event. The interconnection probe
-   * runs as the trusted server, so the call returned `42501 not_a_vendor` every
-   * six hours — and because that helper reads only `data`, the refusal arrived
-   * as `null`, which this function's contract defines as *"decline to narrow"*.
-   * So the probe whose whole job is *"the event-tile narrowing does not lock out
-   * entitled acts"* was measuring a narrowing that never happened, and would
-   * have reported all-clear through the exact outage it was written after.
-   *
-   * The probe already holds these tiles: `interconnect_booked_vocabularies`
-   * hands it `booked_categories` for every booking, and its sibling probe reads
-   * them directly. So it passes what it has rather than asking through a door
-   * it cannot open — no gate is widened, and the narrowing is finally real.
-   *
-   * ⚠ NOT a way to hand-supply tiles on a vendor path. Every caller with a
-   * vendor's own session omits it and gets the fetched answer.
+   * What the booking says, when the caller ALREADY HOLDS it — left out, it is read here (every vendor-facing caller does).
+   * The health probe and the guest's song button run as the trusted server, which `get_vendor_event_brief` refuses: they
+   * pass the booking's own categories, which they have in hand.
    */
-  knownEventTiles?: string[] | null,
+  known?: BookedFor,
 ): Promise<SongDeskAccess> {
   if (!bookedEventIds.includes(eventId)) {
     return { ok: false, error: 'You are not booked on this event.' };
   }
 
-  const eventTiles =
-    knownEventTiles !== undefined ? knownEventTiles : await fetchBookedTiles(supabase, eventId);
-  const access = await resolveVendorSpecializationAccessForVendor(supabase, vendorProfileId, {
-    services,
-    eventTiles,
-  });
-  if (!holdsSpecialization(access, 'song_desk')) {
-    return { ok: false, error: 'The song desk is part of a paid plan.' };
+  const booked = known ?? (await readBookedFor(supabase, eventId));
+  if (booked === 'unread') return { ok: false, error: BOOKING_NOT_READ };
+  const access = await resolveVendorSpecializationAccessForVendor(supabase, vendorProfileId, { services, booked });
+  if (!holdsAnySpecialization(access, 'song_desk')) {
+    // Three different things: the shop has a desk and this booking doesn't open it, the shop isn't Verified, the plan.
+    if (access.reason === 'booking_names_no_service') return { ok: false, error: BOOKING_NAMES_NO_SERVICE };
+    if (!access.eligibleSets.includes('song_desk')) return { ok: false, error: 'You aren’t booked for music on this event.' };
+    return { ok: false, error: access.reason === 'not_verified' ? 'The song desk opens once your shop is Verified.' : 'The song desk is part of a paid plan.' };
   }
 
-  return { ok: true, eventTiles };
+  return { ok: true, eventTiles: booked.tiles.length > 0 ? [...booked.tiles] : null };
 }

@@ -18,7 +18,6 @@
  * day-requests.test.ts.
  */
 
-import { isCoordinatorTrade } from './coordinator-trade';
 
 /** 💬 `guest` (8 Dec 2026, the Event Hub day template): a guest's "Message the coordinator" — written only by the
  *  service-role `guest_send_day_message` (migration 20271382547823), read only by the people running the day. */
@@ -266,18 +265,6 @@ export function originForViewer(viewer: InboxViewer): DayRequestOrigin {
  * button that 403s.
  */
 export const COORDINATOR_TILE = 'coordinator';
-
-/**
- * Which side of the inbox a booked vendor sits on: the coordinator runs it,
- * everyone else reports into it.
- */
-export function vendorInboxSide(
-  services: readonly string[] | null | undefined,
-): 'coordinator' | 'vendor' {
-  // Every name of the trade (lib/coordinator-trade.ts) — a real shop carries
-  // 'planner_coordinator' + a leaf, never the bare tile (2026-10-19).
-  return isCoordinatorTrade(services) ? 'coordinator' : 'vendor';
-}
 
 /** The status a tap advances to — the inbox's one-button machine. */
 export function nextStatus(current: DayRequestStatus): DayRequestStatus {

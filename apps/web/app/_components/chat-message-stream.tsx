@@ -21,13 +21,14 @@
 // resubscribe we refetch the latest messages so any inserts that happened
 // while we were offline catch up without a page reload.
 
+import { CheckFirst } from '@/app/vendor-dashboard/_components/money-check';
 import { affordancePanelId } from '@/lib/chat-box-tools';
 import { revealThreadTool } from '@/app/_components/chat/reveal-thread-tool';
 import { shopInitials } from '@/lib/shop-initials';
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE, BOOKINGS_OPEN_SOON } from '@/lib/bookings-open';
 import Link from 'next/link';
-import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ChevronDown, ChevronUp, MoreHorizontal, Paperclip, Search, X } from 'lucide-react';
@@ -40,6 +41,7 @@ import { chatKindOf, countKinds, filterLine, isTalkRow, memberLineOf, paymentLin
 import { patchKinds, useKinds } from '@/lib/chat-kind-store';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
+import { holdChannel } from '@/lib/held-channel';
 import {
   CHAT_PAGE,
   fetchMessages,
@@ -332,6 +334,8 @@ type Props = {
    * picker (today → day before the event). Negotiation Phase 1.
    */
   eventDate?: string | null;
+  /** The event was read and its day isn't chosen. `eventDate` null alone may also be a refused read. */
+  noDayYet?: boolean;
   /**
    * WHERE THIS SUPPLIER STANDS — derived ONCE on the server by
    * `buildSupplierStanding` (S6) and handed here to be drawn. ⛔ Never rebuilt
@@ -412,6 +416,8 @@ type Props = {
   inquiryCalendar?: 'open' | 'busy' | null;
   /** 💬 The inquiry is not answered yet: the page's own "Their ask" (Accept · Ask · Decline) carries it — no second card. */
   inquiryPending?: boolean;
+  /** ⏳ The hosts' side: their first ask is not answered yet. The answer changes what the page drew, so it re-reads once. */
+  waitsForAnswer?: boolean;
   /**
    * 🔒 THE SERVER SAYS THIS READER'S AMOUNTS ARE HIDDEN (`chat_money_hidden` — a coordinator without Budget &
    * payments, owner 2026-11-09 "₱ — hosts only" everywhere). The stream then reads messages, quotes and amendments
@@ -496,7 +502,7 @@ type Props = {
    * THE RECEIPT THE COUPLE SENT, on the one card where the supplier says the
    * money reached them (owner, live, 2026-09-20).
    *
-   * "Confirm it reached you" was a button with NOTHING to look at: the proof
+   * "Confirm it reached the shop" was a button with NOTHING to look at: the proof
    * lived on the client page, one navigation away, so the honest answer to
    * "did it arrive?" required leaving the screen that asks. A short-lived
    * presigned link resolved by the page (`depositProofDisplayUrl`) — never the
@@ -532,6 +538,10 @@ const TYPING_IDLE_MS = 3000;
 
 const NO_CHANGES: readonly ChangeOrderFact[] = [];
 
+type ReadBroadcast = { payload?: { side?: unknown; at?: unknown; by?: unknown } };
+/** What one copy of the chat listens for on the shared presence channel. */
+type PresenceEar = { sync: (channel: RealtimeChannel) => void; read: (msg: ReadBroadcast) => void; joined: () => void };
+
 export function ChatMessageStream({
   dealEntry,
   canAnswer = true,
@@ -541,6 +551,7 @@ export function ChatMessageStream({
   viewerRole,
   counterpartyLabel,
   eventDate = null,
+  noDayYet = false,
   decisionPayments = [],
   decisionGuestCounts = [],
   decisionChangeOrders = NO_CHANGES,
@@ -588,6 +599,7 @@ export function ChatMessageStream({
   oneChat = false,
   inquiryCalendar = null,
   inquiryPending = false,
+  waitsForAnswer = false,
 }: Props) {
   const isHost = useIsHost();
   // Single Supabase client instance per mount — createClient is cheap but
@@ -706,6 +718,10 @@ export function ChatMessageStream({
       moneyHidden ? fetchMessagesMasked(client, id, before) : fetchMessages(client, id, before),
     [moneyHidden],
   );
+  // 🔀 ONE TOPIC PER COPY (as `vendor-payment-live.tsx`): on a computer the chat floats over a page that draws it too, and
+  // supabase-js hands both the SAME channel for a topic, so the second `.on()` threw and the page fell to its error
+  // screen (sweep, 30 Dec 2026: "About this chat" › Quote).
+  const instance = useId().replace(/[^A-Za-z0-9]/g, '');
   /** Who is IN this chat now — the keys of this stream's own presence channel (`chat-presence-${threadId}`). */
   const [presentIds, setPresentIds] = useState<ReadonlySet<string>>(() => new Set());
   /**
@@ -1738,7 +1754,7 @@ export function ChatMessageStream({
     // the whole thread below — nothing is missed.
     const stop = pauseWhileHidden(() => {
       const channel = supabase
-        .channel(`chat-${threadId}`)
+        .channel(`chat-${threadId}:${instance}`)
         .on(
           'postgres_changes',
           {
@@ -1810,11 +1826,16 @@ export function ChatMessageStream({
       // 🔒 A masked reader is never SENT a line with an amount (the database withholds it — migration
       // 20271333705710), so that line raises no INSERT here. Every shared line still moves the thread's own
       // `updated_at`, and that UPDATE is the cue to re-read through the masking reader.
-      const watched = moneyHidden
+      // ⏳ And while the shop has not answered: "you can send one follow-up" stood on the open page after its yes (walk, 1 Jan 2027).
+      const watched = moneyHidden || waitsForAnswer
         ? channel.on(
             'postgres_changes',
             { event: 'UPDATE', schema: 'public', table: 'chat_threads', filter: `thread_id=eq.${threadId}` },
-            () => void refetchAll(),
+            (payload) => {
+              if (moneyHidden) void refetchAll();
+              // one-render: keep (realtime) — the shop answered on its own screen; nothing was pressed here.
+              if (waitsForAnswer && (payload.new as { inquiry_status?: string }).inquiry_status !== 'pending') router.refresh();
+            },
           )
         : channel;
       watched.subscribe((status) => {
@@ -1831,7 +1852,7 @@ export function ChatMessageStream({
       cancelled = true;
       stop();
     };
-  }, [supabase, threadId, readThread, moneyHidden, refetchFilings, refetchRemovals]);
+  }, [supabase, threadId, instance, readThread, moneyHidden, waitsForAnswer, router, refetchFilings, refetchRemovals]);
 
   // ---------------------------------------------------------------------------
   // Auto-scroll on new message (but only if the user was already at the bottom).
@@ -1951,16 +1972,12 @@ export function ChatMessageStream({
   const typingIdleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const channel = supabase.channel(`chat-presence-${threadId}`, {
-      config: { presence: { key: currentUserId } },
-    });
-
     type TypingState = {
       typing?: boolean;
       role?: 'couple' | 'vendor';
     };
 
-    const recompute = () => {
+    const recompute = (channel: RealtimeChannel) => {
       const state = channel.presenceState<TypingState>();
       let othersTyping = false;
       for (const [key, metas] of Object.entries(state)) {
@@ -1981,16 +1998,15 @@ export function ChatMessageStream({
     const openedAt = new Date().toISOString();
     let joined = false;
     const sayRead = (at: string) => {
-      if (!joined) return;
+      const channel = presenceChannelRef.current;
+      if (!joined || !channel) return;
       void channel.send({ type: 'broadcast', event: CHAT_READ_BROADCAST, payload: { side: viewerRole, at, by: currentUserId } });
     };
     sayReadRef.current = sayRead;
 
-    channel
-      .on('presence', { event: 'sync' }, recompute)
-      .on('presence', { event: 'join' }, recompute)
-      .on('presence', { event: 'leave' }, recompute)
-      .on('broadcast', { event: CHAT_READ_BROADCAST }, (msg: { payload?: { side?: unknown; at?: unknown; by?: unknown } }) => {
+    const ear: PresenceEar = {
+      sync: recompute,
+      read: (msg) => {
         const side = msg?.payload?.side;
         const at = msg?.payload?.at;
         const by = msg?.payload?.by;
@@ -2004,28 +2020,56 @@ export function ChatMessageStream({
             return new Map(prev).set(by, at);
           });
         }
-      })
-      .subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          joined = true;
-          // The open's own mark (the page's, or `MarkReadWhenShown`'s) is said once the channel has joined.
-          sayRead(openedAt);
-          // Announce our presence with typing=false so the other side knows
-          // we're connected. track() returns a promise; we don't need to
-          // await it but ignoring the result triggers no-floating-promise.
-          await channel.track({ typing: false, role: viewerRole });
-        }
-      });
+      },
+      joined: () => {
+        joined = true;
+        // The open's own mark (the page's, or `MarkReadWhenShown`'s) is said once the channel has joined.
+        sayRead(openedAt);
+      },
+    };
 
-    presenceChannelRef.current = channel;
+    // 🤝 Presence is one topic by nature, so every copy of this chat on the page holds the same channel (`holdChannel`).
+    const shared = holdChannel<RealtimeChannel, PresenceEar>(
+      `chat-presence-${threadId}:${currentUserId}:${viewerRole}`,
+      ear,
+      (tell) => {
+        const channel = supabase.channel(`chat-presence-${threadId}`, {
+          config: { presence: { key: currentUserId } },
+        });
+        const sync = () => tell((e) => e.sync(channel));
+        return channel
+          .on('presence', { event: 'sync' }, sync)
+          .on('presence', { event: 'join' }, sync)
+          .on('presence', { event: 'leave' }, sync)
+          .on('broadcast', { event: CHAT_READ_BROADCAST }, (msg: ReadBroadcast) => tell((e) => e.read(msg)))
+          .subscribe(async (status) => {
+            if (status === 'SUBSCRIBED') {
+              tell((e) => e.joined());
+              // Announce our presence with typing=false so the other side knows
+              // we're connected. track() returns a promise; we don't need to
+              // await it but ignoring the result triggers no-floating-promise.
+              await channel.track({ typing: false, role: viewerRole });
+            }
+          });
+      },
+      (channel) => void supabase.removeChannel(channel),
+    );
+    presenceChannelRef.current = shared.channel;
+    // A second copy arrives after the channel joined: it is told what the first one heard.
+    if (!shared.first && shared.channel.state === 'joined') {
+      ear.joined();
+      ear.sync(shared.channel);
+    }
 
     return () => {
       sayReadRef.current = () => {};
+      // The channel may outlive this copy, so its "typing…" is taken back here.
+      if (typingActiveRef.current) void presenceChannelRef.current?.track({ typing: false, role: viewerRole });
       presenceChannelRef.current = null;
       if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current);
       if (typingIdleRef.current) clearTimeout(typingIdleRef.current);
       typingActiveRef.current = false;
-      void supabase.removeChannel(channel);
+      shared.leave();
     };
   }, [supabase, threadId, currentUserId, viewerRole]);
 
@@ -2711,7 +2755,8 @@ export function ChatMessageStream({
                                   : `Book ${counterpartyLabel}`
                               }
                               pendingLabel={isLockHandshakeEnabled() ? 'Asking…' : 'Booking…'}
-                              className={actionButtonClass('brand', { filled: true })}
+                              // A long shop name wraps inside the card, never past its edge.
+                              className={actionButtonClass('brand', { filled: true, extra: '!h-auto min-h-11 max-w-full !whitespace-normal py-2 text-left !leading-snug' })}
                               wrapperClassName="flex w-full flex-col items-start"
                             />
                           ) : (
@@ -2824,7 +2869,7 @@ export function ChatMessageStream({
                           paymentProofUrl ? (
                             <ProofImage
                               url={paymentProofUrl}
-                              alt="The payment proof the couple sent"
+                              alt="The payment proof the hosts sent"
                             />
                           ) : null}
                           {viewerRole === 'vendor' &&
@@ -2832,13 +2877,14 @@ export function ChatMessageStream({
                           supplierFirstPaymentRowId &&
                           supplierReplyActions?.confirmPayment ? (
                             <NotThroughForm action={supplierReplyActions.confirmPayment}>
+                              <CheckFirst className="mb-2 text-sm text-ink/70" />
                               <input type="hidden" name="payment_id" value={supplierFirstPaymentRowId} />
                               <input type="hidden" name="thread_id" value={threadId} />
                               <button
                                 type="submit"
                                 className={actionButtonClass('brand', { filled: true })}
                               >
-                                Confirm it reached you
+                                Confirm it reached the shop
                               </button>
                             </NotThroughForm>
                           ) : null}
@@ -2997,6 +3043,7 @@ export function ChatMessageStream({
                     meId={currentUserId}
                     nameOf={personName}
                     answeredAs={bookAskAnswers.get(m.message_id) ?? null}
+                    noDayYet={noDayYet}
                   />
                 </li>
               );
@@ -3011,7 +3058,7 @@ export function ChatMessageStream({
                   ? `Payment logged${pay.amount ? ` · ${pay.amount}` : ''}`
                   : pay.verb === 'confirmed'
                     ? viewerRole === 'vendor'
-                      ? 'You confirmed it reached you'
+                      ? 'The shop confirmed it arrived'
                       : `Payment confirmed${pay.amount ? ` · ${pay.amount}` : ''}`
                     : (m.body ?? '').split(' · ').slice(0, 2).join(' · ')
                 : member

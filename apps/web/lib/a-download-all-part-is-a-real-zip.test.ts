@@ -132,6 +132,18 @@ test('the uploaded part opens as a zip holding exactly its files, named in captu
   assert.equal(photoMeta.exif, undefined, 'the photo left with its location data still in it');
 });
 
+test('a supplier’s photo sits in a folder with their name, without its location', async () => {
+  const fake = fakeClient({ 'papic/s1.jpg': jpegWithGps });
+  await mod.buildPartZip(fake.client, 'ev1', 'E', partOf([
+    { id: 's1', kind: 'photo', ref: 'r2://setnayan-media/papic/s1.jpg', needsStrip: true, ext: 'jpg', at: '2027-02-14T01:00:00Z', bytes: 1, chapters: [], supplier: 'Luna Photos' },
+  ]));
+  const dir = mkdtempSync(join(tmpdir(), 'dl-all-'));
+  writeFileSync(join(dir, 'part.zip'), Buffer.concat(fake.uploaded));
+  execFileSync('unzip', ['-q', '-o', join(dir, 'part.zip'), '-d', dir]);
+  const meta = await sharp(readFileSync(join(dir, 'Luna Photos', '2027-02-14-0001-s1.jpg'))).metadata();
+  assert.equal(meta.exif, undefined);
+});
+
 test('ONE file is fetched at a time — the next is opened only after the zip took the last', async () => {
   const objs: Record<string, Buffer> = {};
   const files: DownloadPart['files'] = [];

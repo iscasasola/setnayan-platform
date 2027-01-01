@@ -173,7 +173,7 @@ test('no door writes the total: an old page or a hand-made request is answered i
   assert.match(send, /await raiseShopChangeOrder\(r\.supabase, \{/, 'as the shop, so the row policies decide');
   // What the shop saw is what the couple is asked.
   assert.match(send, /Number\(formData\.get\('live_pax'\)\) !== change\.livePax \|\| Number\(formData\.get\('delta_php'\)\) !== change\.delta\) return say\('pax_moved'\)/);
-  assert.match(code('app/vendor-dashboard/messages/[threadId]/page.tsx'), /pax_ask_first: 'Send the new price to the couple first\. Nothing changed\.'/);
+  assert.match(code('app/vendor-dashboard/messages/[threadId]/page.tsx'), /pax_ask_first: 'Send the new price to the hosts first\. Nothing changed\.'/);
   // Nothing in the app sets the charge or the total from a guest count any more.
   assert.doesNotMatch(src, /\.update\(\{[^}]*(total_cost_php|pax_surcharge_php)/);
 });

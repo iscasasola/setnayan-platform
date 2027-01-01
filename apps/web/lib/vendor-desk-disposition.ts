@@ -61,6 +61,7 @@ export function deskDisposition(card: WhatsNewCard): DeskDisposition {
     case 'lock':
     case 'later_payment':
     case 'change_order':
+    case 'booking_end':
     case 'review':
     case 'message':
     case 'quote_draft':
@@ -81,6 +82,8 @@ export function deskDisposition(card: WhatsNewCard): DeskDisposition {
     // A case, not a question. It carries a link and no fast answer, and putting
     // it on the answer list would say a dispute is something you clear.
     case 'dispute':
+    // The report went to Setnayan: the shop can talk to the hosts, there is no answer to give here.
+    case 'report':
       return 'news';
   }
 }

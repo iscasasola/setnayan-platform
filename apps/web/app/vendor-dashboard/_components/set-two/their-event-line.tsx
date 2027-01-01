@@ -21,14 +21,17 @@ export function TheirEventLine({
   route,
   eventId,
   eventName,
+  backTo,
 }: {
   /** The part's own route pattern, as on disk — Close reads its home from the map. */
   route: string;
   eventId: string;
   /** The couple's event name; null when it could not be read. */
   eventName: string | null;
+  /** Where Close goes for somebody who can't open the client: the event's Hub. */
+  backTo?: { href: string; label: string } | null;
 }) {
-  const close = pageBackLink(route, { eventId });
+  const close = backTo ?? pageBackLink(route, { eventId });
   return (
     <div role="note" className={s.line} data-their-event-line="">
       <DoorOpen aria-hidden strokeWidth={1.9} />
@@ -47,14 +50,21 @@ export function TheirEventLine({
   );
 }
 
-/** The couple's event name for the line — `null` (said as "Their event") when the read was refused or found no row. */
+/**
+ * The couple's event name for the line — `null` (said as "Their event") when it was refused or not read.
+ *
+ * 🔑 From the client brief, never the `events` table: a supplier holds no `events` RLS, so that read was always no row and
+ * the line never named anybody. The brief proves the booking itself, so nobody else's event is ever named here.
+ */
 export async function readTheirEventName(supabase: SupabaseClient, eventId: string): Promise<string | null> {
-  const { data, error } = await supabase.from('events').select('display_name').eq('event_id', eventId).maybeSingle();
+  const { data, error } = await supabase.rpc('get_vendor_event_brief', { p_event_id: eventId });
   if (error) {
+    // Its gates (not booked, no such event) are an answer, not a failure.
+    if (error.code === '42501' || error.code === 'P0002') return null;
     logQueryError('TheirEventLine.eventName', error, { eventId }, 'graceful_degrade');
     return null;
   }
-  return (data?.display_name as string | null | undefined) ?? null;
+  return (data as { event?: { display_name?: string | null } } | null)?.event?.display_name ?? null;
 }
 
 /**
@@ -71,6 +81,7 @@ export function TheirEventPart({
   title,
   end,
   intro,
+  backTo,
   children,
 }: {
   column: string;
@@ -81,12 +92,13 @@ export function TheirEventPart({
   title: ReactNode;
   end?: ReactNode;
   intro?: ReactNode;
+  backTo?: { href: string; label: string } | null;
   children: ReactNode;
 }) {
-  const back = pageBackLink(route, { eventId });
+  const back = backTo ?? pageBackLink(route, { eventId });
   return (
     <PartPage column={column} mark={mark}>
-      <TheirEventLine route={route} eventId={eventId} eventName={eventName} />
+      <TheirEventLine route={route} eventId={eventId} eventName={eventName} backTo={backTo} />
       <PartTop heading={1} title={title} end={end} back={back}>
         {intro}
       </PartTop>

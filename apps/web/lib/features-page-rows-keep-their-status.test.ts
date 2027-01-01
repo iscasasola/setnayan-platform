@@ -59,7 +59,7 @@ const STATUS_PIN: Readonly<Record<string, RowStatus>> = {
   a72: 'live', a16: 'live', a17: 'live', a19: 'live', a20: 'live', a21: 'live', a22: 'live', a23: 'live', a24: 'live',
   a27: 'live', a51: 'live', a49: 'live', a39: 'live', a41: 'live', a42: 'coming', a43: 'live', a44: 'live', a48: 'live',
   a73: 'coming', chats: 'coming', a31: 'live', a32: 'live', a33: 'live', a34: 'live', a35: 'live', a36: 'coming',
-  a37: 'coming', a29: 'live', a30: 'live', a26: 'live', a38: 'live', a18: 'live', a52: 'live', a53: 'live', a54: 'live',
+  a37: 'live', a29: 'live', a30: 'live', a26: 'live', a38: 'live', a18: 'live', a52: 'live', a53: 'live', a54: 'live',
   a55: 'live', a56: 'live', a61: 'live', a68: 'live', a64: 'live', a65: 'live', a57: 'live',
   a58: 'live', a59: 'live', a60: 'live', a66: 'live', a45: 'live', a47: 'live', a74: 'live', a01: 'live',
   a05: 'live', a06: 'live', a07: 'live', a08: 'live', a10: 'live', a11: 'live', a12: 'live', a13: 'live',

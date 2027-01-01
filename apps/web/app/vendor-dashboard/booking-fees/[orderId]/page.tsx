@@ -1,6 +1,10 @@
+import { readBillsOnHold } from '@/lib/payment-so-far.server';
+import { manilaDayKey } from '@/lib/manila-clock';
 import { billPaidByCredit, carryCentavos, carryOnTheBill } from '@/lib/booking-fee-carry';
 import { openAccounts } from '@/lib/payment-channels';
 import { paymentWasLogged } from '@/lib/payment-logged';
+import { asSeenByTheOtherPayer } from '@/lib/payment-so-far';
+import { payerName, paysThisFeeForTheShop } from '@/lib/shop-fee-pay.server';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
@@ -60,13 +64,10 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     logQueryError('booking-fees/[orderId]: the fee', { message: err instanceof Error ? err.message : String(err) });
     return <BookingFeeReadFailed orderId={orderId} />;
   }
-  if (
-    !order ||
-    order.user_id !== user.id ||
-    !isVendorBookingFeeServiceKey(order.service_key)
-  ) {
-    notFound();
-  }
+  if (!order || !isVendorBookingFeeServiceKey(order.service_key)) notFound();
+  // (a) is the bill of the person billed, or of a shop they run as its Shop Manager (`my_shops_fee_order_ids`).
+  const billedToMe = order.user_id === user.id;
+  if (!billedToMe && !(await paysThisFeeForTheShop(supabase, order.order_id))) notFound();
 
   // One round trip: the payments, the platform settings and the bill's dispute (🕵️ below) ask nothing of each other —
   // only of `order`, proven above. The dispute read never throws (it hands back its error), so the batch rejects
@@ -77,7 +78,8 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   const batch = await batchOrUnread(
     () =>
       Promise.all([
-    fetchPaymentsForOrder(supabase, orderId),
+    // Both payers' rows, for a bill just proven theirs; the other one's without a reference, a picture or our note.
+    fetchPaymentsForOrder(createAdminClient(), orderId).then((rows) => asSeenByTheOtherPayer(rows, user.id)),
     fetchPlatformSettings(supabase),
     chargeId
       ? supabase
@@ -95,7 +97,11 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   // gross the vendor pays. Pass vatRatePct=0 so no VAT line is added on top.
   const totals = computeOrderTotals(order, payments, 0);
   const loggedPayments = payments.filter(paymentWasLogged);
-  const payable = isFeeOrderPayable(order.status);
+  // On hold: the booking ended, and Setnayan checks that it is off. Money already sent is told first, as on any bill.
+  const held = isFeeOrderPayable(order.status) ? await readBillsOnHold(createAdminClient(), [order]) : null;
+  const onHold = held?.has(order.order_id) ?? false;
+  const holdUnread = isFeeOrderPayable(order.status) && held === null;
+  const payable = isFeeOrderPayable(order.status) && !((onHold || holdUnread) && !payments.some((p) => p.status !== 'rejected' && paymentWasLogged(p)));
   // 💳 THE WORDS FOLLOW THE ROUTE THAT IS ON (plan #8939 § 8 item 4): the ONE answer the pay page uses. Started here,
   // read beside the screenshots below; a failed read keeps today's backup-route words (never the reverse).
   const mayaOpenP = payable
@@ -194,24 +200,25 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     }
     // 🤝 Registered after the event and its last day has passed: closed, nothing owed, so there is no bill to show (unless
     // the money was already sent, which is checked first).
-    if (payable && c?.work_credit_id && !c.event_vendor_id && (c.expires_at?.slice(0, 10) ?? '9999') < manilaToday() && !payments.some(paymentWasLogged)) {
+    if (payable && c?.work_credit_id && !c.event_vendor_id && (c.expires_at ? manilaDayKey(c.expires_at) : '9999') < manilaToday() && !payments.some(paymentWasLogged)) {
       await tidyWorkCredits(admin, c.vendor_profile_id);
       redirect(VENDOR_BOOKING_FEES_PATH);
     }
-    if (payable && c?.work_credit_id && !c.event_vendor_id) lastDayLine = afterEventLastDay(c.expires_at?.slice(0, 10) ?? null);
+    if (payable && c?.work_credit_id && !c.event_vendor_id) lastDayLine = afterEventLastDay(c.expires_at ? manilaDayKey(c.expires_at) : null);
     if (payable && c?.kind === TOP_UP_CHARGE_KIND) {
-      const dueOn = c.expires_at ? c.expires_at.slice(0, 10) : null;
+      const dueOn = c.expires_at ? manilaDayKey(c.expires_at) : null;
       topUp = { stage: topUpStage(dueOn, manilaToday()), dueOn };
     }
   }
   // Disputable: an open bill, no dispute yet, and the dispute read answered.
-  const canDispute = payable && Boolean(chargeId) && dispute === null;
+  // The dispute is the owner's own word about the bill.
+  const canDispute = billedToMe && payable && Boolean(chargeId) && dispute === null;
 
   const paymentScreenshotMap: Record<string, string> = {};
   const [mayaOpen] = await Promise.all([
     mayaOpenP,
     ...payments.map(async (p) => {
-      if (!p.screenshot_url) return;
+      if (!p.screenshot_url || p.sent_by_other) return;
       // 🔒 Scoped to this fee order's own proof folders (the generic signer is
       // public-bucket-only); the order was matched to this vendor above.
       const url = await displayUrlForPrivateStoredAsset(
@@ -222,12 +229,18 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     }),
   ]);
 
+  // Who sent what the reader did not, by name.
+  const others = [...new Set(loggedPayments.filter((p) => p.sent_by_other).map((p) => p.user_id))];
+  const sentBy = Object.fromEntries(await Promise.all(others.map(async (id) => [id, (await payerName(id)) ?? 'someone in your shop'] as const)));
+
   return (
     <BookingFeeBody
       orderId={orderId}
       order={order}
       headlineTotal={paidByCredit ? 0 : totals.headlineTotal}
       payable={payable}
+      onHold={onHold}
+      holdUnread={holdUnread}
       foundLine={foundLine}
       carryLine={carryLine}
       lastDayLine={lastDayLine}
@@ -242,6 +255,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       loggedPayments={loggedPayments}
       screenshots={paymentScreenshotMap}
       search={search}
+      sentBy={sentBy}
       mayaOpen={mayaOpen === true}
     />
   );

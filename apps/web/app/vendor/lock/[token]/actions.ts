@@ -12,17 +12,28 @@ import { packageIsOnlyAskedFor } from '@/lib/package-only-asked-for.server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { gownLookIdOf } from '@/lib/gown-maker';
 import { postGownLookCard } from '@/lib/gown-maker.server';
+import { moveScheduleWithDate } from '@/lib/ceremony-time.server';
+import { exactDayOf } from '@/lib/schedule-datetime-local';
 import { routes } from '@/lib/routes';
 import { isDateHeldRefusal } from '@/lib/closed-day';
 
 function backToLock(token: string, status: string): never {
   redirect(`/vendor/lock/${encodeURIComponent(token)}?status=${status}`);
+}
+
+/** A code can carry the event's date: the Schedule then stands on it too. The booking stands either way. */
+async function scheduleFollowsTheClaim(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string): Promise<void> {
+  const { data, error } = await supabase.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle();
+  const toDay = data ? exactDayOf(data.event_date, data.event_date_precision) : null;
+  const shifted = error || !toDay ? null : await moveScheduleWithDate({ supabase, eventId, fromDay: null, toDay });
+  if (error || (shifted && !shifted.ok)) console.error('[locked-qr] the schedule did not follow the date:', error?.message ?? (shifted as { error: string }).error);
 }
 
 /**
@@ -89,6 +100,7 @@ export async function claimLockedQr(formData: FormData): Promise<void> {
   // stays unused (single-use, so nothing is lost) — the couple is told why instead of a generic error.
   if (!(await areBookingsOpen())) backToLock(token, 'bookings_closed');
 
+  await tellIfThePlacesChange(eventId);
   const { data, error } = await supabase.rpc('vendor_claim_locked_qr', {
     p_token: token,
     p_event_id: eventId,
@@ -124,6 +136,7 @@ export async function claimLockedQr(formData: FormData): Promise<void> {
         console.error('[locked-qr] booking fee mint failed:', err);
       }
     }
+    if (verdict === 'ok') await scheduleFollowsTheClaim(supabase, eventId);
     // 🚪 A coordinator booked by this claim gets their seat (the one shared door; idempotent, so `already_claimed`
     // is safe too; a no-op unless the row is BOOKED and a coordinator's).
     await openTheCoordinatorsSeatForBooking(createAdminClient(), { eventVendorId: result?.event_vendor_id, actorUserId: user.id });

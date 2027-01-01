@@ -70,6 +70,25 @@ export const VENDOR_DUTY_DETAIL: Record<VendorDuty, string> = {
   helper: 'One Helper is free on every plan. Sees the schedule; changes nothing.',
 };
 
+/** The same two lines said to the person who holds the role: "your own clients", never "their". */
+export const VENDOR_DUTY_FOR_YOU: Record<VendorDuty, { line: string; detail: string }> = {
+  shop_manager: { line: VENDOR_DUTY_LINE.shop_manager, detail: VENDOR_DUTY_DETAIL.shop_manager },
+  branch_manager: {
+    line: VENDOR_DUTY_LINE.branch_manager,
+    detail: 'Can: your branch’s clients, bookings, payments, event days and team. Can’t: the plan, other branches, shop-wide money settings.',
+  },
+  account_manager: {
+    line: 'Your own clients, from booking to event day',
+    detail: 'Can: take bookings, chat, log payments and run event day, for your own clients. Can’t: other people’s clients, the shop page, the plan.',
+  },
+  marketing: { line: VENDOR_DUTY_LINE.marketing, detail: VENDOR_DUTY_DETAIL.marketing },
+  event_crew: {
+    line: 'Hub and photos for the events you’re given',
+    detail: 'Can: on the events you’re given, the Hub and its photos. Can’t: any other event, clients, money.',
+  },
+  helper: { line: VENDOR_DUTY_LINE.helper, detail: 'Can: read your shop’s clients, the schedule and the chats. Can’t: write, change anything, money.' },
+};
+
 /** Mirror of `public.vendor_duty_rank` — the RLS rank each role carries. */
 export const VENDOR_DUTY_RANK: Record<VendorDuty, Exclude<VendorTeamRole, 'owner'>> = {
   shop_manager: 'admin',
@@ -112,6 +131,8 @@ export type VendorCapability =
   | 'shop_page'
   /** Clients, bookings, chat and payments — scoped further by RLS to the person's cards. */
   | 'clients'
+  /** What a client pays: quotes, payment plans, payments, receipts, contracts, changes, refunds. */
+  | 'client_money'
   /** Every client of the shop, not only their own. */
   | 'all_clients'
   /** Event day — the console and the Hub — for events the person may act on (RLS + `mayActForShopHere` decide which). */
@@ -129,6 +150,7 @@ const SHOP_MANAGER: ReadonlySet<VendorCapability> = new Set<VendorCapability>([
   'branches',
   'shop_page',
   'clients',
+  'client_money',
   'all_clients',
   'event_day',
   'insights',
@@ -137,8 +159,8 @@ const SHOP_MANAGER: ReadonlySet<VendorCapability> = new Set<VendorCapability>([
 
 export const VENDOR_DUTY_MAY: Record<VendorDuty, ReadonlySet<VendorCapability>> = {
   shop_manager: SHOP_MANAGER,
-  branch_manager: new Set<VendorCapability>(['team', 'branches', 'clients', 'event_day', 'schedule']),
-  account_manager: new Set<VendorCapability>(['clients', 'event_day', 'schedule']),
+  branch_manager: new Set<VendorCapability>(['team', 'branches', 'clients', 'client_money', 'event_day', 'schedule']),
+  account_manager: new Set<VendorCapability>(['clients', 'client_money', 'event_day', 'schedule']),
   marketing: new Set<VendorCapability>(['shop_page', 'schedule']),
   event_crew: new Set<VendorCapability>(['event_day', 'schedule']),
   helper: new Set<VendorCapability>(['clients', 'schedule']),
@@ -167,6 +189,19 @@ export const MANAGER_DOES_THIS = 'The shop’s owner or a Shop Manager does this
 export const DAY_IS_NOT_YOURS =
   'This event isn’t given to you. Event Crew on this event, its Account Manager or a Shop Manager can do this.';
 
+/** Said once on a day's pages, in place of the buttons, to somebody whose role reads the day and changes nothing in it. */
+export const DAY_ONLY_LOOKS =
+  'You can look at this day here. Event Crew on this event, its Account Manager or a Shop Manager makes the changes.';
+/** Said in place of the scanner, and of a scan that wasn't recorded, to somebody who doesn't work this event's day. */
+export const SCANS_ARE_FOR =
+  'Event Crew on this event, its Account Manager or a Shop Manager scans guests. The owner or a Shop Manager can switch this event on for you, under Hub, Crew.';
+/** The same place when the role could not be read. */
+export const SCAN_ROLE_NOT_READ = 'We couldn’t check your role just now. Reload in a moment to open the scanner.';
+/** Said under an event's tools to somebody who sees which are on and doesn't choose them. */
+export const TOOLS_ARE_CHOSEN_BY = 'The Account Manager who has this client, or a Shop Manager, chooses these.';
+/** The same place when the role could not be read: never the role's sentence. */
+export const DAY_ROLE_NOT_READ = 'We couldn’t check your role just now, so this page only shows the lists. Reload in a moment.';
+
 /** What a capability is, in the supplier's words — the "Problem" half of a 🔒. */
 export const VENDOR_CAPABILITY_WORDS: Record<VendorCapability, string> = {
   team: 'the team',
@@ -176,6 +211,7 @@ export const VENDOR_CAPABILITY_WORDS: Record<VendorCapability, string> = {
   branches: 'branches',
   shop_page: 'the shop page, cards and photos',
   clients: 'clients and bookings',
+  client_money: 'a client’s quotes and payments',
   all_clients: 'every client of the shop',
   event_day: 'event day',
   insights: 'the shop’s numbers',
@@ -196,6 +232,11 @@ export function roleNameOf(names: VendorRoleNames | null | undefined, duty: Vend
 export function roleIsRenamed(names: VendorRoleNames | null | undefined, duty: VendorDuty): boolean {
   const own = names?.[duty]?.trim();
   return !!own && own !== VENDOR_DUTY_NAME[duty];
+}
+
+/** What a client reads after the name: the owner holds the Shop Manager's role, and is called Owner unless the shop named that role itself. */
+export function chatRoleOf(names: VendorRoleNames | null | undefined, duty: VendorDuty, rank: string | null | undefined): string {
+  return rank === 'owner' && !roleIsRenamed(names, duty) ? 'Owner' : roleNameOf(names, duty);
 }
 
 /** The role pick's option — "COO · Shop Manager" when renamed, the fixed name otherwise (drawing (c)). */

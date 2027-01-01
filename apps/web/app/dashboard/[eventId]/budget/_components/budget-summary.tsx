@@ -32,7 +32,8 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton } from '@/components/action-button';
 import { onTabReturn } from '@/lib/tab-return';
 import { keepPesoTyping } from '@/lib/peso-as-you-type';
-import { budgetMeter } from '@/lib/budget-page-view';
+import { budgetMeter, figureWithoutSuppliers } from '@/lib/budget-page-view';
+import { SUPPLIERS_NOT_SHARED } from '@/lib/budget-tile-committed';
 import { setEventBudget } from '../actions';
 import styles from './budget-page.module.css';
 import { BudgetFigures, BudgetLegendRight, COULD_NOT_READ, Peso } from './budget-figures';
@@ -68,6 +69,7 @@ export function BudgetSummary({
   overpaidPhp = 0,
   notTrackedPhp = 0,
   partial = false,
+  suppliersClosed = false,
   targetUnread = false,
   targetNote,
 }: {
@@ -84,6 +86,8 @@ export function BudgetSummary({
   notTrackedPhp?: number;
   /** A source was refused: the totals are not shown, and the line beside the meter says so with Try again. */
   partial?: boolean;
+  /** 🔒 This seat's Suppliers are closed: no share of the target is claimed, and the line says what is missing. */
+  suppliersClosed?: boolean;
   /** 🔌 The target could not be READ — said, never "Set a target" and never an empty field (audit #44). */
   targetUnread?: boolean;
   /** More words inside the Target's ⓘ — the Mahr / Chinese tradition notes, for the event types that have one. */
@@ -209,7 +213,8 @@ export function BudgetSummary({
     inputRef.current?.blur();
   }
 
-  const meter = budgetMeter({ targetPhp, agreedPhp, paidPhp });
+  const meter = budgetMeter({ targetPhp, agreedPhp: suppliersClosed ? null : agreedPhp, paidPhp });
+  const shown = (php: number | null) => (suppliersClosed && php !== null ? (figureWithoutSuppliers(php) ?? 'closed') : php);
   const left = targetPhp !== null && agreedPhp !== null ? targetPhp - agreedPhp : null;
   // one-render: keep (retry) — the person's Try again on a budget that could not be read; no write came before it.
   const retry = () => startRetry(() => router.refresh());
@@ -337,7 +342,7 @@ export function BudgetSummary({
               Everything booked, bought or added below, at the price agreed.
             </InfoTip>
           ),
-          value: agreedPhp,
+          value: shown(agreedPhp),
           id: 'budget-agreed',
         },
         {
@@ -348,7 +353,7 @@ export function BudgetSummary({
               A payment a supplier says never arrived is not counted.
             </InfoTip>
           ),
-          value: paidPhp,
+          value: shown(paidPhp),
           id: 'budget-paid',
           tone: 'ok',
           note:
@@ -361,7 +366,7 @@ export function BudgetSummary({
         {
           key: 'owed',
           label: 'Owed',
-          value: owedPhp,
+          value: shown(owedPhp),
           id: 'budget-owed',
           tone: 'wine',
           note:
@@ -377,6 +382,8 @@ export function BudgetSummary({
       right={
         partial ? (
           unreadLine
+        ) : suppliersClosed ? (
+          <BudgetLegendRight partial>{SUPPLIERS_NOT_SHARED}</BudgetLegendRight>
         ) : left === null ? null : left >= 0 ? (
           <BudgetLegendRight>
             <Peso value={left} id="budget-left" /> left of target

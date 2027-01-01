@@ -20,6 +20,7 @@ import {
 } from '@/lib/booking-fee-disclosure.server';
 import { vendorBookingFeePayPath, vendorWaivedFeePath } from '@/lib/vendor-booking-fees';
 import { manilaTodayISO } from '@/lib/event-board';
+import { manilaDayKey } from '@/lib/manila-clock';
 
 /**
  * `booking_fee_charges.expires_at` as `YYYY-MM-DD`, or null when unreadable.
@@ -44,7 +45,7 @@ async function readChargeDueDate(
     return null;
   }
   const at = (data as { expires_at?: string | null } | null)?.expires_at;
-  return at ? at.slice(0, 10) : null;
+  return at ? manilaDayKey(at) : null;
 }
 
 /**

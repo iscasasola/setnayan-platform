@@ -6,6 +6,8 @@
  * A question that did not get an answer draws the box as before: a host must never lose it to a dropped connection.
  */
 export const CHAT_IS_READ_ONLY = 'You can read this chat, but not write in it. The hosts can let you, by setting Suppliers to Edit for you.';
+/** The same, for a shop role that reads its clients' chats: the shop decides that, not the hosts. */
+export const SHOP_SEAT_ONLY_READS = 'You can read this chat. Your role doesn’t write in it.';
 
 type RightClient = {
   rpc: (fn: string, args: Record<string, string>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;

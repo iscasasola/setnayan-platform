@@ -180,6 +180,10 @@ const PURGED_WITHOUT_SUBJECT_COLUMN: ReadonlySet<string> = new Set([
   // person column is `changed_by` (no FK), the actor who moved a value. Same blind spot; the stamp is nulled
   // (AUTHOR_UUID_NULLS).
   'booking_changes',
+  // Ending a paid booking (2026-12-30, migration 20271417500482) — keyed by the event and the shop; the person columns are
+  // `asked_by`, `refused_by`, `closed_by` and `answered_by`. Same blind spot; the stamps are nulled (AUTHOR_UUID_NULLS).
+  'booking_end_asks',
+  'booking_refund_question_answers',
   // The ask for a change (2026-11-09, migration 20271332041210) — keyed by thread_id / vendor_profile_id; its two person
   // columns are `asked_by` and `answered_by` (no FK). Same blind spot; both stamps are nulled (AUTHOR_UUID_NULLS).
   'booking_change_asks',

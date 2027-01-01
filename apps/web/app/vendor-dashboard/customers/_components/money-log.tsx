@@ -51,7 +51,7 @@ export function MoneyLog({
             </p>
           ) : customers.length === 0 ? (
             <p className="py-3 text-[15px] text-ink/70" data-money-log-none="">
-              No booked customer yet. A payment is logged on a booking — once a couple books you, they are listed here.
+              No booked customer yet. A payment is logged on a booking — once a client books you, they are listed here.
             </p>
           ) : (
             customers.map((c) => <DatesRow key={c.eventId} data="money-log-row" title={c.name} line={c.line} href={c.href} />)

@@ -12,7 +12,7 @@ import { stripComments } from './strip-comments';
 import { acquireSchedulePoolsForBooking, bookingDayHeld, releaseSchedulePoolsForBooking } from './schedule-pools';
 import { unheldBookings, unheldDayWords, type ConfirmedBookingRow } from './unheld-days';
 import { paymentNoteWords } from './payment-note-words';
-import { cancelRefusalForHelper, cancelRefusalOf } from './booking-cancel-refusal';
+import { cancelRefusalOf } from './booking-cancel-refusal';
 import { SLOW_FAILURE_MS, readTwice } from './read-twice';
 
 const src = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
@@ -215,7 +215,7 @@ test('a day that is not held is written on Today itself, not only behind the bel
   assert.match(line, /UnheldDaysOnToday[\s\S]*const lines = await holdUnheldDays\(vendorProfileId\);[\s\S]*<UnheldDayLines lines=\{lines\} named/);
 });
 
-test('“Cancel booking” is offered only where the press goes through, and a helper reads what they can do', () => {
+test('“Cancel booking” is offered only where the press goes through, and only to a host', () => {
   const page = src('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx');
   assert.match(page, /cancelStands = offersCancel \? await whyBookingNotTakenBack\(supabase, eventId, \{ vendorId \}, 'remove'\) : null/);
   assert.ok(page.indexOf('if (cancelStands) {') < page.indexOf('<CancelBookingButton'), 'asked before the button is drawn');
@@ -225,7 +225,7 @@ test('“Cancel booking” is offered only where the press goes through, and a h
   const paid = { vendor_id: 'line', amount_php: 30_000, vendor_confirmed_at: 'x', payment_refused_at: null, is_deposit_record: false };
   const why = cancelRefusalOf([row] as never, [paid] as never, 'remove');
   assert.equal(why?.way, 'dispute');
-  assert.match(cancelRefusalForHelper(why!), /Only the hosts can report a problem with a payment\.$/);
-  assert.match(cancelRefusalForHelper(cancelRefusalOf([row] as never, [{ ...paid, vendor_confirmed_at: null }] as never, 'remove')!), /Ask the hosts\.$/);
+  assert.equal(cancelRefusalOf([row] as never, [{ ...paid, vendor_confirmed_at: null }] as never, 'remove')?.way, 'budget');
+  assert.match(page, /offersCancel = isHost && !moneyMoved/);
   assert.equal(cancelRefusalOf([row] as never, [], 'remove'), null);
 });

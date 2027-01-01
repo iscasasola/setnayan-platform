@@ -22,7 +22,7 @@
  * a heading for.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Camera, Check, CloudOff, Plus, RotateCcw, Users } from 'lucide-react';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { ActionButton } from '@/components/action-button';
@@ -35,6 +35,8 @@ import {
   decideInitialShots,
   normalizeShotLabel,
   parseLocalShots,
+  shotFromRow,
+  sortShotRows,
   type Shot,
   type ShotListSource,
 } from '@/lib/shot-list';
@@ -59,7 +61,73 @@ function seedShots(): Shot[] {
   return DEFAULT_SHOTS.map((label) => ({ id: makeLocalId(), label, done: false }));
 }
 
-export function ShotList({ eventId, eventName }: { eventId: string; eventName: string }) {
+type ShotListProps = {
+  eventId: string;
+  eventName: string;
+  /** This person reads the day and changes nothing in it: the saved list only, never a list kept on this phone. */
+  look?: boolean;
+};
+
+export function ShotList({ look = false, ...props }: ShotListProps) {
+  return look ? <ShotListLook {...props} /> : <ShotListWork {...props} />;
+}
+
+/** The saved shot list, to look at. */
+function ShotListLook({ eventId, eventName }: ShotListProps) {
+  const [shots, setShots] = useState<Shot[] | 'loading' | 'unread'>('loading');
+  useEffect(() => {
+    let cancelled = false;
+    loadShotList(eventId)
+      .catch(() => ({ state: 'unreadable' as const }))
+      .then((read) => {
+        if (!cancelled) setShots(read.state === 'ok' ? sortShotRows(read.rows).map(shotFromRow) : 'unread');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId]);
+  const list = Array.isArray(shots) ? shots : [];
+  let line: ReactNode = (
+    <>
+      The must-get shots for <span className="font-medium text-ink">{eventName}</span>.
+    </>
+  );
+  if (shots === 'loading') line = 'Loading the saved list…';
+  else if (shots === 'unread') line = 'We couldn’t load the shot list just now. Reload in a moment.';
+  else if (list.length === 0) line = 'No shot list is saved for this event yet.';
+  return (
+    <div data-shot-list-look="">
+      <ShotListHead done={list.filter((s) => s.done).length} all={list.length} />
+      <p className="mt-1 text-sn-md text-[color:var(--m-slate-2)]">
+        {line}
+      </p>
+      <ul className="mt-4 [&>li+li]:border-t [&>li+li]:border-[color:var(--m-line)]">
+        {list.map((s) => (
+          <li key={s.id} className="flex min-h-14 items-center gap-3 px-1 py-2.5" data-shot-row="">
+            <span className={`flex-1 text-sm ${s.done ? 'text-ink/40 line-through' : 'text-ink/80'}`}>{s.label}</span>
+            {s.done ? <Check role="img" aria-label="Captured" className="h-5 w-5 shrink-0 text-success-700" strokeWidth={2.5} /> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The list's name and its count. */
+function ShotListHead({ done, all }: { done: number; all: number }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <Camera aria-hidden className="h-5 w-5 text-terracotta" strokeWidth={1.75} /> Shot list
+      </h2>
+      <Badge tone="quiet">
+        {formatCount(done)}/{formatCount(all)} captured
+      </Badge>
+    </div>
+  );
+}
+
+function ShotListWork({ eventId, eventName }: ShotListProps) {
   const [shots, setShots] = useState<Shot[]>([]);
   const [source, setSource] = useState<ShotListSource | 'loading'>('loading');
   const [saving, setSaving] = useState(false);
@@ -200,22 +268,28 @@ export function ShotList({ eventId, eventName }: { eventId: string; eventName: s
     });
   }
 
+  /** Reset puts the default list up at once; Undo saves the list that stood, with its ticks, after it. */
   function reset() {
-    void saveWhole(seedShots());
+    const before = shotsRef.current;
+    let sent: Promise<void> = Promise.resolve();
+    deleteWithUndo({
+      label: 'List reset',
+      hide: () => {
+        sent = saveWhole(seedShots());
+      },
+      restore: () => {
+        setShots(before);
+        void sent.then(() => saveWhole(before));
+      },
+      commit: () => undefined,
+    });
   }
 
   const loading = source === 'loading';
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <Camera aria-hidden className="h-5 w-5 text-terracotta" strokeWidth={1.75} /> Shot list
-        </h2>
-        <Badge tone="quiet">
-          {formatCount(doneCount)}/{formatCount(shots.length)} captured
-        </Badge>
-      </div>
+      <ShotListHead done={doneCount} all={shots.length} />
       <p className="mt-1 text-[13px] text-[color:var(--m-slate-2)]">
         Your must-get shots for <span className="font-medium text-ink">{eventName}</span>. Tap to
         check them off as you go.
@@ -246,13 +320,18 @@ export function ShotList({ eventId, eventName }: { eventId: string; eventName: s
               onClick={() => toggle(s.id)}
               aria-pressed={s.done}
               aria-label={s.done ? `Mark "${s.label}" not captured` : `Mark "${s.label}" captured`}
-              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition ${
-                s.done
-                  ? 'border-success-400 bg-success-500 text-cream'
-                  : 'border-ink/25 bg-raised text-transparent hover:border-terracotta'
-              }`}
+              className="grid h-11 w-11 shrink-0 place-items-center"
             >
-              <Check aria-hidden className="h-4 w-4" strokeWidth={2.5} />
+              <span
+                aria-hidden
+                className={`grid h-6 w-6 place-items-center rounded-md border transition ${
+                    s.done
+                      ? 'border-success-400 bg-success-500 text-cream'
+                      : 'border-ink/25 bg-raised text-transparent hover:border-terracotta'
+                }`}
+              >
+                <Check className="h-4 w-4" strokeWidth={2.5} />
+              </span>
             </button>
             <span
               className={`flex-1 text-sm ${s.done ? 'text-ink/40 line-through' : 'text-ink/80'}`}
@@ -311,7 +390,7 @@ function ShotListStatus({
     return (
       <p className="mt-3 flex items-center gap-1.5 text-xs text-success-700" role="status">
         <Users aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-        {saving ? 'Saving…' : 'Saved — the couple can see this list on their supplier page.'}
+        {saving ? 'Saving…' : 'Saved — the hosts can see this list on their supplier page.'}
       </p>
     );
   }
@@ -324,8 +403,8 @@ function ShotListStatus({
       <CloudOff aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
       <span className="flex-1">
         {offline
-          ? 'Not saved to Setnayan — changes are on this device only, and the couple may be seeing an older list.'
-          : 'Not shared yet — this list is only on this device. The couple sees it once you save it.'}
+          ? 'Not saved to Setnayan — changes are on this device only, and the hosts may be seeing an older list.'
+          : 'Not shared yet — this list is only on this device. The hosts see it once you save it.'}
         {error ? ` (${error})` : null}
       </span>
       <ActionButton
@@ -333,7 +412,7 @@ function ShotListStatus({
         onClick={onSave}
         disabled={saving}
         icon={offline ? CloudOff : Users}
-        label={saving ? 'Saving…' : offline ? 'Save again' : 'Share with the couple'}
+        label={saving ? 'Saving…' : offline ? 'Save again' : 'Share with the hosts'}
       />
     </div>
   );

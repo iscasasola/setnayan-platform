@@ -147,10 +147,11 @@ test('the schedule, the forms and the shared day are read by the same people', a
     ['booked', `SELECT count(*)::int AS a FROM public.current_vendor_booked_event_ids() x WHERE x = $1`],
   ];
   for (const [what, sql] of reads) {
-    // The questions and preparations are read by seat: an owner without a row on the team is outside them, as before.
-    const everybody: Who[] = ['manager', 'helper', 'withService', 'handles', 'branch', ...(['questions', 'preparations'].includes(what) ? [] : ['owner' as const])];
+    // The questions are read by seat: an owner without a row on the team is outside them, as before.
+    const everybody: Who[] = ['manager', 'withService', 'handles', 'branch', ...(what === 'questions' ? [] : ['owner' as const]), ...(what === 'preparations' ? [] : ['helper' as const])];
     for (const who of everybody) assert.equal(await ask(who, sql, [eventId]), '1', `${what}: ${who}`);
-    for (const who of ['neither', 'covers'] as const) assert.equal(await ask(who, sql, [eventId]), '0', `${what}: ${who}`);
+    // A shop's planning steps are for who may add them: a Helper reads none.
+    for (const who of ['neither', 'covers', ...(what === 'preparations' ? ['helper' as const] : [])] as const) assert.equal(await ask(who, sql, [eventId]), '0', `${what}: ${who}`);
   }
   for (const [what, sql] of reads.slice(0, 4)) assert.equal(await ask('host', sql, [eventId]), '1', `${what}: host`);
 });

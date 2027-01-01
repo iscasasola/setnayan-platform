@@ -58,11 +58,11 @@ test('no list asks to pay a bill something was sent for', () => {
 
 test('Today lists no bill that waits for us, and a failed read marks every bill, never none', () => {
   const today = readFileSync('lib/supplier-today-view.ts', 'utf8');
-  assert.match(today, /const toPay = input\.feeBills\.filter\(\(b\) => b\.sent !== 'checking'\);/);
+  assert.match(today, /const toPay = input\.feeBills\.filter\(\(b\) => asksToBePaid\(b\.sent\)\);/);
   assert.match(today, /const allBills = \[\.\.\.toPay\];/);
   const read = readFileSync('lib/payment-so-far.server.ts', 'utf8');
-  assert.match(read, /const sent = error \? 'unread' : billSent\(/);
-  assert.match(readFileSync('lib/chat-pin-facts.server.ts', 'utf8'), /b\.eventId === args\.eventId && b\.sent !== 'checking'/);
+  assert.match(read, /const sent = error \? 'unread' : \(billSent\(own, [^\n]*\) \?\? onHold\)/);
+  assert.match(readFileSync('lib/chat-pin-facts.server.ts', 'utf8'), /b\.eventId === args\.eventId && asksToBePaid\(b\.sent\)/);
 });
 
 test('the locked screen says what was sent, and stays locked', () => {
@@ -111,12 +111,24 @@ test('the list counts and adds up only what is still to pay', async () => {
   const none = draw(new Map([['a', 'checking'], ['b', 'checking']]), 0);
   assert.doesNotMatch(none, /unpaid/);
   assert.match(draw(new Map([['a', 'unread'], ['b', 'unread']]), 3690), /couldn’t check whether you already sent this/);
-  assert.match(readFileSync('app/vendor-dashboard/booking-fees/page.tsx', 'utf8'), /sumFeeOrderTotalsPhp\(due\.filter\(\(o\) => sent\.get\(o\.order_id\) !== 'checking'\)\)/);
+  assert.match(readFileSync('app/vendor-dashboard/booking-fees/page.tsx', 'utf8'), /sumFeeOrderTotalsPhp\(due\.filter\(\(o\) => asksToBePaid\(sent\.get\(o\.order_id\)\)\)\)/);
+});
+
+test('a fee to pay in another shop is said over an empty list, with the way there', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { BookingFeesBody } = await import('./booking-fees-body');
+  const html = renderToStaticMarkup(
+    createElement(BookingFeesBody as never, { orders: [], due: [], settled: [], closed: [], totalDue: 0, waived: [], schedule: null, launchLine: null, elsewhere: [{ id: 'there', name: 'Rosal Catering' }] } as never),
+  );
+  assert.ok(html.indexOf('Your other shop <strong>Rosal Catering</strong> has a fee to pay.') < html.indexOf('Nothing to pay yet.'));
+  assert.match(html, /action="\/vendor-dashboard\/switch-shop" method="post"/);
+  assert.match(html, /name="shop" value="there"/);
+  assert.match(html, /name="to" value="booking-fees"/);
 });
 
 test('the payment page opens on the receipt when only that is missing, whatever route is on', () => {
   const page = readFileSync('app/pay/[reference]/page.tsx', 'utf8');
-  assert.match(page, /const receiptOnly = latestStatus === 'resubmit_requested';/);
+  assert.match(page, /const receiptOnly = pastMaya \|\| heldReceipt \|\| latestStatus === 'resubmit_requested';/);
   assert.match(page, /const mayaOpen = !waiting && !overCeiling && !receiptOnly &&/);
   assert.match(readFileSync('app/pay/[reference]/_components/pay-panel.tsx', 'utf8'), /proofSent \? 'Checking' : last \? 'Amount' : 'To pay'/);
   assert.match(page, /initialStage=\{parseStage\(search\.step \?\? \(receiptOnly \|\| search\.recheck \|\| search\.error \? String\(PROOF_STAGE\) : undefined\)\)\}/);
@@ -161,4 +173,27 @@ test('rejecting a payment closes a customer’s order as before, and never a boo
 test('a paid or closed bill names its fee, not an amount to send', () => {
   const bill = readFileSync('app/vendor-dashboard/booking-fees/[orderId]/fee-body.tsx', 'utf8');
   assert.match(bill, /\{payable && !soFar && !again \? 'Amount to send' : 'Booking fee'\}/);
+});
+
+test('the pill of a bill says what is true now: "To pay" only where nobody has paid it', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { BookingFeeBody } = await import('./[orderId]/fee-body');
+  const { feeStatusWord } = await import('./booking-fees-body');
+  assert.deepEqual(['submitted', 'awaiting_payment', 'paid', 'cancelled'].map((s) => feeStatusWord(s as never)), ['To pay', 'To pay', 'Paid', 'Cancelled']);
+  const pill = (status: string, over: Record<string, unknown>) =>
+    renderToStaticMarkup(
+      createElement(BookingFeeBody as never, {
+        orderId: 'o1',
+        order: { order_id: 'o1', public_id: 'S89O-LAB', reference_code: 'SN-LAB-1', status, description: 'Booking fee', admin_notes: null },
+        headlineTotal: 1845, payable: true, foundLine: null, topUp: null, pointer: 'x', settings: {},
+        disputeStatus: null, disputeViewCount: null, decisionNote: null, canDispute: false, loggedPayments: [], screenshots: {}, search: {}, ...over,
+      } as never),
+    ).replace(/<[^>]+>/g, '\n').split('\n').map((t) => t.trim()).find((t) => ['To pay', 'Submitted', 'Paid', 'Being checked', 'Receipt needed', 'On hold', 'Not checked'].includes(t));
+  assert.equal(pill('submitted', {}), 'To pay');
+  assert.equal(pill('submitted', { loggedPayments: [pay('rejected')] }), 'To pay');
+  assert.equal(pill('submitted', { loggedPayments: [pay('pending')] }), 'Being checked');
+  assert.equal(pill('submitted', { loggedPayments: [pay('resubmit_requested')] }), 'Receipt needed');
+  assert.equal(pill('submitted', { payable: false, onHold: true }), 'On hold');
+  assert.equal(pill('submitted', { payable: false, holdUnread: true }), 'Not checked');
+  assert.equal(pill('paid', { payable: false }), 'Paid');
 });

@@ -443,7 +443,7 @@ export function DaysSettings({
                 data="approve-first"
                 lead={<RowTile><Clock strokeWidth={1.75} /></RowTile>}
                 title={schedules.length > 1 ? 'Approve first · every schedule' : 'Approve first'}
-                line="Couples wait for your yes"
+                line="Clients wait for your yes"
                 badge={{ tone: 'ok', word: 'On' }}
               />
             ) : null}
@@ -487,7 +487,7 @@ export function DaysSettings({
         data="slots"
         lead={<RowTile><CalendarClock strokeWidth={1.75} /></RowTile>}
         title="Exact time slots"
-        line="Fixed times couples pick · on each card in your Shop"
+        line="Fixed times clients pick · on each card in your Shop"
         href={slotsHref}
       />
       {icsHref ? (

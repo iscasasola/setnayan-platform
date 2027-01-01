@@ -25,6 +25,7 @@ import type { AskSender } from '@/lib/ask-sender';
 import { askKindOf, quoteLinesOf } from '@/lib/chat-deal';
 import { logPayment } from '@/app/dashboard/[eventId]/budget/actions';
 import { loadCatalogueExtrasForQuote } from '@/app/vendor-dashboard/messages/[threadId]/proposal-actions';
+import { isRepeatWords, repeatFlagWords } from '@/lib/sent-once-words';
 import { vendorAskForPayment, type PaymentAskOutcome } from '@/app/vendor-dashboard/clients/[eventId]/actions';
 import { seedScheduleFromStored } from '@/lib/quote-revision-seed';
 import { formLockOf, quoteLocksOf, type ItemLocks } from '@/lib/quote-locks';
@@ -43,6 +44,7 @@ import type { AutoBalanceMeta, InstallmentDraft } from '@/lib/proposal-payment-s
 import { openDecision } from '@/lib/chat-decisions';
 import { formsAction } from '@/app/vendor-dashboard/forms/actions';
 import type { MakeQuoteCardOption } from '@/lib/make-a-quote';
+import type { PriceBracket } from '@/lib/price-brackets';
 import { noNewQuoteOf, type NoNewQuote } from '@/lib/no-new-quote-words';
 import { isAvailabilityStyle, type AvailabilityStyle } from '@/lib/availability-styles';
 import type { ProposalLineItem } from '@/lib/vendor-proposals';
@@ -201,16 +203,18 @@ export async function loadCardsForMakeQuote(threadId: string): Promise<{ ok: tru
   if (tErr || !thread) return refused('make quote · thread', tErr);
   const { data, error } = await supabase
     .from('vendor_services')
-    .select('vendor_service_id, title, category, starting_price_php')
+    .select('vendor_service_id, title, category, starting_price_php, pricing_basis, brackets:vendor_service_price_brackets(min_pax, max_pax, price_php)')
     .eq('vendor_profile_id', (thread as { vendor_profile_id: string }).vendor_profile_id)
     .eq('is_active', true)
     .order('created_at', { ascending: true });
   if (error) return refused('make quote · cards', error);
   return {
     ok: true,
-    cards: ((data ?? []) as { vendor_service_id: string; title: string | null; category: string | null; starting_price_php: number | null }[]).map((r) => ({
+    cards: ((data ?? []) as { vendor_service_id: string; title: string | null; category: string | null; starting_price_php: number | null; pricing_basis: string | null; brackets: PriceBracket[] | null }[]).map((r) => ({
       id: r.vendor_service_id,
       name: r.title?.trim() || 'Service card',
+      // Only a card sold at one price has prices by guest count (the full quotation's rule).
+      brackets: r.pricing_basis === 'per_pax' || r.pricing_basis === 'per_hour' ? [] : (r.brackets ?? []),
       fromCentavos: r.starting_price_php == null ? null : Math.round(Number(r.starting_price_php) * 100),
     })),
   };
@@ -296,7 +300,7 @@ export type ChangeAskRow = {
   subject: AskSubject;
   note: string;
   askedAt: string;
-  status: 'open' | 'revised' | 'declined' | 'accepted' | 'countered';
+  status: 'open' | 'revised' | 'declined' | 'accepted' | 'countered' | 'closed';
   proposalId: string | null;
   /** 🤝 A counter's price (the whole quote, or `scopeLabel`'s line); null = not a counter. */
   amountCentavos?: number | null;
@@ -555,8 +559,9 @@ export async function logPaymentFromChat(formData: FormData): Promise<AskResult>
     // A limited helper's refusal or a lapsed sign-in is the action's own redirect; the router follows it.
     await logPayment(formData);
   } catch (e) {
-    console.error('[chat-cards] logPayment refused:', (e as Error).message);
-    return { ok: false, message: "Couldn't log that payment. Check the amount and try again." };
+    const said = (e as Error).message;
+    console.error('[chat-cards] logPayment refused:', said);
+    return { ok: false, message: isRepeatWords(said) ? said : "Couldn't log that payment. Check the amount and try again." };
   }
   return { ok: true };
 }
@@ -718,7 +723,7 @@ export async function askForPaymentFromChat(formData: FormData): Promise<AskResu
   if (res.ok) {
     return { ok: true };
   }
-  return { ok: false, message: ASK_PAYMENT_WORDS[res.code] ?? ASK_PAYMENT_WORDS.error! };
+  return { ok: false, message: ASK_PAYMENT_WORDS[res.code] ?? repeatFlagWords(res.code) ?? ASK_PAYMENT_WORDS.error! };
 }
 
 // ── 🗓 The schedule card (SCHEDULES HAND-IN-HAND part (b), 2026-11-12) ────────────────────────────────────────────

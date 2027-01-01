@@ -22,7 +22,7 @@ const SLOT = 'app/vendor-dashboard/@rise/(.)services';
 
 test('B8 · the maker rises: picker + maker share one dialog layer, an edit is headed by its card', () => {
   const made = src(`${SLOT}/new/layout.tsx`);
-  assert.match(made, /<RiseRoute page kind="stack" title="New service" data="service-maker-new">/);
+  assert.match(made, /<RiseRoute page kind="stack" title="New service" data="service-maker-new" steps="\/vendor-dashboard\/services\/new">/);
   assert.equal(src(`${SLOT}/new/page.tsx`).trim(), `export { default } from '../../../services/new/page';`);
   assert.equal(src(`${SLOT}/new/[category]/page.tsx`).trim(), `export { default } from '../../../../services/new/[category]/page';`);
   const edit = src(`${SLOT}/[serviceId]/layout.tsx`);

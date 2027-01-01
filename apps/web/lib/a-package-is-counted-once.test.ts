@@ -9,11 +9,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import type { PaydayInstallmentRow } from './vendor-cashflow';
 import { countedOnMainLine, mainLinesOf } from './package-money';
-import { fetchBudgetSnapshot, fetchVendorBudgetSummary, describeSupplierBalance } from './budget';
 import { buildBudgetList } from './budget-page-view';
-import { checkMoneyInvariant, resolveEventMoney } from './budget-truth';
 import { bookingMoney } from './vendor-cashflow';
-import { paydayRowsSettled } from './vendor-payday-read';
 
 type Row = Record<string, unknown>;
 let db: ReturnType<typeof client>;
@@ -22,10 +19,15 @@ let db: ReturnType<typeof client>;
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
     if (request === 'server-only') return {};
-    if (/supabase\/admin$/.test(request)) return { createAdminClient: () => db };
+    if (/supabase\/admin$/.test(request)) return { createAdminClient: () => db ?? client({}) };
     return load.call(this, request, ...rest);
   };
 }
+// Loaded after the stub above: these read what a shop gave back with the service client.
+const later = createRequire(import.meta.url);
+const { fetchBudgetSnapshot, fetchVendorBudgetSummary, describeSupplierBalance } = later('./budget') as typeof import('./budget');
+const { checkMoneyInvariant, resolveEventMoney } = later('./budget-truth') as typeof import('./budget-truth');
+const { paydayRowsSettled } = later('./vendor-payday-read') as typeof import('./vendor-payday-read');
 
 const MAIN = 'main', LINE = 'line', OTHER = 'line2';
 const supplier = (vendor_id: string, over: Row = {}): Row => ({
@@ -191,6 +193,9 @@ test('a plan on the main line is paid down by it, on both sides', async () => {
   assert.deepEqual(states((await fetchPlanProgressForCouple({ authedClient: of(), eventId: 'e1', eventVendorId: MAIN })).steps), ['paid', 'due']);
   assert.deepEqual(states((await readBookedPlans(of(), 'e1', [MAIN, LINE, OTHER]))?.get(MAIN)?.steps), ['paid', 'due']);
   assert.deepEqual(states((await readPlanProgressForVendor({ adminClient: of(), eventId: 'e1', vendorProfileId: 'shop1' })).plans[0]?.steps), ['paid', 'due']);
+  // A booking that ended keeps its plan on record; the shop's chat asks for nothing more from it.
+  const over = vendors.map((v) => ({ ...v, status: 'considering', lock_request_state: 'cancelled', lock_requested_at: '2026-12-01', lock_agreed_at: '2026-12-02' }));
+  assert.deepEqual((await readPlanProgressForVendor({ adminClient: of(over), eventId: 'e1', vendorProfileId: 'shop1' })).plans, []);
   // "Not received" stands on the row it was logged on, and goes with it.
   payments[0] = { ...payments[0], vendor_confirmed_at: null };
   const refused = vendors.map((v) => (v.vendor_id === LINE ? { ...v, deposit_declined_at: '2026-12-07' } : v));

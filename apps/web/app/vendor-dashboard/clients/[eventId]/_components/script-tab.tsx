@@ -67,10 +67,16 @@ export async function ScriptTab({
   eventId,
   vendorProfileId,
   coupleName,
+  mayWrite = true,
+  keepsLines = true,
 }: {
   eventId: string;
   vendorProfileId: string;
   coupleName: string;
+  /** This reader works this event's day (`dayReach`); others read the saved lines. */
+  mayWrite?: boolean;
+  /** What they write is also kept in the shop's My lines (`shopListRefusal`). */
+  keepsLines?: boolean;
 }) {
   const supabase = await createClient();
 
@@ -168,7 +174,7 @@ export async function ScriptTab({
   // reused line, which a written/blank binary misses entirely.
   const unfilledByBlock = new Map<string, readonly string[]>();
   for (const [blockId, m] of matches) {
-    const { unfilled } = fillSlots(m.line.body, { 'the couple': coupleName });
+    const { unfilled } = fillSlots(m.line.body, { 'the hosts': coupleName });
     if (unfilled.length > 0) unfilledByBlock.set(blockId, unfilled);
   }
   const attentionItems = needsAttention({
@@ -206,7 +212,7 @@ export async function ScriptTab({
         )}
       />
 
-      {prefilled > 0 ? (
+      {!mayWrite ? null : prefilled > 0 ? (
         <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-ink" data-script-prefilled="">
           <Sparkles className="h-4 w-4 shrink-0 text-sage-deep" aria-hidden />
           <InfoTip
@@ -220,7 +226,7 @@ export async function ScriptTab({
             My lines ›
           </Link>
         </div>
-      ) : (
+      ) : !keepsLines ? null : (
         <div className="flex min-h-11 flex-wrap items-center gap-x-2 text-[13px] text-ink/70" data-script-saved-to-lines="">
           <InfoTip label="Lines you write here are saved to My lines" align="start">
             Automatically — with {coupleName}&rsquo;s names swapped out — so your next wedding opens already written.
@@ -270,7 +276,7 @@ export async function ScriptTab({
           const match = matches.get(e.blockId);
           const saved = e.script;
           const suggestion = match
-            ? fillSlots(match.line.body, { 'the couple': coupleName })
+            ? fillSlots(match.line.body, { 'the hosts': coupleName })
             : null;
           const isPrivate = !e.publicFacing;
 
@@ -325,16 +331,21 @@ export async function ScriptTab({
                   {match.rung === 'by_name' ? 'Matched by name — glance it' : 'From your usual line'}
                 </p>
               ) : null}
-              <ScriptComposer
-                eventId={eventId}
-                blockId={e.blockId}
-                coupleName={coupleName}
-                label={e.label}
-                initialBody={saved ?? suggestion?.text ?? ''}
-                isDraft={!saved && !!suggestion}
-                isPrivate={isPrivate}
-                unfilled={suggestion?.unfilled ?? []}
-              />
+              {mayWrite ? (
+                <ScriptComposer
+                  eventId={eventId}
+                  blockId={e.blockId}
+                  coupleName={coupleName}
+                  label={e.label}
+                  initialBody={saved ?? suggestion?.text ?? ''}
+                  isDraft={!saved && !!suggestion}
+                  isPrivate={isPrivate}
+                  unfilled={suggestion?.unfilled ?? []}
+                />
+              ) : (
+                // Who only looks at the client reads the lines that were saved, never a suggestion as if it were one.
+                <p className="mt-2 whitespace-pre-wrap text-sn-lg text-ink/80" data-script-read="">{saved ?? 'No line written yet.'}</p>
+              )}
             </li>
           );
         })}

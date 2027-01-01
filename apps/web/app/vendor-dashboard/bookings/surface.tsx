@@ -340,7 +340,7 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
         </div>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Bookings</h1>
         <p className="max-w-prose text-base text-ink/65">
-          Threads from couples who&rsquo;ve reached out. Sorted by event date — the
+          Threads from clients who&rsquo;ve reached out. Sorted by event date — the
           soonest events come first. Click a row to open the conversation.
         </p>
       </header>
@@ -408,7 +408,7 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
           />
           <p className="text-sm font-medium text-ink">No bookings yet.</p>
           <p className="mx-auto mt-1 max-w-md text-xs text-ink/60">
-            Couples that send you a message land here.
+            Clients that send you a message land here.
           </p>
         </ShopEmpty>
       ) : (

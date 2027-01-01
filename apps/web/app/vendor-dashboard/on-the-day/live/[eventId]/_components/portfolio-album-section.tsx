@@ -38,7 +38,7 @@ export async function PortfolioAlbumSection({
   canPutOnPage = false,
   vendorProfileId,
   eventEnded = false,
-  coupleName = 'the couple',
+  coupleName = 'the hosts',
   driveReach = 'look',
 }: {
   supabase: SupabaseClient;

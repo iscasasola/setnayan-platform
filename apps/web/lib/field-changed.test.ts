@@ -42,6 +42,6 @@ test('the save and the card are wired to it', () => {
   assert.match(act, /carriesMethodNote && fieldChanged\(formData, 'payment_method_note_was', paymentMethodNote\)/);
   assert.doesNotMatch(act, /const update: Record<string, unknown> = \{\s*address: address\.value,/, 'the address is written unconditionally again');
   const card = stripComments(readFileSync(join(web, 'app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/self-added-contact-card.tsx'), 'utf8'));
-  assert.match(card, /fd\.set\('address_was', initialAddress \?\? ''\);/);
-  assert.match(card, /fd\.set\('payment_method_note_was', initialPaymentMethodNote \?\? ''\);/);
+  assert.match(card, /fd\.set\('address_was', from\.address\);/);
+  assert.match(card, /fd\.set\('payment_method_note_was', from\.note\);/);
 });

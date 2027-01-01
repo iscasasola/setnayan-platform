@@ -18,6 +18,7 @@ import type { CoupleFacingMethod } from './vendor-payment-methods';
 import type { CouplePayMethodsState } from './deposit-pay-step';
 import type { PlanProgress } from './vendor-service-payment-schedules';
 import type { PayWayView } from './self-added-pay-ways';
+import type { PaymentAsked } from './next-payment-ask';
 
 /** Everything the sheet draws — the payment card's own props, plus the plan. */
 export type PaySheetData = {
@@ -57,6 +58,8 @@ export type PaySheetData = {
   requestedFirstPaymentCentavos: number | null;
   requestedFirstPaymentSentence: string | null;
   requestedTermsUnreadable: boolean;
+  /** What the shop asked for, when no quote names an amount. */
+  asked?: PaymentAsked | null;
   step: MoneyStep;
   /** 📦 A line of a booked package: where it is paid, for a host. */
   mainLineHref?: string | null;

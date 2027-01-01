@@ -710,6 +710,11 @@ const FOLD_ROWS = /\bwithAgreedTotalNow\s*\(/;
  * NEW raw read added to one of these files must be looked at, not waved past.
  */
 const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column: number; what: string }> = {
+  'lib/vendor-payday-read.ts': {
+    what: 'what a booking with no plan still has to pay once some of its money was given back',
+    needles: [[AGREED_NOW, 1], [EMBED, 1], [/agreedTotalNow\(b\.total_cost_php, b\.change_lines\)/, 1]],
+    column: 3,
+  },
   'lib/claimed-per-guest-shop.server.ts': {
     what: 'RW-08 — a claimed per-guest booking as its supplier reads it (Clients row · the client card)',
     needles: [[AGREED_NOW, 1], [EMBED, 1], [/const total = agreedTotalNow\(r\.total_cost_php, r\.change_lines\)/, 1]],
@@ -771,7 +776,8 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
       [/\{changesSinceLockNum !== 0 \?/, 1],
     ],
     // 7th: a package's price is drawn as words instead of a box — the price as booked, with the changes on their own line below it.
-    column: 7,
+    // 8th: "No price set yet" asks whether a price is stored at all (₱0 is one); no amount leaves it.
+    column: 8,
   },
   // ⚖ 13 → 21 on 2026-09-21, and none of the eight is a display of the agreed
   // total. Seven WRITE the price (the price-only branch of updateVendorCosts,
@@ -796,7 +802,11 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     // 11 since #5936 (PR #7560, Fix A): the three reads inside updateVendorCosts' payload — the hidden-total
     // compare and the two `total_cost_php: newTotal` writes — moved to lib/booking-cost-write.ts.
     // 12: `updateVendorCosts` asks whether the FORM posted a total at all, for a price that stands (lib/agreed-price.ts).
-    column: 12,
+    // 14 since 2026-12-30: `whatTheAddLeft` reads the price the SAME add sheet wrote a moment before (null test + value),
+    // to compare it with what that sheet sends again — what was typed, so not one for agreedTotalNow either.
+    // 18 since 2026-12-31: `updateVendorCosts` asks whether the form CHANGED its price, and `updateSelfAddedSupplier`
+    // carries the sheet's typed price to its own plan save (three reads of that one FORM FIELD) — none is a stored total.
+    column: 18,
   },
   'lib/booking-payment-plan.server.ts': {
     what: 'the payment plan amounts — frozen at the direct lock and at the supplier’s yes',
@@ -806,6 +816,11 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
   'app/dashboard/[eventId]/vendors/build-3state-actions.ts': {
     what: 'build-from-quotes — the price each quote is ranked at',
     needles: [[AGREED_NOW, 1], [EMBED, 1], [/const rolled = \(r: VRow\) =>\s*\(agreedTotalNow\(/, 1]],
+    column: 3,
+  },
+  'lib/booking-end.server.ts': {
+    what: 'Admin › Force majeure, "Is this booking over?" — what the two sides agreed, beside what was paid',
+    needles: [[AGREED_NOW, 1], [/agreedTotalNow\(\(main\.data as/, 1]],
     column: 3,
   },
   'lib/claim-door.server.ts': {
@@ -855,7 +870,8 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
   'lib/budget-truth.ts': {
     what: 'budget resolver (draws the breakdown) — resolveAgreedTotal',
     needles: [[/\bresolveAgreedTotal\s*\(/, 1]],
-    column: 5,
+    // 6th: is a price stored at all? A supplier paid before one was typed has "no agreed total yet" (₱0 is one).
+    column: 6,
   },
   'lib/agreed-total-and-its-changes.ts': {
     what: 'THE RULE ITSELF',
@@ -925,11 +941,17 @@ const ENTRY_CALLERS: Record<string, { folds: string[]; readsNoPrice: string[] }>
 
 /** NOT A PRICE SHOWN TO A PERSON — each with the reason that makes it so. */
 const NOT_A_PRICE_SHOWN: Record<string, string> = {
+  'app/dashboard/[eventId]/_components/vendor-itemization-card.tsx':
+    'asks whether a price is stored at all, to say "No price set yet" (₱0 is a price) — the amounts it draws come from the budget’s own total',
   'lib/agreed-price.server.ts': 'asks whether a booking has a price at all, to say if it stands — no amount leaves it',
   'lib/booking-cancel-refusal.ts':
     'asks whether money moved before a booking is taken back; the money read brings the headline along and nothing here looks at it',
   'lib/cancelled-quote.server.ts':
     'CLEARS the price a cancelled booking’s accepted quote had written (owner 25 Dec 2026) — it compares the stored headline to that quote’s total and shows nothing',
+  'lib/costs-from-base.ts':
+    'names the HEADLINE field of the costing form: what it read when it was opened, what is typed, and the other host’s figure it replaced — the figure in that same box, never the agreed total; no table is queried here',
+  'lib/record-save.ts':
+    'names the PRICE field of the record sheet (the headline a couple types for a supplier they added): what the sheet read when it was opened beside what is typed now, to write only what changed; no table is queried here',
   'lib/booking-cost-write.ts':
     'WRITES the headline the costing form posted (updateVendorCosts’ payload rule, #5936) and compares the stored headline to it only to decide whether the pax surcharge re-baselines — shows nothing, and writes no amount at all when the reader hid them',
   'app/dev/suppliers-lab/fixtures.ts':

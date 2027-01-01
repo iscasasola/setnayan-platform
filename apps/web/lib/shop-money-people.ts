@@ -24,6 +24,9 @@ export const whoPaysTheBookingFee = (who: string) => `${start(who)} pays the boo
 /** Under the fee named on a booking ask, for somebody who may answer the client but not pay for the shop. */
 export const whoPaysTheFee = (who: string) => `${start(who)} pays this, not you.`;
 
+/** Above a "did it arrive?" answer: the amount when they gave one. True for the owner and for any teammate. */
+export const didItReachTheShop = (pesoText: string | null) => `Did ${pesoText ?? 'it'} reach the shop?`;
+
 /** No way to be paid yet, said to somebody who may not add one. */
 export const askForAWayToBePaid = (who: string) => `Your shop hasn’t added a way to be paid yet, so your clients can’t see where to pay. Ask ${who} to add one.`;
 

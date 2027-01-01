@@ -58,6 +58,8 @@ export type OwedNow = {
   status: string;
   /** A supplier plan's activation needs an admin's own session (see sku-activation). */
   needsAdminToActivate: boolean;
+  /** A booking fee two people may pay: a bank receipt for it is being checked, so a person decides between the two. */
+  receiptWaiting?: boolean;
 };
 
 export type ApproveOutcome = { ok: true } | { ok: false; message: string };
@@ -222,6 +224,8 @@ export async function settleMayaPayment(
       reason = `Maya confirmed the payment, but the order is no longer waiting for one (${owed.status}).`;
     } else if (Math.round(owed.amountPhp * 100) !== Math.round(Number(row.amount_php) * 100)) {
       reason = `Maya confirmed ${formatPhp(Number(row.amount_php))}, but the order now owes ${formatPhp(owed.amountPhp)}.`;
+    } else if (owed.receiptWaiting) {
+      reason = 'Maya confirmed the payment, but a bank receipt for this bill is already being checked. Decide which one stands.';
     } else if (owed.needsAdminToActivate) {
       reason = 'Paid and confirmed by Maya. A supplier plan needs an admin’s press to switch on.';
     } else if (

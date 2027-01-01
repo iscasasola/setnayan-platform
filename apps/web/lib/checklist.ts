@@ -852,12 +852,15 @@ const FIELDS =
 export async function readChecklistItems(
   supabase: SupabaseClient,
   eventId: string,
+  /** `fresh`: asked again in the same render, after a write. A signal keeps React from giving back the first answer. */
+  opts: { fresh?: boolean } = {},
 ): Promise<ChecklistItemRow[] | null> {
-  const { data, error } = await supabase
+  const read = supabase
     .from('event_checklist_items')
     .select(FIELDS)
     .eq('event_id', eventId)
     .order('sort_order', { ascending: true });
+  const { data, error } = await (opts.fresh ? read.abortSignal(new AbortController().signal) : read);
 
   if (error) {
     logQueryError(
@@ -876,6 +879,8 @@ export async function readChecklistItems(
  * event dashboard: *"done rows stay greyed until midnight"*). Read here, beside the one reader, so the table keeps ONE
  * place it is read from (`the-plan-is-one-list.test.ts`). `completed_at` is stamped by the tick's trigger. `null` =
  * the read failed (said by the caller), `[]` = nothing was ticked.
+ *
+ * 🤫 Several tasks the app ticked in one go are left out (`doneOneByOne`): it only noticed them, they were done before.
  */
 export async function readChecklistDoneSince(
   supabase: SupabaseClient,
@@ -884,7 +889,7 @@ export async function readChecklistDoneSince(
 ): Promise<Array<{ item_id: string; title: string | null }> | null> {
   const { data, error } = await supabase
     .from('event_checklist_items')
-    .select('item_id, title')
+    .select('item_id, title, completed_at')
     .eq('event_id', eventId)
     .eq('status', 'done')
     .gte('completed_at', sinceIso)
@@ -893,7 +898,17 @@ export async function readChecklistDoneSince(
     logQueryError('readChecklistDoneSince', error, { event_id: eventId }, 'graceful_degrade');
     return null;
   }
-  return (data ?? []) as Array<{ item_id: string; title: string | null }>;
+  return doneOneByOne((data ?? []) as Array<{ item_id: string; title: string | null; completed_at: string }>).map(({ item_id, title }) => ({ item_id, title }));
+}
+
+/**
+ * The tasks done one by one. The app ticks what it noticed in a single update, so those rows share one `completed_at`
+ * to the microsecond; a person's press never does. Compared as the database wrote it: a Date rounds to milliseconds.
+ */
+export function doneOneByOne<T extends { completed_at: string }>(rows: readonly T[]): T[] {
+  const at = new Map<string, number>();
+  for (const r of rows) at.set(r.completed_at, (at.get(r.completed_at) ?? 0) + 1);
+  return rows.filter((r) => at.get(r.completed_at) === 1);
 }
 
 export type ChecklistSeedRow = Pick<

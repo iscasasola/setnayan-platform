@@ -68,6 +68,7 @@ import { CandidateDatePicker, type CandidateInsight } from './_components/candid
 import { ChineseSpecialistNudge } from './_components/chinese-specialist-nudge';
 import { markDateUndecided } from './actions';
 import Link from 'next/link';
+import { InfoTip } from '@/app/_components/info-tip';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { formatRecordedAt } from '@/lib/recorded-at';
 import { manilaDayKey } from '@/lib/manila-clock';
@@ -334,8 +335,9 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
   const profile = await resolveProfileByEvent(eventId);
   const voice = datePageVoice(profile);
 
-  /* 🔒 A2-P9: A SET DATE IS NOT PICKED AGAIN. Once any supplier is confirmed the date is set and only support changes it
-     — the rule Event settings states and the date's writer holds (`lockEventDate` / `updateEventDate`). So every path
+  /* 🔒 A2-P9: A SET DATE IS NOT PICKED AGAIN. Once any supplier is confirmed the date moves only through the date sheet
+     on Suppliers (`updateEventDate`: a day every booked supplier can do, or a clash that is asked first — owner 1 Oct
+     2026). This page's own writer (`lockEventDate`) refuses, so every path
      here (the chooser, ?path=direct, ?path=guided) shows the date and why, never "Let's start with your date". A refused
      supplier read is said, never taken for "no supplier booked". */
   if (event.event_date) {
@@ -363,13 +365,10 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
           </Link>
           <PageMasthead title="Your date is set" />
           <p className="text-sn-2xl font-semibold text-ink">{formatEventDateWithPrecision(event.event_date, precision)}</p>
-          <p className="text-sn-base text-ink/70">
-            It&rsquo;s set because a supplier is booked on it.{' '}
-            <Link href="/help" className="font-medium text-terracotta underline-offset-2 hover:underline">
-              Contact support
-            </Link>{' '}
-            to change it.
-          </p>
+          <p className="text-sn-base text-ink/70">It&rsquo;s set because a supplier is booked on it.</p>
+          <InfoTip labelAs="p" label="To move your date, open Suppliers and tap it" labelNode={<>To move it, open <Link href={`/dashboard/${eventId}/vendors`} className="font-medium text-terracotta underline-offset-2 hover:underline">Suppliers</Link> and tap your date</>} labelClassName="text-sn-base text-ink/70" align="start">
+            A supplier who can&rsquo;t do the new day is asked first.
+          </InfoTip>
         </section>
       );
     }

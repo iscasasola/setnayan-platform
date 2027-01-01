@@ -345,7 +345,7 @@ test('the asked keep a "Taken on <date>" badge — the prototype\'s words, from 
   const page = read('app/dashboard/[eventId]/vendors/page.tsx');
   assert.match(page, /takenOnLabel: planPrecision === 'day' \? takenOnWords\(planDate\) : null,/);
   const list = read('lib/my-list.ts');
-  assert.match(list, /takenOn: state !== 'booked' && isUnavailableOnDate\(true, v\) \? \(args\.takenOnLabel \?\? LIST_WORDS\.takenThatDay\) : null,/);
+  assert.match(list, /takenOn: state !== 'booked' && !left && isUnavailableOnDate\(true, v\) \? \(args\.takenOnLabel \?\? LIST_WORDS\.takenThatDay\) : null,/);
 });
 
 test('Find’s grid keeps only the cards the lock would take on the date (owner 3 Dec 2026: the bench’s rule, in Find)', () => {

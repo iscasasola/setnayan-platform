@@ -55,3 +55,10 @@ test('a payment already made is logged as paid, not as an amount to pay', () => 
   assert.equal((f.match(/Amount you paid \(₱\)/g) ?? []).length, 2);
   assert.doesNotMatch(f, /Amount to pay \(₱\)/);
 });
+
+test('a helper who doesn’t see the budget reads that steps with amounts are left out', () => {
+  const page = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/schedule/page.tsx'), 'utf8');
+  assert.match(page, /amountsHidden=\{isDelegateWithoutArea\(viewer, 'budget'\)\}/);
+  const list = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/schedule/_components/preparation-agenda.tsx'), 'utf8');
+  assert.equal((list.match(/\{amountsHidden \? <AmountsHiddenLine \/> : null\}/g) ?? []).length, 2);
+});

@@ -1,6 +1,9 @@
 import 'server-only';
+import { readListedPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { onlyMyCrewDays } from '@/lib/crew-days.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
@@ -337,18 +340,19 @@ export async function loadCollectionsData(
     );
   });
   // ✋ THE PHOTOS FILED INTO A CLIENT'S EVENT FILES (owner 3 Dec 2026, Portfolio select: such a photo stays) — the
-  // shop's own mapping rows (`event_supplier_files`, grp 'linked', `portfolio_ref` = the photo's stored ref, read under
-  // its RLS), named by their event (`events.display_name`, the same service-role read the bookings' names use). Refused
+  // shop's own mapping rows (`event_supplier_files`, grp 'linked', `portfolio_ref` = the photo's stored ref), named by their event (`events.display_name`, the same service-role read the bookings' names use). Refused
   // → null: the bar then counts no photo as filed, and the server — which checks again — says what stayed.
   const filedRead: Promise<Record<string, { eventId: string; name: string }> | null> = (async () => {
-    const { data, error } = await supabase.from('event_supplier_files').select('portfolio_ref, event_id').eq('vendor_profile_id', vendorId).eq('grp', 'linked');
+    const mine = (db: SupabaseClient) => db.from('event_supplier_files').select('portfolio_ref, event_id').eq('vendor_profile_id', vendorId).eq('grp', 'linked');
+    // Which photos are filed is the same for everybody on this page; the event's name only for who reads its files.
+    const [{ data, error }, named] = await Promise.all([mine(createAdminClient()), mine(supabase)]);
     if (error) {
       logQueryError('VendorCollections.filed', error, { vendorId }, 'graceful_degrade');
       return null;
     }
     const rows = ((data ?? []) as { portfolio_ref: string | null; event_id: string }[]).filter((r): r is { portfolio_ref: string; event_id: string } => Boolean(r.portfolio_ref));
     if (rows.length === 0) return {};
-    const ids = [...new Set(rows.map((r) => r.event_id))];
+    const ids = await onlyMyCrewDays(supabase, vendorId, ((named.data ?? []) as { event_id: string }[]).map((r) => r.event_id));
     const ev = await createAdminClient().from('events').select('event_id, display_name').in('event_id', ids);
     if (ev.error) {
       logQueryError('VendorCollections.filedNames', ev.error, { vendorId }, 'graceful_degrade');
@@ -394,16 +398,15 @@ export async function loadCollectionsData(
         return null;
       }
       const pairs = (pairsRes.data ?? []) as Array<{ vendor_service_id: string; event_id: string }>;
-      const eventIds = [...new Set([...albumEvents, ...pairs.map((p) => p.event_id)])];
+      const eventIds = await onlyMyCrewDays(supabase, vendorId, [...albumEvents, ...pairs.map((p) => p.event_id)]);
       if (eventIds.length === 0) return { byEvent: new Map<string, EventFacts>(), byService: new Map<string, string>() };
-      const evRes = await admin.from('events').select('event_id, venue_name, venue_address').in('event_id', eventIds);
-      if (evRes.error) {
-        logQueryError('VendorCollections.eventPlaces', evRes.error, { vendorId }, 'graceful_degrade');
-        return null;
-      }
+      // The places as each client's page says them, behind the same gate: a fee that is due gives none.
+      const listed = await readListedPlaces(vendorId, eventIds.map((eventId) => ({ eventId, booked: true })));
       const byEvent = new Map<string, EventFacts>();
-      for (const e of (evRes.data ?? []) as Array<{ event_id: string; venue_name: string | null; venue_address: string | null }>)
-        byEvent.set(e.event_id, { venue: e.venue_name?.trim() || null, address: e.venue_address?.trim() || null, services: [] });
+      for (const id of eventIds) {
+        const at = listed.get(id) ?? [];
+        byEvent.set(id, { venue: shopPlaceNames(at), address: at.map((p) => p.address).filter(Boolean).join(' · ') || null, services: [] });
+      }
       const places = new Map<string, Set<string>>();
       for (const p of pairs) {
         const f = byEvent.get(p.event_id);
@@ -479,7 +482,7 @@ export async function loadCollectionsData(
   });
   // 💸 THE OVERDUE TOP-UPS (owner 2026-11-12, booking-fee top-up): an event whose top-up is past its event day and
   // unsettled draws its album greyed — event id → its pay page. A held top-up greys nothing; a failed read greys nothing.
-  const unlistedRead: Promise<Map<string, string>> = fetchDueFeeBills(supabase, userId)
+  const unlistedRead: Promise<Map<string, string>> = fetchDueFeeBills(supabase, userId, vendorId)
     .then((bills) => {
       const out = new Map<string, string>();
       if (bills === FEE_BILLS_UNREADABLE) return out;

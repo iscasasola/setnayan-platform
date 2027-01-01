@@ -713,7 +713,8 @@ export function readEventDate(row: {
  * the event's header said "No date yet" (it reads `event_date`, filled in only for a fixed-date-INPUT type) — a birthday
  * (`person_birthdate`) or a wedding with exactly one picked day fell between the two. On READ, one well-formed picked day
  * is the event's date for every type — the rule the owner set for weddings on 14 Nov (`singlePickedWeddingDate`, "Yes,
- * save it"). Two or more picks stay options everywhere. Nothing stored is changed.
+ * save it"). Two or more picks stay options everywhere.
+ * The two doors that make an event ask it too (`buildGenericEventInsert`, create-event), so what is stored is what is read.
  */
 export function onePickedDay(row: {
   event_type?: string | null;

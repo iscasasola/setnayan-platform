@@ -10,6 +10,9 @@ import {
   type SchedulePool,
   type VendorCalendarDayState,
 } from '@/lib/vendor-schedule';
+import { fullDaysAsBlocks, fullPoolDays } from '@/lib/agreed-full-days';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { readRefusedCards } from '@/lib/agreed-full-days.server';
 import type { DatesBlock, DatesBooking, DatesInquiry } from '@/lib/vendor-dates';
 import { datesBlocksForWire, datesBookingsForWire } from './dates-wire';
 import { fetchVendorWaitlist, type WaitlistDateGroup } from '@/lib/vendor-waitlist';
@@ -77,7 +80,9 @@ export async function fetchCustomerCalendarMonth(month: string, opts?: { whole?:
     return { dayStates: dayStates ?? [], dayStatesRead: dayStates !== null, waitlist };
   }
   try {
-    const [pools, bookedRead, blocksRead, dayStates, waitlist, threadsRead] = await Promise.all([
+    const [refusedCards, pools, bookedRead, blocksRead, dayStates, waitlist, threadsRead] = await Promise.all([
+      // 🔢 Full from the yes on, before a first payment (`lib/agreed-full-days.ts`).
+      readRefusedCards(createAdminClient(), { vendorProfileId, from: `${month}-01` }),
       fetchVendorPools(supabase, vendorProfileId),
       fetchVendorPoolBookingsDetailed(supabase, vendorProfileId),
       fetchVendorBlocksDetailed(supabase, vendorProfileId),
@@ -88,6 +93,7 @@ export async function fetchCustomerCalendarMonth(month: string, opts?: { whole?:
     ]);
     // The Schedule page's month has no partial state: refused held or booked days ⇒ the whole read is refused, and it SAYS so.
     if (dayStates === null || !bookedRead.complete) return null;
+    if (refusedCards === null) return null;
     const { bookings, others } = bookedRead;
     const [asks, bookedHours] = await Promise.all([
       threadsRead && threadsRead.complete
@@ -103,7 +109,7 @@ export async function fetchCustomerCalendarMonth(month: string, opts?: { whole?:
       whole: {
         pools,
         bookings: datesBookingsForWire([...bookings, ...others], bookedHours),
-        blocks: datesBlocksForWire(blocksRead.blocks),
+        blocks: [...datesBlocksForWire(blocksRead.blocks), ...fullDaysAsBlocks(fullPoolDays(refusedCards, pools))],
         closuresComplete: blocksRead.complete,
         inquiries: asks && asks.measured ? asksByDate(asks.asks) : null,
       },

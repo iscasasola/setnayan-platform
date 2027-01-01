@@ -85,6 +85,12 @@ on:
         description: 'Control sweep: minutes per persona × width (0 = no sweep)'
         required: false
         default: '110'
+      sweep_half:
+        description: 'Control sweep: whole list, or only the later half (the screens a whole sweep runs out of time for)'
+        required: false
+        type: choice
+        options: [whole, second]
+        default: whole
       event_day:
         description: 'Control sweep: the day the event stands on'
         required: false
@@ -125,6 +131,10 @@ jobs:
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       # Server-side, so flags.env cannot carry it: ON in Production (the guest page changes with the event's day).
       WEBSITE_PHASES_ENABLED: 'true'
+      # Server-side too: with it on, a shop's payment options and the admin pages ask for a code (the walk enters one).
+      TWO_STEP_SIGN_IN_ENABLED: 'true'
+      # The guests' gift page, on as it is in production (the owner turned it on; `isPabuyaPublicRouteEnabled`).
+      PABUYA_PUBLIC_ROUTE_ENABLED: 'true'
 
     steps:
       # ── FIRST, before a single file is fetched ──────────────────────────
@@ -176,7 +186,7 @@ jobs:
           # pointed at this machine before anything can ask for them: a file
           # sent on one phone opens on the other, and nothing leaves.
           {
-            echo "R2_PUBLIC_URL=http://127.0.0.1:54330"
+            echo "R2_PUBLIC_URL=http://127.0.0.1:24330"
             echo "R2_ACCOUNT_ID=rehearsal-local"
             echo "R2_ACCESS_KEY_ID=rehearsal"
             echo "R2_SECRET_ACCESS_KEY=rehearsal"
@@ -387,7 +397,7 @@ jobs:
           key=$( { git ls-tree -r HEAD -- apps/web packages package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json \
                      | grep -v $'\tapps/web/tests/' ;
                    cat apps/web/tests/rehearsal/flags.env ;
-                   echo "$NEXT_PUBLIC_SUPABASE_URL $NEXT_PUBLIC_APP_URL $REF_SHA phases=$WEBSITE_PHASES_ENABLED store=$R2_ACCOUNT_ID" ; } | sha256sum | cut -c1-32 )
+                   echo "$NEXT_PUBLIC_SUPABASE_URL $NEXT_PUBLIC_APP_URL $REF_SHA phases=$WEBSITE_PHASES_ENABLED twostep=$TWO_STEP_SIGN_IN_ENABLED gifts=$PABUYA_PUBLIC_ROUTE_ENABLED store=$R2_ACCOUNT_ID" ; } | sha256sum | cut -c1-32 )
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Reuse an identical build
@@ -517,6 +527,7 @@ jobs:
           REHEARSAL_BASE_URL: http://localhost:3000
           REHEARSAL_COUNTER_URL: http://127.0.0.1:24310
           SWEEP_MINUTES: ${{ inputs.sweep_minutes || '110' }}
+          SWEEP_HALF: ${{ inputs.sweep_half || 'whole' }}
           CI: 'true'
         run: |
           set -euo pipefail

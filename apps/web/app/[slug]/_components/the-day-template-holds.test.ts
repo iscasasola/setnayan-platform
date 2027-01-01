@@ -43,7 +43,10 @@ import { DAY_EYEBROW, dayCoverCard, invitationCard, mastheadEyebrow } from '../_
 import { resolveSiteNav } from '../_lib/site-nav';
 import { SITE_WATCH_LIVE_ANCHOR } from '../_lib/site-menu';
 import { dayQuickRowTiles } from './day-quick-row';
-import { waitWords } from './day-now-next';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import type { ScheduleBlockRow } from '@/lib/schedule';
+import { DayNowNext, venueTimeOf, waitWords } from './day-now-next';
 
 const body = stripComments(readFileSync(join(__dirname, 'site-body.tsx'), 'utf8'));
 const TZ = 'Asia/Manila';
@@ -406,4 +409,18 @@ test('9 · the real guest page on the day: the first screen in order, and every 
   assert.match(ticketPage, /Show my QR/);
   assert.match(ticketPage, /data-ticket-big=""[^>]*>Table 12</, 'the ticket’s one big value is not the table');
   assert.ok(before >= 1, 'anti-vacuity: the love story never drew before the day either');
+});
+
+test('4 · a part the hosts started early is on now, since the minute they started it', () => {
+  // Planned 14:00–15:00 (a) and 16:00 (b); at 15:10 the hosts have already started b, at 15:05.
+  const blocks = PROGRAM.map((r, i) => ({
+    ...r, label: i ? 'Cocktails' : 'Ceremony', location: 'Hall', is_public: true, block_type: 'other', parent_block_id: null, sort_order: i,
+    run_state: i ? 'live' : 'done', actual_start_at: new Date(i ? manila(15, 5) : manila(14)).toISOString(),
+  })) as unknown as ScheduleBlockRow[];
+  const draw = (nowTrigger: boolean) =>
+    renderToStaticMarkup(createElement(DayNowNext, { blocks, eventTz: TZ, nowTrigger, renderedAtMs: manila(15, 10), thanks: 'Thank you', photosHref: null }));
+  assert.match(draw(true), /Happening now[\s\S]*Cocktails[\s\S]*since 3:05 PM/);
+  assert.doesNotMatch(draw(true), /since 4:00 PM/);
+  assert.doesNotMatch(draw(false), /since 3:05 PM/, 'off the hosts\u2019 pointer the planned clock speaks');
+  assert.equal(venueTimeOf('not a time', TZ), null);
 });

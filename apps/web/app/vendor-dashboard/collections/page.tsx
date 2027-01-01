@@ -2,6 +2,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { readShopPageSeat } from '@/lib/shop-page-edit.server';
 import { GalleryMedia } from '../shop/_components/gallery-media';
 import { loadCollectionsData } from './collections-data';
 import { PortfolioView } from './_components/portfolio-view';
@@ -9,6 +10,7 @@ import { isMusicToolCategory, readVendorSongs } from '@/lib/songs';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readShareTargets } from '@/lib/service-share-targets.server';
 import { offerServiceInterest } from '../messages/[threadId]/actions';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Portfolio' };
 
@@ -47,6 +49,9 @@ export default async function YourCollectionsPage({
 }: {
   searchParams: Promise<{ ig_connected?: string; ig_error?: string }>;
 }) {
+  const shut = await shopPageLock('Portfolio');
+  if (shut) return shut;
+
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -65,7 +70,7 @@ export default async function YourCollectionsPage({
   // 💬 Send to a chat (ruling 5951): THE card share list's chats — accepted, not removed (`readShareTargets`). An unread
   // list reaches the panel as null, said as such; the post re-checks the chat on the server.
   const chatsRead = readShareTargets(supabase, createAdminClient(), profile.vendor_profile_id).catch(() => ({ status: 'unreadable' as const }));
-  const [d, sp, songs, chatsAnswer] = await Promise.all([loadCollectionsData(supabase, profile, user.id), searchParams, songsRead, chatsRead]);
+  const [d, sp, songs, chatsAnswer, seat] = await Promise.all([loadCollectionsData(supabase, profile, user.id), searchParams, songsRead, chatsRead, readShopPageSeat(supabase, user.id)]);
   const igFlash: { kind: 'ok' | 'error'; message: string } | null = sp.ig_connected
     ? { kind: 'ok', message: 'Instagram connected. Press “Sync now” to pull your posts.' }
     : sp.ig_error
@@ -106,10 +111,14 @@ export default async function YourCollectionsPage({
         albumStats={d.albumStats}
         placesUnread={d.placesUnread}
         // ✋ Long-press select: each photo's stored ref, the photos filed into a client's files, the groups to move to.
-        select={d.select}
+        select={seat.page && d.select ? { ...d.select, shopId: d.vendorId, mayDelete: seat.manages } : null}
         chats={{ targets: chatsAnswer.status === 'ok' ? chatsAnswer.targets : null, share: offerServiceInterest }}
-        uploadFacts={{ vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs }}
+        uploadFacts={seat.page ? { vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs } : null}
+        photosBy={seat.why}
         gallery={
+          !seat.page ? (
+            <p className="text-sn-base text-ink/70">{seat.why}</p>
+          ) : (
           <GalleryMedia
             vendorProfileId={d.vendorId}
             portfolioRefs={d.portfolioRefs}
@@ -118,12 +127,14 @@ export default async function YourCollectionsPage({
             portfolioMax={Infinity}
             galleryVideoLinks={d.galleryVideoLinks}
             videosHere={false}
-            igConfigured={d.igConfigured}
+            // Instagram is connected by the owner (`instagram-actions.ts`).
+            igConfigured={seat.owned && d.igConfigured}
             igConnection={d.igConnection}
-            igUnavailable={d.igUnavailable}
+            igUnavailable={seat.owned && d.igUnavailable}
             igMedia={d.igMedia}
             igFlash={igFlash}
           />
+          )
         }
       />
     </div>

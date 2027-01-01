@@ -104,7 +104,7 @@ export function supplierReviewTile(stage: SupplierCompletionStage | null): { val
     case 'review_open':
       return { value: 'Ready', sub: SUPPLIER_COMPLETION_WORDS[stage], open: true };
     case 'waiting':
-      return { value: 'Awaiting couple', sub: SUPPLIER_COMPLETION_WORDS.waiting, open: false };
+      return { value: 'Awaiting hosts', sub: SUPPLIER_COMPLETION_WORDS.waiting, open: false };
     case 'before_day':
       return { value: 'Not yet', sub: SUPPLIER_COMPLETION_WORDS.before_day, open: false };
     case 'ready':

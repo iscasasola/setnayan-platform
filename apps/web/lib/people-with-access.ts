@@ -53,13 +53,22 @@ export type SeatInput = {
   invitationToken: string | null;
   invitationExpiresAt: string | null;
   permissions: ModeratorPermissions | null;
+  /** 🔗 A waiting helper's live link and its last day, for the hosts' eyes (`readHelperLinks`). */
+  link?: { href: string; until: string } | null;
 };
 
 /** A `couple` member of the event (a host). */
 export type HostInput = { userId: string; name: string; isCreator: boolean };
 
 /** The guest row a seat points at (its name and role decide the Access line). */
-export type SeatGuestInput = { guestId: string; name: string; firstName: string; role: string };
+export type SeatGuestInput = {
+  guestId: string;
+  name: string;
+  firstName: string;
+  role: string;
+  /** Their answer to the invitation (`guests.rsvp_status`). Absent = not read. */
+  reply?: string | null;
+};
 
 export type SupplierInput = { vendorId: string; name: string; categoryLabel: string; isPlanner: boolean; shopId?: string | null };
 
@@ -91,6 +100,12 @@ export type PersonRow = {
   live: boolean;
   /** Why this seat waits though the person has joined ({@link seatWaitsLine}): the seat they hold here, or a removal after it. */
   waitsBehind?: 'coordinator' | 'supplier' | 'helper' | 'removal' | null;
+  /** A seat given from the guest list and not joined yet: what is still to do ({@link seatJoinsLine}). */
+  joinsHow?: 'save' | 'say_yes' | null;
+  /** 🔗 The link a waiting helper joins by. Null = none is running; absent = this seat takes none. */
+  link?: { href: string; until: string } | null;
+  /** The account a helper from the guest list joined with, so a wrong one is seen at once. */
+  joinedAs?: string | null;
   /** One cell per area for a delegate; null for a co-host (every area, Edit)
    *  and for a supplier (their booking decides — not set here yet). */
   areas: AreaCell[] | null;
@@ -168,6 +183,14 @@ export function helperCells(permissions: ModeratorPermissions | null): AreaCell[
   }));
 }
 
+/** What a seat opens, in one line: read by the hosts where they send the link, and by the helper before saying yes. */
+export function areasOpenLine(cells: readonly AreaCell[], who: 'You' | 'They'): string {
+  const open = cells.filter((c) => c.choice !== 'off').map((c) => c.label);
+  const change = cells.filter((c) => c.choice === 'edit').map((c) => c.label);
+  if (open.length === 0) return `${who} can’t see any part yet.`;
+  return `${who} can see: ${open.join(', ')}.${change.length > 0 ? ` ${who} can change: ${change.join(', ')}.` : ''}`;
+}
+
 function seatName(seat: SeatInput, guest: SeatGuestInput | undefined, userNames: ReadonlyMap<string, string>): string {
   // 👁 A Setnayan support "View as host" seat (lib/admin-help/view-as.ts) reads as support, never as the admin's own
   // name dressed as one of the hosts' helpers — the hosts were emailed that support is looking, and this is that line.
@@ -191,6 +214,27 @@ export function seatWaitsLine(row: Pick<PersonRow, 'name' | 'waitsBehind'>): str
 }
 
 /**
+ * 🚪 HOW A PERSON FROM THE GUEST LIST GETS IN (walk, 1 Jan 2027: "waiting to join", and nothing said how). The database opens the seat
+ * once they said yes AND the invitation is saved to an account; before the Invitation is out there is no yes to say.
+ */
+function joinsHow(live: boolean, guest: SeatGuestInput | undefined): PersonRow['joinsHow'] {
+  if (live || !guest || guest.reply === undefined) return null;
+  return guest.reply === 'attending' ? 'save' : 'say_yes';
+}
+
+/** The line under "waiting to join", a helper's link named first. Null = nothing to say. */
+export function seatJoinsLine(row: Pick<PersonRow, 'name' | 'waitsBehind' | 'joinsHow' | 'link'>): string | null {
+  if (row.waitsBehind || !row.joinsHow) return null;
+  const link = row.link !== undefined;
+  if (row.joinsHow === 'save')
+    return link
+      ? `${row.name} said yes, and gets in with a link you send them, or once they save your invitation to their account.`
+      : `${row.name} said yes. They get in once they save your invitation to their account.`;
+  const yes = 'once they say yes to your invitation and save it to their account, after your Invitation goes out';
+  return link ? `${row.name} gets in with a link you send them, or ${yes}.` : `${row.name} gets in ${yes}.`;
+}
+
+/**
  * Every person with access to the event, in the order the section draws them:
  * co-hosts · coordinators · helpers · booked suppliers.
  */
@@ -205,6 +249,8 @@ export function buildPeopleWithAccess(input: {
   now: Date;
   /** Whose seats are a supplier's (`readSupplierSeats`). Absent = nobody's. */
   supplierSeats?: ReadonlyMap<string, SupplierSeat>;
+  /** The name and email of each account (`joinedAs`). Absent = not said. */
+  userAccounts?: ReadonlyMap<string, string>;
   /** The account behind a guest row whose seat is waiting. Absent = nobody has joined. */
   guestUsers?: ReadonlyMap<string, string>;
   /** Waiting seats the hosts gave before they removed the same person's access: the removal is the later word. */
@@ -288,6 +334,7 @@ export function buildPeopleWithAccess(input: {
           : null,
         live,
         waitsBehind: waitsBehind(seat),
+        joinsHow: joinsHow(live, guest),
         areas: null,
         lastDay: null,
         ended: false,
@@ -362,6 +409,9 @@ export function buildPeopleWithAccess(input: {
         : null,
       live,
       waitsBehind: waitsBehind(seat),
+      joinsHow: joinsHow(live, guest),
+      ...(guest && !live && !ended && !waitsBehind(seat) ? { link: seat.link ?? null } : {}),
+      joinedAs: guest && seat.userId ? (input.userAccounts?.get(seat.userId) ?? null) : null,
       areas: helperCells(seat.permissions),
       lastDay,
       ended,

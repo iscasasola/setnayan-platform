@@ -49,17 +49,17 @@ import type { GrowthView, Row, SourceRow } from './growth-view';
  */
 
 const TIPS = {
-  growth: 'Opened = times couples opened your profile, by day (or by month on 12 months). Asked = inquiries on the day they arrived. Booked = bookings confirmed. All three follow the window above.',
-  sources: 'Where couples found your page before opening it. Sources with fewer than 5 are hidden to keep the read reliable.',
-  reply: 'Setnayan only says “usually responds in …” after 3 answered conversations — one quick answer is not a habit. It comes off on its own if your typical reply goes past 4h, or if you go a week without signing in. Answering couples is free.',
+  growth: 'Opened = times clients opened your profile, by day (or by month on 12 months). Asked = inquiries on the day they arrived. Booked = bookings confirmed. All three follow the window above.',
+  sources: 'Where clients found your page before opening it. Sources with fewer than 5 are hidden to keep the read reliable.',
+  reply: 'Setnayan only says “usually responds in …” after 3 answered conversations — one quick answer is not a habit. It comes off on its own if your typical reply goes past 4h, or if you go a week without signing in. Answering clients is free.',
   speed: 'Median = half your first replies land inside this. “9 in 10 within” = the 90th percentile. Last 12 months, so the picture is steady.',
   slipped: 'A floor, not a full count — “unanswered” uses a 48-hour guide and “no response” is self-reported.',
   heat: 'Darker = more inquiries arrive then · Philippine time. Needs a long window to read (12 months).',
-  funnel: 'Profile views: how many times couples opened your profile. Inquiries: couples who reached out. Quotes sent: inquiries you answered with a price or package. Booked: quotes couples confirmed.',
-  split: 'Booked business Setnayan sourced for you versus couples you added yourself. On 12 months, with a paid plan, this also shows “~N× a year of your plan”.',
+  funnel: 'Profile views: how many times clients opened your profile. Inquiries: clients who reached out. Quotes sent: inquiries you answered with a price or package. Booked: quotes clients confirmed.',
+  split: 'Booked business Setnayan sourced for you versus clients you added yourself. On 12 months, with a paid plan, this also shows “~N× a year of your plan”.',
   deals: 'Win rate is of decided inquiries (won vs declined) — open and stale inquiries aren’t counted. Peso figures cover on-platform priced bookings only.',
-  ahead: 'The next 13 weeks from today, a column per week. Filled = a day with a live booking (deeper = more than one). Ring = a date couples asked for that you weren’t free on. Raw counts, no utilization ratio.',
-  demand: 'Every number here is a count — inquiries, unlocks and bookings rolled up by month and look for your region. Small groups stay hidden until no single couple can be picked out, so the radar can look quiet early.',
+  ahead: 'The next 13 weeks from today, a column per week. Filled = a day with a live booking (deeper = more than one). Ring = a date clients asked for that you weren’t free on. Raw counts, no utilization ratio.',
+  demand: 'Every number here is a count — inquiries, unlocks and bookings rolled up by month and look for your region. Small groups stay hidden until no single client can be picked out, so the radar can look quiet early.',
   rep: 'Overall rating and how many reviews you have answered, with how long you take. The stars fill to your average across trusted reviews.',
   health: 'Built only from your own metrics — response rate, reviews, conversion, and delivery. Pillars without data yet are left out of the average, not counted against you.',
   bench: 'Ranges across shops in your category and area — never another shop’s numbers. A comparison only appears once the group is large enough that nobody in it can be identified.',
@@ -159,14 +159,14 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
   // ── the tiles, in the six-section order (approved 6 Nov) — every graph once ──
   const sources: GraphSpec = {
     k: 'sources',
-    title: 'Where couples found you',
+    title: 'Where clients found you',
     src: 'Counts · profile opens by where they came from · sources under 5 stay hidden',
     state: st(w.finding.sources === null || w.finding.line === COULDNT_LOAD, (w.finding.sources?.length ?? 0) === 0),
     pic: <SourceBars rows={(w.finding.sources?.length ?? 0) === 0 ? S.sources : w.finding.sources} />,
     line: (w.finding.sources?.length ?? 0) === 0 ? 'Fills in with your first profile opens.' : w.finding.line,
     problem: (w.finding.sources?.length ?? 0) === 0 ? 'Fills in with your first profile opens.' : w.finding.line,
     rec: recOf('sources'),
-    details: <One>Where couples found your page before opening it — sources under 5 stay hidden so the read stays reliable.</One>,
+    details: <One>Where clients found your page before opening it — sources under 5 stay hidden so the read stays reliable.</One>,
     door: { label: 'Share your shop link', href: '/vendor-dashboard/shop/promote' },
   };
 
@@ -181,14 +181,14 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
     tag: 'new',
     state: st(cs === null, csEmpty),
     pic: <CardSellPic c={csEmpty ? S.cardsell : cs!} />,
-    line: csEmpty ? 'Shows once couples ask about your cards.' : cardSellLine(cs),
-    problem: csEmpty ? 'Shows once couples ask about your cards.' : csQuiet ? quietCardProblem(csQuiet, win) : cardSellLine(cs),
+    line: csEmpty ? 'Shows once clients ask about your cards.' : cardSellLine(cs),
+    problem: csEmpty ? 'Shows once clients ask about your cards.' : csQuiet ? quietCardProblem(csQuiet, win) : cardSellLine(cs),
     rec: recOf('cardsell'),
     details: (
       <One>
         {cs && cs.some((c) => c.opened === null)
-          ? 'How many times each card was opened couldn’t be read, so this graph advises only on what couples asked about and booked.'
-          : 'Opened = a couple opening the card (each couple once a day; you and your team never count). A card opened often but rarely asked about is the one an offer helps.'}
+          ? 'How many times each card was opened couldn’t be read, so this graph advises only on what clients asked about and booked.'
+          : 'Opened = a client opening the card (each client once a day; you and your team never count). A card opened often but rarely asked about is the one an offer helps.'}
       </One>
     ),
     door: { label: 'Open your cards', href: '/vendor-dashboard/shop' },
@@ -207,7 +207,7 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
     rec: recOf('reply'),
     details: (
       <>
-        <Sub t="What couples see about your replies" tip={TIPS.reply} />
+        <Sub t="What clients see about your replies" tip={TIPS.reply} />
         <div className="ag-row">
           <span className="ag-t">
             <span className="ag-title ag-lw">{view.reply.title}</span>
@@ -235,13 +235,13 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
             ) : null}
             {view.heat ? (
               <>
-                <Sub t="When couples message you" when="12 months" tip={TIPS.heat} />
+                <Sub t="When clients message you" when="12 months" tip={TIPS.heat} />
                 <Heat grid={view.heat} />
               </>
             ) : null}
           </>
         ) : (
-          <One>Answer couples as they arrive — what type of customer asks, your reply speed, slipped leads and busy times fill in from your first inquiries.</One>
+          <One>Answer clients as they arrive — what type of customer asks, your reply speed, slipped leads and busy times fill in from your first inquiries.</One>
         )}
       </>
     ),
@@ -323,7 +323,7 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
   const calendar: GraphSpec = {
     k: 'calendar',
     title: 'The next 13 weeks',
-    src: 'Live bookings by day · dates couples asked for that you weren’t free on (the waitlist)',
+    src: 'Live bookings by day · dates clients asked for that you weren’t free on (the waitlist)',
     tag: 'absorb',
     state: st(view.ahead.unread, calEmpty),
     pic: calEmpty ? (
@@ -331,8 +331,8 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
     ) : (
       <CalendarStrip months={view.ahead.months} booked={view.ahead.marks.booked} waiting={view.ahead.marks.waiting} />
     ),
-    line: calEmpty ? 'Nothing booked ahead · no couples waiting.' : view.ahead.line,
-    problem: calEmpty ? 'Nothing booked ahead · no couples waiting.' : view.ahead.line,
+    line: calEmpty ? 'Nothing booked ahead · no clients waiting.' : view.ahead.line,
+    problem: calEmpty ? 'Nothing booked ahead · no clients waiting.' : view.ahead.line,
     rec: recOf('calendar'),
     details: (
       <>
@@ -348,7 +348,7 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
             ) : null}
           </>
         ) : (
-          <One>Dates couples want but you’re not free on show up here once your calendar fills — a signal to add a slot or raise your price.</One>
+          <One>Dates clients want but you’re not free on show up here once your calendar fills — a signal to add a slot or raise your price.</One>
         )}
         {view.demand.show ? (
           <>
@@ -401,8 +401,8 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
     tag: 'new',
     state: st(sm === null, smEmpty),
     pic: <SlowPic months={smEmpty ? S.slow : sm!} />,
-    line: smEmpty ? 'Fills in as couples book dates.' : slowLine(sm),
-    problem: smEmpty ? 'Fills in as couples book dates.' : slowLine(sm),
+    line: smEmpty ? 'Fills in as clients book dates.' : slowLine(sm),
+    problem: smEmpty ? 'Fills in as clients book dates.' : slowLine(sm),
     rec: recOf('slow'),
     door: { label: 'Open your calendar', href: '/vendor-dashboard/customers?tab=calendar#calendar' },
   };
@@ -410,7 +410,7 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
   const repEmpty = view.rep.rating === null;
   const rep: GraphSpec = {
     k: 'rep',
-    title: 'What couples say · your badges',
+    title: 'What clients say · your badges',
     src: 'Your average across trusted reviews · the badges you have earned',
     state: st(view.rep.unread, repEmpty),
     pic: (
@@ -436,7 +436,7 @@ export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view
     rec: recOf('rep'),
     details: (
       <>
-        <Sub t="What couples say" when="all time" tip={TIPS.rep} />
+        <Sub t="What clients say" when="all time" tip={TIPS.rep} />
         {view.rep.rows ? (
           <>
             <Rows rows={view.rep.rows} />

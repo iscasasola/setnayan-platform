@@ -160,7 +160,7 @@ function RepliedPic({ pct, replied, total }: { pct: number; replied: number | nu
       </ProgressRing>
       <span className="ag-rt">
         <span className="ag-title">{replied === null || total === null ? 'Reviews answered' : `${formatCount(replied)} of ${formatCount(total)} answered`}</span>
-        <span className="ag-line">Couples read your replies on your shop.</span>
+        <span className="ag-line">Clients read your replies on your shop.</span>
       </span>
     </span>
   );
@@ -187,7 +187,7 @@ function seriesSpec(k: 'followers' | 'saved', s: WindowSeries | null, win: Growt
   const sample = sampleSeries(win, (i) => (k === 'followers' ? 1 + ((i * 5) % 4) : (i * 3) % 5 === 0 ? 2 : 0));
   const labels = s ? s.labels : [];
   const axis = labels.length ? ([labels[0]!, labels[Math.floor((labels.length - 1) / 2)]!, labels[labels.length - 1]!] as const) : null;
-  const line = s === null ? UNREAD : empty ? (k === 'followers' ? 'Fills in as couples follow your shop.' : 'Fills in as guests at your events save your shop.') : k === 'followers' ? followersLine(s, win) : savedLine(s, win);
+  const line = s === null ? UNREAD : empty ? (k === 'followers' ? 'Fills in as clients follow your shop.' : 'Fills in as guests at your events save your shop.') : k === 'followers' ? followersLine(s, win) : savedLine(s, win);
   const pic = (
     <CountPic
       kind={k === 'followers' ? 'opened' : 'booked'}
@@ -242,13 +242,13 @@ export function storeGraphSpecs(g: StoreGraphs, win: GrowthWindow): Record<Store
     ) : (
       <ValueRows pic="photos" rows={[3, 2, 1].map((v, i) => ({ key: `ex-${i}`, label: i === 0 ? 'Most viewed' : `Photo ${i + 1}`, value: v * 10, shown: `${formatCount(v * 10)} views`, max: 30, tone: 'opened' }))} />
     ),
-    p === null ? UNREAD : pEmpty ? 'Fills in as couples open the photos on your page.' : photosLine(p, win),
+    p === null ? UNREAD : pEmpty ? 'Fills in as clients open the photos on your page.' : photosLine(p, win),
     DOOR.portfolio,
   );
 
   const grid = g.whenask ? heatGrid(g.whenask) : null;
   const wEmpty = g.whenask !== null && grid === null;
-  const whenask = spec('whenask', st(g.whenask === null, wEmpty), <Heat grid={grid ?? SAMPLE.heat} compact />, g.whenask === null ? UNREAD : grid ? whenAskLine(grid) : 'Shows once couples ask you.', DOOR.messages);
+  const whenask = spec('whenask', st(g.whenask === null, wEmpty), <Heat grid={grid ?? SAMPLE.heat} compact />, g.whenask === null ? UNREAD : grid ? whenAskLine(grid) : 'Shows once clients ask you.', DOOR.messages);
 
   // A shop with no slipped inquiry is a real, good answer — drawn as its zeros, never as the Example.
   const m = g.missed;
@@ -260,7 +260,7 @@ export function storeGraphSpecs(g: StoreGraphs, win: GrowthWindow): Record<Store
     'value',
     st(v === null, vEmpty),
     <SlowPic months={v && !vEmpty ? v.map((x) => ({ key: x.key, label: x.label, count: x.php })) : SAMPLE.value} label="Booked value by month, the last 12" pic="value" />,
-    v === null ? UNREAD : vEmpty ? 'Fills in as couples book you with a price set.' : valueLine(v),
+    v === null ? UNREAD : vEmpty ? 'Fills in as clients book you with a price set.' : valueLine(v),
     DOOR.money,
   );
 

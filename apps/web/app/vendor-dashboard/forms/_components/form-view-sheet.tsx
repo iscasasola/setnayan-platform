@@ -34,7 +34,8 @@ export function FormViewSheet({
   sent: SentForm | null;
   open: boolean;
   onClose: () => void;
-  onEdit: (f: ShopForm) => void;
+  /** Null: this reader only looks; the sheet has no Edit and no Keep. */
+  onEdit: ((f: ShopForm) => void) | null;
   eventId: string;
   canSend: boolean;
   returnPath: string;
@@ -74,7 +75,7 @@ export function FormViewSheet({
       rise
       foot={
         <div className="flex items-center gap-2 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3" data-form-view-foot>
-          <ActionButton tone="neutral" icon={Pencil} label="Edit" onClick={() => onEdit(form)} className="flex-1 !h-11" data-testid="form-view-edit" />
+          {onEdit ? <ActionButton tone="neutral" icon={Pencil} label="Edit" onClick={() => onEdit(form)} className="flex-1 !h-11" data-testid="form-view-edit" /> : null}
           {sent ? (
             <p className="flex-1 text-center text-sm font-medium text-ink/70" data-form-view-sent>
               Sent · {formatDay(sent.sentAt)}
@@ -101,7 +102,7 @@ export function FormViewSheet({
           </h2>
           <p className="text-[13px] text-ink/70">
             {form.sizeLine}
-            {state ? ` · ${state.words}` : ' · as the couple will see it'}
+            {state ? ` · ${state.words}` : ' · as the client will see it'}
           </p>
         </div>
         {items.length === 0 ? (
@@ -136,7 +137,7 @@ export function FormViewSheet({
         {sent && !answersOpen ? (
           <p className="text-sm text-ink/70">Their answers open with the event, once the booking fee is settled.</p>
         ) : null}
-        {!form.inLibrary ? (
+        {!form.inLibrary && onEdit ? (
           <ActionButton
             tone="neutral"
             icon={BookmarkPlus}

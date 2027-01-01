@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveSongDeskAccess } from '@/lib/song-desk-gate';
-import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
+import { bookedForOf } from '@/lib/vendor-event-roles';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { BOOKED_VENDOR_STATUSES } from '@/lib/vendors';
 import type { SongRequestDoor } from '@/lib/guest-song-request-rule';
@@ -53,7 +53,7 @@ export async function eventSongRequestDoor(
       .is('released_at', null),
     admin
       .from('event_vendors')
-      .select('marketplace_vendor_id, category')
+      .select('marketplace_vendor_id, category, requested_service_ids')
       .eq('event_id', eventId)
       .not('marketplace_vendor_id', 'is', null)
       .in('status', BOOKED_VENDOR_STATUSES as unknown as string[])
@@ -66,12 +66,26 @@ export async function eventSongRequestDoor(
     return null;
   }
 
+  const rows = (links.data ?? []) as { marketplace_vendor_id: string; category: string | null; requested_service_ids: string[] | null }[];
   const categoriesByShop = new Map<string, string[]>();
-  for (const row of (links.data ?? []) as { marketplace_vendor_id: string; category: string | null }[]) {
+  for (const row of rows) {
     const list = categoriesByShop.get(row.marketplace_vendor_id) ?? [];
     if (row.category) list.push(row.category);
     categoriesByShop.set(row.marketplace_vendor_id, list);
   }
+  // 🎛 And the services named on the booking, as the band's own desk reads them (`get_vendor_booked_service_categories`,
+  // which answers a signed-in shop only): filed under "Other" with the band named, the desk is open and so is the button.
+  const serviceIds = [...new Set(rows.flatMap((r) => r.requested_service_ids ?? []))];
+  const named = serviceIds.length
+    ? await admin.from('vendor_services').select('vendor_profile_id, category').in('vendor_service_id', serviceIds)
+    : { data: [], error: null };
+  if (named.error) logQueryError('eventSongRequestDoor.services', named.error, { event_id: eventId });
+  const servicesOf = (shopId: string): string[] | 'unread' =>
+    named.error
+      ? 'unread'
+      : ((named.data ?? []) as { vendor_profile_id: string; category: string | null }[])
+          .filter((s) => s.vendor_profile_id === shopId && s.category)
+          .map((s) => s.category!);
   const candidates = [
     ...new Set([
       ...((pool.data ?? []) as { vendor_profile_id: string }[]).map((r) => r.vendor_profile_id),
@@ -99,7 +113,7 @@ export async function eventSongRequestDoor(
       Array.isArray(p.services) ? p.services : [],
       eventId,
       booked.map((b) => b.eventId),
-      tilesForVendorCategories(cats.length > 0 ? cats : null),
+      bookedForOf({ categories: cats, serviceCategories: servicesOf(p.vendor_profile_id) }),
     );
     if (access.ok) {
       anActCanRead = true;

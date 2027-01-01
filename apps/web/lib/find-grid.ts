@@ -30,6 +30,8 @@ export type FindGridItem = {
   shop: Pick<BenchMarketResult, 'name' | 'nameAnonymized' | 'city' | 'rating' | 'reviewCount' | 'verified'>;
   /** The shop is already on My list → the card says "In your list". */
   inList: boolean;
+  /** The shop said no to this event, and is not on the list: the chat where it said so. Then the card offers that, not Add. */
+  saidNoThreadId: string | null;
 };
 
 export type FindGridRead = {
@@ -59,6 +61,8 @@ export function findGridItems(args: {
   cards: readonly FindCardRow[];
   tileOfService: ReadonlyMap<string, FindScopeTile>;
   inList: ReadonlySet<string>;
+  /** Shop → the chat in which it declined this event. */
+  saidNo?: ReadonlyMap<string, string>;
 }): FindGridItem[] {
   const out: FindGridItem[] = [];
   for (const shop of args.shops) {
@@ -83,6 +87,7 @@ export function findGridItems(args: {
           verified: shop.verified,
         },
         inList: args.inList.has(c.profileId),
+        saidNoThreadId: args.inList.has(c.profileId) ? null : (args.saidNo?.get(c.profileId) ?? null),
       });
     }
   }

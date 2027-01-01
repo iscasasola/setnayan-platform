@@ -149,3 +149,6 @@ export function supplierTimesNotice(
   if (!hasAny(a)) return { title: `${input.shop} cleared their times`.slice(0, 160), body: 'No times yet' };
   return { title: `${input.shop} ${hasAny(b) ? 'changed' : 'set'} their times`.slice(0, 160), body: ownTimesNoticeWords(a).slice(0, 200) };
 }
+
+/** For somebody of the shop who may read the times but not set them: who does, by name. */
+export const whoSetsTheTimes = (who: string): string => `${who.charAt(0).toUpperCase()}${who.slice(1)} sets these times.`;

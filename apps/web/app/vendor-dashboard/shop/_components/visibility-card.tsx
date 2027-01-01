@@ -97,7 +97,7 @@ export function VisibilityCard({
             setSameDay(on);
             setJustSaved(false);
           }}
-          body="When something goes wrong on a wedding day, the couple sees a short list of nearby suppliers who can step in. Tick this to be on it."
+          body="When something goes wrong on an event day, the hosts see a short list of nearby suppliers who can step in. Tick this to be on it."
           note={
             isVerified && isPaidTier
               ? null

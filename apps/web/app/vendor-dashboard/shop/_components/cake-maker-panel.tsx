@@ -115,7 +115,7 @@ function LockedCakeMaker({ saved, options }: { saved: boolean; options: CakeShop
         <Lock aria-hidden className="h-4 w-4 flex-none" />
         <span className={styles.st}>
           <b>{MAKER_LOCKED_WORDS}</b>
-          <small>Couples design their cake in your chat — tiers, shapes, accents, the 3D cake, cupcakes. Your cards don’t change.</small>
+          <small>Clients design their cake in your chat — tiers, shapes, accents, the 3D cake, cupcakes. Your cards don’t change.</small>
         </span>
         <Link href={routes.vendorDashboard.shop.store.item('tools', 'cake_tool')} className={styles.pill} data-web-only="">
           See in the Toolkit
@@ -185,7 +185,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
   return (
     <div className={styles.root} data-cake-maker="">
       <p className={styles.lline}>
-        What couples pick when they design a cake in your chat. Extras add to your cake card’s one price.
+        What clients pick when they design a cake in your chat. Extras add to your cake card’s one price.
       </p>
       <div className={styles.frame}>
         <Part id="arrangements" title="Arrangements" line={`${countNoun(o.arrangements.length, 'way', 'ways')} the tiers sit · Stacked in the price`} chip="They pick" open={open === 'arrangements'} onToggle={() => toggle('arrangements')}>
@@ -195,11 +195,11 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
           <TiersBody o={o} patch={patch} />
         </Part>
         <Part id="flavours" title="Flavour" line={`${countNoun(o.flavours.length, 'flavour', 'flavours')} · one for each tier`} chip="They pick" open={open === 'flavours'} onToggle={() => toggle('flavours')}>
-          <p className={styles.ol}>Couples pick one for each tier</p>
+          <p className={styles.ol}>Clients pick one for each tier</p>
           <FlavourList o={o} patch={patch} />
         </Part>
         <Part id="shapes" title="Shapes and heights" line={`${shapesLineOf(o)} · each tier`} chip="They pick" open={open === 'shapes'} onToggle={() => toggle('shapes')}>
-          <p className={styles.ol}>Shapes you make · couples pick one for each tier</p>
+          <p className={styles.ol}>Shapes you make · clients pick one for each tier</p>
           <TickList catalog={CAKE_SHAPES} list={o.shapes} plain="round" per="a tier" onChange={(shapes) => patch({ shapes })} />
           <p className={styles.ol}>Heights</p>
           <div className={`${styles.frame} ${styles.in}`}>
@@ -221,7 +221,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
               ) : null}
             </div>
           </div>
-          <Note>Untick what you don’t make and couples won’t see it. The 3D cake draws each tier in its shape and height.</Note>
+          <Note>Untick what you don’t make and clients won’t see it. The 3D cake draws each tier in its shape and height.</Note>
         </Part>
         <Part id="finish" title="Finish" line={o.finishes.map((f) => label(CAKE_FINISHES, f.id)).join(' · ')} chip="They pick" open={open === 'finish'} onToggle={() => toggle('finish')}>
           <TickList
@@ -249,10 +249,10 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
         </Part>
         <Part id="flowing" title="Flowing accents" line={o.flowing.length ? `Across the tiers · ${countNoun(o.flowing.length, 'kind', 'kinds')}` : 'None yet'} chip="Optional" open={open === 'flowing'} onToggle={() => toggle('flowing')}>
           <TickList catalog={CAKE_FLOWING.filter((f) => f.id !== 'none')} list={o.flowing} onChange={(flowing) => patch({ flowing: flowing as CakeShopOptions['flowing'] })} />
-          <Note>Couples choose where it starts and ends.</Note>
+          <Note>Clients choose where it starts and ends.</Note>
         </Part>
         <Part id="monogram" title="Monogram" line={o.monogram ? 'On · from their event' : 'Off'} chip="Optional" open={open === 'monogram'} onToggle={() => toggle('monogram')}>
-          <Switch label="Couples can add their monogram" hint="On a tier · as the topper · on a plaque" on={!!o.monogram} onChange={(on) => patch({ monogram: on ? { extraCentavos: 0 } : null })} />
+          <Switch label="Clients can add their monogram" hint="On a tier · as the topper · on a plaque" on={!!o.monogram} onChange={(on) => patch({ monogram: on ? { extraCentavos: 0 } : null })} />
           {o.monogram ? (
             <div className={`${styles.frame} ${styles.in}`}>
               <div className={styles.or}>
@@ -263,7 +263,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
               </div>
             </div>
           ) : null}
-          <Note>It is the event’s own monogram — the couple never uploads one.</Note>
+          <Note>It is the event’s own monogram — the client never uploads one.</Note>
         </Part>
         <Part id="topper" title="Topper" line={o.toppers.length ? `${countNoun(o.toppers.length, 'topper', 'toppers')} · none in the price` : 'None yet'} chip="Optional" open={open === 'topper'} onToggle={() => toggle('topper')}>
           <TickList catalog={CAKE_TOPPERS.filter((t) => t.id !== 'none')} list={o.toppers} onChange={(toppers) => patch({ toppers: toppers as CakeShopOptions['toppers'] })} />
@@ -280,7 +280,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
         </Part>
         <Part id="message" title="Message on the cake" line={o.messageMax > 0 ? `Up to ${formatCount(o.messageMax)} letters · plus their notes` : 'No message · their notes only'} chip="They write" open={open === 'message'} onToggle={() => toggle('message')}>
           <Stepper label="Longest message" value={o.messageMax} min={0} max={CAKE_MESSAGE_MAX} unit="letters" step={5} onChange={(messageMax) => patch({ messageMax })} />
-          <Note>Couples also write “Anything else the baker should know?” and can pin one inspiration photo — both arrive with their design.</Note>
+          <Note>Clients also write “Anything else the baker should know?” and can pin one inspiration photo — both arrive with their design.</Note>
         </Part>
         <Part id="branding" title="Shop branding" line={makerFloorLogoOn(o) ? 'Logo on the floor · on' : 'Logo on the floor · off'} chip="Your logo" open={open === 'branding'} onToggle={() => toggle('branding')}>
           <Switch
@@ -293,7 +293,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
         </Part>
       </div>
 
-      <h3 className={styles.lab}>What couples see</h3>
+      <h3 className={styles.lab}>What clients see</h3>
       <CakeSummary o={o} />
 
       <div className={styles.saveRow} data-unsaved={JSON.stringify(o) !== base ? '' : undefined}>
@@ -303,7 +303,7 @@ function CakeMakerEditor({ start, saved: savedAtStart }: { start: CakeShopOption
           </p>
         ) : state.s === 'saved' ? (
           <p role="status" className={styles.okLine} data-cake-saved="">
-            Saved · couples see these the next time they open Design a cake.
+            Saved · clients see these the next time they open Design a cake.
           </p>
         ) : null}
         <ActionButton
@@ -436,8 +436,8 @@ function TiersBody({ o, patch }: { o: CakeShopOptions; patch: (p: Partial<CakeSh
           </div>
         ))}
       </div>
-      <Note>An extra can’t go below ₱0, so a smaller cake costs the one price. Couples see how many each size serves next to their own guest count.</Note>
-      <Switch label="Display tiers" hint="Couples can make a tier display — decorated to match, not eaten. The tier they cut is always real." on={!!o.display} onChange={(on) => patch({ display: on ? { extraCentavos: 0 } : null })} />
+      <Note>An extra can’t go below ₱0, so a smaller cake costs the one price. Clients see how many each size serves next to their own guest count.</Note>
+      <Switch label="Display tiers" hint="Clients can make a tier display — decorated to match, not eaten. The tier they cut is always real." on={!!o.display} onChange={(on) => patch({ display: on ? { extraCentavos: 0 } : null })} />
       {o.display ? (
         <div className={`${styles.frame} ${styles.in}`}>
           <div className={styles.or}>
@@ -600,7 +600,7 @@ function ColoursBody({ o, patch }: { o: CakeShopOptions; patch: (p: Partial<Cake
   };
   return (
     <>
-      <Stepper label="Couples pick" prefix="1 to" value={o.colourPick} min={1} max={CAKE_MAX_COLOURS} onChange={(colourPick) => patch({ colourPick })} />
+      <Stepper label="Clients pick" prefix="1 to" value={o.colourPick} min={1} max={CAKE_MAX_COLOURS} onChange={(colourPick) => patch({ colourPick })} />
       <p className={styles.ol}>Your colours</p>
       <div className={styles.sws}>
         {o.colours.map((c) => (
@@ -648,7 +648,7 @@ function ColoursBody({ o, patch }: { o: CakeShopOptions; patch: (p: Partial<Cake
           </span>
         ) : null}
       </div>
-      <Note>Couples see their own Mood Board colours first, then yours.</Note>
+      <Note>Clients see their own Mood Board colours first, then yours.</Note>
     </>
   );
 }
@@ -659,7 +659,7 @@ function CupcakesBody({ o, patch }: { o: CakeShopOptions; patch: (p: Partial<Cak
   const cc = o.cupcakes;
   return (
     <>
-      <Switch label="Offer cupcakes with this cake" hint="Couples are asked “Would you like cupcakes with it?”" on={!!cc} onChange={(on) => patch({ cupcakes: on ? { packs: [{ count: 24, priceCentavos: 0 }], tower: false } : null })} />
+      <Switch label="Offer cupcakes with this cake" hint="Clients are asked “Would you like cupcakes with it?”" on={!!cc} onChange={(on) => patch({ cupcakes: on ? { packs: [{ count: 24, priceCentavos: 0 }], tower: false } : null })} />
       {cc ? (
         <>
           <p className={styles.ol}>Your packs · price per pack</p>
@@ -703,7 +703,7 @@ function CupcakesBody({ o, patch }: { o: CakeShopOptions; patch: (p: Partial<Cak
             ) : null}
           </div>
           <p className={styles.ol}>Flavours · the same list as your cake ({countNoun(o.flavours.length, 'flavour', 'flavours')})</p>
-          <Switch label="You make a cupcake tower" hint="Otherwise couples only see “Around the base”." on={cc.tower} onChange={(tower) => patch({ cupcakes: { ...cc, tower } })} />
+          <Switch label="You make a cupcake tower" hint="Otherwise clients only see “Around the base”." on={cc.tower} onChange={(tower) => patch({ cupcakes: { ...cc, tower } })} />
           <Note>“Match my cake” uses their colours and a small version of the tier accent.</Note>
         </>
       ) : null}

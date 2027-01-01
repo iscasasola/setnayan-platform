@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { startTransition, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import { FoldRowsSkeleton } from '@/components/skeletons';
 import { MAKER_REFRESH_EVENT } from '@/lib/maker-refresh';
+import { layerHolder } from '@/lib/use-back-closes';
 import { HOME_HELPER_SHEET } from '@/lib/menu-settings';
+import { OWN_READ } from '@/lib/own-read';
 import type { EventSettingsResult } from './open-event-settings';
 
 /**
@@ -136,10 +138,22 @@ export function HomeSettingsGear({
        `history.back()`, which lands on the entry the link ARRIVED on — still `?settings=1` — and the next render opened
        the sheet again. So the entry the step-back lands on loses the words too, before that render reads them. */
     window.addEventListener('popstate', dropLinkWords, { once: true });
-    window.setTimeout(() => window.removeEventListener('popstate', dropLinkWords), LANDING_WINDOW_MS);
+    /* …AND UNDER A LAYER THAT OPENED IN THE SAME BREATH (walk, 1 Jan 2027): Home's tour starts as the sheet closes and
+       stands on the sheet's entry, so the step back comes only when the tour is over — and landed on `?settings=1`:
+       the sheet opened by itself. While a layer holds the entry, the landing is still this close's. */
+    const letGo = () => {
+      if (layerHolder(window.history.state)) window.setTimeout(letGo, LANDING_WINDOW_MS);
+      else window.removeEventListener('popstate', dropLinkWords);
+    };
+    window.setTimeout(letGo, LANDING_WINDOW_MS);
   }, []);
   const [got, setGot] = useState<{ body: ReactNode } | { reason: string } | null>(null);
   const [reads, setReads] = useState(0);
+  /* 🔁 A READ NEVER FOLLOWS FROM ITS OWN READ (31 Dec 2026). When the read's answer carries a cookie, Next draws Home
+     again INTO that answer; taken as "a fresh render", it would start the next read, for as long as the sheet is open.
+     Home marks such a draw (`OWN_READ`), and the last real one keeps its place here. */
+  const [drawn, setDrawn] = useState(renderKey);
+  if (renderKey !== OWN_READ && renderKey !== drawn) setDrawn(renderKey);
 
   useEffect(() => {
     if (!open) {
@@ -152,12 +166,20 @@ export function HomeSettingsGear({
     }
     let live = true;
     readEventSettings(eventId, flashFrom)
-      .then((r) => live && setGot(r.ok ? { body: r.body } : { reason: r.reason }))
+      /* ⌨️ WHAT IS BEING TYPED STAYS (31 Dec 2026). The rows arrive with parts still loading. Put in plainly, that wait
+         reached Home's own loading screen: the whole page went behind it, this sheet's boxes with it — still on the
+         screen, but deaf, so a box fell back to its old letters under the person's fingers. As a transition, the rows
+         in hand stay until the new ones are ready. */
+      .then((r) =>
+        startTransition(() => {
+          if (live) setGot(r.ok ? { body: r.body } : { reason: r.reason });
+        }),
+      )
       .catch(() => live && setGot({ reason: 'Event settings couldn’t open just now. Nothing was changed — close it and try again.' }));
     return () => {
       live = false;
     };
-  }, [open, eventId, reads, rows, renderKey, flashFrom]);
+  }, [open, eventId, reads, rows, drawn, flashFrom]);
 
   /* Land on the named section once its rows are drawn. The sheet stands on <body> a beat after it opens and then moves
      focus into itself (`useModalA11y`), which can scroll its body back to the top — so look for the row a few times,
@@ -201,6 +223,13 @@ export function HomeSettingsGear({
     return () => window.removeEventListener(MAKER_REFRESH_EVENT, again);
   }, [open]);
 
+  /* 👻 The sheet's own rows, not yet read (Walkthrough 5 C1): a Ghost of the form, never a "Loading" line. */
+  const ghost = (
+    <div className="px-4 py-3" data-event-settings-opening="">
+      <FoldRowsSkeleton rows={helper ? 2 : 6} label={helper ? 'Opening your access…' : 'Opening your event’s details…'} />
+    </div>
+  );
+
   return (
     <span
       data-home-settings-gear=""
@@ -210,16 +239,14 @@ export function HomeSettingsGear({
     >
       <MenuSettingsButton menu="home" open={open} onOpenChange={setOpen} cover line={helper ? HOME_HELPER_SHEET : undefined}>
         {got === null ? (
-          /* 👻 The sheet's own rows, not yet read (Walkthrough 5 C1): a Ghost of the form, never a "Loading" line. */
-          <div className="px-4 py-3" data-event-settings-opening="">
-            <FoldRowsSkeleton rows={helper ? 2 : 6} label={helper ? 'Opening your access…' : 'Opening your event’s details…'} />
-          </div>
+          ghost
         ) : 'reason' in got ? (
           <p role="alert" className="px-4 py-6 text-sm text-terracotta-700" data-event-settings-failed="">
             {got.reason}
           </p>
         ) : (
-          got.body
+          /* A part that still has to load waits HERE, never at Home's loading screen. */
+          <Suspense fallback={ghost}>{got.body}</Suspense>
         )}
       </MenuSettingsButton>
     </span>

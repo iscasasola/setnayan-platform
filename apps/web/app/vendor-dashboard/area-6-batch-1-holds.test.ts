@@ -64,15 +64,15 @@ test('A6-60 · a rejecting fetchPaymentsForOrder gives BookingFeeReadFailed, nev
   assert.equal(out, null);
   assert.equal(logged, true);
   const src = read('app/vendor-dashboard/booking-fees/[orderId]/page.tsx');
-  assert.match(src, /const batch = await batchOrUnread\(\s*\(\) =>\s*Promise\.all\(\[\s*fetchPaymentsForOrder\(supabase, orderId\)/);
+  assert.match(src, /const batch = await batchOrUnread\(\s*\(\) =>\s*Promise\.all\(\[\s*(?:\/\/[^\n]*\s*)?fetchPaymentsForOrder\(createAdminClient\(\), orderId\)/);
   assert.match(src, /if \(!batch\) return <BookingFeeReadFailed orderId=\{orderId\} \/>/);
 });
 
-test('A6-B13 · some couples unnamed is said on the upload page, not a shorter list that reads as whole', () => {
+test('A6-B13 · some clients unnamed is said on the upload page, not a shorter list that reads as whole', () => {
   const page = read('app/vendor-dashboard/contracts/new/page.tsx');
   assert.match(page, /const someCouplesUnread = threadsMeasured && facts\.size < threadEventIds\.length/);
   assert.match(page, /someCouplesUnread=\{someCouplesUnread\}/);
-  assert.match(read('app/vendor-dashboard/contracts/new/upload-body.tsx'), /someCouplesUnread \? \(\s*<ReadFailedNote mark="contract-some-couples">/);
+  assert.match(read('app/vendor-dashboard/contracts/new/upload-body.tsx'), /someCouplesUnread \? \(\s*<ReadFailedNote mark="contract-some-clients">/);
 });
 
 test('A6-61(c) · the bill’s own charge row is read ONCE, its failure logged', () => {

@@ -178,7 +178,7 @@ test('the deposit card shows the supplier’s methods FIRST, then "Record paymen
   /* 🔑 AND THE FIGURE THE SUPPLIER ASKED FOR. Without it the sheet cannot mint
      a code carrying the amount, and falls back to saying it must be typed —
      which is honest, but is not what the owner asked for on 2026-09-20. */
-  assert.match(card, /amountPhp=\{minimumPhp\}/, 'the pay sheet is not told the figure asked for');
+  assert.match(card, /amountPhp=\{heroCentavos === null \? null : heroCentavos \/ 100\}/, 'the pay sheet is not told the figure asked for');
 });
 
 test('the workspace hands the card the methods AND the read’s outcome', () => {
@@ -252,7 +252,7 @@ test('the supplier is asked at the moment it matters — on the ask, and on a bo
   const overview = read(OVERVIEW);
   // Five tabs (1 Dec 2026): the payout door row left Today (Settings › Getting paid is its one home), so Today asks only
   // while a booking ask is on screen — the ask's Agree still says where couples pay.
-  assert.match(overview, /hasLockAsk\s*\?\s*readSupplierPayoutReadiness\(/, 'the overview no longer asks while an ask is on screen');
+  assert.match(overview, /hasLockAsk[\s\S]{0,40}\?\s*readPay\(\)/, 'the overview no longer asks while an ask is on screen');
   assert.match(overview, /\n\s*payoutReadiness,\n/, 'the overview never passes it');
   assert.match(read('./supplier-today-view.ts'), /payout: payoutRule\s*\?\s*\{ title: PAYOUT_DOOR_WORDS\.title/, 'the readiness never becomes Today’s row');
 });

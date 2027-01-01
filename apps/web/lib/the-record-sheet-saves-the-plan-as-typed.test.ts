@@ -209,9 +209,9 @@ describe('4 · a plan the couple saves is theirs, not an estimate', () => {
         'utf8',
       ),
     );
-    const at = src.indexOf('.upsert(');
-    assert.ok(at > 0, 'could not find the plan upsert in saveSelfAddedPaymentPlan');
-    assert.match(src.slice(at, at + 40), /\.upsert\(\s*couplePlanUpsert\(/);
+    assert.match(src, /const row = couplePlanUpsert\(\{ eventId, vendorId, instances: built\.instances/, 'could not find the plan row in saveSelfAddedPaymentPlan');
+    assert.match(src, /\(stood \? plans\.update\(row\)[^:]+: plans\.insert\(row\)\)\.select\('plan_id'\)/);
+    assert.equal((src.match(/plans\.(?:update|insert|upsert)\(/g) ?? []).length, 2, 'no other write of the plan');
   });
 });
 

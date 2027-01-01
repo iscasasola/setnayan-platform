@@ -253,8 +253,7 @@ function restTarget(url: string): string | null {
 /**
  * Is every filter on this PATCH/DELETE an `eq.` and at least one of them on an
  * id column? That is a TARGETED write — "change THIS row" — and matching
- * nothing is the shape `lib/a-write-that-matched-nothing.ts` documents
- * ("saved" with nothing written). A sweep (`status=eq.active`, `in.(…)`,
+ * nothing is a "saved" with nothing written. A sweep (`status=eq.active`, `in.(…)`,
  * `lt.`) legitimately matches nothing and is not recorded.
  */
 export function isTargetedWrite(url: string): boolean {

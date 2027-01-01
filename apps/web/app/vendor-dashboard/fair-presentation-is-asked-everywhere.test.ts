@@ -68,7 +68,7 @@ const SURFACES: Surface[] = [
     gate: /disabled=\{text\.trim\(\) === initial\.trim\(\) \|\| aboutFair\.length > 0\}/,
     server: 'app/vendor-dashboard/actions.ts',
     fn: 'export async function applyVendorPageDraft',
-    write: '.update({ ...patch, updated_at',
+    write: 'await writeShopPage(supabase, editor, patch)',
   },
   {
     name: 'bundle name',
@@ -124,7 +124,7 @@ test('the About check runs in BOTH About doors (the one-field save and the page 
   for (const fn of ['export async function updateVendorWebsiteField', 'export async function applyVendorPageDraft']) {
     const body = src.slice(src.indexOf(fn));
     const ask = body.indexOf('await aboutFairRefusal(');
-    const write = body.indexOf(".from('vendor_profiles')\n    .update(");
+    const write = body.indexOf('await writeShopPage(supabase, editor, patch)');
     assert.ok(ask > 0 && write > 0 && ask < write, `${fn} no longer asks About's check before it writes`);
   }
   assert.match(src, /async function aboutFairRefusal[\s\S]{0,400}field: 'about'/, 'aboutFairRefusal no longer checks About as About');

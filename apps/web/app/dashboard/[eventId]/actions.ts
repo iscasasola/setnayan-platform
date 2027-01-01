@@ -34,9 +34,11 @@ import {
 import { datePickClash } from '@/lib/date-clash.server';
 import type { DateClash } from '@/lib/date-fits-booked';
 import { clashStillOpen, dateApplyClearance, afterDateApplied } from '@/lib/date-change.server';
+import { mayAnswerQuotes } from '@/lib/quote-answer-right';
+import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { knownEventDay } from '@/lib/event-date-words';
 import { holdPickedDay } from '@/lib/picked-day-seats.server';
-import { moveScheduleWithDate } from '@/lib/ceremony-time.server';
+import { SCHEDULE_ON_OLD_DAYS, moveScheduleWithDate } from '@/lib/ceremony-time.server';
 import { exactDayOf } from '@/lib/schedule-datetime-local';
 import { revalidateGuestSite } from '@/lib/revalidate-site';
 import {
@@ -117,6 +119,12 @@ export type EventDateSaveResult =
 
 const DATE_NOT_SAVED = 'That date did not save. Nothing changed — please try again.';
 
+/** "Only the couple can change the date.", in the event's own word for who holds it. */
+async function onlyTheyChangeTheDate(eventId: string): Promise<string> {
+  const words = await eventWordsForEvent(eventId).catch(() => null);
+  return `Only ${words?.theOrganizer ?? 'the hosts'} can change the date.`;
+}
+
 export async function updateEventDate(formData: FormData): Promise<EventDateSaveResult> {
   // 📅 "A few dates" is this SAME door with `date_options=1` (one exported action, not two — the server-action budget):
   // it writes the options instead of an exact day, and answers in `note`.
@@ -168,7 +176,7 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
   // The date as it stands — read FAIL-CLOSED: an unread row is not "no date yet".
   const { data: priorRow, error: priorErr } = await supabase
     .from('events')
-    .select('event_date, event_date_precision, slug')
+    .select('event_date, event_date_precision, slug, date_candidates, date_window_start, date_months')
     .eq('event_id', eventId)
     .maybeSingle();
   if (priorErr || !priorRow) return { ok: false, error: DATE_NOT_SAVED };
@@ -206,6 +214,8 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
         return { ok: false, error: 'We could not check your suppliers’ calendars. Nothing changed — please try again.' };
       }
       const asked = await clashStillOpen(supabase, eventId, { date: eventDate, precision: newPrecision }, picked);
+      // The clash comes with "Ask them to move or unlock?", which is the hosts' press.
+      if (asked && !(await mayAnswerQuotes(supabase, eventId))) return { ok: false, error: await onlyTheyChangeTheDate(eventId) };
       if (asked) return { ok: false, error: asked.reason, clash: asked.clash };
     }
   }
@@ -268,7 +278,7 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
     // RLS lets only the couple write the date — a write that reached no row is said, never answered "saved".
     // The database's own date rule (events_with_a_shop_keep_their_date_out_of_the_past) says why in plain words.
     if (error?.message.startsWith('Your event date can')) return { ok: false, error: error.message };
-    return { ok: false, error: error ? DATE_NOT_SAVED : 'Only the couple can change the date.' };
+    return { ok: false, error: error ? DATE_NOT_SAVED : await onlyTheyChangeTheDate(eventId) };
   }
 
   // 📅 A day picked after a month takes its seat in each booked shop's schedules (`holdPickedDay`).
@@ -294,7 +304,17 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
   });
   if (!shifted.ok) {
     console.error('[event-date] the schedule did not follow the date:', shifted.error);
-    notes.push('Your new date is saved, but your Schedule stayed on the old day. Open your Schedule to move it.');
+    // A first date leaves no old day behind: nothing "stayed".
+    const hadADate = Boolean(
+      prior.date || priorRow.date_window_start || priorRow.date_candidates?.length || priorRow.date_months?.length,
+    );
+    if (hadADate) {
+      notes.push(
+        shifted.error === SCHEDULE_ON_OLD_DAYS
+          ? 'Your Schedule is still on its old days. Change them on the Schedule.'
+          : 'Your new date is saved, but your Schedule stayed on the old day. Open your Schedule to move it.',
+      );
+    }
   }
 
   revalidatePath(`/dashboard/${eventId}`, 'layout');
@@ -382,7 +402,7 @@ async function saveEventDateOptions(formData: FormData): Promise<EventDateSaveRe
     .select('event_id, slug');
   if (error || !wrote || wrote.length === 0) {
     if (error) logQueryError('saveEventDateOptions', error, { event_id: eventId }, 'graceful_degrade');
-    return { ok: false, error: error ? DATE_NOT_SAVED : 'Only the couple can change the date.' };
+    return { ok: false, error: error ? DATE_NOT_SAVED : await onlyTheyChangeTheDate(eventId) };
   }
 
   revalidatePath(`/dashboard/${eventId}`, 'layout');

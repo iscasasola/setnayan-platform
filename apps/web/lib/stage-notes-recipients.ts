@@ -1,3 +1,4 @@
+import { BOOKED_EVENT_VENDOR_STATUSES } from './booked-status';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { eventTilesForBooking } from '@/lib/vendor-event-roles';
@@ -57,7 +58,7 @@ export function pickEmceeRecipients(
     });
     if (!tiles || !tiles.includes(EMCEE_TILE)) continue;
     seen.add(b.vendorProfileId);
-    out.push({ vendorProfileId: b.vendorProfileId, name: b.name?.trim() || 'Your host' });
+    out.push({ vendorProfileId: b.vendorProfileId, name: b.name?.trim() || 'Your emcee' });
   }
   return out;
 }
@@ -97,14 +98,17 @@ export async function fetchEmceeRecipients(
 ): Promise<StageNoteRecipient[]> {
   const { data, error } = await supabase
     .from('event_vendors')
-    .select('vendor_name, category, linked_vendor_profile_id, requested_service_ids')
+    .select('vendor_name, category, status, archived_at, linked_vendor_profile_id, requested_service_ids')
     .eq('event_id', eventId)
     .not('linked_vendor_profile_id', 'is', null);
 
   if (error) console.error('[supabase-error] lib/stage-notes-recipients.ts · from:event_vendors.select', error);
   if (error || !data) return [];
 
-  const rows = data as Array<Record<string, unknown>>;
+  // Booked means booked: a shop on the shortlist, or one that was let go, runs nobody's microphone.
+  const rows = (data as Array<Record<string, unknown>>).filter(
+    (r) => !r.archived_at && (r.status === undefined || (BOOKED_EVENT_VENDOR_STATUSES as readonly unknown[]).includes(r.status)),
+  );
 
   const serviceIdsOf = (r: Record<string, unknown>): string[] =>
     Array.isArray(r.requested_service_ids)

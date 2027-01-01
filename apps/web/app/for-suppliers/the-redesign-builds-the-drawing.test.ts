@@ -84,7 +84,7 @@ test('the fee steps are bookingFeePhp on the schedule handed in — ₱0, then t
   assert.notEqual(moved[1]!.fee, steps[1]!.fee, 'the usual step did not follow the schedule');
   assert.match(moved[1]!.mean, /4%/);
   assert.equal(feeRowWords(edited).setnayan, '4%, 2% above ₱50,000');
-  assert.equal(feeRowWords(edited).cap, 'Never more than ₱90,000. Your couple never pays it.');
+  assert.equal(feeRowWords(edited).cap, 'Never more than ₱90,000. Your client never pays it.');
   // The page hands the live schedule; the reduced-motion and unread states never print ₱0 as a fee they did not read.
   assert.match(PAGE, /const steps = schedule \? feeSteps\(schedule, smallestGift\) : null;/);
   assert.match(PAGE, /Couldn’t read the booking fee just now\./);

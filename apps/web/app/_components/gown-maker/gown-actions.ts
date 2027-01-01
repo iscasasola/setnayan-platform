@@ -30,6 +30,7 @@ import 'server-only';
  */
 import type { GownShopCloth } from '@/lib/gown/cloths';
 import { createClient } from '@/lib/supabase/server';
+import { onlyReadsAsShop } from '@/lib/vendor-role';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
@@ -414,7 +415,7 @@ export async function runGownAction(input: GownActionInput): Promise<GownActionR
     const messageId = String((input as { messageId?: string }).messageId ?? '');
     const [msgRes, threadRes] = await Promise.all([
       supabase.from('chat_messages').select('message_id, body, sender_role, created_at').eq('message_id', messageId).eq('thread_id', threadId).maybeSingle(),
-      supabase.from('chat_threads').select('thread_id, vendor_profile_id').eq('thread_id', threadId).maybeSingle(),
+      supabase.from('chat_threads').select('thread_id, event_id, vendor_profile_id').eq('thread_id', threadId).maybeSingle(),
     ]);
     const failed = msgRes.error ?? threadRes.error;
     if (failed) {
@@ -426,7 +427,9 @@ export async function runGownAction(input: GownActionInput): Promise<GownActionR
     if (!threadRes.data || !msg || msg.sender_role !== 'couple') return fail();
     const ref = gownDesignRefOf(msg.body);
     if (!ref) return fail();
-    const shop = (threadRes.data as { vendor_profile_id: string }).vendor_profile_id;
+    const { vendor_profile_id: shop, event_id: ofEvent } = threadRes.data as { vendor_profile_id: string; event_id: string | null };
+    // The design carries its price: a shop role without `client_money` doesn't open it.
+    if (ofEvent && (await onlyReadsAsShop(supabase, user.id, shop, ofEvent))) return fail();
     const [stored, profile, newer] = await Promise.all([
       readStoredGownDesign(supabase, { threadId, designId: ref }),
       fetchOwnVendorProfile(supabase, user.id),

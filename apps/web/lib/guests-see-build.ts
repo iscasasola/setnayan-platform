@@ -11,6 +11,7 @@
  */
 import type { GiftsMode } from '@/lib/event-type-profile';
 import { giftsLabel } from '@/lib/event-answers';
+import { entourageWord } from '@/lib/entourage-word';
 import type { InvitationWidgetRow, LifecyclePhase, WidgetType } from './invitation-widgets';
 import { isCustomSectionType, sanitizeCustomSection } from './custom-sections';
 import { resolveSiteBodyPlan } from './site-body-plan';
@@ -197,7 +198,13 @@ function fixedRow(key: FixedKey, input: GuestsSeeTableInput): GuestsSeeRow {
     key,
     scene: null,
     write: part && def.cols.includes('B') ? `part:${part}` : null,
-    label: key === 'gifts' && input.giftsMode && input.giftsMode !== 'gifts' && input.giftsMode !== 'none' ? giftsLabel(input.giftsMode) : def.label,
+    // 🕯 A wake's role-holders are its pallbearers (`entourageWord`); its gifts row names what it asks for (`giftsLabel`).
+    label:
+      key === 'entourage'
+        ? entourageWord(input.solemn).label
+        : key === 'gifts' && input.giftsMode && input.giftsMode !== 'gifts' && input.giftsMode !== 'none'
+          ? giftsLabel(input.giftsMode)
+          : def.label,
     note: key === 'entourage' && !input.hasEntourage ? GUESTS_SEE_WORDS.nobodyYet : (def.note ?? null),
     empty: false,
     cells,

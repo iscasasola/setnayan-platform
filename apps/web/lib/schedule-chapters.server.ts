@@ -56,13 +56,17 @@ export async function readChapters(supabase: SupabaseClient, eventId: string): P
 export async function readChapterBook(
   supabase: SupabaseClient,
   eventId: string,
+  /** The caller just wrote chapters in this same render. Next answers a second identical GET from the first one (the note
+   *  in lib/schedule-seed.server.ts); a request with its own signal is always sent. */
+  opts: { fresh?: boolean } = {},
 ): Promise<Read<{ chapters: Chapter[]; moments: MomentFacts[] }>> {
-  const { data, error } = await supabase
+  const read = supabase
     .from('event_schedule_blocks')
     .select(CHAPTER_FIELDS)
     .eq('event_id', eventId)
     .order('start_at', { ascending: true })
     .order('sort_order', { ascending: true });
+  const { data, error } = await (opts.fresh ? read.abortSignal(new AbortController().signal) : read);
   if (error || !data) {
     if (error) logQueryError(`readChapters.${NOT_READ}`, error, { event_id: eventId }, 'graceful_degrade');
     return { ok: false };

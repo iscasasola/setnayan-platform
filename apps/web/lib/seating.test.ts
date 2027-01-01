@@ -425,6 +425,18 @@ test('tableNumberEndsInFour matches ONLY a ones-digit-4 trailing number', () => 
   }
 });
 
+test('recommendTableSet: an event with no couple gets no Sweetheart table — same rounds', () => {
+  const guests: RecommendGuest[] = Array.from({ length: 25 }, () => ({ role: 'guest', rsvp_status: 'attending' }));
+  assert.deepEqual(
+    recommendTableSet(guests, { sweetheart: false }).map((t) => t.label),
+    ['Table 1', 'Table 2', 'Table 3'],
+  );
+  assert.deepEqual(recommendTableSet([], { sweetheart: false }), []);
+  // The draft asks the event's own role set, never a word.
+  const act = readFileSync(new URL('../app/dashboard/[eventId]/seating/actions.ts', import.meta.url), 'utf8');
+  assert.match(act, /sweetheart: roleSet\.coupleRoles\.size > 0/);
+});
+
 test('recommendTableSet default path is byte-identical (Table 1..N, no skip)', () => {
   // 25 non-couple guests → ceil(25/10) = 3 round tables, labelled Table 1..3.
   const guests: RecommendGuest[] = Array.from({ length: 25 }, () => ({

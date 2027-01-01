@@ -5,7 +5,7 @@
  *
  * Fails if:
  *   • any card save action writes before it asks `refuseEditOfBookedCard`, or stops refusing with what it says;
- *   • the maker's one save reaches the `save_vendor_service` RPC (or the gift clear) without passing the lock;
+ *   • the maker's one save reaches the `save_vendor_card` RPC without passing the lock;
  *   • "booked" stops being the shipped open set (`OPEN_BOOKING_STATUSES`, the delete / turn-off locks' own) — a
  *     complete, cancelled or deleted-event booking must NOT lock the card;
  *   • the refusal stops naming the Problem, each open booking, and the Solution.
@@ -49,21 +49,18 @@ function asksBefore(b: string, sig: string, firstWrite: string) {
 
 test('every card save asks the edit lock before it writes', () => {
   const commit = body(ACTIONS, 'export async function commitVendorService(');
-  asksBefore(commit, 'commitVendorService', "createAdminClient().rpc('save_vendor_service'");
-  asksBefore(commit, 'commitVendorService (gift clear)', ".update({ gift_pack_code: null })");
+  asksBefore(commit, 'commitVendorService', "createAdminClient().rpc('save_vendor_card'");
   assert.match(commit, /if \(!isCreate\) \{\s*const locked = await refuseEditOfBookedCard\(supabase, createAdminClient\(\), profile\.vendor_profile_id, serviceId as string\);\s*if \(locked\) return back\(locked\);/, 'the maker save does not refuse a locked edit');
 
-  asksBefore(body(ACTIONS, 'export async function updateVendorService('), 'updateVendorService', 'const { data: updatedRows, error } = await supabase');
-  asksBefore(body(ACTIONS, 'export async function setServiceLinks('), 'setServiceLinks', ".from('vendor_service_links')");
-  asksBefore(body(ACTIONS, 'export async function setServicePaymentSchedule('), 'setServicePaymentSchedule', ".from('vendor_service_payment_schedules')");
-  asksBefore(body(ACTIONS, 'export async function addServiceTimeSlot('), 'addServiceTimeSlot', ".from('vendor_service_time_slots').insert(");
-  asksBefore(body(ACTIONS, 'export async function deleteServiceTimeSlot('), 'deleteServiceTimeSlot', '.update({ is_active: false');
+  // The saves beside it had no screen left and are gone (31 Dec 2026 and 1 Jan 2027); a card, its payments and its time
+  // slots are changed by one save.
+  assert.doesNotMatch(ACTIONS, /function (updateVendorService|setServiceLinks|setServicePaymentSchedule|addServiceTimeSlot|deleteServiceTimeSlot)\(/);
   asksBefore(body(ADDONS, 'export async function setServiceAddons('), 'setServiceAddons', 'replaceServiceAddons(');
 });
 
 test('the RPC is reached only through the guarded save', () => {
-  const calls = ACTIONS.match(/rpc\('save_vendor_service'/g) ?? [];
-  assert.equal(calls.length, 1, 'a second caller of save_vendor_service must ask the edit lock too');
+  const calls = ACTIONS.match(/rpc\('save_vendor_(card|service)'/g) ?? [];
+  assert.equal(calls.length, 1, 'a second caller of the card’s save must ask the edit lock too');
 });
 
 /** A stand-in for the three reads: the shop's own card (session), its bookings and their events (admin). */

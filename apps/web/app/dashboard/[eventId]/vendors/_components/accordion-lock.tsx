@@ -40,6 +40,7 @@ import {
 import { LOCK_PENDING_ICON, LockConfirmModal, LockMilestoneToast, LockPopup } from './lock-milestone';
 import type { LockImpact } from '@/lib/lock-impact';
 import type { CancelRefusal } from '@/lib/booking-cancel-refusal';
+import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { CancelRefusalNote } from './cancel-refusal-note';
 import { isExploreReplanEnabled } from '@/lib/explore-replan-flag';
 import { markCategoryComplete } from '../category-decision-actions';
@@ -712,6 +713,8 @@ export function ChangePickButton({
   const save = useSaveLoader();
   const [said, setSaid] = useState<string | null>(null);
   const [refused, setRefused] = useState<CancelRefusal | null>(null);
+  // Only a host takes a booking back.
+  if (!useIsHost()) return null;
   // Not offered again where it was refused: why, and the way on, stand in its place.
   if (refused) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={refused} />;
   return (

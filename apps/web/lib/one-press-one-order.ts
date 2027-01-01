@@ -17,6 +17,10 @@
  * `requested_total_php` and `description`, still `submitted`, with no payment
  * logged against it yet, made within {@link TWIN_ORDER_WINDOW_MS}.
  *
+ * A SHOP's bill (no event) is the shop's: its owner and a Shop Manager may both
+ * press, so its twin is asked for by shop and whoever started it is not part of
+ * the question.
+ *
  * It extends the repo's existing anti-duplicate rule — "one open order per
  * (buyer, SKU)" in `app/papic/buy/actions.ts` (`hasOpenGuestOrder`) and the
  * photo-challenge pending-order guard — with two differences, both on purpose:
@@ -121,11 +125,12 @@ async function readTwins(
   nowMs: number,
 ): Promise<TwinRow[] | null> {
   if (!(key.eventId || key.vendorProfileId) || !key.userId || !key.serviceKey) return null;
-  const { data, error } = await db
+  // A shop's bill is the shop's: a second person pressing the same thing lands on the bill the first one started.
+  const asked = db
     .from('orders')
     .select(TWIN_SELECT)
-    .eq(key.vendorProfileId ? 'vendor_profile_id' : 'event_id', (key.vendorProfileId ?? key.eventId)!)
-    .eq('user_id', key.userId)
+    .eq(key.vendorProfileId ? 'vendor_profile_id' : 'event_id', (key.vendorProfileId ?? key.eventId)!);
+  const { data, error } = await (key.vendorProfileId ? asked.is('event_id', null) : asked.eq('user_id', key.userId))
     .eq('service_key', key.serviceKey)
     .eq('status', 'submitted')
     .eq('description', key.description)

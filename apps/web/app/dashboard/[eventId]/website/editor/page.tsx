@@ -154,6 +154,7 @@ import { readPostEventForMaker } from '@/lib/post-event-compile.server';
 import { postEventElementScope } from '@/lib/post-event-styles';
 import { makerSceneLabel } from '@/lib/maker-scene-list';
 import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
+import { lookSampleWords } from '@/lib/hub-part-words';
 import { ourStoryRenders } from '@/app/[slug]/_components/our-story';
 import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
 import { ENTOURAGE_COLUMNS, ENTOURAGE_ROLES } from '@/lib/entourage';
@@ -672,6 +673,8 @@ export default async function WebsiteEditorPage({
   const themeNow = overlayHubDraftEvent(event as Record<string, unknown>, hubDraft).invite_theme;
   const mainThemeId = normalizeThemeId(themeNow) ?? 'house';
   const currentThemeId = mainThemeId;
+  /* 🪟 The Look's sample lines, in this event's words (a birthday has no "Together with their families"). */
+  const sampleWordsNow = lookSampleWords(await eventWordsFor((event.event_type as string | null) ?? 'wedding'));
   /* ⚡ OUR MOVING BACKGROUNDS, BUILT ONCE (speed pass 2026-11-18, owner "all loading under 0.7 s"). The Background
      panel, the Look sample and the scene inspector's Scene ◆ tiles each built this list on their own, so the page
      carried every loop's two signed addresses THREE times (54 addresses, 18 files). One list and one poster map,
@@ -755,7 +758,7 @@ export default async function WebsiteEditorPage({
       displayName: (event.display_name as string | null) ?? null,
       eventDate: (event.event_date as string | null) ?? null,
       datePrecision: (event as { event_date_precision?: string | null }).event_date_precision ?? null,
-      venueName: (event.venue_name as string | null) ?? null,
+      venueName: (drafted.venue_name as string | null) ?? null,
       occasionNoun: profile.terminology.occasionNoun,
       // 🕊 THE LINE THAT MATTERS MOST. A wake takes the solemn arm; a cheerful
       // auto-draft on a funeral page is precisely the defect the whole solemn
@@ -1039,6 +1042,7 @@ export default async function WebsiteEditorPage({
               part="font"
               /* 🔤 The Studio draws four rows here — it needs the other three fonts too (`events.site_roles`). */
               siteRoles={(drafted as { site_roles?: unknown }).site_roles ?? null}
+              sampleWords={sampleWordsNow}
               themeId={currentThemeId}
               bgColor={(drafted.site_bg_color as string | null) ?? null}
               buttonColor={(drafted.site_button_color as string | null) ?? null}
@@ -1243,8 +1247,8 @@ export default async function WebsiteEditorPage({
               eventId={eventId}
               eventDate={(event.event_date as string | null) ?? null}
               datePrecision={(event as { event_date_precision?: string | null }).event_date_precision ?? null}
-              venueName={(event as { venue_name?: string | null }).venue_name ?? null}
-              venueAddress={(event as { venue_address?: string | null }).venue_address ?? null}
+              venueName={(drafted as { venue_name?: string | null }).venue_name ?? null}
+              venueAddress={(drafted as { venue_address?: string | null }).venue_address ?? null}
               blocks={scheduleBlocks}
             />
           ),
@@ -1540,6 +1544,7 @@ export default async function WebsiteEditorPage({
 
   const navigator = buildMakerNavigatorData({
     postEvent,
+    sampleWords: sampleWordsNow,
     plan: {
       widgets: allWidgets,
       openBrowse,
@@ -1575,8 +1580,8 @@ export default async function WebsiteEditorPage({
       names: (drafted.display_name as string | null) ?? null,
       dateLabel: eventDateWords(drafted.event_date as string | null, (event as { event_date_precision?: string | null }).event_date_precision) || null,
       daysToGo: countdownMs === null ? null : Math.max(0, Math.ceil((countdownMs - Date.now()) / 86_400_000)),
-      venueName: (event.venue_name as string | null) ?? null,
-      venueAddress: (event.venue_address as string | null) ?? null,
+      venueName: (drafted.venue_name as string | null) ?? null,
+      venueAddress: (drafted.venue_address as string | null) ?? null,
       firstBlock: firstBlock
         ? {
             label: firstBlock.label,
@@ -1762,8 +1767,9 @@ export default async function WebsiteEditorPage({
               words: {
                 names: (drafted.display_name as string | null) ?? null,
                 date: eventDateWords(drafted.event_date as string | null, (event as { event_date_precision?: string | null }).event_date_precision) || null,
-                line: (event.venue_name as string | null) ?? null,
+                line: (drafted.venue_name as string | null) ?? null,
               },
+              sampleWords: sampleWordsNow,
               musicOn: panelMusicOn,
               musicButton: musicButtonNow,
             }}

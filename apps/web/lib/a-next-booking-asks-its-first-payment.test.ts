@@ -11,6 +11,8 @@ import Module from 'node:module';
 const loader = Module as unknown as { _load: (id: string, ...rest: unknown[]) => unknown };
 const load = loader._load;
 loader._load = function (id: string, ...rest: unknown[]) {
+  // Nothing was given back on these bookings.
+  if (/supabase\/admin$/.test(id)) return { createAdminClient: () => db({}) };
   return id === 'server-only' ? {} : load.call(this, id, ...rest);
 };
 
@@ -75,9 +77,13 @@ test('the reads that ask "has money been logged?" leave a refused payment out', 
   };
   for (const [f, from] of [
     ['app/dashboard/[eventId]/delete-actions.ts', 'let unsettledPaidSuppliers'],
-    ['app/dashboard/[eventId]/vendors/actions.ts', 'let ledgerCount'],
     ['app/dashboard/[eventId]/budget/actions.ts', '{ count: ledgerCount'],
   ] as const) {
     assert.match(asks(file(f), from), /\.is\('payment_refused_at', null\)/, f);
   }
+  // This one reads every row (a refused first payment is still its row) and counts without the refused ones.
+  const all = asks(file('app/dashboard/[eventId]/vendors/actions.ts'), 'let ledgerCount');
+  assert.match(all, /select\(PLAN_PAYMENT_COLUMNS\)/);
+  const src = file('app/dashboard/[eventId]/vendors/actions.ts');
+  assert.match(src, /const rows = all\.filter\(\(r\) => !r\.payment_refused_at\);\s*ledgerCount = rows\.length;/);
 });

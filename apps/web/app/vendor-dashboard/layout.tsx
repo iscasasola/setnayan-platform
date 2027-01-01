@@ -1,4 +1,6 @@
 import '@/app/_base-styles/full';
+import { MoneyCheck } from './_components/money-check';
+import { shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { Suspense } from 'react';
 import { Arriving } from '@/components/page-enter';
 import { getUserRow } from '@/lib/user-row';
@@ -20,6 +22,7 @@ import { maybeSweepPlanGiftEndingNotices } from '@/lib/setnayan-shop-gift.server
 import { maybeSweepVendorCreditWarnings } from '@/lib/vendor-credit-warning.server';
 import { maybeRunLockRequestExpiry } from '@/lib/lock-request-expiry';
 import { maybeRunDeletionRequestNudge } from '@/lib/deletion-request-nudge';
+import { maybeRunBookingEndAsksStep } from '@/lib/booking-end.server';
 import { maybeSweepVendorBookingFeeNotifications } from '@/lib/vendor-booking-fees.server';
 import { maybeCatchUpAcknowledgedDeposits } from '@/lib/deposit-acknowledged-effects.server';
 import { maybeCatchUpHandshakesWithoutFee } from '@/lib/booking-fee-mint.server';
@@ -45,6 +48,8 @@ import { appPreloadPlan, hostedEventOf } from '@/lib/app-preload-sets';
 import { VendorBottomNav } from './_components/vendor-bottom-nav';
 import { BottomDock } from '@/app/_components/nav/bottom-nav';
 import { resolveVendorRole, resolveVendorStanding, canManageVendor } from '@/lib/vendor-role';
+import { dutyMay } from '@/lib/vendor-duties';
+import { readMyShopGroups } from '@/lib/my-shop-groups.server';
 import { scopedMemberAvatarRows, supplierAvatarRows } from './_components/supplier-avatar-rows';
 import { getNavSlotMap } from '@/lib/nav-registry';
 import { PushNotificationRegistrar } from './_components/push-notification-registrar';
@@ -284,7 +289,12 @@ export default async function VendorDashboardLayout({
       // Bookings badge — pending-inquiry count (chained on the vendor profile).
       bookingsPendingPromise,
     ]));
+  // ✉ Event Crew and Marketing have no clients: their Chats hold only the groups a host put them in, so the envelope
+  // stands only when there is one. A read that failed keeps it, and the page says it couldn't load.
+  const showsChats = !vendorStanding || dutyMay(vendorStanding.duty, 'clients') || (await readMyShopGroups().catch(() => null))?.length !== 0;
   const profile = profileRes.data;
+  // An Account Manager answers his own clients' payments and can't see the shop's bank: the page names who can.
+  const moneyCheckWith = vendorRole === 'agent' && tierProbe.vendorId ? await shopMoneyPeople(tierProbe.vendorId).catch(() => null) : null;
   // 🔁 Asked once when the agreement on record is not to the Terms in force; a failed read is not asked.
   const termsAsk = needsTermsAgreement(profile, { isAnonymous: !!user.is_anonymous });
 
@@ -415,6 +425,7 @@ export default async function VendorDashboardLayout({
   // S40 — the deletion-handshake reminder. Mounted here AND on the admin
   // layout, same reasoning as the lock-request nudge directly above.
   after(() => maybeRunDeletionRequestNudge().catch(() => {}));
+  after(() => maybeRunBookingEndAsksStep().catch(() => {}));
   // Booking-fee notification sweep (CRON-FREE · surfacing layer). Because the
   // fee-charge create path is a parallel lane we must NOT hook, the vendor's
   // "your booking fee is due" notification is DERIVED post-response from the
@@ -527,13 +538,15 @@ export default async function VendorDashboardLayout({
       */}
       {/* ✉ NO NUMBER ON THE ENVELOPE (five tabs, owner 1 Dec 2026): the Clients cell keeps the only unread count —
           one count, one place. The envelope is the plain door to Chats. */}
-      <UnreadMessagesBadge
-        userId={user.id}
-        initialUnread={threadsUnread}
-        href={SUPPLIER_CHATS_HREF}
-        tour="supplier-messages"
-        count={false}
-      />
+      {showsChats ? (
+        <UnreadMessagesBadge
+          userId={user.id}
+          initialUnread={threadsUnread}
+          href={SUPPLIER_CHATS_HREF}
+          tour="supplier-messages"
+          count={false}
+        />
+      ) : null}
       <UnreadBellBadge
         userId={user.id}
         initialUnread={unreadCount}
@@ -675,11 +688,14 @@ export default async function VendorDashboardLayout({
             {/* 🔔 The supplier pages' TOP for notices (one notice system, owner approved 14 Nov 2026) — every page but
                 Today, whose top sits under the photo (badge-earned-line.tsx). */}
             <VendorNoticeTop />
-            <BasicSetupHold hold={setupHold}>{children}</BasicSetupHold>
-            {/* ⚠ Never bare in this <div>: a late child here has React begin the <div> again (see `Arriving`). */}
-            <Arriving>{rise}</Arriving>
-            {/* 🚪 A press on a link to a page that opens on top opens it over this screen (`lib/supplier-panels.ts`). */}
-            <SupplierPanelDoors />
+            {/* Around the panel too: a client or a chat opened on top answers payments as its own page does. */}
+            <MoneyCheck who={moneyCheckWith}>
+              <BasicSetupHold hold={setupHold}>{children}</BasicSetupHold>
+              {/* ⚠ Never bare in this <div>: a late child here has React begin the <div> again (see `Arriving`). */}
+              <Arriving>{rise}</Arriving>
+              {/* 🚪 A press on a link to a page that opens on top opens it over this screen (`lib/supplier-panels.ts`). */}
+              <SupplierPanelDoors />
+            </MoneyCheck>
             {/* Live vendor deal — an OFFER, registered for the END of the page (one notice system). Self-gates to null when
                 PROMO_FREE_WINDOWS_ENABLED is off or nothing is granting THIS vendor right now. */}
             {/* ⚠ ITS OWN BOUNDARY. This one reads the database, so on a slow read it is a late child of this <div>

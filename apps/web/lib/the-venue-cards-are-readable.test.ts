@@ -183,7 +183,7 @@ test('the venue card and its buttons paint with the tokens measured above', () =
   // The words: `text-ink` (name) and `text-ink/65` (address) inside `.pahina-plate`.
   assert.match(WIDGET, /className="pahina-plate[^"]*"/);
   assert.match(WIDGET, /text-ink\/80">\{venue\.address\}/);
-  assert.match(WIDGET, /tracking-\[0\.28em\] text-ink\/80">\s*\{VENUE_ROLE_LABEL\[venue\.role\]\}/);
+  assert.match(WIDGET, /tracking-\[0\.28em\] text-ink\/80">\s*\{venueLabelOf\(venue\)\}/);
   assert.match(WIDGET, /text-ink\/80">\{VENUE_WITHHELD_LINE\}/);
   // The directions are ONE button on the plate (`DirectionsMenu`, app/_components/nav-links.tsx), never the three-chip row.
   assert.match(WIDGET, /<DirectionsMenu venue=\{venue\} \/>/);

@@ -17,10 +17,12 @@
 // the SECURITY DEFINER RPCs (single-winner + idempotent).
 // ==========================================================================
 
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { sentHeard } from '@/lib/sent-once-words';
 import { manilaDay } from '@/lib/manila-clock';
 import { useEffect, useState, useTransition } from 'react';
 import { ASK_FOR_A_CHANGE } from './ask-for-a-change';
-import { CheckCircle2, FilePlus2, MessageCircle, MinusCircle, PlusCircle, XCircle } from 'lucide-react';
+import { CheckCircle2, FilePlus2, MessageCircle, MinusCircle, PencilLine, PlusCircle, XCircle } from 'lucide-react';
 import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Badge, type BadgeTone } from '@/app/_components/badge';
@@ -35,10 +37,13 @@ import { useSaveLoader } from '@/components/sd-loader';
 import { lowestTotalLine, removalRefusal, type ChangeFloor } from '@/lib/change-floor';
 import { formatCalendarDate } from '@/lib/event-date-words';
 import { formatPhp } from '@/lib/php';
+import { nobodyWillAnswer } from '@/lib/change-order-answer';
 
 export type ChangeOrderRow = {
   change_order_id: string;
   raised_by: 'couple' | 'vendor';
+  /** The shop that was asked; null = asked while the supplier had none, so no shop ever reads it. */
+  vendor_profile_id: string | null;
   title: string | null;
   description: string | null;
   delta_amount_php: number | string | null;
@@ -62,6 +67,8 @@ type Props = {
   totalNowPhp?: number | null;
   /** The chat with this supplier, for a question before the answer. */
   chatHref?: string | null;
+  /** The supplier has no shop on Setnayan: nobody can answer, so nothing is asked and the hosts change the price below. */
+  noShop?: boolean;
 };
 
 function fmtPHP(raw: number | string | null): string {
@@ -103,6 +110,7 @@ export function ChangeOrderTrail({
   floor = null,
   totalNowPhp = null,
   chatHref = null,
+  noShop = false,
 }: Props) {
   // The hosts and the shop settle a change; anybody else reads the list.
   const readOnly = useChatReadOnly();
@@ -115,20 +123,21 @@ export function ChangeOrderTrail({
   const save = useSaveLoader();
   // "Ask for a change", beside the price that stands (`ask-for-a-change.tsx`).
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || noShop) return;
     const ask = () => setOpen(true);
     window.addEventListener(ASK_FOR_A_CHANGE, ask);
     return () => window.removeEventListener(ASK_FOR_A_CHANGE, ask);
-  }, [readOnly]);
+  }, [readOnly, noShop]);
 
   // Said while it is typed, and nothing is sent: the database would refuse the same press.
-  const tooLow = kind === 'removal' ? removalRefusal(Math.round(Number(amount) * 100), floor, 'hosts') : null;
+  const tooLow = kind === 'removal' ? removalRefusal(Math.round(Number(amount) * 100), floor) : null;
 
   function handleRaise(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (tooLow) return; // said under the amount
     setErrorMsg(null);
-    const form = new FormData(e.currentTarget);
+    const sheet = e.currentTarget;
+    const form = new FormData(sheet);
     form.set('event_id', eventId);
     form.set('vendor_id', vendorId);
     form.set('change_kind', kind);
@@ -141,6 +150,7 @@ export function ChangeOrderTrail({
           hint: 'Saving',
         })
         .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm the change was sent. Check the list here before proposing it again.' }));
+      sentHeard(sheet, result.status === 'ok' ? null : (result.message ?? ''));
       if (result.status === 'ok') {
         setOpen(false);
         setAmount('');
@@ -217,6 +227,8 @@ export function ChangeOrderTrail({
           >
             {readOnly ? (
               <>What the hosts and {vendorName} changed after the booking. The hosts propose and answer these.</>
+            ) : noShop ? (
+              <>{vendorName} has no shop on Setnayan, so the price is yours to change. This is your own record.</>
             ) : (
               <>
                 Added or dropped something with {vendorName} after booking? Log it as a change order — they accept or
@@ -226,7 +238,9 @@ export function ChangeOrderTrail({
             )}
           </InfoTip>
         </p>
-        {readOnly ? null : <ActionButton tone="brand" icon={PlusCircle} label="Propose a change" onClick={() => setOpen(true)} />}
+        {readOnly ? null : noShop ? (
+          <ActionButton tone="brand" icon={PencilLine} label="Change the price" href="#costing-heading" />
+        ) : <ActionButton tone="brand" icon={PlusCircle} label="Propose a change" onClick={() => setOpen(true)} />}
       </div>
 
       {errorMsg && !open ? (
@@ -252,7 +266,7 @@ export function ChangeOrderTrail({
               </p>
             ) : kind === 'removal' && floor ? (
               <p id="co_floor" className={`pb-2 text-sn-md ${tooLow ? 'font-medium text-[rgb(var(--color-danger))]' : 'text-ink/70'}`}>
-                {tooLow ?? lowestTotalLine(floor, 'hosts')}
+                {tooLow ?? lowestTotalLine(floor)}
               </p>
             ) : null}
             <EqualRow>
@@ -280,6 +294,7 @@ export function ChangeOrderTrail({
         }
       >
         <form id="co_form" onSubmit={handleRaise} className="space-y-3 px-4 pb-4 pt-3">
+          <SentOnceField />
           <h2 id="co_sheet_title" className="pr-12 text-[17px] font-semibold text-ink">
             Propose a change
           </h2>
@@ -379,6 +394,7 @@ export function ChangeOrderTrail({
             const isVendorRaised = co.raised_by === 'vendor';
             const proposedBy = isVendorRaised ? vendorName : readOnly ? 'The hosts' : 'You';
             const isProposed = co.status === 'proposed';
+            const unanswerable = nobodyWillAnswer(co);
             const busy = busyId === co.change_order_id;
             const delta =
               typeof co.delta_amount_php === 'string' ? Number(co.delta_amount_php) : co.delta_amount_php ?? 0;
@@ -412,7 +428,7 @@ export function ChangeOrderTrail({
                     >
                       {fmtPHP(co.delta_amount_php)}
                     </span>
-                    <Badge tone={chip.tone}>{chip.label}</Badge>
+                    {unanswerable ? <Badge tone="quiet">Not answered</Badge> : <Badge tone={chip.tone}>{chip.label}</Badge>}
                   </span>
                 </div>
 
@@ -444,6 +460,12 @@ export function ChangeOrderTrail({
                   </div>
                 ) : null}
 
+                {unanswerable ? (
+                  <p className="mt-1 text-[13px] text-ink/70" data-change-nobody-answers="">
+                    {vendorName} had no shop on Setnayan when this was asked, so nobody can answer it.
+                    {readOnly ? '' : noShop ? ' Take it back, then change the price below.' : ' Take it back, then ask again.'}
+                  </p>
+                ) : null}
                 {/* Couple withdraws their OWN proposed order. */}
                 {isProposed && !isVendorRaised && !readOnly ? (
                   <div className="mt-2">

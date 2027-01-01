@@ -176,9 +176,11 @@ test('1 · the set list (its actions come through a context, not an import) catc
 
 test('1 · a Hub tool switch that did not save goes back, so pressing it again is the retry', () => {
   const tools = read('app/vendor-dashboard/on-the-day/_components/module-configurator.tsx');
-  const persist = tools.slice(tools.indexOf('function persist('), tools.indexOf('function toggle('));
-  assert.match(persist, /\} else \{[\s\S]*setState\(before\);/, 'a failed save leaves the switch showing what was not saved');
-  assert.match(tools, /persist\(next, prev\);/);
+  const send = tools.slice(tools.indexOf('async function send('), tools.indexOf('function toggle('));
+  assert.match(send, /\.catch\(notThrough\)/);
+  assert.match(send, /\} else \{[\s\S]*setState\(held\.current\);/, 'a failed save leaves the switch showing what was not saved');
+  assert.match(send, /if \(sending\.current\) return;/, 'two saves at once can overtake each other');
+  assert.match(send, /held\.current = next;/, 'the switches would go back to a list older than the saved one');
 });
 
 test('1 · the crew asks release their busy press when the request never arrived', () => {

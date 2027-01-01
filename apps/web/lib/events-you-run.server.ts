@@ -6,7 +6,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveActiveShop } from '@/lib/active-shop';
 import { manilaToday } from '@/lib/std-views';
-import { RUN_SEAT_ROLES, eventsYouRun, withNeeds, type CoordinatorSeatRow, type EventYouRun } from './events-you-run';
+import { RUN_SEAT_ROLES, eventsYouRun, withNeeds, withPlaces, type CoordinatorSeatRow, type EventYouRun } from './events-you-run';
 import { readEventDecisionCounts, readEventUnreadCounts, summarizeEventDecisions, type EventDecisionSummary } from './event-decisions';
 import { readPlanningProgress } from './planning-progress.server';
 

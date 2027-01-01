@@ -1097,6 +1097,7 @@ export function ScheduleDay({
                     onMove={(id, min) => ch.moveChapter(id, min)}
                     onAdd={canEdit ? () => ch.add() : undefined}
                     shownId={ch.shownId}
+                    suppliersUnread={ch.suppliersUnread}
                     unset={dateKey === rails[rails.length - 1]?.dateKey ? unsetRows : []}
                     onSetTime={canEdit && lens.kind === 'all' ? (id, hhmm) => ch.setTime(id, hhmm) : undefined}
                   />

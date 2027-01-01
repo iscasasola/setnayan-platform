@@ -72,6 +72,8 @@ export type ChaptersApi = {
    * 📋 BOOKED SUPPLIERS ON NO CHAPTER — "Needs a chapter", each with the chapter their trade usually serves (null = none
    * suggested). One press puts them there at once, with Undo (`addToChapter`).
    */
+  /** The suppliers were not read for this person: nothing counts them. */
+  suppliersUnread: boolean;
   needsChapter: readonly { id: string; name: string; chapterId: string | null; chapterLabel: string | null }[];
   addToChapter: (vendorId: string, chapterId: string) => void;
   /** 📱 "N need you ›" on a phone: the Needs you list in a sheet (a desktop shows it in the people column). */

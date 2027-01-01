@@ -129,6 +129,8 @@ export type TaskWhoList = {
   /** `trade` ("Photographer") and `everyChapter` (a coordinator) feed a chapter's "Suppliers in this chapter". `locked` 🔒 —
    *  the supplier pressed Lock my times (audit D7): the moment sheet says so before a change. */
   suppliers: { id: string; name: string; trade?: string | null; everyChapter?: boolean; locked?: boolean }[];
+  /** They were not read (not shared with this person, or the read failed): a count would say "none" of what was not seen. */
+  suppliersUnread?: boolean;
   people: TaskPeople | null;
   crews: { vendorId: string; crew: string }[];
 };
@@ -464,6 +466,7 @@ export function ChaptersHost({
             moments: moments.filter((m) => m.parent_block_id !== pendingDelete?.block_id),
             tasks,
             suppliers: who.suppliers,
+            suppliersUnread: who.suppliersUnread === true,
             picking: pickingNow,
             dayFilter: dayFilter && chapters.some((c) => c.block_id === dayFilter && c.block_id !== pendingDelete?.block_id) ? dayFilter : null,
             // Picking a chapter shows it alone and opens it (a desktop's middle; a phone keeps the narrowed list).
@@ -613,6 +616,7 @@ export function ChaptersHost({
           moments={moments.filter((m) => m.parent_block_id === current.block_id)}
           tasks={tasks}
           clashed={clashedMoments}
+          suppliersUnread={who.suppliersUnread === true}
           eventDay={input.eventDay}
           canEdit={input.canEdit}
           flash={flash}
@@ -1016,6 +1020,7 @@ function ChapterPage({
   onOpenMoment,
   stayed,
   suppliers = [],
+  suppliersUnread = false,
   picking = [],
   onAddSupplier,
   venues = [],
@@ -1066,6 +1071,7 @@ function ChapterPage({
   onOpenMoment: (id: string) => void;
   /** 🗓 The supplier times that stayed in the last move — a small "stays" under their clock (approved prototype). */
   stayed?: ReadonlySet<string>;
+  suppliersUnread?: boolean;
 }) {
   /* 🎭 Ingress · Event · Egress are all OPEN (owner 2026-11-04, prototype frame 2: "Ingress and Egress are open, one line
      per supplier, marked Backstage"); a tap folds or unfolds one. `open` is the section last tapped — + Add a moment
@@ -1139,7 +1145,8 @@ function ChapterPage({
           />
         </span>
         <span className="min-w-0 flex-1 truncate text-[14px] text-ink/70" data-chapter-count="">
-          {formatCount(moments.length)} moment{moments.length === 1 ? '' : 's'} · {formatCount(suppliers.length)} supplier{suppliers.length === 1 ? '' : 's'}
+          {formatCount(moments.length)} moment{moments.length === 1 ? '' : 's'}
+          {suppliersUnread ? null : ` · ${formatCount(suppliers.length)} supplier${suppliers.length === 1 ? '' : 's'}`}
         </span>
         {viewAs ? (
           <ViewAsMenu

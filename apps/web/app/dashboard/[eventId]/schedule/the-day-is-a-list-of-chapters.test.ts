@@ -83,6 +83,21 @@ test('1b · once a part was started, the row names that part, not the one the cl
   assert.match(code('_components/day-rail.tsx'), /const run = isEventDay \? deriveRunOfShow\(/);
 });
 
+test('1c · who may not read the suppliers is not told a chapter has none', async () => {
+  const React = (await import('react')).default;
+  (globalThis as { React?: unknown }).React = React;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { DayList } = await import('./_components/day-list');
+  const rows = dayList({ chapters: CH, moments: MO, names, vendorsOf: () => [] });
+  const unset = [{ id: 'u', label: 'After party', location: null, suppliers: 0, moments: 0 }];
+  const draw = (suppliersUnread: boolean) =>
+    renderToStaticMarkup(React.createElement(DayList, { rows, unset, canEdit: false, onOpen: () => {}, onDelete: () => {}, suppliersUnread }));
+  assert.match(draw(false), /No supplier yet/, 'premise: a day whose suppliers were read says so');
+  assert.doesNotMatch(draw(true), /supplier/i);
+  assert.match(code('page.tsx'), /suppliersUnread: suppliersUnread \|\| isDelegateWithoutArea\(viewer, 'vendors'\)/);
+  assert.match(code('_components/chapters-host.tsx'), /\{suppliersUnread \? null : ` · \$\{formatCount\(suppliers\.length\)\} supplier/);
+});
+
 test('2 · with chapters the rail draws the list — no hour grid, no 👁, no monospace', () => {
   const rail = code('_components/day-rail.tsx');
   assert.match(rail, /if \(ch\) \{[\s\S]{0,3400}<DayList\s+rows=\{list\}/, 'the chapters day is still the hour grid');

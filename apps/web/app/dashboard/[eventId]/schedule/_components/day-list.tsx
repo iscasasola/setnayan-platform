@@ -60,6 +60,7 @@ export function DayList({
   shownId = null,
   unset = [],
   onSetTime,
+  suppliersUnread = false,
 }: {
   /** 🖥 The chapter the desktop's middle shows — its row is marked there. */
   shownId?: string | null;
@@ -75,6 +76,8 @@ export function DayList({
   onMove?: (chapterId: string, minutes: number) => void;
   /** 🖥 A desktop's "+ Add a chapter" is the list's last row (slice 10); elsewhere it is the floating pill. */
   onAdd?: () => void;
+  /** This person may not read the suppliers, or they could not be read: no row counts them, so none says "none yet". */
+  suppliersUnread?: boolean;
 }) {
   const board = useBoard();
   const drag = canEdit && board && onMove ? onMove : null;
@@ -90,10 +93,10 @@ export function DayList({
           <li key={r.id} className="border-b border-ink/10 last:border-b-0">
             {canEdit ? (
               <SwipeToDelete label={`Delete ${r.chapter.label}`} onDelete={(close) => { close(); onDelete(r.id); }} radiusClass="rounded-none" surfaceClass="bg-page">
-                <ChapterRow r={r} onOpen={onOpen} onMove={drag} shown={r.id === shownId} />
+                <ChapterRow r={r} onOpen={onOpen} onMove={drag} shown={r.id === shownId} quiet={suppliersUnread} />
               </SwipeToDelete>
             ) : (
-              <ChapterRow r={r} onOpen={onOpen} shown={r.id === shownId} />
+              <ChapterRow r={r} onOpen={onOpen} shown={r.id === shownId} quiet={suppliersUnread} />
             )}
           </li>
         ),
@@ -108,10 +111,10 @@ export function DayList({
               <li key={u.id} className="border-b border-ink/10">
                 {canEdit ? (
                   <SwipeToDelete label={`Delete ${u.label}`} onDelete={(close) => { close(); onDelete(u.id); }} radiusClass="rounded-none" surfaceClass="bg-page">
-                    <UnsetRow u={u} onOpen={onOpen} onSetTime={onSetTime} shown={u.id === shownId} />
+                    <UnsetRow u={u} onOpen={onOpen} onSetTime={onSetTime} shown={u.id === shownId} quiet={suppliersUnread} />
                   </SwipeToDelete>
                 ) : (
-                  <UnsetRow u={u} onOpen={onOpen} shown={u.id === shownId} />
+                  <UnsetRow u={u} onOpen={onOpen} shown={u.id === shownId} quiet={suppliersUnread} />
                 )}
               </li>
             ))}
@@ -135,7 +138,9 @@ function UnsetRow({
   onOpen,
   onSetTime,
   shown,
+  quiet,
 }: {
+  quiet?: boolean;
   u: UnsetChapter;
   onOpen: (id: string) => void;
   onSetTime?: (chapterId: string, hhmm: string) => Promise<{ ok: true } | { ok: false; error?: string }>;
@@ -147,7 +152,7 @@ function UnsetRow({
       <button type="button" onClick={() => onOpen(u.id)} className="sn-press min-w-0 py-1 text-left" aria-label={`Open ${u.label}`}>
         <span className="block text-sn-xl font-semibold leading-tight text-ink">{u.label}</span>
         {u.location?.trim() ? <span className="block text-sn-md text-ink/60">{u.location.trim()}</span> : null}
-        <span className="block text-sn-md text-ink/60">{u.suppliers > 0 ? `${formatCount(u.suppliers)} supplier${u.suppliers === 1 ? '' : 's'}` : 'No supplier yet'}</span>
+        {quiet ? null : <span className="block text-sn-md text-ink/60">{u.suppliers > 0 ? `${formatCount(u.suppliers)} supplier${u.suppliers === 1 ? '' : 's'}` : 'No supplier yet'}</span>}
         <span className="hidden text-sn-md text-ink/60 lg:block">{momentsWords(u.moments)}</span>
       </button>
       {onSetTime ? (
@@ -166,7 +171,9 @@ function ChapterRow({
   onOpen,
   onMove = null,
   shown = false,
+  quiet = false,
 }: {
+  quiet?: boolean;
   r: ListChapterRow;
   onOpen: (id: string) => void;
   onMove?: ((id: string, minutes: number) => void) | null;
@@ -252,7 +259,7 @@ function ChapterRow({
               {f.initials}
             </span>
           ))}
-          <span className="text-[12.5px] text-ink/55">{r.facesWords}</span>
+          {quiet ? null : <span className="text-[12.5px] text-ink/55">{r.facesWords}</span>}
         </span>
         {/* 🖥 A desktop row says how many; the moments are in the pane beside it. */}
         <span className="mt-1 hidden text-sn-md text-ink/60 lg:block" data-day-moment-count="">

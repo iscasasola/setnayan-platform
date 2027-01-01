@@ -776,7 +776,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
             release: canAnnounce ? scheduleRelease : null,
             tasks: taskRead?.ok ? taskRead.value : null,
             contacts: contactRead?.ok ? contactRead.value : null,
-            who: { suppliers: taskSuppliers, people: peopleRead?.ok ? peopleRead.value : null },
+            who: { suppliers: taskSuppliers, suppliersUnread: suppliersUnread || isDelegateWithoutArea(viewer, 'vendors'), people: peopleRead?.ok ? peopleRead.value : null },
             marches: marchRead ?? { ok: false },
             asks: asksRes && !asksRes.error ? ((asksRes.data ?? []) as unknown as HostAsk[]) : null,
             wholeMarch: wholeMarchLabel(eventRow?.event_type),

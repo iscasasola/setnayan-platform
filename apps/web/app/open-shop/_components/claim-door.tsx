@@ -43,7 +43,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { ServicePicker, type PickerParentView } from '@/app/_components/service-picker';
 import { PLAN_AGREE_ERROR, PlanAgree, PlanOnLastScreen } from './plan-sheet';
 import { Sheet } from '@/app/_components/sheet';
-import { ACCEPT_LABEL, ACCEPT_LINE, CLAIM_EMAIL_LINK_LINE, CLAIM_FREE_HEAD, claimFreePerks, claimInvitedByLine, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, OPEN_YOUR_SHOP_HEAD, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
+import { ACCEPT_LABEL, ACCEPT_LINE, CLAIM_EMAIL_LINK_LINE, claimKeptElsewhereLine, CLAIM_FREE_HEAD, claimFreePerks, claimInvitedByLine, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, OPEN_YOUR_SHOP_HEAD, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
 // 🔵 The supplier blue look (owner 19 Nov) — the dashboard's own token scope, re-used.
 import '@/app/vendor-dashboard/_components/supplier-look.css';
 import { useOpenShopHead } from './open-shop-layer';
@@ -292,9 +292,12 @@ export function ClaimDoor({
   const signedIn = signedInAs !== null;
   // The draft survives signing in with Google / Apple (they leave the page) AND the email link (which can open in a
   // NEW tab — so localStorage, not sessionStorage) — this browser only, this link only. The password is never in it.
+  // Back from the mail link (or a sign-in) with nothing kept here: what was typed stayed in another browser, and the door says so.
+  const [keptElsewhere, setKeptElsewhere] = useState(false);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(claimDraftKey(record.token));
+      if (!raw && startOnAccount && signedIn) setKeptElsewhere(true);
       if (raw) {
         const saved = JSON.parse(raw) as Draft;
         // A draft kept before 19 Nov may sit on a slide that is now a sheet — it comes back on the list instead.
@@ -1263,9 +1266,14 @@ export function ClaimDoor({
     const returnTo = claimDoorHref(record.token) + '&step=account';
     if (signedInAs) {
       body = (
-        <p className="max-w-[620px] text-[13.5px]" style={{ color: 'var(--m-slate)' }} data-claim-door-account="">
-          Your shop will be opened on this account.
-        </p>
+        <div className="grid max-w-[620px] gap-2 text-sn-sm text-[color:var(--m-slate)]" data-claim-door-account="">
+          <p>Your shop will be opened on this account.</p>
+          {keptElsewhere ? (
+            <p role="status" data-claim-door-kept-elsewhere="">
+              {claimKeptElsewhereLine(record.inviterName)}
+            </p>
+          ) : null}
+        </div>
       );
     } else if (sentTo) {
       line = 'One more tap.';

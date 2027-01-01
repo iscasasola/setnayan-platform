@@ -130,7 +130,11 @@ export const ACCEPT_LABEL = 'Accept';
 /** P1's line over the button — what Accept does, and that it is free. */
 export const ACCEPT_LINE = 'Accept to run this event on Setnayan. Free.';
 /** Under the email box, before the work: a new account finishes on the link we send, and the answers wait in this browser. */
-export const CLAIM_EMAIL_LINK_LINE = 'We’ll send a link to this address. Open it on this phone to finish.';
+export const CLAIM_EMAIL_LINK_LINE = 'We’ll send a link to this address. Open it on this phone, in this browser, to finish.';
+/** They came back in another browser: nothing they typed is here, and nobody may think it was saved. */
+export function claimKeptElsewhereLine(inviterName: string | null): string {
+  return `What you filled in before stayed in the other browser. This one starts from ${inviterName ? `what ${inviterName} wrote` : 'the invite'}: please fill in the rest again.`;
+}
 /**
  * 🎁 P1's "What you get" — SHOWN, not tucked behind an ⓘ (supplier growth walk, 13 Dec 2026: the owner's goal is that
  * the landing "says plainly what the supplier gets for free, and that the couple invited them"). The same four lines

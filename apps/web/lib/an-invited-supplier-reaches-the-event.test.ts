@@ -16,6 +16,7 @@ import { stripComments } from './strip-comments';
 import { claimAnswerNotice } from './claim-access-wait';
 import { ClaimWaitLines } from '../app/vendor-dashboard/_components/claim-wait-lines';
 import { clientEventHoldTitle, clientEventWaits, isClientEventPage, pageIsHeld, setupLeftInWords, type BasicSetupHold } from './basic-setup-gate';
+import { CLAIM_EMAIL_LINK_LINE, claimKeptElsewhereLine } from './supplier-onboarding';
 import { claimStaysLine } from './self-added-price-basis';
 
 (globalThis as { React?: typeof React }).React = React;
@@ -102,4 +103,12 @@ test('a press with a box still empty names it and opens it — the boxes never j
   assert.match(form, /\$\{empty\} is still empty\./);
   // What is written is saved first either way: the press leaves the box before it looks.
   assert.ok(form.indexOf('blur()') < form.indexOf('findIndex'));
+});
+
+test('back from the mail in another browser: the door says what was typed is not here', () => {
+  assert.match(CLAIM_EMAIL_LINK_LINE, /on this phone, in this browser/);
+  assert.equal(claimKeptElsewhereLine('Mara & Santos'), 'What you filled in before stayed in the other browser. This one starts from what Mara & Santos wrote: please fill in the rest again.');
+  const door = src('app/open-shop/_components/claim-door.tsx');
+  // Only when nothing was kept here; the same browser brings its answers back and says nothing.
+  assert.match(door, /if \(!raw && startOnAccount && signedIn\) setKeptElsewhere\(true\);/);
 });

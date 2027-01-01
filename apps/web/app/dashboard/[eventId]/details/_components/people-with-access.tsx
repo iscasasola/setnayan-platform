@@ -408,7 +408,7 @@ function AddPerson({ eventId, addable }: { eventId: string; addable: { guestId: 
   if (addable.length === 0) {
     return (
       <AccessDoor href={`/dashboard/${eventId}/guests`} label="Open Guests" data="helpers">
-        Add them to your guest list first, then pick them here.
+        To add someone, put them on your guest list first.
       </AccessDoor>
     );
   }

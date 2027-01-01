@@ -53,6 +53,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { FormingMark } from '@/app/_components/auth/forming-mark';
+import { KeepTyped } from '@/app/_components/auth/keep-typed';
 import { UseEmailFold } from '@/app/_components/auth/use-email-fold';
 import { OAUTH_FLAGS, OAuthButtonRow } from '@/app/_components/oauth-button-row';
 import { TermsFirst } from '@/app/_components/auth/terms-first';
@@ -299,6 +300,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
             <form action={signUp} id={SIGNUP_FORM_ID} className="hr-si-form">
               <input type="hidden" name="next" value={next} />
               <TurnstileField action="signup" />
+              <KeepTyped refused={Boolean(errorMessage)} termsBoxId={TERMS_BOX_ID} />
               {refParam ? <input type="hidden" name="ref" value={refParam} /> : null}
               {srcEvent ? <input type="hidden" name="src_event" value={srcEvent} /> : null}
               {referralCode ? <input type="hidden" name="refc" value={referralCode} /> : null}

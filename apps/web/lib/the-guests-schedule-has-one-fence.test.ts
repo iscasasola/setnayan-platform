@@ -101,8 +101,8 @@ const GUEST_FACING: Record<string, GuestRead> = {
     ownShape: true,
   },
   'app/_actions/run-of-show.ts': {
-    why: 'fetchRunOfShowBlocks — the realtime refetch behind the guests’ "Now · Up next" header. The visitor’s own session; the anonymous policy does not ask audience, so the action does when the header says forGuests.',
-    reads: 1,
+    why: 'fetchRunOfShowBlocks — the realtime refetch behind the guests’ "Now · Up next" header. The visitor’s own session; the anonymous policy does not ask audience, so the action does when the header says forGuests. The second read is the desks’ alone (`!forGuests`): which chapters have no time, ids only.',
+    reads: 2,
     ownShape: true,
   },
 };

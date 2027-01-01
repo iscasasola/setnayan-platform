@@ -1,4 +1,6 @@
 import { reportAbout } from '@/lib/force-majeure';
+import { readListedPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
 import { routes } from '@/lib/routes';
 import { reportSaid } from '@/lib/booking-report';
 import type { NewDayHolds } from '@/lib/new-day-holds';
@@ -1173,6 +1175,8 @@ export async function fetchVendorOverviewData(
     .filter((b) => new Date(`${b.bookedDate}T00:00:00`).getTime() >= today.getTime())
     .sort((a, b) => a.bookedDate.localeCompare(b.bookedDate));
   const firstDate = ahead[0]?.bookedDate ?? null;
+  const shown = ahead.filter((b, i) => i < 5 || b.bookedDate === firstDate);
+  const nextPlaces = await readListedPlaces(vendorProfileId, shown.map((b) => ({ eventId: b.eventId, booked: true })));
   const toRow = (b: (typeof roomBookings)[number]): UpcomingEventRow => {
       const meta = eventMeta.get(b.eventId);
       const inDays = daysUntil(b.bookedDate) ?? 0;
@@ -1196,7 +1200,7 @@ export async function fetchVendorOverviewData(
         eventId: b.eventId,
         eventName: b.eventName,
         date: b.bookedDate,
-        place: placeLabel(meta?.venue ?? null, meta?.region ?? null),
+        place: placeLabel(shopPlaceNames(nextPlaces.get(b.eventId) ?? []), meta?.region ?? null),
         category: requestLabel(askedNames, b.eventId, services),
         inDays,
         href: door.href,

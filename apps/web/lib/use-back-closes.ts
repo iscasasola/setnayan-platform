@@ -44,7 +44,8 @@ export function layerHolder(state: unknown): unknown {
 const TREE = '__PRIVATE_NEXTJS_INTERNALS_TREE';
 export type NextEntry = { page: string; state: Record<string, unknown> };
 
-/** What to remember of the entry we stand on: Next's mark and tree, or nothing when it has not both (pure). */
+/** What to remember of the entry we stand on: Next's mark and tree, or nothing when it has not both (pure). `page` is
+ *  the path AND the search: another `?tab=` is another tree. */
 export function nextEntryOf(state: unknown, page: string): NextEntry | null {
   const st = state as Record<string, unknown> | null;
   return st?.__NA && st[TREE] ? { page, state: { __NA: st.__NA, [TREE]: st[TREE] } } : null;
@@ -61,7 +62,8 @@ function knowThisEntry() {
   const own = nextEntryOf(window.history.state, page);
   if (own) seenEntry = own;
   const takes = jumpTakes(window.history.state, page, seenEntry);
-  if (takes) window.history.replaceState(takes, '');
+  // The browser's own call: the state only. No address, no scroll, no focus, and the router draws nothing.
+  if (takes) History.prototype.replaceState.call(window.history, takes, '');
 }
 // Read where a layer's owner is drawn, and at each press (a jump follows one); `hashchange` comes right after the jump.
 if (typeof window !== 'undefined') {

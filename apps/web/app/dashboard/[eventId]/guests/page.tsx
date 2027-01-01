@@ -1188,6 +1188,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       notCountedByGuest={notCountedByGuest}
       paxServices={paxServices}
       paxRefused={!notCountedList}
+      paxUnshared={isDelegateWithoutArea(viewer, 'vendors')}
       songsByGuest={songsByGuest}
       faceByGuest={faceByGuest}
       requests={pendingClaimsCount}

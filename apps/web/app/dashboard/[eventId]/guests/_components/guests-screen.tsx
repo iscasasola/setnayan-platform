@@ -260,6 +260,8 @@ export type GuestsScreenProps = {
   paxServices?: PaxListService[];
   /** The per-head read was refused — Show & sort says so instead of "none yet". */
   paxRefused?: boolean;
+  /** The suppliers aren't shared with this person, so an empty list is not "none yet". */
+  paxUnshared?: boolean;
   /** guest_id → their song requests (the shipped search reads them). */
   songsByGuest: Record<string, string[]>;
   /** guest_id → a face to draw. */
@@ -417,6 +419,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     notCountedByGuest = NO_NOTES,
     paxServices = NO_PAX,
     paxRefused = false,
+    paxUnshared = false,
     songsByGuest,
     faceByGuest,
     requests,
@@ -1548,7 +1551,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
         /* 🔒 Greyed, never hidden (owner 13 Nov, verbatim: "do not hide it. just grey it out until there is an available pax
            related booked supplier") — it moved, the ruling came with it. */
         <p className={styles.sumPax} aria-disabled="true" data-guests-pax="none">
-          Per-guest suppliers · none yet
+          Per-guest suppliers · {paxUnshared ? 'not shared with you' : 'none yet'}
         </p>
       )}
       {/* One extra line, only when there is something to say (drawing: "+1s" and "Asking to join" stay in Show and sort). */}

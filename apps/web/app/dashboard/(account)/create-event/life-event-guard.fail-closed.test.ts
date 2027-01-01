@@ -24,6 +24,9 @@ import assert from 'node:assert/strict';
 
 import { getBlockingLifeEvent } from './life-event-guard';
 
+/** Still ahead on any day the tests run: the guard asks the real clock. */
+const AHEAD = '2099-01-17';
+
 type Res = { data: unknown; error: { message: string } | null };
 
 /** Minimal PostgREST-shaped stub: records which relations were queried. */
@@ -106,7 +109,7 @@ test('an in-planning row still BLOCKS through the two-step path', async () => {
           event_id: 'e1',
           event_type: 'christening',
           display_name: 'Nina\u2019s Binyag',
-          event_date: '2027-01-17',
+          event_date: AHEAD,
           archived: false,
           honoree_label: null,
           honoree_dependent_id: null,
@@ -133,7 +136,7 @@ test('a PRE-epoch unlabeled row still does NOT block (legacy accounts stay free)
           event_id: 'e1',
           event_type: 'christening',
           display_name: 'An old binyag',
-          event_date: '2027-01-17',
+          event_date: AHEAD,
           archived: false,
           honoree_label: null,
           honoree_dependent_id: null,

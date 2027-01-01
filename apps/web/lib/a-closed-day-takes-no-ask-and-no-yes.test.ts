@@ -58,7 +58,9 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
 const TODAY = '2026-11-14';
-const DAY = '2027-12-12';
+/** The next 12 December: one of the doors asks the real clock, and a day too far ahead is refused too. */
+const NOW = new Date().toISOString();
+const DAY = `${Number(NOW.slice(0, 4)) + (NOW.slice(5, 10) < '12-10' ? 0 : 1)}-12-12`;
 const facts = (over: Partial<ClosedDayFacts> = {}): ClosedDayFacts => ({
   pools: [{ poolId: 'cater', capacity: 1 }],
   bookings: [],

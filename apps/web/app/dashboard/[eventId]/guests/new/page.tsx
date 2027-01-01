@@ -18,6 +18,7 @@ import {
   type MealPreference,
   type RsvpStatus,
   PLUS_ONE_CHOICES,
+  defaultInvitedToForRole,
   singletonRoleDuplicateMessage,
 } from '@/lib/guests';
 import { createClient } from '@/lib/supabase/server';
@@ -232,22 +233,27 @@ export default async function NewGuestPage({ params, searchParams }: Props) {
           ) : null}
         </div>
 
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-ink">Invited to</label>
-          {/*
-            Smart defaults by role · locked 2026-05-23 PM. Inner-circle
-            roles (couple, parents, immediate family, primary wedding
-            party, principal sponsors) populate all 5 blocks; the rest
-            populate ceremony + reception + cocktails. Snaps when the
-            host changes the Role dropdown above — the client island
-            listens to the role <select id="role"> on this page.
-          */}
-          <InvitedToChips roleSelectId="role" initialRole="guest" />
-          <p className="text-xs text-ink/50">
-            Picks smart defaults from the Role above. Toggle any block the guest
-            isn&rsquo;t invited to.
-          </p>
-        </div>
+        {/* The five words are a wedding's: no other event asks them. Posted as the form's own defaults. */}
+        {hasSides ? (
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-ink">Invited to</label>
+            {/*
+              Smart defaults by role · locked 2026-05-23 PM. Inner-circle
+              roles (couple, parents, immediate family, primary wedding
+              party, principal sponsors) populate all 5 blocks; the rest
+              populate ceremony + reception + cocktails. Snaps when the
+              host changes the Role dropdown above — the client island
+              listens to the role <select id="role"> on this page.
+            */}
+            <InvitedToChips roleSelectId="role" initialRole="guest" />
+            <p className="text-xs text-ink/50">
+              Picks smart defaults from the Role above. Toggle any block the guest
+              isn&rsquo;t invited to.
+            </p>
+          </div>
+        ) : (
+          defaultInvitedToForRole('guest').map((b) => <input key={b} type="hidden" name={`invited_${b}`} value="on" />)
+        )}
 
         <PlusOneToggle />
 

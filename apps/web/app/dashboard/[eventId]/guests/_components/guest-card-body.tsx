@@ -966,7 +966,11 @@ export function GuestCardBody({
               </p>
             ) : null}
 
-            {inviteChapters === undefined || (inviteChapters && inviteChapters.chapters.length === 0) ? (
+            {(inviteChapters === undefined || inviteChapters?.chapters.length === 0) && !hasSides ? (
+              /* The five words are a wedding's ("Ceremony", "Rehearsal dinner"): a birthday with no chapter on its invitation has
+                 nothing to ask. What is stored is carried, so a save never clears it. */
+              initialInvited.map((b) => <input key={b} type="hidden" name={`invited_${b}`} value="on" />)
+            ) : inviteChapters === undefined || (inviteChapters && inviteChapters.chapters.length === 0) ? (
               /* Smart defaults by role · locked 2026-05-23 PM — changing the
                  Role snaps these to that role's usual set. An event with no chapter on its invitation (and the Maker's
                  cards, which read none) keeps the five fixed chips. */

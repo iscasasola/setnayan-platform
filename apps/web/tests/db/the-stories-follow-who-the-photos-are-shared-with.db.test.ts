@@ -134,11 +134,20 @@ test('a helper the photos are not shared with reads the note they wrote as a gue
       await setAuthUid(db, null);
     }
   };
-  assert.equal(await approves('both', 'Helper waits'), '42501');
-  assert.equal(await approves('both', 'Ana waits'), 0);
-  assert.equal((await reads('both')).notes, 'Helper waits');
-  await photos('both', 'edit');
-  assert.equal(await approves('both', 'Helper waits'), 1);
-  await photos('both', null);
+  // The family's helper is a guest too, and wrote a note.
+  const own = await one<string>(`INSERT INTO public.guests (event_id, first_name, last_name, side, group_category) VALUES ($1, 'Kin', 'Sample', 'both', 'friends') RETURNING guest_id AS v`, [event]);
+  await db.query(`UPDATE public.event_members SET guest_id = $3 WHERE event_id = $1 AND user_id = $2`, [event, uid.helper, own]);
+  await db.query(
+    `INSERT INTO public.photo_messages (event_id, source_table, source_id, guest_id, body_text, status, moderation_state, consent_captured_at)
+     VALUES ($1, 'papic_guest_captures', gen_random_uuid(), $2, 'Kin waits', 'pending', 'clean', now())`,
+    [event, own],
+  );
+  assert.equal((await reads('helper')).notes, 'Kin waits');
+  assert.equal(await approves('helper', 'Kin waits'), '42501');
+  assert.equal(await approves('helper', 'Ana waits'), 0);
+  await photos('helper', 'edit');
+  assert.equal(await approves('helper', 'Kin waits'), 1);
+  await photos('helper', null);
+  assert.equal(await approves('both', 'Helper waits'), 0);
   assert.equal(await approves('host', 'Ana waits'), 1);
 });

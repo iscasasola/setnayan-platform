@@ -43,7 +43,9 @@ test('2 · a coordinator added by hand and paid is booked wherever they can be i
   const page = code(`${D}/vendors/[vendorId]/workspace/page.tsx`);
   assert.match(page, /booked: headState === 'booked' \|\| \(isBookedStatus\(ev\.status\) && !left\)/, 'the card and the page’s own head say two things');
   const card = code(`${D}/vendors/[vendorId]/workspace/_components/promote-coordinator-card.tsx`);
-  assert.match(card, /type="email"\s*name="invitation_email"\s*required/, 'no email on the booking, and nowhere to type it');
+  assert.match(card, /\) : \(\s*<CoordinatorEmailRow \/>/, 'no email on the booking, and nowhere to type it');
+  const box = code(`${D}/vendors/[vendorId]/workspace/_components/coordinator-email-row.tsx`);
+  assert.match(box, /required[\s\S]*fieldName="invitation_email"/);
   assert.match(card, /value=\{`\$\{siteOrigin\(\)\}\/host\/accept\/\$\{s\.invitation_token\}`\}/, 'the link is gone after a reload');
 });
 

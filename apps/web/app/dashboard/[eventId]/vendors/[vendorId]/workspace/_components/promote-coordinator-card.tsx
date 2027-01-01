@@ -22,6 +22,7 @@ import {
   setCoordinatorColourDomain,
   rejectColourChange,
 } from '@/app/dashboard/[eventId]/colour-access-actions';
+import { CoordinatorEmailRow } from './coordinator-email-row';
 import { ConsentGatedInviteForm } from './consent-gated-invite-form';
 import { StayForm } from '@/app/_components/stay-form';
 import { CopyButton } from '@/app/_components/copy-button';
@@ -272,19 +273,7 @@ export async function PromoteCoordinatorCard({
             {vendorEmail ? (
               <input type="hidden" name="invitation_email" value={vendor.contact_email ?? ''} />
             ) : (
-              <label className="block w-full text-sn-sm text-ink/70">
-                Their email
-                <input
-                  type="email"
-                  name="invitation_email"
-                  required
-                  maxLength={200}
-                  autoComplete="off"
-                  placeholder="name@example.com"
-                  data-coordinator-email=""
-                  className="input-field mt-1 w-full"
-                />
-              </label>
+              <CoordinatorEmailRow />
             )}
             <input type="hidden" name="role_subtype" value={PLANNER_SEAT_ROLE} />
             <input type="hidden" name="delegate_kind" value="coordinator" />

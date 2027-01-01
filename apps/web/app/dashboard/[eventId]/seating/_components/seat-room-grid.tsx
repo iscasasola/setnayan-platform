@@ -131,6 +131,7 @@ export function SeatRoomGrid({
   onNoteDone,
   status = null,
   coach = true,
+  viewOnly = false,
 }: {
   room: SeatGridRoom;
   tables: ReadonlyMap<string, RoomGridTable>;
@@ -162,6 +163,8 @@ export function SeatRoomGrid({
   status?: string | null;
   /** The first-time how-to notes (off where the device's memory must not be touched, e.g. a print). */
   coach?: boolean;
+  /** This account may look, never change: a name tapped says where they sit, and nothing offers to move, seat or add. */
+  viewOnly?: boolean;
 }) {
   const [zoom, setZoom] = useState(0.85);
   /** The room's top margin: the margin, and the picker's band when the picker floats over the Grid. */
@@ -204,13 +207,13 @@ export function SeatRoomGrid({
 
   /* ── The how-to notes: once per device, one at a time; "Tips" starts them again. ── */
   useEffect(() => {
-    if (!coach) return;
+    if (!coach || viewOnly) return;
     try {
       if (localStorage.getItem(ROOM_GRID_COACH_KEY) !== 'done') setCoachAt(0);
     } catch {
       /* private mode: the notes simply are not shown on their own */
     }
-  }, [coach]);
+  }, [coach, viewOnly]);
   const coachNext = (all: boolean) => {
     const next = coachAt === null || all ? null : coachAt + 1 < ROOM_GRID_COACH.length ? coachAt + 1 : null;
     setCoachAt(next);
@@ -250,7 +253,7 @@ export function SeatRoomGrid({
       const at = parseGridCellKey(key);
       if (!at) return;
       const d = gridDrop(guestId, cellNow(at.tableId, at.seat));
-      if (!d) return;
+      if (!d || viewOnly) return;
       setMoving(null);
       onDrop(d.guestId, d.target);
     },
@@ -374,8 +377,12 @@ export function SeatRoomGrid({
   }, [zoom]);
   const tapCell = (cell: GridCellNow) => {
     if (Date.now() - pinchedAt.current < PINCH_TAP_MS) return;
-    const t = gridTap(moving, cell);
     setFound(null);
+    if (viewOnly) {
+      onNoteDone?.();
+      return setMoving(cell.guestId === moving ? null : cell.guestId);
+    }
+    const t = gridTap(moving, cell);
     if (t.kind === 'put-down') return setMoving(null);
     if (t.kind === 'drop') {
       setMoving(null);
@@ -502,16 +509,18 @@ export function SeatRoomGrid({
           <span className="hidden sm:inline">not seated</span>
           <span className="sr-only sm:hidden">not seated</span>
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMoving(null);
-            onNoteDone?.();
-            setCoachAt(0);
-          }}
-          aria-label="Tips: how this works" title="How this works" className={`${toolWord} px-2`} data-room-grid-help="">
-          Tips
-        </button>
+        {viewOnly ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              setMoving(null);
+              onNoteDone?.();
+              setCoachAt(0);
+            }}
+            aria-label="Tips: how this works" title="How this works" className={`${toolWord} px-2`} data-room-grid-help="">
+            Tips
+          </button>
+        )}
       </div>
 
       {/* ── Find a guest: its own row under the toolbar, so a phone keeps one line of tools. ── */}
@@ -554,7 +563,7 @@ export function SeatRoomGrid({
         ) : (
           <div
             ref={drag.listRef}
-            onPointerDown={drag.onPointerDown}
+            onPointerDown={viewOnly ? undefined : drag.onPointerDown}
             className={`relative m-3 grid w-max ${typeOf(zoom)}`}
             style={{ gridTemplateColumns: `repeat(${room.cols}, ${cw}px)`, gridTemplateRows: `repeat(${room.rows}, ${ch}px)`, marginTop: padTop }}
             role="group"
@@ -599,7 +608,9 @@ export function SeatRoomGrid({
                     const g = occupantOf(tableId, seat);
                     const isMover = !!g && g.guest_id === moving;
                     const lit = !!g && g.guest_id === found;
-                    const words = movingGuest
+                    const words = viewOnly
+                      ? `${g ? g.name : 'Open'}, ${t?.label ?? 'table'} seat ${n}`
+                      : movingGuest
                       ? isMover
                         ? `${g!.name}, seat ${n}, moving. Tap to put down`
                         : g
@@ -617,7 +628,7 @@ export function SeatRoomGrid({
                         aria-label={words}
                         title={g ? g.name : undefined}
                         className={`group relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden border border-ink/25 px-0.5 text-center leading-[1.15] outline-none focus-visible:z-[1] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terracotta data-[seat-open-over]:z-[1] data-[seat-open-over]:bg-terracotta/15 data-[seat-open-over]:ring-2 data-[seat-open-over]:ring-inset data-[seat-open-over]:ring-terracotta ${
-                          g ? 'cursor-grab bg-frame text-ink active:cursor-grabbing' : movingGuest ? 'bg-terracotta/[0.07]' : 'bg-frame hover:bg-terracotta/10'
+                          viewOnly ? 'bg-frame text-ink' : g ? 'cursor-grab bg-frame text-ink active:cursor-grabbing' : movingGuest ? 'bg-terracotta/[0.07]' : 'bg-frame hover:bg-terracotta/10'
                         } ${isMover ? 'ring-2 ring-inset ring-terracotta' : ''} ${lit ? 'z-[1] ring-[3px] ring-inset ring-terracotta' : ''}`}
                         style={{ ...at, ...(g ? GRIP_STYLE : null), ...(drag.lifted && drag.lifted === g?.guest_id ? { opacity: 0.3 } : null) }}
                         data-room-grid-cell={gridCellKey(tableId, seat)}
@@ -632,7 +643,7 @@ export function SeatRoomGrid({
                         </span>
                         {g ? (
                           <span className={small ? 'min-w-0 truncate' : 'line-clamp-2 min-w-0 break-words'}>{small ? g.short || shortName(g.name) : g.name}</span>
-                        ) : (
+                        ) : viewOnly ? null : (
                           <Plus aria-hidden className={`h-3.5 w-3.5 text-ink/30 ${movingGuest ? '' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}`} strokeWidth={2} />
                         )}
                       </button>
@@ -669,7 +680,7 @@ export function SeatRoomGrid({
             {movingGuest ? (
               <>
                 <p className="min-w-[12rem] flex-1 text-sn-base leading-snug" data-room-grid-bar-words="">
-                  {gridMovingWords(movingGuest.name, movingAt)}
+                  {viewOnly ? `${movingGuest.name} · ${movingAt ? `${movingAt.table}, seat ${movingAt.n}` : 'not seated'}` : <>{gridMovingWords(movingGuest.name, movingAt)}</>}
                 </p>
                 <span className="flex shrink-0 flex-wrap items-center gap-2">
                   {onOpenCard ? (
@@ -677,7 +688,7 @@ export function SeatRoomGrid({
                       Open Card
                     </button>
                   ) : null}
-                  {movingGuest.seated_table_id ? (
+                  {movingGuest.seated_table_id && !viewOnly ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -692,7 +703,7 @@ export function SeatRoomGrid({
                     </button>
                   ) : null}
                   <button type="button" onClick={() => setMoving(null)} className={barBtn} data-room-grid-bar-cancel="">
-                    Cancel
+                    {viewOnly ? 'Close' : 'Cancel'}
                   </button>
                 </span>
               </>
@@ -822,7 +833,7 @@ export function SeatRoomGrid({
       {/* ── Not seated: the list. A name tapped is picked up — the next open cell is theirs. ── */}
       <Sheet open={listOpen} onClose={() => setListOpen(false)} labelledById="room-grid-unseated-title" title={`${notSeated.length} not seated`}>
         <div className="flex min-w-0 flex-col gap-1 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1" data-room-grid-unseated-list="">
-          {notSeated.length === 0 ? <p className="px-2 py-2 text-sn-base text-ink/70">Everyone coming has a seat.</p> : <p className="px-2 text-sn-sm text-ink/60">Tap a name, then tap an empty cell.</p>}
+          {notSeated.length === 0 ? <p className="px-2 py-2 text-sn-base text-ink/70">Everyone coming has a seat.</p> : viewOnly ? null : <p className="px-2 text-sn-sm text-ink/60">Tap a name, then tap an empty cell.</p>}
           <ul className="flex min-w-0 flex-col">
             {notSeated.map((g) => (
               <li key={g.guest_id}>

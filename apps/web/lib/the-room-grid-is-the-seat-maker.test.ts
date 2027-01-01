@@ -146,7 +146,7 @@ test('4 · a drag is the open table’s own drag; the open-seat picker; the how-
   assert.match(GRID, /localStorage\.getItem\(ROOM_GRID_COACH_KEY\) !== 'done'/);
   assert.match(GRID, /localStorage\.setItem\(ROOM_GRID_COACH_KEY, 'done'\)/);
   assert.equal(ROOM_GRID_COACH_KEY, 'setnayan.seat-grid.coach.v1');
-  assert.match(between(GRID, 'aria-label="Tips: how this works"', '</button>') + between(GRID, 'onNoteDone?.();\n            setCoachAt(0);', 'data-room-grid-help'), /How this works/);
+  assert.match(between(GRID, 'aria-label="Tips: how this works"', '</button>') + between(GRID, 'onNoteDone?.();\n              setCoachAt(0);', 'data-room-grid-help'), /How this works/);
 });
 
 test('5 · the editor: the plan opens on the Grid (a blank floor or a linked place does not), Grid sits with 2D and 3D, and every change is the plan’s own drop, with Undo', () => {
@@ -177,4 +177,18 @@ test('5 · the editor: the plan opens on the Grid (a blank floor or a linked pla
   assert.match(glue, /max: u\.members\.length === 1 \? maxSeatsOfType\(u\.lead\.table_type\) : u\.capacity,\s*more: u\.members\.length === 1 && counterFor\(u\.lead\)\.more !== null,/);
   assert.match(glue, /planSeatAct\(\{ kind: 'more', tableId: u\.lead\.table_id \}\)/);
   assert.match(GRID, /full\.words\.more && full\.table\.more && onAddChair \?/);
+});
+
+test('an account that may only look reads who sits where, and is offered no change', () => {
+  const plain = html();
+  assert.match(plain, /Seat a guest/);
+  assert.match(plain, /data-room-grid-help=""/);
+  const look = html({ viewOnly: true });
+  assert.match(look, /aria-label="Ana Cruz, Table 1 seat 1"/);
+  assert.match(look, /aria-label="Open, Table 1 seat \d+"/);
+  assert.doesNotMatch(look, /Seat a guest|Tap to move|data-room-grid-help|cursor-grab/);
+  assert.match(GRID, /if \(!d \|\| viewOnly\) return;/, 'a drag still drops for somebody who may only look');
+  assert.match(GRID, /movingGuest\.seated_table_id && !viewOnly/, 'Unseat is offered to somebody who may only look');
+  assert.match(ED, /viewOnly=\{deniedHere\}/);
+  assert.match(ED, /lock\.why === 'denied';/);
 });

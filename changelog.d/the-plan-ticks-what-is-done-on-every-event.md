@@ -7,6 +7,8 @@
 - Budget, "Due next" with no dated payment: when something is still owed it says so, "No payment dates yet. ₱30,000 still to pay.", instead of "Nothing is due."
 - After a confirmed payment a change cannot bring the total under the agreed price. The sentence now gives that reason: "the price you agreed, because a payment is already confirmed". It said "what they paid for", also when only a first part was paid.
 - On a booked supplier, Book & Budget says to ask for a change, no longer for an updated quote.
-- A supplier priced by the head shows in Budget how many guests the price is for, when the booking holds that number. Locking the guest list says "Locking doesn't change any price." when such a supplier is booked and the planned count sets the number.
+- A supplier priced by the head shows in Budget how many guests the price is for, when the booking holds that number. Locking the guest list says "Locking doesn't change any price." when the planned count sets the number and every such supplier is already priced for that many.
+- Home lists a task as done on the same open that ticked it, not one load later.
+- The locked guest list says "Locked at 40 heads. Guests can no longer reply."
 
 SPEC IMPACT: None

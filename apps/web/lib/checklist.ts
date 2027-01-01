@@ -852,12 +852,15 @@ const FIELDS =
 export async function readChecklistItems(
   supabase: SupabaseClient,
   eventId: string,
+  /** `fresh`: asked again in the same render, after a write. A signal keeps React from giving back the first answer. */
+  opts: { fresh?: boolean } = {},
 ): Promise<ChecklistItemRow[] | null> {
-  const { data, error } = await supabase
+  const read = supabase
     .from('event_checklist_items')
     .select(FIELDS)
     .eq('event_id', eventId)
     .order('sort_order', { ascending: true });
+  const { data, error } = await (opts.fresh ? read.abortSignal(new AbortController().signal) : read);
 
   if (error) {
     logQueryError(

@@ -26,7 +26,7 @@ export function headcountOpenLine(): string {
 }
 export function headcountLockedLine(heads: number | null): string {
   return heads
-    ? `Locked at ${heads} heads. Your suppliers price for it; guests can no longer reply.`
+    ? `Locked at ${heads} heads. Guests can no longer reply.`
     : 'Locked. Guests can no longer reply.';
 }
 /**
@@ -53,5 +53,5 @@ export const FINALIZE_SHEET = {
 /** The hosts' way back (owner 2026-10-07) — on the locked row, for the event's hosts only. */
 export const REOPEN_LABEL = 'Unlock guest list';
 
-/** Under that line, when a booked supplier is priced by the head: the lock itself moves no price (a change does, agreed). */
+/** Under that line, and only where it is true (`lockMovesNoPrice`). */
 export const LOCK_MOVES_NO_PRICE = 'Locking doesn’t change any price.';

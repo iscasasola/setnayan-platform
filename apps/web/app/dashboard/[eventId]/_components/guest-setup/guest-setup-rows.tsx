@@ -58,8 +58,8 @@ export type HeadcountView = {
   heads: number | null;
   /** The guest count the hosts planned (`events.estimated_pax`) — said when it is what set `heads`. */
   planned: number | null;
-  /** A booked supplier is priced by the head. */
-  pricedByTheHead: boolean;
+  /** Every booked supplier priced by the head is already priced for this many (`lockMovesNoPrice`). */
+  movesNoPrice: boolean;
 };
 
 /**
@@ -498,7 +498,7 @@ function LockCard({ eventId, view, facts }: { eventId: string; view: HeadcountVi
               {FINALIZE_SHEET.title(heads)}
             </p>
             {whyThisMany ? <p className="text-sn-base text-ink">{whyThisMany}</p> : null}
-            {whyThisMany && view.pricedByTheHead ? <p className="text-sn-base text-ink">{LOCK_MOVES_NO_PRICE}</p> : null}
+            {whyThisMany && view.movesNoPrice ? <p className="text-sn-base text-ink">{LOCK_MOVES_NO_PRICE}</p> : null}
             <p className="text-[14px] text-ink/75">{FINALIZE_SHEET.body()}</p>
             {error ? (
               <p role="alert" className="text-[13px] font-semibold text-danger-700">

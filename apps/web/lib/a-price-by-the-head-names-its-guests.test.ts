@@ -7,10 +7,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { nothingDueWords } from './budget-page-view';
-import { pricedByTheHead, type Booking, type Quote } from './priced-by-the-head';
+import { lockMovesNoPrice, pricedByTheHead, type Booking, type Quote } from './priced-by-the-head';
 
 const code = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
-const booking = (p: Partial<Booking>): Booking => ({ vendor_id: 'v', marketplace_vendor_id: 'shop', package_role: null, pricing_basis: null, pax_quote_base: null, ...p });
+const booking = (p: Partial<Booking>): Booking => ({ vendor_id: 'v', marketplace_vendor_id: 'shop', package_role: null, pricing_basis: null, pax_quote_base: null, service_id: null, ...p });
 const perGuest = [{ basis: 'per_pax', rate_centavos: 75_000, amount_centavos: 3_000_000 }] as unknown as Quote['line_items'];
 const flat = [{ amount_centavos: 3_000_000 }] as unknown as Quote['line_items'];
 
@@ -35,6 +35,25 @@ test('a supplier added by hand and priced per guest: the guests agreed, or what 
 
 test('a line of a package is not priced by itself', () => {
   assert.equal(pricedByTheHead([booking({ package_role: 'item', pricing_basis: 'per_pax', pax_quote_base: 40 })], [], []).size, 0);
+});
+
+test('locking: "no price changes" is said only when every priced count holds the heads', () => {
+  const at = (...n: Array<number | null>) => new Map(n.map((v, i) => [`v${i}`, v]));
+  assert.equal(lockMovesNoPrice(at(40), 40), true, '40 priced, locked at 40');
+  assert.equal(lockMovesNoPrice(at(50), 40), true);
+  assert.equal(lockMovesNoPrice(at(40), 45), false, '40 priced, locked at 45: the price may go up');
+  assert.equal(lockMovesNoPrice(at(50, 40), 45), false, 'one of two is enough');
+  assert.equal(lockMovesNoPrice(at(null), 40), false, 'a count nobody knows');
+  assert.equal(lockMovesNoPrice(at(50, null), 40), false);
+  assert.equal(lockMovesNoPrice(null, 40), false, 'a refused read');
+  assert.equal(lockMovesNoPrice(at(40), null), false);
+  assert.equal(lockMovesNoPrice(at(), 40), false, 'nobody is priced by the head: nothing to say');
+});
+
+test('a set price with a charge for added guests: in the list, and its count is not known', () => {
+  const flatPrice = booking({ service_id: 's', pax_quote_base: 40 });
+  assert.deepEqual([...pricedByTheHead([flatPrice], [], [], new Set(['s']))], [['v', null]]);
+  assert.equal(pricedByTheHead([flatPrice], [], [], new Set()).size, 0);
 });
 
 test('Budget shows the count beside "booked", and a refused read shows none', () => {

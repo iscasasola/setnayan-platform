@@ -54,7 +54,7 @@ test('F-W2-15 · Home runs the checklist reconcile before it lists To do, and re
   const home = code('lib/home-control.server.ts');
   assert.match(home, /AUTO_COMPLETABLE_KEYS\.has\(t\.templateKey\)/, 'Home does not look for an auto-tickable open task');
   assert.match(home, /await ensureChecklistSeeded\(eventId\)/, 'Home never runs the reconcile — answered tasks stay listed');
-  assert.match(home, /if \(changed > 0\) \{\s*agenda = await readAgenda\(\);/, 'Home does not read again after the reconcile');
+  assert.match(home, /if \(changed > 0\) \{\s*agenda = await readAgenda\(true\);/, 'Home does not read again after the reconcile');
   assert.match(code('app/dashboard/[eventId]/checklist-actions.ts'), /return inserted \+ flipped;/, 'the reconcile hides what it ticked');
 });
 

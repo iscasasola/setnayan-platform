@@ -16,7 +16,7 @@ import {
   scheduleHasOwnBlocks,
   type ChecklistSignals,
 } from './checklist-autocomplete';
-import { CHECKLIST_TEMPLATE, doneOneByOne } from './checklist';
+import { CHECKLIST_TEMPLATE, doneOneByOne, readChecklistItems } from './checklist';
 import { EVENT_TYPE_CHECKLIST_DEFS, GENERIC_EVENT_CHECKLIST_DEF } from './checklist-event-type-defs';
 
 function signals(p: Partial<ChecklistSignals>): ChecklistSignals {
@@ -197,4 +197,17 @@ test('without the mark’s column nothing is ticked and nothing is added: the li
   assert.ok(stop < seed.indexOf('.insert(missing)') && stop < seed.indexOf('reconcileChecklistCompletion('), 'before any write');
   // The list itself is read without the new column, so it is drawn either way.
   assert.doesNotMatch(readFileSync(join(__dirname, 'checklist.ts'), 'utf8'), /unticked_at/);
+});
+
+test('after a tick Home reads the tasks again, and not the answer it already had', () => {
+  const calls: string[] = [];
+  const answer = { data: [], error: null };
+  const q = { select: () => q, eq: () => q, order: () => q, abortSignal: (s: AbortSignal) => (calls.push(s instanceof AbortSignal ? 'signal' : 'none'), q), then: (ok: (v: unknown) => unknown) => Promise.resolve(answer).then(ok) };
+  const client = { from: () => q } as unknown as Parameters<typeof readChecklistItems>[0];
+  return readChecklistItems(client, 'e').then(async () => {
+    assert.deepEqual(calls, [], 'the first read is shared');
+    await readChecklistItems(client, 'e', { fresh: true });
+    assert.deepEqual(calls, ['signal'], 'a request with a signal is never answered from memory');
+    assert.match(readFileSync(join(__dirname, 'preparation.ts'), 'utf8'), /readChecklistItems\(supabase, eventId, \{ fresh \}\)/);
+  });
 });

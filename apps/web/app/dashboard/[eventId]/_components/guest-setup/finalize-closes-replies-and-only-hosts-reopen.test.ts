@@ -110,7 +110,7 @@ test('4 · when the planned count sets the number, the card says so with both nu
   const rows = read('app/dashboard/[eventId]/_components/guest-setup/guest-setup-rows.tsx');
   assert.match(rows, /FINALIZE_SHEET\.title\(heads\)\}[\s\S]{0,80}\{whyThisMany \?/, 'the confirm asks for a number without its reason');
   assert.equal(LOCK_MOVES_NO_PRICE, 'Locking doesn’t change any price.');
-  assert.match(rows, /\{whyThisMany && view\.pricedByTheHead \? [^\n]*LOCK_MOVES_NO_PRICE/, 'said only under that line, and only with a supplier priced by the head');
+  assert.match(rows, /\{whyThisMany && view\.movesNoPrice \? [^\n]*LOCK_MOVES_NO_PRICE/, 'said only under that line, and only where it is true');
 });
 
 test('5 · a locked list asks nobody for a reply: no Nudge beside "No reply"', () => {

@@ -67,6 +67,9 @@ export const CEREMONY_VENUE_CATEGORIES = ['religious_venue', 'church_fees'] as c
  *  (`hard_single_group = 'reception_venue'`). */
 export const RECEPTION_VENUE_CATEGORY = 'venue';
 
+/** Every category whose booking can be the event's place: the ceremony's and the reception's. */
+export const PLACE_CATEGORIES = [RECEPTION_VENUE_CATEGORY, ...CEREMONY_VENUE_CATEGORIES] as const;
+
 export type VenueRole = 'ceremony' | 'reception' | 'both';
 
 /** One place a guest goes to. Every field but `role` may be absent. */

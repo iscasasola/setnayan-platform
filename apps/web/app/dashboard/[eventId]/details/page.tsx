@@ -35,6 +35,7 @@ import {
   papicLabel,
 } from '@/lib/event-answers';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
+import { bookedPlaceLine } from '@/lib/venue-pin-door';
 import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments } from '@/lib/booked-by-payment';
 import { coord, pickVenueBookingRows, pickVenueBookings, standingVenueBookings, type EventVenueColumns, type VenueBookingRow, type VenueBookingRows } from '@/lib/event-venues';
 import { planGroupLabelForCategory } from '@/lib/lock-impact-inputs';
@@ -460,8 +461,7 @@ export default async function EventDetailsPage({
           ? (VENUE_LABEL[setting] ?? titleCase(setting))
           : null;
     if (row && typedStands) {
-      const shownNow = typed ? `“${typed}”` : 'the address you typed';
-      return { value: row.vendor_name, hint: [`Your Event Hub shows ${shownNow} until this place has an address`, settingWord].filter(Boolean).join(' · '), locked: false };
+      return { value: row.vendor_name, hint: [bookedPlaceLine(typed || 'the place you typed', false), settingWord].filter(Boolean).join(' · '), locked: false };
     }
     if (row) {
       return {

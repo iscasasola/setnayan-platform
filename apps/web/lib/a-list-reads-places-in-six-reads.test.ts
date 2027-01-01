@@ -192,3 +192,9 @@ test('a list that could not be read names no place; an address that could not be
     console.error = said;
   }
 });
+
+test('the hosts read which place their guests see while a paid one has no address', () => {
+  const { bookedPlaceLine } = require('./venue-pin-door') as typeof import('./venue-pin-door');
+  assert.equal(bookedPlaceLine('Typed Hall', false), 'Your Event Hub shows “Typed Hall” until this place has an address');
+  assert.equal(bookedPlaceLine(null, true), 'Booked · follows the booking · pinned on the map');
+});

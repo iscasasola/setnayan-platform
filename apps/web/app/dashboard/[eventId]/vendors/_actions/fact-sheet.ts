@@ -96,6 +96,7 @@ export async function openFactSheet(
                 pinFrom: s.booked.pinFrom ?? null,
                 vendorId: s.booked.vendorId ?? null,
                 pin: s.booked.pin,
+                standsInstead: s.booked.standsInstead ?? null,
               }
             : null,
           choice: s.choice,

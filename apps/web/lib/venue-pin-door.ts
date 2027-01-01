@@ -54,3 +54,10 @@ export function shopPinnedLine(shop: string): string {
 export function shopPinLine(shop: string, pinned: boolean): string {
   return pinned ? shopPinnedLine(shop) : shopUnpinnedLine(shop);
 }
+
+/** What a booked place's row says under its name: that it follows the booking — or, for a paid one nobody could find yet
+ *  (`standingVenueBookings`), which place the guests read until it has an address. */
+export function bookedPlaceLine(standsInstead: string | null | undefined, pinned: boolean): string {
+  if (standsInstead) return `Your Event Hub shows “${standsInstead}” until this place has an address`;
+  return `Booked · follows the booking${pinned ? ' · pinned on the map' : ''}`;
+}

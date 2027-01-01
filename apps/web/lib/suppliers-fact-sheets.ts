@@ -76,6 +76,8 @@ export type PlaceSlot = {
     name: string;
     address: string | null;
     pinned: boolean;
+    /** The typed place guests read while this one has no address. */
+    standsInstead?: string | null;
     /** 📍 Whose pin it is (`lib/venue-pin-door.ts`, owner 2026-10-22) — a shop's is the shop's; a manual supplier's is set on its card. */
     pinFrom?: 'shop' | 'manual' | 'directory' | null;
     /** The booking (`event_vendors.vendor_id`) a manual card's pin is saved through. */

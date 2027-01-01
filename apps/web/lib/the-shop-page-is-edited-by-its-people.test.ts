@@ -279,16 +279,48 @@ test('Marketing moves photos and deletes none', async () => {
   assert.equal((await A.updateVendorProfileField(null, select('delete'))).ok, true);
 });
 
-test('a review is answered by who may, and a reply that wrote nothing is no reply', async () => {
+test('a review is answered by the owner or a Shop Manager, once, and the answer says what happened', async () => {
   const list = readFileSync(join(process.cwd(), 'app/vendor-dashboard/website/_components/review-replies.tsx'), 'utf8');
   assert.match(list, /\) : mine \? \(\s*<ReplyForm/);
   assert.match(list, /\) : !mine \? \(/);
-  assert.match(list, /\{mine \? <FlagForm/);
+  assert.match(list, /\{flags \? <FlagForm/);
+  assert.match(list, /mine=\{manages\} flags=\{owned\}/);
   assert.match(readFileSync(join(process.cwd(), 'app/vendor-dashboard/website/page.tsx'), 'utf8'), /owned=\{seat\.owned\} manages=\{seat\.manages\}/);
+
   const { submitVendorReply } = require('./reviews') as typeof import('./reviews');
-  const db = (rows: unknown[]) => ({ from: () => ({ update: () => ({ eq: () => ({ select: async () => ({ data: rows, error: null }) }) }) }) }) as never;
-  await submitVendorReply(db([{ review_id: 'r' }]), 'r', 'Thank you.');
-  await assert.rejects(submitVendorReply(db([]), 'r', 'Thank you.'), /no row was changed/);
+  const asked: unknown[] = [];
+  const db = (changed: unknown[], stands: unknown) => {
+    const q: Record<string, unknown> = {
+      update: (row: unknown) => (asked.push(row), q), eq: (k: string, v: unknown) => (asked.push([k, v]), q), is: (k: string, v: unknown) => (asked.push([k, v]), q),
+      select: () => q, maybeSingle: async () => ({ data: stands, error: null }),
+      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: changed, error: null }).then(ok),
+    };
+    return { from: () => q } as never;
+  };
+  assert.deepEqual(await submitVendorReply(db([{ couple_user_id: 'c', event_id: 'e' }], null), SHOP, 'r', 'Thank you.'), { posted: true, coupleUserId: 'c', eventId: 'e' });
+  assert.deepEqual(asked, [{ vendor_reply: 'Thank you.' }, ['review_id', 'r'], ['vendor_profile_id', SHOP], ['vendor_reply', null]], 'the reply alone, on this shop’s review, only while there is none');
+  assert.deepEqual(await submitVendorReply(db([], { vendor_profile_id: SHOP, vendor_reply: 'First.' }), SHOP, 'r', 'Second.'), { posted: false, standing: 'First.', otherShop: false });
+  assert.deepEqual(await submitVendorReply(db([], { vendor_profile_id: OTHER, vendor_reply: 'x' }), SHOP, 'r', 'Hi.'), { posted: false, standing: null, otherShop: true });
+  assert.deepEqual(await submitVendorReply(db([], null), SHOP, 'r', 'Hi.'), { posted: false, standing: null, otherShop: false });
+
+  const R = require('../app/vendor-dashboard/reviews/actions') as typeof import('../app/vendor-dashboard/reviews/actions');
+  const post = () => R.postVendorReply(form({ review_id: '44444444-4444-4444-8444-444444444444', reply: 'Thank you.', vendor_profile_id: OTHER }));
+  for (const who of [{ owns: [SHOP] }, { seats: [seat('shop_manager')] }]) {
+    as(who);
+    await post();
+    assert.equal(writes.length, 1);
+    assert.deepEqual(writes[0]!.row, { vendor_reply: 'Thank you.' });
+    assert.equal(writes[0]!.by, 'session');
+    assert.equal(writes[0]!.where.vendor_profile_id, SHOP);
+  }
+  for (const duty of ['marketing', 'helper', 'event_crew', 'account_manager', 'branch_manager'] as const) {
+    as({ seats: [seat(duty)] });
+    assert.match(String((await post())?.message), /owner or a Shop Manager answers/, duty);
+    assert.equal(writes.length, 0, duty);
+  }
+  const action = readFileSync(join(process.cwd(), 'app/vendor-dashboard/reviews/actions.ts'), 'utf8');
+  assert.match(action, /Already answered: “\$\{outcome\.standing\}”/);
+  assert.ok(action.indexOf('if (!outcome.posted) {') < action.indexOf('await emitNotification('), 'the client is told only of a reply that was written');
 });
 
 test('a new card: the page says who makes one before the maker is drawn', () => {

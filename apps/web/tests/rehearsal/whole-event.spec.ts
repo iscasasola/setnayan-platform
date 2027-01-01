@@ -1988,6 +1988,13 @@ test('one whole event, both sides', async ({ browser }) => {
     const page = coordinator.locator('main:visible, [role="main"]:visible').first();
     await expect(page).toContainText('You can look, not move');
     await expect(page).toContainText('Table 1');
+    const hall = (await coordinator.locator('[data-seat-plan-hall]:visible').first().boundingBox())!;
+    const drawnTables = coordinator.locator('[data-seat-plan-hall]:visible [data-plan-table]');
+    await expect(drawnTables).toHaveCount(2);
+    for (const table of await drawnTables.all()) {
+      const t = (await table.boundingBox())!;
+      expect(t.x >= hall.x && t.x + t.width <= hall.x + hall.width + 1, 'each table is drawn inside the hall').toBe(true);
+    }
     await expect(page, 'guest names stay private').not.toContainText(E.guest.lastName);
     check((await page.innerText()).replace(/\s+/g, ' ').slice(0, 300));
   });
@@ -1995,7 +2002,7 @@ test('one whole event, both sides', async ({ browser }) => {
     expect(lookUp(`WITH turned AS (UPDATE public.event_floor_plan SET cocktail_enabled = true WHERE event_id = '${E.eventId}' RETURNING 1) SELECT count(*) FROM turned`).trim(), 'the couple’s plan has a cocktail area').toBe('1');
     await open(coordinator, `${client}/cocktail`);
     await expect(coordinator.locator('[data-their-event-line]:visible').first()).toContainText(E.eventName, LONG);
-    await button(coordinator, 'Add booth').click();
+    await button(coordinator, /^Add booth/).click();
     await coordinator.locator('[data-pick-option="dessert_station"]:visible').first().click();
     const booth = coordinator.locator('[data-cocktail-editor]:visible [role="button"][aria-label$="open its sheet"]');
     await expect(booth).toHaveCount(1, LONG);

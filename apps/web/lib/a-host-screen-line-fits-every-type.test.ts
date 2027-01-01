@@ -19,11 +19,11 @@ test('a refused Budget points at the hosts', () => {
   assert.doesNotMatch(src, /the couple/);
 });
 
-test('an empty Schedule says "the ceremony … reception" to a wedding only', () => {
+test('an empty Schedule says "the ceremony … reception" only where the program has a reception (a wedding, a christening)', () => {
   const src = code('app/dashboard/[eventId]/schedule/page.tsx');
   const i = src.indexOf('start with the ceremony');
   assert.ok(i > 0);
-  assert.match(src.slice(i - 120, i), /eventType === 'wedding'\s*\?\s*'Add your first one above — $/);
+  assert.match(src.slice(i - 120, i), /eventType && RECEPTION_IN_PROGRAM\.includes\(eventType\)\s*\?\s*'Add your first one above — $/);
   assert.match(src, /start with the main part of the day, then add what comes before and after it\./);
 });
 

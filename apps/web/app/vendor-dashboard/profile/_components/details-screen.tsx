@@ -162,6 +162,7 @@ export function DetailsScreen({
                 showProgress={false}
                 asks={asks}
                 ownerOnly={!seat.owned}
+                mayAsk={seat.manages}
               />
               {/* 🗓 "Since" is two lines (owner 2026-10-29, v13 note 1): "In business since" is the row above (their own
                   year, editable, shown on their page); "On Setnayan since" is HERE, read-only — the month the shop
@@ -223,6 +224,7 @@ export function DetailsScreen({
                 showProgress={false}
                 asks={asks}
                 ownerOnly={!seat.owned}
+                mayAsk={seat.manages}
               />
               {seat.owned ? (
                 <>
@@ -261,6 +263,7 @@ export function DetailsScreen({
                 showProgress={false}
                 asks={asks}
                 ownerOnly={!seat.owned}
+                mayAsk={seat.manages}
               />
               {branchBody}
             </div>
@@ -282,6 +285,7 @@ export function DetailsScreen({
                 showProgress={false}
                 asks={asks}
                 ownerOnly={!seat.owned}
+                mayAsk={seat.manages}
               />
               {seat.page ? (
                 <PublicLineCard vendorId={d.vendorId} seat={seat} initialTagline={d.tagline} initialWebsite={d.website} fairWords={d.fairWords} />
@@ -360,7 +364,7 @@ export function DetailsScreen({
 
           <Fold anchor="fix" data="details-fix" title="Something wrong?" line="Ask us to correct it" lead={<RowIcon icon={MessageSquareWarning} />}>
             <div className="pb-4">
-              {seat.owned ? (
+              {seat.manages ? (
               <RequestCorrectionCard
                 currentSlug={d.slug}
                 isVerified={d.isVerified}

@@ -13,11 +13,11 @@ const SCREEN = src('app/vendor-dashboard/profile/_components/details-screen.tsx'
 const PAGE = src('app/vendor-dashboard/profile/page.tsx');
 const BRANCH = src('app/vendor-dashboard/shop/_components/branch-panel.tsx');
 
-test('the owner’s own parts: start date, matches, switches, corrections', () => {
+test('the owner’s own parts: start date, matches, switches', () => {
   assert.match(SCREEN, /\{!seat\.owned \? \(\s*<DatesRow\s+data="details-start-date"[\s\S]*?\) : \(\s*<NotThroughForm action=\{updateBusinessStartDate\}/);
   assert.match(SCREEN, /\{seat\.owned \? \(\s*<>[\s\S]*?<VenueMatchCard[\s\S]*?<\/>\s*\) : \(\s*<p[^>]*>\{MATCHES_ARE_THE_OWNERS\}/);
   assert.match(SCREEN, /\{!seat\.owned \? \(\s*<p[^>]*>\{SWITCHES_ARE_THE_OWNERS\}<\/p>\s*\) : d\.visibilityMeasured \? \(\s*<VisibilityCard/);
-  assert.match(SCREEN, /\{seat\.owned \? \(\s*<RequestCorrectionCard[\s\S]*?\{CORRECTIONS_ARE_ASKED_BY\}/);
+  assert.match(SCREEN, /\{seat\.manages \? \(\s*<RequestCorrectionCard[\s\S]*?\{CORRECTIONS_ARE_ASKED_BY\}/);
 });
 
 test('how clients pay and the branches: the owner and a Shop Manager; the distances: the owner', () => {

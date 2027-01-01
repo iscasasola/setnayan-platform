@@ -53,7 +53,7 @@ export function recordLines(edit: SelfAddedSupplierPrefill | undefined, category
     .split('\n')
     .filter((x) => x.trim()).length;
   const price =
-    Number.isFinite(priceN) && priceN > 0
+    Number.isFinite(priceN) && priceN >= 0 && get('total_cost_php', edit.price) !== '' // ₱0 is a price
       ? `${formatPhp(priceN)}${inc ? ` · ${inc} inclusion${inc === 1 ? '' : 's'}` : ''}`
       : null;
   const addr = get('address', edit.address);

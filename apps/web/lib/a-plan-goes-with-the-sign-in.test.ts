@@ -216,6 +216,24 @@ test('5 · it is said before and after, and where it can’t be done', () => {
   assert.match(read('app/dashboard/_components/secure-account-banner.tsx'), /`Your plan is saved to \$\{email\}`/);
 });
 
+test('a tour seen before the account is not shown again after it', async () => {
+  const c = await carry();
+  const b = browser({ id: 'to', is_anonymous: false, email: 'a@x.test' });
+  const run = async (rows: { user_id: string; tour_seen_keys: string[] | null }[]) => {
+    const written: unknown[] = [];
+    const admin = () =>
+      ({
+        rpc: async () => ({ data: { moved: ['e1'] }, error: null }),
+        from: () => ({ select: () => ({ in: async () => ({ data: rows, error: null }) }), update: (v: unknown) => ({ eq: async (_: string, id: string) => (written.push([id, v]), { error: null }) }) }),
+      }) as unknown as SupabaseClient;
+    assert.deepEqual(await c.deliverPlan({ userId: 'from', session: [] }, 'to', b.client, async () => undefined, jarOf({}), admin), { ok: true, eventId: 'e1' });
+    return written;
+  };
+  assert.deepEqual(await run([{ user_id: 'from', tour_seen_keys: ['a', 'b'] }, { user_id: 'to', tour_seen_keys: ['b', 'c'] }]), [['to', { tour_seen_keys: ['b', 'c', 'a'] }]]);
+  assert.deepEqual(await run([{ user_id: 'from', tour_seen_keys: ['b'] }, { user_id: 'to', tour_seen_keys: ['b', 'c'] }]), [], 'nothing new, nothing written');
+  assert.deepEqual(await run([{ user_id: 'from', tour_seen_keys: ['b'] }]), [], 'an account that could not be read is left alone');
+});
+
 test('6 · every other page that signs in says there is an unsaved plan, and moves nothing', () => {
   const line = read('app/_components/auth/unsaved-plan-line.tsx');
   assert.match(line, /if \(!user\?\.is_anonymous \|\| user\.email\) return;/);

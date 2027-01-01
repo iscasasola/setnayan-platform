@@ -88,3 +88,28 @@ export function plannerInviteRefusal(booking: { category: string | null; status:
   if (!booking || !booking.category || !isCoordinatorTrade([booking.category])) return 'Open your coordinator’s own page to invite them.';
   return isBookedStatus(booking.status) ? null : 'Book your coordinator first. Then you can invite them.';
 }
+
+type StandingSeat = { user_id: string | null; display_label: string | null; invitation_email: string | null };
+type PlannerRow = { vendor_name: string | null; contact_email: string | null };
+
+/**
+ * 🚪 WHO CAN STILL OPEN THE EVENT once a coordinator is booked no more: a seat added by hand is never taken away by itself, so the
+ * page says it stands. `theirs` = the seats that carry this booking's email or name. With none, and the booking ENDED, `these` =
+ * the coordinator seats that no other booking's email or name claims: named, never said to be this coordinator's.
+ */
+export function seatsStillStanding<T extends StandingSeat>(
+  seats: readonly T[],
+  booking: PlannerRow,
+  otherPlanners: readonly PlannerRow[],
+  ended: boolean,
+): { whose: 'theirs' | 'these'; seats: T[] } | null {
+  const carries = (s: T, b: PlannerRow) =>
+    (fold(s.invitation_email) !== null && fold(s.invitation_email) === fold(b.contact_email)) ||
+    (fold(s.display_label) !== null && fold(s.display_label) === fold(b.vendor_name));
+  // A seat is live by its person, never by `accepted_at`.
+  const live = seats.filter((s) => s.user_id);
+  const theirs = live.filter((s) => carries(s, booking));
+  if (theirs.length > 0) return { whose: 'theirs', seats: theirs };
+  const unclaimed = ended ? live.filter((s) => !otherPlanners.some((b) => carries(s, b))) : [];
+  return unclaimed.length > 0 ? { whose: 'these', seats: unclaimed } : null;
+}

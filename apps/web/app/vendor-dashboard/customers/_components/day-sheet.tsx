@@ -185,6 +185,7 @@ export function DaySheet({
                 data={r.kind}
                 title={r.title}
                 line={r.line || undefined}
+                wrap="all"
                 badge={r.badge}
                 href={r.href ?? null}
                 lead={r.kind === 'blocked' ? <RowTile><CalendarX2 strokeWidth={1.75} /></RowTile> : r.kind === 'outside' ? <RowTile><Users strokeWidth={1.75} /></RowTile> : undefined}

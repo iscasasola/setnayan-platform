@@ -124,6 +124,7 @@ export function TodayQuickRow({
   rowKey,
   title,
   line,
+  lineWrap,
   lead,
   aside,
   urgency = null,
@@ -136,6 +137,8 @@ export function TodayQuickRow({
   rowKey: string;
   title: string;
   line: string;
+  /** 'all' = said in full: an event's line names two places, and the second is never cut off. */
+  lineWrap?: 'all';
   lead: ReactNode;
   aside: ReactNode;
   /** v3: the row's level — a tint and an edge while closed, the edge on the card's frame while open. */
@@ -207,6 +210,7 @@ export function TodayQuickRow({
         <Fold
           title={title}
           line={line}
+          lineWrap={lineWrap}
           wrap
           lead={lead}
           aside={aside}

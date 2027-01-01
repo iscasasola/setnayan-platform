@@ -275,6 +275,7 @@ function EventRow({ event, urgency }: { event: TodayEventDay; urgency: TodayUrge
       rowKey={`event-${event.id}`}
       title={w.label}
       line={`${urgency.word} · ${w.line}`}
+      lineWrap="all"
       lead={<RowIcon name="calendar" />}
       urgency={urgency.level}
       attrs={{ 'data-today-event-day': event.id }}

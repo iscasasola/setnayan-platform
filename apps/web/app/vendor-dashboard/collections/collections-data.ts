@@ -1,4 +1,6 @@
 import 'server-only';
+import { readListedPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { onlyMyCrewDays } from '@/lib/crew-days.server';
@@ -397,14 +399,13 @@ export async function loadCollectionsData(
       const pairs = (pairsRes.data ?? []) as Array<{ vendor_service_id: string; event_id: string }>;
       const eventIds = await onlyMyCrewDays(supabase, vendorId, [...albumEvents, ...pairs.map((p) => p.event_id)]);
       if (eventIds.length === 0) return { byEvent: new Map<string, EventFacts>(), byService: new Map<string, string>() };
-      const evRes = await admin.from('events').select('event_id, venue_name, venue_address').in('event_id', eventIds);
-      if (evRes.error) {
-        logQueryError('VendorCollections.eventPlaces', evRes.error, { vendorId }, 'graceful_degrade');
-        return null;
-      }
+      // The places as each client's page says them, behind the same gate: a fee that is due gives none.
+      const listed = await readListedPlaces(vendorId, eventIds.map((eventId) => ({ eventId, booked: true })));
       const byEvent = new Map<string, EventFacts>();
-      for (const e of (evRes.data ?? []) as Array<{ event_id: string; venue_name: string | null; venue_address: string | null }>)
-        byEvent.set(e.event_id, { venue: e.venue_name?.trim() || null, address: e.venue_address?.trim() || null, services: [] });
+      for (const id of eventIds) {
+        const at = listed.get(id) ?? [];
+        byEvent.set(id, { venue: shopPlaceNames(at), address: at.map((p) => p.address).filter(Boolean).join(' · ') || null, services: [] });
+      }
       const places = new Map<string, Set<string>>();
       for (const p of pairs) {
         const f = byEvent.get(p.event_id);

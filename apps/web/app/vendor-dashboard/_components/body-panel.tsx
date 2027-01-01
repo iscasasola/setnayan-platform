@@ -54,7 +54,7 @@ export function BodyPanel({
   /** `data-body-panel` value (the guard's and the lab's anchor). */
   data: string;
   children: ReactNode;
-  /** 2 = a long name wraps to two lines before it is cut (Portfolio's opened collection, owner-approved 9 Nov). */
+  /** 2 = a long name wraps to two lines before it is cut, and the line under it, which may name two places, is said in full (Portfolio's opened collection, owner-approved 9 Nov). */
   titleLines?: 1 | 2;
   /** The body runs edge to edge (Portfolio's full-bleed photo grid); its own rows then keep their 16-px gutters. */
   bleed?: boolean;
@@ -201,7 +201,7 @@ export function BodyPanel({
             <b id={hid} className={`block text-[17px] font-semibold leading-tight text-ink ${titleLines === 2 ? 'line-clamp-2' : 'truncate'}`}>
               {title}
             </b>
-            {sub ? <small className="block truncate text-[13px] text-[color:var(--m-slate-2)]">{sub}</small> : null}
+            {sub ? <small className={`block text-[13px] text-[color:var(--m-slate-2)] ${titleLines === 2 ? 'break-words' : 'truncate'}`}>{sub}</small> : null}
           </span>
           <button
             ref={closeRef}

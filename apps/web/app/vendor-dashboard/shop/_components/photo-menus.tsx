@@ -9,6 +9,7 @@ import { PhotoViewer } from '@/app/_components/gallery/photo-viewer';
 import type { BusinessProfileItem } from '@/lib/vendor-profile';
 import type { PortfolioUploadFacts } from '@/lib/portfolio-upload-facts';
 import { PhotoPickLabel, PortfolioUploadBody } from '../../_components/portfolio-upload';
+import { PHOTOS_ARE_ADDED_BY } from '@/lib/shop-page-editor';
 import { ProfileChecklistEditor } from './profile-checklist-editor';
 import type { ProfileFieldData } from './editable-row';
 
@@ -87,14 +88,14 @@ function UploadRow({ onPick, data }: { onPick: (files: File[]) => void; data: st
   );
 }
 
-export function CoverPhotoMenu({ coverUrl, facts, chooseHref }: { coverUrl: string | null; facts: PortfolioUploadFacts; chooseHref: string }) {
+export function CoverPhotoMenu({ coverUrl, facts, chooseHref }: { coverUrl: string | null; facts: PortfolioUploadFacts | null; chooseHref: string }) {
   const [files, setFiles] = useState<File[] | null>(null);
-  if (files) return <PortfolioUploadBody facts={facts} files={files} coverPick />;
+  if (files && facts) return <PortfolioUploadBody facts={facts} files={files} coverPick />;
   return (
     <div data-photo-menu="cover">
       <ul>
         <SeeRow word="See cover photo" url={coverUrl} album="Cover photo" data="cover-see" />
-        <UploadRow onPick={setFiles} data="cover-upload" />
+        {facts ? <UploadRow onPick={setFiles} data="cover-upload" /> : null}
         <li data-photo-menu-row="cover-choose">
           <Link href={chooseHref} className={`sn-press ${ROW}`}>
             <RowLead icon={Images} />
@@ -102,6 +103,7 @@ export function CoverPhotoMenu({ coverUrl, facts, chooseHref }: { coverUrl: stri
           </Link>
         </li>
       </ul>
+      {facts ? null : <p className="pt-2 text-[12.5px] text-ink/70">{PHOTOS_ARE_ADDED_BY}</p>}
       <p className="pt-2 text-[12.5px] text-ink/70">Your cover goes live when you Apply on Your page.</p>
     </div>
   );

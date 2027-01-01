@@ -37,7 +37,7 @@ test('1 · the page edited in place, in the drawn order', () => {
 
 test('2 · Change cover is the shipped CoverPhotoMenu; the logo the picker, then LogoPhotoMenu', () => {
   assert.match(FACE, /data-shop-change-cover=""/);
-  assert.match(FACE, /<CoverPhotoMenu coverUrl=\{d\.coverUrl\} facts=\{d\.uploadFacts\}/);
+  assert.match(FACE, /<CoverPhotoMenu coverUrl=\{d\.coverUrl\} facts=\{seat\.owned \? d\.uploadFacts : null\}/);
   assert.match(FACE, /<PhotoPickLabel[\s\S]{0,120}data="shop-logo"/);
   assert.match(FACE, /<LogoPhotoMenu logoUrl=\{d\.logoUrl\} logoItem=\{logoItem\} logoFields=\{d\.fields\} isVerified=\{d\.isVerified\} \/>/);
 });
@@ -48,7 +48,7 @@ test('3 · each ✎ opens the shipped /profile editor in a Sheet; About saves th
   const parts = stripComments(readFileSync(join(import.meta.dirname, '_components/shop-face-parts.tsx'), 'utf8'));
   assert.match(parts, /await applyVendorPageDraft\(null, fd\)/);
   assert.match(parts, /fd\.append\('field', 'microsite_about'\)/);
-  assert.match(FACE, /<AboutEditor initial=\{d\.about \?\? ''\}/);
+  assert.match(FACE, /<AboutEditor vendorId=\{d\.uploadFacts\.vendorProfileId\} initial=\{d\.about \?\? ''\}/);
   for (const k of ['name', 'details', 'about']) assert.match(FACE, new RegExp(`openSheet\\('${k}'\\)`), `no ✎ opens ${k}`);
 });
 
@@ -58,9 +58,9 @@ test('4 · the seal is status only — never a button or a link', () => {
 });
 
 test('5 · the gaps come from the checklist; each slot vanishes once filled', () => {
-  assert.match(FACE, /const gaps = d\.checklist\.filter\(\(i\) => !i\.ok && i\.key !== 'logo'\);/);
+  assert.match(FACE, /const gaps = seat\.manages \? d\.checklist\.filter\(\(i\) => !i\.ok && i\.key !== 'logo'\) : \[\];/);
   assert.match(PAGE, /const checklist = businessProfileChecklist\(profile\);/);
-  assert.match(FACE, /\{d\.about === '' \? <Slot word="Add a short About"/, 'the About slot shows over a refused read or written words');
+  assert.match(FACE, /\{d\.about === '' && seat\.page \? <Slot word="Add a short About"/, 'the About slot shows over a refused read or written words');
 });
 
 test('6 · ONE main button and a quiet Share; six tiles, each to its one home', () => {

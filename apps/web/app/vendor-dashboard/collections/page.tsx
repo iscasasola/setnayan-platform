@@ -2,6 +2,8 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { readShopPageSeat } from '@/lib/shop-page-edit.server';
+import { PHOTOS_ARE_ADDED_BY } from '@/lib/shop-page-editor';
 import { GalleryMedia } from '../shop/_components/gallery-media';
 import { loadCollectionsData } from './collections-data';
 import { PortfolioView } from './_components/portfolio-view';
@@ -65,7 +67,7 @@ export default async function YourCollectionsPage({
   // 💬 Send to a chat (ruling 5951): THE card share list's chats — accepted, not removed (`readShareTargets`). An unread
   // list reaches the panel as null, said as such; the post re-checks the chat on the server.
   const chatsRead = readShareTargets(supabase, createAdminClient(), profile.vendor_profile_id).catch(() => ({ status: 'unreadable' as const }));
-  const [d, sp, songs, chatsAnswer] = await Promise.all([loadCollectionsData(supabase, profile, user.id), searchParams, songsRead, chatsRead]);
+  const [d, sp, songs, chatsAnswer, seat] = await Promise.all([loadCollectionsData(supabase, profile, user.id), searchParams, songsRead, chatsRead, readShopPageSeat(supabase, user.id)]);
   const igFlash: { kind: 'ok' | 'error'; message: string } | null = sp.ig_connected
     ? { kind: 'ok', message: 'Instagram connected. Press “Sync now” to pull your posts.' }
     : sp.ig_error
@@ -106,10 +108,14 @@ export default async function YourCollectionsPage({
         albumStats={d.albumStats}
         placesUnread={d.placesUnread}
         // ✋ Long-press select: each photo's stored ref, the photos filed into a client's files, the groups to move to.
-        select={d.select}
+        select={seat.owned ? d.select : null}
         chats={{ targets: chatsAnswer.status === 'ok' ? chatsAnswer.targets : null, share: offerServiceInterest }}
-        uploadFacts={{ vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs }}
+        uploadFacts={seat.owned ? { vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs } : null}
+        photosBy={seat.owned ? null : PHOTOS_ARE_ADDED_BY}
         gallery={
+          !seat.owned ? (
+            <p className="text-sn-base text-ink/70">{PHOTOS_ARE_ADDED_BY}</p>
+          ) : (
           <GalleryMedia
             vendorProfileId={d.vendorId}
             portfolioRefs={d.portfolioRefs}
@@ -124,6 +130,7 @@ export default async function YourCollectionsPage({
             igMedia={d.igMedia}
             igFlash={igFlash}
           />
+          )
         }
       />
     </div>

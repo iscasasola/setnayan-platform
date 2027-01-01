@@ -1,0 +1,248 @@
+/**
+ * THE SHOP'S PAGE IS EDITED BY THE PEOPLE WHOSE ROLE IT IS (six roles, owner 19 Nov 2026: Marketing "Can: edit the shop
+ * page, cards, photos, promos, ads"). The real saves, with the database answered by a stand-in that writes down every
+ * update: who may, which shop it lands on, and that nothing but the page's own columns is ever written.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { VendorDuty } from './vendor-duties';
+
+const SHOP = '11111111-1111-4111-8111-111111111111';
+const OTHER = '22222222-2222-4222-8222-222222222222';
+const ME = '33333333-3333-4333-8333-333333333333';
+
+type Seat = { vendor_profile_id: string; role: string; duty: VendorDuty | null; deactivated_at?: string | null };
+type Write = { by: 'session' | 'server'; table: string; kind: 'update' | 'insert'; row: Record<string, unknown>; where: Record<string, unknown> };
+let owned: string[] = [];
+let seats: Seat[] = [];
+let roleUnread = false;
+let writes: Write[] = [];
+const ROW: Record<string, unknown> = {
+  business_name: 'Sample Studio', business_slug: 'sample-studio', tagline: 'Old line', website: 'https://old.example/', services: ['photo_video'],
+  public_visibility: 'verified', verification_state: 'verified', tier_state: 'pro', tier_expires_at: '2099-01-01T00:00:00Z', portfolio_r2_keys: [], contact_phone: '+639170000000',
+};
+
+function client(by: 'session' | 'server') {
+  const from = (table: string) => {
+    const where: Record<string, unknown> = {};
+    let columns = '';
+    let write: Write | null = null;
+    const answer = () => {
+      if (write) return { data: null, error: null };
+      if (table === 'vendor_team_members') {
+        if (roleUnread && columns.includes('duty')) return { data: null, error: { message: 'no answer' } };
+        return { data: seats.filter((s) => !s.deactivated_at && (!where.vendor_profile_id || s.vendor_profile_id === where.vendor_profile_id)), error: null };
+      }
+      if (table === 'vendor_profiles' && where.user_id) return { data: owned.map((vendor_profile_id) => ({ vendor_profile_id })), error: null };
+      if (table === 'vendor_profiles' || table === 'vendor_profiles_self') return { data: [{ ...ROW, vendor_profile_id: where.vendor_profile_id ?? SHOP }], error: null };
+      return { data: [], error: null };
+    };
+    const one = () => {
+      const a = answer();
+      return { data: Array.isArray(a.data) ? (a.data[0] ?? null) : a.data, error: a.error };
+    };
+    const q: Record<string, unknown> = {
+      select: (c?: string) => ((columns = c ?? ''), q),
+      eq: (k: string, v: unknown) => ((where[k] = v), q),
+      update: (row: Record<string, unknown>) => (writes.push((write = { by, table, kind: 'update', row, where })), q),
+      insert: (row: Record<string, unknown>) => (writes.push((write = { by, table, kind: 'insert', row, where })), q),
+      maybeSingle: async () => one(),
+      single: async () => one(),
+      then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(answer()).then(ok, no),
+    };
+    for (const pass of ['is', 'in', 'or', 'order', 'limit', 'neq', 'not', 'gte', 'lte', 'gt', 'lt', 'ilike', 'contains', 'range', 'filter']) q[pass] = () => q;
+    return q;
+  };
+  return { from, rpc: async () => ({ data: null, error: null }), auth: { getUser: async () => ({ data: { user: { id: ME } } }) } };
+}
+
+{
+  const Module = require('node:module') as { _load: (request: string, ...rest: unknown[]) => unknown };
+  const real = Module._load;
+  Module._load = function (request: string, ...rest: unknown[]) {
+    if (request === 'server-only') return {};
+    if (request === 'next/headers') return { cookies: async () => ({ get: () => undefined, getAll: () => [] }), headers: async () => new Headers() };
+    if (request === 'next/cache') return { revalidatePath: () => undefined, revalidateTag: () => undefined, unstable_cache: (fn: unknown) => fn };
+    if (request === 'next/server') return { after: () => undefined };
+    if (request === '@/lib/supabase/server') return { createClient: async () => client('session') };
+    if (request === '@/lib/supabase/admin') return { createAdminClient: () => client('server') };
+    return real.call(this, request, ...rest);
+  };
+}
+const A = require('../app/vendor-dashboard/actions') as typeof import('../app/vendor-dashboard/actions');
+const L = require('../app/vendor-dashboard/shop/public-line-actions') as typeof import('../app/vendor-dashboard/shop/public-line-actions');
+const G = require('./shop-page-edit.server') as typeof import('./shop-page-edit.server');
+
+const seat = (duty: VendorDuty, at = SHOP): Seat => ({ vendor_profile_id: at, duty, role: duty === 'shop_manager' ? 'admin' : duty === 'account_manager' || duty === 'branch_manager' ? 'agent' : 'viewer' });
+function as(who: { owns?: string[]; seats?: Seat[]; unread?: boolean }) {
+  owned = who.owns ?? [];
+  seats = who.seats ?? [];
+  roleUnread = who.unread ?? false;
+  writes = [];
+}
+
+/** Fields nobody's page save may ever write — the shop's own and Setnayan's. */
+const EXTRA: Record<string, string> = {
+  business_name: 'Another', business_slug: 'another', contact_phone: '+639990000000', contact_email: 'x@y.ph', hq_address: 'Elsewhere', custom_domain: 'x.ph',
+  tier_state: 'enterprise', verification_state: 'verified', public_visibility: 'verified', payment_methods: '[]', user_id: OTHER, vendor_profile_id: OTHER, is_findable: 'true',
+};
+const form = (fields: Record<string, string | string[]>) => {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries({ ...EXTRA, ...fields })) for (const one of [v].flat()) fd.append(k, one);
+  return fd;
+};
+const SAVES: [string, () => Promise<{ ok: boolean; error?: string }>, string[]][] = [
+  ['About, by itself', () => A.updateVendorWebsiteField(null, form({ field: 'microsite_about', microsite_about: 'We film weddings.' })), ['microsite_about']],
+  ['the page, in one Apply', () => A.applyVendorPageDraft(null, form({ field: ['microsite_about', 'business_slug', 'tier_state'], microsite_about: 'We film weddings.' })), ['microsite_about']],
+  ['About, in one Apply', () => A.applyVendorPageDraft(null, form({ field: 'microsite_about', microsite_about: 'We film weddings.' })), ['microsite_about']],
+  ['the video links', () => A.updateVendorProfileField(null, form({ field: 'gallery_videos', gallery_video_links: 'https://youtu.be/dQw4w9WgXcQ' })), ['gallery_video_links', 'gallery_video_titles']],
+  ['the Portfolio’s order', () => A.updateVendorProfileField(null, form({ field: 'portfolio_order', portfolio_section_order: '["page","cards"]' })), ['portfolio_section_order']],
+  ['the one line', () => L.updatePublicLine(null, form({ tagline: 'Films from Luzon' })), ['tagline']],
+];
+
+test('Marketing and a Shop Manager save the page: on the shop the gate found, and only the page’s own columns', async () => {
+  for (const duty of ['marketing', 'shop_manager'] as const) {
+    for (const [what, press, may] of SAVES) {
+      as({ seats: [seat(duty)] });
+      const r = await press();
+      const on = writes.filter((w) => w.table === 'vendor_profiles');
+      if (what.startsWith('the page, in')) {
+        assert.equal(r.ok, false, `${duty}: a field that isn’t the page’s was taken`);
+        assert.equal(on.length, 0);
+        continue;
+      }
+      assert.equal(r.ok, true, `${duty} · ${what}: ${r.error}`);
+      assert.equal(on.length, 1, `${duty} · ${what}`);
+      assert.equal(on[0]!.by, 'server');
+      assert.equal(on[0]!.where.vendor_profile_id, SHOP, 'the shop came from the form');
+      for (const column of Object.keys(on[0]!.row)) assert.ok([...may, 'updated_at'].includes(column), `${duty} · ${what} wrote ${column}`);
+    }
+  }
+});
+
+test('the owner’s own saves name the owner, as before', async () => {
+  for (const [what, press] of SAVES.filter(([w]) => !w.startsWith('the page, in'))) {
+    as({ owns: [SHOP] });
+    const r = await press();
+    assert.equal(r.ok, true, `${what}: ${r.error}`);
+    const on = writes.filter((w) => w.table === 'vendor_profiles');
+    assert.equal(on.length, 1, what);
+    assert.equal(on[0]!.where.vendor_profile_id, SHOP);
+    assert.equal(on[0]!.where.user_id, ME, `${what}: the write no longer names the owner`);
+  }
+});
+
+test('everybody else is refused and told who can; nothing is written', async () => {
+  const no: [string, Parameters<typeof as>[0]][] = [
+    ['Helper', { seats: [seat('helper')] }],
+    ['Event Crew', { seats: [seat('event_crew')] }],
+    ['Account Manager', { seats: [seat('account_manager')] }],
+    ['Branch Manager', { seats: [seat('branch_manager')] }],
+    ['a paused seat', { seats: [{ ...seat('marketing'), deactivated_at: '2026-12-01' }] }],
+    ['Marketing of another shop, standing here as a Helper', { seats: [seat('helper'), seat('marketing', OTHER)] }],
+    ['nobody here', {}],
+  ];
+  for (const [who, standing] of no) {
+    for (const [what, press] of SAVES) {
+      as(standing);
+      const r = await press();
+      assert.equal(r.ok, false, `${who} · ${what} was saved`);
+      assert.equal(writes.length, 0, `${who} · ${what} wrote`);
+      if (/Helper$|Crew|Manager/.test(who)) assert.match(r.error!, /A Shop Manager or Marketing does this/);
+    }
+  }
+});
+
+test('a role that couldn’t be read saves nothing and says so, and never names a role', async () => {
+  for (const [what, press] of SAVES) {
+    as({ seats: [seat('marketing')], unread: true });
+    const r = await press();
+    assert.equal(r.ok, false, what);
+    assert.match(r.error!, /couldn’t check your role just now/);
+    assert.equal(writes.length, 0);
+  }
+});
+
+test('a page drawn for another shop saves nothing', async () => {
+  for (const mine of [{ owns: [SHOP] }, { seats: [seat('marketing')] }]) {
+    as(mine);
+    const r = await A.applyVendorPageDraft(null, form({ field: 'microsite_about', microsite_about: 'x', drawn_for_shop: OTHER }));
+    assert.equal(r.ok, false);
+    assert.match((r as { error: string }).error, /another shop/);
+    assert.equal(writes.length, 0);
+  }
+});
+
+test('the website is the owner’s: the line is saved, the link stays, and the answer says so', async () => {
+  as({ seats: [seat('marketing')] });
+  const r = await L.updatePublicLine(null, form({ tagline: 'Films from Luzon', website: 'new.example' }));
+  assert.ok(r.ok);
+  assert.match(r.note ?? '', /The website link is the owner’s/);
+  assert.deepEqual(Object.keys(writes[0]!.row).sort(), ['tagline', 'updated_at']);
+  as({ seats: [seat('marketing')] });
+  const same = await L.updatePublicLine(null, form({ tagline: 'Films from Luzon', website: 'https://old.example' }));
+  assert.ok(same.ok && !same.note, 'an unchanged link was called refused');
+});
+
+test('the owner’s own fields stay the owner’s', async () => {
+  for (const field of ['business_name', 'contact_phone', 'portfolio', 'portfolio_select']) {
+    as({ seats: [seat('marketing')] });
+    const r = await A.updateVendorProfileField(null, form({ field, value: 'x' }));
+    assert.equal(r.ok, false, field);
+    assert.equal(writes.length, 0, field);
+  }
+});
+
+test('asking Setnayan to change a name is the owner’s and a Shop Manager’s, not Marketing’s', async () => {
+  const ask = () => A.requestProfileCorrection(null, form({ field_key: 'contact_phone', requested_value: '09171234567' }));
+  as({ seats: [seat('marketing')] });
+  const no = await ask();
+  assert.equal(no.ok, false);
+  assert.match((no as { error: string }).error, /owner or a Shop Manager/);
+  assert.equal(writes.length, 0);
+  as({ seats: [seat('shop_manager')] });
+  assert.equal((await ask()).ok, true);
+  assert.deepEqual(writes.map((w) => [w.by, w.table, w.row.vendor_profile_id]), [['server', 'vendor_correction_requests', SHOP]]);
+  as({ owns: [SHOP] });
+  assert.equal((await ask()).ok, true);
+  assert.equal(writes[0]!.by, 'session');
+});
+
+test('the page’s one write refuses a column that isn’t the page’s, whoever asks', async () => {
+  for (const column of Object.keys(EXTRA)) {
+    as({});
+    const r = await G.writeShopPage(client('session') as never, { ok: true, vendorProfileId: SHOP, userId: ME, owned: false, manages: true }, { tagline: 'x', [column]: 'y' });
+    assert.ok(r.error, column);
+    assert.equal(writes.length, 0, column);
+  }
+});
+
+test('a new card: the page says who makes one before the maker is drawn', () => {
+  for (const page of ['new/page.tsx', 'new/[category]/page.tsx']) {
+    const s = readFileSync(join(__dirname, '../app/vendor-dashboard/services', page), 'utf8');
+    const said = s.indexOf('return <WhoMakesACard');
+    assert.ok(said > 0 && said < s.indexOf('loadMakerContext('), `${page}: the maker is read before the role`);
+  }
+});
+
+test('the plan asks Marketing what it asks the owner', async () => {
+  const was = { ...ROW };
+  process.env.VENDOR_TIER_FEATURE_GATE = 'true';
+  Object.assign(ROW, { tier_state: 'free', verification_state: 'unverified', public_visibility: 'hidden' });
+  try {
+    const said: string[] = [];
+    for (const mine of [{ owns: [SHOP] }, { seats: [seat('marketing')] }]) {
+      as(mine);
+      const r = await A.applyVendorPageDraft(null, form({ field: 'microsite_accent', microsite_accent: '#123456' }));
+      assert.equal(r.ok, false);
+      assert.equal(writes.length, 0);
+      said.push((r as { error: string }).error);
+    }
+    assert.equal(said[0], said[1]);
+  } finally {
+    Object.assign(ROW, was);
+    delete process.env.VENDOR_TIER_FEATURE_GATE;
+  }
+});

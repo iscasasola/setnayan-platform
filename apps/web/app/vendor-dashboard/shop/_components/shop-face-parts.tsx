@@ -7,6 +7,7 @@ import { Save } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { MICROSITE_ABOUT_MAX } from '@/lib/vendor-microsite';
 import { useToast } from '@/app/_components/toast/toast-provider';
+import { DRAWN_FOR_SHOP } from '@/lib/shop-page-editor';
 import { applyVendorPageDraft } from '../../actions';
 import { findFairHits } from '@/lib/fair-presentation';
 import { FairNote } from '@/app/_components/fair-note';
@@ -32,7 +33,7 @@ export function ShopOldAnchors() {
  * ✎ ABOUT — Your page's About paragraph, saved by Your page's own action (`applyVendorPageDraft`, the About part only;
  * it still asks fair presentation and the plan). A refusal is said in its own words; nothing else on the page moves.
  */
-export function AboutEditor({ initial, words, onSaved }: { initial: string; words: ClaimWord[] | null; onSaved: () => void }) {
+export function AboutEditor({ vendorId, initial, words, onSaved }: { vendorId: string; initial: string; words: ClaimWord[] | null; onSaved: () => void }) {
   const toast = useToast();
   const [text, setText] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export function AboutEditor({ initial, words, onSaved }: { initial: string; word
     const fd = new FormData();
     fd.append('field', 'microsite_about');
     fd.append('microsite_about', text.trim());
+    fd.set(DRAWN_FOR_SHOP, vendorId);
     setError(null);
     start(async () => {
       const res = await applyVendorPageDraft(null, fd).catch(notThrough);

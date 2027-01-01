@@ -1,5 +1,6 @@
 import { loadStore } from './_components/store-data';
 import { StoreFront } from './_components/store-screens';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Toolkit · Shop · Supplier' };
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,9 @@ export const dynamic = 'force-dynamic';
  * One read (`loadStore`). 🔒 lib/supplier-store.test.ts · shop/store/the-store-is-the-drawing.test.ts
  */
 export default async function ShopStorePage() {
+  const shut = await shopPageLock('Toolkit');
+  if (shut) return shut;
+
   const d = await loadStore();
   return (
     // The Toolkit front takes the body's width (final check B12): its "Included" shelves sit side by side from the

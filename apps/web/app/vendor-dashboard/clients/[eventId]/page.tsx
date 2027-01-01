@@ -196,7 +196,7 @@ import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } 
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole, shopListRefusal } from '@/lib/vendor-role';
 import { RoleNotRead } from '../../_components/role-not-read';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
@@ -2026,6 +2026,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       location: b.location,
       run_state: (b.run_state ?? 'upcoming') as RunOfShowBlock['run_state'],
       actual_start_at: b.actual_start_at ?? null,
+      sort_order: b.sort_order ?? null,
+      parent_block_id: b.parent_block_id,
     }));
 
   // The old "Full timeline / My slots only" lens and its per-moment forms moved into the Schedule view (Step 4b):
@@ -2967,7 +2969,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       eventId={eventId}
       vendorProfileId={profile.vendor_profile_id}
       coupleName={eventName}
-      mayWrite={mayAnswer}
+      mayWrite={worksTheDay}
+      keepsLines={worksTheDay && (await shopListRefusal(supabase, user.id, profile.vendor_profile_id, 'lines')) === null}
     />
   ) : null;
 
@@ -3306,7 +3309,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     quoteWaiting: proposalRowsError || !money ? null : isQuoted && !isAccepted && !lockRequest,
     nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}), ...(nextDueRollup.toAgree ? { toAgree: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
-    handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
+    // Sent by whoever has every client (the send asks it): nobody else is told to.
+    handoverSent: mayBuy && handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
   });
 
   // 💬 THE CHAT STRIP (owner 19 Nov 2026 — the client page is ONE chat that holds everything; `lib/client-chat-strip.ts`).

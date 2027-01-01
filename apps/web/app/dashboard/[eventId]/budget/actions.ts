@@ -728,6 +728,7 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
     return { ok: false, error: 'The supplier said this payment did not arrive, so it stays on record.' };
   }
 
+  await tellIfThisBookingIsAPlace((paymentRow as { vendor_id: string | null }).vendor_id);
   const { data: gone, error } = await supabase
     .from('event_vendor_payments')
     .delete()

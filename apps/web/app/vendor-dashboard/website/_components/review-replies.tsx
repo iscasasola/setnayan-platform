@@ -153,7 +153,7 @@ function VendorGuestReviewCard({ row, vendorName, mine }: { row: GuestReviewRow;
           <p className="mt-2 text-xs text-[color:var(--m-slate-2)]">Your public reply is final — it can’t be edited once posted.</p>
         </div>
       ) : !mine ? (
-        <p className="text-[13px] text-ink/70" data-guest-review-reply="not-yours">{REVIEWS_ARE_ANSWERED_BY}</p>
+        <p className="text-sn-md text-ink/70" data-guest-review-reply="not-yours">{REVIEWS_ARE_ANSWERED_BY}</p>
       ) : (
         <NotThroughForm action={postVendorReply} className="space-y-2 border-t border-[color:var(--m-line)] pt-3" data-guest-review-reply="form">
           <input type="hidden" name="kind" value="guest" />
@@ -221,7 +221,7 @@ function VendorReviewCard({ review, vendorName, mine, flags }: { review: ReviewW
       ) : mine ? (
         <ReplyForm reviewId={review.review_id} />
       ) : (
-        <p className="text-[13px] text-ink/70" data-review-reply="not-yours">{REVIEWS_ARE_ANSWERED_BY}</p>
+        <p className="text-sn-md text-ink/70" data-review-reply="not-yours">{REVIEWS_ARE_ANSWERED_BY}</p>
       )}
     </article>
   );

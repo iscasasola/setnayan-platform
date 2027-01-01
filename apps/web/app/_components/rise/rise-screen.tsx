@@ -141,6 +141,14 @@ export type RiseScreenProps = {
   closing?: boolean;
   /** While true (a purchase in flight) ✕, Esc, Back and an inner close all wait — the screen stays up. */
   busy?: boolean;
+  /**
+   * ⬆ THE SCREEN STANDS FIRST, THEN WHAT IS ON IT — for a whole page drawn inside (`RiseRoute`). A page that was loaded
+   * ahead comes in the same go as the screen, and React puts a part's own full-screen layer (a picked supplier's chat)
+   * on <body> before the screen around it: the screen then stood over the chat, empty, with its Esc and Back in the
+   * wrong order too. So the content is drawn one step after the screen, before anything is painted. Default false: a
+   * part opened by a tap is drawn whole at once.
+   */
+  standsFirst?: boolean;
   /** `data-rise-screen` — the guard's and the lab's anchor. */
   data: string;
   /**
@@ -153,7 +161,7 @@ export type RiseScreenProps = {
   children: ReactNode;
 };
 
-export function RiseScreen({ title, line, pageTitle = false, info, labelledById, actions, thumb, fill: fillProp = false, bare, onClose, closing = false, busy = false, data, kind = 'grow', back, children }: RiseScreenProps) {
+export function RiseScreen({ title, line, pageTitle = false, info, labelledById, actions, thumb, fill: fillProp = false, bare, onClose, closing = false, busy = false, standsFirst = false, data, kind = 'grow', back, children }: RiseScreenProps) {
   const fill = fillProp || Boolean(bare);
   const host = usePortalHost();
   // Opened from inside a Sheet (a hall's floor plan, from its Spaces sheet): the sheet is on the modal layer, so the
@@ -181,10 +189,17 @@ export function RiseScreen({ title, line, pageTitle = false, info, labelledById,
 
   useEffect(() => watchRiseOrigins(), []);
 
+  // On the server and while hydrating (no host yet) the content is drawn in place with the screen, as shipped.
+  const [stands, setStands] = useState(false);
+  useLayoutEffect(() => {
+    if (host) setStands(true);
+  }, [host]);
+  const drawn = !standsFirst || !host || stands;
+
   // 🎬 OPEN — out of the thing you tapped, once the screen stands on <body>.
   useLayoutEffect(() => {
     const el = rootRef.current;
-    if (!el || !host) return;
+    if (!el || !host || !drawn) return;
     originRef.current = riseOriginNow();
     const reduced = prefersReducedMotion();
     const m = riseScreenMotion(rectOf(originRef.current), viewport(), reduced, radiusOf(originRef.current), kindRef.current);
@@ -196,9 +211,9 @@ export function RiseScreen({ title, line, pageTitle = false, info, labelledById,
       playBehind(el, plan, false);
       playGrowParts(riseParts(el), plan, false);
     }
-    // Once, when the portal lands.
+    // Once, when the portal lands with its content (the grow plays the content's own parts).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [host]);
+  }, [host, drawn]);
 
   // ⤵ CLOSE — the same frames played backwards into the same thing, then the caller's onClose.
   const playClose = useCallback(() => {
@@ -311,7 +326,7 @@ export function RiseScreen({ title, line, pageTitle = false, info, labelledById,
         >
           {/* Inside this layer a part that floats at the foot (the supplier's thumb row) stays IN it, never under it. */}
           <InSheet.Provider value>
-            <RiseCloseContext.Provider value={close}>{children}</RiseCloseContext.Provider>
+            <RiseCloseContext.Provider value={close}>{drawn ? children : null}</RiseCloseContext.Provider>
           </InSheet.Provider>
         </div>
       </div>

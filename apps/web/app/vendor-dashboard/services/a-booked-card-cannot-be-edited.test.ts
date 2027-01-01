@@ -52,11 +52,9 @@ test('every card save asks the edit lock before it writes', () => {
   asksBefore(commit, 'commitVendorService', "createAdminClient().rpc('save_vendor_card'");
   assert.match(commit, /if \(!isCreate\) \{\s*const locked = await refuseEditOfBookedCard\(supabase, createAdminClient\(\), profile\.vendor_profile_id, serviceId as string\);\s*if \(locked\) return back\(locked\);/, 'the maker save does not refuse a locked edit');
 
-  // The other two saves of a whole card had no screen left and are gone (31 Dec 2026); a card is changed by one save.
-  assert.doesNotMatch(ACTIONS, /function (updateVendorService|setServiceLinks)\(/);
-  asksBefore(body(ACTIONS, 'export async function setServicePaymentSchedule('), 'setServicePaymentSchedule', ".from('vendor_service_payment_schedules')");
-  asksBefore(body(ACTIONS, 'export async function addServiceTimeSlot('), 'addServiceTimeSlot', ".from('vendor_service_time_slots').insert(");
-  asksBefore(body(ACTIONS, 'export async function deleteServiceTimeSlot('), 'deleteServiceTimeSlot', '.update({ is_active: false');
+  // The saves beside it had no screen left and are gone (31 Dec 2026 and 1 Jan 2027); a card, its payments and its time
+  // slots are changed by one save.
+  assert.doesNotMatch(ACTIONS, /function (updateVendorService|setServiceLinks|setServicePaymentSchedule|addServiceTimeSlot|deleteServiceTimeSlot)\(/);
   asksBefore(body(ADDONS, 'export async function setServiceAddons('), 'setServiceAddons', 'replaceServiceAddons(');
 });
 

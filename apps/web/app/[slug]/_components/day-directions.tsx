@@ -1,6 +1,6 @@
 import { DirectionsMenu } from '@/app/_components/nav-links';
 import { VendorLocationMap } from '@/app/_components/vendor-location-map';
-import { venueSearchQuery, VENUE_ROLE_LABEL, type EventVenue } from '@/lib/event-venues';
+import { venueSearchQuery, venueLabelOf, type EventVenue } from '@/lib/event-venues';
 
 /**
  * 🗺 DIRECTIONS, ON TOP OF THE DAY'S LIVE TAB UNTIL IT BEGINS (owner 2026-09-30,
@@ -44,7 +44,7 @@ export function DayDirections({ venues, button = true }: { venues: readonly Even
         <article key={v.role} data-venue-role={v.role} className="sn-glass-bare space-y-3 rounded-2xl p-6">
           <VendorLocationMap latitude={v.latitude ?? null} longitude={v.longitude ?? null} label={v.name ?? 'the venue'} deferUntilNear />
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-terracotta">
-            {v.role === 'both' ? 'Getting there' : `Getting there · ${VENUE_ROLE_LABEL[v.role]}`}
+            {v.role === 'both' || v.label ? 'Getting there' : `Getting there · ${venueLabelOf(v)}`}
           </p>
           <h3 className="font-serif text-2xl italic leading-tight tracking-tight text-ink">{v.name ?? 'Venue'}</h3>
           {v.address ? <p className="text-sm text-ink/65">{v.address}</p> : null}

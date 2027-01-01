@@ -11,6 +11,7 @@ import { vendorPaywallApplies } from '@/lib/vendor-feature-gate';
 import { getVendorPrices, monthlyPlanPrice } from '@/lib/v2-catalog';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
 import { SpacesScreen } from './_components/spaces-screen';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Spaces' };
 
@@ -24,6 +25,9 @@ export const metadata = { title: 'Spaces' };
  * says so with Try again — never "no spaces yet".
  */
 export default async function SpacesPage() {
+  const shut = await shopPageLock('Spaces');
+  if (shut) return shut;
+
   const supabase = await createClient();
   // One Auth round trip per render (lib/pages-ask-the-account-once.test.ts).
   const user = await getCurrentUser();

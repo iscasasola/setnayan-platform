@@ -18,6 +18,7 @@ import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
 import { loadKindDetails, loadMakerContext } from '@/lib/service-card-maker.server';
 import { quoteReturnPath } from '@/lib/quote-card-return';
 import { getServicePickerSpecialties, getServicePickerTree } from '@/lib/service-picker-tree.server';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'New service' };
 
@@ -40,6 +41,9 @@ export default async function NewServiceCardPage({
 }: {
   searchParams: Promise<{ error?: string; quote?: string; tell?: string; group?: string; tile?: string; tell_error?: string; halls?: string }>;
 }) {
+  const shut = await shopPageLock('New service card');
+  if (shut) return shut;
+
   if (!canvasMakerEnabled()) redirect(SERVICE_PICKER_HREF);
 
   const supabase = await createClient();

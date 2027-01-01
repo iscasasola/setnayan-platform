@@ -27,7 +27,6 @@ const NEED_NOT_ASK: Record<string, string> = {
   'app/(shell)/explore/actions.ts · saveVendorToPicks': 'adds a supplier that is only being considered',
   'app/dashboard/[eventId]/vendors/_actions/unlock-category.ts · unlockCategoryWithInquiry': 'adds suppliers that are only being considered',
   'app/dashboard/[eventId]/vendors/actions.ts · updateVendorCosts': 'writes amounts and counts only',
-  'app/dashboard/[eventId]/vendors/actions.ts · addManualSupplier': 'adds a supplier no shop holds yet; its payments book nothing in the database',
   'app/dashboard/[eventId]/vendors/actions.ts · attachManualVendorToCategory': 'adds a supplier that is only being considered',
   'app/dashboard/[eventId]/vendors/actions.ts · attachMarketplaceVendorToCategory': 'adds a supplier that is only being considered',
   'app/dashboard/[eventId]/vendors/actions.ts · saveSelfAddedPriceBasis': 'writes amounts only',
@@ -79,7 +78,8 @@ function placeWrites(text: string, functions: Set<string>): number[] {
     if (table === 'events') {
       if (verb === 'update' && (TYPED.test(arg) || (notReadable(arg) && TYPED.test(text)))) at.push(m.index);
     } else if (table === 'event_vendor_payments') {
-      if (verb === 'insert') at.push(m.index); // A payment books a supplier that joined by the hosts' link, in the database.
+      // A logged payment books a hand-added supplier, and one taken back or refused no longer does (`lib/booked-by-payment.ts`).
+      if (verb !== 'update' || notReadable(arg) || /\bpayment_refused_at\b/.test(arg)) at.push(m.index);
     } else if (verb === 'delete') at.push(m.index);
     else if (table === 'event_manual_vendors') {
       if (verb === 'update' && (notReadable(arg) || CARD.test(arg))) at.push(m.index);
@@ -116,7 +116,10 @@ function writingFunctions(): Set<string> {
     [...body.matchAll(/\bupdate\s+(?:only\s+)?(?:public\.)?event_vendors\b([^;]*)/gi)].some((u) =>
       /\b(status|archived_at|vendor_name|category|marketplace_vendor_id|manual_vendor_id)\s*=/i.test(u[1]!.split(/\bwhere\b/i)[0]!),
     );
-  const found = new Set([...newest].filter(([, body]) => writes(body)).map(([n]) => n));
+  const pays = (body: string) =>
+    /\b(?:insert\s+into|delete\s+from)\s+(?:public\.)?event_vendor_payments\b/i.test(body) ||
+    [...body.matchAll(/\bupdate\s+(?:only\s+)?(?:public\.)?event_vendor_payments\b([^;]*)/gi)].some((u) => /\bpayment_refused_at\s*=/i.test(u[1]!.split(/\bwhere\b/i)[0]!));
+  const found = new Set([...newest].filter(([, body]) => writes(body) || pays(body)).map(([n]) => n));
   for (let grew = true; grew; ) {
     grew = false;
     for (const [n, body] of newest)
@@ -141,7 +144,7 @@ test('no excuse outlives its door, and none is added by accident', () => {
   assert.deepEqual(Object.keys(NEED_NOT_ASK).filter((k) => !quiet.has(k)), [], 'This door is gone, renamed, or asks now: take it off the list.');
   assert.deepEqual(Object.keys(FUNCTIONS_THAT_NEED_NOT).filter((f) => !FUNCTIONS.has(f)), [], 'This function is gone or writes no such column now: take it off the list.');
   // Only down. Raise it on purpose, with the reason beside the new name.
-  assert.ok(Object.keys(NEED_NOT_ASK).length <= 12, 'A new door that does not ask');
+  assert.ok(Object.keys(NEED_NOT_ASK).length <= 11, 'A new door that does not ask');
   assert.ok(Object.keys(FUNCTIONS_THAT_NEED_NOT).length <= 4, 'A new database function that is not asked about');
   for (const why of [...Object.values(NEED_NOT_ASK), ...Object.values(FUNCTIONS_THAT_NEED_NOT)]) assert.ok(why.length > 15, 'Say why.');
 });
@@ -157,6 +160,8 @@ test('the finder sees each kind of write, and an ask that comes too late', () =>
     "await db.from('events').update({ venue_name: name });",
     "patch.std_film_venue_name = name; await db.from('events').update(patch);",
     "await db.from('event_vendor_payments').insert({ amount });",
+    "await db.from('event_vendor_payments').delete().eq('payment_id', id);",
+    "await db.from('event_vendor_payments').update({ payment_refused_at: now });",
     "await db.rpc('book_it', { id });",
   ]) {
     assert.equal(seen(write), false, write);
@@ -166,6 +171,7 @@ test('the finder sees each kind of write, and an ask that comes too late', () =>
   for (const other of [
     "await db.from('event_vendors').update({ crew_size: 6 }).eq('status', 'contracted');",
     "await db.from('events').update({ estimated_pax: 100 });",
+    "await db.from('event_vendor_payments').update({ schedule_instance_seq: 2 });",
     "await db.from('event_vendors').select('status');",
     "await db.rpc('read_it', { id });",
   ]) assert.equal(seen(other), undefined, other);
@@ -173,7 +179,7 @@ test('the finder sees each kind of write, and an ask that comes too late', () =>
 
 test('the doors this was written for are found', () => {
   const asking = DOORS.filter((d) => d.asks).map((d) => d.key);
-  for (const fn of ['finalizeVendor', 'cancelBookingAsHost', 'recordDeposit', 'vendorAgreeToLock', 'bookVendorAtChatLock', 'moveSupplierToCategory', 'takePackageLineOut', 'saveAllStdContent', 'decideBookingEnd', 'answerDateChange'])
+  for (const fn of ['finalizeVendor', 'cancelBookingAsHost', 'recordDeposit', 'vendorAgreeToLock', 'bookVendorAtChatLock', 'moveSupplierToCategory', 'takePackageLineOut', 'saveAllStdContent', 'decideBookingEnd', 'answerDateChange', 'addManualSupplier', 'logPayment', 'deletePayment', 'refuseVendorPayment'])
     assert.ok(asking.some((k) => k.endsWith(`· ${fn}`)), fn);
   assert.ok(asking.length >= 25, `${asking.length} doors`);
 });

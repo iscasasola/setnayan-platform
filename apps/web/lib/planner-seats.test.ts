@@ -5,8 +5,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { plannerMayBeInvited, plannerSeatsForVendor, PLANNER_SEAT_ROLE } from '@/lib/planner-seats';
+import { plannerInviteRefusal, plannerMayBeInvited, plannerSeatsForVendor, PLANNER_SEAT_ROLE } from '@/lib/planner-seats';
 
 const seat = (id: string, email: string | null, role = PLANNER_SEAT_ROLE) => ({
   id,
@@ -58,4 +60,22 @@ test('a booked planner added by hand can be invited without an email on the book
   const shared = { ...gina, email: 'Gina@example.com ' };
   assert.equal(plannerMayBeInvited(shared, [seat({ display_label: 'x' })], now), false);
   assert.equal(plannerMayBeInvited(shared, [], now), true);
+});
+
+test('the invitation is refused where it is written, unless the coordinator is booked', () => {
+  const row = (over: object = {}) =>
+    ({ vendor_id: 'g', category: 'planner_coordinator', status: 'considering', marketplace_vendor_id: null, manual_vendor_id: 'm', booking_ends: [], date_answers: [], vendor_payments: [], ...over }) as never;
+  assert.match(plannerInviteRefusal(row())!, /^Book your coordinator first/);
+  assert.equal(plannerInviteRefusal(row({ status: 'contracted' })), null);
+  assert.equal(plannerInviteRefusal(row({ vendor_payments: [{ payment_refused_at: null }] })), null, 'a logged payment books one added by hand');
+  assert.ok(plannerInviteRefusal(row({ vendor_payments: [{ payment_refused_at: '2027-01-01' }] })));
+  assert.ok(plannerInviteRefusal(row({ vendor_payments: [{ payment_refused_at: null }], booking_ends: [{ state: 'ended_by_hosts' }] })), 'the hosts left them');
+  assert.ok(plannerInviteRefusal(row({ marketplace_vendor_id: 's', manual_vendor_id: null, vendor_payments: [{ payment_refused_at: null }] })), 'a shop is booked by its status alone');
+  assert.ok(plannerInviteRefusal(row({ category: 'catering', status: 'contracted' })), 'another supplier is not a coordinator');
+  assert.ok(plannerInviteRefusal(null));
+  assert.match(plannerInviteRefusal('unread')!, /couldn’t check/);
+  const action = readFileSync(join(__dirname, '../app/dashboard/[eventId]/hosts/actions.ts'), 'utf8');
+  const body = action.slice(action.indexOf('export async function inviteHost('), action.indexOf('async function requireCoupleMembership'));
+  const asked = body.indexOf('if (refusal) throw');
+  assert.ok(asked > 0 && asked < body.indexOf(".from('event_moderators').insert("), 'the seat is written before the booking is asked');
 });

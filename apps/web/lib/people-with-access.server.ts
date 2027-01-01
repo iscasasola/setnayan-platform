@@ -23,8 +23,6 @@ import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow 
 import { isPlaceholderEmail } from '@/lib/anon-onboarding';
 import { someoneStillAsks } from '@/lib/let-in-first';
 
-/** The statuses that make a booking real (the Hosts page's, `promote-coordinator-card`'s). */
-
 export type AddableGuest = { guestId: string; name: string };
 
 export type PeopleWithAccess =

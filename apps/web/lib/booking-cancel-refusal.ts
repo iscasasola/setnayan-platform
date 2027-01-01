@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { bookingMoneyMoved, MONEY_MOVED_STATUSES, type BookingMoneySignals } from '@/lib/booking-money-moved';
 import { withBookingMoney, type BookingMoneyColumn } from '@/lib/event-vendor-money';
 import { PLAN_PAYMENT_COLUMNS, type PlanPaymentRow } from '@/lib/plan-payments';
+import { hostsLeft } from '@/lib/booked-by-payment';
+import { LEFT_WORDS } from '@/lib/left-supplier';
 import { isOffPlatformSupplier } from '@/lib/supplier-invite-eligibility';
 
 /**
@@ -80,6 +82,7 @@ type BookingRow = BookingMoneySignals & {
   marketplace_vendor_id: string | null;
   deposit_acknowledged_at: string | null;
   deposit_declined_at: string | null;
+  booking_ends?: ReadonlyArray<{ state: string | null }> | null;
 };
 
 /** A log that could not be read refuses. */
@@ -107,8 +110,10 @@ export function cancelRefusalOf(rows: readonly BookingRow[], logged: readonly Lo
   }
   if (payments.length === 0) return null;
   const total = payments.reduce((sum, p) => sum + (Number(p.amount_php) || 0), 0);
+  // ✍️ With no shop nobody could agree to end it, so a host does it alone, on their page. Already left: nothing to add.
+  const leave = !shop && does !== 'release' && !rows.some(hostsLeft) ? ` If they are no longer your supplier, open their page and press “${LEFT_WORDS.press}”: the payment stays.` : '';
   const noun = payments.length === 1 ? 'a payment' : `${payments.length} payments`;
-  return { way: 'budget', message: say.logged(`${noun} to this supplier (₱${total.toLocaleString('en-PH')})`) };
+  return { way: 'budget', message: say.logged(`${noun} to this supplier (₱${total.toLocaleString('en-PH')})`) + leave };
 }
 
 async function readPayments(supabase: SupabaseClient, vendorIds: readonly string[]): Promise<LoggedPayment[]> {
@@ -129,7 +134,7 @@ async function whyNotTakenBack(supabase: SupabaseClient, rows: readonly BookingR
 }
 
 type Row = Omit<BookingRow, BookingMoneyColumn> & { event_vendor_package_id: string | null };
-const COLUMNS = 'vendor_id, status, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, event_vendor_package_id';
+const COLUMNS = 'vendor_id, status, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, event_vendor_package_id, booking_ends:booking_end_asks!booking_end_asks_event_vendor_id_fkey(state)';
 
 /** Where the package stands. Only a host may read it: `null` = it is not theirs to open. */
 async function packageStanding(supabase: SupabaseClient, packageBookingId: string): Promise<string | null> {

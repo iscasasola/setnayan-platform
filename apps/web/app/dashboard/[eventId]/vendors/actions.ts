@@ -9,6 +9,8 @@
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
 import type { BookingEndOutcome } from '@/lib/booking-end';
+import { leftSaid, type LeftSaid } from '@/lib/left-supplier';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { runBookingEnd } from '@/lib/booking-end.server';
 import { formatPhp } from '@/lib/php';
 import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
@@ -4614,6 +4616,8 @@ export type CancelBookingAsHostResult =
   | { status: 'has_logged_payments'; message: string }
   // A booking with a confirmed payment ends by two people (`lib/booking-end.server.ts`); the outcome carries its own words.
   | { status: 'booking_end'; outcome: BookingEndOutcome }
+  // A supplier with no shop here: a host ends it alone, and takes that back alone (`lib/left-supplier.ts`).
+  | { status: 'hosts_left'; outcome: LeftSaid }
   | { status: 'error'; message: string };
 
 const DOWNPAID_STATUSES = new Set<VendorStatus>([
@@ -4666,6 +4670,17 @@ export async function cancelBookingAsHost(
     const outcome = await runBookingEnd(supabase, formData, 'couple');
     if (outcome.ok) revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
     return { status: 'booking_end', outcome };
+  }
+  // "We left this supplier" · "We still have them": the same, for a supplier who has no shop here.
+  const left = formData.get('hosts_left');
+  if (left === 'leave' || left === 'back') {
+    await tellIfThisBookingIsAPlace(vendorIdRaw);
+    const { data, error } = await supabase.rpc(left === 'leave' ? 'hosts_leave_supplier' : 'hosts_still_have_supplier', { p_event_vendor_id: vendorIdRaw });
+    if (error && error.code !== '42501') logQueryError('cancelBookingAsHost (hosts left)', error, { vendor_id: vendorIdRaw });
+    const name = String(formData.get('vendor_name') ?? '').trim() || 'This supplier';
+    const outcome = leftSaid(error ? (error.code === '42501' ? 'not_yours' : null) : (data as { result?: string } | null)?.result, name);
+    if (outcome.ok) revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
+    return { status: 'hosts_left', outcome };
   }
 
   // Read the target row — RLS gates this to host-on-event members. A

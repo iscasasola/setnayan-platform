@@ -35,7 +35,10 @@
 // ============================================================================
 
 import { CoupleBookingEndPanel, CoupleEndAskDoor } from '@/app/_components/booking-end/for-the-couple';
+import { hostsLeft } from '@/lib/booked-by-payment';
 import { BOOKING_END_WORDS, bookingHasEnded } from '@/lib/booking-end';
+import { LEFT_WORDS } from '@/lib/left-supplier';
+import { LeaveSupplierButton, StillHaveSupplierButton } from './_components/left-supplier-buttons';
 import { readBookingEnd } from '@/lib/booking-end.server';
 import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
@@ -407,7 +410,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const { data: vendorRaw, error: vendorErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, event_id, category, vendor_name, contact_email, contact_phone, status, workspace_status, lock_request_state, lock_request_expires_at, deposit_recorded_at, deposit_acknowledged_at, deposit_proof_url, notes, marketplace_vendor_id, manual_vendor_id, event_vendor_package_id, package_role, host_inclusions, covers_plan_groups, category_key, crew_size, crew_meal_covered, created_at, pricing_basis, pax_quote_base',
+      'vendor_id, event_id, category, vendor_name, contact_email, contact_phone, status, workspace_status, lock_request_state, lock_request_expires_at, deposit_recorded_at, deposit_acknowledged_at, deposit_proof_url, notes, marketplace_vendor_id, manual_vendor_id, event_vendor_package_id, package_role, host_inclusions, covers_plan_groups, category_key, crew_size, crew_meal_covered, created_at, pricing_basis, pax_quote_base, booking_ends:booking_end_asks!booking_end_asks_event_vendor_id_fkey(state)',
     )
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
@@ -579,7 +582,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     created_at: string;
     pricing_basis?: string | null;
     pax_quote_base?: number | null;
+    booking_ends?: { state: string | null }[] | null;
   };
+  // The hosts left this supplier, who has no shop here: booked no more, whatever was paid.
+  const left = hostsLeft(ev);
 
   // 📞 Call · Viber under ⋯ (Unichat v3) — the ONE booking check, started here beside the page's other reads; the
   // shop's number is read only once it says yes (`bookedCounterpartyPhone` answers null without it). Fails closed.
@@ -1355,7 +1361,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const paidSoFarFormatted = paidSoFarPhp > 0 ? formatPHP(paidSoFarPhp) : null;
   // Nothing moves the status when a shop confirms the first payment: its own stamp says it (walk, 24 Dec 2026).
   // ✍️ Without a shop the logged payment says it, and books them here as everywhere else (`lib/booked-by-payment.ts`).
-  const firstPaid = ev.marketplace_vendor_id ? ev.status === 'contracted' && Boolean(ev.deposit_acknowledged_at) : paidSoFarPhp > 0;
+  const firstPaid = ev.marketplace_vendor_id ? ev.status === 'contracted' && Boolean(ev.deposit_acknowledged_at) : paidSoFarPhp > 0 && !left;
   const standing = firstPaid && ev.status !== 'delivered' && ev.status !== 'complete' ? 'deposit_paid' : ev.status;
   const stage = inferStage(standing);
 
@@ -1657,6 +1663,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     now: Date.now(),
   };
   const hasEnded = endRead !== null && bookingHasEnded(endRead);
+  // ✍️ Without a shop nobody could agree, so a host ends it alone; the payment they logged stays.
+  const mayLeave =
+    isHost && !shopId && !left && !inPackage && headState === 'booked' && stage !== 'delivered' && Boolean(vendorBudgetSummary?.payments.some((p) => !p.payment_refused_at));
   const endUnread = Boolean(shopId) && !endRead && isHost && moneyMoved;
 
   const heroSection = (
@@ -1718,7 +1727,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               Booked
             </span>
           ) : (
-            <span className="inline-flex shrink-0 items-center rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink/70">{hasEnded ? 'Booking ended' : 'Not booked yet'}</span>
+            <span className="inline-flex shrink-0 items-center rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink/70">{left ? LEFT_WORDS.badge : hasEnded ? 'Booking ended' : 'Not booked yet'}</span>
           )}
         </div>
 
@@ -1774,6 +1783,13 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         {endProps ? <div className="mt-5 empty:hidden"><CoupleBookingEndPanel {...endProps} /></div> : null}
         {endUnread ? <p role="status" className="mt-5 text-sn-base text-ink/80">{BOOKING_END_WORDS.unread}</p> : null}
 
+        {left && isHost ? (
+          <div className="mt-5 space-y-2" data-hosts-left="">
+            <p className="text-sn-base text-ink/80">{LEFT_WORDS.kept(paidSoFarPhp)}</p>
+            <StillHaveSupplierButton eventId={eventId} vendorId={vendorId} vendorName={displayName} />
+          </div>
+        ) : null}
+
         {/* Action row — All services + (cancel | dispute) per status. */}
         <div className="mt-5 flex flex-wrap gap-2">
           <Link
@@ -1798,6 +1814,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               gone, this page is always a third-party vendor relationship, so the
               affordance is always the right one. */}
           {(() => {
+            if (mayLeave) return <LeaveSupplierButton eventId={eventId} vendorId={vendorId} vendorName={displayName} paidPhp={paidSoFarPhp} />;
             // The SAME helper cancelBookingAsHost gates on — so a recorded
             // deposit (deposit_recorded_at, no deposit_paid_php) offers the
             // dispute, never a "Cancel booking" the server can only refuse.
@@ -2211,6 +2228,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           renders the banner once cleared.
         */}
         {!paymentsNotTracked &&
+        !left &&
         scheduleSource !== 'quote' &&
         planProgress.steps !== null &&
         (planProgress.steps.length > 0 || planProgress.clearedAt) ? (
@@ -2234,7 +2252,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         ) : null}
 
         {/* Order & payment status — 3 truthful stages, as ONE line (the frame's "Progress"). */}
-        {paymentsNotTracked ? null : (
+        {paymentsNotTracked || left ? null : (
         <TemplateSection label="Progress" data="progress">
           <ol aria-label="Order and payment status" className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-[14px]">
             {STAGE_ORDER.map((st, idx) => {

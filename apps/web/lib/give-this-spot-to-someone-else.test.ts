@@ -32,10 +32,10 @@ test('the swap rides the release door — no new server action', () => {
 
 test('only a guest who has NOT replied can be swapped', () => {
   const b = body('giveSpotToSomeoneElse');
-  assert.match(b, /rsvp_status !== 'pending'\) back\('swap_replied'\)/, 'a replied guest can be swapped');
+  assert.match(b, /rsvp_status !== 'pending'\) return seatRefused\('swap_replied'\)/, 'a replied guest can be swapped');
   // …and the write itself is scoped to a still-pending row (a reply landing
   // mid-swap cannot be overwritten).
-  assert.match(b, /\.eq\('rsvp_status', 'pending'\);/);
+  assert.match(b, /\.eq\('rsvp_status', 'pending'\)\s*\.select\('guest_id'\);\s*if \(updErr \|\| !given\?\.length\) return seatRefused\('swap_half'\);/);
 });
 
 test('a NEW KEY FIRST, as the couple — and its failure stops everything', () => {
@@ -45,7 +45,7 @@ test('a NEW KEY FIRST, as the couple — and its failure stops everything', () =
   const rename = b.indexOf('first_name: parsed.firstName');
   assert.ok(rotate > -1, 'the swap does not rotate as the couple (a service-role call is refused by the function)');
   assert.ok(rotate < drop && drop < rename, 'the order must be: rotate, then let go of the old account, then rename');
-  assert.match(b.slice(rotate, drop), /back\('swap_failed'\)/, 'a failed rotation does not stop the swap');
+  assert.match(b.slice(rotate, drop), /return seatRefused\('swap_failed'\)/, 'a failed rotation does not stop the swap');
 });
 
 test('the spot is kept, the old person is cleared', () => {
@@ -70,7 +70,7 @@ test('the card offers the swap only to a guest who has not replied', () => {
   // 🔁 One line since 2026-11-02 (`guest-seat-doors.tsx`): Give opens its name field on a tap, only while not replied.
   assert.match(CARD, /<GuestSeatDoors name=\{name\} canGive=\{guest\.rsvp_status === 'pending'\} releaseAction=\{releaseAction\} \/>/);
   const DOORS = stripComments(readFileSync(join(WEB, 'app/dashboard/[eventId]/guests/_components/guest-seat-doors.tsx'), 'utf8'));
-  assert.match(DOORS, /\{canGive && giving \? \(\s*<form action=\{releaseAction\}[^>]*data-give-spot=""/);
+  assert.match(DOORS, /\{canGive && giving \? \(\s*<SafeForm action=\{releaseAction\}[^>]*data-give-spot=""/);
   assert.match(DOORS, /name="swap_name"/);
   assert.match(DOORS, /required/);
 });

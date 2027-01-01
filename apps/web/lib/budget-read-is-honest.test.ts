@@ -314,7 +314,7 @@ test('on a refused read the summary is handed UNKNOWN figures — not legacy num
     'Agreed · Paid · Owed are sums over all three sources: with one refused they are unknown',
   );
   assert.match(src, /partial: ledgerRefused,/, 'and the summary is told the ledger is partial, so it can say so');
-  assert.match(src, /const due: DueNextView = money\s*\?/, 'and Due next is read only from a whole ledger (null says "Couldn’t read")');
+  assert.match(src, /const due: DueNextView =\s*money && plans\s*\?/, 'and Due next is read only from a whole ledger (null says "Couldn’t read")');
 });
 
 test('an unknown figure says "Couldn’t read", and its meter draws no bar', () => {

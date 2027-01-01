@@ -31,6 +31,7 @@ import {
   addBusinessDays,
   countCompleteVendorSlots,
   emptyClientReference,
+  PapersAreTheOwners,
   fetchLatestApplication,
   parsePortfolioRefs,
   parseVerificationState,
@@ -47,12 +48,12 @@ import { DOC_SLOT_KEYS, buildSlotValue } from '@/lib/vendor-verification-slots';
 import { parseRegistrationNumber, UNIQUE_VIOLATION } from '@/lib/vendor-registration-number';
 import { PAIR_COLUMNS } from '@/lib/verification-pairs';
 import { isReadableSlotKey, slotR2Key } from '@/lib/verification-paper-read';
-import { casMerge, fileTypedValues, openSealedSlot, registrationNumberOnPaper, removeFiledPaper, type IntakeReport, type IntakeSlot } from '@/lib/paper-intake';
+import { casMerge, dropWaiting, fileTypedValues, openSealedSlot, registrationNumberOnPaper, removeFiledPaper, type IntakeReport, type IntakeSlot } from '@/lib/paper-intake';
 import { MAX_FILES_PER_INTAKE, deletePaperFile, intakePapers, paperSealKey } from '@/lib/paper-intake.server';
 import { runAutoVerifyOnSubmit } from '@/lib/auto-verify.server';
 import { REGISTRATION_CLAIM_FAILED_ACTION } from '@/lib/verification-checks';
 import { haversineKm } from '@/lib/geo';
-import { manilaDateKey, renewalUploadOpen } from '@/lib/verified-badge';
+import { manilaDateKey, renewalOpenOn } from '@/lib/verified-badge';
 import { seedRenewalDraft } from '@/lib/papers-renewal';
 import {
   LOCKED_IDENTITY_FIELD_KEYS,
@@ -244,8 +245,30 @@ export async function loadInlineDocs(): Promise<InlineDocsPayload> {
 
   const regNumber = await fetchRegistrationNumberState(auth.supabase, auth.vendorProfileId);
 
-  const app = await fetchLatestApplication(auth.supabase, auth.vendorProfileId).catch(() => null);
+  // A read that failed throws, and the screen says it couldn't load them: "none on file" would start a second, empty draft.
+  const app = await fetchLatestApplication(auth.supabase, auth.vendorProfileId);
   const status = (app?.status as ApplicationStatus | undefined) ?? null;
+
+  // 🔁 Approved, and the renewal is open → the same upload place, with last year's good papers kept. Drawn only: the
+  // renewal draft is started by the first upload (`resolveEditableDraft`), never by opening this step.
+  const renewal = status === 'approved' ? await renewalIsOpen(auth.vendorProfileId) : false;
+  // Not read → the screen says it couldn't load the papers, never "Setnayan checked these" over a renewal that is due.
+  if (renewal === null) throw new Error('renewal day not read');
+  if (renewal && app) {
+    const docMap = renewalSeedOf(app);
+    return {
+      ...empty,
+      status: 'draft',
+      editable: true,
+      docMap,
+      seedDisplayUrls: await buildSeedDisplayUrls(docMap, auth.vendorProfileId),
+      vendorComplete: countCompleteVendorSlots(docMap),
+      allComplete: requiredDocsComplete(docMap),
+      registrationNumberRaw: regNumber.raw,
+      registrationNumberNeedsReview: regNumber.needsReview,
+      identityValues: identity.values,
+    };
+  }
 
   // Submitted / approved → read-only view of that application's own docs.
   if (status != null && LOCKED_STATUSES.has(status) && app) {
@@ -311,8 +334,13 @@ export async function loadInlineDocs(): Promise<InlineDocsPayload> {
   };
 }
 
-/** The shop's badge deadline is within the reminder window or past — or the badge is already gone. */
-async function renewalIsOpen(_supabase: SupabaseClient, vendorProfileId: string): Promise<boolean> {
+/** Last year's papers as the renewal keeps them — what the page draws and what an upload starts from are the same. */
+function renewalSeedOf(app: { application_id: string; doc_uploads?: unknown }): DocUploadMap {
+  return seedRenewalDraft(app.doc_uploads as Record<string, unknown> | null, manilaDateKey(new Date()), app.application_id) as DocUploadMap;
+}
+
+/** Is this shop's renewal open (`renewalOpenOn`, the one rule)? `null` = not read. */
+async function renewalIsOpen(vendorProfileId: string): Promise<boolean | null> {
   // Service role, scoped by the session-proved shop id: the deadline is a trust column.
   const { data, error } = await createAdminClient()
     .from('vendor_profiles')
@@ -320,9 +348,21 @@ async function renewalIsOpen(_supabase: SupabaseClient, vendorProfileId: string)
     .eq('vendor_profile_id', vendorProfileId)
     .maybeSingle();
   if (error) logQueryError('inline-docs-actions.ts: renewalIsOpen vendor_profiles', error, { vendor_profile_id: vendorProfileId });
-  if (error || !data) return false;
+  if (error || !data) return null;
   const row = data as { verification_state: string | null; next_renewal_due_at: string | null };
-  return row.verification_state !== 'verified' || renewalUploadOpen(row.next_renewal_due_at);
+  return renewalOpenOn({ verified: row.verification_state === 'verified', dueAt: row.next_renewal_due_at });
+}
+
+const PAPERS_NOT_READ = 'We couldn’t load your papers just now. Try again in a moment. What you filed is still there.';
+const ONLY_THE_OWNER = 'Only the shop’s owner sends its papers.';
+
+/** The latest application, or the words to answer with: a read that failed is never "none on file". */
+async function latestOrWhy(supabase: SupabaseClient, vendorProfileId: string): Promise<{ app: Awaited<ReturnType<typeof fetchLatestApplication>> } | { why: string }> {
+  return fetchLatestApplication(supabase, vendorProfileId).then((app) => ({ app })).catch((err: unknown) => {
+    if (err instanceof PapersAreTheOwners) return { why: ONLY_THE_OWNER };
+    logQueryError('inline-docs-actions.ts: latest application', err, { vendor_profile_id: vendorProfileId });
+    return { why: PAPERS_NOT_READ };
+  });
 }
 
 /**
@@ -335,7 +375,9 @@ async function resolveEditableDraft(
   supabase: SupabaseClient,
   vendorProfileId: string,
 ): Promise<{ ok: true; applicationId: string; docMap: DocUploadMap } | { ok: false; error: string }> {
-  const app = await fetchLatestApplication(supabase, vendorProfileId).catch(() => null);
+  const latest = await latestOrWhy(supabase, vendorProfileId);
+  if ('why' in latest) return { ok: false, error: latest.why };
+  const app = latest.app;
   const status = (app?.status as ApplicationStatus | undefined) ?? null;
   if (status === 'draft' && app) {
     return { ok: true, applicationId: app.application_id, docMap: (app.doc_uploads ?? {}) as DocUploadMap };
@@ -343,12 +385,14 @@ async function resolveEditableDraft(
   // 🔁 RENEWAL (owner 2026-11-14): an APPROVED shop may start a fresh draft —
   // an `annual_renewal` — once its badge deadline is near or past, so the
   // renewed papers go into the same upload place and through the same Submit.
-  if (status === 'approved' && (await renewalIsOpen(supabase, vendorProfileId))) {
+  const renewal = status === 'approved' ? await renewalIsOpen(vendorProfileId) : false;
+  if (renewal === null) return { ok: false, error: PAPERS_NOT_READ };
+  if (renewal) {
     // falls through to the new-draft insert below
   } else if (status != null && LOCKED_STATUSES.has(status)) {
     return {
       ok: false,
-      error: 'Your verification is already submitted — continue on the verification page.',
+      error: 'Your papers are with Setnayan now. You can change them once they’re checked.',
     };
   }
   // Fresh / rejected / withdrawn → start a new draft with the right type.
@@ -381,7 +425,7 @@ async function resolveEditableDraft(
   const seed: DocUploadMap =
     status === 'rejected' ? seedDraftAfterSendBack((app?.doc_uploads ?? {}) as DocUploadMap)
       : status === 'approved' && app
-        ? (seedRenewalDraft(app.doc_uploads as Record<string, unknown> | null, manilaDateKey(new Date()), app.application_id) as DocUploadMap)
+        ? renewalSeedOf(app)
         : {};
   const { data: inserted, error } = await supabase
     .from('vendor_verification_applications')
@@ -496,6 +540,8 @@ function parsePortfolioField(raw: FormDataEntryValue | null): string[] {
  *   intent=intake · r2_refs=[…1–3 refs]   → read each file IN THE REQUEST,
  *       file it under the paper it is, delete what is not kept, and answer with
  *       one report per file / page (`lib/paper-intake.ts`).
+ *   intent=intake · waiting=1             → read the files kept while the reader was away ("Read them now"); the
+ *       server knows which (`waiting_to_read`), nothing comes from the form.
  *   intent=typed · slot_key · typed_json  → after the third unclear try only:
  *       store the supplier's typed details beside the kept file. The slot stays
  *       MANUAL: typed values never verify anything.
@@ -520,13 +566,15 @@ async function paperIntakeIntent(
     } catch {
       refs = [];
     }
-    if (refs.length === 0) return { ok: false, error: 'Choose a paper to upload.' };
+    const waiting = formData.get('waiting') === '1';
+    if (refs.length === 0 && !waiting) return { ok: false, error: 'Choose a paper to upload.' };
     if (refs.length > MAX_FILES_PER_INTAKE) return { ok: false, error: 'Upload up to four papers at a time.' };
     const res = await intakePapers({
       admin,
       applicationId: draft.applicationId,
       vendorProfileId: auth.vendorProfileId,
       r2Refs: refs,
+      waiting,
     });
     if (!res.ok) return { ok: false, error: res.error };
     return { ...(await countsFor(admin, draft.applicationId)), ok: true, reports: res.reports };
@@ -584,8 +632,12 @@ async function removePaperIntent(
   formData: FormData,
 ): Promise<DocSlotSaveResult> {
   const slot = String(formData.get('slot_key') ?? '').trim();
-  if (!isReadableSlotKey(slot)) return { ok: false, error: 'Unknown paper.' };
-  const app = await fetchLatestApplication(auth.supabase, auth.vendorProfileId).catch(() => null);
+  // 📥 …or a file that is kept and not read yet, named by its own key.
+  const waitingRef = String(formData.get('waiting_ref') ?? '').trim();
+  if (!waitingRef && !isReadableSlotKey(slot)) return { ok: false, error: 'Unknown paper.' };
+  const latest = await latestOrWhy(auth.supabase, auth.vendorProfileId);
+  if ('why' in latest) return { ok: false, error: latest.why };
+  const app = latest.app;
   if (!app || app.status !== 'draft') {
     return { ok: false, error: 'Your papers are with Setnayan now, so they can’t be removed.' };
   }
@@ -614,7 +666,11 @@ async function removePaperIntent(
       const { data, error } = await q.select('application_id');
       return !error && Array.isArray(data) && data.length === 1;
     },
-    merge: (cur) => removeFiledPaper(cur, slot),
+    merge: (cur) => {
+      if (!waitingRef) return removeFiledPaper(cur, slot as Parameters<typeof removeFiledPaper>[1]);
+      const { next, gone } = dropWaiting(cur, waitingRef);
+      return gone[0] ? { removed: true as const, next, r2Key: gone[0] } : { removed: false as const, next };
+    },
   });
   if (!out) return { ok: false, error: 'That paper couldn’t be removed just now — try again.' };
   if (!out.removed) return { ...(await countsFor(admin, applicationId)), ok: true };
@@ -935,7 +991,20 @@ export async function submitInlineForReview(
   const auth = await requireVendorId();
   if (!auth) return { ok: false, error: 'Please sign in again.' };
 
-  const app = await fetchLatestApplication(auth.supabase, auth.vendorProfileId).catch(() => null);
+  let latest = await latestOrWhy(auth.supabase, auth.vendorProfileId);
+  if ('why' in latest) return { ok: false, error: latest.why };
+  // 🔁 A renewal whose papers are all still good has nothing to upload: this press starts its draft and sends it.
+  if (latest.app?.status === 'approved') {
+    const open = await renewalIsOpen(auth.vendorProfileId);
+    if (open === null) return { ok: false, error: PAPERS_NOT_READ };
+    if (open) {
+      const draft = await resolveEditableDraft(auth.supabase, auth.vendorProfileId);
+      if (!draft.ok) return { ok: false, error: draft.error };
+      latest = await latestOrWhy(auth.supabase, auth.vendorProfileId);
+      if ('why' in latest) return { ok: false, error: latest.why };
+    }
+  }
+  const app = latest.app;
   if (!app || app.status !== 'draft') {
     return { ok: false, error: 'Nothing to submit yet — upload your documents first.' };
   }
@@ -968,16 +1037,23 @@ export async function submitInlineForReview(
   const fromState = flip.fromState;
 
   // ── Step 2: the application row ───────────────────────────────────────────
-  const { error: updErr } = await auth.supabase
+  // 📥 Files kept and never read are not part of what is sent: they leave the row in the same write (which then holds
+  // only if nothing else changed the papers meanwhile), and are deleted once it landed.
+  const unread = dropWaiting(app.doc_uploads, null);
+  let send = auth.supabase
     .from('vendor_verification_applications')
     .update({
       status: 'pending_review',
       submitted_at: nowIso,
       sla_due_at: addBusinessDays(now, 5).toISOString(),
       updated_at: nowIso,
+      ...(unread.gone.length > 0 ? { doc_uploads: unread.next } : {}),
     })
     .eq('application_id', app.application_id);
-  if (updErr) {
+  if (unread.gone.length > 0) send = send.eq('updated_at', app.updated_at);
+  const { data: sentRows, error: updErr } = await send.select('application_id');
+  const changedMeanwhile = !updErr && unread.gone.length > 0 && (sentRows ?? []).length === 0;
+  if (updErr || changedMeanwhile) {
     if (flip.changed) {
       await revertVendorPendingReview(createAdminClient(), {
         vendorProfileId: auth.vendorProfileId,
@@ -986,8 +1062,10 @@ export async function submitInlineForReview(
         nowIso,
       });
     }
+    if (!updErr) return { ok: false, error: 'Your papers changed just now. Press Submit again.' };
     return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · submit papers', updErr) };
   }
+  await Promise.all(unread.gone.map((k) => deletePaperFile(k, auth.vendorProfileId)));
 
   // Audit + admin fan-out — never blocks the submit that landed. Written with the server's access, because the log
   // takes no line from a shop's own session; the shop and the person are the ones `requireVendorId` proved.
@@ -1212,7 +1290,9 @@ async function confirmPermitPin(
   }
   const key = paperSealKey();
   if (!key) return { ok: false, error: 'This can’t be saved just now. Try again in a minute.' };
-  const app = await fetchLatestApplication(auth.supabase, auth.vendorProfileId).catch(() => null);
+  const latest = await latestOrWhy(auth.supabase, auth.vendorProfileId);
+  if ('why' in latest) return { ok: false, error: latest.why };
+  const app = latest.app;
   const permit = app ? openSealedSlot('mayors_permit', (app.doc_uploads as Record<string, unknown> | null)?.mayors_permit, key) : null;
   const proposal = (app?.doc_uploads as Record<string, IntakeSlot | undefined> | null)?.mayors_permit?.pin_proposal ?? null;
   if (!permit || !proposal) return { ok: false, error: 'There is no address from your permit to confirm.' };

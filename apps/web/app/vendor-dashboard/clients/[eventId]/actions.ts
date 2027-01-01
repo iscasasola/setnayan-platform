@@ -1,5 +1,6 @@
 'use server';
 
+import { runBookingEnd } from '@/lib/booking-end.server';
 import { NO_FIRST_PAYMENT_WORDS } from '@/lib/first-payment-once';
 import { whyNoFirstPayment } from '@/lib/first-payment-there.server';
 import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
@@ -12,6 +13,7 @@ import { papicCardHref } from '@/lib/papic-home-href';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
@@ -1624,6 +1626,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
+  const placesRead = tellIfThisBookingIsAPlace(eventVendorId);
   const booking = await readBookingAsked(eventVendorId);
   if (!booking || !(await mayChangeClient(supabase, user.id, booking.shopId, booking.eventId))) {
     redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=${booking === undefined ? 'error' : 'not_your_client'}`);
@@ -1702,7 +1705,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   // The card draws "Settle ₱X to accept" in Agree's place; this is the server half — a hidden button is not a gate.
   // An unreadable bill list refuses nothing (fail open, as every fee read does).
   {
-    const bills = await fetchDueFeeBills(supabase, user.id);
+    const bills = await fetchDueFeeBills(supabase, user.id, booking.shopId);
     if (bills !== FEE_BILLS_UNREADABLE && overdueTopUps(bills, manilaTodayYmd()).length > 0) {
       redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=top_up_owed`);
     }
@@ -1775,6 +1778,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   // THE YES IS TO THE PRICE THAT WAS SHOWN: the database compares it with the row it books, in the same transaction, and
   // another price takes the whole yes back (`price_changed`). A page from before the field posts none and goes on as it did.
   const priceSeen = priceSeenOf(formData.get(PRICE_SEEN_FIELD));
+  await placesRead;
   const { data, error } =
     priceSeen === null
       ? await supabase.rpc('vendor_agree_to_lock', {
@@ -1896,8 +1900,8 @@ export async function vendorAgreeToLock(formData: FormData) {
           // the one message they are guaranteed to receive about this agreement
           // is the message that has to say so.
           body: narrowedDate
-            ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. They will send you their payment details next.`
-            : `${vendorName} agreed to your booking. They will send you their payment details next.`,
+            ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. Open it to see what comes next.`
+            : `${vendorName} agreed to your booking. Open it to see what comes next.`,
           relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
@@ -2207,7 +2211,19 @@ async function answerDeletionRequest(formData: FormData, agree: boolean) {
  * ⚠ THE EVENT IS READ OFF THE ROW, NEVER FROM THE FORM — the function returns
  * it. Every outcome ends on a named flag the Today page says out loud.
  */
-export async function vendorAnswerDateChange(formData: FormData) {
+export async function vendorAnswerDateChange(formData: FormData): Promise<void> {
+  // The other answer about a booked day: the booking ends (`lib/booking-end.server.ts`). It answers in place, as
+  // `vendorAskForPayment` does with `inline=1`; the declared return stays a form action's.
+  if (formData.get('booking_end')) {
+    const outcome = await runBookingEnd(await createClient(), formData, 'shop');
+    if (outcome.ok) {
+      revalidatePath('/vendor-dashboard');
+      revalidatePath('/vendor-dashboard/customers');
+      revalidatePath('/vendor-dashboard/booking-fees');
+      revalidatePath('/vendor-dashboard/clients/[eventId]', 'page');
+    }
+    return outcome as unknown as void;
+  }
   const eventVendorId = formData.get('vendor_id');
   const answer = formData.get('answer');
   if (typeof eventVendorId !== 'string' || !eventVendorId || !isSupplierDateAnswer(answer)) {

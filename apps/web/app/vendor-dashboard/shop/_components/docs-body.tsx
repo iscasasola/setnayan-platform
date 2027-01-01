@@ -6,7 +6,6 @@ import { Link2, Plus, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import {
-  APPLICATION_STATUS_LABEL,
   VENDOR_DOC_SLOTS,
   parseSocialLinks,
   type DocUpload,
@@ -58,9 +57,7 @@ export function DocsBody({
           className="rounded-lg border border-dashed p-3 text-xs"
           style={{ borderColor: 'var(--m-line)', color: 'var(--m-slate)' }}
         >
-          Your application is{' '}
-          <strong>{payload.status ? APPLICATION_STATUS_LABEL[payload.status] : 'submitted'}</strong>
-          , so documents are locked while we review.
+          {payload.status === 'approved' ? 'Setnayan checked these.' : <>Sent to Setnayan. You can change them once they&rsquo;re checked.</>}
         </p>
       ) : null}
 

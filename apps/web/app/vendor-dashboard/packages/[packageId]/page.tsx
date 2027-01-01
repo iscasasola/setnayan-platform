@@ -96,6 +96,7 @@ export default async function EditPackagePage({
   let initial = EMPTY;
   let version: string | undefined;
   let frozen = false;
+  let live = false;
 
   if (!isNew) {
     // ONE loader, shared with the save action. Both call sites used to run
@@ -128,6 +129,7 @@ export default async function EditPackagePage({
     frozen = bookings > 0;
     initial = read.loaded.draft;
     version = read.loaded.version;
+    live = read.loaded.isActive;
   }
 
   return (
@@ -139,6 +141,7 @@ export default async function EditPackagePage({
       initial={initial}
       version={version}
       frozen={frozen}
+      live={live}
       canonicalServices={CANONICAL_SERVICES}
       closeHref={closeHref}
       now={new Date().toISOString()}

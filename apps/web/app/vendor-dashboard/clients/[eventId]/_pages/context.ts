@@ -27,6 +27,8 @@ export type PickedPageContext = {
   viewerUserId: string;
   /** This shop's conversation on this event, when there is one. */
   threadId: string | null;
+  /** No conversation came back for somebody whose role may not open every chat: there may be one they can't see. */
+  threadMayBeHidden?: boolean;
   /** The event's display name, or "This couple". */
   eventName: string;
   stage: PickedClientStage;
@@ -59,10 +61,16 @@ export type PickedPageContext = {
   theirEventColumn?: { open: TheirEventPart | null; brief: TheirEventPartBrief; group: BookingGroupRead } | null;
   /** 🖥 The booked coordinator: the hosts' dashboard in the right column — rows, the event's date and place line. */
   coordinatorPane?: { rows: readonly CoordinatorRow[]; dateLine: string | null; placeLine: string | null } | null;
+  /** A booked coordinator the hosts haven't let in: said on the chat and on Details. */
+  notOpenYet?: ReactNode;
   /** What the answer just given to a booking ask did (booked and who pays the fee, or why not): the first thing on Details. */
   answerSaid?: ReactNode;
+  /** What happened on this booking so far, newest first: Details shows it folded under Agreed now. */
+  happened?: ReactNode;
   /** What waits for the shop's answer (a booking ask, a date change, a removal), right after it. */
   waitsOnYou?: ReactNode;
+  /** This client's booking ended and there is no other. */
+  bookingEnded?: boolean;
   /** 🧾 Details › Agreed now's plain rows (Venue · Hosts · Coordinator · Supplier · Stage) — `agreedFacts`, part G. */
   agreedFacts?: readonly { label: string; value: string }[];
 };

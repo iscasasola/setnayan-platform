@@ -13,6 +13,8 @@ import {
 import { bookingFeeNoticeCopy } from '@/lib/booking-fee-disclosure';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { myShopsFeeOrderIds } from '@/lib/shop-fee-pay.server';
+import { readBillsOnHold, readBillsSent } from '@/lib/payment-so-far.server';
+import { asksToBePaid } from '@/lib/payment-so-far';
 import { readInChunks } from '@/lib/read-all-pages';
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { feeOrdersToEmail } from '@/lib/booking-fee-top-up';
@@ -27,7 +29,7 @@ import { feeOrdersToEmail } from '@/lib/booking-fee-top-up';
  */
 
 const FEE_ORDER_SELECT =
-  'order_id,public_id,event_id,user_id,service_key,description,requested_total_php,confirmed_total_php,status,reference_code,admin_notes,created_at,updated_at';
+  'order_id,public_id,event_id,user_id,vendor_profile_id,service_key,description,requested_total_php,confirmed_total_php,status,reference_code,admin_notes,created_at,updated_at';
 
 /**
  * The caller's OWN booking-fee orders, newest first. Uses the CALLER-scoped
@@ -39,10 +41,16 @@ const FEE_ORDER_SELECT =
  * yet." to a shop that may owe one (S41, reads-are-honest).
  */
 export const FEE_ORDERS_UNREADABLE = 'unreadable' as const;
+type FeeOrderRow = OrderRow & { vendor_profile_id: string | null };
 
+/**
+ * `shop` is the shop the reader stands in: a person who owns one shop and runs another reads each shop's bills in that shop,
+ * never the two together. A bill from before orders named their shop stays in every list. `null` = every bill of this login.
+ */
 export async function fetchVendorFeeOrders(
   supabase: SupabaseClient,
   userId: string,
+  shop: string | null,
 ): Promise<OrderRow[] | typeof FEE_ORDERS_UNREADABLE> {
   const [own, shops] = await Promise.all([
     supabase
@@ -60,28 +68,63 @@ export async function fetchVendorFeeOrders(
     logQueryError('vendor-booking-fees: own fee orders', own.error ?? shops.error);
     return FEE_ORDERS_UNREADABLE;
   }
-  const mine = (own.data ?? []) as OrderRow[];
+  const here = (rows: FeeOrderRow[]): OrderRow[] => (shop === null ? rows : rows.filter((o) => !o.vendor_profile_id || o.vendor_profile_id === shop));
+  const mine = (own.data ?? []) as FeeOrderRow[];
   const seen = new Set(mine.map((o) => o.order_id));
   const others = shops.ids.filter((id) => !seen.has(id));
-  if (others.length === 0) return mine;
-  const rest = await readInChunks<OrderRow>(others, (part) => supabase.from('orders').select(FEE_ORDER_SELECT).in('order_id', part));
+  if (others.length === 0) return here(mine);
+  const rest = await readInChunks<FeeOrderRow>(others, (part) => supabase.from('orders').select(FEE_ORDER_SELECT).in('order_id', part));
   if (rest.error) {
     logQueryError('vendor-booking-fees: fees of the shops they run', rest.error);
     return FEE_ORDERS_UNREADABLE;
   }
-  return [...mine, ...rest.rows].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  return here([...mine, ...rest.rows]).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
+/**
+ * THE OTHER SHOPS OF THIS PERSON THAT HAVE A FEE TO PAY, by name. The list shows one shop's bills, so somebody standing in
+ * the wrong shop read "Nothing to pay yet" over a due day. Only shops they own or run as Shop Manager (the database says
+ * which bills those are). `shops` = the shops of this login, as the account sheet lists them. A read that fails names none.
+ */
+export async function otherShopsWithAFee(
+  supabase: SupabaseClient,
+  userId: string,
+  here: string | null,
+  shops: ReadonlyArray<{ vendor_profile_id: string; business_name: string }>,
+  admin: () => SupabaseClient = createAdminClient,
+): Promise<Array<{ id: string; name: string }>> {
+  const others = shops.filter((s) => s.vendor_profile_id !== here);
+  if (others.length === 0) return [];
+  const run = await myShopsFeeOrderIds(supabase);
+  const bills = run.error ? null : await readInChunks<FeeOrderRow>(run.ids, (part) => supabase.from('orders').select(FEE_ORDER_SELECT).in('order_id', part));
+  if (!bills || bills.error) {
+    logQueryError('vendor-booking-fees: fees of the other shops', run.error ?? bills?.error);
+    return [];
+  }
+  const due = bills.rows.filter((o) => isFeeOrderPayable(o.status) && others.some((s) => s.vendor_profile_id === o.vendor_profile_id));
+  if (due.length === 0) return [];
+  // Sent already, or on hold: not one to pay, as on the list itself.
+  const sent = await readBillsSent(admin(), due, userId);
+  const asks = new Set(due.filter((o) => asksToBePaid(sent.get(o.order_id)?.sent)).map((o) => o.vendor_profile_id));
+  return others.filter((s) => asks.has(s.vendor_profile_id)).map((s) => ({ id: s.vendor_profile_id, name: s.business_name }));
 }
 
 /** Count of the caller's DUE (payable) fee orders — drives the doorway gate. */
 export async function countDueVendorFeeOrders(
   supabase: SupabaseClient,
   userId: string,
+  shop: string | null,
+  /** The server's client: which of these bills are on hold is not a shop's to read. */
+  admin: () => SupabaseClient = createAdminClient,
 ): Promise<number> {
-  const orders = await fetchVendorFeeOrders(supabase, userId);
+  const orders = await fetchVendorFeeOrders(supabase, userId, shop);
   // Unreadable → 0 hides only the DOORWAY; the reason is already logged above,
   // and the booking-fees page itself says it could not load.
   if (orders === FEE_ORDERS_UNREADABLE) return 0;
-  return orders.filter((o) => isFeeOrderPayable(o.status)).length;
+  const due = orders.filter((o) => isFeeOrderPayable(o.status));
+  // A bill on hold has nothing to pay now.
+  const held = due.length > 0 ? await readBillsOnHold(admin(), due) : null;
+  return due.filter((o) => !held?.has(o.order_id)).length;
 }
 
 /** Split the caller's fee orders into the three surfacing buckets. */
@@ -244,8 +287,8 @@ async function readFeeChargeKinds(
   ];
   if (chargeIds.length === 0) return [];
   // 🤝 A booking registered after the event is told once, at the yes, and never chased (owner 26 Dec 2026): not read here,
-  // so not emailed.
-  const { data, error } = await admin.from('booking_fee_charges').select('charge_id,kind').in('charge_id', chargeIds).is('work_credit_id', null);
+  // so not emailed. Nor is a bill whose booking ended: nothing is to pay on it.
+  const { data, error } = await admin.from('booking_fee_charges').select('charge_id,kind').in('charge_id', chargeIds).is('work_credit_id', null).is('booking_ended_at', null);
   if (error) {
     logQueryError('vendor-booking-fees: charge kinds (sweep skipped, nobody emailed)', error);
     return null;

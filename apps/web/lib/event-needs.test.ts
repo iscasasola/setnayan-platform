@@ -22,6 +22,7 @@ import {
   setupPatchFromNeeds,
   switchOnRows,
   toggleNeed,
+  SWITCH_ON_LABEL,
 } from './event-needs';
 
 /** The twenty types that ship (prod `event_type_vocab`, measured 2026-10-18). */
@@ -172,3 +173,7 @@ test('a dropped stage never opens a blank Maker — the RSVP stage lands on the 
 function STAGES_HIDDEN(n: Parameters<typeof needsHidesStage>[1]): string[] {
   return ['save_the_date', 'rsvp-stage', 'rsvp', 'event', 'editorial'].filter((s) => needsHidesStage(s, n));
 }
+
+test('Home offers the replies, not a guest list: the Guests tab is on every bar', () => {
+  assert.equal(SWITCH_ON_LABEL.guests, 'Guest replies');
+});

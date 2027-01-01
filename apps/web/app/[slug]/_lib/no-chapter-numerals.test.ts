@@ -78,7 +78,8 @@ test('sanity: the sections the owner named by number render only their title', (
   const cases: Array<[file: string, title: string]> = [
     ['schedule-widget.tsx', 'The program'],
     ['dress-code-widget.tsx', 'Dress code'],
-    ['entourage-section.tsx', 'The entourage'],
+    // The title is a prop now — "The entourage", or "The pallbearers" at a wake (owner 30 Dec 2026, `entourageWord`).
+    ['entourage-section.tsx', '\\{heading\\}'],
     ['rsvp-widget.tsx', 'Reply'],
     ['our-story.tsx', 'Our story'],
     ['our-photos-widget.tsx', 'Memories'],

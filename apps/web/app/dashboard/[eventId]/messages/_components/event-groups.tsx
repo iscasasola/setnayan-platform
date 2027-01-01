@@ -70,7 +70,7 @@ export function GroupsList({
   toOpen = [],
   eventId = '',
   openFailed = false,
-  only = false,
+  under = 'Suppliers',
 }: {
   rows: readonly GroupListRow[] | null;
   newGroup: string | null;
@@ -78,8 +78,8 @@ export function GroupsList({
   toOpen?: readonly GroupToOpen[];
   eventId?: string;
   openFailed?: boolean;
-  /** Nothing stands under it: a shop's teammate who has groups and no clients. */
-  only?: boolean;
+  /** The heading of the list that follows; null when nothing does (a shop's teammate with groups and no clients). */
+  under?: string | null;
 }) {
   return (
     <section aria-labelledby="chats-groups-head" className="mb-2" data-chats-groups="">
@@ -171,7 +171,7 @@ export function GroupsList({
           })}
         </ul>
       )}
-      {only ? null : <h3 className={GROUP_HEAD}>Suppliers</h3>}
+      {under ? <h3 className={GROUP_HEAD}>{under}</h3> : null}
     </section>
   );
 }

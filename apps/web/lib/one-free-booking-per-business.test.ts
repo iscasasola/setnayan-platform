@@ -73,7 +73,7 @@ test('3 · the supplier reads why — and never "was on us; this would be number
   assert.doesNotMatch(`${projected.detail} ${projected.more ?? ''}`, /this would be number 1/);
   // 💬 Drawing A (plan #8939 § 8 item 3): the amount, then one sentence; the rule sits behind ⓘ.
   assert.match(projected.headline, /^Booking fee ₱/);
-  assert.match(projected.detail, /You pay it once, after you agree\. Your couple never pays it\./);
+  assert.match(projected.detail, /You pay it once, after you agree\. Your client never pays it\./);
 
   const failedClosed = bookingFeeForecast(
     { kind: 'billable', ordinal: 1, ordinalIsFrozen: true, schedule: BOOKING_FEE, freeHeldBack: 'business_check_unreadable' },

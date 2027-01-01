@@ -61,12 +61,12 @@ export function SettingsView({
               title="Getting paid"
               line={
                 payout === 'ready'
-                  ? 'Couples can see how to pay you'
+                  ? 'Clients can see how to pay you'
                   : payout === 'in_review'
                     ? 'Waiting for Setnayan’s review'
                     : payout === 'none'
-                      ? 'Not set up yet — couples can’t see how to pay you'
-                      : 'How couples pay you'
+                      ? 'Not set up yet — clients can’t see how to pay you'
+                      : 'How clients pay you'
               }
               badge={payout === 'none' ? { tone: 'wait', word: 'Set up' } : payout === 'in_review' ? { tone: 'quiet', word: 'Checking' } : null}
               href={PAYMENT_OPTIONS_HREF}

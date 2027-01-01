@@ -71,6 +71,8 @@ test('4 · the face: date heads (This week · <Month> · Earlier) and one status
   assert.equal(clientStatusOf('booked', { overdue: false, collect: true }), 'collect');
   assert.equal(clientStatusOf('booked', { overdue: true, collect: true }), 'overdue');
   assert.equal(clientStatusOf('finished', none), 'done');
+  assert.equal(clientStatusOf('talking', none, true), 'ended', 'an ended booking reads as one that asks');
+  assert.equal(clientStatusOf('booked', none, true), 'booked', 'booked again');
   // The status money is Money's own badges, never a second rule.
   assert.match(PAGE, /moneyPicture\(/);
 });

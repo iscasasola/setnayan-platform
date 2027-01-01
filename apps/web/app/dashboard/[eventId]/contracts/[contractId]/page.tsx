@@ -8,10 +8,12 @@ import { OpenFileLink } from '@/app/_components/open-file-link';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ReadRefusedNotice } from '../../_components/read-refused-notice';
 import {
+  CONTRACT_FILE_UNOPENED,
   readContract,
   formatFileSize,
   statusLabel,
 } from '@/lib/contracts';
+import { contractFileHref } from '@/lib/contract-file';
 
 export const metadata = { title: 'Contract · View' };
 
@@ -44,6 +46,7 @@ export default async function CustomerContractDetailPage({ params }: Props) {
     .maybeSingle();
   const vendorName = (vendorRes.data?.business_name as string | undefined) ?? 'Supplier';
 
+  const fileHref = await contractFileHref(contract);
   const isCancelled = contract.status === 'cancelled';
 
   return (
@@ -77,15 +80,19 @@ export default async function CustomerContractDetailPage({ params }: Props) {
             <p className="text-sm font-medium text-ink">{contract.file_name}</p>
             <p className="text-xs text-ink/70">{formatFileSize(contract.file_size_bytes)} · PDF</p>
           </div>
-          <OpenFileLink
-            href={contract.file_url}
-            target="_blank"
-            rel="noreferrer"
-            className="button-secondary inline-flex items-center justify-center gap-2 text-sm"
-          >
-            <Share aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-            View / download
-          </OpenFileLink>
+          {fileHref ? (
+            <OpenFileLink
+              href={fileHref}
+              target="_blank"
+              rel="noreferrer"
+              className="button-secondary inline-flex items-center justify-center gap-2 text-sm"
+            >
+              <Share aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+              View / download
+            </OpenFileLink>
+          ) : (
+            <p role="status" className="text-xs text-warn-800">{CONTRACT_FILE_UNOPENED}</p>
+          )}
         </div>
       </section>
 

@@ -10,6 +10,8 @@ import { readVenueChoices, VENUE_CHOICES_KEY, type VenueChoice, type VenueSlotKe
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
+import { HUB_DRAFT_VENUE_COLUMNS } from '@/lib/hub-draft';
+import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 import { createClient } from '@/lib/supabase/server';
 import { REVEAL_TEMPLATE_IDS, type RevealTemplateId } from '@/lib/reveal-config';
 import { STD_THEME_IDS } from '@/lib/std-themes';
@@ -421,6 +423,8 @@ export async function saveAllStdContent(
       .maybeSingle();
     bgBefore = (bgRow as Record<string, unknown> | null)?.std_background ?? null;
   }
+  // The places before this save: the suppliers they booked are told of new ones, once everything landed.
+  if (data.venueChoice || HUB_DRAFT_VENUE_COLUMNS.some((c) => c in patch)) await tellIfThePlacesChange(eventId);
   const { error } = await supabase.from('events').update(patch).eq('event_id', eventId);
   if (error) return { ok: false, error: 'db-error' };
   // 🧹 The film's background just CHANGED live — a "Same as theme" drafted

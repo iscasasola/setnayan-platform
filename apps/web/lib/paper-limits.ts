@@ -14,3 +14,9 @@ export const PAPER_PAGES_PER_DAY = 10;
 
 /** Files per upload — the three business papers and the owner's ID, all at once (owner: "1 upload for the documents"). */
 export const MAX_FILES_PER_INTAKE = 4;
+
+/** Files kept while the reader is away (`waiting_to_read`): two uploads' worth. */
+export const MAX_WAITING_PAPERS = 8;
+
+/** Pages asked of the reader per shop per Manila day, answered or not: a reader that is away isn't pressed all day. */
+export const PAPER_ASKS_PER_DAY = 60;

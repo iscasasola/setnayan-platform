@@ -6,6 +6,10 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readAllPages, readInChunks } from '@/lib/read-all-pages';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientMoneyReach } from '@/lib/vendor-role';
+import { readClientsGivenToMe } from '@/lib/clients-given-to-me.server';
+import { clientsWaitingOn } from '@/lib/given-clients-today.server';
+import { RoleNotRead } from '../../_components/role-not-read';
 import { canUseSoloBusinessTools } from '@/lib/vendor-tier-caps';
 import { isVendorFeatureGateEnabled, resolveVendorTier } from '@/lib/vendor-feature-gate';
 import { readVendorPaydayInstallments } from '@/lib/vendor-payday-read';
@@ -100,9 +104,20 @@ export async function CustomersMoney({ search }: { search: SP }) {
   if (!profile) redirect('/vendor-dashboard');
 
   const vendorProfileId = profile.vendor_profile_id;
+  // 🔒 WHOSE CLIENTS, before anything is read: the reads below use the server's rights, which see the whole shop. Somebody
+  // who works their own clients (Account and Branch Manager) gets those and nothing of the shop's own account with Setnayan.
+  const reach = await clientMoneyReach(supabase, user.id, vendorProfileId);
+  if (reach === 'no') redirect(HUB);
+  if (reach === 'unread') return <RoleNotRead inside />;
+  const wholeShop = reach === 'shop';
   const today = manilaTodayIso();
   const window = moneyWindowOf(search.next);
   const admin = createAdminClient();
+  const given = wholeShop ? null : await readClientsGivenToMe(supabase, vendorProfileId);
+  if (!wholeShop && !(given instanceof Set)) return <RoleNotRead inside />;
+  const theirs = given instanceof Set ? (given as ReadonlySet<string>) : null;
+  // A payment is confirmed by whoever has the client now; one handed to somebody else waits there. Null = not read.
+  const waiting = theirs ? await clientsWaitingOn(admin, { vendorProfileId, userId: user.id, given: theirs }).catch(() => ({ events: theirs, read: false })) : null;
 
   // The year view is a Solo business tool (the old Earnings page's gate, moved with it). What comes in and what is
   // owed to Setnayan are never gated — a shop always sees its own money.
@@ -110,12 +125,12 @@ export async function CustomersMoney({ search }: { search: SP }) {
   const yearLocked = isVendorFeatureGateEnabled() && !canUseSoloBusinessTools(tier);
 
   const [paydayRead, feeBillsRead, waivedRead, earningsRead, payoutRead, feeSchedule, feeEnforced, wallet, firstToConfirm, laterToConfirm] = await Promise.all([
-    readVendorPaydayInstallments(supabase, { ledgerAdmin: admin }),
+    readVendorPaydayInstallments(supabase, { ledgerAdmin: admin, shop: vendorProfileId, ownLogin: profile.user_id === user.id }),
     // UNREADABLE renders a "couldn't load" row; it must never read as "you owe nothing".
-    fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE),
-    fetchWaivedFeeCharges(admin, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE),
-    yearLocked ? Promise.resolve(null) : readVendorEarnings(() => fetchVendorLedgerEarnings(admin, vendorProfileId)),
-    yearLocked
+    wholeShop ? fetchDueFeeBills(supabase, user.id, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE) : null,
+    wholeShop ? fetchWaivedFeeCharges(admin, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE) : null,
+    yearLocked ? Promise.resolve(null) : readVendorEarnings(() => fetchVendorLedgerEarnings(admin, vendorProfileId, theirs)),
+    yearLocked || !wholeShop
       ? Promise.resolve(null)
       : readAllPages(
           async (from, to) => {
@@ -136,14 +151,14 @@ export async function CustomersMoney({ search }: { search: SP }) {
         ),
     // The LIVE schedule for the locked year's line — never the code default (#6507, audit 2026-10-12 item 5).
     // NULL names the fee without a rate. Read only when the year is locked (the line is drawn only then).
-    yearLocked ? getLiveBookingFeeSchedule() : Promise.resolve(null),
+    yearLocked && wholeShop ? getLiveBookingFeeSchedule() : Promise.resolve(null),
     // The overdue sentence states the lock's TRUE state — the gate's own answer (batch-5 walk F).
     resolveFeeEnforcement(),
     // 💳 The shop wallet (owner 2026-10-23, option A). A failed read is `balance: null` — said, never 0.
-    fetchShopWallet(supabase, vendorProfileId),
+    wholeShop ? fetchShopWallet(supabase, vendorProfileId) : null,
     // What a couple logged and this shop has not answered — the same two lists Today draws.
-    readDepositsAwaitingAcknowledgement(admin, vendorProfileId, 'vendor_id, event_id'),
-    readLaterPaymentsAwaiting(admin, vendorProfileId, profile.user_id === user.id),
+    readDepositsAwaitingAcknowledgement(admin, vendorProfileId, 'vendor_id, event_id', waiting?.events),
+    readLaterPaymentsAwaiting(admin, vendorProfileId, true, waiting?.events),
   ]);
 
   // ⚠ PAGED TO THE SERVER'S EXACT COUNT. A read that did not reach the end renders as "couldn't load", never as a
@@ -154,15 +169,16 @@ export async function CustomersMoney({ search }: { search: SP }) {
       message: paydayRead.error ?? `read ${paydayRead.rows.length} rows without reaching the server count`,
     });
   }
-  const picture = moneyPicture(paydayIncomplete ? null : paydayRead.rows, window, today);
+  const paydayRows = theirs ? paydayRead.rows.filter((r) => theirs.has(r.event_id)) : paydayRead.rows;
+  const picture = moneyPicture(paydayIncomplete ? null : paydayRows, window, today);
 
-  const toConfirmRead = firstToConfirm.complete && laterToConfirm.complete;
+  const toConfirmRead = firstToConfirm.complete && laterToConfirm.complete && waiting?.read !== false;
   if (!toConfirmRead) {
     logQueryError('customers/money: payments to confirm', { message: firstToConfirm.error ?? laterToConfirm.error ?? 'not read to the end' }, { vendorProfileId }, 'graceful_degrade');
   }
 
-  const feeBills: DueFeeBill[] = feeBillsRead === FEE_BILLS_UNREADABLE ? [] : billsForSurface(feeBillsRead, 'earnings');
-  const waived: WaivedFeeCharge[] = waivedRead === FEE_BILLS_UNREADABLE ? [] : waivedRead;
+  const feeBills: DueFeeBill[] = !feeBillsRead || feeBillsRead === FEE_BILLS_UNREADABLE ? [] : billsForSurface(feeBillsRead, 'earnings');
+  const waived: WaivedFeeCharge[] = !waivedRead || waivedRead === FEE_BILLS_UNREADABLE ? [] : waivedRead;
 
   // The year — `null` when the ledger was not read (an em-dash and a sentence, never ₱0).
   let year: MoneyYear | null | 'locked' = 'locked';
@@ -212,7 +228,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
   }));
 
   // The wallet sheet — read only when it is open (`?wallet=1`): its events' pots cost a read per event.
-  const walletSheet = search.wallet === '1' ? await readWalletSheet(supabase, admin, vendorProfileId, wallet) : null;
+  const walletSheet = wallet && search.wallet === '1' ? await readWalletSheet(supabase, admin, vendorProfileId, wallet) : null;
 
   return (
     <>
@@ -220,7 +236,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
       <CustomersPin
         seg="money"
         hrefs={CUSTOMER_SEGMENT_HREFS}
-        figures={<CustomersFigures figures={moneyFiguresOf(picture.totals)} label="Your money" />}
+        figures={<CustomersFigures figures={moneyFiguresOf(picture.totals)} label={wholeShop ? 'Your money' : 'Your clients’ payments'} />}
         gear={<CustomersSettings body={search.gear === '1' ? <CustomersSettingsBody seg="money" search={gearSearch(search)} /> : null} />}
       />
       <MoneyView
@@ -235,7 +251,9 @@ export async function CustomersMoney({ search }: { search: SP }) {
           rowHref: (eventId) => `/vendor-dashboard/clients/${eventId}`,
           pager: { param: 'mpage', keep: keepParamsFrom(search, ['mpage']) },
           retryHref: moneyHref(window),
-          fees: {
+          theirClientsOnly: !wholeShop,
+          notForRole: paydayRead.notForThisLogin === true,
+          fees: !wholeShop ? null : {
             billsRead: feeBillsRead !== FEE_BILLS_UNREADABLE,
             bills: feeBills,
             copyFor: (b) => feeDueCopy(b, manilaToday(), feeEnforced),
@@ -244,9 +262,9 @@ export async function CustomersMoney({ search }: { search: SP }) {
           year,
           // 🔴 NAMES THE FEE. "We never take a cut" is only the whole truth WITH the booking fee beside it (owner
           // 2026-08-06); the terms are DERIVED, never typed.
-          lockedLine: `Totals by month start with Plus. Couples pay you directly and we never take a cut — Setnayan bills you a booking fee${feeSchedule ? ` of ${bookingFeeScheduleSummary(feeSchedule)}` : ''}, ${FEE_SCOPE}.`,
+          lockedLine: `Totals by month start with Plus. Clients pay you directly and we never take a cut — Setnayan bills you a booking fee${feeSchedule ? ` of ${bookingFeeScheduleSummary(feeSchedule)}` : ''}, ${FEE_SCOPE}.`,
           legacy,
-          wallet: {
+          wallet: !wallet ? null : {
             read: wallet.balance != null,
             title: walletRowTitle(wallet.balance),
             line: walletRowSubline(wallet, formatPhp),

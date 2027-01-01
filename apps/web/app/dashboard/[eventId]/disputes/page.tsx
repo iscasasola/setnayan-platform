@@ -62,7 +62,8 @@ export default async function CoupleDisputesPage({ params, searchParams }: Props
       .from('event_vendors')
       .select('vendor_id, vendor_name, status')
       .eq('event_id', eventId)
-      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES, 'shortlisted'])
+      // …and a supplier whose booking ended: the report about it stands after the end.
+      .or(`status.in.(${[...BOOKED_EVENT_VENDOR_STATUSES, 'shortlisted'].join(',')}),lock_agreed_at.not.is.null`)
       .order('vendor_name', { ascending: true }),
   ]);
 

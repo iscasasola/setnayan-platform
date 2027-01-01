@@ -289,7 +289,7 @@ function MethodCard({
       <div className="flex flex-wrap items-center gap-2">
         <MethodIcon type={method.method_type} />
         <span className="text-sm font-medium text-ink">{method.label}</span>
-        {method.provider ? (
+        {method.provider && method.provider !== method.label ? (
           <span className="text-sn-sm text-ink/60">
             {method.provider}
           </span>

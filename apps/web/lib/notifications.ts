@@ -5,6 +5,7 @@ import {
   logQueryError,
 } from '@/lib/supabase/error-detect';
 import { isNetworkReadFailure, readFailureDetail, type UnreadReadFailure } from '@/lib/read-retry';
+import { dutyMay, dutyOfRank, isVendorDuty } from '@/lib/vendor-duties';
 
 export type NotificationType =
   // Account auto-surface (#7b, gap G6) — the RA 10173 "you were added" notice.
@@ -532,6 +533,7 @@ export type NotificationType =
      the floor's +N (`lib/schedule-shift-notify.server.ts`). In-app only — no email.
      ⚠ ENUM value in 20271284540209. */
   | 'schedule_shifted'
+  | 'control_room_note' // a host, the coordinator or their helper wrote the booked emcee a note on the day
   /* 📸 A COUPLE'S OWN PHOTO, SHARED TO A SUPPLIER'S SERVICE CARD (owner 2026-10-30). `shared` → the shop's owner, to
      Approve or Decline on Shop › Services (`app/_actions/couple-photo-share-actions.ts`, op 'send'); `answered` → the
      uploader, when the shop approves, declines or takes it off (same file, op 'answer'). In-app only — NOT on
@@ -555,7 +557,8 @@ export type NotificationType =
      PICK THEIR CHAPTERS; COORDINATORS ARE EVERYWHERE"; plan §12 Step 4: "a change after booking sends the supplier an
      in-app notice (no email), and the price never changes by itself"). → the booked shop's owner, one notice per change,
      opening their client page. Written by the DATABASE (`set_supplier_where`, 20271300598766) in the same statement
-     that changes the set — never emitNotification. ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271301389353. */
+     that changes the set — never emitNotification. ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271301389353.
+     Also: the hosts changed the PLACE of the event (`lib/place-moved.server.ts`), in the app only too. */
   | 'supplier_where_changed'
   /* 🔗 THE COUPLE ANSWERED A SUPPLIER WHO JOINED FROM THEIR LINK (supplier gate audit G3, 2026-11-02). → the supplier
      who claimed, one notice per answer: "<event> let you in" (opens their client page) or "… did not let you in".
@@ -816,6 +819,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   service_moved_to_event: 'Service moved',
   change_order_proposed: 'Change order',
   change_order_answered: 'Change order answered',
+  control_room_note: 'Control room note',
   schedule_shifted: 'Schedule moved',
   mood_board_changed: 'Mood Board changed',
   access_more_asked: 'A helper asks for more access',
@@ -1084,6 +1088,7 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   change_order_proposed: 'bg-warn-100 text-warn-900',
   change_order_answered: 'bg-warn-100 text-warn-900',
   // News the supplier acts on at the venue (a new time), not a yes or no → the informational sky.
+  control_room_note: 'bg-warn-100 text-warn-900',
   schedule_shifted: 'bg-sky-100 text-sky-800',
   // Already applied; the owner MAY undo it — news, not a yes-or-no ask → the informational sky.
   mood_board_changed: 'bg-sky-100 text-sky-800',
@@ -1153,6 +1158,34 @@ export type NotificationRow = {
   event_id?: string | null;
 };
 
+const PESO_FIGURE = /(?:₱|\bPHP)\s?-?\d[\d,]*(?:\.\d+)?/gi;
+
+/** A shop's notice with every amount in it said as "an amount". */
+export function noticeWithoutAmounts<T extends Pick<NotificationRow, 'title' | 'body' | 'related_url'>>(n: T): T {
+  if (!n.related_url?.startsWith('/vendor-dashboard')) return n;
+  const words = (s: string | null) => s?.replace(PESO_FIGURE, 'an amount') ?? s;
+  return { ...n, title: words(n.title) as T['title'], body: words(n.body) as T['body'] };
+}
+
+/**
+ * A shop's notice keeps the words it was sent with, and a role can change after it. Somebody whose every seat is closed to
+ * a client's quotes and payments (`client_money`) reads it without the amounts; one seat that opens them, or a shop of
+ * their own, keeps them. Asked only when a listed notice has an amount. Seats that could not be read count as closed.
+ */
+async function withoutClosedAmounts(supabase: SupabaseClient, userId: string, items: NotificationRow[]): Promise<NotificationRow[]> {
+  if (!items.some((n) => noticeWithoutAmounts(n).body !== n.body || noticeWithoutAmounts(n).title !== n.title)) return items;
+  const [seats, shops] = await Promise.all([
+    supabase.from('vendor_team_members').select('role,duty').eq('user_id', userId).is('deactivated_at', null),
+    supabase.from('vendor_profiles').select('vendor_profile_id').eq('user_id', userId).limit(1),
+  ]);
+  if (seats.error) logQueryError('readOwnNotifications (seats)', seats.error, { user_id: userId }, 'graceful_degrade');
+  if (shops.error) logQueryError('readOwnNotifications (shops)', shops.error, { user_id: userId }, 'graceful_degrade');
+  const opens = ((seats.data ?? []) as { role: string; duty: string | null }[]).some(
+    (s) => s.role === 'owner' || dutyMay(isVendorDuty(s.duty) ? s.duty : s.duty ? 'helper' : dutyOfRank(s.role), 'client_money'),
+  );
+  return opens || (shops.data ?? []).length > 0 ? items : items.map(noticeWithoutAmounts);
+}
+
 /**
  * Your own notifications, or `unread: true` when they could not be read (A6-15). A missing relation (code before SQL by
  * one push cycle) is a failed read like any other: it is said as "couldn't load", never drawn as "Nothing yet." — an
@@ -1182,7 +1215,7 @@ export async function readOwnNotifications(
     );
     return { items: [], unread: true };
   }
-  return { items: (data ?? []) as NotificationRow[], unread: false };
+  return { items: await withoutClosedAmounts(supabase, userId, (data ?? []) as NotificationRow[]), unread: false };
 }
 
 /**
@@ -1336,6 +1369,7 @@ export const NOTIFICATION_TYPE_SHORT_LABEL: Partial<Record<NotificationType, str
   chat_message: 'Message',
   chat_message_in_app: 'Message',
   guest_day_message: 'Message',
+  control_room_note: 'Note',
   samahan_message: 'Message',
   order_quoted: 'Order',
   order_paid: 'Order',
@@ -1440,6 +1474,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   date_moved: 'calendar',
   schedule_suggestion: 'calendar',
   schedule_change_requested: 'calendar',
+  control_room_note: 'message',
   schedule_shifted: 'calendar',
   mood_board_changed: 'image',
   supplier_where_changed: 'calendar',

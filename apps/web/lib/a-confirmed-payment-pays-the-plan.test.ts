@@ -154,7 +154,7 @@ test('every screen that lists what is to come hands the ledger in', () => {
 test("the supplier page's payment rows say the answer, and a confirmed one has no Delete to swipe to", () => {
   const card = readFileSync('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx', 'utf8');
   assert.match(card, /standingWords\(standing, vendorName\)/);
-  assert.match(card, /answered\s*\?\s*paymentNoteLabel\(p\.notes\)/);
+  assert.match(card, /answered \|\| standing === 'own'\s*\?\s*paymentNoteLabel\(p\.notes\)/);
   assert.match(card, /if \(!paymentRemovable\(standing\)\) return <li/);
 });
 

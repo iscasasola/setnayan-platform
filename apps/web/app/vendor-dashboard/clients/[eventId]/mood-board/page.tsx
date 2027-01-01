@@ -1,14 +1,19 @@
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
+import { readShopPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
+import type { RedactableBrief } from '@/lib/event-access-stage';
 import { getCurrentUser } from '@/lib/auth';
 import { ReadFailedBody } from '../../../_components/set-two/read-failed';
-import { PartPage } from '../../../_components/set-two/parts';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { TheirEventLine } from '../_components/their-event-line';
 import { redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { mayChangeClient } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, CLIENT_ONLY_READ, clientChangeRefusal, clientsAreClosed } from '@/lib/vendor-role';
+import { clientHolderName } from '@/lib/handled-by.server';
+import { shopFeePayer } from '@/lib/shop-money-people.server';
 import { PALETTE_LIMITS, PALETTE_ORDER, sanitizeRolePalette, type PaletteKey } from '@/lib/mood-board';
 import {
   renderVenueSvg,
@@ -84,6 +89,37 @@ type MoodBoardData = {
 
 type Props = { params: Promise<{ eventId: string }>; searchParams?: Promise<{ door?: string }> };
 
+/** Opened from "Their event": its one line with Close. Else the way back to the client. */
+function BoardTop({ eventId, fromTheirEvent, eventName }: { eventId: string; fromTheirEvent: boolean; eventName: string | null }) {
+  if (fromTheirEvent) return <TheirEventLine eventId={eventId} eventName={eventName} />;
+  return (
+    <div className="px-4 tab:px-8">
+      <Link
+        href={`/vendor-dashboard/clients/${eventId}?tab=details`}
+        className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-[color:var(--m-slate-2)] hover:text-ink"
+      >
+        <ArrowLeft aria-hidden className="h-4 w-4" />
+        Back to event brief
+      </Link>
+    </div>
+  );
+}
+
+/** The page when there is no board to draw: one sentence, with the same way back. */
+function BoardSentence({ eventId, fromTheirEvent, children }: { eventId: string; fromTheirEvent: boolean; children: ReactNode }) {
+  return (
+    <div data-set-two="mood-board">
+      <BoardTop eventId={eventId} fromTheirEvent={fromTheirEvent} eventName={null} />
+      <div className="px-4 pt-2 tab:px-8">{children}</div>
+    </div>
+  );
+}
+
+/** Whoever has the client, by name; else the shop's owner. */
+async function whoHasTheClient(vendorProfileId: string, eventId: string): Promise<string> {
+  return (await clientHolderName(createAdminClient(), vendorProfileId, eventId)) ?? (await shopFeePayer(vendorProfileId)).name;
+}
+
 export default async function VendorMoodBoardPage({ params, searchParams }: Props) {
   const { eventId } = await params;
   // 🚪 Opened from "Their event" (owner 2026-11-21): the part alone, with the one line on top and ✕ Close.
@@ -96,6 +132,22 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
 
+  // 🔑 The board opens for whoever works this client for the shop: its owner, a Shop Manager, the person who has the
+  // client (`get_vendor_mood_board` asks the same). A Helper reads who can; a role without clients has no client page.
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
+  const refusal = await clientChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (refusal) {
+    const holder = refusal === CLIENT_ONLY_READ ? await whoHasTheClient(profile.vendor_profile_id, eventId) : null;
+    return (
+      <BoardSentence eventId={eventId} fromTheirEvent={fromTheirEvent}>
+        {holder ? (
+          <TemplateEmpty data="mood-board-not-yours">{holder} can open their mood board.</TemplateEmpty>
+        ) : (
+          <ReadFailedBody mark="mood-board">We couldn&rsquo;t load their mood board right now.</ReadFailedBody>
+        )}
+      </BoardSentence>
+    );
+  }
   // ── THE BOOKING FEE UNLOCKS THE EVENT (owner, 2026-09-20) ────────────────
   // A per-event workroom is item 1/5/6/7 of the ruling. Flag OFF ⇒ the stage is
   // always 'unlocked' and this is a no-op. Flag ON and the fee unsettled ⇒ a
@@ -106,25 +158,15 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
     return <EventLockedPage eventId={eventId} gate={feeGate} />;
   }
 
-  const mayAnswerRead = mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
   const { data, error } = await supabase.rpc('get_vendor_mood_board', {
     p_event_id: eventId,
   });
-  const mayAnswer = await mayAnswerRead;
-  // The board answers the shop's owner alone. A helper is told that, whichever way the read turned them down.
-  if (profile.user_id !== user.id && (error?.message === 'not_a_vendor' || error?.message === 'not_booked')) {
-    return (
-      <PartPage column="mx-auto w-full tab:max-w-3xl" mark="mood-board">
-        <TemplateEmpty data="mood-board-owner-only">Only the shop&rsquo;s owner can open their mood board.</TemplateEmpty>
-      </PartPage>
-    );
-  }
   // A shop that is not on this event's list of suppliers is told so: the read answered, and the answer was no.
   if (error?.message === 'not_booked') {
     return (
-      <PartPage column="mx-auto w-full tab:max-w-3xl" mark="mood-board">
+      <BoardSentence eventId={eventId} fromTheirEvent={fromTheirEvent}>
         <TemplateEmpty data="mood-board-not-booked">Their mood board opens once they book you.</TemplateEmpty>
-      </PartPage>
+      </BoardSentence>
     );
   }
   // 🧾 A6-55 (final check 25 Nov): only the RPC's own refusals (42501 · P0002: not booked, fee, not published …) send
@@ -132,9 +174,9 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
   if (error && error.code !== '42501' && error.code !== 'P0002') {
     logQueryError('vendorMoodBoard.board', error, { eventId }, 'graceful_degrade');
     return (
-      <PartPage column="mx-auto w-full tab:max-w-3xl" mark="mood-board">
+      <BoardSentence eventId={eventId} fromTheirEvent={fromTheirEvent}>
         <ReadFailedBody mark="mood-board">We couldn&rsquo;t load their mood board right now.</ReadFailedBody>
-      </PartPage>
+      </BoardSentence>
     );
   }
   if (error || !data) redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));
@@ -334,12 +376,13 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         .map((r) => ({ id: r.suggestion_id, slotKey: r.slot_key, url: r.image_url!, state: 'waiting' as const }));
   /* The event's line — "Sat, Mar 13, 2027 · Tagaytay" — from the brief the customer page already reads; none = no line. */
   const briefEvent = (briefRes.data as { event?: { event_date?: string | null; venue_name?: string | null; region?: string | null } } | null)?.event ?? null;
+  const places = await readShopPlaces(eventId, { booked: (briefRes.data as { stage?: string } | null)?.stage === 'booked', gate: feeGate, brief: briefRes.data as RedactableBrief | null });
   const eventLine =
     [
       knownEventDay(briefEvent?.event_date, datePrecision)
         ? new Date(briefEvent!.event_date!).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' })
         : eventDateWords(briefEvent?.event_date, datePrecision) || null,
-      briefEvent?.venue_name ?? briefEvent?.region ?? null,
+      (places ? shopPlaceNames(places) : briefEvent?.venue_name) ?? briefEvent?.region ?? null,
     ]
       .filter(Boolean)
       .join(' · ') || null;
@@ -361,7 +404,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
     photosBySlot,
     suggestable: new Set(suggestParts.map((p) => p.key)),
   });
-  const coupleName = board.display_name?.trim() || 'This couple';
+  const coupleName = board.display_name?.trim() || 'This client';
   /* The photos the board above already draws on their parts — the older grid below keeps only the rest. */
   const drawnSlots = new Set([suggestBoard.main.slotKey, ...suggestBoard.lanes.flatMap((l) => l.parts.map((p) => p.slotKey))]);
   const otherInspirations = board.inspirations.filter((it) => !drawnSlots.has(it.slot_key));
@@ -374,17 +417,8 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
 
   return (
     <div className="space-y-6">
-      {fromTheirEvent ? (
-        <TheirEventLine eventId={eventId} eventName={board.display_name} />
-      ) : (
-      <Link
-        href={`/vendor-dashboard/clients/${eventId}?tab=details`}
-        className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-[color:var(--m-slate-2)] hover:text-ink"
-      >
-        <ArrowLeft aria-hidden className="h-4 w-4" />
-        Back to event brief
-      </Link>
-      )}
+      <BoardTop eventId={eventId} fromTheirEvent={fromTheirEvent} eventName={board.display_name} />
+      <div className="space-y-6 px-4 tab:px-8">
 
       <SupplierSuggestBoard
         eventId={eventId}
@@ -396,18 +430,19 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         actions={{ suggest: suggestInspirationPhoto, withdraw: withdrawInspirationSuggestion, listShopPhotos: listShopPhotosForSuggestion }}
         cardsByPart={cardsByPart}
       >
+        {nothingYet ? (
+          <TemplateEmpty data="mood-board">They haven&rsquo;t saved a mood board yet. These are the colours every board starts with.</TemplateEmpty>
+        ) : null}
         {/* MB12 — the ask sits ABOVE the design, because it is the reason the
             supplier opened this page. Renders nothing when there is nothing
             to answer. */}
-        {mayAnswer ? (
-          <VendorPartSignoff
-            rows={signoffs}
-            unread={Boolean(signoffError)}
-            agreeAction={vendorAgreeToPart}
-            declineAction={vendorDeclinePart}
-            answerReopenAction={vendorAnswerPartReopen}
-          />
-        ) : null}
+        <VendorPartSignoff
+          rows={signoffs}
+          unread={Boolean(signoffError)}
+          agreeAction={vendorAgreeToPart}
+          declineAction={vendorDeclinePart}
+          answerReopenAction={vendorAnswerPartReopen}
+        />
 
         {/* MB16 — the swatches this supplier may change, if the couple gave
             them any. Above the palette it changes, because a control
@@ -431,7 +466,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           ) : null}
           {board.mood_board_updated_at ? (
             <p className={TEMPLATE_SUBLINE}>
-              Last updated by the couple{' '}
+              Last updated by the hosts{' '}
               {new Date(board.mood_board_updated_at).toLocaleDateString('en-PH', {
                 dateStyle: 'medium',
                 timeZone: MANILA_TZ,
@@ -441,12 +476,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         </header>
       ) : null}
 
-      {nothingYet ? (
-        <TemplateEmpty data="mood-board">
-          The couple hasn&rsquo;t set their mood board yet. Check back once they&rsquo;ve saved
-          their palette.
-        </TemplateEmpty>
-      ) : (
+      {nothingYet ? null : (
         <div>
           {/* Palette */}
           {hasPalette ? (
@@ -479,7 +509,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           {hasReception ? (
             <TemplateSection
               label="Reception design"
-              tip="The couple’s chosen materials and treatments — ceiling, backdrop, stage, tables, entrance — in their palette."
+              tip="The hosts’ chosen materials and treatments — ceiling, backdrop, stage, tables, entrance — in their palette."
             >
               <div className="relative overflow-hidden rounded-xl">
                 <div dangerouslySetInnerHTML={{ __html: receptionSvg }} />
@@ -516,7 +546,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           {hasInspiration ? (
             <TemplateSection
               label="More inspirations"
-              tip="Reference images the couple uploaded — venues, backdrops, florals, styling they love."
+              tip="Reference images the hosts uploaded — venues, backdrops, florals, styling they love."
             >
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {otherInspirations.map((item) => (
@@ -538,6 +568,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           ) : null}
         </div>
       )}
+      </div>
     </div>
   );
 }

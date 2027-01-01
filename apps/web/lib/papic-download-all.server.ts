@@ -19,6 +19,7 @@ import { parseStoredAsset } from '@/lib/uploads';
 import { stripPhotoMetadata } from '@/lib/papic-derivatives';
 import { contentDispositionAttachment } from '@/lib/content-disposition';
 import { readMemoriesChapters } from '@/lib/memories-chapters.server';
+import { readAllPages } from '@/lib/read-all-pages';
 import {
   entryName,
   partFileName,
@@ -71,6 +72,8 @@ type CaptureRow = {
   orig_bytes: number | null;
   display_bytes: number | null;
   clip_web_bytes: number | null;
+  /** The supplier who took it; absent for a guest's or a camera's. */
+  supplier?: string;
 };
 
 async function readAllCaptures(supabase: SupabaseClient, eventId: string): Promise<CaptureRow[] | null> {
@@ -135,17 +138,70 @@ export type DownloadPlanRead =
   | { ok: true; plan: DownloadPlan; eventName: string; missing: number }
   | { ok: false; reason: 'read_failed' | 'chapters_refused' };
 
+/**
+ * 🤝 THE SUPPLIERS' PHOTOS AND CLIPS (owner 2026-12-31, "Include them"). The Memories grid's own rules
+ * (`fetchEventGalleryPhotos`): screened, consented, not hidden, not from a supplier the couple hid, and a clip only with
+ * its poster. Any read refused = null, so the page says it could not read — never a zip list quietly short of a supplier.
+ */
+export async function readSupplierCaptures(supabase: SupabaseClient, eventId: string): Promise<CaptureRow[] | null> {
+  const [hidden, shots] = await Promise.all([
+    supabase.from('event_vendors').select('linked_vendor_profile_id').eq('event_id', eventId).eq('papic_captures_hidden', true),
+    readAllPages(async (from, to) => {
+      const { data, error, count } = await supabase
+        .from('vendor_papic_captures')
+        .select(
+          'capture_id, vendor_profile_id, media_type, r2_object_key, poster_r2_key, display_r2_key, full_res_dropped_at, captured_at, orig_bytes, display_bytes',
+          { count: 'exact' },
+        )
+        .eq('event_id', eventId)
+        .is('hidden_at', null)
+        .eq('nsfw_checked', true)
+        .neq('consent_basis', 'pending_dpo_ruling')
+        .order('capture_id', { ascending: true })
+        .range(from, to);
+      return { rows: data, error: error?.message ?? null, total: count };
+    }),
+  ]);
+  if (hidden.error || !shots.complete) {
+    logQueryError('DownloadAll.suppliers', hidden.error ?? new Error(shots.error ?? 'stopped short'), { event_id: eventId });
+    return null;
+  }
+  const hiddenShops = new Set((hidden.data ?? []).map((v) => v.linked_vendor_profile_id as string | null));
+  const rows = (shots.rows as (CaptureRow & { capture_id: string; vendor_profile_id: string; media_type: string | null; poster_r2_key: string | null })[]).filter(
+    (s) => !hiddenShops.has(s.vendor_profile_id) && (s.media_type !== 'clip' || s.poster_r2_key),
+  );
+  if (rows.length === 0) return [];
+  const names = await supabase
+    .from('vendor_profiles')
+    .select('vendor_profile_id, business_name')
+    .in('vendor_profile_id', [...new Set(rows.map((r) => r.vendor_profile_id))]);
+  if (names.error) {
+    logQueryError('DownloadAll.supplierNames', names.error, { event_id: eventId });
+    return null;
+  }
+  const nameOf = new Map((names.data ?? []).map((v) => [v.vendor_profile_id as string, (v.business_name as string | null)?.trim()]));
+  return rows.map((r) => ({
+    ...r,
+    id: String(r.capture_id),
+    is_clip: r.media_type === 'clip',
+    clip_web_r2_key: null,
+    clip_web_bytes: null,
+    supplier: nameOf.get(r.vendor_profile_id) || 'Supplier',
+  }));
+}
+
 export async function readDownloadPlan(supabase: SupabaseClient, eventId: string): Promise<DownloadPlanRead> {
-  const [rows, chapterRead, ev] = await Promise.all([
+  const [ownRows, supplierRows, chapterRead, ev] = await Promise.all([
     readAllCaptures(supabase, eventId),
+    readSupplierCaptures(supabase, eventId),
     readMemoriesChapters(supabase, eventId),
     supabase.from('events').select('display_name').eq('event_id', eventId).maybeSingle(),
   ]);
-  if (!rows) return { ok: false, reason: 'read_failed' };
+  if (!ownRows || !supplierRows) return { ok: false, reason: 'read_failed' };
   if (chapterRead.refused) return { ok: false, reason: 'chapters_refused' };
 
   const candidates: (DownloadFile & { measured: number | null })[] = [];
-  for (const r of rows) {
+  for (const r of [...ownRows, ...supplierRows]) {
     if (chapterRead.withheld.has(r.id)) continue;
     const src = pickDownloadSource(r.r2_object_key, r.display_r2_key, r.full_res_dropped_at, r.is_clip, r.clip_web_r2_key);
     if (!src) continue;
@@ -162,6 +218,7 @@ export async function readDownloadPlan(supabase: SupabaseClient, eventId: string
       bytes: measured ?? 0,
       measured,
       chapters: chapterRead.ofPhoto.get(r.id)?.in ?? [],
+      ...(r.supplier === undefined ? {} : { supplier: r.supplier }),
     });
   }
 

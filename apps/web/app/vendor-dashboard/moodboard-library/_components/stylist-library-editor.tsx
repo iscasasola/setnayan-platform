@@ -306,7 +306,7 @@ export function StylistLibraryEditor({
         // read and found clean.
         if (textScreen === 'unavailable') {
           setNotice(
-            'Uploaded. We couldn’t read the text in this photo just now, so Setnayan will look at it before couples see it.',
+            'Uploaded. We couldn’t read the text in this photo just now, so Setnayan will look at it before clients see it.',
           );
         }
         setRightsWarranted(false);
@@ -669,7 +669,7 @@ export function StylistLibraryEditor({
                 ))}
               </div>
               <p className="mt-2 text-[12px] text-[color:var(--m-slate-2)]">
-                Each couple sees their own colours here. Try a few to check your
+                Each client sees their own colours here. Try a few to check your
                 tagged areas look right in any palette.
               </p>
             </details>
@@ -711,7 +711,7 @@ export function StylistLibraryEditor({
           <section className="mt-[18px]">
             <h3 className="hc-k2 mb-2 min-h-9">
               <InfoTip label="From events you worked" align="start">
-                Your day-of photos from couples who picked you. These never count against your back-catalogue allowance.
+                Your day-of photos from clients who picked you. These never count against your back-catalogue allowance.
               </InfoTip>
             </h3>
             <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
@@ -925,7 +925,7 @@ function PhotoState({ state }: { state: keyof typeof PHOTO_STATE_WORD }) {
 /** "Goes to" — the couples' gallery first (when this shop has parts to fill), then the three older shelves. */
 function assetTypeOptions(hasGallery: boolean): PickOption[] {
   return [
-    ...(hasGallery ? [{ key: SUPPLIER_GALLERY_ASSET_TYPE, label: 'Couples’ Inspiration' }] : []),
+    ...(hasGallery ? [{ key: SUPPLIER_GALLERY_ASSET_TYPE, label: 'Clients’ Inspiration' }] : []),
     { key: 'venue_scene', label: 'Venue scene' },
     { key: 'figure_attire', label: 'Figure attire' },
     { key: 'florals', label: 'Florals' },

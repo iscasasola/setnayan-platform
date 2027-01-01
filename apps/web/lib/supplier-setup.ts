@@ -33,6 +33,7 @@ import { formatCount } from '@/lib/format-number';
 import { REQUIRED_DOC_COUNT } from '@/lib/vendor-verification';
 import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
 import type { TodayRowIcon } from '@/lib/supplier-today';
+import type { PayoutReadiness } from '@/lib/deposit-pay-step';
 
 /** At least this many service cards per service (owner 2026-10-28). */
 export const CARDS_PER_SERVICE = 3;
@@ -369,6 +370,7 @@ export const SETUP_ROW_HREF = {
   logo: '/vendor-dashboard/shop?view=logo',
   card: SERVICE_MAKER_HREF,
   papers: '/vendor-dashboard/profile#docs',
+  pay: '/vendor-dashboard/profile#pay',
   clients: '/vendor-dashboard/customers?add=outside',
   alerts: '/vendor-dashboard/notifications',
 } as const;
@@ -384,6 +386,8 @@ export function todaySetupRows(i: {
   checklist: readonly BusinessProfileItem[];
   /** An active push token for this person on any device (`vendor_push_tokens`); null = not read (the row stays open). */
   alertsOn: boolean | null;
+  /** Can a couple see a way to pay this shop (`readSupplierPayoutReadiness`)? Not read keeps the row open. */
+  pay: PayoutReadiness;
 }): TodaySetupRow[] {
   const step = (k: string) => i.rail.steps.find((s) => s.key === k) ?? null;
   const missing = i.checklist.filter((c) => !c.ok && c.key !== 'logo');
@@ -393,7 +397,7 @@ export function todaySetupRows(i: {
   // The rail's own word for papers sent back (`buildFirstStepsRail`: rejected → "Send them again").
   const docsBack = docs?.state !== 'done' && !docsSent && docs?.cta === 'Send them again';
   const clientsIn = step('outside_bookings')?.state === 'done' || step('own_customers')?.state === 'done';
-  return [
+  const rows: TodaySetupRow[] = [
     {
       key: 'setup-details',
       label: 'Finish your details',
@@ -423,7 +427,18 @@ export function todaySetupRows(i: {
       done: docs?.state === 'done' || docsSent,
       optional: false,
     },
+    {
+      key: 'setup-pay',
+      label: 'Add how clients pay you',
+      line: i.pay === 'ready' ? 'Done' : i.pay === 'in_review' ? 'Sent · we’re checking it' : 'Clients need it to pay you',
+      href: SETUP_ROW_HREF.pay,
+      icon: 'peso',
+      done: i.pay === 'ready' || i.pay === 'in_review',
+      optional: false,
+    },
     { key: 'setup-clients', label: 'Add clients you already have', line: clientsIn ? 'Done' : 'Optional', href: SETUP_ROW_HREF.clients, icon: 'people', done: clientsIn, optional: true },
     { key: 'setup-alerts', label: 'Get an alert for every new inquiry', line: i.alertsOn ? 'Done' : 'Optional', href: SETUP_ROW_HREF.alerts, icon: 'bell', done: i.alertsOn === true, optional: true },
   ];
+  // The papers are the owner's to send: nobody else has them among their things to do.
+  return i.rail.papersAreTheOwners ? rows.filter((r) => r.key !== 'setup-papers' || r.done) : rows;
 }

@@ -62,6 +62,7 @@ import {
   validUntilFor,
   type SavedQuoteDraft,
 } from '@/lib/saved-quote';
+import { twoPricesLine } from '@/lib/price-brackets';
 import { applyCardSeedToDraft, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
 import type { QuoteEventBrief } from '@/lib/quote-event-brief';
 import { SITE_CHECK_TRANSPORT_DETAIL, type QuoteRevisionSeed } from '@/lib/quote-revision-seed';
@@ -1602,10 +1603,10 @@ export function ProposalMaker({
           <p>
             <span className="font-semibold text-ink">Updating “{revision.of.title}”</span>
             {revision.of.totalCentavos > 0 ? ` · ${formatCentavos(revision.of.totalCentavos)}` : ''}
-            {revision.of.status === 'accepted' ? ' · accepted by the couple' : ''}
+            {revision.of.status === 'accepted' ? ' · accepted by the hosts' : ''}
           </p>
           <p className="mt-0.5 text-xs text-ink/60">
-            Sending replaces that quote. It stays in the conversation as history, and the couple
+            Sending replaces that quote. It stays in the conversation as history, and the hosts
             must review and accept the new one
             {revision.of.status === 'accepted' ? ' — their earlier acceptance no longer stands' : ''}.
           </p>
@@ -1898,9 +1899,10 @@ export function ProposalMaker({
                 {c.label}: {COMES_WITH_UNREAD_WORDS}
               </p>
             ))}
-          {cardWarnings.length > 0 ? (
+          {cardWarnings.some((w) => w.kind !== 'two_prices') ? (
             <p data-testid="quote-card-warnings" className="text-[11px] text-warn-900">
               {cardWarnings
+                .filter((w) => w.kind !== 'two_prices')
                 .map((w) =>
                   w.kind === 'lead_time'
                     ? `Their date is ${Math.floor(w.monthsAway)} months out — your card recommends ${w.recommendedMonths}.`
@@ -1961,6 +1963,10 @@ export function ProposalMaker({
         {items.map((l) => {
           const cents = resolveLineCentavos(l, pax, hours);
           const isOpen = lineIsOpen(fold, l.key, firstLineKey);
+          // 👥 On the card's own price line, while it still says the price the first bracket gave it.
+          const twoPrices = cardWarnings.find(
+            (w) => w.kind === 'two_prices' && !l.dropped && l.flatPhp === w.pricesPhp[0] && items.find((x) => x.cardId === w.cardId)?.key === l.key,
+          );
           return (
             /* SWIPE LEFT = DROP, with Undo (house rule 4 Nov; v113 step 4). The drop is the shipped reversible one:
                struck, left out of the total, "Put back" — never deleted. */
@@ -2053,6 +2059,11 @@ export function ProposalMaker({
                 ) : null}
               </div>
 
+              {twoPrices?.kind === 'two_prices' ? (
+                <p role="status" data-quote-two-prices="" className="pl-6 text-sn-sm leading-snug text-warn-900">
+                  {twoPricesLine(twoPrices.pax, twoPrices.pricesPhp)}
+                </p>
+              ) : null}
               {!l.free && !l.dropped && !isOpen ? (
                 <p className="pl-6 text-xs text-ink/50" data-quote-line-caption="">
                   {basisDetail(l, pax, hours) ?? 'Flat price'}
@@ -2349,7 +2360,7 @@ export function ProposalMaker({
       <div className="space-y-2 border-b border-ink/10 p-4">
         {coupleCrewProvider ? (
           <div className="flex items-center gap-2 rounded-lg border border-success-300/60 bg-success-100/40 px-3 py-2 text-xs text-success-700">
-            ✓ Couple booked <strong>{coupleCrewProvider}</strong> — your crew is covered.
+            ✓ The hosts booked <strong>{coupleCrewProvider}</strong> — your crew is covered.
           </div>
         ) : null}
 
@@ -2365,7 +2376,7 @@ export function ProposalMaker({
             >
               <option value="included">Included</option>
               <option value="charge">Charge</option>
-              <option value="offset">Offset — couple provides</option>
+              <option value="offset">Offset — client provides</option>
             </select>
           </div>
           {crew.mode === 'included' ? (
@@ -2632,7 +2643,7 @@ export function ProposalMaker({
       <QuoteSection
         id="plan"
         title="Payment schedule"
-        info={`The first payment is what the couple pays to lock the date. The final balance always settles the plan to ₱0${credit > 0 ? '; the crew-meal credit comes off it first' : ''}. Pick a plan, or edit the rows to make it Custom.`}
+        info={`The first payment is what the hosts pay to lock the date. The final balance always settles the plan to ₱0${credit > 0 ? '; the crew-meal credit comes off it first' : ''}. Pick a plan, or edit the rows to make it Custom.`}
       >
       {/* Payment schedule — self-balancing, pays to ₱0 (§ 8) */}
       <div className="space-y-2 border-b border-ink/10 p-4">
@@ -2877,7 +2888,7 @@ export function ProposalMaker({
         {paymentMethods.length === 0 ? (
           <p className="text-xs text-ink/55">
             No published payment methods yet. Add BDO / GCash / Maya details in your dashboard settings —
-            the couple will pay you directly, off-platform.
+            the hosts will pay you directly, off-platform.
           </p>
         ) : (
           <>
@@ -2931,7 +2942,7 @@ export function ProposalMaker({
             />
           </div>
         <label className="block space-y-1">
-          <span className={lbl}>Note to the couple (optional)</span>
+          <span className={lbl}>Note to the hosts (optional)</span>
           <textarea
             rows={2}
             maxLength={2000}
@@ -3057,7 +3068,7 @@ export function ProposalMaker({
           broken except what we said about it.
         */}
         <p className="text-xs text-ink/55">
-          The quote appears in this chat. The couple reviews and accepts it —
+          The quote appears in this chat. The hosts review and accept it —
           accepting shortlists you at this price so they can compare
           combinations of suppliers. It books nothing and pays nothing; their
           plan fills only when they Lock.
@@ -3065,7 +3076,7 @@ export function ProposalMaker({
         <button
           type="button"
           onClick={closePanel}
-          aria-label="Cancel this quote"
+          aria-label="Cancel, send nothing"
           className="inline-flex h-11 items-center rounded-xl border border-ink/15 px-4 text-sm text-ink/70 hover:border-ink/40"
         >
           Cancel

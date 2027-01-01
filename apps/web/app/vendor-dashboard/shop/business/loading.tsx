@@ -29,7 +29,7 @@ export default function ShopBusinessLoading() {
           { title: 'Graphs', line: 'Every graph — add one to this page or take one off' },
           { title: 'Booked this month' },
           { title: 'Portfolio' },
-          { title: 'Track record', line: 'Your events, reviews and replies, as couples weigh them' },
+          { title: 'Track record', line: 'Your events, reviews and replies, as clients weigh them' },
         ]}
       />
     </ToolPageGhost>

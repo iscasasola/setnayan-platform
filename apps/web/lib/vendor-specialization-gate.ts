@@ -46,6 +46,8 @@
  */
 import { isTierAtLeast, type VendorTier } from '@/lib/vendor-tier-caps';
 import { MUSIC_CANONICALS } from '@/lib/songs';
+import { tilesOfServiceNames } from '@/lib/vendor-category-taxonomy';
+import type { BookedFor } from '@/lib/vendor-event-roles';
 import {
   isVendorDayOfStillFree,
   vendorDayOfFreeUntilIso,
@@ -180,6 +182,8 @@ export type VendorSpecializationReason =
   | 'free_set'
   /** Their category maps to no specialization set — generic kit is the whole kit. */
   | 'no_specialization_for_category'
+  /** The shop has a desk, but this booking opens none: it couldn't be read, or it doesn't say which service it is for. */
+  | NoDeskBecause
   /** A free set, but the shop is not Verified yet — free widgets open from Verified up (owner 23 Nov). */
   | 'not_verified'
   /** Free / verified / no subscription at all — below {@link SPECIALIZATION_MIN_TIER}. */
@@ -253,7 +257,7 @@ export function specializationSetForServices(
 }
 
 /**
- * EVERY set this vendor's tiles map to, in registry order — the plural of
+ * EVERY set this vendor's services map to, in registry order — the plural of
  * {@link specializationSetForServices}, which is now simply its first element.
  *
  * A supplier who is both a band and an emcee genuinely holds two; the singular
@@ -261,41 +265,56 @@ export function specializationSetForServices(
  * second trade's desk unreachable. This returns both and lets the CALLER decide
  * — a picker on the day, a priority default everywhere else.
  *
- * `eventTiles` narrows to what they were actually booked for on THIS event, so a
- * multi-trade supplier booked purely as coordinator still holds exactly one.
- * Absent and empty both mean "the event can't say" and neither may narrow — an
- * empty array is truthy, and treating it as a narrowing set would exclude every
- * tile and silently return nothing.
+ * The names go through THE ONE TRANSLATION (`tilesOfServiceNames`): a shop's
+ * list holds the category and the service itself, never the tile, so without it
+ * a host, a band and a planner all map to nothing.
  *
- * Never throws: an unknown, misspelled, retired or empty tile simply matches no
+ * `eventTiles` narrows to what they were booked for on THIS event. Absent and
+ * empty both mean "the event can't say" here; a surface that opens a desk asks
+ * {@link desksForBooking}, which knows what that means for a booking.
+ *
+ * Never throws: an unknown, misspelled, retired or empty name simply matches no
  * set.
  */
 export function specializationSetsForServices(
   services: readonly string[] | null | undefined,
   eventTiles?: readonly string[] | null,
 ): VendorSpecializationSet[] {
-  const eventSet = eventTiles && eventTiles.length > 0 ? new Set(eventTiles) : null;
-  const owned = new Set<string>();
-  for (const s of services ?? []) {
-    if (typeof s !== 'string') continue;
-    if (eventSet && !eventSet.has(s)) continue;
-    owned.add(s);
-  }
-  if (owned.size === 0) return [];
-
+  const eventSet = eventTiles && eventTiles.length > 0 ? new Set(tilesOfServiceNames(eventTiles)) : null;
+  const owned = tilesOfServiceNames(services).filter((t) => !eventSet || eventSet.has(t));
   // Registry order is the priority order, so iterating the registry (rather
   // than the vendor's tiles) makes the result deterministic regardless of how
   // `services` happens to be ordered in the row.
-  const out: VendorSpecializationSet[] = [];
-  for (const def of VENDOR_SPECIALIZATIONS) {
-    for (const tile of owned) {
-      if (def.tiles.has(tile)) {
-        out.push(def.id);
-        break;
-      }
-    }
-  }
-  return out;
+  return VENDOR_SPECIALIZATIONS.filter((def) => owned.some((t) => def.tiles.has(t))).map((def) => def.id);
+}
+
+/** Why a booking opens no desk, when the reason is the booking and not the shop's trade. */
+export type NoDeskBecause = 'booking_unread' | 'booking_names_no_service';
+
+/**
+ * 🎛 WHICH DESKS THIS BOOKING OPENS — one rule for every surface.
+ *
+ * A desk opens for the service that is BOOKED here, never for everything the shop sells. A booking that names no
+ * service ("Other") keeps the shop's desk when its services lead to exactly one; with two or more, none opens until the
+ * booking names the service. A booking that couldn't be read opens none, and says so. Where the caller asked the database
+ * whether the booking is the coordinator's (`booked.coordinator`), that alone opens the floor.
+ */
+export function desksForBooking(
+  services: readonly string[] | null | undefined,
+  booked: BookedFor,
+): { sets: VendorSpecializationSet[]; none: NoDeskBecause | null } {
+  const own = specializationSetsForServices(services);
+  if (own.length === 0) return { sets: [], none: null };
+  if (booked === 'unread') return { sets: [], none: 'booking_unread' };
+  // Desk by desk: a choir the hosts booked as "band" still has the music desk.
+  const said = booked.tiles.length > 0 ? specializationSetsForServices(booked.tiles) : [];
+  // The floor has its own answer where it was asked: the one the database holds every write of the floor to.
+  const asked = booked.coordinator !== undefined && own.includes('floor_command');
+  const named = own.filter((s) => (asked && s === 'floor_command' ? booked.coordinator === true : said.includes(s)));
+  if (named.length > 0) return { sets: named, none: null };
+  if (asked && booked.coordinator === null) return { sets: [], none: 'booking_unread' };
+  if (!booked.other) return { sets: [], none: null };
+  return own.length === 1 && !asked ? { sets: own, none: null } : { sets: [], none: 'booking_names_no_service' };
 }
 
 /**
@@ -382,6 +401,8 @@ export function resolveVendorSpecializationAccess(input: {
   services: readonly string[] | null | undefined;
   /** Optional: narrow to the tiles actually booked on this event. */
   eventTiles?: readonly string[] | null;
+  /** What the booking says ({@link desksForBooking}). Every surface that opens a desk passes it; it wins over `eventTiles`. */
+  booked?: BookedFor;
   now?: number;
   /** Test-only floor override — see {@link subscriptionClearsSpecializationFloor}. */
   minTier?: VendorTier;
@@ -408,7 +429,8 @@ export function resolveVendorSpecializationAccess(input: {
     input.freeUntilIso === undefined ? vendorDayOfFreeUntilIso() : input.freeUntilIso;
   // Resolve the PLURAL once; the singular is its priority winner. Computing it
   // this way means the two can never disagree about who is eligible.
-  const eligibleSets = specializationSetsForServices(services, eventTiles ?? null);
+  const here = input.booked === undefined ? null : desksForBooking(services, input.booked);
+  const eligibleSets = here ? here.sets : specializationSetsForServices(services, eventTiles ?? null);
   const eligibleSet = eligibleSets[0] ?? null;
 
   // Category first: with no set to unlock, subscription state is irrelevant and
@@ -420,7 +442,7 @@ export function resolveVendorSpecializationAccess(input: {
       eligibleSet: null,
       unlockedSets: [],
       eligibleSets: [],
-      reason: 'no_specialization_for_category',
+      reason: here?.none ?? 'no_specialization_for_category',
     };
   }
 

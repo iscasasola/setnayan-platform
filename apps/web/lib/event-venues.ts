@@ -68,6 +68,9 @@ export const CEREMONY_VENUE_CATEGORIES = ['religious_venue', 'church_fees'] as c
  *  (`hard_single_group = 'reception_venue'`). */
 export const RECEPTION_VENUE_CATEGORY = 'venue';
 
+/** Every category whose booking can be the event's place: the ceremony's and the reception's. */
+export const PLACE_CATEGORIES = [RECEPTION_VENUE_CATEGORY, ...CEREMONY_VENUE_CATEGORIES] as const;
+
 export type VenueRole = 'ceremony' | 'reception' | 'both';
 
 /** One place a guest goes to. Every field but `role` may be absent. */
@@ -533,7 +536,7 @@ function venuesInOrder(bookings: VenueBookings, event: EventVenueColumns): Event
     reception = { role: 'reception', ...bookings.reception, photo: receptionPhoto, ...receptionDrawing };
   } else {
     const p = shopPin('reception') ?? pin(event.venue_latitude, event.venue_longitude);
-    const name = clean(event.venue_name) ?? clean(event.std_film_venue_name);
+    const name = clean(event.std_film_venue_name) ?? clean(event.venue_name);
     const address = clean(event.venue_address);
     if (name || address || p.latitude != null) reception = { role: 'reception', name, address, ...p, photo: receptionPhoto, ...receptionDrawing };
   }
@@ -635,6 +638,8 @@ export async function loadVenueBookings(
    * which reads the row exactly as before.
    */
   storedVenueSceneConfig?: PromiseLike<unknown>,
+  /** Called when any read was refused: the answer is then "what we know", which is no ground to tell anybody news. */
+  onRefused?: () => void,
 ): Promise<VenueBookings> {
   const none: VenueBookings = { ceremony: null, reception: null };
   try {
@@ -653,11 +658,12 @@ export async function loadVenueBookings(
           .eq('widget_type', 'venue_map')
           .limit(1);
         if (we) console.error('[supabase-error] lib/event-venues.ts · from:invitation_widgets.select', we);
+        if (we) onRefused?.();
         config = (ws as { config_json?: unknown }[] | null)?.[0]?.config_json ?? null;
       }
       const stored = readVenueChoices(config, eventId);
       return drafted ? { ...stored, ...readVenueChoices({ [VENUE_CHOICES_KEY]: drafted }, eventId) } : stored;
-    })().catch((): VenueChoices => ({}));
+    })().catch((): VenueChoices => (onRefused?.(), {}));
     const { data, error } = await admin
       .from('event_vendors')
       .select(
@@ -667,6 +673,7 @@ export async function loadVenueBookings(
       .is('archived_at', null)
       .in('category', [...CEREMONY_VENUE_CATEGORIES, RECEPTION_VENUE_CATEGORY]);
     if (error) console.error('[supabase-error] lib/event-venues.ts · from:event_vendors.select', error);
+    if (error) onRefused?.();
     if (error || !data) return applyVenueChoices(none, await choicesRead, eventId);
 
     // Pick first, then look up the location of just the (at most two) winners.
@@ -694,6 +701,7 @@ export async function loadVenueBookings(
       if (scopeToEvent) q = q.eq('event_id', eventId);
       const { data: rs, error: e } = await q;
       if (e) console.error(`[supabase-error] lib/event-venues.ts · from:${table}.select`, e);
+      if (e) onRefused?.();
       for (const r of (rs ?? []) as unknown as Record<string, unknown>[]) out.set(String(r[idCol]), map(r));
       return out;
     };
@@ -741,6 +749,7 @@ export async function loadVenueBookings(
     const [photos, choices] = await Promise.all([photosRead, choicesRead]);
     return applyVenueChoices(pickVenueBookings(rows, { manual, directory, profile }, photos), choices, eventId);
   } catch {
+    onRefused?.();
     return none;
   }
 }

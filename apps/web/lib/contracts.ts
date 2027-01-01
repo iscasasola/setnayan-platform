@@ -126,6 +126,9 @@ export async function readEventContracts(
   return (data ?? []) as VendorContractRow[];
 }
 
+/** Said in place of the file button when no link to the PDF could be made (`lib/contract-file.ts`). */
+export const CONTRACT_FILE_UNOPENED = 'We couldn’t open this file right now.';
+
 /** Lookup a single contract by ID. Caller-controlled access via RLS. */
 export async function fetchContract(
   supabase: SupabaseClient,

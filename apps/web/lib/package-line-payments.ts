@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type CountedPayment, type PackageLineFacts } from '@/lib/package-money';
+import type { GivenBack } from '@/lib/refunds-taken-off';
+import { refundsTakenOff } from '@/lib/refunds-taken-off-read';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 /**
@@ -10,7 +12,7 @@ export async function readLinePayments<T extends { vendor_id: string }>(
   db: SupabaseClient,
   main: PackageLineFacts,
   columns: string,
-): Promise<CountedPayment<T>[] | null> {
+): Promise<CountedPayment<T & GivenBack>[] | null> {
   if (main.package_role !== 'anchor' || !main.event_vendor_package_id) return [];
   const refused = (what: string, error: { message: string; code?: string }) => {
     logQueryError(`readLinePayments.${what}`, error, {}, 'graceful_degrade');
@@ -32,5 +34,7 @@ export async function readLinePayments<T extends { vendor_id: string }>(
     .in('vendor_id', ids)
     .order('paid_at', { ascending: true });
   if (pays.error) return refused('payments', pays.error);
-  return countedOnMainLine((pays.data ?? []) as unknown as T[], mainLines, new Map(rows.map((r) => [r.vendor_id, r.deposit_declined_at])));
+  const kept = await refundsTakenOff((pays.data ?? []) as unknown as T[]);
+  if (kept === null) return null; // logged by its reader
+  return countedOnMainLine(kept, mainLines, new Map(rows.map((r) => [r.vendor_id, r.deposit_declined_at])));
 }

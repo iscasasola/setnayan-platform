@@ -616,6 +616,7 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
               rail: firstSteps,
               checklist: businessProfileChecklist(null).items.map((it) => ({ ...it, ok: it.key === 'logo' ? !logoNext && Boolean(rail) : Boolean(rail || logoNext) })),
               alertsOn: false,
+              pay: sup.payout,
             })
           : null,
       })
@@ -670,6 +671,7 @@ function sinceOf(c: WhatsNewCard): string {
     case 'quote_draft':
     case 'contract_draft':
     case 'dispute':
+    case 'report':
     case 'mark_complete':
       return c.createdAt;
     case 'lock_request':
@@ -678,6 +680,7 @@ function sinceOf(c: WhatsNewCard): string {
       return c.requestedAt;
     case 'date_change':
     case 'change_order':
+    case 'booking_end':
       return c.askedAt;
     case 'lock':
     case 'later_payment':

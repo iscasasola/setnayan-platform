@@ -80,3 +80,9 @@ test('money words come from the shared maps, never re-typed here', () => {
     'status words must come from ORDER_STATUS_LABEL, not a second copy here',
   );
 });
+
+test('an order without a buyer never hides the other buyers’ names', () => {
+  // One null in the id list and the server refuses the whole read ("invalid input syntax for type uuid").
+  assert.match(ledger, /orders\.flatMap\(\(o\) => \(o\.user_id \? \[o\.user_id\] : \[\]\)\)/);
+  assert.match(ledger, /buyersFailed \? 'Couldn’t read buyer' : 'Unknown buyer'/, 'such an order says Unknown buyer');
+});

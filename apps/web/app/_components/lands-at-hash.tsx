@@ -12,8 +12,11 @@ import { useEffect } from 'react';
 export function LandsAtHash({ id }: { id: string }) {
   useEffect(() => {
     const apply = () => {
-      if (window.location.hash !== `#${id}`) return;
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
+      // The address is read a frame later too: a panel's can be written just after its content is drawn.
+      requestAnimationFrame(() => {
+        if (window.location.hash !== `#${id}`) return;
+        document.getElementById(id)?.scrollIntoView({ block: 'start' });
+      });
     };
     apply();
     window.addEventListener('hashchange', apply);

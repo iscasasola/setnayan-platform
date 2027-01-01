@@ -8,20 +8,20 @@ import type { SupplierOutcomeTone } from '../_components/supplier-toast';
  * 2026-10-26 "a save never resets the screen") read ONE set of words.
  */
 export const DATES_NOTICES: Readonly<Record<string, { tone: SupplierOutcomeTone; text: string; retry?: boolean }>> = {
-  block_added: { tone: 'ok', text: 'Marked not available. Couples see only “unavailable”.' },
+  block_added: { tone: 'ok', text: 'Marked not available. Clients see only “unavailable”.' },
   block_gone: { tone: 'note', text: 'That was already taken off. This is your calendar now.' },
   block_removed: { tone: 'ok', text: 'Open again — bookable on Setnayan.' },
   client_imported: { tone: 'ok', text: 'Booking from outside added. It holds that date on your schedule now.' },
   capacity_saved: { tone: 'ok', text: 'How many a day — saved.' },
   capacity_clamped: { tone: 'note', text: `Saved at ${DAILY_CAPACITY_MAX} a day — the most a calendar takes.` },
   pool_saved: { tone: 'ok', text: 'Saved — those services share that schedule now.' },
-  waitlist_notified: { tone: 'ok', text: 'Told them — the couples waiting know the date is open.' },
+  waitlist_notified: { tone: 'ok', text: 'Told them — the clients waiting know the date is open.' },
   waitlist_settings_saved: { tone: 'ok', text: 'Waiting list saved.' },
   waitlist_picked: { tone: 'ok', text: 'Picked — they hold their place for that date.' },
   waitlist_full: { tone: 'note', text: 'That date’s waiting list is full. Raise how many a date to pick more.' },
   waitlist_not_in_plan: { tone: 'note', text: 'A waiting list comes with the paid plans. Nothing changed.' },
   waitlist_none: { tone: 'note', text: 'No one is waiting on that date yet.' },
-  day_state_saved: { tone: 'ok', text: 'Day updated. Couples see only “unavailable”.' },
+  day_state_saved: { tone: 'ok', text: 'Day updated. Clients see only “unavailable”.' },
   day_state_cleared: { tone: 'ok', text: 'Day reopened — it’s bookable again.' },
   calendar_created: { tone: 'ok', text: 'Schedule made.' },
   calendar_saved: { tone: 'ok', text: 'Schedule saved.' },

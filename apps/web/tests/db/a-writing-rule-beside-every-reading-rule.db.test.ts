@@ -54,9 +54,10 @@ async function passes(t: string, cmd: 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE',
   return true;
 }
 
+/** The tables named above have their own check: no seat reads them, whatever other rule they carry. */
 async function unwritten(extra: Rule[] = []): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
-  const tables = [...new Set([...rules, ...extra].filter((r) => r.mode === 'RESTRICTIVE' && (r.cmd === 'SELECT' || r.cmd === 'ALL')).map((r) => r.t))].sort();
+  const tables = [...new Set([...rules, ...extra].filter((r) => r.mode === 'RESTRICTIVE' && (r.cmd === 'SELECT' || r.cmd === 'ALL')).map((r) => r.t))].filter((t) => !(t in READ_BY_THE_PAGE_ALONE)).sort();
   for (const part of PARTS)
     for (const role of ['family_helper', 'wedding_planner_external']) {
       const who = `${role}, ${part} Off`;

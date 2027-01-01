@@ -18,6 +18,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { shownLabelsByStored } from '@/lib/table-auto-name.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { notBookedWords } from '@/lib/crew-days.server';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { advanceScheduleBlock } from '@/app/_actions/run-of-show';
 import { changeTheSchedule } from '@/lib/change-the-schedule.server';
@@ -25,7 +26,10 @@ import { mayAdvance } from '@/lib/run-of-show-advance';
 import type { CrewAskAnswer, ScheduleChange } from '@/lib/change-the-schedule';
 import { decideSuggestion } from '@/lib/schedule-suggestion-decide.server';
 import { liveDayTag } from '@/lib/live-day-cache';
-import { isCoordinatorTrade } from '@/lib/coordinator-trade';
+import { isCoordinatorTrade, shopCoordinatesEvent } from '@/lib/coordinator-trade';
+import { BOOKING_NOT_READ, readBookedFor } from '@/lib/song-desk-gate';
+import { BOOKING_NAMES_NO_SERVICE } from '@/lib/vendor-dayof-frame';
+import { desksForBooking } from '@/lib/vendor-specialization-gate';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 
@@ -66,7 +70,21 @@ async function requireCoordinator(eventId: string) {
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
   if (!bookings.some((b) => b.eventId === eventId)) {
-    return { error: 'You are not booked on this event.' as const };
+    return { error: await notBookedWords(supabase, profile.vendor_profile_id, eventId) };
+  }
+  // Booked here, and as the coordinator: a shop that also coordinates runs the floor only where that is the booking.
+  const [booked, coordinator] = await Promise.all([
+    readBookedFor(supabase, eventId),
+    shopCoordinatesEvent(createAdminClient(), { eventId, vendorProfileId: profile.vendor_profile_id }),
+  ]);
+  const desks = desksForBooking(profile.services, booked === 'unread' ? booked : { ...booked, coordinator });
+  if (!desks.sets.includes('floor_command')) {
+    return {
+      error:
+        desks.none === 'booking_unread' ? BOOKING_NOT_READ
+        : desks.none === 'booking_names_no_service' ? BOOKING_NAMES_NO_SERVICE
+        : 'You aren’t booked as the coordinator on this event.',
+    };
   }
   // The booking fee unlocks the event (owner, 2026-09-20). No-op while the
   // flag is off; a refused or missing fee read returns null (fail OPEN).

@@ -148,9 +148,9 @@ export async function HubLab({ seg: rawSeg, ev }: { seg?: string; ev?: string })
       <AccessGrants
         eventId={event.eventId}
         members={[
-          { userId: 'u-tess', name: 'Tess Villanueva', roleLabel: 'Owner', isOwnerAdmin: true, granted: true },
-          { userId: 'u-joy', name: 'Ate Joy Mendoza', roleLabel: 'Agent', isOwnerAdmin: false, granted: true },
-          { userId: 'u-ben', name: 'Kuya Ben', roleLabel: 'Viewer', isOwnerAdmin: false, granted: false },
+          { userId: 'u-tess', name: 'Tess Villanueva', roleLabel: 'Owner', isOwnerAdmin: true, granted: true, hasClient: false },
+          { userId: 'u-joy', name: 'Ate Joy Mendoza', roleLabel: 'Agent', isOwnerAdmin: false, granted: true, hasClient: false },
+          { userId: 'u-ben', name: 'Kuya Ben', roleLabel: 'Viewer', isOwnerAdmin: false, granted: false, hasClient: false },
         ]}
       />
       </div>

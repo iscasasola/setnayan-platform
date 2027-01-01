@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2244
-# tables: 603
-# columns: 7137
-# notnull: 4285
+# ledger: 2266
+# tables: 605
+# columns: 7166
+# notnull: 4297
 [ledger]
 20260512000000
 20260513000000
@@ -2251,11 +2251,33 @@
 20271416650380
 20271416650390
 20271416650400
+20271416650410
 20271416650440
 20271416912565
 20271417281469
 20271417500430
 20271417500450
+20271417500460
+20271417500461
+20271417500462
+20271417500463
+20271417500464
+20271417500465
+20271417500466
+20271417500467
+20271417500468
+20271417500469
+20271417500470
+20271417500480
+20271417500481
+20271417500482
+20271417500483
+20271417500484
+20271417500485
+20271417500490
+20271417500495
+20271417500498
+20271417500499
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2530,6 +2552,25 @@ booking_changes.from_value
 booking_changes.subject_id
 booking_changes.to_value
 booking_changes.vendor_profile_id
+booking_end_asks.answer_until
+booking_end_asks.ask_id
+booking_end_asks.asked_at
+booking_end_asks.asked_by
+booking_end_asks.asked_side
+booking_end_asks.closed_at
+booking_end_asks.closed_by
+booking_end_asks.day_is_free
+booking_end_asks.decision_reason
+booking_end_asks.ended_facts
+booking_end_asks.event_id
+booking_end_asks.event_vendor_id
+booking_end_asks.reason
+booking_end_asks.refused_at
+booking_end_asks.refused_by
+booking_end_asks.refused_reason
+booking_end_asks.state
+booking_end_asks.vendor_profile_id
+booking_end_asks.with_setnayan_at
 booking_fee_charges.amount_charged_centavos
 booking_fee_charges.badge_reward_id
 booking_fee_charges.booking_ended_at
@@ -2552,6 +2593,10 @@ booking_fee_charges.gift_centavos
 booking_fee_charges.gift_credits
 booking_fee_charges.kind
 booking_fee_charges.ledger_id
+booking_fee_charges.off_check_answer
+booking_fee_charges.off_check_answered_at
+booking_fee_charges.off_check_ask_id
+booking_fee_charges.off_check_at
 booking_fee_charges.paid_at
 booking_fee_charges.parent_charge_id
 booking_fee_charges.payment_ref
@@ -2630,6 +2675,10 @@ booking_handovers.label
 booking_handovers.payload
 booking_handovers.status
 booking_handovers.vendor_profile_id
+booking_refund_question_answers.answered_at
+booking_refund_question_answers.answered_by
+booking_refund_question_answers.event_vendor_id
+booking_refund_question_answers.vendor_profile_id
 booking_week_email_told.event_date
 booking_week_email_told.event_id
 booking_week_email_told.told_at
@@ -7918,6 +7967,8 @@ vendor_disputes.counts_toward_demotion
 vendor_disputes.created_at
 vendor_disputes.description
 vendor_disputes.dispute_id
+vendor_disputes.event_id
+vendor_disputes.event_vendor_id
 vendor_disputes.opened_by_user_id
 vendor_disputes.order_id
 vendor_disputes.payout_id
@@ -9556,6 +9607,15 @@ booking_changes.change_id
 booking_changes.changed_at
 booking_changes.event_id
 booking_changes.field
+booking_end_asks.answer_until
+booking_end_asks.ask_id
+booking_end_asks.asked_at
+booking_end_asks.asked_side
+booking_end_asks.event_id
+booking_end_asks.event_vendor_id
+booking_end_asks.reason
+booking_end_asks.state
+booking_end_asks.vendor_profile_id
 booking_fee_charges.amount_charged_centavos
 booking_fee_charges.carried_in_centavos
 booking_fee_charges.carry_over_centavos
@@ -9616,6 +9676,9 @@ booking_handovers.event_vendor_id
 booking_handovers.handover_id
 booking_handovers.kind
 booking_handovers.status
+booking_refund_question_answers.answered_at
+booking_refund_question_answers.event_vendor_id
+booking_refund_question_answers.vendor_profile_id
 booking_week_email_told.event_date
 booking_week_email_told.event_id
 booking_week_email_told.told_at

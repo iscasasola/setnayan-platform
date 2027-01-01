@@ -7,7 +7,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { hubDayWords } from '@/lib/hub-events';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
 import { onlyWhatABookedShopMaySee } from '@/lib/schedule';
-import { isCoordinatorTrade } from '@/lib/coordinator-trade';
+import { shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { CREW_STATUS_WORDS, crewRequestStatusOf, crewRoleOf, crewRoleReadsRunOfShow, isCrewToken } from '@/lib/crew-pass';
 import { crewPassAnonEnabled } from '@/lib/crew-pass-flag';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -102,9 +102,11 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
   const role = crewRoleOf(pass.crew_role);
   const admin = createAdminClient();
   const member = crewRoleReadsRunOfShow(role);
-  const [eventRes, shopRes, blocksRes, doorRes] = await Promise.all([
+  const [eventRes, shopRes, coordinates, blocksRes, doorRes] = await Promise.all([
     admin.from('events').select('display_name, event_date, event_date_precision, venue_name').eq('event_id', eventId).maybeSingle(),
-    admin.from('vendor_profiles').select('business_name, services').eq('vendor_profile_id', pass.vendor_profile_id).maybeSingle(),
+    admin.from('vendor_profiles').select('business_name').eq('vendor_profile_id', pass.vendor_profile_id).maybeSingle(),
+    // 🧭 Is the shop the coordinator HERE — what the hosts booked says so, not the shop's list.
+    shopCoordinatesEvent(admin, { eventId, vendorProfileId: pass.vendor_profile_id }),
     crewRoleReadsRunOfShow(role)
       ? onlyWhatABookedShopMaySee(
           admin
@@ -124,10 +126,10 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
   if (doorRes.error) logQueryError('CrewJoin.scheduleDoor', doorRes.error, { eventId }, 'graceful_degrade');
   if (blocksRes.error) logQueryError('CrewJoin.runOfShow', blocksRes.error, { eventId }, 'graceful_degrade');
   if (shopRes.error) logQueryError('CrewJoin.shop', shopRes.error, { eventId }, 'graceful_degrade');
-  const shop = shopRes.data as { business_name: string | null; services: string[] | null } | null;
-  // A refused shop read keeps the scanner: it is only a hint here — the scanner's own door is the boundary and says
+  const shop = shopRes.data as { business_name: string | null } | null;
+  // A refused read keeps the scanner: it is only a hint here — the scanner's own door is the boundary and says
   // its own refusal — while hiding it would take a coordinator crew's one tool away on a blip.
-  const coordinator = shopRes.error ? true : isCoordinatorTrade(shop?.services);
+  const coordinator = coordinates ?? true;
   const blocks = blocksRes.error ? null : ((blocksRes.data ?? []) as RunOfShowBlock[]);
   /* 🗓 ASK TO SKIP (owner 2026-11-05, "yes they can request"): which parts a LOCKED supplier is on — the sheet says the
      lock's line there and offers no ask (the database refuses the ask the same way) — and which parts already wait on

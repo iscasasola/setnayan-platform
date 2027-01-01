@@ -385,7 +385,7 @@ export function FrontDoorFeed({
                 anyone is billed.
               */
               <>
-                Couples pay you directly — we never take a cut of it.{' '}
+                Clients pay you directly — we never take a cut of it.{' '}
                 {isBookingFeeEnabled() ? (
                   <>
                     {FEE_FREE_CHIP}. Otherwise:{' '}

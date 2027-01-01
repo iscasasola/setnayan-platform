@@ -34,11 +34,11 @@ export function UploadContractBody({
 
       {eventOptions === null ? (
         <ReadFailedBody mark="contract-conversations">
-          We couldn&rsquo;t load your conversations, so your couples can&rsquo;t be listed yet.
+          We couldn&rsquo;t load your conversations, so your clients can&rsquo;t be listed yet.
         </ReadFailedBody>
       ) : eventOptions.length === 0 ? (
         <PartNote tone="warn" icon={MessageSquare} mark="contract-no-couple">
-          You need to be in conversation with a couple before uploading a contract. Open a chat with a couple from
+          You need to be in conversation with a client before uploading a contract. Open a chat with a client from
           your{' '}
           <Link href="/vendor-dashboard/messages" className="font-semibold underline">
             messages
@@ -48,8 +48,8 @@ export function UploadContractBody({
       ) : (
         <>
         {someCouplesUnread ? (
-          <ReadFailedNote mark="contract-some-couples">
-            Some of your couples couldn&rsquo;t load just now, so they are not in the list below.
+          <ReadFailedNote mark="contract-some-clients">
+            Some of your clients couldn&rsquo;t load just now, so they are not in the list below.
           </ReadFailedNote>
         ) : null}
         <ContractUploadForm

@@ -75,6 +75,8 @@
 
 import { countedOnMainLine, mainLinesOf, type CountedPayment } from './package-money';
 import { paidToVendorCentavos, paymentCounts, paidOnBookingCentavos } from './paid-to-vendor';
+import { givenBackPhp, keptCentavos, type BeforeRefund } from './refunds-taken-off';
+import { refundsTakenOff } from './refunds-taken-off-read';
 import { withBookedByPayment } from './booked-by-payment';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -173,6 +175,8 @@ export type MoneyLine = {
   /** True when the couple cannot edit it here (Setnayan orders, vendor catalogue). */
   readOnly: boolean;
   dueDate: string | null;
+  /** It was paid and the shop gave the money back: no day until both sides agree on one, so never due or late. */
+  toAgree?: true;
   /**
    * The day this money was BOOKED, where its source records one — today only a
    * Setnayan order (`orders.created_at`, the day the couple placed it). `null`
@@ -395,6 +399,8 @@ export type EventMoney = {
   lines: MoneyLine[];
   sources: MoneySourceNote[];
   warnings: MoneyWarning[];
+  /** What a booked supplier gave back, by its `vendorId`: it is in neither `paid` nor `overpaid`. Absent = none did. */
+  givenBackPhp?: Record<string, number>;
 };
 
 // ── Inputs to the pure core ──────────────────────────────────────────────────
@@ -443,6 +449,9 @@ export type PaymentMoneyRow = {
   payment_refused_at?: string | null;
   /** Set once the supplier confirmed it arrived; a host-logged row with a supplier on Setnayan counts only then. */
   vendor_confirmed_at?: string | null;
+  /** What the shop gave back of it (`lib/refunds-taken-off.ts`). */
+  given_back_php?: number;
+  before_refund?: BeforeRefund;
 };
 
 /**
@@ -1012,6 +1021,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     }
   }
 
+  const wentBack: Record<string, number> = {};
   // ── 3 · Vendor spend ─────────────────────────────────────────────────────
   for (const v of liveVendors) {
     const bucketId = bucketForVendor(v);
@@ -1044,6 +1054,8 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     const paymentsC = countedPayments.reduce((acc, p) => acc + (p.logged_on ? 0 : toCentavos(p.amount_php)), 0);
     const depositC = toCentavos(v.deposit_paid_php);
     const vendorPaidC = paidOnBookingCentavos(myPayments, v.deposit_paid_php, supplierConfirms);
+    const wentBackPhp = givenBackPhp(myPayments);
+    if (wentBackPhp > 0) wentBack[v.vendor_id] = wentBackPhp;
     if (ownCount > 0 && depositC > paymentsC) {
       warnings.push({
         code: 'unreconciled_deposit',
@@ -1407,32 +1419,42 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     for (const l of charges) {
       if (l.source === 'vendor_line_item') byLineItemId.set(l.sourceRef, l);
     }
-    let pool = 0;
-    for (const p of countedPayments) {
-      const c = toCentavos(p.amount_php);
-      if (c === 0) continue;
-      const target = p.line_item_id ? byLineItemId.get(p.line_item_id) : undefined;
-      if (target) target.paidC += c;
-      else pool += c;
-    }
-    // Only when the itemized log is empty does the legacy single-number field
-    // stand in — never additive (see the double-count note above).
-    if (ownCount === 0 && depositC > 0) pool += depositC;
-
-    // A payment attributed to one line can itself exceed it; spill the excess.
-    for (const l of charges) {
-      const cap = Math.max(0, l.amountC - l.creditC);
-      if (l.paidC > cap) {
-        pool += l.paidC - cap;
-        l.paidC = cap;
+    const spread = (amountOf: (p: (typeof countedPayments)[number]) => number) => {
+      const paid = new Map(charges.map((l) => [l, 0]));
+      let pool = 0;
+      for (const p of countedPayments) {
+        const c = amountOf(p);
+        if (c === 0) continue;
+        const target = p.line_item_id ? byLineItemId.get(p.line_item_id) : undefined;
+        if (target) paid.set(target, paid.get(target)! + c);
+        else pool += c;
       }
-    }
-    for (const l of charges) {
-      const room = l.amountC - l.creditC - l.paidC;
-      if (room <= 0 || pool <= 0) continue;
-      const take = Math.min(room, pool);
-      l.paidC += take;
-      pool -= take;
+      // Only when the itemized log is empty does the legacy single-number field
+      // stand in — never additive (see the double-count note above).
+      if (ownCount === 0 && depositC > 0) pool += depositC;
+
+      // A payment attributed to one line can itself exceed it; spill the excess.
+      const cap = (l: WorkingLine) => Math.max(0, l.amountC - l.creditC);
+      for (const l of charges) {
+        pool += Math.max(0, paid.get(l)! - cap(l));
+        paid.set(l, Math.min(paid.get(l)!, cap(l)));
+      }
+      for (const l of charges) {
+        const take = Math.max(0, Math.min(cap(l) - paid.get(l)!, pool));
+        paid.set(l, paid.get(l)! + take);
+        pool -= take;
+      }
+      return paid;
+    };
+    for (const [l, c] of spread(keptCentavos)) l.paidC = c;
+    // 💸 Covered before the shop gave money back, and not any more: its day went with the money ("To agree").
+    if (countedPayments.some((p) => p.before_refund)) {
+      const then = spread((p) => (p.before_refund ? toCentavos(p.before_refund.php) : p.vendor_confirmed_at ? keptCentavos(p) : 0));
+      for (const l of charges) {
+        if (!l.dueDate || then.get(l)! < l.amountC - l.creditC || l.paidC >= l.amountC - l.creditC) continue;
+        l.dueDate = null;
+        l.toAgree = true;
+      }
     }
     for (const l of vendorLines) {
       l.owedC = v.registered_after ? 0 : Math.max(0, l.amountC - l.creditC - l.paidC);
@@ -1644,6 +1666,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     lines: lines.map(stripWorking),
     sources,
     warnings,
+    ...(Object.keys(wentBack).length > 0 ? { givenBackPhp: wentBack } : {}),
   };
 
   const violation = checkMoneyInvariant(money);
@@ -1890,9 +1913,11 @@ export async function resolveEventMoney(
   const lineItemRows = rowsOrRefused<LineItemMoneyRow>(lineItemsRes, (e) =>
     refused('event_vendor_line_items', e),
   );
-  const paymentRows = rowsOrRefused<PaymentMoneyRow>(paymentsRes, (e) =>
+  const loggedRows = rowsOrRefused<PaymentMoneyRow>(paymentsRes, (e) =>
     refused('event_vendor_payments', e),
   );
+  // 💸 With what the shops gave back; a refused read of it refuses the supplier rows like any other.
+  const paymentRows = loggedRows && (await refundsTakenOff(loggedRows));
   // 💳 BOOKED IF PAID (owner 2026-10-20): a hand-added supplier with a recorded
   // payment is committed money, not an estimate — the one resolver, applied to
   // the rows before anything reads their status (lib/booked-by-payment.ts).
@@ -2069,6 +2094,13 @@ export function knownMoneyTotals(money: EventMoney): KnownMoneyTotals {
     owedAtLeastPhp: money.stillOwed,
     partial,
   };
+}
+
+/** What is still owed to one supplier, from the same lines. null = the suppliers' money could not be read. */
+export function owedPhpOf(money: EventMoney | null, vendorId: string): number | null {
+  // A refused supplier read is unknown, never ₱0 owed.
+  if (!money || money.reads.suppliers !== 'ok') return null;
+  return money.lines.reduce((sum, l) => (l.kind === 'committed' && l.vendorId === vendorId ? sum + l.stillOwedPhp : sum), 0);
 }
 
 /**

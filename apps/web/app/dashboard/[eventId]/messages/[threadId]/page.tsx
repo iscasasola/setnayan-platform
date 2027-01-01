@@ -26,6 +26,7 @@ import { pricedCounts } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { YOUR_ESTIMATE } from '@/lib/live-pax-source';
 import { parseThreadView } from '@/lib/thread-view';
+import { CHAT_IS_YOUR_SHOPS } from '@/lib/closed-chats';
 import { readClosedChatsWords } from '@/lib/closed-chats.server';
 import { CoupleChatsEmpty } from '../_components/couple-chats-empty';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -411,6 +412,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         requestedFirstPaymentCentavos: bookedMoney.terms?.firstPaymentCentavos ?? null,
         requestedFirstPaymentSentence: firstPaymentSentence(bookedMoney.terms),
         requestedTermsUnreadable: bookedMoney.termsUnreadable,
+        asked: bookedMoney.asked,
         step: bookedMoney.step,
         history: bookedMoney.history,
       };
@@ -677,6 +679,12 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     hostsRead,
     shopVerifiedNoteRead,
   ]);
+  // 🏪 A person of the shop itself, whose seat on the event opens none of the supplier chats: they read this chat as the
+  // shop, on their client page. The name list answers for everybody on the hosts' side and for the shop's own managers, so
+  // a list that was read and doesn't hold this chat is exactly that person.
+  if (!vendor.readable && !(await supplierNamesRead).failed && (await viewerRead)?.isCouple === false) {
+    return <CoupleChatsEmpty eventId={eventId} closed={CHAT_IS_YOUR_SHOPS} shopHref={`/vendor-dashboard/clients/${eventId}?tab=chat`} />;
+  }
   const shopNotYetVerified = shopVerifiedNote !== null;
   const shopPapersRenewing = shopVerifiedNote === 'renewing';
   // Owner 16 Nov: the Book confirm on the quote card tells the couple, never blocks (`AccordionLockButton`).
@@ -984,6 +992,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   whisper={whisperCoHosts ? { supplierName: vendorLabel, coHosts: whisperCoHosts.ids.length, unread: whisperCoHosts.unread, side: 'hosts', reach: whisperCoHosts.reach } : null}
                   // 🎤 An empty box: Send is a mic — hold to record a voice note (Unichat H1, 20 Nov).
                   voice
+                  redrawOnSend={thread.inquiry_status === 'pending'}
                 />
               </div>
             ) : thread.inquiry_status === 'pending' ? (
@@ -1007,18 +1016,10 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                     wrapperClassName=""
                   />
                 ) : null}
-                {closing.showSimilarVendors || closing.showWithdraw ? (
-                  <div className="flex flex-wrap items-center gap-3">
-                    {closing.showSimilarVendors ? (
-                      <Link
-                        href={similarVendorsHref}
-                        className="ab ab-brand ab-main"
-                      >
-                        See similar suppliers
-                      </Link>
-                    ) : null}
-                    {closing.showWithdraw ? withdrawControl : null}
-                  </div>
+                {closing.showSimilarVendors ? (
+                  <Link href={similarVendorsHref} className="ab ab-brand ab-main">
+                    See similar suppliers
+                  </Link>
                 ) : null}
               </div>
             )
@@ -1081,6 +1082,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             counterpartyLabel={vendorLabel}
             shopLogoUrl={shopLogoUrl}
             eventDate={eventDate}
+            noDayYet={eventDay !== null && eventDate === null}
             standing={threadStanding}
             // A2-H2: a viewer whose amounts the database hides gets no payment facts at all — they were read with the
             // admin client, past the per-column close (lib/event-vendor-money.ts), so they never reach that viewer.

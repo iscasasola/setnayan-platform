@@ -11,6 +11,8 @@ import Module from 'node:module';
 const loader = Module as unknown as { _load: (id: string, ...rest: unknown[]) => unknown };
 const load = loader._load;
 loader._load = function (id: string, ...rest: unknown[]) {
+  // Nothing was given back on these bookings.
+  if (/supabase\/admin$/.test(id)) return { createAdminClient: () => db({}) };
   return id === 'server-only' ? {} : load.call(this, id, ...rest);
 };
 

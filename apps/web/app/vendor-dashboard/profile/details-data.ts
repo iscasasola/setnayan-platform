@@ -1,6 +1,8 @@
 import { readQueuePlace } from '@/lib/verify-queue.server';
 import 'server-only';
 import { readRenewalView } from '@/lib/papers-renewal.server';
+import { seedRenewalDraft } from '@/lib/papers-renewal';
+import { manilaDateKey, renewalOpenOn } from '@/lib/verified-badge';
 
 import { readLogoFrame } from '@/lib/open-shop-logo';
 import { setupPapers, type SetupPaper } from '@/lib/setup-papers';
@@ -20,8 +22,10 @@ import {
   VENDOR_DOC_SLOTS,
   countCompleteRequiredSlots,
   countCompleteVendorSlots,
+  PapersAreTheOwners,
   fetchLatestApplication,
   requiredDocsComplete,
+  seedDraftAfterSendBack,
   sentBackSlotKeys,
   verificationSubmitMissing,
   type DocUploadMap,
@@ -223,10 +227,13 @@ export async function loadDetailsData(
   const startDateRead = fetchVendorBusinessStartDate(supabase, vendorId);
 
   let verifyMeasured = true;
+  /** This login isn't the shop's owner: the papers are the owner's, so nothing about them is read or asked for here. */
+  let papersAreTheOwners = false;
   // 📄 Papers renewal — the shop's renewal day, lapse and last approval, off its own self view (`readRenewalView`).
   const renewalRead = readRenewalView(supabase, vendorId);
   const appRead = fetchLatestApplication(supabase, vendorId).catch((err) => {
-    logQueryError('VendorDetails.latestApplication', err, { vendorId });
+    papersAreTheOwners = err instanceof PapersAreTheOwners;
+    if (!papersAreTheOwners) logQueryError('VendorDetails.latestApplication', err, { vendorId });
     verifyMeasured = false;
     return null;
   });
@@ -332,17 +339,33 @@ export async function loadDetailsData(
 
 
   const completion = businessProfileChecklist(profile);
-  const uploads = (app?.doc_uploads ?? {}) as DocUploadMap;
+  // 🔁 Approved papers, and the renewal is open: what is in and what is still asked for is read off the renewal, the same
+  // papers the upload place draws (`loadInlineDocs`). The renewal day not read → nothing about the papers is claimed.
+  const renewal = await renewalRead;
+  if (app?.status === 'approved' && renewal === null) verifyMeasured = false;
+  const renewalOpen = renewal !== null && renewalOpenOn(renewal);
+  const uploads = (
+    app?.status === 'approved' && renewalOpen
+      ? seedRenewalDraft(app.doc_uploads as Record<string, unknown> | null, manilaDateKey(new Date()), app.application_id)
+      : app?.status === 'rejected'
+        ? // 📨 Sent back: the paper that needs a new copy is not in, so it is never "4 of 4" with a Submit under it.
+          seedDraftAfterSendBack(app.doc_uploads as DocUploadMap)
+        : (app?.doc_uploads ?? {})
+  ) as DocUploadMap;
   const verify: VerifySummary = {
-    status: (app?.status as VerifySummary['status']) ?? null,
+    // The shop's own state says when its papers are being checked, to the whole team.
+    status: papersAreTheOwners ? (own.verification_state === 'pending_review' ? 'pending_review' : null) : ((app?.status as VerifySummary['status']) ?? null),
+    ownersOnly: papersAreTheOwners,
     vendorComplete: countCompleteVendorSlots(uploads),
     vendorTotal: VENDOR_DOC_SLOTS.length,
     requiredIn: countCompleteRequiredSlots(uploads),
     requiredDocsIn: requiredDocsComplete(uploads),
     // A send-back that named its papers says its reason on those papers only (owner 2026-11-14, "Only the named one").
     decisionReason: sentBackSlotKeys(uploads).length > 0 ? null : ((app?.decision_reason as string | null) ?? null),
+    measured: verifyMeasured,
     submitMissing: verificationSubmitMissing({ uploads }),
-    renewal: await renewalRead,
+    renewal,
+    renewalOpen,
     // 🎫 The ticket and place in line while the papers wait (owner 2 Dec 2026).
     queue: await readQueuePlace(app),
   };
@@ -382,6 +405,7 @@ export async function loadDetailsData(
     checklist: completion.items,
     docs: {
       measured: verifyMeasured,
+      ownersOnly: papersAreTheOwners,
       isVerified,
       status: verify.status,
       requiredIn,

@@ -44,7 +44,7 @@ export function ShopServiceRows({
       <p className="pb-1 pt-2 text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">
         <InfoTip label="Services" align="start">
           List and build every service you do — cards, tools, photos — while you wait. A service with a card switched on is
-          live: couples can find and book it. The rest stay ready. How many can be live on each plan is set by Setnayan.
+          live: clients can find and book it. The rest stay ready. How many can be live on each plan is set by Setnayan.
           Each service&rsquo;s tools are the ones every event booked for it starts with.
         </InfoTip>
       </p>      {rows === null ? (
@@ -57,7 +57,7 @@ export function ShopServiceRows({
           <RowIcon icon={Layers} />
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-medium text-ink">Add your first service</span>
-            <span className="block text-[13px] text-ink/60">Couples find and book you by it</span>
+            <span className="block text-[13px] text-ink/60">Clients find and book you by it</span>
           </span>
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-sn-accent" strokeWidth={2} />
         </Link>

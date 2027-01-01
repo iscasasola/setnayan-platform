@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { needsBiggerPlan, type PlanRoom } from '@/lib/plan-room';
 import { isServiceCardId } from '@/lib/service-card-id';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -34,6 +35,7 @@ import {
 } from '@/lib/service-card-maker';
 import { fetchVendorBranches, branchIsUsable } from '@/lib/vendor-branches';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isCardState } from '@/lib/card-merge';
 import { liveKindGroups } from '@/lib/service-card-kind-groups';
 import { fetchShopGiftPacks, fetchShopGiftStock } from '@/lib/shop-gifts.server';
 import { freeByKind, type FreeByKind, type ShopGiftPack } from '@/lib/shop-gifts';
@@ -80,6 +82,8 @@ export type MakerContext = {
   supplierType: SupplierType;
   folderOfKind: Record<string, string>;
   coverageAsk: Record<string, { leaf: string; label: string }>;
+  /** 🚪 How many kinds of business the plan still has room for (`lib/plan-room.ts`). `null` = no limit, or unread. */
+  planRoom: PlanRoom;
   schedules: MakerSchedule[];
   scheduleOfKind: Record<string, string>;
   branches: { id: string; label: string; usable: boolean }[];
@@ -133,15 +137,23 @@ export type MakerContext = {
 export async function loadMakerContext(
   supabase: SupabaseClient,
   vendorProfileId: string,
-  opts: { fixedCategory?: string | null; withKindList?: boolean } = {},
+  opts: {
+    fixedCategory?: string | null;
+    withKindList?: boolean;
+    /** The kind comes with the address, but the plan has no room for it: read the list too, so another can be picked. */
+    kindListWithoutRoom?: boolean;
+  } = {},
 ): Promise<MakerContext> {
-  const withKindList = opts.withKindList ?? true;
 
+  let coveragesUnread = false;
   const [ownRowsRes, tierRes, tree, vendorCoverages, eventTypes, poolsRes, poolCatsRes, giftPacks, giftStock, checkRules, availabilityRes] = await Promise.all([
     supabase.from('vendor_services').select('category').eq('vendor_profile_id', vendorProfileId),
     supabase.from('vendor_profiles').select('tier_state, is_founder, services, store_layout').eq('vendor_profile_id', vendorProfileId).maybeSingle(),
     getCoverageTaxonomy().catch(() => [] as CoverageParent[]),
-    fetchVendorCoverages(supabase, vendorProfileId).catch(() => []),
+    fetchVendorCoverages(supabase, vendorProfileId).catch(() => {
+      coveragesUnread = true;
+      return [];
+    }),
     getVendorServableEventTypes().catch(() => []),
     supabase
       .from('vendor_schedule_pools')
@@ -218,6 +230,25 @@ export async function loadMakerContext(
     ...ownCategories.flatMap((c) => parentsOfKind(c, leaves)),
     ...[...coveredLeafSet].map((l) => leaves.folder.get(l)).filter((f): f is string => Boolean(f)),
   ]);
+  // 🚪 The room the plan has, counted as the save counts it. A half that could not be read = no word about it at all.
+  const planRoom: PlanRoom =
+    tierRes.error || ownRowsRes.error || coveragesUnread || tree.length === 0 || caps.parentCategories === Infinity
+      ? null
+      : {
+          covers: caps.parentCategories,
+          taken: [
+            ...new Set([
+              ...ownCategories.flatMap((c) => parentsOfKind(c, leaves)),
+              ...vendorCoverages.map((c) => leaves.folder.get(c.canonical_service)).filter((f): f is string => Boolean(f)),
+            ]),
+          ],
+          kindsOf: Object.fromEntries(
+            [...leaves.folder.keys(), ...(opts.fixedCategory ? [opts.fixedCategory] : [])].map((k) => [k, parentsOfKind(k, leaves)]),
+          ),
+        };
+  const withKindList =
+    (opts.withKindList ?? true) ||
+    (opts.kindListWithoutRoom === true && !!opts.fixedCategory && needsBiggerPlan(planRoom, opts.fixedCategory));
   const standingOf = (key: string) =>
     standingForCategory(key, {
       existingParents,
@@ -392,6 +423,7 @@ export async function loadMakerContext(
     supplierType,
     folderOfKind,
     coverageAsk,
+    planRoom,
     schedules: pools,
     scheduleOfKind,
     branches,
@@ -463,6 +495,17 @@ export async function loadCardForEdit(
   serviceId: string,
 ): Promise<CardForEdit | null | 'unread'> {
   if (!isServiceCardId(serviceId)) return null;
+  // 🔀 What the server holds, looked at BEFORE the boxes are read: a change in between is then somebody else's, and the
+  // save keeps it (`lib/card-merge.ts`). Unread = the page says so, as for the card itself.
+  const { data: opened, error: openedError } = await createAdminClient().rpc('vendor_card_as_it_stands', {
+    p_vendor_profile_id: vendorProfileId,
+    p_service_id: serviceId,
+  });
+  if (openedError) {
+    console.error('[supabase-error] lib/service-card-maker.server.ts · rpc:vendor_card_as_it_stands', openedError);
+    return 'unread';
+  }
+  if (!isCardState(opened)) return null;
   const { data: row, error } = await supabase
     .from('vendor_services')
     .select(
@@ -598,6 +641,8 @@ export async function loadCardForEdit(
   };
   const editing: MakerEditing = {
     serviceId,
+    // The worth a line once carried is shown nowhere (owner 11 Nov 2026), so it is not sent to the page either.
+    opened: JSON.stringify({ ...opened, inclusions: opened.inclusions.map((i) => ({ label: i.label })) }),
     payPlanId: typeof c.pay_plan_id === 'string' ? c.pay_plan_id : null,
     isActive: c.is_active === true,
     coverUrl: c.primary_photo_r2_key ? (mediaDisplayUrls[c.primary_photo_r2_key] ?? null) : null,

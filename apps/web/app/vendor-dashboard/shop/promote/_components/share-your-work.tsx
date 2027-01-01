@@ -88,7 +88,7 @@ export function ShareYourWork({ data }: { data: ShareYourWorkData }) {
       {/* A6-B21: the old Recaps / Real stories addresses forward here with #share — land on it, in view. */}
       <LandsAtHash id="share" />
       <InfoTip label="Share your work" labelAs="h2" labelClassName="sn-sec" labelId="share-your-work-title" align="start">
-        When a couple you worked with publishes their event to Stories, or publishes their recap, it shows here with your
+        When a client you worked with publishes their event to Stories, or publishes their recap, it shows here with your
         shop credited. Share it to your Facebook Page or Pinterest, copy the link, or save the story card for Instagram and
         TikTok — real proof of your work, with a preview that leads straight back to their page.
       </InfoTip>
@@ -104,7 +104,7 @@ export function ShareYourWork({ data }: { data: ShareYourWorkData }) {
               <div data-share-empty="stories">
                 <TemplateEmpty>
                   <InfoTip label="Your featured events will appear here." align="start">
-                    When a couple you worked with publishes their event to Stories, it shows here — ready to share.
+                    When a client you worked with publishes their event to Stories, it shows here — ready to share.
                   </InfoTip>
                 </TemplateEmpty>
               </div>
@@ -154,12 +154,12 @@ export function ShareYourWork({ data }: { data: ShareYourWorkData }) {
                 </p>
               ) : recaps === null ? (
                 <p role="alert" className="flex min-h-11 items-center py-2 text-[14px] text-[rgb(var(--color-warn))]" data-share-unread="recaps">
-                  We couldn&rsquo;t load your couples&rsquo; recaps — not the same as none. Reload to try again.
+                  We couldn&rsquo;t load your clients&rsquo; recaps — not the same as none. Reload to try again.
                 </p>
               ) : recaps.length === 0 ? (
                 <div data-share-empty="recaps">
                   <TemplateEmpty>
-                    <InfoTip label="Your couples&rsquo; recaps will appear here." align="start">
+                    <InfoTip label="Your clients&rsquo; recaps will appear here." align="start">
                       Once someone you helped publishes their recap, you&rsquo;ll find it here — ready to share.
                     </InfoTip>
                   </TemplateEmpty>

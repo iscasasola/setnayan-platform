@@ -48,7 +48,7 @@ import { getDayRequestsView, submitDayRequest, submitVendorStatusPreset } from '
 import { manilaTime } from '@/lib/manila-clock';
 
 /** Who reads a post — the sheet's one line, and the help answer's. */
-export const POST_AN_UPDATE_READERS = 'The couple sees it on their phone on the day. Need help also goes to their coordinator.';
+export const POST_AN_UPDATE_READERS = 'The hosts see it on their phone on the day. Need help also goes to their coordinator.';
 
 /** A posted row as the supplier reads it back: the status word, their note under it (if any). */
 export function ownUpdateLine(row: Pick<DayRequestRow, 'preset_key' | 'body'>): { status: string; note: string | null } {
@@ -70,8 +70,11 @@ function timeOf(iso: string): string {
 export function VendorStatusUpdates({
   eventId,
   initial,
+  look = false,
 }: {
   eventId: string | null;
+  /** This person reads the day and changes nothing in it: nothing to post, so nothing is drawn. */
+  look?: boolean;
   /** The labs' fixtures (`/dev/supplier-lab`): drawn as read, with no read of their own. Never passed by a real page. */
   initial?: DayRequestRow[];
 }) {
@@ -171,6 +174,7 @@ export function VendorStatusUpdates({
   }
 
   // Dark control, no booking, or still resolving → render nothing at all.
+  if (look) return null;
   if (!ready || !active || !eventId) return null;
 
   const mine = rows.filter((r) => r.origin === 'vendor').slice(0, 5);
@@ -196,7 +200,7 @@ export function VendorStatusUpdates({
       <div className="flex items-center justify-between gap-2 pt-4">
         <p className="home-k2">Your updates</p>
         <Explain title="Your updates">
-          What you posted for this event. The couple sees each one on their phone on the day; Running late and Need help also
+          What you posted for this event. The hosts see each one on their phone on the day; Running late and Need help also
           go to their coordinator’s inbox as something to act on.
         </Explain>
       </div>

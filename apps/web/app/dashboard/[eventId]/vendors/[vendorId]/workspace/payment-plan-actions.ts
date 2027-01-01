@@ -40,6 +40,9 @@ import { manilaTodayIso } from '@/lib/vendor-cashflow';
 import { knownEventDay } from '@/lib/event-date-words';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
+import { KEEPS_MOVING, PLAN_EDITED_FIELD, PLAN_HAS_NEW_MONEY, PLAN_START_FIELD, planLineAnOldSheetWouldChange, readPlanStart, type PlanLine } from '@/lib/record-save';
+import { PLAN_PAYMENT_COLUMNS, planMoney, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
+import { sameValue } from '@/lib/merge-from-base';
 
 // ============================================================================
 // saveSelfAddedPaymentPlan (2026-09-20)
@@ -58,7 +61,7 @@ import { readOneBookingMoney } from '@/lib/event-vendor-money';
 // money). A plan with due dates is the event's real money by construction —
 // "until fully paid" is unobservable unless something counts it.
 //
-// ── The three things that could go wrong, and where each is stopped ───────
+// ── The four things that could go wrong, and where each is stopped ───────
 //  1. A plan that does not add up → `buildCouplePaymentPlan` refuses it and
 //     names both figures. A short plan would let the couple pay the last
 //     instalment and read the booking as settled while part of it was never
@@ -67,8 +70,12 @@ import { readOneBookingMoney } from '@/lib/event-vendor-money';
 //     `total_cost_php`, for the same reason the supplier's seed does.
 //  3. A marketplace supplier → refused outright. Their plan is theirs, frozen
 //     from their own schedule at lock; a couple must not overwrite it.
+//  4. An older sheet → the plan is written only over the plan the caller worked its save out from, and a payment with
+//     money on it is never changed by a sheet that did not know of it (`lib/record-save.ts`, 31 Dec 2026).
+//
+// Answers `apart` when the plan was saved and its payments no longer add up to a price that moved on another screen.
 // ============================================================================
-export async function saveSelfAddedPaymentPlan(formData: FormData): Promise<void> {
+export async function saveSelfAddedPaymentPlan(formData: FormData): Promise<{ apart: string | null }> {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
   const eventId = formData.get('event_id');
   const vendorId = formData.get('vendor_id');
@@ -137,15 +144,16 @@ export async function saveSelfAddedPaymentPlan(formData: FormData): Promise<void
   // a locked plan to the day of the edit.
   const { data: anchorRow, error: anchorErr } = await supabase
     .from('event_vendor_payment_plan')
-    .select('on_lock_anchor_date')
+    .select('plan_id, on_lock_anchor_date, instances_json, replot_history, updated_at')
     .eq('event_id', eventId)
     .eq('event_vendor_id', vendorId)
     .maybeSingle();
   if (anchorErr) {
     throw new Error('Could not read when this booking was confirmed — try again.');
   }
+  const stood = anchorRow as { plan_id: string; on_lock_anchor_date: string | null; instances_json: unknown; replot_history: unknown; updated_at: string } | null;
   const lockDateIso = onLockAnchorIso(
-    (anchorRow as { on_lock_anchor_date: string | null } | null)?.on_lock_anchor_date,
+    stood?.on_lock_anchor_date,
     manilaTodayIso(),
   );
 
@@ -180,35 +188,57 @@ export async function saveSelfAddedPaymentPlan(formData: FormData): Promise<void
     postedLabels: rows.map((r) => r.label),
     postedValues: rows.map((r) => r.value),
   });
-  const built =
-    step === 'clear'
-      ? ({ ok: true, instances: [] } as const)
-      : buildCouplePaymentPlan({ rows, totalPhp, lockDateIso, eventDateIso, dayWillBeChosen: Boolean(evDay?.event_date) });
+  const over = (total: number | null) => buildCouplePaymentPlan({ rows, totalPhp: total, lockDateIso, eventDateIso, dayWillBeChosen: Boolean(evDay?.event_date) });
+  let built = step === 'clear' ? ({ ok: true, instances: [] } as const) : over(totalPhp);
+  // The price moved on another screen while this plan was typed against the old one: both stay, and the sheet says the
+  // payments no longer add up. No amount is worked out anew here.
+  let apart: string | null = null;
+  const sheetTotal = Number(formData.get('plan_sheet_total'));
+  if (!built.ok && sheetTotal > 0 && sheetTotal !== totalPhp) {
+    const typed = over(sheetTotal);
+    if (typed.ok) {
+      apart = built.message;
+      built = typed;
+    }
+  }
   if (!built.ok) throw new Error(built.message);
 
+  // 🔀 Over what this save was worked out from, or that same plan re-split by the price just saved with it.
+  const start = readPlanStart(formData.get(PLAN_START_FIELD));
+  const from = readPlanStart(formData.get('plan_over'));
+  if (stood) {
+    if (!start || !from) throw new Error(KEEPS_MOVING);
+    const last = Array.isArray(stood.replot_history) ? (stood.replot_history.at(-1) as { instances?: unknown } | undefined) : undefined;
+    if (!sameValue(stood.instances_json, from.stored) && !(last && sameValue(last.instances, from.stored))) throw new Error(KEEPS_MOVING);
+
+    // 🔒 A payment with money on it, over the plan as it stood before this save's own price re-split it.
+    const { data: paid, error: paidErr } = await supabase.from('event_vendor_payments').select(PLAN_PAYMENT_COLUMNS).eq('event_id', eventId).eq('vendor_id', vendorId);
+    if (paidErr) throw new Error('Could not read the payments right now — try again.');
+    const lines = from.stored as Array<PlanLine & { amount_php: number | null }>;
+    const money = planMoney(lines, ((paid ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, null)));
+    if (planLineAnOldSheetWouldChange(built.instances, start, { stored: lines, settledSeqs: money.coveredSeqs, heldPhp: money.heldPhp })) {
+      // Only the price re-split the rows on the sheet: the database has done that already, with the money it can see.
+      if (formData.get(PLAN_EDITED_FIELD) !== '1') return { apart: null };
+      throw new Error(PLAN_HAS_NEW_MONEY);
+    }
+  }
+
   // One plan per booking — the table's own UNIQUE (event_id, event_vendor_id).
-  const { data: written, error } = await supabase
-    .from('event_vendor_payment_plan')
+  const plans = supabase.from('event_vendor_payment_plan');
     // `couplePlanUpsert` also writes `is_default_seeded: false` — a plan typed
     // over the lock's 50/50 estimate is the couple's now, and must not be
     // treated (or re-locked away) as an estimate.
-    .upsert(
-      couplePlanUpsert({
-        eventId,
-        vendorId,
-        instances: built.instances,
-        nowIso: new Date().toISOString(),
-      }),
-      { onConflict: 'event_id,event_vendor_id' },
-    )
-    .select('plan_id');
+  const row = couplePlanUpsert({ eventId, vendorId, instances: built.instances, nowIso: new Date().toISOString() });
+  const { data: written, error } = await (stood ? plans.update(row).eq('plan_id', stood.plan_id).eq('updated_at', stood.updated_at) : plans.insert(row)).select('plan_id');
+  if (error?.code === '23505') throw new Error(KEEPS_MOVING); // the other host made the first plan in this very moment
   if (error) throw new Error(error.message);
   // A zero-row upsert returns no error; without this an RLS refusal would look
   // exactly like a saved plan.
   if (!written || written.length === 0) {
-    throw new Error('Could not save the plan — refresh and try again.');
+    throw new Error(stood ? KEEPS_MOVING : 'Could not save the plan — refresh and try again.');
   }
 
   revalidatePath(`/dashboard/${eventId}/vendors`, 'layout');
   revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`);
+  return { apart };
 }

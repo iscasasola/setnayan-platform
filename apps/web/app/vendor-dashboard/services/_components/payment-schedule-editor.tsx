@@ -290,11 +290,11 @@ export function PaymentScheduleEditor({
           <div className="flex items-center gap-1.5">
             <CalendarClock aria-hidden className="h-4 w-4 text-[color:var(--m-slate-2)]" strokeWidth={1.75} />
             <InfoTip label="Payment schedule" labelAs="p" labelClassName="text-sm font-semibold text-ink" align="start">
-              Lay out how a couple pays — a first payment plus follow-on payments. Each one can be a % of the total or
+              Lay out how a client pays — a first payment plus follow-on payments. Each one can be a % of the total or
               a fixed peso amount, with a due date anchored to booking or the event.
             </InfoTip>
           </div>
-          <p className="text-sm text-[color:var(--m-slate-2)]">Optional. The couple sees this on their plan.</p>
+          <p className="text-sm text-[color:var(--m-slate-2)]">Optional. The client sees this on their plan.</p>
         </>
       )}
 
@@ -456,7 +456,7 @@ export function PaymentScheduleEditor({
                         strokeWidth={1.75}
                       />
                       <InfoTip label="No-show protection (reservation terms)" labelAs="p" labelClassName={SECTION_LABEL} align="start">
-                        Spell out your cancellation / no-show terms for this first payment. The couple must tick
+                        Spell out your cancellation / no-show terms for this first payment. The client must tick
                         &ldquo;I understand&rdquo; before they can lock, and we freeze these exact words as proof if a
                         forfeit is ever disputed. Setnayan never holds the money — you collect it directly.
                       </InfoTip>
@@ -494,7 +494,7 @@ export function PaymentScheduleEditor({
 
                     <label className="block space-y-1">
                       <span className={FIELD_LABEL}>
-                        Cancellation terms (shown to the couple verbatim)
+                        Cancellation terms (shown to the client verbatim)
                       </span>
                       <textarea
                         name="item_cancellation_terms"

@@ -180,10 +180,8 @@ app/vendor-dashboard/services/actions.ts › deleteServiceTimeSlot
 app/vendor-dashboard/services/actions.ts › deleteVendorService
 app/vendor-dashboard/services/actions.ts › proposeCategory
 app/vendor-dashboard/services/actions.ts › removeVendorServiceFromList
-app/vendor-dashboard/services/actions.ts › setServiceLinks
 app/vendor-dashboard/services/actions.ts › setServicePaymentSchedule
 app/vendor-dashboard/services/actions.ts › toggleVendorServiceActive
-app/vendor-dashboard/services/actions.ts › updateVendorService
 app/vendor-dashboard/services/addon-actions.ts › setServiceAddons
 app/vendor-dashboard/services/card-check-actions.ts › cardPhotoAction
 app/vendor-dashboard/services/coverage-actions.ts › addCoverageForCard

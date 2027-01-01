@@ -47,7 +47,7 @@ test('the account lookup, the email and the notice run after the answer has left
 test('no answer to the shop speaks of an account, and the sent line promises only an invite', () => {
   for (const words of [INVITE_SENT_WORDS, SEND_FAILED, ...Object.values(SEND_REFUSALS)]) assert.doesNotMatch(words, /account|sign up|signed up|exist/i);
   assert.equal(INVITE_SENT_WORDS, 'Invite sent. They join when they say yes.');
-  assert.match(VIEW, /\{INVITE_SENT_WORDS\}/);
+  assert.match(VIEW, /\{inviteSentWords\(search\.invited\)\}/);
   assert.doesNotMatch(VIEW, /They are on your team/);
 });
 
@@ -98,7 +98,7 @@ test('an answer is never a "Saved" on the invite page: every one goes to its own
   const within = REGISTRY.match(/within: (\[[^\]]*\])/)?.[1];
   assert.ok(within, 'the door names the screens it stays on');
   assert.doesNotMatch(within, /claim/);
-  for (const said of ['joined', 'declined', 'over', 'changed', 'full', 'unconfirmed', 'failed'])
+  for (const said of ['joined', 'declined', 'over', 'changed', 'full', 'unconfirmed', 'name', 'failed'])
     assert.equal(inPlaceAnswer(`/claim/team/0?said=${said}`, { within: [supplierScreen('team')] }), 'navigate', said);
 });
 

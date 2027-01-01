@@ -37,7 +37,7 @@ import { SCENE_TEMPLATES } from '@/lib/scene-templates';
 import { sceneStyleSet, sceneStyleTypeOfWidget } from '@/lib/scene-styles';
 import { sanitizeCustomSection } from '@/lib/custom-sections';
 import { PALETTE_LOOKS } from '@/lib/palette-looks';
-import { makerPartWordAt, makerPartWordOfStyle } from '@/lib/hub-draft-change-lines';
+import { entourageNotePlace, makerPartWordAt, makerPartWordOfStyle } from '@/lib/hub-draft-change-lines';
 import { QR_STYLE_PREF_KEY } from '@/lib/qr-look';
 import { celebrationDraftIsPro } from '@/lib/rsvp-celebration';
 import { DOS_LOOKS } from '@/lib/dress-code-looks';
@@ -417,7 +417,7 @@ export function hubDraftProEffects(draft: HubDraftState, live: HubLiveState, own
         id: `fixed-style:${item.scene}`,
         part: 'style',
         what: sceneStyleSet(item.scene)?.styles.find((st) => st.id === item.value)?.name ?? 'Look',
-        where: makerPartWordOfStyle(item.scene) ?? FIXED_STYLE_LABEL[item.scene],
+        where: item.scene === 'entourage' ? entourageNotePlace(live) : (makerPartWordOfStyle(item.scene) ?? FIXED_STYLE_LABEL[item.scene]),
         jump: null,
         remove: { fixedStyles: { [item.scene]: live.fixedStyles?.[item.scene] ?? null } },
       });

@@ -104,7 +104,7 @@ export function BusinessDoing({
           data="business-views"
           lead={<Eye aria-hidden className="h-[18px] w-[18px] flex-none text-ink/55" strokeWidth={1.75} />}
           title="Looked at you"
-          line="Couples who opened your page"
+          line="Clients who opened your page"
           strong={<HeldCount value={w.views} id={`${card}:views`} />}
         />
         <DatesRow
@@ -147,7 +147,7 @@ export function BusinessDoing({
         <Fold title="How you are doing" line={`${reply.good ? 'Good' : 'Getting there'} · ${rating}`} data="business-health">
           <div className="pb-3">
             <DatesRow data="business-reply" title="How fast you reply" line={reply.line} badge={reply.good ? { tone: 'ok', word: 'Good' } : null} />
-            <DatesRow data="business-rating" title="What couples say" line={rating} />
+            <DatesRow data="business-rating" title="What clients say" line={rating} />
             <DatesRow data="business-from" title="Where bookings come from" line={w.from} />
           </div>
         </Fold>

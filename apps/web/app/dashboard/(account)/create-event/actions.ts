@@ -1,5 +1,6 @@
 'use server';
 
+import { ERROR_COPY } from './error-copy';
 import { manilaTodayISO } from '@/lib/event-board';
 import { eventDatesFloorRefusal } from '@/lib/event-date-floor';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
@@ -13,7 +14,7 @@ import { resolveProfile } from '@/lib/event-type-profile';
 import { safeNext } from '@/lib/auth';
 import { getBudgetBands } from '@/lib/budget-bands';
 import { resolveCreateCapture } from '@/lib/create-event-capture';
-import { anchorForType, isAnchorOrigin, parseISO, canToggleRecur, resolveCadence, singlePickedDate } from '@/lib/event-anchor';
+import { anchorForType, isAnchorOrigin, parseISO, canToggleRecur, onePickedDay, resolveCadence } from '@/lib/event-anchor';
 import {
   buildNextYearClonePayload,
   canPlanNextYear,
@@ -101,6 +102,9 @@ const ALLOWED_CULTURAL_SUB = [
   'other',
 ] as const;
 
+/** A refusal is an ANSWER: the form says it under its button and keeps what was typed (`SafeForm`). */
+const notCreated = (code: string) => ({ status: 'error' as const, message: ERROR_COPY[code] ?? ERROR_COPY.create_failed! });
+
 export async function createWeddingEvent(formData: FormData) {
   const display_name = String(formData.get('display_name') ?? '').trim();
   const event_type = String(formData.get('event_type') ?? 'wedding');
@@ -117,11 +121,11 @@ export async function createWeddingEvent(formData: FormData) {
   // for non-wedding event_types we must write NULL into all five wedding
   // fields or the insert will fail.
   if (!display_name) {
-    return redirect('/dashboard/create-event?error=missing_name');
+    return notCreated('missing_name');
   }
   const creatable = await getCreatableEventTypes();
   if (!creatable.some((t) => t.key === event_type)) {
-    return redirect('/dashboard/create-event?error=invalid_type');
+    return notCreated('invalid_type');
   }
   const isWedding = event_type === 'wedding';
 
@@ -172,7 +176,7 @@ export async function createWeddingEvent(formData: FormData) {
   const raw_secondary = String(formData.get('secondary_ceremony_type') ?? '').trim();
 
   if (isWedding && !raw_ceremony) {
-    return redirect('/dashboard/create-event?error=missing_ceremony_type');
+    return notCreated('missing_ceremony_type');
   }
   if (isWedding && !(ALLOWED_CEREMONIES as readonly string[]).includes(raw_ceremony)) {
     // Picker only emits keys from ALLOWED_CEREMONIES for active faiths.
@@ -180,7 +184,7 @@ export async function createWeddingEvent(formData: FormData) {
     // (hand-crafted form) or someone managed to submit a Coming Soon faith —
     // either way we send them back with the same error rather than silently
     // coercing to 'catholic'.
-    return redirect('/dashboard/create-event?error=missing_ceremony_type');
+    return notCreated('missing_ceremony_type');
   }
 
   const ceremony_type: string | null = isWedding ? raw_ceremony : null;
@@ -208,10 +212,10 @@ export async function createWeddingEvent(formData: FormData) {
   // run for wedding event_types; non-wedding event_types never carry these
   // wedding-specific fields (they're NULL by construction above).
   if (isWedding && (ceremony_type === 'muslim' || ceremony_type === 'cultural') && !ceremony_sub_type) {
-    return redirect('/dashboard/create-event?error=missing_sub_type');
+    return notCreated('missing_sub_type');
   }
   if (is_mixed_ceremony && !secondary_ceremony_type) {
-    return redirect('/dashboard/create-event?error=missing_secondary');
+    return notCreated('missing_secondary');
   }
   /* Retired 2026-05-28 V2 cutover */
   // V1 routed 'trial' / 'paid' choices into Concierge SKU flows here. V2
@@ -233,7 +237,7 @@ export async function createWeddingEvent(formData: FormData) {
   // host, so today nobody is refused. The call stays so a future rule has one
   // home that every door already asks.
   if (await accountMayNotCreateEvents(supabase, user.id)) {
-    return redirect('/dashboard/create-event?error=create_failed');
+    return notCreated('create_failed');
   }
 
   // Wedding cardinality — authoritative gate (owner-locked 2026-07-12; flow-check
@@ -242,7 +246,7 @@ export async function createWeddingEvent(formData: FormData) {
   // remarrying user can create a new wedding without archiving their past one.
   // The picker shows the guided router; this is the real (UI-bypass-proof) gate.
   if (isWedding && (await hasInPlanningWeddingForUser(supabase, user.id))) {
-    return redirect('/dashboard/create-event?error=wedding_exists');
+    return notCreated('wedding_exists');
   }
 
   // Life-event cardinality — the wedding guard generalized (council verdict
@@ -314,7 +318,7 @@ export async function createWeddingEvent(formData: FormData) {
       await eventDateFloorExempt(null),
     )
   ) {
-    return redirect('/dashboard/create-event?error=event_date_before_first_event');
+    return notCreated('event_date_before_first_event');
   }
 
   // Both writes go through the admin client because the user-scoped JWT can
@@ -336,7 +340,7 @@ export async function createWeddingEvent(formData: FormData) {
   if (community_id_raw) {
     const profile = await resolveProfile(event_type);
     if (profile.eventClass !== 'community_eligible') {
-      return redirect('/dashboard/create-event?error=samahan_invalid_type');
+      return notCreated('samahan_invalid_type');
     }
     const [{ data: membership }, { data: communityRow }] = await Promise.all([
       admin
@@ -355,7 +359,7 @@ export async function createWeddingEvent(formData: FormData) {
     const isOrganizer =
       (membership as { role?: string } | null)?.role === 'organizer';
     if (!isLive || !isOrganizer) {
-      return redirect('/dashboard/create-event?error=samahan_not_organizer');
+      return notCreated('samahan_not_organizer');
     }
     community_id = community_id_raw;
   }
@@ -363,7 +367,7 @@ export async function createWeddingEvent(formData: FormData) {
   const slug = await generateUniqueSlug(admin, display_name);
 
   // Insert the event. The on_event_created trigger mints the join token row.
-  const pickedDate = singlePickedDate(event_type, capture.dateCandidates);
+  const pickedDate = onePickedDay({ event_type, date_candidates: capture.dateCandidates });
   const { data: insertedEvent, error: insertError } = await admin
     .from('events')
     .insert({
@@ -404,11 +408,10 @@ export async function createWeddingEvent(formData: FormData) {
       recurs,
       recur_cadence: recurCadence,
       // Optional non-wedding capture (all null for weddings + name-only creation).
-      // event_date stays NULL — the LOCKED single date is chosen later (date-as-
-      // output; the date-selection lock ceremony). What's captured here is the
-      // couple's tentative timing: up to 4 candidate dates OR a range.
-      // 📅 ONE PICKED DATE IS THE DATE (owner 2026-10-08; walk 13 Nov, F-W3-30 / F-W3-25): for a type whose date is an
-      // INPUT, a single pick is `event_date` at day precision — exactly what onboarding's `buildGenericEventInsert` and
+      // Two or more candidate dates OR a range leave event_date NULL — the single date is chosen later (the
+      // date-selection lock ceremony).
+      // 📅 ONE PICKED DATE IS THE DATE (owner 2026-10-08; walk 13 Nov, F-W3-30 / F-W3-25; every type since 31 Dec 2026):
+      // a single pick is `event_date` at day precision — exactly what onboarding's `buildGenericEventInsert` and
       // onboarding/simple write. This door kept it as a one-entry candidate list, so a Get-together made from a Group
       // read "TBD" on its card and its page never left the Save the Date (no date → replies "not open yet").
       event_date: pickedDate,
@@ -486,7 +489,7 @@ export async function createWeddingEvent(formData: FormData) {
       the server log, where we can read it and the customer cannot.
     */
     console.error('[create-event] insert failed', insertError);
-    return redirect('/dashboard/create-event?error=create_failed');
+    return notCreated('create_failed');
   }
 
   // 🎁 No free first-event Papic grant (owner 16 Nov 2026, DECISION_LOG "Free 50 Papic credits REMOVED"):
@@ -525,9 +528,9 @@ export async function createWeddingEvent(formData: FormData) {
         insertedEvent.event_id,
         rollbackError,
       );
-      return redirect('/dashboard/create-event?error=create_incomplete');
+      return notCreated('create_incomplete');
     }
-    return redirect('/dashboard/create-event?error=create_failed');
+    return notCreated('create_failed');
   }
   // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
   await reportToMeta('event_started', { userId: user.id, email: user.email, key: insertedEvent.event_id });
@@ -593,7 +596,7 @@ export async function planNextYearEvent(formData: FormData) {
   // A clone is an events insert like any other, so it runs the same one gate
   // (lib/vendor-event-creation.ts — owner 2026-10-22, nobody is refused today).
   if (await accountMayNotCreateEvents(supabase, user.id)) {
-    return redirect(`/dashboard/${sourceId}?error=plan_next_year_failed`);
+    return notCreated('plan_next_year_failed');
   }
 
   // ── Authorization gate (see the doc comment above). Mirrors the house pattern
@@ -673,7 +676,7 @@ export async function planNextYearEvent(formData: FormData) {
     // Same rule as the create path above: a stable code out, the real message
     // to the server log — never into the customer's URL bar.
     console.error('[plan-next-year] insert failed', insertError);
-    return redirect(`/dashboard/${sourceId}?error=plan_next_year_failed`);
+    return notCreated('plan_next_year_failed');
   }
 
   // 🎁 No free first-event Papic grant (owner 16 Nov 2026, DECISION_LOG "Free 50 Papic credits REMOVED"):
@@ -700,9 +703,9 @@ export async function planNextYearEvent(formData: FormData) {
         inserted.event_id,
         rollbackError,
       );
-      return redirect(`/dashboard/${sourceId}?error=create_incomplete`);
+      return notCreated('create_incomplete');
     }
-    return redirect(`/dashboard/${sourceId}?error=plan_next_year_failed`);
+    return notCreated('plan_next_year_failed');
   }
   // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
   await reportToMeta('event_started', { userId: user.id, email: user.email, key: inserted.event_id });

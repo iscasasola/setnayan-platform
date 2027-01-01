@@ -14,11 +14,12 @@
  * page again; a tab that navigates instead lands on its own page, and the slot's catch-all clears the slot.
  * 🔒 app/_components/rise/the-rise-screen-is-one-full-screen.test.ts § 7
  */
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
 import type { RiseKind } from '@/lib/rise-screen';
+import { markEntryForOpenLayer } from '@/lib/use-back-closes';
 
 /**
  * True inside a risen page (either frame). A page that also loads whole (a hard load: no ✕) keeps its own "‹ Back" link
@@ -51,6 +52,7 @@ export function RiseRoute({
   data,
   kind,
   page = false,
+  steps,
   onLeave,
   children,
 }: {
@@ -66,6 +68,12 @@ export function RiseRoute({
    */
   page?: boolean;
   /**
+   * 🔖 This one screen holds more than one address: the first page's, and pages under it (the services list → the card
+   * maker). A page stepped to stays the screen's own, or closing any sheet on it reads as leaving the screen: "Not now"
+   * on "Add … to what you do?" shut the maker and the card typed there was never sent (walk, 31 Dec 2026).
+   */
+  steps?: string;
+  /**
    * 🗂 Asked first when ✕ leaves: true when it took the person somewhere itself — a page opened on top that was LOADED on
    * its own (a refresh, a shared link) has no tab under it in the history, so it replaces the address with the tab's
    * instead of stepping back out of the app (`panel-frame.tsx`). False, or none: Back, as shipped.
@@ -74,6 +82,12 @@ export function RiseRoute({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const at = usePathname();
+  const topRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // A page just stepped to opens at its top: after "Make 2 cards" the second stood at the foot the first was left at.
+    if (steps && at.startsWith(`${steps}/`) && markEntryForOpenLayer()) topRef.current?.scrollIntoView({ block: 'start' });
+  }, [steps, at]);
   const leave = () => {
     if (onLeave?.()) return;
     const st = window.history.state as Record<string, unknown> | null;
@@ -93,7 +107,10 @@ export function RiseRoute({
   const [over, setOver] = useState<RiseHeadOverride | null>(null);
   const body = (
     <InRiseRoute.Provider value>
-      <RiseRouteHead.Provider value={{ title, set: setOver }}>{children}</RiseRouteHead.Provider>
+      <RiseRouteHead.Provider value={{ title, set: setOver }}>
+        {steps ? <div ref={topRef} aria-hidden /> : null}
+        {children}
+      </RiseRouteHead.Provider>
     </InRiseRoute.Provider>
   );
   // An open section's head: its title over this screen's own name, ‹ in ✕'s place.

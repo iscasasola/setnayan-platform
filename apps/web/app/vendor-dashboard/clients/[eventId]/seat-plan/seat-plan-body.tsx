@@ -141,7 +141,7 @@ export function SeatPlanBody({ eventId, eventName, plan }: { eventId: string; ev
       }
       intro={
         <p>
-          The couple&rsquo;s published floor plan — {plan.tables.length} tables, {formatCount(totalSeated)} guests
+          The hosts&rsquo; published floor plan — {plan.tables.length} tables, {formatCount(totalSeated)} guests
           seated. Counts only; guest names stay private.
         </p>
       }
@@ -445,7 +445,7 @@ export function SeatPlanBody({ eventId, eventName, plan }: { eventId: string; ev
 export function SeatPlanReadFailed({ eventId, eventName }: { eventId: string; eventName: string | null }) {
   return (
     <TheirEventPart column={COLUMN} mark="seat-plan" route={ROUTE} eventId={eventId} eventName={eventName} title="Seats">
-      <ReadFailedBody mark="seat-plan">We couldn&rsquo;t load the couple&rsquo;s floor plan right now.</ReadFailedBody>
+      <ReadFailedBody mark="seat-plan">We couldn&rsquo;t load the hosts&rsquo; floor plan right now.</ReadFailedBody>
     </TheirEventPart>
   );
 }

@@ -162,7 +162,7 @@ test('3 · the supplier’s Headcount card and Admin › Events', () => {
   const tile = read('app/vendor-dashboard/clients/[eventId]/_components/supplier-count-tile.tsx');
   assert.match(tile, /ruleRoleLabels\(count\.roles, names\)/);
   assert.match(tile, /<InfoTip label=\{countNoun\(count\.category\)\}[^>]*>\s*\{breakdownWords\(count\)\}/);
-  for (const words of ['Their rule', 'Not counted', 'The couple picked them · names stay private', 'Moves with', 'Every reply']) {
+  for (const words of ['Their rule', 'Not counted', 'The hosts picked them · names stay private', 'Moves with', 'Every reply']) {
     assert.ok(tile.includes(words), `the supplier's card lost "${words}"`);
   }
   const admin = read('app/admin/events/[eventId]/page.tsx');

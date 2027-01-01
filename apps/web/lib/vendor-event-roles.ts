@@ -39,7 +39,7 @@
  * introduced — a taxonomy in two places is what caused the original desk
  * blackout.
  */
-import { tilesForVendorCategories } from './vendor-category-taxonomy';
+import { VENDOR_CATEGORY_CANONICAL, tilesForVendorCategories, tilesOfServiceNames } from './vendor-category-taxonomy';
 
 /**
  * The canonical tiles a supplier holds ON THIS EVENT.
@@ -63,4 +63,46 @@ export function eventTilesForBooking(input: {
   }
   if (merged.size === 0) return null;
   return tilesForVendorCategories([...merged]);
+}
+
+/**
+ * WHAT THIS BOOKING SAYS THE SHOP IS HERE FOR, for the desks (owner's coordinator, 31 Dec 2026).
+ *
+ * `tiles` = the services the booking names. `other` = it carries a line that names none ("Other"), or no line at all.
+ * A kind without a desk (an officiant, security, church fees) names itself, so it is neither. 'unread' = the booking
+ * couldn't be read: never the shop's own list instead, and never "you have no desk".
+ */
+export type BookedFor =
+  | {
+      tiles: readonly string[];
+      other: boolean;
+      /**
+       * Is this booking the coordinator's? The DATABASE's one fact (`shopCoordinatesEvent`), for the surfaces that open
+       * the floor: it decides that desk alone. `null` = asked and not read. Left out where the floor isn't asked about.
+       */
+      coordinator?: boolean | null;
+    }
+  | 'unread';
+
+/** Somebody else's client: no part of it is this person's. */
+export const BOOKED_FOR_NOTHING: BookedFor = { tiles: [], other: false };
+
+export function bookedForOf(input: {
+  /** `get_vendor_event_brief().booked_categories`; 'unread' when that read failed. */
+  categories: readonly string[] | null | undefined | 'unread';
+  /** `get_vendor_booked_service_categories`; 'unread' when that read failed. */
+  serviceCategories?: readonly string[] | null | 'unread';
+}): BookedFor {
+  const { categories, serviceCategories } = input;
+  if (categories === 'unread') return 'unread';
+  const names = [...(categories ?? []), ...(serviceCategories === 'unread' ? [] : (serviceCategories ?? []))]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map((v) => v.trim());
+  const table = VENDOR_CATEGORY_CANONICAL as Record<string, { kind: string; reason?: string } | undefined>;
+  const saysOther = (name: string) => Object.hasOwn(table, name) && table[name]?.reason === 'catch_all';
+  const tiles = tilesOfServiceNames(names);
+  const other = names.length === 0 || names.some(saysOther);
+  // The services weren't read, and the summary doesn't name one: what the booking is for is not known.
+  if (serviceCategories === 'unread' && (tiles.length === 0 || other)) return 'unread';
+  return { tiles, other };
 }

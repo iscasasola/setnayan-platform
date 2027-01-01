@@ -33,6 +33,10 @@ export type BookingCostWriteInput = {
   foodAllowance: number | null;
   crewSize: number | null;
   crewMealCovered: boolean;
+  /** 🔀 The costs changed on this form (`lib/costs-from-base.ts`); the others stay as they stand. Absent = a price-only caller. */
+  touched?: ReadonlySet<string>;
+  /** What stands now: this crew is fed by the crew-meal provider, so it has no food of its own to pay. */
+  crewFedNow?: boolean;
 };
 
 export type BookingCostWrite = {
@@ -63,6 +67,14 @@ export function bookingCostWrite(i: BookingCostWriteInput): BookingCostWrite {
         crew_meal_covered: i.crewMealCovered,
       };
 
+  if (i.touched && !i.priceOnly) {
+    const fed = i.touched.has('crew_meal_covered') ? i.crewMealCovered : i.crewFedNow === true;
+    for (const col of Object.keys(payload)) {
+      if (col === 'food_allowance_php' && fed) payload[col] = null; // counted once, in the provider's package
+      else if (!i.touched.has(col)) delete payload[col];
+    }
+  }
+
   if (i.packageSettlesPrice) delete payload.total_cost_php;
 
   if (moneyHidden) {
@@ -73,6 +85,7 @@ export function bookingCostWrite(i: BookingCostWriteInput): BookingCostWrite {
   const totalChanged =
     !i.quoteSettlesPrice &&
     !i.packageSettlesPrice &&
+    'total_cost_php' in payload &&
     totalDiffers(i.existing, i.newTotal);
 
   return { payload, totalChanged };

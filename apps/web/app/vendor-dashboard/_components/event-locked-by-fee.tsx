@@ -99,7 +99,7 @@ export function EventLockedByFee({
             tone="neutral"
             href={supplierChatHref(eventId, threadId)}
             icon={<MessageSquare className="h-4 w-4" aria-hidden />}
-            label="Message the couple"
+            label="Message the hosts"
           />
         </div>
       ) : null}
@@ -137,7 +137,7 @@ export function EventLockedByFee({
                 tone="info"
                 href={supplierChatHref(eventId, threadId)}
                 icon={<MessageSquare className="h-4 w-4" aria-hidden />}
-                label="Message the couple"
+                label="Message the hosts"
               />
             ) : null}
           </div>

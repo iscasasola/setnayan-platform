@@ -73,6 +73,7 @@ import { NumbersList, YourNumbers, useScanNumbers } from './your-numbers';
 import { TALLY_UNREAD_ONE, TALLY_UNREAD_SESSION, SupplierScanCamera } from './supplier-scan-camera';
 import { NeedsALook, QueueLine, ScannerAboutWords, queueState, useScanWords, type QueueState } from './scan-lines';
 import type { EventScanService, ScanTally } from '@/lib/supplier-scan.server';
+import { SCANS_ARE_FOR } from '@/lib/vendor-duties';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { Sk } from '@/components/skeletons';
 
@@ -401,7 +402,8 @@ export function SupplierClaimScanner({
     try {
       const reply = await supplierScan({ op: 'session_done', eventId, coverageId: service.coverageId, prints: null, photos: shots.roll.length });
       if (reply.op !== 'session_done' || !reply.result.ok) {
-        toast.error('The last shot is still open. Close it here.');
+        if (reply.op === 'session_done' && !reply.result.ok && reply.result.error === SCANS_ARE_FOR) toast.error(SCANS_ARE_FOR);
+        else toast.error('The last shot is still open. Close it here.');
         return;
       }
       const r = reply.result;

@@ -1121,7 +1121,7 @@ export function ClaimDoor({
           );
         })}
         <p className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--m-slate-3)' }}>
-          <InfoTip label="Checked before couples see them" ariaLabel="About how these are checked" align="start">
+          <InfoTip label="Checked before clients see them" ariaLabel="About how these are checked" align="start">
             Saved exactly as when you add them on Your details: bank details show to your clients at once, and a QR shows
             once it is read — or once our team clears it. You can change or hide them there any time.
           </InfoTip>
@@ -1691,14 +1691,14 @@ function CardPricing({
         <>
           {pfield(
             'From (PHP)',
-            `Whole pesos — couples see it as “from”. Pre-filled with the one price ${inviter} recorded.`,
+            `Whole pesos — clients see it as “from”. Pre-filled with the one price ${inviter} recorded.`,
             amountBox(c.price, (v) => onChange({ price: v }), '', 'From (PHP)'),
             undefined,
             'from',
           )}
           <div className="grid max-w-[620px] gap-2" data-claim-door-extras="">
             <InfoTip label="Extras" ariaLabel="About extras" align="start" labelClassName="text-sm font-medium">
-              Priced add-ons, optional — “from ₱” each, up to {CLAIM_EXTRAS_MAX}. A couple adds them to this card when they ask
+              Priced add-ons, optional — “from ₱” each, up to {CLAIM_EXTRAS_MAX}. A client adds them to this card when they ask
               for a quote; they are never added to {inviter}’s price.
             </InfoTip>
             {extras.map((x, j) => (

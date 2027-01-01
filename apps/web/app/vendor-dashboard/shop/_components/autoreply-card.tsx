@@ -152,12 +152,12 @@ export function AutoReplyCard({
             Custom requests, the decision to book, and anything it is not sure of or cannot find in your
             listings.
             <span className="mt-2 block">
-              Couples always see that the reply is from the assistant, never disguised as you, and you can
+              Clients always see that the reply is from the assistant, never disguised as you, and you can
               read every reply in the chat.
             </span>
           </InfoTip>
           <p className="mt-0.5 text-xs" style={{ color: 'var(--m-slate)' }} data-autoreply-line="">
-            {enabled ? 'Answers couples’ questions for you.' : 'Off — messages wait for you.'}
+            {enabled ? 'Answers clients’ questions for you.' : 'Off — messages wait for you.'}
           </p>
         </div>
         <Switch on={enabled} onClick={toggleEnabled} label="Auto-Reply Assistant" />
@@ -167,7 +167,7 @@ export function AutoReplyCard({
       <div className="flex items-center justify-between gap-3 py-3" data-autoreply-control="auto-accept">
         <div className="min-w-0">
           <InfoTip label="Auto-accept" labelAs="h4" labelClassName="text-sm font-semibold text-ink" align="start">
-            Accepts an inquiry for you when the couple’s match score reaches your threshold — the same as
+            Accepts an inquiry for you when the client’s match score reaches your threshold — the same as
             pressing Accept yourself. It only opens the chat; it never books you. When it cannot accept, the
             assistant keeps answering and the inquiry waits for you.
           </InfoTip>
@@ -181,7 +181,7 @@ export function AutoReplyCard({
       {/* ── Match threshold: title + ⓘ · the stepper (saves on change) ───── */}
       <div className="flex items-center justify-between gap-3 py-3" data-autoreply-control="threshold">
         <InfoTip label="Match threshold" labelAs="h4" labelClassName="text-sm font-semibold text-ink" align="start">
-          Only couples who score at least this much are accepted. 80 and above is a strong match; 60 to 79
+          Only clients who score at least this much are accepted. 80 and above is a strong match; 60 to 79
           is a good match.
         </InfoTip>
         <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Match threshold">

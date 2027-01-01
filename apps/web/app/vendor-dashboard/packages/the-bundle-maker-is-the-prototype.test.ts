@@ -10,7 +10,7 @@
  *   3. the price is COMPUTED — no typed "Package price" box; the server re-computes it from the cards it read;
  *   4. the extra discount is pesos only; the plan is the shipped resolver's, copied from the one default;
  *   5. NO GIFT on a bundle — no gift row in the maker, and the save forces none;
- *   6. full screen (`RiseScreen`), ✕ is Cancel, and the thumb row is Save to my shop | Send to this couple at equal widths;
+ *   6. full screen (`RiseScreen`), ✕ is Cancel, and the thumb row is Save to my shop | Send to this client at equal widths;
  *   7. the shared lock: the page shows the shared explainer, the save asks `canUse('bundleMaker')`;
  *   8. Enter sends (saves) from the maker's typed fields;
  *   9. why a save did not go through is said in the thumb row, where Save was pressed, and is spoken.
@@ -89,14 +89,14 @@ test('5 · no gift on a bundle — gifts live only in offers', () => {
   assert.match(ACTIONS.slice(ACTIONS.indexOf('async function priceTheBundle(')), /gift: '',/, 'a bundle save can carry a gift again');
 });
 
-test('6 · full screen; ✕ is Cancel; Save to my shop | Send to this couple at equal widths', () => {
+test('6 · full screen; ✕ is Cancel; Save to my shop | Send to this client at equal widths', () => {
   assert.match(EDITOR, /<RiseScreen\b/, 'the Bundle Maker is not full screen (RiseScreen) — the bottom nav would show');
   assert.match(EDITOR, /onClose=\{\(\) => router\.push\(closeHref\)\}/, '✕ no longer returns to the Shop');
   const at = EDITOR.indexOf('<EqualRow data="bundle-thumb">');
   assert.ok(at > 0, 'the thumb row is not one equal-width row');
   const row = EDITOR.slice(at, EDITOR.indexOf('</EqualRow>', at));
   assert.match(row, /label=\{pending \? 'Saving…' : 'Save to my shop'\}/, 'Save to my shop is gone');
-  assert.match(row, /label="Send to this couple"/, 'Send to this couple is gone');
+  assert.match(row, /label="Send to this client"/, 'Send to this client is gone');
   assert.doesNotMatch(row, /label="Cancel"/, 'Cancel is back in the thumb row — it is the ✕ of the rise');
   assert.doesNotMatch(EDITOR, /<SupplierThumbRow name="bundle"/, 'the old floating thumb row is back under the full screen');
 });

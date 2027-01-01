@@ -246,7 +246,7 @@ export function TodayWrapUpBody({ facts }: { facts: WrapUpFacts }) {
                 <div className="border-t border-ink/10 py-2" data-today-wrap-lock="">
                   <Line mark="🔒" title="Shared to the event’s story · kept" line="Every plan shares. Paid plans’ photos show in their story." />
                   <p className="m-0 text-[13px] text-[color:var(--m-slate-2)]">
-                    <b className="text-ink">Problem.</b> Your photos are shared and kept, but they do not show in the couple’s story on your plan.
+                    <b className="text-ink">Problem.</b> Your photos are shared and kept, but they do not show in the hosts’ story on your plan.
                   </p>
                   <p className="m-0 mt-1 text-[13px] text-[color:var(--m-slate-2)]">
                     <b className="text-ink">Solution.</b> Move to {FIRST_PAID}. Your shared photos then show in your own scene.{' '}

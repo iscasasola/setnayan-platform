@@ -252,7 +252,7 @@ test('the supplier is asked at the moment it matters — on the ask, and on a bo
   const overview = read(OVERVIEW);
   // Five tabs (1 Dec 2026): the payout door row left Today (Settings › Getting paid is its one home), so Today asks only
   // while a booking ask is on screen — the ask's Agree still says where couples pay.
-  assert.match(overview, /hasLockAsk\s*\?\s*readSupplierPayoutReadiness\(/, 'the overview no longer asks while an ask is on screen');
+  assert.match(overview, /hasLockAsk[\s\S]{0,40}\?\s*readPay\(\)/, 'the overview no longer asks while an ask is on screen');
   assert.match(overview, /\n\s*payoutReadiness,\n/, 'the overview never passes it');
   assert.match(read('./supplier-today-view.ts'), /payout: payoutRule\s*\?\s*\{ title: PAYOUT_DOOR_WORDS\.title/, 'the readiness never becomes Today’s row');
 });

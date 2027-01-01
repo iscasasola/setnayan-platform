@@ -7,13 +7,20 @@ import Link from 'next/link';
 import { MessageSquare } from 'lucide-react';
 import { findDoorHref } from '@/lib/suppliers-shell';
 
-export function CoupleChatsEmpty({ eventId, closed = null }: { eventId: string; closed?: string | null }) {
+export function CoupleChatsEmpty({ eventId, closed = null, shopHref }: { eventId: string; closed?: string | null; /** The same chat on the reader's client page. */ shopHref?: string }) {
   // 🔒 These chats are not empty, they are closed to this person — said, with no door and nothing to press.
   if (closed) {
     return (
-      <p className="mx-auto max-w-md py-10 text-center text-sm text-ink/70" data-chats-closed="">
-        {closed}
-      </p>
+      <div className="py-10 text-center">
+        <p className="mx-auto max-w-md text-sm text-ink/70" data-chats-closed="">
+          {closed}
+        </p>
+        {shopHref ? (
+          <Link href={shopHref} className="ab ab-neutral mt-4">
+            Open your client page
+          </Link>
+        ) : null}
+      </div>
     );
   }
   return (

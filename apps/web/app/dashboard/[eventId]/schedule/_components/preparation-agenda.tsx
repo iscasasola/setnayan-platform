@@ -55,6 +55,15 @@ import { planningStepsOf } from '@/lib/planning-step';
  * / blue / indigo accents) — consistent with the Home "Upcoming" surface.
  */
 
+/** Their count is smaller than the hosts' count: this is why. */
+function AmountsHiddenLine() {
+  return (
+    <p className="text-sm text-ink/70" data-amounts-hidden="">
+      Steps with amounts are hidden from you.
+    </p>
+  );
+}
+
 export function PreparationAgendaView({
   eventId,
   agenda,
@@ -64,6 +73,7 @@ export function PreparationAgendaView({
   eventDateIso = null,
   initialFilter = 'all',
   eventIsOver = false,
+  amountsHidden = false,
 }: {
   eventId: string;
   agenda: PreparationAgenda;
@@ -75,6 +85,8 @@ export function PreparationAgendaView({
    * 2026-11-01, "Checklist merges into Planning Stage").
    */
   initialFilter?: 'all' | 'todo';
+  /** This helper doesn't see the budget: the database leaves out every step that names an amount, and the list says so. */
+  amountsHidden?: boolean;
   /** The celebration already happened — a date is just a date: no "overdue", no alarm red. */
   eventIsOver?: boolean;
   /**
@@ -90,7 +102,10 @@ export function PreparationAgendaView({
   const unread = [...(agenda.unread ?? []), ...(agenda.missing ?? [])];
   if (agenda.items.length === 0 && unread.length === 0) {
     return (
-      <PreparationEmptyState eventId={eventId} hasEventDate={hasEventDate} eventWord={eventWord} />
+      <>
+        <PreparationEmptyState eventId={eventId} hasEventDate={hasEventDate} eventWord={eventWord} />
+        {amountsHidden ? <AmountsHiddenLine /> : null}
+      </>
     );
   }
   // 🔢 The filter's figures are the SAME count Home's To do tile reads (`planningProgress`) — one rule, one list.
@@ -114,6 +129,7 @@ export function PreparationAgendaView({
           refresh or try again in a moment.
         </p>
       ) : null}
+      {amountsHidden ? <AmountsHiddenLine /> : null}
       {line ? (
         <AddPreparationItem eventId={eventId} door="pill" />
       ) : (

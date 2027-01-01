@@ -1,30 +1,37 @@
 import { NotYourClient } from '@/app/vendor-dashboard/clients/[eventId]/_components/not-your-client';
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { getCurrentUser } from '@/lib/auth';
-import { CLIENTS_CLOSED_HREF, clientsAreClosed, shopDaysAreClosed } from '@/lib/vendor-role';
+import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, SCANS_ARE_FOR, SCAN_ROLE_NOT_READ } from '@/lib/vendor-duties';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 // 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
-import { eventTilesForBooking } from '@/lib/vendor-event-roles';
+import { bookedForOf, eventTilesForBooking } from '@/lib/vendor-event-roles';
+import { isCoordinatorTrade, shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { shopPlaceNames } from '@/lib/shop-places';
+import { readShopPlaces } from '@/lib/shop-places.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorRoomEvents, fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
 import { DayReadFailed } from './_components/papic-desk-body';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { fetchReviewsForVendorWithCouple } from '@/lib/reviews';
-import { resolveModules, type DayOfModuleId } from '@/lib/vendor-dayof-modules';
-import { dayOfModuleHref } from '@/lib/vendor-dayof-module-href';
-import { fetchDayOfOverride } from '@/lib/vendor-dayof-config';
+import { getModule, resolveModules, type DayOfModuleId } from '@/lib/vendor-dayof-modules';
+import { entryTemplateOf } from '@/lib/hub-tool-entries';
+import { liveToolHref } from '@/lib/vendor-dayof-module-href';
+import { readSavedDayTools } from '@/lib/vendor-dayof-config';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { resolveVendorSpecializationAccessForVendor } from '@/lib/vendor-specialization-gate.server';
 import { buildDayOfFrame } from '@/lib/vendor-dayof-frame';
 import { vendorDayOfFreeUntilIso, isVendorDayOfStillFree } from '@/lib/vendor-dayof-free-until';
 import { LiveReviews } from '../../_components/live-reviews';
+import { GuestReviewQr, IssuesLog, ShotList } from '../../_components/on-demand';
+import { guestReviewQr } from '@/lib/guest-review-qr.server';
 import { SpecializationSlot } from './_components/specialization-slot';
 import { registeredSpecializationSets } from './_components/specialization-registry';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -37,6 +44,8 @@ import { MarchRead } from './_components/march-read';
 import { readHubToolSuggestions } from '@/lib/hub-tool-suggestions.server';
 import { entourageSheet } from '@/lib/supplier-march';
 import { EventDayBody } from './_components/event-day-body';
+import { StageNotesCard } from './_components/stage-notes-card';
+import { readStageNotes } from '@/lib/stage-notes';
 import { HubToolPanels, hubToolModules } from './_components/hub-tools/hub-tool-panels';
 import { EventHubAnnounce, EventHubScanner } from './_components/event-hub-views';
 import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
@@ -114,7 +123,7 @@ export default async function VendorOnTheDayLivePage({
   const ownProfile = await fetchOwnVendorProfile(supabase, user.id);
   // The page only needs the id + services from the profile — a minimal shape so
   // the grantee path (admin-loaded partial row) is assignable too.
-  let profile: { vendor_profile_id: string; services: string[] } | null = ownProfile;
+  let profile: { vendor_profile_id: string; services: string[]; business_name?: string | null; business_slug?: string | null } | null = ownProfile;
   // 🧾 A6-22 (final check 25 Nov): the bookings read's `complete` is kept — "not booked today" is decided only on a read
   // that reached its end; one that did not is said (`DayReadFailed`), never the Hub's "opens on <date>".
   const ownRoom = ownProfile
@@ -257,15 +266,21 @@ export default async function VendorOnTheDayLivePage({
       }
     | null;
 
-  const [blocksRaw, override, reviews] = await Promise.all([
+  const [blocksRaw, savedTools, reviews, stageNotes] = await Promise.all([
     fetchRunOfShowBlocks(eventId),
-    fetchDayOfOverride(supabase, profile.vendor_profile_id, eventId),
+    // What the shop switched on for this event, for everybody who works it: the row itself opens only to the owner and Shop
+    // Managers, and the booking above is the proof. Under their own session the crew got the default tools instead.
+    readSavedDayTools(createAdminClient(), profile.vendor_profile_id, eventId),
     fetchReviewsForVendorWithCouple(supabase, profile.vendor_profile_id, { limit: 20 }),
+    // The reader's own session: the table's rule names the shop, and only its people who hold this client.
+    readStageNotes(supabase, eventId, profile.vendor_profile_id),
   ]);
   /* 🔒 THE COUPLE'S PROGRAM IS READ OR SAID UNREAD (supplier pages set two, page 8, 21 Nov 2026: "The couple’s program
      could not be read"). `fetchRunOfShowBlocks` answers `null` for a refused read and `[]` for a program with no moment
      in it — until now both became `[]` here, so the now/next tiles read "—" and the clock read as if nothing was on.
      The measured flag rides to the body, which draws the warn note in place of everything that reads the program. */
+  // The shop's own list couldn't be read: the starting tools stand in, and the page says so.
+  const override = savedTools.state === 'saved' ? savedTools.ids : null;
   const programUnread = blocksRaw === null;
   const blocks = blocksRaw ?? [];
 
@@ -315,10 +330,18 @@ export default async function VendorOnTheDayLivePage({
 
   // THE SPECIALIZATION GATE — server-side, on the vendor's live subscription
   // row. Governs the specialization section below and nothing above it.
+  const bookedFor = bookedForOf({ categories: brief?.booked_categories ?? 'unread', serviceCategories: bookedSvcCatsError ? 'unread' : bookedServiceCategories });
+  // 🧭 The floor opens where the database says this booking is the coordinator's: the same answer its writes get.
+  const coordinator = isCoordinatorTrade(profile.services)
+    ? await shopCoordinatesEvent(createAdminClient(), { eventId, vendorProfileId: profile.vendor_profile_id })
+    : false;
   const access = await resolveVendorSpecializationAccessForVendor(
     profileClient,
     profile.vendor_profile_id,
-    { services: profile.services, eventTiles },
+    {
+      services: profile.services,
+      booked: bookedFor === 'unread' ? bookedFor : { ...bookedFor, coordinator },
+    },
   );
   const frame = buildDayOfFrame({
     access,
@@ -336,7 +359,8 @@ export default async function VendorOnTheDayLivePage({
   const entourage = entourageMarch && !entourageMarch.unread ? entourageSheet(entourageMarch.walking, entourageMarch.out) : null;
 
   const coupleName = brief?.event.display_name ?? booking.eventName ?? 'Your event';
-  const place = brief?.event.venue_name ?? null;
+  const places = await readShopPlaces(eventId, { booked: true, gate: feeGate, brief });
+  const place = (places ? shopPlaceNames(places) : brief?.event.venue_name) ?? null;
   const invited = brief?.pax.invited ?? 0;
   const attending = brief?.pax.attending ?? 0;
 
@@ -344,11 +368,22 @@ export default async function VendorOnTheDayLivePage({
   // counsel-gated Papic capture tool only appears when its Data Privacy control
   // is approved; otherwise it stays dark (the module card shows "Needs setup").
   const papicEnabled = await isVendorPapicCaptureEnabled();
+  // A role without clients, or somebody let in for the day only, has no client pages: no row or chat door leads there.
+  const clientsClosed = await clientsAreClosed(supabase, user.id, profile.vendor_profile_id);
+  const ownShop = ownProfile?.vendor_profile_id === profile.vendor_profile_id;
+  const clientPages = !clientsClosed && ownShop;
+  // Who may change the day's lists (`readDayReach`). Somebody let in for the day only has no seat to ask about.
+  const dayPart = ownShop ? await readDayReach(supabase, user.id, profile.vendor_profile_id, eventId) : 'day';
+  const look = dayPart === null || dayPart === 'unread';
+  const reviewQr = has('review_qr') ? await guestReviewQr(profile.business_slug, eventId) : null;
+  const workOnly = (id: string) => id === 'vendor_papic' || id === 'delivery_handover';
   const linkModules = modules
-    .map((m) => ({ mod: m, href: dayOfModuleHref(m.id, eventId) }))
+    .map((m) => ({ mod: m, href: liveToolHref(m.id, eventId, clientPages) }))
     .filter(
       (x): x is { mod: (typeof modules)[number]; href: string } =>
-        x.href != null && !(x.mod.id === 'vendor_papic' && !papicEnabled),
+        x.href != null && !(x.mod.id === 'vendor_papic' && !papicEnabled) &&
+        // Handing over and taking photos are work: not drawn for somebody who only looks.
+        !(look && workOnly(x.mod.id)),
     );
 
   // ── THE v13 EVENT HUB ROW (owner "Approved." 2026-10-29; prototype `renderEventHub`) ────────────────────────
@@ -356,13 +391,11 @@ export default async function VendorOnTheDayLivePage({
   // the run of show's own derivation; Coming is the RSVP headcount (a supplier cannot read arrivals yet — said, not
   // invented). "Events you run" (the Hub's read, cache()d) says whether this person coordinates THIS event: the
   // Check-in desk and Announce are theirs only then.
-  const [{ events: runEvents }, announceOn, deskDoorParts, clientsClosed] = await Promise.all([
+  const [{ events: runEvents }, announceOn, deskDoorParts] = await Promise.all([
     readEventsYouRun(supabase, user.id).catch(() => ({ events: [] as EventYouRun[], measured: false })),
     isCoordinatorP3Enabled().catch(() => false),
     // 🛂 The supplier the hosts picked for the Check-in desk's door (owner 16 Nov) — their way in, beside the coordinator's.
     readMyDeskDoorParts(eventId, user.id).catch(() => null),
-    // A role without clients has no chat to open from here.
-    clientsAreClosed(supabase, user.id, profile.vendor_profile_id),
   ]);
   const run = runEvents.find((e) => e.eventId === eventId) ?? null;
   const ros = deriveRunOfShow(blocks, new Date(), DEFAULT_EVENT_TZ);
@@ -375,10 +408,17 @@ export default async function VendorOnTheDayLivePage({
   const recent =
     view === 'announce' && run?.canAnnounce && announceOn ? await fetchLatestBroadcasts(supabase, eventId) : null;
   // 🎟 The claim scanner's services (booked here, scanner ON) — asked only on the Scanner view; the database decides.
-  const scanServices = view === 'scanner' ? await readEventScanServices(supabase, eventId) : [];
+  // Turning a scanner on is the shop's page work: somebody whose role has no shop page reads who does it.
+  const maySetUpAScanner = view === 'scanner' && profile
+    ? resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id).then((r) => canManageVendor(r)).catch(() => false)
+    : false;
+  const scanServices = view === 'scanner' && !look ? await readEventScanServices(supabase, eventId) : [];
 
   return (
     <EventDayBody
+      toolsUnread={savedTools.state === 'unread'}
+      noTools={modules.length === 0}
+      workToolsOnly={look && modules.length > 0 && modules.every((m) => workOnly(m.id))}
       eventId={eventId}
       view={view}
       bar={{
@@ -390,6 +430,8 @@ export default async function VendorOnTheDayLivePage({
         chatHref: booking.threadId && !clientsClosed ? supplierChatHref(eventId, booking.threadId) : null,
         about: [place, brief ? `${formatCount(attending)} of ${formatCount(invited)} guests coming` : null, 'Your tools for the day — only this event.'].filter(Boolean).join(' · '),
       }}
+      notes={<StageNotesCard eventId={eventId} notes={stageNotes} />}
+      lookLine={look ? (dayPart === 'unread' ? DAY_ROLE_NOT_READ : DAY_ONLY_LOOKS) : null}
       counts={counts}
       programUnread={programUnread}
       focal={{ coupleName, place, viewer: user.id, eventDate: booking.bookedDate, checkin: run != null || (deskDoorParts?.length ?? 0) > 0 }}
@@ -412,11 +454,25 @@ export default async function VendorOnTheDayLivePage({
           eventId={eventId}
           vendorProfileId={profile.vendor_profile_id}
           modules={hubToolModules(modules.map((m) => m.id)).filter(
-            (id) => !(id === 'set_list' && frame.specialization?.set === 'song_desk' && frame.specialization.state === 'ready'),
+            // The rows a tool keeps are the shop's own: somebody let in for the day only reads none of them.
+            (id) => (ownShop || entryTemplateOf(getModule(id).hubTool ?? '') === null) && !(id === 'set_list' && frame.specialization?.set === 'song_desk' && frame.specialization.state === 'ready'),
           )}
           attending={brief ? attending : null}
           entourage={entourage}
+          look={look}
         />
+      }
+      // The shop's own notes of what comes up, drawn here: it lives on this phone, or in the shared inbox where that is on.
+      issues={has('issues_log') ? <IssuesLog eventId={eventId} look={look} /> : null}
+      // The shot list is the shop's own (its saves ask for a seat there), so somebody let in for the day only has none.
+      shotListCard={has('shot_list') && ownShop ? <ShotList eventId={eventId} eventName={coupleName} look={look} /> : null}
+      reviewQr={
+        reviewQr ? (
+          <>
+            <h2 className="sn-sec">Instant reviews from guests</h2>
+            <GuestReviewQr {...reviewQr} businessName={profile.business_name ?? ''} />
+          </>
+        ) : null
       }
       reviews={has('live_reviews') ? <LiveReviews vendorProfileId={profile.vendor_profile_id} initial={reviews} /> : null}
       // ── THE SPECIALIZATION SLOT — the only gated section on this page ───
@@ -430,7 +486,10 @@ export default async function VendorOnTheDayLivePage({
             // Already read above for the floor clock + run-of-show header — passed down rather than re-queried.
             blocks={blocks}
             bookedCategories={brief?.booked_categories ?? null}
+            look={look}
           />
+        ) : frame.deskNote ? (
+          <p className="text-sm leading-relaxed text-[color:var(--m-slate-2)]" data-desk-note="">{frame.deskNote}</p>
         ) : null
       }
       otherView={
@@ -438,7 +497,7 @@ export default async function VendorOnTheDayLivePage({
           <>
             {/* 📶 R15 — Ready, New shot and Done grey to "Needs internet" with no signal; scans themselves are kept. */}
             <NeedsInternetGuard />
-            <EventHubScanner eventId={eventId} viewer={user.id} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
+            <EventHubScanner eventId={eventId} viewer={user.id} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} maySetUp={await maySetUpAScanner} scan={scanServices} closedLine={look ? (dayPart === 'unread' ? SCAN_ROLE_NOT_READ : SCANS_ARE_FOR) : null} deskDoorParts={deskDoorParts ?? []} />
           </>
         ) : view === 'announce' ? (
           <EventHubAnnounce eventId={eventId} run={run} enabled={announceOn} recent={recent} />

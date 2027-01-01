@@ -302,6 +302,8 @@ export type EventVendorRow = {
    * reads a paid hand-added supplier as booked. Absent otherwise.
    */
   stored_status?: VendorStatus;
+  /** No shop on Setnayan, and the hosts logged a payment (`withBookedByPayment`). */
+  own_paid?: true;
   /**
    * FK to event_vendor_packages (migration 20260604110000_vendor_packages.sql).
    * Populated by the cascade-lock flow when a host locks a vendor's
@@ -333,6 +335,7 @@ export type EventVendorRow = {
    */
   lock_request_state?: string | null;
   lock_requested_at?: string | null;
+  lock_agreed_at?: string | null;
   lock_request_expires_at?: string | null;
 };
 
@@ -345,7 +348,7 @@ export async function fetchEventVendors(
       .from('event_vendors')
       .select(
         // 🔒 the five amounts are NOT selectable on a user session (#5936) — they come from readBookingMoney below.
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,host_inclusions,covers_plan_groups,covered_where,category_key,created_at,marketplace_vendor_id,manual_vendor_id,pax_quote_base,cost_basis_pax,lock_request_state,lock_requested_at,lock_request_expires_at',
+        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,host_inclusions,covers_plan_groups,covered_where,category_key,created_at,marketplace_vendor_id,manual_vendor_id,pax_quote_base,cost_basis_pax,lock_request_state,lock_requested_at,lock_agreed_at,lock_request_expires_at',
       )
       .eq('event_id', eventId)
       .order('created_at', { ascending: true }),

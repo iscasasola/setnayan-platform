@@ -314,10 +314,12 @@ export function entryMarkFor(state: unknown, open: readonly string[]): Record<st
   return { ...((state ?? {}) as Record<string, unknown>), [MARK]: top };
 }
 
-export function markEntryForOpenLayer(): void {
-  if (typeof window === 'undefined') return;
+/** True when the entry took the mark now: the page is a step just made, not one stepped back to. */
+export function markEntryForOpenLayer(): boolean {
+  if (typeof window === 'undefined') return false;
   const next = entryMarkFor(window.history.state, openLayers);
   if (next) window.history.replaceState(next, '');
+  return next !== null;
 }
 
 let letMarksGo: (() => void) | null = null;

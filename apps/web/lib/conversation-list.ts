@@ -324,6 +324,12 @@ export function isUnanswered(
   return last.sender_role !== 'vendor';
 }
 
+/** A row with no last line: a failed read is not an empty chat, and neither is one whose lines this reader's role doesn't show. */
+export function noLineWords(of: { failed: boolean; readsAll: boolean }): string {
+  if (of.failed) return 'We couldn’t load the last message';
+  return of.readsAll ? 'No messages yet' : 'Nothing for you to read yet';
+}
+
 /** Pure — which rows a chip shows. `unanswered` is an axis, not a rung. */
 export function matchesFilter(
   row: Pick<ConversationRow, 'stage' | 'unanswered'>,
@@ -372,6 +378,8 @@ type BuildArgs = {
   labels: Map<string, string[]>;
   /** thread_id → the last message in it. */
   lastMessages: Map<string, { sender_role: string; body: string | null }>;
+  /** What a row without a last line says (`noLineWords`); absent = "No messages yet". */
+  noLine?: string;
   /** Threads with something said since the viewer last opened them. */
   unreadThreadIds: Set<string>;
   /** The inbox's own formatter, injected so the list and the inbox agree. */
@@ -392,6 +400,7 @@ export async function buildVendorConversationRows({
   displayNames,
   labels,
   lastMessages,
+  noLine,
   unreadThreadIds,
   formatTime,
 }: BuildArgs): Promise<ConversationRow[]> {
@@ -457,7 +466,7 @@ export async function buildVendorConversationRows({
       eventId: t.event_id,
       displayName,
       initials: initialsForSupplierName(displayName),
-      preview: previewFor(last, 'vendor'),
+      preview: last || !noLine ? previewFor(last, 'vendor') : noLine,
       timeLabel: formatTime(t.updated_at),
       updatedAt: t.updated_at,
       stage,

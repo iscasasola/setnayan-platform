@@ -343,7 +343,7 @@ export function VoiceMatchCard({
               {dirty ? 'Save voice' : 'Save'}
             </button>
             <p className="text-[13px]" style={{ color: 'var(--m-slate-3)' }}>
-              Saving prepares your phrasings once — answering a couple costs
+              Saving prepares your phrasings once — answering a client costs
               nothing after that.
             </p>
           </div>

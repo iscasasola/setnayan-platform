@@ -111,6 +111,8 @@ export type FirstStepsInput = {
   serviceCount: number;
   /** Latest verification application status; 'none' when never started. */
   docsStatus: VerificationAppStatus;
+  /** This login isn't the shop's owner: the owner sends the papers, so the row asks nothing of them. */
+  papersAreTheOwners?: boolean;
   /** The REQUIRED papers in, and how many are required (three since 2026-11-14) — the one count shown (owner 2026-10-22). */
   docsIn: number;
   docsTotal: number;
@@ -158,6 +160,8 @@ export type FirstStepsRail = {
   current: FirstStep | null;
   /** True once the shop is verified — the rail has served its purpose. */
   complete: boolean;
+  /** Somebody else than the owner reads this: the owner sends the papers. */
+  papersAreTheOwners?: boolean;
   /** The cards per service the "What you offer" step was measured on (Today's setup fold draws them); null = not read. */
   offer: OfferProgress | null;
   /** How many service cards the shop has authored (any state) — Today's "Make your first service card" row (1 Dec 2026). */
@@ -373,6 +377,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
     complete: verified,
     offer: input.offer ?? null,
     serviceCount,
+    papersAreTheOwners: input.papersAreTheOwners === true,
   };
 }
 

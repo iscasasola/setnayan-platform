@@ -121,7 +121,7 @@ export function OwnCapturesView(props: { unread: true } | { unread?: false; tile
       label="What you’ve shot"
       data="own-captures"
       right={captureSummary(tiles.map((t) => t.capture))}
-      tip="These are in the couple’s Memories too. If they take one down, it leaves here as well."
+      tip="These are in the hosts’ Memories too. If they take one down, it leaves here as well."
     >
       <ul className="mt-1 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
         {tiles.map(({ capture, url }) => {

@@ -44,7 +44,7 @@ test('a supplier who said no is not offered as a quote to fill the build with, n
 
 test('without a chosen day no date is said to be held, and no review is waited for', () => {
   const card = read('app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation.tsx');
-  assert.match(card, /\{dayChosen \? `Holds your date on/);
+  assert.match(card, /noShop \? null : dayChosen \? `Holds your date on/);
   assert.match(read('lib/booked-money-step.server.ts'), /knownEventDay\(data\.event_date, data\.event_date_precision\) !== null/);
   assert.match(read('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx'), /beforeTheDay \? 'Your review comes after the day' : `Waiting on \$\{displayName\}`/);
 });

@@ -85,7 +85,7 @@ export function RingMakerPanel({ seed }: { seed?: { options: RingShopOptions; sa
         <span className="min-w-0 flex-1">
           <b className="block text-sn-md text-ink">{MAKER_LOCKED_WORDS}</b>
           <small className="block text-sn-base text-ink/70">
-            Couples design their rings and jewellery in your chat, and you quote from your own prices. {load.saved ? 'Your saved library is kept as it is.' : ''}
+            Clients design their rings and jewellery in your chat, and you quote from your own prices. {load.saved ? 'Your saved library is kept as it is.' : ''}
           </small>
         </span>
         <Link href={routes.vendorDashboard.shop.store.item('tools', 'jewelry_tool')} className="text-sn-base font-semibold text-link underline" data-web-only="">
@@ -148,11 +148,11 @@ function RingMakerEditor({ start, saved }: { start: RingShopOptions; saved: bool
 
   return (
     <div className="space-y-5" data-ring-maker="editor">
-      {saved ? null : <p className="text-sn-base text-ink/70">Set what you make and your own prices once. Couples only see what you offer, and never a price.</p>}
+      {saved ? null : <p className="text-sn-base text-ink/70">Set what you make and your own prices once. Clients only see what you offer, and never a price.</p>}
 
       <section className="space-y-1" data-ring-group="pieces">
         <H>What you make</H>
-        <p className="text-sn-base text-ink/70">Couples design only the pieces you tick. Each uses your metals, stones, settings and finishes.</p>
+        <p className="text-sn-base text-ink/70">Clients design only the pieces you tick. Each uses your metals, stones, settings and finishes.</p>
         <FormRows>
           {JEWEL_KINDS.map((k) => (
             <SwitchRow

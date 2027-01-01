@@ -188,7 +188,7 @@ test('recorded, unconfirmed → waiting on the supplier; nothing more to pay yet
   });
   assert.deepEqual(s, { kind: 'first_payment_sent', recordedCentavos: 335000 });
   assert.equal(moneyStepLine(s, 'couple', 'Saysay'), '₱3,350 recorded — waiting for Saysay to confirm');
-  assert.match(moneyStepLine(s, 'vendor', 'the couple')!, /^₱3,350 recorded by the couple/);
+  assert.match(moneyStepLine(s, 'vendor', 'the couple')!, /^₱3,350 recorded by the hosts/);
 });
 
 test('confirmed → the final balance, named and dated, prefilled but never a minimum', () => {
@@ -246,11 +246,14 @@ test('the booked quote card no longer reads "Accepted · Accepted · booked"', (
   assert.match(stream, /\{quoteState\.note\?\.startsWith\(statusLabelOf\(card\.status\)\)\s*\? null\s*: ` · \$\{statusLabelOf\(card\.status\)\}`\}/);
 });
 
-test('a booked quote drops the default note\'s "nothing is booked" sentence, and only that', () => {
+test('an accepted quote drops the default note\'s sentence about accepting, and only that', () => {
   const def = `Quote from Saysay. Review the line items below. ${DEFAULT_QUOTE_NOTE_TAIL}`;
   assert.equal(quoteNoteShown(def, false), def);
   assert.equal(quoteNoteShown(def, true), 'Quote from Saysay. Review the line items below.');
   assert.equal(quoteNoteShown('Our own words.', true), 'Our own words.');
+  const page = src('app/proposals/[publicId]/page.tsx');
+  assert.match(page, /quoteNoteShown\(proposal\.rendered_body, proposal\.status === 'accepted'\)/);
+  assert.match(page, /your agreement with \$\{businessName\.replace\(\/\\\.\$\/, ''\)\}\./, 'a name that ends in "Co." reads one dot');
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -455,7 +458,7 @@ test('no schedule to read → no "Amount to pay:" line without a peso, on either
   const couple = moneyStepLine(s, 'couple', 'Tala') ?? '';
   const vendor = moneyStepLine(s, 'vendor', 'Bea') ?? '';
   assert.doesNotMatch(couple, /Amount to pay: Next payment/);
-  assert.doesNotMatch(vendor, /Next from the couple: Next payment/);
+  assert.doesNotMatch(vendor, /Next from the hosts: Next payment/);
   assert.match(couple, /No payment amount is set yet/);
   assert.match(vendor, /No payment amount is set yet/);
 });

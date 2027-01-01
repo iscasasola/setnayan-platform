@@ -1,4 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
+import { isBookedStatus } from '@/lib/booked-status';
+import { readListedPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
 import { knownEventDate } from '@/lib/event-date-words';
 import Link from 'next/link';
 import { startAhead } from '@/lib/start-ahead';
@@ -41,7 +44,9 @@ import {
   type DatesAsk,
 } from '@/lib/vendor-dates';
 import { blockClosesDay, repeatWords } from '@/lib/not-available';
-import { hallGuests, hallsAnswer, hallsOnDay, holdsAsClosures, joinedCardOnDay } from '@/lib/vendor-halls';
+import { fullDaysAsBlocks, fullDaysAsSeats, fullPoolDays, type RefusedCards } from '@/lib/agreed-full-days';
+import { readRefusedCards } from '@/lib/agreed-full-days.server';
+import { hallGuests, hallsAnswer, hallsOnDay, holdsAsClosures, joinedCardOnDay, withAgreedHalls } from '@/lib/vendor-halls';
 import { vendorAllowance } from '@/lib/vendor-feature-gate';
 import { entryTierAllowance, tierCaps } from '@/lib/vendor-tier-caps';
 import { fetchCapsWithAddOns } from '@/lib/vendor-ultra-addons';
@@ -332,7 +337,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       const { data, error, count } = await rosterAdmin
         .from('event_vendors')
         .select(
-          'vendor_id, event_id, status, lock_request_state, lock_requested_at, lock_request_expires_at, completion_status, customer_confirmed_received_at, service_id',
+          'vendor_id, event_id, status, lock_request_state, lock_requested_at, lock_agreed_at, lock_request_expires_at, completion_status, customer_confirmed_received_at, service_id',
           { count: 'exact' },
         )
         .eq('marketplace_vendor_id', vendorProfileId)
@@ -359,6 +364,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   // 🗂 Show › Coordinating (five tabs, 1 Dec): this person's live coordinator seats — the cache()d read the layout and
   // Today start too, so it costs no trip of its own. Fails closed: a refused read says so in the list.
   const coordinatingRead = startAhead(readEventsYouRunWithNeeds(supabase, user.id).catch(() => ({ events: [], measured: false })));
+  const refusedCardsRead = startAhead(readRefusedCards(rosterAdmin, { vendorProfileId, from: todayIso }));
   const [poolsRead, bookedRead, blocksRead, threadsRead, paydayRes, meetingsRead] = await Promise.all([
     // The schedules an outside client can hold a date on (the Add sheet). D-5: the HONEST read — null when refused.
     fetchVendorPoolsOrNull(supabase, vendorProfileId),
@@ -373,7 +379,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     fetchVendorThreadsDetailed(supabase, vendorProfileId),
     // Frozen installment plan across all booked events (ownership-gated RPC),
     // paged to the server's exact count — see `lib/vendor-payday-read.ts`.
-    money ? readVendorPaydayInstallments(supabase, { ledgerAdmin: rosterAdmin }) : { rows: [], complete: true, error: null },
+    money ? readVendorPaydayInstallments(supabase, { ledgerAdmin: rosterAdmin, shop: vendorProfileId, ownLogin: profile.user_id === user.id }) : { rows: [], complete: true, error: null },
     /*
       🗓 SCHEDULES (v113 tile, spec §9 #7) — the shop's meetings still to come: tastings, ocular visits, run-throughs
       (`event_appointments`, its own vendor-read policy). Counted exactly; the first 200 are listed.
@@ -399,6 +405,9 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   // schedules to "Set how many events you take a day".
   const pools = poolsRead ?? [];
   const poolsUnread = poolsRead === null;
+  // 🔢 The days this shop is full on from its yes, before a first payment (`lib/agreed-full-days.ts`).
+  const refusedCards = await refusedCardsRead;
+  const fullDays = refusedCards ? fullPoolDays(refusedCards, pools) : [];
   // ⚡ The month on top no longer holds the list back: started here, awaited just before the page is drawn.
   const monthPartRead = startAhead(customersMonth({
     supabase,
@@ -410,6 +419,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     poolsUnread,
     bookedRead,
     blocksRead,
+    refusedCards,
     threads,
     services: servicesRead ?? [],
     teamRows: teamRead ?? [],
@@ -504,6 +514,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     status: string | null;
     lock_request_state: string | null;
     lock_requested_at: string | null;
+    lock_agreed_at: string | null;
     lock_request_expires_at: string | null;
     completion_status: string | null;
     customer_confirmed_received_at: string | null;
@@ -600,6 +611,15 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     no more tokens"). The roster always held the couple's real display name;
     the derivation names every row that has one.
   */
+  // 📍 The places as each client's page says them, behind the same gate (`readListedPlaces`).
+  const placesByEvent = await readListedPlaces(
+    vendorProfileId,
+    rosterEventIds.map((eventId) => ({
+      eventId,
+      booked: bookedByEvent.has(eventId) || isBookedStatus(bookingByEvent.get(eventId)?.status),
+      typed: venueByEvent.get(eventId),
+    })),
+  );
   const derived: PipelineCustomer[] = [];
   for (const eventId of rosterEventIds) {
     const t = threadByEvent.get(eventId);
@@ -623,6 +643,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
               status: b.status,
               lock_request_state: b.lock_request_state,
               requestedAt: b.lock_requested_at,
+              lock_agreed_at: b.lock_agreed_at,
               expiresAt: b.lock_request_expires_at,
               // The couple confirmed it was received (or it auto-confirmed) —
               // the shared "is it finished?", never a local copy of it.
@@ -637,7 +658,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
         descriptor: 'Customer',
         eventDate: eventDateByEvent.get(eventId) ?? null,
         onlyCandidateDate: onlyCandidateByEvent.get(eventId) ?? null,
-        place: venueByEvent.get(eventId) ?? null,
+        place: shopPlaceNames(placesByEvent.get(eventId) ?? []),
         // A live hold in this shop's own pool. Carrying it forward is what stops
         // a customer whose `event_vendors` row is archived, or was never stamped
         // with a marketplace id, from silently leaving the roster.
@@ -900,7 +921,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
         name: (r?.identityRevealed ? r.title : null) ?? (eventId ? eventNameByEvent.get(eventId) : null) ?? 'A client',
         date: r ? (r.eventDate ?? r.onlyCandidateDate ?? null) : eventId ? (eventDateByEvent.get(eventId) ?? null) : null,
         line: [kind, service].filter(Boolean).join(' · '),
-        status: r ? clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE) : null,
+        status: r ? clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE, r.askEnded?.state === 'ended') : null,
         // The unread line may be a quote's or a payment's, so it is not repeated here.
         preview: money ? u.preview : null,
       };
@@ -910,7 +931,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     const type = eventTypeByEvent.get(r.eventId);
     return {
       ...r,
-      status: clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE),
+      status: clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE, r.askEnded?.state === 'ended'),
       service: cardOfEvent(r.eventId)?.title?.trim() || null,
       note: !money ? null : moneyNote(r, moneyByEvent.get(r.eventId) ?? null, paydayIncomplete),
       kind: type && type !== 'unspecified' ? eventTypeLabel(type) : null,
@@ -1003,7 +1024,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const allTotal = CUSTOMERS_DOORS.reduce((n, k) => n + doorCount(k), 0);
 
   const DOOR_EMPTY: Record<CustomersListKey, string> = {
-    all: 'No clients yet. New inquiries and bookings show here, by date.',
+    all: viewerIsAgent ? 'No client is with you yet. The shop’s owner or a Shop Manager gives you clients.' : 'No clients yet. New inquiries and bookings show here, by date.',
     asking: 'Nobody is asking right now. When somebody asks about a date, their event shows up here first.',
     booked: 'No bookings yet. A booking from outside Setnayan goes here too — add it with Add.',
     done: 'No finished events yet.',
@@ -1224,7 +1245,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       </div>
     ) : (
       <p className="py-4 text-sn-base text-[color:var(--m-slate-2)]" data-clients-coordinating-none="">
-        No events you run. When a couple makes you their coordinator, the event shows here.
+        No events you run. When a client makes you their coordinator, the event shows here.
       </p>
     ),
   };
@@ -1262,8 +1283,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
             <WorkCreditRows rows={workCredits} />
             {paydayIncomplete ? (
               <p role="status" className="mb-2 text-sn-md text-[color:var(--m-slate-2)]">
-                Some payments couldn&rsquo;t load, so a client may show Booked while a payment is due. Reload the page to try
-                again.
+                Some payments couldn&rsquo;t load, so a client may show Booked while a payment is due.
+                {'notForThisLogin' in paydayRes ? null : ' Reload the page to try again.'}
               </p>
             ) : null}
             </>
@@ -1329,7 +1350,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
             today={todayIso}
             setupHref={routes.vendorDashboard.customers({ gear: '1' })}
             halls={pools.length > 0 && pools.every((p) => p.isHall)}
-            seats={bookedRead.complete && blocksRead.complete ? seatsByPool(pools, [...bookings, ...bookedRead.others], blocksRead.blocks, todayIso) : {}}
+            seats={bookedRead.complete && blocksRead.complete && refusedCards ? seatsByPool(pools, [...bookings, ...bookedRead.others, ...fullDaysAsSeats(fullDays, pools)], blocksRead.blocks, todayIso) : {}}
           /> : null}
           </>
         }
@@ -1368,7 +1389,7 @@ function moneyNote(
   if (m.fullyPaid) return { text: `${formatPhp(m.expectedPhp)} · paid in full`, tone: 'ok' };
   if (m.balancePhp > 0) {
     const next = m.nextDue
-      ? `next ${m.nextDue.estimated ? 'estimated ' : ''}${formatPhp(m.nextDue.amountPhp)}${m.nextDue.dueDate ? ` ${shortDay(m.nextDue.dueDate)}` : ''}`
+      ? `next ${m.nextDue.estimated && !m.nextDue.toAgree ? 'estimated ' : ''}${formatPhp(m.nextDue.amountPhp)}${m.nextDue.dueDate ? ` ${shortDay(m.nextDue.dueDate)}` : m.nextDue.toAgree ? ' to agree' : ''}`
       : null;
     return {
       text: [formatPhp(m.expectedPhp), `${formatPhp(m.collectedPhp)} paid`, next].filter(Boolean).join(' · '),
@@ -1444,6 +1465,7 @@ async function customersMonth({
   poolsUnread = false,
   bookedRead,
   blocksRead,
+  refusedCards,
   threads,
   services,
   teamRows,
@@ -1462,6 +1484,8 @@ async function customersMonth({
   poolsUnread?: boolean;
   bookedRead: Awaited<ReturnType<typeof fetchVendorPoolBookingsDetailed>>;
   blocksRead: Awaited<ReturnType<typeof fetchVendorBlocksDetailed>>;
+  /** 🔢 The services the yes refuses on the days it was given; null = that read was refused, and the month says so. */
+  refusedCards: RefusedCards | null;
   threads: Awaited<ReturnType<typeof fetchVendorThreadsDetailed>>['threads'];
   services: Awaited<ReturnType<typeof fetchVendorServices>>;
   teamRows: Awaited<ReturnType<typeof fetchVendorTeam>>;
@@ -1555,7 +1579,8 @@ async function customersMonth({
       pools,
       // Only what the month and the day's rows read — a block's contact and note never cross the wire.
       bookings: datesBookingsForWire([...bookings, ...others], bookedHours),
-      blocks: datesBlocksForWire(blocks),
+      // 🔢 A day full from the yes on is drawn full, as a paid one is (`setnayan_booking`, no name).
+      blocks: [...datesBlocksForWire(blocks), ...(refusedCards ? fullDaysAsBlocks(fullPoolDays(refusedCards, pools)) : [])],
       agents,
       agentCategories,
       halls: pools.every((p) => p.isHall) && pools.length > 0,
@@ -1565,7 +1590,7 @@ async function customersMonth({
     /** A status line over the month — a short closures read, or no schedule yet. */
     head: (
       <>
-        {!bookedRead.complete ? (
+        {!bookedRead.complete || refusedCards === null ? (
           <p role="status" className="mb-3 text-sn-md text-warn" data-dates-booked-unread="">
             Some of your booked days couldn&rsquo;t load, so a booked day may show as open here. Reload the page to try again.
           </p>
@@ -1582,7 +1607,7 @@ async function customersMonth({
           </p>
         ) : pools.length === 0 ? (
           <p className="mb-2 text-[13.5px] text-ink/70" data-dates-no-calendar="">
-            Set how many events you take a day so couples see if your date is open.{' '}
+            Set how many events you take a day so clients see if your date is open.{' '}
             <Link href={SET_HOW_MANY_A_DAY_HREF} className="font-semibold text-ink underline underline-offset-2" data-dates-set-it="">
               Set it
             </Link>
@@ -1622,9 +1647,9 @@ async function customersMonth({
 }
 
 /** "Wedding" · "Tagaytay" — an event's words for a booked row. */
-function eventWords(e: { venue_name: string | null; event_type: string | null } | undefined): string[] {
+function eventWords(e: { event_type: string | null } | undefined, place: string | null): string[] {
   if (!e) return [];
-  return [e.venue_name?.trim() || null, e.event_type ? eventTypeLabel(e.event_type) : null].filter(Boolean) as string[];
+  return [place, e.event_type ? eventTypeLabel(e.event_type) : null].filter(Boolean) as string[];
 }
 
 /** One day (frame 35) — `?seg=dates&day=YYYY-MM-DD`; the old `/calendar/[date]` route forwards here. */
@@ -1639,7 +1664,9 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
   const todayIso = manilaTodayIso();
   const notice = search.notice ? DATES_NOTICES[search.notice] : undefined;
 
-  const [poolsRead, bookingsRead, blocksRead, dayStates, waitlistRead, threadsRead, tierProbe, cardStyles, poolTaken] = await Promise.all([
+  const [refusedCards, poolsRead, bookingsRead, blocksRead, dayStates, waitlistRead, threadsRead, tierProbe, cardStyles, poolTaken] = await Promise.all([
+    // 🔢 Full from the yes on, before a first payment (`lib/agreed-full-days.ts`), by the count the yes refuses by.
+    readRefusedCards(createAdminClient(), { vendorProfileId, from: day, to: day }),
     // 🧾 A6-36 (final check 25 Nov): the honest twins of the pools, bookings and waiting-list reads — a refused or short
     // read makes the day "Couldn't read" (`DAY_UNREAD_ANSWER`) and says the waiting list did not load, never an open day
     // with 0 waiting (at an expo, this is the answer a supplier gives a couple).
@@ -1660,10 +1687,11 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
     supabase.rpc('vendor_day_pool_taken', { p_day: day }),
   ]);
   const pools = poolsRead ?? [];
+  const fullDays = refusedCards ? fullPoolDays(refusedCards, pools) : [];
   const bookings = bookingsRead.bookings;
   const waitlist = waitlistRead.groups;
   // A day nobody could read in full is never answered "Free": its seats, its closures and its hold.
-  const daySeatsUnread = poolsRead === null || !bookingsRead.complete || !blocksRead.complete || dayStates === null;
+  const daySeatsUnread = poolsRead === null || !bookingsRead.complete || !blocksRead.complete || dayStates === null || refusedCards === null;
   if (cardStyles.error) logQueryError('VendorCustomersPage.cardStyles', cardStyles.error, {}, 'graceful_degrade');
   if (poolTaken.error) logQueryError('VendorCustomersPage.poolTaken', poolTaken.error, {}, 'graceful_degrade');
   const takenRows = (poolTaken.data ?? []) as { pool_id: string; taken: number; in_progress: number; pieces_out: number | null; pieces_have: number | null }[];
@@ -1692,11 +1720,12 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
 
   // The booked events' place and kind (admin: the supplier holds no `events` RLS) — and the holders' names and dates.
   const bookedEventIds = new Set(bookings.map((b) => b.eventId));
-  const [{ asks, measured: asksMeasured }, eventsRead, caps, piecesRead] = await Promise.all([
+  const [placesToday, { asks, measured: asksMeasured }, eventsRead, caps, piecesRead] = await Promise.all([
+    readListedPlaces(vendorProfileId, bookedToday.map((b) => ({ eventId: b.eventId, booked: true }))),
     readOpenAsks(threadsRead.threads, bookedEventIds, vendorProfileId),
     bookedToday.length > 0
       ? readInChunks([...new Set(bookedToday.map((b) => b.eventId))], (part) =>
-          createAdminClient().from('events').select('event_id, venue_name, event_type').in('event_id', part),
+          createAdminClient().from('events').select('event_id, event_type').in('event_id', part),
         )
       : Promise.resolve({ rows: [], error: null }),
     // "Holding this date · N of M" — the plan's ceiling.
@@ -1732,7 +1761,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
   };
   if (eventsRead.error) logQueryError('VendorCustomersPage.dayEvents', eventsRead.error, {}, 'graceful_degrade');
   const eventById = new Map(
-    ((eventsRead.rows ?? []) as { event_id: string; venue_name: string | null; event_type: string | null }[]).map((e) => [e.event_id, e]),
+    ((eventsRead.rows ?? []) as { event_id: string; event_type: string | null }[]).map((e) => [e.event_id, e]),
   );
 
   // Who works it — READ from the team's service assignments (no per-day roster exists to pick from).
@@ -1794,7 +1823,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
           key: b.poolBookingId,
           poolId: b.poolId,
           title: b.eventName,
-          line: [piece && quantity !== null ? `${formatCount(quantity)} ${quantity === 1 ? 'piece' : 'pieces'}` : '', ...eventWords(eventById.get(b.eventId)), 'Booked here']
+          line: [piece && quantity !== null ? `${formatCount(quantity)} ${quantity === 1 ? 'piece' : 'pieces'}` : '', ...eventWords(eventById.get(b.eventId), shopPlaceNames(placesToday.get(b.eventId) ?? [])), 'Booked here']
             .filter(Boolean)
             .join(' · '),
           href: `/vendor-dashboard/clients/${b.eventId}` as string | null,
@@ -1807,6 +1836,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
       .concat(othersToday.map((b) => ({ key: b.poolBookingId, poolId: b.poolId, title: b.eventName, line: 'Booked here', href: null, quantity: null, seat: b.seat !== false }))),
     blocks: blocksRead.blocks,
     holds: holds.map((h) => ({ poolId: h.poolId, stateDate: h.stateDate, dayState: h.dayState })),
+    full: new Set(fullDays.map((f) => f.poolId)),
   });
   // 🏛 A VENUE'S DAY, PER HALL (prototype "the day per hall"): each hall booked · outside · not available · free, and
   // under "Joined halls" each card that uses several halls, free or saying which hall is taken.
@@ -1821,7 +1851,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
     const state = hallsOnDay(
       day,
       hallList,
-      [...bookedToday, ...othersToday].map((b) => ({ poolId: b.poolId, eventId: b.eventId ?? b.poolBookingId, title: b.eventName })),
+      withAgreedHalls([...bookedToday, ...othersToday].map((b) => ({ poolId: b.poolId, eventId: b.eventId ?? b.poolBookingId, title: b.eventName })), fullDays),
       [...holdsAsClosures(holds), ...blocksRead.blocks],
     );
     const joinedOf = (eventId: string) => state.filter((x) => x.used.some((u) => u.eventId === eventId)).map((x) => x.hall.name);
@@ -1853,7 +1883,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
       threadId: a.threadId,
       // The holder's event, so its Chat opens the picked client (supplierChatHref), not the full-screen thread.
       eventId: threadsRead.threads.find((t) => t.thread_id === a.threadId)?.event_id ?? null,
-      title: a.name ?? 'A couple',
+      title: a.name ?? 'A client',
       // 📅 F-W1-68: an agreed booking waiting on its first payment is Booked — the date held once that payment is in.
       line: a.agreed ? BOOKED_DATE_HELD_LINE : `${askedOn(a.askedAt)} · not booked`,
       agreed: a.agreed,
@@ -1911,7 +1941,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
       ) : null}
       {!waitlistRead.ok ? (
         <p role="status" className="mb-3 text-[13px] text-warn" data-dates-day-waitlist-unread="">
-          This day&rsquo;s waiting list couldn&rsquo;t load, so couples waiting for it may not show. Reload the page to try again.
+          This day&rsquo;s waiting list couldn&rsquo;t load, so clients waiting for it may not show. Reload the page to try again.
         </p>
       ) : null}
       {dayStates === null ? (
@@ -1938,7 +1968,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
                   returnTo="dates"
                   halls={pools.length > 0 && pools.every((p) => p.isHall)}
                   day={day}
-                  seats={daySeatsUnread ? {} : seatsByPool(pools, [...bookings, ...bookingsRead.others], blocksRead.blocks, todayIso)}
+                  seats={daySeatsUnread ? {} : seatsByPool(pools, [...bookings, ...bookingsRead.others, ...fullDaysAsSeats(fullDays, pools)], blocksRead.blocks, todayIso)}
                   label="Add a booking"
                 />
               ),

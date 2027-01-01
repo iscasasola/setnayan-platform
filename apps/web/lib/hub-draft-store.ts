@@ -1,4 +1,5 @@
 import 'server-only';
+import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
 import { mainColourSlotsOf } from '@/lib/main-colours';
 import { hubDraftChangeLines } from '@/lib/hub-draft-change-lines';
 import { fixedSceneStylesFromPreferences } from '@/lib/fixed-scene-styles';
@@ -505,6 +506,8 @@ export async function readHubLiveState(supabase: SessionClient, eventId: string)
   return {
     slug: typeof liveSlug === 'string' ? liveSlug : null,
     eventType: typeof liveType === 'string' ? liveType : null,
+    // 🕯 The change notes name a wake's entourage section "The pallbearers" (`entourageNotePlace`).
+    solemn: typeof liveType === 'string' ? (await eventWordsFor(liveType)).solemn : false,
     events: {
       ...(evCols as HubLiveState['events']),
       ceremony_time: ceremonyTime,
@@ -524,6 +527,8 @@ export async function readHubLiveState(supabase: SessionClient, eventId: string)
 
 export type HubDraftBarData = {
   eventId: string;
+  /** When this render started reading the draft (ms) — see `renderReadAfterSave`. */
+  readAt: number;
   summary: HubDraftSummary;
   /** Inside the iOS / Android store shell: no price, no CTA, "Apply on the web". */
   storeShell: boolean;
@@ -585,6 +590,7 @@ export type HubDraftBarData = {
 export const loadHubDraftBarData = cache(async function loadHubDraftBarData(
   eventId: string,
 ): Promise<HubDraftBarData & { readError: boolean }> {
+  const readAt = Date.now();
   const { storeShell, iap } = await getIapGate();
   /* 📵 Pro is hidden/held in the store shell UNLESS Apple can sell it there
      (owner 2026-10-18): with IAP, web-bought Pro is usable in the app too —
@@ -650,6 +656,7 @@ export const loadHubDraftBarData = cache(async function loadHubDraftBarData(
   }
   return {
     eventId,
+    readAt,
     summary,
     storeShell,
     priceLabel,
@@ -704,7 +711,7 @@ export async function hubDraftBarAfterSave(
       const sku = await formatV2Sku('COUPLE_WEBSITE_PRO').catch(() => null);
       priceLabel = sku?.price_php != null ? formatPhp(sku.price_php) : null;
     }
-    return { free, owned, proEffects, priceLabel };
+    return { free, owned, proEffects, priceLabel, at: Date.now() };
   } catch (e) {
     console.error('[hub-draft] could not read the bar after a save:', e instanceof Error ? e.message : e);
     return null;

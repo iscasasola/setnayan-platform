@@ -5,8 +5,9 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { uploadPublicAsset } from '@/lib/storage';
-import { emitAdminNotice, emitNotification } from '@/lib/notification-emit';
-import { FLAG_TYPE_LABEL, isFlagType } from '@/lib/force-majeure';
+import { emitAdminNotice } from '@/lib/notification-emit';
+import { tellShopOfReport } from '@/lib/shop-notice.server';
+import { FLAG_TYPE_LABEL, isFlagType, reportAbout } from '@/lib/force-majeure';
 import { disputeEvidencePolicy, parseClientRef } from '@/lib/r2-client-ref';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { routes } from '@/lib/routes';
@@ -150,14 +151,8 @@ export async function fileForceMajeureFlag(formData: FormData) {
     console.error('[force-majeure] admin fan-out failed:', e);
   }
 
-  // dispute_filed signal → the NAMED vendor (cross-actor audit 2026-06-07).
-  // The admin fan-out above tells the Setnayan team; when the couple scoped
-  // the flag to a specific vendor, that vendor should also know a flag
-  // concerns one of their bookings so they can prepare a response. Only
-  // marketplace-linked vendors get notified — an off-platform/manual vendor
-  // has no Setnayan account. event_vendor_id FK targets event_vendors.vendor_id
-  // (see migration 20260514110000), so we resolve vendor_id → marketplace_
-  // vendor_id → vendor_profiles.user_id. Best-effort + fail-soft.
+  // The NAMED supplier hears that a problem was reported: its owner, its Shop Managers and whoever holds this client
+  // (`tellShopOfReport`), never what was written. A supplier the hosts added themselves has no shop here to tell.
   if (eventVendorId) {
     try {
       const admin = createAdminClient();
@@ -170,24 +165,7 @@ export async function fileForceMajeureFlag(formData: FormData) {
       const marketplaceVendorId =
         (evRow as { marketplace_vendor_id: string | null } | null)
           ?.marketplace_vendor_id ?? null;
-      if (marketplaceVendorId) {
-        const { data: profileRow } = await admin
-          .from('vendor_profiles')
-          .select('user_id')
-          .eq('vendor_profile_id', marketplaceVendorId)
-          .maybeSingle();
-        const vendorUserId =
-          (profileRow as { user_id: string | null } | null)?.user_id ?? null;
-        if (vendorUserId) {
-          await emitNotification({
-            userId: vendorUserId,
-            type: 'dispute_filed',
-            title: 'A flag was filed on one of your bookings',
-            body: `${FLAG_TYPE_LABEL[flagType]} — a couple filed a flag concerning their booking with you. The Setnayan team is reviewing it and will reach out if anything is needed from you.`,
-            relatedUrl: routes.vendorDashboard.customersBookings(),
-          });
-        }
-      }
+      if (marketplaceVendorId) await tellShopOfReport({ vendorProfileId: marketplaceVendorId, eventId, about: reportAbout(flagType), except: user.id });
     } catch (e) {
       // Fail-soft — the flag is already filed; never block the couple.
       console.error('[force-majeure] vendor notify failed:', e);

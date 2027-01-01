@@ -27,13 +27,13 @@ export const SUPPLIER_HELP_ROWS: readonly { key: string; title: string; line: st
   {
     key: 'paid',
     title: 'Getting paid',
-    line: 'Couples pay you directly — bank, GCash or QR',
+    line: 'Clients pay you directly — bank, GCash or QR',
     href: '/vendor-dashboard/profile#pay',
   },
   {
     key: 'report',
     title: 'Report a problem',
-    line: 'A couple · a booking · a stolen photo',
+    line: 'A client · a booking · a stolen photo',
     href: '/vendor-dashboard/disputes',
   },
   {

@@ -392,11 +392,11 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   ) {
     scheduleBlocks = await seedDefaultChapters(eventId);
   }
-  // A first open that just seeded its day reads its chapters again (that read is not the blocks read, so it is not the
-  // memoised GET the seed note above warns about).
+  // A first open that just seeded its day reads its chapters again — `fresh`, because the same read ran above in this
+  // render and Next would hand back its answer from before the insert ("No chapters yet" over the new day).
   const chapterRead =
     chapterReadFirst && scheduleBlocks !== blocks
-      ? await readChapterBook(supabase, eventId).catch(() => ({ ok: false as const }))
+      ? await readChapterBook(supabase, eventId, { fresh: true }).catch(() => ({ ok: false as const }))
       : chapterReadFirst;
   // Iteration 0053 P4 Unit 1: only marriage-profile events get PH statutory
   // milestones in the agenda. Wedding → 'ph_marriage' → statutory true (byte-
@@ -612,7 +612,6 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   // The live run-of-show strip is drawn ON THE DAY only (prototype: "one live
   // strip on the day"); before it the page is for planning.
   const isEventDay = clock.theDayOpen;
-  const eventDateKey = eventDate ? eventDate.slice(0, 10) : null;
   // 🔢 W4 B4: the ONE days-to-go calculation (`daysToGoCount`) — the same number Home prints.
   // 📅 The day the hosts chose. The moments still stand on the stored date; the words and the count do not.
   const knownDay = knownEventDay(eventDate, eventRow?.event_date_precision);
@@ -781,11 +780,11 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
             asks: asksRes && !asksRes.error ? ((asksRes.data ?? []) as unknown as HostAsk[]) : null,
             wholeMarch: wholeMarchLabel(eventRow?.event_type),
             picking,
-            eventDay: eventDateKey,
+            eventDay: knownDay,
             lastDay:
-              eventDateKey && eventRow?.event_end_date && eventRow.event_end_date.slice(0, 10) > eventDateKey
+              knownDay && eventRow?.event_end_date && eventRow.event_end_date.slice(0, 10) > knownDay
                 ? eventRow.event_end_date.slice(0, 10)
-                : eventDateKey,
+                : knownDay,
             canEdit: dayRole !== 'view',
             // Putting a chapter on the invitation is the hosts' and the coordinator's — the people who edit the day
             // here; the door checks again (`mayShowToGuests`).
@@ -891,6 +890,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
     <PreparationAgendaView
       eventId={eventId}
       agenda={agenda}
+      amountsHidden={isDelegateWithoutArea(viewer, 'budget')}
       hasEventDate={eventDate !== null}
       eventWord={eventNoun(eventRow?.event_type)}
       line={oneLine}
@@ -1095,7 +1095,9 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
             {...(initialLens ? { initialLens } : {})}
             eventId={eventId}
             eventType={eventRow?.event_type ?? null}
-            eventDateKey={eventDateKey}
+            // Only a day somebody chose is drawn or offered; a month alone is said as the month.
+            eventDateKey={knownDay}
+            notADay={!knownDay && eventDate && dateWords ? { key: eventDate.slice(0, 10), words: dateWords } : null}
             moments={dayMoments}
             requests={dayRequests}
             // A2-I1: a refused requests read is said in the sheet, never "Nothing waiting".

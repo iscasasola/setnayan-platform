@@ -4009,7 +4009,7 @@ export type ManualVendorInviteResult =
        */
       share?: SupplierSharePayload | null;
       /**
-       * 📶 Where this link stands — "Link sent today · not opened yet" / "They opened your link · not joined yet"
+       * 📶 Where this link stands — "Link made today · not opened yet" / "They opened your link · not joined yet"
        * (`supplierInviteStatus`, the one sentence the My list row says too). Absent when it could not be read.
        */
       status?: SupplierInviteStatus | null;

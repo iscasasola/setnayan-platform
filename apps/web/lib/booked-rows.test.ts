@@ -188,6 +188,18 @@ test('a payment on the ledger closes the hard delete even when the booking row h
   assert.ok(keys(view.booked[0]!.verbs).includes('dispute'));
 });
 
+test('₱15,000 still to pay and no dated payment: the next step says the amount, never "nothing — all set"', () => {
+  const money = ledger({
+    vendors: [{ vendor_id: 't', event_id: E, category: 'band_dj', vendor_name: 'Tito Boy Band', status: 'contracted', total_cost_php: 25_000 }],
+    payments: [{ payment_id: 'p', vendor_id: 't', line_item_id: null, amount_php: 10_000, paid_at: '2026-10-01' }],
+  });
+  const view = bookedView({ rows: rowsOf([team({ vendorId: 't', name: 'Tito Boy Band', depositStep: 'confirmed' })]), facts: [fact({ vendorId: 't', own: true, pricePhp: 25_000 })], money, now: NOW });
+  const [r] = view.booked;
+  assert.ok(r);
+  assert.deepEqual(r.next, { kind: 'said', text: '₱15,000 still to pay', needsYou: false });
+  assert.match(keys(r.verbs), /^pay /);
+});
+
 test('A REFUSED MONEY READ: a priced row says it could not be checked — never Pay, never "Paid in full", never an amount', () => {
   const refused = buildBudgetList(
     computeEventMoney({

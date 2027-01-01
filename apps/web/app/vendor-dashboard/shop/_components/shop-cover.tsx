@@ -46,7 +46,7 @@ import { ProfileChecklistEditor } from './profile-checklist-editor';
 import type { ProfileFieldData } from './editable-row';
 import { YOUR_PAGE_HREF } from './shop-gear-sections';
 import { SHOP_TOOL_HREF } from './shop-sections';
-import { DETAILS_ARE_CHANGED_BY, OWNERS_SEAT, type ShopPageSeat } from '@/lib/shop-page-editor';
+import { DETAILS_ARE_THE_OWNERS, OWNERS_SEAT, type ShopPageSeat } from '@/lib/shop-page-editor';
 import { AboutEditor, ShopOldAnchors } from './shop-face-parts';
 
 /**
@@ -167,7 +167,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
   const asked = sheetInAddress(params);
   // A link to a sheet this person's role doesn't open stays on the face, which says who changes it.
   const allowed = d.seat ?? OWNERS_SEAT;
-  const inAddress = asked && (asked === 'cover' || asked === 'about' ? allowed.page : allowed.manages) ? asked : null;
+  const inAddress = asked && (asked === 'cover' || asked === 'about' ? allowed.page : allowed.owned) ? asked : null;
   const [sheet, setSheet] = useState<FaceSheet | null>(inAddress);
   useEffect(() => setSheet(inAddress), [inAddress]);
   const [logoFiles, setLogoFiles] = useState<File[] | null>(null);
@@ -186,8 +186,8 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
 
   const logoItem = d.checklist.find((i) => i.key === 'logo') ?? null;
   const seat = allowed;
-  const logoPicks = seat.manages && !d.isVerified && !d.logoUnavailable;
-  const gaps = seat.manages ? d.checklist.filter((i) => !i.ok && i.key !== 'logo') : [];
+  const logoPicks = seat.owned && !d.isVerified && !d.logoUnavailable;
+  const gaps = seat.owned ? d.checklist.filter((i) => !i.ok && i.key !== 'logo') : [];
   const where = [
     ...(d.categories === null ? [`${READ_FAILED} your services`] : d.categories.slice(0, 2)),
     ...(d.city ? [d.city] : []),
@@ -254,7 +254,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
                 <span className="sr-only">{d.logoUrl ? 'Change your logo' : 'Add your logo'}</span>
                 <LogoFace d={d} />
               </PhotoPickLabel>
-            ) : !seat.manages ? (
+            ) : !seat.owned ? (
               <span className="relative shrink-0" data-shop-logo="">
                 <LogoFace d={d} still />
               </span>
@@ -270,7 +270,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
             <h1 className="min-w-0 truncate text-sn-3xl font-bold text-ink" data-shop-name="">
               {d.name}
             </h1>
-            {seat.manages ? <EditPen label="Edit your name" onClick={() => openSheet('name')} data="name" /> : null}
+            {seat.owned ? <EditPen label="Edit your name" onClick={() => openSheet('name')} data="name" /> : null}
           </div>
 
           {/* 🏅 Status only — couples see the same seal (`verifiedBadge`). Papers live in Settings › Papers. */}
@@ -292,11 +292,11 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
             <p className="min-w-0 flex-1 text-sn-base text-[color:var(--m-slate-2)]" data-shop-where="">
               {where.length ? where.join(' · ') : 'What you do · where'}
             </p>
-            {seat.manages ? <EditPen label="Edit what you do, where and since" onClick={() => openSheet('details')} data="details" /> : null}
+            {seat.owned ? <EditPen label="Edit what you do, where and since" onClick={() => openSheet('details')} data="details" /> : null}
           </div>
-          {!seat.manages ? (
+          {!seat.owned ? (
             <p className="text-sn-sm text-[color:var(--m-slate-2)]" data-shop-who-edits="">
-              {seat.page ? DETAILS_ARE_CHANGED_BY : seat.why}
+              {seat.page ? DETAILS_ARE_THE_OWNERS : seat.why}
             </p>
           ) : null}
 

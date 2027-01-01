@@ -12,8 +12,8 @@ import { readStoreLayout } from '@/lib/supplier-store.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readLogoFrame } from '@/lib/open-shop-logo';
 import { businessProfileChecklist, fetchOwnVendorProfile, type VendorProfileRow } from '@/lib/vendor-profile';
-import { readOpenCorrections, readShopPageSeat } from '@/lib/shop-page-edit.server';
-import { identityLockOf } from '@/lib/vendor-corrections';
+import { readShopPageSeat } from '@/lib/shop-page-edit.server';
+import { fetchCorrectionRequests, identityLockOf } from '@/lib/vendor-corrections';
 import { isPubliclyVisible } from '@/lib/vendor-visibility';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { deriveVendorInitials as deriveInitials } from '@/app/_components/vendor-avatar';
@@ -150,7 +150,7 @@ async function loadFace(): Promise<FaceData | 'no-vendor'> {
   const seatRead = readShopPageSeat(supabase, user.id);
 
   // 🏷 Rows that change only by request, and the asks already waiting — the /profile editor's own inputs.
-  const correctionsRead = readOpenCorrections(supabase, seatRead, vendorId).catch((err: unknown) => {
+  const correctionsRead = fetchCorrectionRequests(supabase, { status: 'open', vendorProfileId: vendorId }).catch((err: unknown) => {
     logQueryError('VendorShopFace.openAsks', err, { vendorId }, 'graceful_degrade');
     return [];
   });

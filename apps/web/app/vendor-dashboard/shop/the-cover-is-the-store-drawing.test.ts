@@ -58,7 +58,7 @@ test('4 · the seal is status only — never a button or a link', () => {
 });
 
 test('5 · the gaps come from the checklist; each slot vanishes once filled', () => {
-  assert.match(FACE, /const gaps = seat\.manages \? d\.checklist\.filter\(\(i\) => !i\.ok && i\.key !== 'logo'\) : \[\];/);
+  assert.match(FACE, /const gaps = seat\.owned \? d\.checklist\.filter\(\(i\) => !i\.ok && i\.key !== 'logo'\) : \[\];/);
   assert.match(PAGE, /const checklist = businessProfileChecklist\(profile\);/);
   assert.match(FACE, /\{d\.about === '' && seat\.page \? <Slot word="Add a short About"/, 'the About slot shows over a refused read or written words');
 });

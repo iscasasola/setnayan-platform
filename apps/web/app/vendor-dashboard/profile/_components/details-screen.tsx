@@ -154,6 +154,7 @@ export function DetailsScreen({
                 isVerified={d.isVerified}
                 showProgress={false}
                 asks={asks}
+                ownerOnly={!seat.owned}
               />
               {/* 🗓 "Since" is two lines (owner 2026-10-29, v13 note 1): "In business since" is the row above (their own
                   year, editable, shown on their page); "On Setnayan since" is HERE, read-only — the month the shop
@@ -204,6 +205,7 @@ export function DetailsScreen({
                 isVerified={d.isVerified}
                 showProgress={false}
                 asks={asks}
+                ownerOnly={!seat.owned}
               />
               {/* W1-B26: asked of a venue only, never a cake shop (`asksVenueType`). */}
               {asksVenueType(d.profileFields.services, d.venueType) ? <VenueTypeCard initialVenueType={d.venueType} /> : null}
@@ -235,6 +237,7 @@ export function DetailsScreen({
                 isVerified={d.isVerified}
                 showProgress={false}
                 asks={asks}
+                ownerOnly={!seat.owned}
               />
               {branchBody}
             </div>
@@ -255,6 +258,7 @@ export function DetailsScreen({
                 isVerified={d.isVerified}
                 showProgress={false}
                 asks={asks}
+                ownerOnly={!seat.owned}
               />
               {seat.page ? (
                 <PublicLineCard vendorId={d.vendorId} seat={seat} initialTagline={d.tagline} initialWebsite={d.website} fairWords={d.fairWords} />

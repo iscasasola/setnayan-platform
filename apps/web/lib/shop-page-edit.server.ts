@@ -8,7 +8,6 @@ import { shopWriter } from '@/lib/shop-words.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { dutyMay } from '@/lib/vendor-duties';
-import { fetchCorrectionRequests, type VendorCorrectionRequestRow } from '@/lib/vendor-corrections';
 import { canManageVendor, readVendorStanding } from '@/lib/vendor-role';
 
 /**
@@ -68,19 +67,6 @@ export async function readShopPageSeat(supabase: SupabaseClient, userId: string)
   return answer.ok
     ? { page: true, manages: answer.manages, owned: answer.owned, why: null }
     : { page: false, manages: false, owned: false, why: answer.error };
-}
-
-/**
- * The asks that are waiting on Setnayan ("change my number"). The list opens to the owner's own session; a Shop Manager,
- * who may ask too, gets this shop's rows from the server. Everybody else's session answers with nothing.
- */
-export async function readOpenCorrections(
-  supabase: SupabaseClient,
-  seat: Promise<ShopPageSeat>,
-  vendorProfileId: string,
-): Promise<VendorCorrectionRequestRow[]> {
-  const { manages, owned } = await seat;
-  return fetchCorrectionRequests(manages && !owned ? createAdminClient() : supabase, { status: 'open', vendorProfileId });
 }
 
 /** The one write of the shop's page. `error` is the database's own, or a refusal when a column is not the page's. */

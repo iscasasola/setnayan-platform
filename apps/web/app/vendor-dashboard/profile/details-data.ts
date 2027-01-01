@@ -193,7 +193,7 @@ export async function loadDetailsData(
   supabase: SupabaseClient,
   profile: VendorProfileRow,
   /** Today's six setup steps mount parts of this list but never the Deep Search card — they skip its reads. */
-  opts: { deepSearch?: boolean; /** The waiting asks, when the page read them for a Shop Manager too. */ corrections?: Promise<VendorCorrectionRequestRow[]> } = {},
+  opts: { deepSearch?: boolean } = {},
 ): Promise<DetailsData> {
   const withDeepSearch = opts.deepSearch !== false;
   const vendorId = profile.vendor_profile_id;
@@ -248,7 +248,7 @@ export async function loadDetailsData(
   })();
   const vocabRead = fetchVendorServicePickerVocab();
   const serviceLabelsRead = readServiceLabels();
-  const correctionsRead = opts.corrections ?? fetchCorrectionRequests(supabase, { status: 'open', vendorProfileId: vendorId });
+  const correctionsRead = fetchCorrectionRequests(supabase, { status: 'open', vendorProfileId: vendorId });
   const suggestionRead = fetchPendingSignupCoverageSuggestion(vendorId, profile.services ?? []).catch((err) => {
     logQueryError('VendorDetails.coverageSuggestion', err, { vendorId });
     return null;

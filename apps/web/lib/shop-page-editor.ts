@@ -16,8 +16,10 @@ export const NEW_CARDS_ARE_MADE_BY = 'The shop’s owner or a Shop Manager makes
 export const NEW_CARD_ROLE_NOT_READ = 'We couldn’t check your role just now. Reload in a moment to make a new card.';
 /** Said where the page's photos are added, to everybody but the owner. */
 export const PHOTOS_ARE_ADDED_BY = 'The shop’s owner adds and removes the photos on your page. Ask them for a new one.';
+/** Said under one detail, to everybody but the owner — the words the save itself answers with (`lib/active-shop.ts`). */
+export const OWNER_ONLY_DETAIL = 'Only the shop’s owner can change this.';
 /** Said on the Shop face, in place of the pens for the name, the logo and the details. */
-export const DETAILS_ARE_CHANGED_BY = 'The owner or a Shop Manager changes the name, the logo and the details.';
+export const DETAILS_ARE_THE_OWNERS = 'Only the shop’s owner can change the name, the logo and the details.';
 
 /** What this login may do on the shop's page. A page that wasn't handed one draws the owner's view. */
 export type ShopPageSeat = {

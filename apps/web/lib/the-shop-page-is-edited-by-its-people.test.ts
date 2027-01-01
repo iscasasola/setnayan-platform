@@ -195,19 +195,16 @@ test('the owner’s own fields stay the owner’s', async () => {
   }
 });
 
-test('asking Setnayan to change a name is the owner’s and a Shop Manager’s, not Marketing’s', async () => {
-  const ask = () => A.requestProfileCorrection(null, form({ field_key: 'contact_phone', requested_value: '09171234567' }));
-  as({ seats: [seat('marketing')] });
-  const no = await ask();
-  assert.equal(no.ok, false);
-  assert.match((no as { error: string }).error, /owner or a Shop Manager/);
-  assert.equal(writes.length, 0);
-  as({ seats: [seat('shop_manager')] });
-  assert.equal((await ask()).ok, true);
-  assert.deepEqual(writes.map((w) => [w.by, w.table, w.row.vendor_profile_id]), [['server', 'vendor_correction_requests', SHOP]]);
-  as({ owns: [SHOP] });
-  assert.equal((await ask()).ok, true);
-  assert.equal(writes[0]!.by, 'session');
+test('a detail only the owner changes has no pen for anybody else', () => {
+  const words = { one: require('./shop-page-editor').OWNER_ONLY_DETAIL, save: require('./active-shop').OWNER_ONLY_SHOP_EDIT };
+  assert.equal(words.one, words.save, 'the page and the save say it differently');
+  const src = (p: string) => readFileSync(join(__dirname, '../app/vendor-dashboard', p), 'utf8');
+  const details = src('profile/_components/details-screen.tsx');
+  assert.equal((details.match(/<ProfileChecklistEditor/g) ?? []).length, (details.match(/ownerOnly=\{!seat\.owned\}/g) ?? []).length);
+  const face = src('shop/_components/shop-cover.tsx');
+  const pens = face.split('\n').filter((l) => /<EditPen .*data="(name|details)"/.test(l));
+  assert.equal(pens.length, 2);
+  for (const pen of pens) assert.ok(pen.trim().startsWith('{seat.owned ? '), pen);
 });
 
 test('the page’s one write refuses a column that isn’t the page’s, whoever asks', async () => {

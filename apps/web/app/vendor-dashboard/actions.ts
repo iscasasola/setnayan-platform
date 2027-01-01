@@ -1,9 +1,8 @@
 'use server';
 
-import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { resolveShopPageEditor, writeShopPage } from '@/lib/shop-page-edit.server';
-import { DRAWN_FOR_SHOP, SHOP_PAGE_NOT_YOURS } from '@/lib/shop-page-editor';
+import { DRAWN_FOR_SHOP } from '@/lib/shop-page-editor';
 import { parseVenueSize } from '@/lib/venue-size';
 import { shopPath } from '@/lib/shop-address';
 import { DEFAULT_LOGO_FRAME, formCarriesLogoFrame, logoFrameColumns, logoNeedsQrScan, readLogoFrameFromForm } from '@/lib/open-shop-logo';
@@ -867,13 +866,10 @@ export async function requestProfileCorrection(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in again.' };
   // 🔀 THE SHOP IS THE ACTIVE ONE (lib/active-shop.ts) — never "the shop whose owner I am": an account that
-  // switched shops in the avatar sheet must save to the shop on screen. The owner or a Shop Manager asks.
-  const asker = await resolveShopPageEditor(supabase, user.id, formData.get(DRAWN_FOR_SHOP));
-  if (!asker.ok) return { ok: false, error: asker.error === SHOP_PAGE_NOT_YOURS ? MANAGER_DOES_THIS : asker.error };
-  if (!asker.manages) return { ok: false, error: MANAGER_DOES_THIS };
-  const shopId = asker.vendorProfileId;
-  // The list is filed in by the owner's own session; for a Shop Manager the server files it.
-  const desk = asker.owned ? supabase : createAdminClient();
+  // switched shops in the avatar sheet must save to the shop on screen. Owner-only, as the write policy is.
+  const shopAuth = await resolveOwnedActiveShop(supabase, user.id);
+  if (!shopAuth.ok) return { ok: false, error: shopAuth.error };
+  const shopId = shopAuth.vendorProfileId;
 
   const fieldKey = formData.get('field_key');
   if (!isLockedIdentityFieldKey(fieldKey)) {
@@ -950,7 +946,7 @@ export async function requestProfileCorrection(
     if (hold.state === 'held') filedNote = note ? `${ITS_MY_BUSINESS_NOTE}\n\n${note}` : ITS_MY_BUSINESS_NOTE;
   }
 
-  const { error } = await desk.from('vendor_correction_requests').insert({
+  const { error } = await supabase.from('vendor_correction_requests').insert({
     vendor_profile_id: prof.vendor_profile_id,
     field_key: fieldKey,
     current_value: currentValue,

@@ -70,7 +70,13 @@ test('no reader on the shop’s side says the typed place by itself', () => {
   assert.deepEqual(silent, ['app/vendor-dashboard/clients/[eventId]/their-event/[part]/page.tsx']);
 });
 
-test('the day sheet says both places of a booking in full, never cut to the first', () => {
+test('a line that may name two places is said in full, never cut to the first', () => {
+  const at = (f: string) => readFileSync(join(WEB, 'app', f), 'utf8');
+  assert.match(at('vendor-dashboard/_components/today-v2.tsx'), /eventRowWords\(event\)[\s\S]{0,260}lineWrap="all"/);
+  assert.match(at('_components/fold.tsx'), /lineWrap === 'all' \? 'break-words/);
+  assert.match(at('vendor-dashboard/_components/body-panel.tsx'), /titleLines === 2 \? 'break-words' : 'truncate'\}`\}>\{sub\}/);
+  assert.match(at('vendor-dashboard/_components/events-you-run-rows.tsx'), /where === 'today' \? 'truncate' : 'break-words'/);
+  assert.match(at('vendor-dashboard/collections/_components/portfolio-groups.tsx'), /break-words[^>]*>\{a\.sub/);
   const sheet = readFileSync(join(WEB, 'app/vendor-dashboard/customers/_components/day-sheet.tsx'), 'utf8');
   assert.match(sheet, /line=\{r\.line \|\| undefined\}\s+wrap="all"/);
   assert.match(readFileSync(join(WEB, 'app/vendor-dashboard/customers/_components/dates-row.tsx'), 'utf8'), /wrap === 'all' \? 'block break-words'/);

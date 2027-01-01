@@ -22,7 +22,7 @@ export function EventsYouRunRows({ events, where }: { events: readonly EventYouR
           <span className="min-w-0">
             <Link href={e.href} className="block min-w-0">
               <span className="home-t block truncate text-[15px] leading-tight text-ink">{e.name}</span>
-              <span className="block truncate text-[13px] text-[color:var(--m-slate-2)]">{where === 'today' ? e.line : e.placeLine}</span>
+              <span className={`block text-[13px] text-[color:var(--m-slate-2)] ${where === 'today' ? 'truncate' : 'break-words'}`}>{where === 'today' ? e.line : e.placeLine}</span>
               <span className="block truncate text-[13px] text-sn-accent" data-needs="">{e.needs}</span>
             </Link>
             {/* 🧭 Dashboard · Chats · Hub (owner 2026-11-21, controller call (2)) — three doors, each ≥ 44 px. */}

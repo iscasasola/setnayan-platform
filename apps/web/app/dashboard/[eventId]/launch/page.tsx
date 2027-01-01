@@ -745,8 +745,10 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   const offeredRoles = hubPreviewRoles({
     memberType: (membership as { member_type?: string | null } | null)?.member_type,
     namedGuestEnabled: hubNamedGuestPreviewEnabled(),
-  }).filter((role) => isHostHere || (role !== 'host' && role !== 'coordinator'));
-  const armedRole = resolveArmedHubRole({ param: search.viewas ?? (isHostHere ? undefined : 'guest'), offered: offeredRoles });
+  })
+    .filter((role) => isHostHere || (role !== 'host' && role !== 'coordinator'))
+    .sort((a, b) => (isHostHere ? 0 : Number(b === 'guest') - Number(a === 'guest')));
+  const armedRole = resolveArmedHubRole({ param: search.viewas, offered: offeredRoles });
   /*
     ─── WHO × WHEN ─────────────────────────────────────────────────────────
     Owner 2026-09-24, pointing at "View as" and the four stage cards: *"this 2

@@ -32,5 +32,5 @@ test('the Hub’s page hands a coordinator or a helper no door that is the hosts
     assert.match(page, door);
   // "You" and "Coordinator" speak to the hosts: the rest look at the page as its guests do.
   assert.match(page, /\.filter\(\(role\) => isHostHere \|\| \(role !== 'host' && role !== 'coordinator'\)\)/);
-  assert.match(page, /search\.viewas \?\? \(isHostHere \? undefined : 'guest'\)/);
+  assert.match(page, /\.sort\(\(a, b\) => \(isHostHere \? 0 : Number\(b === 'guest'\) - Number\(a === 'guest'\)\)\)/);
 });

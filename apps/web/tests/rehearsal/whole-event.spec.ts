@@ -1856,26 +1856,7 @@ test('one whole event, both sides', async ({ browser }) => {
       const page = supplier.locator(`${mark}:visible`).first();
       await expect(page, path).toBeVisible(LONG);
       await expect(page, path).not.toContainText(/couldn.t (read|load)|could not be read|something went wrong/i);
-      // The first graph of the supplier's Business page was blank, in its place but see-through: it must be drawn with
-    // reduced motion (this walk's own setting) and with motion on, as most people have it.
-    const graph = page.locator('[data-snap-track]:visible > [data-snap-slide]').first();
-    if (await graph.count()) {
-      const drawn = () => graph.evaluate((el) => {
-        const card = el.querySelector('.perf-reanim') ?? el;
-        const box = el.getBoundingClientRect();
-        return `${getComputedStyle(card).opacity} (${card.className}; at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}; ${document.visibilityState})`;
-      });
-      await expect.poll(drawn, 'the first graph is drawn with reduced motion').toMatch(/^1 /);
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
-      try {
-        await open(page, path);
-        await expect.poll(drawn, 'the first graph is drawn with motion on').toMatch(/^1 /);
-        check(`the first graph is drawn: ${await drawn()}`);
-      } finally {
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-      }
-    }
-    check(`${path.split('/').pop()}: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 220)}`);
+      check(`${path.split('/').pop()}: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 220)}`);
     }
   });
 
@@ -2073,6 +2054,25 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect.poll(async () => (await main.innerText()).trim().length, LONG).toBeGreaterThan(20);
     expect(new URL(page.url()).pathname, 'it opens, and does not send them elsewhere').toBe(path);
     await expect(main, path).not.toContainText(/couldn.t (read|load)|could not be (read|loaded)|something went wrong/i);
+    // The first graph of the supplier's Business page was blank, in its place but see-through: it must be drawn with
+    // reduced motion (this walk's own setting) and with motion on, as most people have it.
+    const graph = page.locator('[data-snap-track]:visible > [data-snap-slide]').first();
+    if (await graph.count()) {
+      const drawn = () => graph.evaluate((el) => {
+        const card = el.querySelector('.perf-reanim') ?? el;
+        const box = el.getBoundingClientRect();
+        return `${getComputedStyle(card).opacity} (${card.className}; at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}; ${document.visibilityState})`;
+      });
+      await expect.poll(drawn, 'the first graph is drawn with reduced motion').toMatch(/^1 /);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      try {
+        await open(page, path);
+        await expect.poll(drawn, 'the first graph is drawn with motion on').toMatch(/^1 /);
+        check(`the first graph is drawn: ${await drawn()}`);
+      } finally {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+      }
+    }
     check(`${path.split('/').pop()}: ${(await main.innerText()).replace(/\s+/g, ' ').slice(0, 260)}`);
   };
   for (const page of ['shop/business', 'spaces', 'creators', 'theft-watch']) {

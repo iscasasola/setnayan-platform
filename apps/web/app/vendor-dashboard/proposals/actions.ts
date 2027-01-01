@@ -7,6 +7,7 @@ import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { notLanded } from '@/lib/shop-refusal';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { demoBookingRefusal, DEMO_EVENT_BOOKS_DEMO_SHOPS_ONLY } from '@/lib/demo-scope';
 import { emitShopNotice } from '@/lib/shop-notice.server';
@@ -84,11 +85,8 @@ export async function deleteTemplate(templateId: string): Promise<{ ok: true } |
   if (!user) return { ok: false, error: 'Please sign in again.' };
   if (!templateId) return { ok: false, error: 'Missing template.' };
   // RLS scopes the delete to the caller's own org.
-  const { error } = await supabase.from('vendor_proposal_templates').delete().eq('template_id', templateId);
-  if (error) {
-    console.error('[supabase-error] app/vendor-dashboard/proposals/actions.ts · from:vendor_proposal_templates.delete', error);
-    return { ok: false, error: 'Could not delete that template.' };
-  }
+  const no = notLanded('deleteTemplate', await supabase.from('vendor_proposal_templates').delete().eq('template_id', templateId).select('template_id'));
+  if (no) return { ok: false, error: no };
   revalidatePath(HUB);
   return { ok: true };
 }
@@ -284,9 +282,9 @@ export async function deleteDraftProposal(formData: FormData) {
 
   const proposalId = String(formData.get('proposal_id') ?? '');
   // RLS: drafts of the caller's own org only.
-  await supabase.from('vendor_proposals').delete().eq('proposal_id', proposalId).eq('status', 'draft');
+  const no = notLanded('deleteDraftProposal', await supabase.from('vendor_proposals').delete().eq('proposal_id', proposalId).eq('status', 'draft').select('proposal_id'));
   revalidatePath(HUB);
-  redirect(back());
+  redirect(back(no ? 'save_failed' : undefined));
 }
 
 export async function respondToProposal(formData: FormData) {

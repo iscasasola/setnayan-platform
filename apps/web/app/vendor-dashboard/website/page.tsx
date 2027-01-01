@@ -16,6 +16,7 @@ import { ReviewReplies } from './_components/review-replies';
 import { ShopSegments } from '../shop/_components/shop-segments';
 import { pageFigures } from '@/lib/shop-section-figures';
 import { shopGearBodyAlways } from '../shop/_components/shop-settings-body';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your page' };
@@ -36,6 +37,9 @@ export default async function YourPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const shut = await shopPageLock('Your page');
+  if (shut) return shut;
+
   const sp = await searchParams;
   const supabase = await createClient();
   const user = await getCurrentUser();

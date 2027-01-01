@@ -16,6 +16,7 @@ import type { CustomersSegment } from '../segments';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { DatesRow } from './dates-row';
 import { routes } from '@/lib/routes';
+import { canManageVendor, resolveVendorStanding } from '@/lib/vendor-role';
 import { bookingWindowOf } from '@/lib/booking-window';
 
 /**
@@ -102,6 +103,10 @@ export async function CustomersSettingsBody({
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
   const vendorProfileId = profile.vendor_profile_id;
+  // Whose the days are to set: the owner's and a Shop Manager's. A role not read keeps the controls — the save itself answers (`calendar/actions.ts`).
+  const owns = profile.user_id === user.id;
+  const standing = owns ? null : await resolveVendorStanding(supabase, user.id).catch(() => null);
+  const manages = standing === null || canManageVendor(standing.role);
 
   const thisMonth = manilaTodayIso().slice(0, 7);
   const month = /^\d{4}-\d{2}$/.test(search.m ?? '') ? (search.m as string) : thisMonth;
@@ -148,7 +153,12 @@ export async function CustomersSettingsBody({
       <p className="home-k2 pt-4" data-customers-settings-section="days">
         Teams and days
       </p>
-      <DaysSettings
+      {manages ? null : (
+        <p className="py-3 text-sn-base text-ink/70" data-customers-settings-whose="managers">
+          The shop’s owner or a Shop Manager sets these.
+        </p>
+      )}
+      {manages ? <DaysSettings
         month={month}
         seg={seg}
         calendars={pools.map((p) => ({
@@ -173,10 +183,10 @@ export async function CustomersSettingsBody({
         venue={venue}
         bookingWindow={bookingWindow}
         actions={{ updatePoolCapacity, createCalendar, editCalendar, reassignCategoryPool }}
-      />
-      {daysTools}
+      /> : null}
+      {manages ? daysTools : null}
 
-      {vendorAutoReplyEnabled() ? (
+      {manages && vendorAutoReplyEnabled() ? (
         <>
           <p className="home-k2 pt-4" data-customers-settings-section="auto-reply">
             Auto-reply

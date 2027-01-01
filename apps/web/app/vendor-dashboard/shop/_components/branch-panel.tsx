@@ -1,5 +1,5 @@
 import { Building2 } from 'lucide-react';
-import { BRANCHES_ARE_CHANGED_BY, DISTANCES_ARE_THE_OWNERS } from '@/lib/shop-page-editor';
+import { BRANCHES_ARE_CHANGED_BY, REACH_IS_SET_BY } from '@/lib/shop-page-editor';
 import { formatCount } from '@/lib/format-number';
 
 import { isStoreShellRequest } from '@/lib/request-platform';
@@ -117,7 +117,7 @@ export async function BranchPanel({
            (2026-10-29, v13): the map, the pin, the two rings and the −/＋
            steppers are ONE client part (`ServiceRadiusFields`) so the rings
            move as the distances do; the shipped sentence below is its ⓘ. */}
-      {seat.owned ? (
+      {seat.manages ? (
       <ServiceRadiusFields
         initialInnerKm={innerRadiusKm}
         initialOuterKm={outerRadiusKm}
@@ -132,7 +132,7 @@ export async function BranchPanel({
       ) : (
         <p className="text-sm text-ink/70" data-reach-read="">
           {outerRadiusKm != null && tierMeasured ? `You travel up to ${formatCount(outerRadiusKm)} km from ${from}. ` : ''}
-          {DISTANCES_ARE_THE_OWNERS}
+          {REACH_IS_SET_BY}
         </p>
       )}
 

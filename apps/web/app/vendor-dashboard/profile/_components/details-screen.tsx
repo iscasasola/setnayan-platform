@@ -10,7 +10,7 @@ import { ProfileChecklistEditor } from '../../shop/_components/profile-checklist
 import { VenueMatchCard } from '../../shop/_components/venue-match-card';
 import { VenueTypeCard } from '../../shop/_components/venue-type-card';
 import { asksVenueType } from '@/lib/vendor-venue-type';
-import { CORRECTIONS_ARE_ASKED_BY, DETAILS_ARE_THE_OWNERS, MATCHES_ARE_THE_OWNERS, OWNER_ONLY_DETAIL, OWNERS_SEAT, PAY_IS_SET_BY, SWITCHES_ARE_THE_OWNERS, type ShopPageSeat } from '@/lib/shop-page-editor';
+import { CORRECTIONS_ARE_ASKED_BY, DETAILS_ARE_THE_OWNERS, MATCHES_ARE_SET_BY, OWNER_ONLY_DETAIL, OWNERS_SEAT, PAY_IS_SET_BY, SWITCHES_ARE_SET_BY, type ShopPageSeat } from '@/lib/shop-page-editor';
 import { PublicLineCard } from '../../shop/_components/public-line-card';
 import { SuggestedCoverageCard } from '../../shop/_components/suggested-coverage-card';
 import { VisibilityCard } from '../../shop/_components/visibility-card';
@@ -226,7 +226,7 @@ export function DetailsScreen({
                 ownerOnly={!seat.owned}
                 mayAsk={seat.manages}
               />
-              {seat.owned ? (
+              {seat.manages ? (
                 <>
               {/* W1-B26: asked of a venue only, never a cake shop (`asksVenueType`). */}
               {asksVenueType(d.profileFields.services, d.venueType) ? <VenueTypeCard initialVenueType={d.venueType} /> : null}
@@ -242,7 +242,7 @@ export function DetailsScreen({
               ) : null}
                 </>
               ) : (
-                <p className="text-sm text-ink/70">{MATCHES_ARE_THE_OWNERS}</p>
+                <p className="text-sm text-ink/70">{MATCHES_ARE_SET_BY}</p>
               )}
             </div>
           </Fold>
@@ -292,8 +292,8 @@ export function DetailsScreen({
               ) : (
                 <p className="text-sm text-ink/70">{seat.why}</p>
               )}
-              {!seat.owned ? (
-                <p className="text-sm text-ink/70">{SWITCHES_ARE_THE_OWNERS}</p>
+              {!seat.manages ? (
+                <p className="text-sm text-ink/70">{SWITCHES_ARE_SET_BY}</p>
               ) : d.visibilityMeasured ? (
                 <VisibilityCard
                   initialSameDayAvailable={d.sameDayAvailable}
@@ -301,6 +301,7 @@ export function DetailsScreen({
                   isVerified={d.isVerified}
                   isPaidTier={d.tier != null && d.tier !== 'free'}
                   alreadyFeatured={d.socialAlreadyFeatured}
+                  owned={seat.owned}
                 />
               ) : (
                 // 🪪 Refused, the card is not drawn with its switches OFF and a Save that would write OFF (A5-G5-05).

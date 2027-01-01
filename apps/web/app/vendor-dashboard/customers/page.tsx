@@ -1252,6 +1252,9 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const panels: Record<string, ReactNode> = { ...rosterPanels, ...showPanels };
 
   const monthPart = await monthPartRead;
+  // 📅 Who sets the days: the owner and a Shop Manager (`requireShopManager`). A standing not read keeps the controls; the save answers.
+  const daysStanding = profile.user_id === user.id ? null : await standingRead;
+  const setsDays = daysStanding === null || canManageVendor(daysStanding.role);
   const workCredits = await workCreditsRead;
   return (
     <>
@@ -1317,7 +1320,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
               {
                 node: (
                   <ClientsMonthSheet
-                    month={{ ...monthPart.month, dayNotSet }}
+                    month={{ ...monthPart.month, dayNotSet, dayActions: setsDays ? monthPart.month.dayActions : null }}
                     keep={keepParamsFrom(sp, ['from', 'page', 'notice', 'add', 'gear', 'seg', 'cal', 'm'])}
                     startOpen={monthOnArrival(sp)}
                   />

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { VENDOR_CATEGORIES } from '@/lib/vendors';
+import { refusedFor } from '@/lib/shop-refusal';
 import { buildLeafIndex } from '@/lib/service-card-kind';
 import { parentsOfKind } from '@/lib/vendor-category-parents';
 import type { CoverageParent } from '@/lib/vendor-coverages';
@@ -31,12 +32,17 @@ import type { CoverageParent } from '@/lib/vendor-coverages';
  *     is recomputed, so removing a coverage correctly drops its leaf from discovery.
  *
  * Moved here verbatim from services/coverage-actions.ts (2026-10-14) so both doors run the same sync.
+ *
+ * The client is the SERVER's, and only after the person's own session has written the coverage (1 Jan 2027): the shop's
+ * row is its owner's to write, so under a Shop Manager's session this step reached no row, and the service they had added
+ * was never found. Nothing here comes from the press; both lists are worked out from the rows that stand.
+ * A list that couldn't be read writes nothing: an empty answer would take every service off the listing.
  */
 export async function syncProfileFromCoverages(
   supabase: SupabaseClient,
   vendorProfileId: string,
 ): Promise<void> {
-  const { data: covs } = await supabase
+  const { data: covs, error: covsError } = await supabase
     .from('vendor_coverages')
     .select('canonical_service,event_types')
     .eq('vendor_profile_id', vendorProfileId);
@@ -50,11 +56,15 @@ export async function syncProfileFromCoverages(
   const event_types = evUnion.size > 0 ? Array.from(evUnion) : ['wedding'];
 
   const coarse = new Set<string>(VENDOR_CATEGORIES);
-  const { data: prof } = await supabase
+  const { data: prof, error: profError } = await supabase
     .from('vendor_profiles')
     .select('services')
     .eq('vendor_profile_id', vendorProfileId)
     .maybeSingle();
+  if (covsError || profError || !covs || !prof) {
+    console.error('[supabase-error] lib/vendor-coverage-write.ts · not synced, a list was not read', covsError ?? profError);
+    return;
+  }
   const preservedCoarse = (
     (prof as { services: string[] | null } | null)?.services ?? []
   ).filter((s) => coarse.has(s));
@@ -83,6 +93,8 @@ export async function insertCoverage(
   supabase: SupabaseClient,
   vendorProfileId: string,
   row: { canonicalService: string; eventTypes: string[]; faiths: string[] },
+  /** Writes the shop's row after the coverage stands (`syncProfileFromCoverages`). */
+  server: SupabaseClient = supabase,
 ): Promise<InsertCoverageResult> {
   const { data, error } = await supabase
     .from('vendor_coverages')
@@ -96,9 +108,9 @@ export async function insertCoverage(
     .maybeSingle();
   if (error) {
     if (error.code === '23505') return { status: 'already' };
-    return { status: 'error', message: error.message };
+    return { status: 'error', message: refusedFor('insertCoverage', error) };
   }
-  await syncProfileFromCoverages(supabase, vendorProfileId);
+  await syncProfileFromCoverages(server, vendorProfileId);
   const id = (data as { id?: number | string | null } | null)?.id;
   return { status: 'added', coverageId: id == null ? null : Number(id) };
 }
@@ -127,6 +139,7 @@ export async function addCoverageForCardKind(
     parentCategories: number;
     eventTypes: string[];
   },
+  server: SupabaseClient = supabase,
 ): Promise<AddCoverageForCardResult> {
   const leaves = buildLeafIndex(input.tree as CoverageParent[]);
   const family = leaves.folder.get(input.leaf) ?? null;
@@ -163,5 +176,5 @@ export async function addCoverageForCardKind(
     canonicalService: input.leaf,
     eventTypes: input.eventTypes,
     faiths: [],
-  });
+  }, server);
 }

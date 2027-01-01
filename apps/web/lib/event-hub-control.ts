@@ -720,6 +720,8 @@ export function resolveHubRoleView(input: {
    * grant, exactly like the four Preview links it replaced.
    */
   stage?: LifecyclePhase | null;
+  /** Is the reader a host? Omitted = not one. */
+  isHost?: boolean;
 }): HubRoleView {
   const { role, standing, slug, guests } = input;
   /* No address, or an event we could not read, means no honest door. */
@@ -815,7 +817,7 @@ export function resolveHubRoleView(input: {
         ],
         previewHref: at(`?phase=${shownStage}`),
         previewLabel: 'Open the stage they are on',
-        footnote: 'Your ribbon still rides this preview — you cannot un-be the host.',
+        footnote: input.isHost ? 'Your ribbon still rides this preview — you cannot un-be the host.' : 'It opens as your own signed-in page.',
       };
 
     case 'stranger':

@@ -37,7 +37,7 @@ import { ThreadListAvatar } from '@/app/_components/chat/thread-list-card';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { ThreadArchiveToggle } from '@/app/_components/chat/thread-archive-toggle';
 import { readClosedChatsWords } from '@/lib/closed-chats.server';
-import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
+import { nameForThread, namesForChatList, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
 import { displayLogoUrl } from '@/lib/uploads';
 import { readHostsSideWriters } from '@/lib/chat-thread-receipts.server';
 import { buildCoupleConversationRows, type ConversationRow } from '@/lib/conversation-list';
@@ -214,12 +214,11 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
   // name and logo (owner ruling 2026-11-16 (15)), and the label is the same
   // `resolveVendorDisplayName` (lib/chat-supplier-names.ts). A failed read says so.
   const supplierNames = await namesRead;
-  const displayNames = new Map<string, string>();
+  const displayNames = await namesForChatList(supabase, supplierNames, threads);
   const logoByVendor = new Map<string, string | null>();
   const storedLogoByVendor = new Map<string, string>();
   for (const t of threads) {
     const label = nameForThread(supplierNames, t.thread_id);
-    displayNames.set(t.vendor_profile_id, label.name);
     if (label.logoUrl) storedLogoByVendor.set(t.vendor_profile_id, label.logoUrl);
   }
   // 🖼 `logo_url` is the STORED ref (`r2://…`), never a browser URL — handed straight to the avatar it reached

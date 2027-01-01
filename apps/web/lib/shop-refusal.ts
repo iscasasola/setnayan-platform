@@ -1,4 +1,5 @@
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 
 /** Refusals the database opens with a code and then says in a sentence — the sentence is what the shop reads. */
 const CODED_SENTENCE = /^(?:service_on_hold|VENDOR_SERVICE_MARKETING_CONTENT_ONLY):\s*/;
@@ -31,4 +32,32 @@ export const NOTHING_CHANGED = 'That did not save, and nothing was changed. Plea
 export function someRefused(callSite: string, error: { message?: string | null } | null | undefined): string {
   logQueryError(callSite, error);
   return 'Some of this did not save. Check it and try again.';
+}
+
+/** A change that the database took and that reached no row: somebody else removed it, or this role doesn't change it. */
+export const REACHED_NO_ROW =
+  'Nothing was changed. It may be gone already, or only the shop’s owner or a Shop Manager changes it. Reload to see how it stands.';
+
+/**
+ * What a shop reads after a change or a removal under its own session, or null when it landed. Such a write is not refused
+ * when the row isn't this person's to change: it reaches no row and answers without an error. So the write asks for its
+ * rows back (`.select(…)`), and "saved" is only said when there is one.
+ */
+export function notLanded(
+  callSite: string,
+  answer: { data: readonly unknown[] | null; error: { message?: string | null; code?: string } | null },
+  /** What no row means here. */
+  none = REACHED_NO_ROW,
+): string | null {
+  if (answer.error) return refusedFor(callSite, answer.error);
+  return answer.data && answer.data.length > 0 ? null : none;
+}
+
+/** A refusal by the row's own rule names who can; every other one reads as in `shopRefusal`. */
+export function refusedFor(callSite: string, error: { message?: string | null; code?: string }): string {
+  if (error.code === '42501' && /row-level security/.test(error.message ?? '')) {
+    logQueryError(callSite, error);
+    return `${MANAGER_DOES_THIS} Nothing was changed.`;
+  }
+  return shopRefusal(callSite, error);
 }

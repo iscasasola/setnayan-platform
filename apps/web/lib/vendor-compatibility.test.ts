@@ -49,12 +49,13 @@ test('a form in the product actually posts both columns', () => {
   const action = read('app/vendor-dashboard/shop/venue-match-actions.ts');
   for (const col of ['compatible_venue_settings', 'compatible_ceremony_types']) {
     assert.ok(
-      new RegExp(`\\.update\\([\\s\\S]*${col}`).test(action),
+      new RegExp(`await writeShopWork\\(supabase, editor, \\{[^}]*${col}:`).test(action),
       `The venue-match action no longer writes ${col}. That returns the column ` +
         `to the state this whole test file exists because of: read everywhere, ` +
         `written nowhere, and silently serving whatever the seed left behind.`,
     );
   }
+  assert.match(read('lib/shop-page-edit.server.ts'), /\.from\('vendor_profiles'\)\s*\.update\(patch\)[\s\S]*\.eq\('vendor_profile_id', editor\.vendorProfileId\)/, 'the one write still reaches the shop’s row');
 });
 
 test('the card is mounted on a page a vendor can open', () => {

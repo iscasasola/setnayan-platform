@@ -59,7 +59,9 @@ import {
   dateLadder,
   dayWords,
   placeLadder,
-  savedDateNote,
+  heldDateLine,
+  listWords,
+  savedDateNoteFor,
   type DateSheetData,
   type FactSheetData,
   type FactSheetKey,
@@ -76,7 +78,7 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
 import { AddressPinField } from '../../_components/address-pin-field';
 import { ManualVenuePin, ShopPinNote, type ManualVenuePinSave } from '../../_components/venue-pin-part';
 import { saveManualVenuePin } from '../[vendorId]/workspace/actions';
-import { shopPinLine, venuePinDoor } from '@/lib/venue-pin-door';
+import { bookedPlaceLine, shopPinLine, venuePinDoor } from '@/lib/venue-pin-door';
 import { CityPick } from '../../launch/_components/details-city-pick';
 import { lockedPlaceWhy, placeLockedByReception } from '@/lib/your-place';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
@@ -165,7 +167,7 @@ type SaveAnswer = { ok: true } | { ok: false; error: string; clashed?: boolean }
 
 /* ── THE SHEET ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-type Loaded = { kind: 'loading' } | { kind: 'failed'; error: string } | { kind: 'ready'; data: FactSheetData & { ok: true } };
+type Loaded = { kind: 'loading' } | { kind: 'failed'; error: string; notTheirs?: true } | { kind: 'ready'; data: FactSheetData & { ok: true } };
 
 export function FactSheet({
   eventId,
@@ -192,7 +194,7 @@ export function FactSheet({
       setState((s) => (s.kind === 'ready' ? s : { kind: 'loading' }));
       doors
         .open(which, month)
-        .then((r) => setState(r.ok ? { kind: 'ready', data: r } : { kind: 'failed', error: r.error }))
+        .then((r) => setState(r.ok ? { kind: 'ready', data: r } : { kind: 'failed', error: r.error, notTheirs: r.notTheirs }))
         .catch(() => setState({ kind: 'failed', error: 'This could not be opened just now. Nothing was changed — try again.' }));
     },
     [doors, which],
@@ -225,7 +227,7 @@ export function FactSheet({
         ) : state.kind === 'failed' ? (
           <p role="alert" className="flex flex-wrap items-center gap-2 text-[14px] text-ink/75" data-fact-sheet-failed="">
             {state.error}
-            <ActionButton tone="neutral" quiet icon={RotateCcw} label="Try again" onClick={() => load()} />
+            {state.notTheirs ? null : <ActionButton tone="neutral" quiet icon={RotateCcw} label="Try again" onClick={() => load()} />}
           </p>
         ) : state.data.which === 'date' ? (
           <DateBody
@@ -306,6 +308,7 @@ function DateBody({
   onReload: () => void;
 }) {
   const booked = data.bookedNames.length;
+  const shops = data.bookedShops ?? data.bookedNames;
   /* 📅 "A few dates" is offered while nobody is booked — once a booking holds the day it is gone (owner 2026-11-13). */
   const fewOffered = booked === 0;
   const maxDays = Math.min(MAX_EVENT_DAYS, Math.max(1, data.maxDays ?? 1));
@@ -341,8 +344,9 @@ function DateBody({
     try {
       const r = await doors.date(date, precision, precision === 'day' ? { ...(spans ? { end } : {}), clearOptions: true } : undefined);
       if (r.ok) {
+        const moved = shown.precision === 'day' && Boolean(shown.date) && shown.date !== date;
         setShown({ date, precision, end: spans ? (end && end !== date ? end : null) : shown.end });
-        setNote(r.note ?? savedDateNote(booked));
+        setNote(r.note ?? savedDateNoteFor(data.bookedNames, shops, moved));
         onWrote(precision === 'day' ? `Your date is ${dayWords(date)}` : `Your date is ${dateChangeWhen(date, 'month')} for now`);
         return { ok: true };
       }
@@ -368,8 +372,8 @@ function DateBody({
       <Ladder rungs={ladder} />
       {booked > 0 && shown.precision === 'day' && shown.date ? (
         <p className="text-[12.5px] text-ink/70" data-date-few-gone="">
-          {data.bookedNames[0]} is booked for {shown.end ? `${dayWords(shown.date)} – ${dayWords(shown.end)}` : dayWords(shown.date)}, so that is your
-          date — the dates you were considering are done with. A change asks them first.
+          {shops[0] ?? data.bookedNames[0]} is booked for {shown.end ? `${dayWords(shown.date)} – ${dayWords(shown.end)}` : dayWords(shown.date)}, so that is your
+          date — the dates you were considering are done with.
         </p>
       ) : null}
       {data.change ? <PendingChange data={data} doors={doors} onWrote={onWrote} onFail={onFail} onReload={onReload} /> : null}
@@ -470,8 +474,7 @@ function DateBody({
       ) : null}
       {booked > 0 && shown.precision === 'day' && !clash ? (
         <p className="text-[12.5px] text-ink/70" data-date-held="">
-          A day {listWords(data.bookedNames)} can’t do is never moved quietly — they are asked first, and your date stays until
-          they answer.
+          {heldDateLine(data.bookedNames, shops)}
         </p>
       ) : null}
     </>
@@ -690,6 +693,7 @@ function HelpBody({
   }
   const shown = all ? ranked : ranked.slice(0, TOP);
   const current = ranked.find((d) => d.dateKey === pick) ?? ranked[0] ?? null;
+  const shops = data.bookedShops ?? data.bookedNames;
   return (
     <div className="flex flex-col gap-3" data-help-me-choose="">
       <p className={SHEET_LABEL}>The days you’re considering — ranked by your suppliers</p>
@@ -779,9 +783,9 @@ function HelpBody({
         </div>
       ) : null}
       <p className="text-[12.5px] text-ink/70">
-        {data.bookedNames.length > 0
-          ? `Only days ${listWords(data.bookedNames)} can do are offered — ${data.bookedNames.length === 1 ? 'they are' : 'they are all'} booked with you.`
-          : 'Nobody is booked yet, so every Saturday your priced suppliers can take is offered — ranked by who is free.'}
+        {shops.length > 0
+          ? `Only days ${listWords(shops)} can do are offered — ${shops.length === 1 ? 'they are' : 'they are all'} booked with you.`
+          : `${data.bookedNames.length > 0 ? 'E' : 'Nobody is booked yet, so e'}very Saturday your priced suppliers can take is offered — ranked by who is free.`}
       </p>
       {help.offPlatformCount > 0 ? (
         <p className="text-[12.5px] text-ink/70">
@@ -1054,7 +1058,7 @@ function VenueSlotBody({
               <CopyButton value={slot.booked.address} label="Copy address" />
             </p>
           ) : null}
-          <p className="text-xs text-ink/70">Booked · follows the booking{slot.booked.pinned && door !== 'shop' ? ' · pinned on the map' : ''}</p>
+          <p className="text-xs text-ink/70">{bookedPlaceLine(slot.booked.standsInstead, slot.booked.pinned && door !== 'shop', door === 'manual' && !slot.booked.address && !slot.booked.pinned ? slot.booked.name : null)}</p>
           {door === 'shop' ? <ShopPinNote shop={slot.booked.name} pinned={slot.booked.pinned} /> : null}
           {door === 'manual' && slot.booked.vendorId ? (
             /* 📍 A supplier added by hand: its pin is set right here, on its own card (owner 2026-10-22). */
@@ -1088,6 +1092,7 @@ function VenueSlotBody({
             initialAddress={slot.address}
             initialPin={slot.pin}
             hideHints
+            placeName={slot.typed}
             pinLocked={door === 'shop' && slot.booked ? shopPinLine(slot.booked.name, slot.booked.pinned) : null}
             onChange={(next) => onTyped({ typed: latest.current.typed, address: next.address, pin: next.pin })}
           />
@@ -1113,11 +1118,6 @@ function VenueSlotBody({
 const labPinSaved: ManualVenuePinSave = async () => ({ ok: true });
 
 /* ── words ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
-
-function listWords(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
 
 function todayKey(): string {
   return manilaDayKey();

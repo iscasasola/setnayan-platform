@@ -30,7 +30,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { NOTHING_CHANGED, shopRefusal } from '@/lib/shop-refusal';
+import { NOTHING_CHANGED, notLanded, shopRefusal } from '@/lib/shop-refusal';
 import { packageItemsForSave } from '@/lib/package-save-items';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -459,12 +459,16 @@ async function setPackageActive(
     if (problems.length > 0) return { status: 'invalid', problems };
   }
 
-  const { error } = await supabase
-    .from('vendor_packages')
-    .update({ is_active: isActive, updated_at: new Date().toISOString() })
-    .eq('package_id', packageId)
-    .eq('vendor_profile_id', profile.vendor_profile_id as string);
-  if (error) return { status: 'error', message: shopRefusal('setPackageActive', error) };
+  const no = notLanded(
+    'setPackageActive',
+    await supabase
+      .from('vendor_packages')
+      .update({ is_active: isActive, updated_at: new Date().toISOString() })
+      .eq('package_id', packageId)
+      .eq('vendor_profile_id', profile.vendor_profile_id as string)
+      .select('package_id'),
+  );
+  if (no) return { status: 'error', message: no };
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath('/vendor-dashboard/packages');
@@ -496,12 +500,11 @@ async function deletePackage(packageId: string): Promise<SavePackageResult> {
   if (count === null) return { status: 'error', message: BOOKINGS_UNCHECKED };
   if (count > 0) return { status: 'frozen', changed: ['has_bookings'] };
 
-  const { error } = await supabase
-    .from('vendor_packages')
-    .delete()
-    .eq('package_id', packageId)
-    .eq('vendor_profile_id', profile.vendor_profile_id as string);
-  if (error) return { status: 'error', message: shopRefusal('deletePackage', error) };
+  const no = notLanded(
+    'deletePackage',
+    await supabase.from('vendor_packages').delete().eq('package_id', packageId).eq('vendor_profile_id', profile.vendor_profile_id as string).select('package_id'),
+  );
+  if (no) return { status: 'error', message: no };
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath('/vendor-dashboard/packages');

@@ -46,7 +46,10 @@ function client(uid: string, broken?: string): SupabaseClient {
       const args: unknown[] = [];
       let cols = '*';
       const q = {
-        select: (c: string) => ((cols = c), q),
+        // `name:table!foreign_key(column)`: the rows of `table` that point at this one, as PostgREST gives them.
+        select: (c: string) => (
+          (cols = c.replace(/(\w+):(\w+)!\w+\((\w+)\)/g, (_, name, of, col) => `(SELECT coalesce(json_agg(json_build_object('${col}', x.${col})), '[]') FROM public.${of} x WHERE x.event_vendor_id = ${table}.vendor_id) AS ${name}`)), q
+        ),
         eq: (c: string, v: unknown) => (args.push(v), where.push(`${c}::text = $${args.length}`), q),
         in: (c: string, v: unknown[]) => (args.push(v), where.push(`${c}::text = ANY ($${args.length}::text[])`), q),
         maybeSingle: async () => {

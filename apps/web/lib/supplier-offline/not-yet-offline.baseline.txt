@@ -173,14 +173,11 @@ app/vendor-dashboard/repertoire/actions.ts › removeRepertoireSong
 app/vendor-dashboard/repertoire/actions.ts › setPerformanceLink
 app/vendor-dashboard/reviews/actions.ts › postVendorReply
 app/vendor-dashboard/reviews/actions.ts › submitFlagAsFake
-app/vendor-dashboard/services/actions.ts › addServiceTimeSlot
 app/vendor-dashboard/services/actions.ts › commitVendorService
 app/vendor-dashboard/services/actions.ts › createVendorService
-app/vendor-dashboard/services/actions.ts › deleteServiceTimeSlot
 app/vendor-dashboard/services/actions.ts › deleteVendorService
 app/vendor-dashboard/services/actions.ts › proposeCategory
 app/vendor-dashboard/services/actions.ts › removeVendorServiceFromList
-app/vendor-dashboard/services/actions.ts › setServicePaymentSchedule
 app/vendor-dashboard/services/actions.ts › toggleVendorServiceActive
 app/vendor-dashboard/services/addon-actions.ts › setServiceAddons
 app/vendor-dashboard/services/card-check-actions.ts › cardPhotoAction

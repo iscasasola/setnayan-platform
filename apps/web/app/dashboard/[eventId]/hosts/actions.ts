@@ -30,6 +30,8 @@ import { isCoordinatorConsentGateEnabled } from '@/lib/coordinator-consent-gate'
 import { stampCoordinatorConsentRevoked } from '@/lib/coordinator-consent-revoke';
 import { seatIsFullCohost } from '@/lib/guest-access';
 import { ACCESS_LEVEL_AREA, LEVEL_CHOICE_RETIRED, coordinatorSeatRefusal } from '@/lib/coordinator-access-level';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
+import { plannerInviteRefusal } from '@/lib/planner-seats';
 import { seatReturnPath, seatReturnScreen } from '@/lib/seat-return-path';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 
@@ -120,6 +122,22 @@ export async function inviteHost(formData: FormData) {
     }
 
     const admin = createAdminClient();
+    // 🤝 Only a BOOKED coordinator, and only one of this event: asked here too, never by the card alone.
+    const vendorId = formData.get('vendor_id');
+    const { data: booking, error: bookingError } =
+      typeof vendorId === 'string' && /^[0-9a-f-]{36}$/i.test(vendorId)
+        ? await admin
+            .from('event_vendors')
+            .select(`vendor_id, category, status, marketplace_vendor_id, manual_vendor_id, ${BOOKED_BY_PAYMENT_EMBED}`)
+            .eq('event_id', eventId)
+            .eq('vendor_id', vendorId)
+            .is('archived_at', null)
+            .maybeSingle()
+        : { data: null, error: null };
+    if (bookingError) console.error('[inviteHost] booking unread', bookingError.message, { event_id: eventId });
+    const [booked] = withEmbeddedPayments(booking ? [booking as unknown as BookedByPaymentRow & { category: string | null }] : []);
+    const refusal = plannerInviteRefusal(bookingError ? 'unread' : (booked ?? null));
+    if (refusal) throw new Error(refusal);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + INVITE_TTL_DAYS * MS_PER_DAY);
     const token = generateInvitationToken();

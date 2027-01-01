@@ -144,7 +144,7 @@ test('the first add opens the walk in the one-screen shape; editing stays the on
   assert.match(code(BOOKED_ROW), /<NewManualVendorModal[\s\S]{0,200}edit=\{record\}/, 'the record no longer opens the form in edit mode');
   // The record carries the pill and their claim link.
   const modal = code(MODAL);
-  assert.ok(modal.includes('{OWN_RECORD_PILL}'));
+  assert.ok(modal.includes('{edit.booked ? OWN_RECORD_BOOKED_PILL : OWN_RECORD_PILL}'));
   assert.match(modal, /<RecordLinkBlock eventId=\{eventId\} vendorId=\{edit\.vendorId\}/);
   // Owner 2026-10-30, verbatim: "no need to wait to create link. create an automatic link" — opening the record now
   // makes the link if there is none, through the ONE idempotent writer (never a second token mechanism).
@@ -169,7 +169,7 @@ test('their link: the prototype’s words, Download and Copy link — and no NFC
 test('the couple’s row says the record is theirs and where the link stands', () => {
   // Owner 3 Dec 2026 — the bench retired; My list's rows carry the same two lines from the same words and read.
   const list = code('lib/my-list.ts');
-  assert.ok(list.includes("v.marketplaceVendorId == null ? ownRecordLine(state === 'booked' || ownPaid) : null"));
+  assert.ok(list.includes("v.marketplaceVendorId == null && !left ? ownRecordLine(state === 'booked' || ownPaid) : null"));
   assert.match(list, /if \(statuses === null\) return v\.marketplaceVendorId == null \? 'unread' : null;/);
   const row = code('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
   assert.ok(row.includes('{r.ownRecord}'));

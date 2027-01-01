@@ -3,6 +3,8 @@
 import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { notLanded } from '@/lib/shop-refusal';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { mayOnProfile } from '@/lib/vendor-role';
 import { vendorCategoryForLeaf } from '@/lib/vendor-packages';
@@ -99,16 +101,17 @@ async function applySuggestedCoverage(
   }
   const services = [...existingServices, ...wanted.filter((s) => !existingServices.includes(s))];
 
-  const { error } = await supabase
-    .from('vendor_profiles')
-    .update({ services, updated_at: new Date().toISOString() })
-    .eq('vendor_profile_id', vendorProfileId);
-  if (error) {
-    const friendly = /row-level security/i.test(error.message)
-      ? 'Only shop admins can change what your shop covers.'
-      : 'Could not save just now — please try again.';
-    return { ok: false, error: friendly };
-  }
+  // The shop's row is its owner's to write. The role was asked above and the list is the server's own, so the server
+  // writes it, and the suggestion is put away only once the list stands.
+  const no = notLanded(
+    'applySuggestedCoverage',
+    await createAdminClient()
+      .from('vendor_profiles')
+      .update({ services, updated_at: new Date().toISOString() })
+      .eq('vendor_profile_id', vendorProfileId)
+      .select('vendor_profile_id'),
+  );
+  if (no) return { ok: false, error: no };
 
   await markSignupSuggestionResolved(vendorProfileId, pending.dossierId);
 

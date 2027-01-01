@@ -41,6 +41,7 @@ import { ColorsPanel } from '@/app/dashboard/[eventId]/website/editor/_component
 import { SiteChromePanel } from '@/app/dashboard/[eventId]/website/editor/_components/media-panels';
 import { ButtonsLookRow } from '@/app/dashboard/[eventId]/website/editor/_components/buttons-look-row';
 import { FontsLookRows } from '@/app/dashboard/[eventId]/website/editor/_components/fonts-look-rows';
+import type { LookSampleWords } from '@/lib/hub-part-words';
 import { LookSample } from '@/app/dashboard/[eventId]/launch/_components/look-sample';
 import { INVITE_THEMES } from '@/lib/invite-themes';
 import { hubButtonPage } from '@/lib/hub-buttons';
@@ -210,6 +211,7 @@ export function MakerLabShell({
   revealLab = null,
   ownsPro = false,
   storeShellLab = false,
+  sampleWords,
   tourHint = false,
   printsPage = false,
 }: {
@@ -219,6 +221,8 @@ export function MakerLabShell({
   ownsPro?: boolean;
   /** 🍎 `?shell=1` — the app-store shell, as the real editor page builds Look for it (`lib/main-background-offered.ts`). */
   storeShellLab?: boolean;
+  /** `?type=` — the Look's sample lines in that event's words, as the editor page hands them. */
+  sampleWords?: LookSampleWords;
   /** 🔦 `&spot=1` — the Maker's own spotlight is due: the quiet line shows (its stop 1). */
   tourHint?: boolean;
   /** 🎭 `?reveal=owner|all` — the Reveal panel on the owner's map (`page.tsx` asks the guest page's own rule). */
@@ -402,7 +406,7 @@ export function MakerLabShell({
     font: {
       label: 'Font',
       /* 🔤 The Studio's four font rows, on the lab's own draft stand-in (no write leaves the lab). */
-      node: <FontsLookRows eventId={eventId} themeId="house" fontKey={null} roles={null} draftAction={labDraft as never} />,
+      node: <FontsLookRows eventId={eventId} themeId="house" fontKey={null} roles={null} draftAction={labDraft as never} sampleWords={sampleWords} />,
     },
     /* 🌈 The page fill — Look › Background's since 2026-10-08 (`LOOK_ROW_OF.page`). */
     'page-colour': {
@@ -525,6 +529,7 @@ export function MakerLabShell({
                 sources: { loops, photoChoices: LAB_PHOTO_CHOICES, videoChoice: LAB_VIDEO_CHOICE, sceneUploads: [], cover: null, themeId: 'house' },
                 words: { names: LAB_SAMPLE.names, date: LAB_SAMPLE.dateLabel, line: LAB_SAMPLE.venue },
                 /* On, so the sample shows the music button while Music is the tab open. */
+                sampleWords,
                 musicOn: true,
                 musicButton: 'bars',
               }}

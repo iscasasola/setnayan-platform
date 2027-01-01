@@ -47,11 +47,12 @@ test('isVendorVenueType rejects anything outside the vocabulary', () => {
 test('a form in the product actually posts venue_type', () => {
   const action = read('app/vendor-dashboard/shop/venue-type-actions.ts');
   assert.ok(
-    /\.update\(\{\s*venue_type\s*:/.test(action),
+    /await writeShopWork\(supabase, editor, \{\s*venue_type\s*:/.test(action),
     'The venue-type action no longer writes venue_type. That returns the ' +
       'column to the state this file exists because of: read everywhere, ' +
       'written nowhere.',
   );
+  assert.match(read('lib/shop-page-edit.server.ts'), /\.from\('vendor_profiles'\)\s*\.update\(patch\)[\s\S]*\.eq\('vendor_profile_id', editor\.vendorProfileId\)/, 'the one write still reaches the shop’s row');
 });
 
 test('the card is mounted on a page a vendor can open', () => {

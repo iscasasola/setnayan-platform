@@ -8,6 +8,7 @@ import { ActionButton } from '@/components/action-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { updateVisibilityPreferences } from '../visibility-actions';
 import { notThrough } from '@/lib/not-through';
+import { OWNER_ONLY_DETAIL } from '@/lib/shop-page-editor';
 
 /**
  * My Shop → Business Profile → "Where else you show up".
@@ -44,12 +45,15 @@ export function VisibilityCard({
   isVerified,
   isPaidTier,
   alreadyFeatured,
+  owned = true,
 }: {
   initialSameDayAvailable: boolean;
   initialSocialFeatureOptOut: boolean;
   isVerified: boolean;
   isPaidTier: boolean;
   alreadyFeatured: boolean;
+  /** The social pages are the owner's consent to give: anybody else sees it and doesn't change it. */
+  owned?: boolean;
 }) {
   const toast = useToast();
   const [, startTransition] = useTransition();
@@ -63,7 +67,7 @@ export function VisibilityCard({
     const fd = new FormData();
     fd.set('visibility_fields_present', '1');
     if (sameDay) fd.set('same_day_available', 'on');
-    if (optOut) fd.set('social_feature_opt_out', 'on');
+    if (owned && optOut) fd.set('social_feature_opt_out', 'on');
     setPending(true);
     setJustSaved(false);
     startTransition(async () => {
@@ -74,7 +78,7 @@ export function VisibilityCard({
         return;
       }
       setSameDay(res.sameDayAvailable);
-      setOptOut(res.socialFeatureOptOut);
+      if (res.socialFeatureOptOut !== null) setOptOut(res.socialFeatureOptOut);
       setJustSaved(true);
     });
   }
@@ -111,13 +115,16 @@ export function VisibilityCard({
           id="social-feature-opt-out"
           label="Don’t feature my business on Setnayan’s social pages"
           checked={optOut}
+          locked={!owned}
           onChange={(on) => {
             setOptOut(on);
             setJustSaved(false);
           }}
           body="When a shop gets verified we post a short congratulations on Setnayan’s Facebook and Instagram. Leave this unticked and yours may be featured; tick it and we’ll skip you."
           note={
-            alreadyFeatured
+            !owned
+              ? OWNER_ONLY_DETAIL
+              : alreadyFeatured
               ? 'Your feature has already been posted. Ticking this stops any future one — it doesn’t remove the post that went out.'
               : isVerified
                 ? null
@@ -152,6 +159,7 @@ function ToggleRow({
   note,
   checked,
   onChange,
+  locked = false,
 }: {
   id: string;
   label: string;
@@ -159,6 +167,7 @@ function ToggleRow({
   note: string | null;
   checked: boolean;
   onChange: (on: boolean) => void;
+  locked?: boolean;
 }) {
   return (
     <div className="min-h-14 py-3">
@@ -167,6 +176,7 @@ function ToggleRow({
           id={id}
           type="checkbox"
           checked={checked}
+          disabled={locked}
           aria-describedby={`${id}-body`}
           onChange={(e) => onChange(e.currentTarget.checked)}
           className="h-4 w-4 shrink-0 accent-[var(--m-accent-deep)]"

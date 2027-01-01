@@ -73,7 +73,7 @@ export function ShopHero({
         <div className={`absolute inset-x-0 -bottom-[6%] -top-[6%] -z-20`}>
           <div className={`absolute inset-0 ${m.heroPhoto}`}>
             {photoIsMarked ? (
-              <MarkedPhoto src={photoUrl} alt="" frame="square" displayAspect={16 / 9} priority={!sample} sizes={sample ? '430px' : '100vw'} />
+              <MarkedPhoto src={photoUrl} alt="" frame="square" displayAspect={16 / 9} boxFollowsScreen priority={!sample} sizes={sample ? '430px' : '100vw'} />
             ) : (
               <Image src={photoUrl} alt="" fill priority={!sample} sizes={sample ? '430px' : '100vw'} className="object-cover" />
             )}

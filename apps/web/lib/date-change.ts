@@ -201,7 +201,7 @@ export function dateChangeRefusalText(reason: string | undefined): string {
     case 'fits':
       return 'This date works with every booked supplier — pick it and it saves as it is.';
     case 'not_couple':
-      return 'Only the couple can ask a booked supplier to move.';
+      return 'Only the hosts can ask a booked supplier to move.';
     case 'not_due':
       return 'They still have time to answer.';
     case 'not_open':

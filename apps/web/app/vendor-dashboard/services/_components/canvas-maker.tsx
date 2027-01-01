@@ -1847,7 +1847,7 @@ export function CanvasMaker({
 
                   <MakerGroup id="m-pay" label="Payment schedule" line="How clients pay · first payment · no-show terms" tip="How clients pay · the reservation fee first · no-show terms.">
                     <div className="py-1">
-                      <PaymentScheduleEditor serviceId={editing?.serviceId ?? ''} initial={editing?.schedule ?? []} bare pricePhp={basis === 'fixed' ? livePricePhp : null}
+                      <PaymentScheduleEditor serviceId={editing?.serviceId ?? ''} initial={editing?.schedule ?? []} pricePhp={basis === 'fixed' ? livePricePhp : null}
                         plans={library ? library.payPlans : undefined}
                         otherCards={library ? library.shopCards : undefined}
                         cardPlanId={editing?.payPlanId ?? null}

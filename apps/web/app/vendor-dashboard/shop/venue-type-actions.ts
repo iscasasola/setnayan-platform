@@ -1,6 +1,9 @@
 'use server';
 
 import { shopSaveRefused } from '@/lib/shop-save-refused';
+import { REACHED_NO_ROW } from '@/lib/shop-refusal';
+import { SHOP_WORK_IS_SET_BY } from '@/lib/shop-page-editor';
+import { resolveShopWorkEditor, writeShopWork } from '@/lib/shop-page-edit.server';
 import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 
@@ -27,8 +30,7 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
  * "no venue-type constraint" and the leaf-match matcher admits a NULL
  * venue_type against every couple's pick. Clearing the pick posts NULL.
  *
- * Writes through the vendor's OWN authenticated client so `vendor_profiles`'
- * existing write policy re-asserts ownership.
+ * The owner's or a Shop Manager's to set (`lib/shop-page-edit.server.ts`).
  */
 
 export type VenueTypeSaveResult =
@@ -45,18 +47,16 @@ export async function updateVenueType(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in again.' };
 
+  const editor = await resolveShopWorkEditor(supabase, user.id);
+  if (!editor.ok) return editor;
   const profile = await fetchOwnVendorProfile(supabase, user.id);
-  if (!profile) return { ok: false, error: 'No shop found for this account.' };
+  if (!profile || profile.vendor_profile_id !== editor.vendorProfileId) return { ok: false, error: 'No shop found for this account.' };
   const vendorProfileId = profile.vendor_profile_id as string;
 
   const raw = formData.get('venue_type');
   const venueType = isVendorVenueType(raw) ? raw : null;
 
-  const { data: saved, error } = await supabase
-    .from('vendor_profiles')
-    .update({ venue_type: venueType })
-    .eq('vendor_profile_id', vendorProfileId)
-    .select('vendor_profile_id');
+  const { data: saved, error } = await writeShopWork(supabase, editor, { venue_type: venueType });
 
   if (error) {
     // Pre-migration (42703 undefined_column / 42P01 undefined_table) — the
@@ -65,10 +65,9 @@ export async function updateVenueType(
     if (error.code === '42703' || error.code === '42P01') {
       return { ok: false, error: 'Venue type isn’t switched on yet — try again shortly.' };
     }
-    return { ok: false, error: shopSaveRefused('shop/venue-type-actions.ts', error, 'Only the shop’s owner can change your venue type.') };
+    return { ok: false, error: shopSaveRefused('shop/venue-type-actions.ts', error, SHOP_WORK_IS_SET_BY) };
   }
-  // No row came back: this login isn't the one the shop's row opens for.
-  if (!saved?.length) return { ok: false, error: 'Only the shop’s owner can change your venue type.' };
+  if (!saved?.length) return { ok: false, error: REACHED_NO_ROW };
 
   revalidateShopPage(vendorProfileId);
   revalidatePath('/vendor-dashboard/shop');

@@ -1,7 +1,9 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { readAllPages } from '@/lib/read-all-pages';
+import { getCurrentUser } from '@/lib/auth';
+import { eventMemberTypeOnce } from '@/lib/event-membership-once';
+import { IN_LIST_CHUNK, readAllPages } from '@/lib/read-all-pages';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 /**
@@ -21,23 +23,18 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 
 /** Is the signed-in person a host of this event? A read that did not answer is a no: the note stays where it is. */
 export async function isHostOfEvent(eventId: string): Promise<boolean> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return false;
-  const { data, error } = await supabase
-    .from('event_members')
-    .select('member_type')
-    .eq('event_id', eventId)
-    .eq('user_id', user.id)
-    .eq('member_type', 'couple')
-    .limit(1);
+  const user = await getCurrentUser();
+  return user ? hostsThis(eventId, user.id) : false;
+}
+
+/** The render's one membership read (lib/event-membership-once.ts); in an action it asks the database each time. */
+async function hostsThis(eventId: string, userId: string): Promise<boolean> {
+  const { data, error } = await eventMemberTypeOnce(await createClient(), eventId, userId);
   if (error) {
     logQueryError('isHostOfEvent', error, { event_id: eventId }, 'graceful_degrade');
     return false;
   }
-  return (data ?? []).length > 0;
+  return (data as { member_type?: string } | null)?.member_type === 'couple';
 }
 
 export type GuestNotesRead =
@@ -47,17 +44,35 @@ export type GuestNotesRead =
   /** A host, but the read did not answer. Say so; never draw it as an empty note. */
   | { state: 'unread' };
 
-/** The notes of this event's guests, or of the ones named in `only`. A guest without a note is not in the map. */
+/**
+ * The notes of this event's guests, or of the ones named in `only`. A guest without a note is not in the map.
+ *
+ * ⚡ The Guests page is two trips from the database (the-guests-page-asks-once.test.ts), so the two questions leave
+ * together. 🔒 The note's own read carries the host question inside it (`HOSTED_BY`, an inner join on this person's host
+ * seat): the database gives no row of it for anybody else, whatever the other answer says.
+ */
 export async function readGuestNotes(eventId: string, only?: readonly string[]): Promise<GuestNotesRead> {
-  if (!(await isHostOfEvent(eventId))) return { state: 'not_yours' };
+  const user = await getCurrentUser();
+  if (!user) return { state: 'not_yours' };
+  const [host, notes] = await Promise.all([hostsThis(eventId, user.id), notesForHost(eventId, user.id, only)]);
+  return host ? notes : { state: 'not_yours' };
+}
+
+/** Only through an event this person hosts. */
+const HOSTED_BY = 'events!guests_event_id_fkey!inner(event_members!event_members_event_id_fkey!inner(member_type))';
+
+async function notesForHost(eventId: string, userId: string, only?: readonly string[]): Promise<Exclude<GuestNotesRead, { state: 'not_yours' }>> {
   const admin = createAdminClient();
   const read = await readAllPages(async (from, to) => {
     let q = admin
       .from('guests')
-      .select('guest_id, notes', { count: 'exact' })
+      .select(`guest_id, notes, ${HOSTED_BY}`, { count: 'exact' })
       .eq('event_id', eventId)
+      .eq('events.event_members.user_id', userId)
+      .eq('events.event_members.member_type', 'couple')
       .not('notes', 'is', null);
-    if (only) q = q.in('guest_id', [...only]);
+    // A longer list than one address holds: the whole event's notes are read instead.
+    if (only && only.length <= IN_LIST_CHUNK) q = q.in('guest_id', [...only]);
     const { data, error, count } = await q.order('guest_id').range(from, to);
     return { rows: data, error: error?.message ?? null, total: count };
   });
@@ -65,7 +80,7 @@ export async function readGuestNotes(eventId: string, only?: readonly string[]):
     logQueryError('readGuestNotes', { message: read.error ?? 'the notes were not read to their end' }, { event_id: eventId }, 'graceful_degrade');
     return { state: 'unread' };
   }
-  const rows = read.rows as { guest_id: string; notes: string | null }[];
+  const rows = read.rows as unknown as { guest_id: string; notes: string | null }[];
   return { state: 'read', notes: new Map(rows.flatMap((r) => (r.notes ? [[r.guest_id, r.notes] as const] : []))) };
 }
 

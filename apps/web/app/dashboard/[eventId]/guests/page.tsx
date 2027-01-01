@@ -652,10 +652,9 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // 2026-09-30) — overlaid HERE, once, so the list, the search and the open card
   // read the same name. lib/linked-profile-names.ts holds the gate.
   const privateNotes = await notesRead;
-  const guests = guestsRead.rows.map((g) => {
-    const row = withProfileName(g, profileNames);
-    return privateNotes.state === 'read' ? { ...row, notes: privateNotes.notes.get(g.guest_id) ?? null } : row;
-  });
+  const guests = guestsRead.rows.map((g) => withProfileName(g, profileNames));
+  // 🔒 A host's rows carry the private note, for the search; anybody else's stay without the field.
+  if (privateNotes.state === 'read') guests.forEach((g, i) => (guests[i] = { ...g, notes: privateNotes.notes.get(g.guest_id) ?? null }));
   const guestsMeasured = guestsRead.measured;
   // 📱 The couple is looking at the list → the next reply's phone notice counts from zero (owner 2026-10-31). Only when
   // the list was really read, after the response, so it adds nothing to this page's wait.

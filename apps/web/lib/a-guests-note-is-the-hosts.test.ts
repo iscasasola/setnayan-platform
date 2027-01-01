@@ -1,6 +1,6 @@
 /**
  * THE HOSTS' PRIVATE NOTE, RUN FOR REAL OVER A MADE-UP DATABASE (lib/guest-private-note.server.ts): a host reads and
- * writes it; for anybody else the server's client is never even asked; a read that didn't answer is never an empty note.
+ * writes it; for anybody else the database gives no row and nothing is written; a read that didn't answer is never an empty note.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,10 +14,12 @@ function table(name: string, service: boolean) {
   let patch: { notes: string | null } | null = null;
   let onlyIfNone = false;
   let ids: string[] | null = null;
+  let columns = '';
   const answer = () => {
     if (name === 'event_members') {
       if (world.membersRefused) return { data: null, error: { message: 'refused' } };
-      return { data: world.members.filter((m) => Object.entries(eq).every(([k, v]) => m[k as keyof Member] === v)), error: null };
+      const found = world.members.filter((m) => Object.entries(eq).every(([k, v]) => m[k as keyof Member] === v));
+      return { data: found[0] ?? null, error: null };
     }
     assert.ok(service, 'the note was asked for in the person’s own session');
     world.asked += 1;
@@ -28,11 +30,16 @@ function table(name: string, service: boolean) {
       world.notes.set(id, patch.notes);
       return { data: [{ guest_id: id }], error: null };
     }
+    // The read names the asking person's own host seat, or it would bring the note to anybody.
+    assert.match(columns, /event_members!event_members_event_id_fkey!inner/);
+    assert.equal(eq['events.event_members.member_type'], 'couple');
+    const hosts = world.members.some((m) => m.event_id === eq.event_id && m.user_id === eq['events.event_members.user_id'] && m.member_type === 'couple');
+    if (!hosts) return { data: [], error: null, count: 0 };
     const rows = [...world.notes].filter(([id, n]) => n !== null && (!ids || ids.includes(id))).map(([guest_id, notes]) => ({ guest_id, notes }));
     return { data: rows, error: null, count: rows.length };
   };
   const q: Record<string, unknown> = {
-    select: () => q, not: () => q, limit: () => q, order: () => q, range: () => q,
+    select: (c: string) => ((columns = c), q), not: () => q, maybeSingle: () => q, order: () => q, range: () => q,
     eq: (k: string, v: unknown) => ((eq[k] = v), q),
     in: (_: string, v: string[]) => ((ids = v), q),
     is: (k: string) => ((onlyIfNone ||= k === 'notes'), q),
@@ -74,17 +81,19 @@ test('a host reads, changes and clears the note', async () => {
   assert.equal(await saveGuestNote('e', 'gone', 'x'), 'not_saved');
 });
 
-test('a coordinator, a host of another event, a stranger: nothing is asked and nothing is written', async () => {
+test('a coordinator, a host of another event, a stranger: nothing is given and nothing is written', async () => {
   const { readGuestNotes, saveGuestNote } = await import('./guest-private-note.server');
   for (const who of ['helper', 'stranger', null]) {
     start(who);
     assert.deepEqual(await readGuestNotes('e'), { state: 'not_yours' });
+    world.asked = 0;
     assert.equal(await saveGuestNote('e', 'g1', null), 'not_yours');
     assert.equal(world.asked, 0);
     assert.equal(world.notes.get('g1'), 'Sits near the door');
   }
   start('host');
   world.membersRefused = true;
+  assert.deepEqual(await readGuestNotes('e'), { state: 'not_yours' });
   assert.equal(await saveGuestNote('e', 'g1', null), 'not_yours');
 });
 

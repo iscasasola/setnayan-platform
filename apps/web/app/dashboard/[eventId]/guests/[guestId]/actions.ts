@@ -650,17 +650,15 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
     new Date().toISOString(),
   );
   if ((namesMissing && !seatName) || seatName?.kind === 'missing') return refuse('missing_name');
-  const comparedRow = prevGuest && seatName
+  const cardRow = prevGuest && seatName
     ? (() => {
         const typed = seatNameAsTyped(prevGuest as unknown as Parameters<typeof seatNameAsTyped>[0]);
         return { ...prevGuest, first_name: typed.first_name, last_name: typed.last_name, display_name: typed.display_name };
       })()
     : (prevGuest ?? null);
-  const merge = guestCardMerge(
-    formData.get(MERGE_BASE_FIELD),
-    formData,
-    comparedRow && noteRead?.state === 'read' ? { ...comparedRow, notes: noteRead.notes.get(guestId) ?? null } : comparedRow,
-  );
+  // 🔒 A host's card is compared with the note as it stands now; nobody else's card carries one.
+  const comparedRow = cardRow && noteRead?.state === 'read' ? { ...cardRow, notes: noteRead.notes.get(guestId) ?? null } : cardRow;
+  const merge = guestCardMerge(formData.get(MERGE_BASE_FIELD), formData, comparedRow);
   const writes = (column: string) =>
     guestColumnWritten(column, merge) || (seatName?.kind === 'named' && seatName.force.includes(column));
   if (merge.based && prevGuest) {

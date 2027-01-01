@@ -55,6 +55,13 @@ const event = (id: string, over: Row = {}): Row => ({
 const booking = (eventId: string, category: string, name: string, over: Row = {}): Row => ({ event_id: eventId, vendor_id: `${eventId}-${category}-${name}`, category, status: 'contracted', vendor_name: name, updated_at: '2026-12-01', archived_at: null, ...over });
 const own = (id: string) => ({ event_id: id, widget_type: 'venue_map', config_json: { venue: { reception: { source: 'own' } } } });
 
+/** Added by hand, still being considered, a payment logged; its contact card says where it is, or nothing. */
+const paid = (category: string, name: string, address: string | null, over: Row = {}) => {
+  const e = tables.events!.at(-1)!.event_id as string;
+  tables.event_vendors!.push(booking(e, category, name, { status: 'considering', manual_vendor_id: `paid-${e}`, vendor_payments: [{ payment_refused_at: null }], ...over }));
+  tables.event_manual_vendors!.push({ manual_vendor_id: `paid-${e}`, event_id: e, address, address_latitude: null, address_longitude: null });
+};
+
 const CASES: Record<string, () => void> = {
   'typed only': () => {},
   'nothing typed, nothing booked': () => Object.assign(tables.events!.at(-1)!, { venue_name: null, venue_address: null, std_film_ceremony_name: null, ceremony_venue_address: null }),
@@ -79,6 +86,28 @@ const CASES: Record<string, () => void> = {
   'an archived row, a considered one and another category': () => {
     const e = tables.events!.at(-1)!.event_id as string;
     tables.event_vendors!.push(booking(e, 'venue', 'Old House', { archived_at: '2026-12-02' }), booking(e, 'venue', 'Maybe House', { status: 'considering' }), booking(e, 'catering', 'Lab Kitchen'));
+  },
+  'a hand-added venue with a logged payment': () => paid('venue', 'Paid House', '7 Paid St'),
+  'a hand-added church with a logged payment': () => paid('religious_venue', 'Paid Church', '8 Paid St'),
+  'a payment the supplier says never arrived': () => paid('venue', 'Paid House', '7 Paid St', { vendor_payments: [{ payment_refused_at: '2026-12-03' }] }),
+  'a venue that joined, whose booking ended with its payment on record': () => paid('venue', 'Ended House', '7 Ended St', { marketplace_vendor_id: 'shop', booking_ends: [{ state: 'agreed' }] }),
+  'a venue that joined, released by a new date with its payment on record': () => paid('venue', 'Released House', '8 Ended St', { marketplace_vendor_id: 'shop', date_answers: [{ answer: 'unlocked' }] }),
+  'a paid venue, but Enter your own': () => {
+    paid('venue', 'Paid House', '7 Paid St');
+    tables.invitation_widgets!.push(own(tables.events!.at(-1)!.event_id as string));
+  },
+  'a paid venue with no address, over a typed one that has': () => paid('venue', 'Paid House', null),
+  'a paid venue with no address, and nothing typed to find': () => {
+    Object.assign(tables.events!.at(-1)!, { venue_address: null });
+    paid('venue', 'Paid House', null);
+  },
+  'a paid venue beside a confirmed one': () => {
+    paid('venue', 'Paid House', '7 Paid St', { updated_at: '2026-12-20' });
+    tables.event_vendors!.push(booking(tables.events!.at(-1)!.event_id as string, 'venue', 'Confirmed House'));
+  },
+  'a shop found on Setnayan is booked by its yes, not by a payment': () => {
+    const e = tables.events!.at(-1)!.event_id as string;
+    tables.event_vendors!.push(booking(e, 'venue', 'Shop Hall', { status: 'considering', marketplace_vendor_id: 'shop', vendor_payments: [{ payment_refused_at: null }] }));
   },
   'two booked: the one touched last': () => {
     const e = tables.events!.at(-1)!.event_id as string;
@@ -127,6 +156,13 @@ test('a list says the same places as the page, case by case', async () => {
   assert.deepEqual(names('Enter your own'), [['Typed Church', '2 Typed St'], ['Typed Hall', '1 Typed St']]);
   assert.equal(names('both the same place').length, 1);
   assert.deepEqual(names('a contact card of another event')[1], ['Lake House', null]);
+  const TYPED = [['Typed Church', '2 Typed St'], ['Typed Hall', '1 Typed St']];
+  assert.deepEqual(names('a hand-added venue with a logged payment'), [TYPED[0], ['Paid House', '7 Paid St']]);
+  assert.deepEqual(names('a hand-added church with a logged payment'), [['Paid Church', '8 Paid St'], TYPED[1]]);
+  for (const same of ['a payment the supplier says never arrived', 'a paid venue, but Enter your own', 'a paid venue with no address, over a typed one that has', 'a shop found on Setnayan is booked by its yes, not by a payment', 'a venue that joined, whose booking ended with its payment on record', 'a venue that joined, released by a new date with its payment on record'])
+    assert.deepEqual(names(same), TYPED, same);
+  assert.deepEqual(names('a paid venue with no address, and nothing typed to find')[1], ['Paid House', null]);
+  assert.deepEqual(names('a paid venue beside a confirmed one')[1], ['Confirmed House', null]);
   assert.deepEqual(names('an archived row, a considered one and another category')[1], ['Typed Hall', '1 Typed St']);
 });
 
@@ -134,7 +170,7 @@ test('sixty events are as many reads as a few', async () => {
   await placesOfEvents(fill());
   const few = reads.length;
   assert.equal(few, 6);
-  const many = fill(7).slice(0, 60);
+  const many = fill(4).slice(0, 60);
   await placesOfEvents(many);
   assert.deepEqual([many.length, reads.length], [60, few]);
   fill();
@@ -157,4 +193,39 @@ test('a list that could not be read names no place; an address that could not be
   } finally {
     console.error = said;
   }
+});
+
+test('the hosts read which place their guests see while a paid one has no address', () => {
+  const { bookedPlaceLine } = require('./venue-pin-door') as typeof import('./venue-pin-door');
+  assert.equal(bookedPlaceLine('Typed Hall', false), 'Your Event Hub shows “Typed Hall” until this place has an address');
+  assert.equal(bookedPlaceLine('Typed Hall', false, 'Lake House'), bookedPlaceLine('Typed Hall', false), 'the guests read the typed one: that is said');
+  assert.equal(bookedPlaceLine(null, false, 'Lake House'), 'Guests see “Lake House” without an address. Add it here.');
+  assert.equal(bookedPlaceLine(null, true), 'Booked · follows the booking · pinned on the map');
+});
+
+/* ⚡ The guest page opens hundreds of times at once (`guest-page-reads.test.ts`). It remembers the bookings under the event's stamp; a
+   payment doesn't move that stamp, so payments are asked for each time, and only where one could make a venue the place. */
+test('a page asks for payments only where one could decide', async () => {
+  const sent = async (id: string) => {
+    fill();
+    await readShopPlaces(`${id} 0`, unlocked);
+    return reads.filter((t) => t === 'event_vendors').length;
+  };
+  for (const id of ['typed only', 'booked', 'a shop of ours, with its own address', 'Enter your own', 'a shop found on Setnayan is booked by its yes, not by a payment', 'a paid venue beside a confirmed one'])
+    assert.equal(await sent(id), 1, id);
+  for (const id of ['a hand-added venue with a logged payment', 'a payment the supplier says never arrived', 'an archived row, a considered one and another category']) assert.equal(await sent(id), 2, id);
+});
+
+test('the bookings are remembered until they change; the payments never are', async () => {
+  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  const { sharedReadFor } = require('./event-shared-reads') as typeof import('./event-shared-reads');
+  const { BOOKED_BY_PAYMENT_EMBED } = require('./booked-by-payment') as typeof import('./booked-by-payment');
+  const id = '11111111-1111-4111-8111-111111111111';
+  const remembered = (select: string) => sharedReadFor({ method: 'GET', url: `https://x/rest/v1/event_vendors?${new URLSearchParams({ select, event_id: `eq.${id}` })}`, headers: new Headers() }, id, 1) !== null;
+  const page = readFileSync(`${__dirname}/event-venues.ts`, 'utf8');
+  const first = /\.from\('event_vendors'\)\s*\.select\(\s*'([^']+)'/.exec(page);
+  assert.ok(first, 'the first read is a plain list of columns');
+  assert.equal(remembered(first[1]!), true);
+  assert.match(page, /\.select\(`vendor_id, \$\{BOOKED_BY_PAYMENT_EMBED\}`\)/);
+  assert.equal(remembered(`vendor_id, ${BOOKED_BY_PAYMENT_EMBED}`), false, 'a remembered payment would show an old place');
 });

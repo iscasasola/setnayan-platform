@@ -201,6 +201,7 @@ export default async function MakerLabPage({ searchParams }: { searchParams: Pro
       revealLab={revealLab}
       scenes={scenes}
       navigator={navigator}
+      sampleWords={labNavigatorInput(rows, T).sampleWords}
       /* 🧭 `studio: '1'` ALWAYS (2026-10-26): there is one Maker, and the real launch page always hands Details its Studio
          (`studioDetails`) — without it this lab drew Details' retired one-piece Prints view ("INVITATION SET · The Invitation" +
          its editor sheet), a door no couple has, instead of Studio › Prints. */

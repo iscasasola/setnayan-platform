@@ -9,6 +9,8 @@
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
 import type { BookingEndOutcome } from '@/lib/booking-end';
+import { leftSaid, type LeftSaid } from '@/lib/left-supplier';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { runBookingEnd } from '@/lib/booking-end.server';
 import { formatPhp } from '@/lib/php';
 import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
@@ -22,6 +24,7 @@ import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
 import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
+import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { whyBookingNotTakenBack, type CancelRefusal } from '@/lib/booking-cancel-refusal';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
 import {
@@ -433,6 +436,15 @@ export async function updateVendorCosts(formData: FormData): Promise<void | { st
 /** The statuses a row becomes when it is BOOKED (`BOOKED_EVENT_VENDOR_STATUSES`) — reaching one is a booking. */
 const BOOKING_STATUSES: ReadonlySet<string> = new Set(BOOKED_EVENT_VENDOR_STATUSES);
 
+/** 🔒 Undoing a booking is the hosts' alone, as booking is (owner 2026-11-21). Null = it may go on. The database refuses it
+ *  too (`event_vendors_only_a_host_cancels`); a supplier who isn't booked stays anybody's to take off who may edit the list. */
+async function onlyTheyCancelABooking(eventId: string, userId: string, status: string | null | undefined): Promise<string | null> {
+  if (!status || !(CONFIRMED_VENDOR_STATUSES as readonly string[]).includes(status)) return null;
+  if (await coordinatorMoneyScopeAllowed(createAdminClient(), eventId, userId, 'vendor_lock')) return null;
+  const words = await eventWordsForEvent(eventId).catch(() => null);
+  return `Only ${words?.theOrganizer ?? 'the hosts'} can cancel a booking.`;
+}
+
 async function updateVendorStatus(formData: FormData) {
   const eventId = formData.get('event_id');
   const vendorId = formData.get('vendor_id');
@@ -483,8 +495,8 @@ async function updateVendorStatus(formData: FormData) {
 
   // 🔒 ONLY A HOST BOOKS (owner 2026-11-21, *"no booking, no paying"*). `event_vendors_moderator_write` lets a
   // coordinator change a supplier row, so the status flip INTO booked — contracted or downpaid, from a row that was not
-  // booked — is refused here for anybody who is not a host. Moving a booked row along (delivered, complete) or back is
-  // not booking and stays theirs.
+  // booked — is refused here for anybody who is not a host. Moving a booked row along (delivered, complete) is
+  // not booking and stays theirs; taking it back is the hosts' too (`event_vendors_only_a_host_cancels`).
   if (
     BOOKING_STATUSES.has(status)
     && !(prevRow?.status && BOOKING_STATUSES.has(prevRow.status))
@@ -640,6 +652,8 @@ export async function deleteVendor(formData: FormData): Promise<void | { status:
   // Route through the cancel/dispute flow instead (2026-06-04 conflict
   // audit finding #6; owner status-flip lock 2026-06-12).
   const removingStatus = (removing as { status?: VendorStatus } | null)?.status;
+  const notTheirs = await onlyTheyCancelABooking(eventId, user.id, removingStatus);
+  if (notTheirs) return { status: 'error', message: notTheirs };
   if (removingStatus && DOWNPAID_STATUSES.has(removingStatus)) {
     throw new Error(
       'This supplier is already booked (first payment recorded). Use the cancel flow on their workspace page instead of deleting.',
@@ -3346,6 +3360,9 @@ export async function revertVendorToConsidering(
     return { status: 'not_locked' };
   }
 
+  const notTheirs = await onlyTheyCancelABooking(eventId, user.id, current.status);
+  if (notTheirs) return { status: 'error', message: notTheirs };
+
   // A paid booking ends through the same steps whichever button is pressed (`lib/booking-cancel-refusal.ts`).
   const refusal = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo');
   if (refusal) return { status: 'refused', refusal };
@@ -4614,6 +4631,8 @@ export type CancelBookingAsHostResult =
   | { status: 'has_logged_payments'; message: string }
   // A booking with a confirmed payment ends by two people (`lib/booking-end.server.ts`); the outcome carries its own words.
   | { status: 'booking_end'; outcome: BookingEndOutcome }
+  // A supplier with no shop here: a host ends it alone, and takes that back alone (`lib/left-supplier.ts`).
+  | { status: 'hosts_left'; outcome: LeftSaid }
   | { status: 'error'; message: string };
 
 const DOWNPAID_STATUSES = new Set<VendorStatus>([
@@ -4667,6 +4686,17 @@ export async function cancelBookingAsHost(
     if (outcome.ok) revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
     return { status: 'booking_end', outcome };
   }
+  // "We left this supplier" · "We still have them": the same, for a supplier who has no shop here.
+  const left = formData.get('hosts_left');
+  if (left === 'leave' || left === 'back') {
+    await tellIfThisBookingIsAPlace(vendorIdRaw);
+    const { data, error } = await supabase.rpc(left === 'leave' ? 'hosts_leave_supplier' : 'hosts_still_have_supplier', { p_event_vendor_id: vendorIdRaw });
+    if (error && error.code !== '42501') logQueryError('cancelBookingAsHost (hosts left)', error, { vendor_id: vendorIdRaw });
+    const name = String(formData.get('vendor_name') ?? '').trim() || 'This supplier';
+    const outcome = leftSaid(error ? (error.code === '42501' ? 'not_yours' : null) : (data as { result?: string } | null)?.result, name);
+    if (outcome.ok) revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
+    return { status: 'hosts_left', outcome };
+  }
 
   // Read the target row — RLS gates this to host-on-event members. A
   // forged vendor_id from outside the event will return null (RLS deny
@@ -4704,6 +4734,9 @@ export async function cancelBookingAsHost(
     marketplace_vendor_id: string | null;
     event_id: string;
   };
+
+  const notTheirs = await onlyTheyCancelABooking(eventIdRaw, user.id, ev.status);
+  if (notTheirs) return { status: 'error', message: notTheirs };
 
   // MAY IT BE CANCELLED BY A BUTTON? The one shared question (`lib/booking-cancel-refusal.ts`): the statuses past
   // `contracted`, a typed deposit, the couple's own "Record deposit" (`deposit_recorded_at`), and ANY row in the payment
@@ -5960,6 +5993,7 @@ export async function addManualSupplier(
       const today = manilaTodayIso();
       const logged: Array<PaidAtAdd & { withProof: boolean }> = [];
       let proofLost = false;
+      await tellIfThisBookingIsAPlace(eventVendorId);
       for (const line of lines) {
         const paymentId = sentRowId({ kind: 'own_supplier_payment', userId: created.userId, place: eventId, form: formData, part: line.seq });
         if (paymentId && there.payments.has(paymentId)) {

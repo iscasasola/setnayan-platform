@@ -131,7 +131,7 @@ test('3 · the pure helpers round-trip every query row', () => {
 
 test('4 · the frame is the shared one: Sheet or RiseRoute, ✕ back to the tab, the tab’s look kept', () => {
   const frame = src(join(web, 'app/_components/panels/panel-frame.tsx'));
-  assert.match(frame, /<RiseRoute key=\{round\} title=\{title\} data=\{data\} onLeave=\{query \? home : undefined\}>\s*<div className=\{column\} data-panel-body="">\s*\{children\}\s*<\/div>/);
+  assert.match(frame, /<RiseRoute key=\{round\} title=\{title\} data=\{data\} onLeave=\{query \? home : undefined\} standsFirst>\s*<div className=\{column\} data-panel-body="">[\s\S]{0,200}<Suspense fallback=\{null\}>\{children\}<\/Suspense>\s*<\/div>/);
   assert.match(frame, /<SheetRoute key=\{round\} title=\{title\} data=\{data\} home=\{home\}>/);
   // A frame that has LEFT opens again for the next address that names a panel (Back from Contracts to Documents), and
   // never for the tab's own address on the way out (`opensAgain`, lib/a-panel-keeps-the-tabs-place.test.ts).

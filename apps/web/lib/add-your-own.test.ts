@@ -169,7 +169,7 @@ test('their link: the prototype’s words, Download and Copy link — and no NFC
 test('the couple’s row says the record is theirs and where the link stands', () => {
   // Owner 3 Dec 2026 — the bench retired; My list's rows carry the same two lines from the same words and read.
   const list = code('lib/my-list.ts');
-  assert.ok(list.includes("v.marketplaceVendorId == null ? ownRecordLine(state === 'booked' || ownPaid) : null"));
+  assert.ok(list.includes("v.marketplaceVendorId == null && !left ? ownRecordLine(state === 'booked' || ownPaid) : null"));
   assert.match(list, /if \(statuses === null\) return v\.marketplaceVendorId == null \? 'unread' : null;/);
   const row = code('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
   assert.ok(row.includes('{r.ownRecord}'));

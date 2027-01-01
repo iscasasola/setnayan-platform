@@ -3,7 +3,7 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readInChunks } from '@/lib/read-all-pages';
-import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments } from '@/lib/booked-by-payment';
 import { resolveEventFeeGates } from '@/lib/vendor-event-fee-access.server';
 import {
   applyVenueChoices,
@@ -18,6 +18,7 @@ import {
   type EventVenueColumns,
   type PlaceRecord,
   type VenueBookingRow,
+  type VenueBookingRows,
 } from '@/lib/event-venues';
 import { reconcileStageWithPayload, type EventAccessStage, type EventAccessDecision, type RedactableBrief } from '@/lib/event-access-stage';
 import { shopPlaces, type ShopPlace } from '@/lib/shop-places';
@@ -80,7 +81,7 @@ export async function readEventPlaces(eventId: string): Promise<EventPlacesRead 
 }
 
 const BOOKING_COLUMNS =
-  'event_id, vendor_id, category, status, vendor_name, updated_at, archived_at, manual_vendor_id, source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id';
+  `event_id, vendor_id, category, status, vendor_name, updated_at, archived_at, manual_vendor_id, source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id, ${BOOKED_BY_PAYMENT_EMBED}`;
 
 /**
  * THE PLACES OF MANY EVENTS, for a list. Ungated: only for events whose place the caller may read already.
@@ -97,13 +98,12 @@ export async function placesOfEvents(eventIds: readonly string[]): Promise<Map<s
   const admin = createAdminClient();
   const [events, booked] = await Promise.all([
     readInChunks<EventVenueColumns & { event_id: string }>(ids, (part) => admin.from('events').select(`event_id, ${PLACE_COLUMNS}`).in('event_id', part)),
-    readInChunks<VenueBookingRow & { event_id: string }>(ids, (part) =>
+    readInChunks<VenueBookingRows[number] & { event_id: string }>(ids, (part) =>
       admin
         .from('event_vendors')
         .select(BOOKING_COLUMNS)
         .in('event_id', part)
         .in('category', [...PLACE_CATEGORIES])
-        .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
         .is('archived_at', null),
     ),
   ]);
@@ -113,7 +113,7 @@ export async function placesOfEvents(eventIds: readonly string[]): Promise<Map<s
     return out;
   }
   const rowsOf = new Map<string, VenueBookingRow[]>();
-  for (const r of booked.rows) rowsOf.set(r.event_id, [...(rowsOf.get(r.event_id) ?? []), r]);
+  for (const r of withEmbeddedPayments(booked.rows)) rowsOf.set(r.event_id, [...(rowsOf.get(r.event_id) ?? []), r]);
   const winners = [...rowsOf.values()].flatMap((rows) => {
     const won = pickVenueBookingRows(rows);
     return [won.ceremony, won.reception].filter((r): r is VenueBookingRow => r !== null);

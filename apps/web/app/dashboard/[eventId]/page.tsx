@@ -663,7 +663,7 @@ export default async function EventHomePage({
           2026-10-30, "THE OWNERS HAVE 24 HOURS TO UNDO"). One read; self-hiding; the database decides who sees which. */}
       <MoodBoardAsksDoorway eventId={eventId} read={moodAsks} />
       {/* 🗓 "Date change: n of N suppliers answered" — self-hiding: renders nothing unless the couple asked booked
-          suppliers to move (owner 2026-10-01, the clashing-date flow). Couple-only by RLS. */}
+          suppliers to move (owner 2026-10-01, the clashing-date flow). For a host only (`readDateChange`). */}
       <DateChangeDoorway eventId={eventId} read={dateChange} />
       {/* "EVENT DAY SOON" was rendering for a full day AFTER the celebration — its own window is T-3d..T+1d and it
           never asked whether the day had been and gone. It is TOLD, from the one resolver. */}

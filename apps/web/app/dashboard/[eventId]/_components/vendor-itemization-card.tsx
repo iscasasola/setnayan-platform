@@ -94,6 +94,7 @@ import {
   type PaymentDoor,
   type QuoteLine,
 } from '@/lib/accepted-quote-terms';
+import { endedForNow } from '@/lib/booked-by-payment';
 import { depositStepHref, noPayMethodsSentence } from '@/lib/deposit-pay-step';
 import {
   addLineItem,
@@ -159,6 +160,8 @@ export type VendorItemizationCardProps = {
    * no swipe, no way to pay, and no line that asks them to do one of those. Default false — the hosts' card.
    */
   readOnly?: boolean;
+  /** The booking ended, or the hosts left them: the lines stay on record, and no day is asked for any more. */
+  ended?: boolean;
 };
 
 export function VendorItemizationCard({
@@ -172,6 +175,7 @@ export function VendorItemizationCard({
   paymentDoor = 'log',
   vendorName: callerVendorName,
   readOnly = false,
+  ended = false,
 }: VendorItemizationCardProps) {
   const {
     vendor,
@@ -218,6 +222,7 @@ export function VendorItemizationCard({
     lineItemsMeasured,
     notTracked: summary.notTracked,
     noAgreedTotal,
+    ended: endedForNow(vendor),
   });
 
   const refusedReadNotice = paymentsMeasured ? null : (
@@ -262,7 +267,7 @@ export function VendorItemizationCard({
           tone={
             balance.state === 'owing' || balance.state === 'overpaid'
               ? 'warn'
-              : balance.state === 'untracked'
+              : balance.state === 'ended' || balance.state === 'untracked'
                 ? 'default'
                 : balance.state === 'no_total'
                   ? 'muted'
@@ -303,6 +308,7 @@ export function VendorItemizationCard({
           acceptedQuoteLines={acceptedQuoteLines}
           acceptedQuoteTotalCentavos={acceptedQuoteTotalCentavos}
           readOnly={readOnly}
+          ended={ended}
         />
         <PaymentSection
           payments={payments}
@@ -606,8 +612,10 @@ function LineItemSection({
   acceptedQuoteLines = null,
   acceptedQuoteTotalCentavos = null,
   readOnly,
+  ended,
 }: {
   readOnly: boolean;
+  ended: boolean;
   acceptedQuoteLines?: QuoteLine[] | null;
   acceptedQuoteTotalCentavos?: number | null;
   priceSource: VendorPriceSource;
@@ -778,7 +786,7 @@ function LineItemSection({
               >
                 <div className="min-w-0 space-y-0.5">
                   <p className="truncate font-semibold text-ink">{li.label}</p>
-                  {li.due_date ? (
+                  {li.due_date && !ended ? (
                     <p className="inline-flex items-center gap-1 text-[13px] text-ink/70">
                       <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
                       Due {formatLongDate(li.due_date)}
@@ -835,7 +843,7 @@ function LineItemSection({
               >
                 <div className="min-w-0 space-y-0.5">
                   <p className="truncate font-semibold text-ink">{li.label}</p>
-                  {li.due_date ? (
+                  {li.due_date && !ended ? (
                     <p className="inline-flex items-center gap-1 text-[13px] text-ink/70">
                       <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
                       Due {formatLongDate(li.due_date)}

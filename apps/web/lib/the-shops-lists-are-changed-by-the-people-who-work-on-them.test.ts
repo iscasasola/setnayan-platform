@@ -53,3 +53,15 @@ test('no list says "saved" for a row that did not come back', () => {
   assert.match(script, /if \(key && \(await shopListRefusal\([^)]*'lines'\)\) === null\)/);
   assert.match(script, /savedToLibrary = !isPrivate && Boolean\(library\.data\?\.length\)/);
 });
+
+test('“Do it tomorrow” on the shop’s Today, and a line on the day’s script', async () => {
+  assert.equal(await shopListRefusal(db({ role: 'viewer', duty: 'marketing' }), 'u', 's', 'tasks'), null);
+  for (const duty of ['helper', 'event_crew']) assert.equal(await shopListRefusal(db({ role: 'viewer', duty }), 'u', 's', 'tasks'), 'Your role doesn’t change the shop’s tasks. A Shop Manager does this.');
+  const putOff = readFileSync('app/_actions/today-put-off-actions.ts', 'utf8');
+  const asked = putOff.indexOf("shopListRefusal(supabase, user.id, vendorProfileId, 'tasks')");
+  assert.ok(asked > 0 && asked < putOff.indexOf("from('supplier_today_put_offs')"), 'asked before the write');
+  const script = readFileSync('app/vendor-dashboard/clients/[eventId]/script-actions.ts', 'utf8');
+  assert.match(script, /const onlyLooks = await dayChangeRefusal\(supabase, user\.id, profile\.vendor_profile_id, eventId\);/);
+  const page = readFileSync('app/vendor-dashboard/clients/[eventId]/page.tsx', 'utf8');
+  assert.match(page, /<ScriptTab[^/]*mayWrite=\{worksTheDay\}/, 'the box is offered to the people whose save goes through');
+});

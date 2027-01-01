@@ -110,7 +110,8 @@ export type PlaceSheetData = {
 export type FactSheetData =
   | { ok: true; which: 'date'; date: DateSheetData }
   | { ok: true; which: 'place'; place: PlaceSheetData }
-  | { ok: false; error: string };
+  /** `notTheirs` = somebody who is no host: the answer stays the same, so no "Try again". */
+  | { ok: false; error: string; notTheirs?: true };
 
 const MONTH: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric', timeZone: 'UTC' };
 const DAY: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' };

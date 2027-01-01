@@ -104,7 +104,7 @@ test('the date door takes the seats after the date is saved, and tells what was 
     assert.ok(save.includes(s), s);
     return save.indexOf(s);
   };
-  assert.ok(at("'Only the couple can change the date.'") < at('await holdPickedDay(eventId)'), 'a seat is asked before the hosts’ own write went through');
+  assert.ok(at('DATE_NOT_SAVED : await onlyTheyChangeTheDate(eventId)') < at('await holdPickedDay(eventId)'), 'a seat is asked before the hosts’ own write went through');
   assert.ok(at('await holdPickedDay(eventId)') < at('await afterDateApplied('));
   assert.match(save, /requestId, notHeld \}\)/);
   assert.match(save, /notHeld\.map\(\(n\) => n\.named\)/, 'the hosts’ save does not say it');

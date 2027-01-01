@@ -304,6 +304,9 @@ export type EventVendorRow = {
   stored_status?: VendorStatus;
   /** No shop on Setnayan, and the hosts logged a payment (`withBookedByPayment`). */
   own_paid?: true;
+  /** What ended a booking (`BOOKING_ENDS_EMBED`). */
+  booking_ends?: { state: string | null }[] | null;
+  date_answers?: { answer: string | null }[] | null;
   /**
    * FK to event_vendor_packages (migration 20260604110000_vendor_packages.sql).
    * Populated by the cascade-lock flow when a host locks a vendor's

@@ -6,6 +6,7 @@ import { readChecklistDoneSince } from '@/lib/checklist';
 import type { EventTodayDone } from '@/lib/event-today';
 import { paymentWaitsForConfirm } from '@/lib/paid-to-vendor';
 import { describeSupplierBalance, fetchVendorBudgetSummary, type SupplierBalance, type VendorBudgetSummary } from '@/lib/budget';
+import { endedForNow } from '@/lib/booked-by-payment';
 import { formatPhp } from '@/lib/php';
 
 /**
@@ -87,7 +88,7 @@ export function doneWithoutPayments(done: EventTodayDone[] | null): EventTodayDo
 function balanceToSay(s: VendorBudgetSummary | null): SupplierBalance {
   const v = s?.vendor as { money_shown?: boolean; package_role?: string | null } | undefined;
   if (!s || v?.money_shown !== true) return { state: 'unknown' };
-  const balance = describeSupplierBalance(s);
+  const balance = describeSupplierBalance({ ...s, ended: endedForNow(s.vendor) });
   if (balance.state !== 'settled' && balance.state !== 'overpaid') return balance;
   if (s.itemizedTotal > 0) return balance;
   // Nothing agreed to measure against. A part of a package has its total on the package.
@@ -110,6 +111,6 @@ export function finishedPayment(who: string, balance: SupplierBalance | 'waits' 
     case 'no_total':
       return recorded('Recorded · no agreed total yet');
     default:
-      return recorded('Recorded'); // hidden, unread, or a booking whose payments are not tracked
+      return recorded('Recorded'); // hidden, unread, ended, or a booking whose payments are not tracked
   }
 }

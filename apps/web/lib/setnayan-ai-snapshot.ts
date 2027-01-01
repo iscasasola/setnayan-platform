@@ -48,6 +48,7 @@
  * fetch is a thin wrapper. Consumers: computeUserAiDigest (the account digest
  * render) and lib/setnayan-ai-notify.ts (the guard-notification sweep).
  */
+import { BOOKING_ENDS_EMBED, endedForNow, type EndedFacts } from './booked-by-payment';
 import { PLAN_PAYMENT_COLUMNS } from '@/lib/plan-payments';
 import { readRegisteredAfter } from './registered-after';
 import { keptPhp, reopenedByRefund } from './refunds-taken-off';
@@ -560,7 +561,7 @@ export async function buildPlanningSnapshot(
       .maybeSingle(),
     admin
       .from('event_vendor_line_items')
-      .select('line_item_id, vendor_id, amount_php, due_date, event_vendors(vendor_name)')
+      .select(`line_item_id, vendor_id, amount_php, due_date, event_vendors(vendor_name, status, ${BOOKING_ENDS_EMBED})`)
       .eq('event_id', eventId),
     admin
       .from('event_vendor_payments')
@@ -619,7 +620,9 @@ export async function buildPlanningSnapshot(
   const registered = await readRegisteredAfter(admin, { eventId });
   // 💸 With what the shops gave back off. Refused = no reminders, for the same reason.
   const payments = await refundsTakenOff((payRows ?? []) as { vendor_id: string; amount_php: number; line_item_id: string | null; vendor_confirmed_at: string | null; is_deposit_record: boolean | null }[], admin);
-  const owedLines = registered && payments ? (lineRows ?? []).filter((r) => !registered.has((r as { vendor_id: string }).vendor_id)) : [];
+  // Nor does a booking that ended: its dates stay on record, and none of them is a reminder.
+  const over = (r: unknown) => [(r as { event_vendors?: EndedFacts | EndedFacts[] | null }).event_vendors ?? []].flat().some(endedForNow);
+  const owedLines = registered && payments ? (lineRows ?? []).filter((r) => !registered.has((r as { vendor_id: string }).vendor_id) && !over(r)) : [];
   const lineItems: BudgetLineItem[] = owedLines.map((r) => {
     const ev = (r as { event_vendors?: { vendor_name?: string } | { vendor_name?: string }[] })
       .event_vendors;

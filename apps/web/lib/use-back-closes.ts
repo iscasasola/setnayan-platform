@@ -31,16 +31,42 @@ export function layerHolder(state: unknown): unknown {
 }
 
 /**
- * 🧭 AN ENTRY OF OURS IS ALWAYS ONE NEXT KNOWS (1 Jan 2027: a photo picked under two sheets was gone after "Looks good").
- * Next marks its entries `__NA` and copies the mark onto each one we push, from the entry we stand on. A jump to a part of
- * the page (`location.hash`, a plain `#` link) makes the browser push an entry with no state at all, so a layer's entry
- * over it had no `__NA` either, and stepping back onto it (the second layer closing) made Next load the whole page again
- * (`onPopState`, app-router.js), with everything typed or picked on it. Without the tree beside it Next keeps the one it
- * has (`restoreReducer`). An entry Next already marked is left as it is.
+ * 🧭 A JUMP TO A PART OF THE PAGE IS AN ENTRY NEXT KNOWS (1 Jan 2027: a photo picked under two sheets was gone after
+ * "Looks good"). Next writes its mark (`__NA`) and its tree on each entry it makes, and copies both onto each one we push,
+ * from the entry we stand on. A jump (`location.hash`, a plain `#` link) is the browser's own entry and has no state at
+ * all, so:
+ *   · a layer's entry pushed over it had no mark either, and a step back onto it (the layer above closing) made Next load
+ *     the whole page again, with everything typed or picked on it (`onPopState`, app-router.js);
+ *   · a Back from another page onto the jump itself moved the address and left the other page on the screen.
+ * So a jump's entry is given the mark and the tree of the page it is on, both together and never one without the other:
+ * the ones last seen on an entry of Next's at this same address. None seen: it is left as the browser made it.
  */
-export function knownToNext(state: unknown): Record<string, unknown> {
-  const st = (state ?? {}) as Record<string, unknown>;
-  return st.__NA ? st : { ...st, __NA: true };
+const TREE = '__PRIVATE_NEXTJS_INTERNALS_TREE';
+export type NextEntry = { page: string; state: Record<string, unknown> };
+
+/** What to remember of the entry we stand on: Next's mark and tree, or nothing when it has not both (pure). */
+export function nextEntryOf(state: unknown, page: string): NextEntry | null {
+  const st = state as Record<string, unknown> | null;
+  return st?.__NA && st[TREE] ? { page, state: { __NA: st.__NA, [TREE]: st[TREE] } } : null;
+}
+
+/** The state to write on a jump's empty entry, or null to leave the entry alone (pure). */
+export function jumpTakes(state: unknown, page: string, seen: NextEntry | null): Record<string, unknown> | null {
+  return state == null && seen?.page === page ? seen.state : null;
+}
+
+let seenEntry: NextEntry | null = null;
+function knowThisEntry() {
+  const page = window.location.pathname + window.location.search;
+  const own = nextEntryOf(window.history.state, page);
+  if (own) seenEntry = own;
+  const takes = jumpTakes(window.history.state, page, seenEntry);
+  if (takes) window.history.replaceState(takes, '');
+}
+// Read where a layer's owner is drawn, and at each press (a jump follows one); `hashchange` comes right after the jump.
+if (typeof window !== 'undefined') {
+  window.addEventListener('click', knowThisEntry, true);
+  window.addEventListener('hashchange', knowThisEntry);
 }
 
 /**
@@ -52,7 +78,7 @@ export function layerOpens(
   id: string,
   over = false,
 ): { push: Record<string, unknown> } | { replace: Record<string, unknown> } | null {
-  const st = knownToNext(state);
+  const st = (state ?? {}) as Record<string, unknown>;
   const held = st[MARK];
   if (!held) return { push: { ...st, [MARK]: id } };
   // ✋ A layer opened OVER another (select mode inside a risen screen) stacks its own entry: taking the screen's over
@@ -324,7 +350,7 @@ const openLayers: string[] = [];
 export function entryMarkFor(state: unknown, open: readonly string[]): Record<string, unknown> | null {
   const top = open[open.length - 1];
   if (!top || layerHolder(state)) return null;
-  return { ...knownToNext(state), [MARK]: top };
+  return { ...((state ?? {}) as Record<string, unknown>), [MARK]: top };
 }
 
 /** True when the entry took the mark now: the page is a step just made, not one stepped back to. */
@@ -367,6 +393,7 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
     watchPresses();
     const mine = id.current;
     const takeEntry = () => {
+      knowThisEntry();
       const st = window.history.state as Record<string, unknown> | null;
       /* React's dev double-effect must not stack two entries for one opening. */
       // An entry another layer marked (the screen this one replaced) is taken over, so that layer's clean-up leaves it be.
@@ -409,6 +436,7 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
+    knowThisEntry();
     return () => {
       alive.current = false;
       window.setTimeout(() => {

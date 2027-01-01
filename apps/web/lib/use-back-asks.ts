@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { keepLayerMark, keepThroughRewrites, knownToNext, layerHolder } from '@/lib/use-back-closes';
+import { keepLayerMark, keepThroughRewrites, layerHolder } from '@/lib/use-back-closes';
 
 /**
  * ← BACK ASKS BEFORE IT LEAVES A MAKER WITH CHANGES WAITING (owner, 10 Dec 2026, drawing PR #8962 frame 6: "Android
@@ -83,7 +83,7 @@ export function useBackAsks(armed: boolean, onBack: () => void): void {
           return;
         }
         if (!backAsksMayArm(st, mine)) return;
-        window.history.pushState({ ...knownToNext(st), [BACK_ASKS_KEY]: mine }, '');
+        window.history.pushState({ ...(st ?? {}), [BACK_ASKS_KEY]: mine }, '');
         guarded.current = true;
       }, BACK_ASKS_ARM_MS);
     };

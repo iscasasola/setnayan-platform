@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { knownToNext, layerHolder, layerMayStepBack, layerOpens, layerPopCloses } from './use-back-closes';
+import { jumpTakes, layerHolder, layerMayStepBack, layerOpens, layerPopCloses, nextEntryOf } from './use-back-closes';
 import { stripComments } from './strip-comments';
 
 const NEXT = { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: 'x' };
@@ -85,14 +85,24 @@ test('✋ select mode opens with `over`, and a pop on a layer’s own entry neve
   assert.match(sel, /useBackCloses\(on, leave, \{ over: true \}\)/);
 });
 
-test('after a jump to a part of the page (an entry with no state) every layer’s entry is still one Next knows', () => {
-  // Next reloads the whole page on a step back to an entry with a state and no `__NA`.
-  const sheet = layerOpens(null, 'layer-1') as { push: Record<string, unknown> };
-  assert.deepEqual(sheet.push, { __NA: true, snLayer: 'layer-1' });
+test('a jump to a part of the page takes the mark and the tree of its own page, both or neither', () => {
+  const seen = nextEntryOf({ ...NEXT, snLayer: 'layer-1' }, '/a?x=1');
+  assert.deepEqual(seen, { page: '/a?x=1', state: NEXT }, 'a layer’s mark is not the page’s');
+  assert.equal(nextEntryOf({ __NA: true }, '/a'), null, 'a mark without its tree is not remembered');
+  assert.deepEqual(jumpTakes(null, '/a?x=1', seen), NEXT);
+  // So each layer over the jump is Next's too, with the tree.
+  const sheet = layerOpens(jumpTakes(null, '/a?x=1', seen), 'layer-1') as { push: Record<string, unknown> };
   const second = layerOpens(sheet.push, 'layer-2', true) as { push: Record<string, unknown> };
-  assert.deepEqual(second.push, { __NA: true, snLayer: 'layer-2' });
-  const swapped = layerOpens(sheet.push, 'layer-3') as { replace: Record<string, unknown> };
-  assert.equal(swapped.replace.__NA, true);
-  // An entry Next marked is handed on as it is, its tree with it.
-  assert.equal(knownToNext(NEXT), NEXT);
+  assert.deepEqual(second.push, { ...NEXT, snLayer: 'layer-2' });
+  // Never another page's tree, never over a state that is there, never a guess.
+  assert.equal(jumpTakes(null, '/b', seen), null);
+  assert.equal(jumpTakes(null, '/a', seen), null);
+  assert.equal(jumpTakes({ snLayer: 'layer-1' }, '/a?x=1', seen), null);
+  assert.equal(jumpTakes(null, '/a?x=1', null), null);
+});
+
+test('the two names are the ones Next writes, and a step onto an entry without the mark still loads the page', () => {
+  const router = readFileSync(join(process.cwd(), 'node_modules/next/dist/client/components/app-router.js'), 'utf8');
+  assert.match(router, /__NA: true,\s*__PRIVATE_NEXTJS_INTERNALS_TREE: tree/);
+  assert.match(router, /if \(!event\.state\.__NA\) \{\s*window\.location\.reload\(\);/, 'Next changed: see whether a jump still needs this');
 });

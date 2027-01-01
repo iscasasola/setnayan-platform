@@ -21,7 +21,7 @@ test('the entry a page arrived on takes the open layer’s mark, keeping the rou
   // So a Back onto it no longer closes the layer: it is a step inside it.
   assert.equal(layerPopCloses(next, 'layer-7'), false);
   assert.equal(layerPopCloses({ __NA: true }, 'layer-7'), true, 'an unmarked entry would not have closed it — the fault this fixes is gone from the model');
-  assert.deepEqual(entryMarkFor(null, ['layer-1']), { __NA: true, snLayer: 'layer-1' });
+  assert.deepEqual(entryMarkFor(null, ['layer-1']), { snLayer: 'layer-1' });
 });
 
 test('the layer on top takes it; an entry already marked, or no layer open, is left alone', () => {

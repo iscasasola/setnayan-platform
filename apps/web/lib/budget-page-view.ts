@@ -247,6 +247,14 @@ const statusOf = (owedPhp: number): RowStatus => (owedPhp > 0 ? 'owing' : 'paid'
 const sumPhp = (values: readonly number[]): number =>
   values.reduce((acc, v) => acc + Math.round(v * 100), 0) / 100;
 
+/** A supplier's service, by the name My list shows them under ("Kids' Party Entertainers"); else the money's own bucket. */
+function serviceNamer(money: Pick<EventMoney, 'homeTiles'>, tileLabel?: Readonly<Record<string, string>>) {
+  return (vendorId: string | null, bucket: string): string => {
+    const tile = vendorId === null ? undefined : money.homeTiles?.[vendorId];
+    return (tile && tileLabel?.[tile]) || bucketLabel(bucket);
+  };
+}
+
 /**
  * The page's one list, from the resolver's own lines.
  *
@@ -255,7 +263,8 @@ const sumPhp = (values: readonly number[]): number =>
  * budget (owner 2026-09-02, BA2), and they are not part of `committed` either,
  * so leaving them out is what keeps the list equal to the summary.
  */
-export function buildBudgetList(money: EventMoney): BudgetList {
+export function buildBudgetList(money: EventMoney, tileLabel?: Readonly<Record<string, string>>): BudgetList {
+  const serviceOf = serviceNamer(money, tileLabel);
   const committed = money.lines.filter((l) => l.kind === 'committed');
 
   // ── Booked suppliers — every line that names a supplier, folded per supplier.
@@ -288,7 +297,7 @@ export function buildBudgetList(money: EventMoney): BudgetList {
         vendorId,
         name,
         initials: initialsOf(name),
-        service: bucketLabel(first.bucket),
+        service: serviceOf(vendorId, first.bucket),
         agreedPhp: sumPhp(lines.map((l) => l.amountPhp)),
         // A payment past the agreed total is on no line; it was paid all the same.
         paidPhp: sumPhp([...lines.map((l) => l.paidPhp), ...money.warnings.flatMap((w) => (w.code === 'overpaid_vendor' && w.vendorId === vendorId ? [w.amountPhp ?? 0] : []))]),
@@ -309,7 +318,7 @@ export function buildBudgetList(money: EventMoney): BudgetList {
       else {
         const name = w.vendorName?.trim() || 'Supplier';
         suppliers.push({
-          vendorId: w.vendorId, name, initials: initialsOf(name), service: bucketLabel(w.bucket ?? OTHER_BUCKET),
+          vendorId: w.vendorId, name, initials: initialsOf(name), service: serviceOf(w.vendorId, w.bucket ?? OTHER_BUCKET),
           agreedPhp: 0, paidPhp: 0, owedPhp: 0, dues: [], ...said,
         });
       }
@@ -502,7 +511,9 @@ export type DueNextRow = {
   costId: string | null;
 };
 
-export function pickDueNext(lines: readonly MoneyLine[]): DueNextRow[] {
+export function pickDueNext(money: Pick<EventMoney, 'lines' | 'homeTiles'>, tileLabel?: Readonly<Record<string, string>>): DueNextRow[] {
+  const { lines } = money;
+  const serviceOf = serviceNamer(money, tileLabel);
   return lines
     .filter((l) => l.kind === 'committed' && l.dueDate !== null && l.stillOwedPhp > 0)
     .map((l) => {
@@ -514,7 +525,7 @@ export function pickDueNext(lines: readonly MoneyLine[]): DueNextRow[] {
         overdue: l.dueState === 'overdue',
         name: (l.vendorName?.trim() || l.label) ?? l.label,
         label: isCost || !l.vendorName ? null : l.label,
-        service: bucketLabel(l.bucket),
+        service: serviceOf(l.vendorId, l.bucket),
         amountPhp: l.stillOwedPhp,
         vendorId: l.vendorId,
         costId: isCost ? l.sourceRef : null,

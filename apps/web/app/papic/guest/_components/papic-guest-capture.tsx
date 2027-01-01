@@ -1,5 +1,6 @@
 'use client';
 
+import { personInEventName } from '@/lib/person-in-event-name';
 import { EVENT_PUT_AWAY_CAPTURE_COPY } from '@/lib/event-accepts-captures-rule';
 import { DEFAULT_EVENT_POOL_CONFIG } from '@/lib/papic-event-pool';
 import {
@@ -513,6 +514,8 @@ export function PapicGuestCapture({
   seat = null,
   seatChallenges = null,
 }: Props) {
+  /** 🎂 Who the shots go to: the person in a title like "Lola Rosa turns 80", else the event's own name. */
+  const hostsName = personInEventName(eventName) ?? eventName;
   // 📷 Which lane this camera sends on, and the tag its shots carry: a guest's server-signed owner tag, or the
   // seat's claim token (the seat route resolves the seat from it under the claimer's own session).
   const lane: 'guest' | 'seat' = seat ? 'seat' : 'guest';
@@ -2264,7 +2267,7 @@ export function PapicGuestCapture({
     return (
       <CardFrame embedded={embedded} pad="py-10">
         <div data-camera-terms="" className="sn-rise sn-frame mx-auto w-full max-w-md p-6 text-ink">
-          <h1 className="text-sn-lg font-semibold">Your shots go to {eventName}&rsquo;s Memories.</h1>
+          <h1 className="text-sn-lg font-semibold">Your shots go to {hostsName}&rsquo;s Memories.</h1>
           <p className="mt-1 text-sn-base text-ink/70">
             Keep it candid and kind.{' '}
             <a
@@ -2295,7 +2298,7 @@ export function PapicGuestCapture({
           {seat ? null : (
             <div className="mt-3 flex items-center justify-between gap-3" data-camera-share-switch="">
               <span id="papic-feature-label" className="text-sn-base text-ink/80">
-                Let {eventName} feature my shots
+                Let {hostsName} feature my shots
               </span>
               <button
                 type="button"
@@ -2984,7 +2987,7 @@ export function PapicGuestCapture({
         onGrid={toggleGrid}
         flash={torchOk ? flash : null}
         onFlash={setFlash}
-        feature={seat ? null : { hosts: eventName, share: sharePublicly, unread: shareChoice === 'unread' && share === false, onSaved: setShare }}
+        feature={seat ? null : { hosts: hostsName, share: sharePublicly, unread: shareChoice === 'unread' && share === false, onSaved: setShare }}
       />
 
       {/* 💌 THE KWENTO COMPOSER — the shared Sheet, at half; Send is the one main button, inside the box. */}

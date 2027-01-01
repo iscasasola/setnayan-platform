@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { resolveEventVenues, type VenueBookings } from '@/lib/event-venues';
 import { shopPlaceNames, shopPlaces } from '@/lib/shop-places';
@@ -82,4 +83,12 @@ test('every page that asks hands over the fee gate and the brief, and falls back
   assert.match(hub, /readShopPlaces\(selected\.eventId, \{ booked: open, gate: placeGate, brief \}\)/);
   // An inquiry's card still says the brief's own place or area.
   assert.match(client, /venue: brief\.event\.venue_name \|\| regionLabel\(brief\.event\.region\),\n\s+budget/);
+});
+
+test('the day’s page and the live page say both places in full, never cut to the first', () => {
+  const hub = readFileSync(join(process.cwd(), 'app/vendor-dashboard/on-the-day/_components/hub-screen.tsx'), 'utf8');
+  const line = hub.slice(0, hub.indexOf("{[day ?? 'Date not set yet', place]")).split('<p ').pop()!;
+  assert.doesNotMatch(line, /truncate|line-clamp/);
+  const css = readFileSync(join(process.cwd(), 'app/vendor-dashboard/_components/set-two/set-two.module.css'), 'utf8');
+  assert.doesNotMatch(css.match(/\.dayClockPlace \{[^}]*\}/)![0], /nowrap|ellipsis|hidden/);
 });

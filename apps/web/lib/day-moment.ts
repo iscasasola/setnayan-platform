@@ -99,7 +99,7 @@ export function dayNowNext<T extends DayMomentRow>(input: {
   });
   let currentIndex = -1;
   let upNextIndex = -1;
-  const pick = nowTrigger ? pickTriggerNowNext(ordered) : null;
+  const pick = nowTrigger ? pickTriggerNowNext(ordered.filter(timed)) : null;
   if (pick) {
     currentIndex = pick.current ? ordered.findIndex((b) => b.block_id === pick.current!.block_id) : -1;
     upNextIndex = pick.next ? ordered.findIndex((b) => b.block_id === pick.next!.block_id) : -1;

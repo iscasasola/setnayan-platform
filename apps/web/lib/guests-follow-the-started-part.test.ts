@@ -5,7 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dayMomentOf, dayNowNext, type DayMomentRow } from './day-moment';
 import { isGuestNowTriggerEnabled } from './guest-now-trigger';
-import type { RunState } from './run-of-show';
+import { guestScheduleByChapter, type InvitationChapter } from './invitation-chapters';
+import type { RunOfShowBlock, RunState } from './run-of-show';
+import type { ScheduleBlockRow } from './schedule';
+import { asksForTheStart, BEFORE_START_ASK_MS, dayPageKey, withTheAnswer } from './the-day-answer';
 
 const KEY = 'NEXT_PUBLIC_GUEST_NOW_TRIGGER';
 function withSwitch<T>(value: string | undefined, run: () => T): T {
@@ -46,4 +49,44 @@ test('dinner planned for 6:00 and not started at 6:10: the guest still reads the
 
 test('the last part done: the day is over for the guest, whatever the clock says', () => {
   assert.deepEqual(read(['done', 'done', 'done'], '20:05'), { now: null, next: null, moment: 'after' });
+});
+
+test('a part with no time yet is never next, also once the day runs', () => {
+  const blocks = [{ ...row('tba', '00:00', 'upcoming'), time_tba: true }, row('mass', '16:00', 'done'), row('dinner', '18:00', 'upcoming')];
+  const nn = dayNowNext({ blocks, eventTz: TZ, nowMs: manila('17:50'), nowTrigger: true });
+  assert.equal(nn.ordered[nn.upNextIndex]?.block_id, 'dinner');
+});
+
+const full = (id: string, hhmm: string, run_state: RunState, over: Partial<ScheduleBlockRow> = {}) =>
+  ({ ...row(id, hhmm, run_state), event_id: 'e', label: id, is_public: true, audience: null, parent_block_id: null, sort_order: 0, actual_start_at: null, ...over }) as ScheduleBlockRow;
+
+test('a chapter that was started says so in the program by chapter', () => {
+  const chapter = (id: string, hhmm: string) => ({ block_id: id, label: id, start_at: `2027-01-09T${hhmm}:00+00:00`, end_at: null, location: null, spot: null, time_tba: false, sort_order: 0 }) as InvitationChapter;
+  const rows = guestScheduleByChapter([chapter('mass', '16:00'), chapter('dinner', '18:00')], [full('mass', '16:00', 'live'), full('dinner', '18:00', 'upcoming')]);
+  assert.deepEqual(rows?.map((r) => r.run_state), ['live', 'upcoming']);
+  // At 6:10 by the clock Dinner would be on; the started chapter wins here as on the card.
+  const nn = dayNowNext({ blocks: [], ordered: rows, eventTz: TZ, nowMs: manila('18:10'), nowTrigger: true });
+  assert.equal(nn.ordered[nn.currentIndex]?.block_id, 'mass');
+});
+
+test('the strip’s answer moves the page’s own rows, drops a skipped one and adds none', () => {
+  const page = [full('mass', '16:00', 'live', { location: 'San Roque' }), full('games', '17:00', 'upcoming'), full('dinner', '18:00', 'upcoming')];
+  const line = (id: string, hhmm: string, run_state: RunState): RunOfShowBlock => ({ ...full(id, hhmm, run_state), location: null }) as RunOfShowBlock;
+  const now = withTheAnswer(page, [line('mass', '16:00', 'done'), line('dinner', '17:45', 'live'), line('new', '19:00', 'upcoming')]);
+  assert.deepEqual(now.map((b) => [b.block_id, b.start_at.slice(11, 16), b.run_state]), [['mass', '16:00', 'done'], ['dinner', '17:45', 'live']]);
+  assert.equal(now[0]?.location, 'San Roque', 'a place the page was given stays');
+  assert.notEqual(dayPageKey(page), dayPageKey([full('mass', '16:00', 'done'), ...page.slice(1)]), 'a newer page does not take an older answer');
+});
+
+test('before the first Start a page asks from half an hour before, on The Day only, until the strip is there', () => {
+  const at = (hhmm: string, over: Partial<Parameters<typeof asksForTheStart>[0]> = {}) =>
+    asksForTheStart({ nowMs: manila(hhmm), firstPlannedMs: manila('16:00'), closesMs: manila('23:00'), started: false, stripOnPage: false, ...over });
+  assert.equal(at('15:29'), false);
+  assert.equal(at('15:30'), true);
+  assert.equal(at('17:00'), true);
+  assert.equal(at('23:00'), false, 'a past day');
+  assert.equal(at('16:10', { firstPlannedMs: null }), false, 'no program');
+  assert.equal(at('16:10', { closesMs: null }), false);
+  assert.equal(at('16:10', { started: true, stripOnPage: true }), false, 'the strip asks now');
+  assert.equal(BEFORE_START_ASK_MS, 120_000);
 });

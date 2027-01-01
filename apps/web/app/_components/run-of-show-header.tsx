@@ -33,6 +33,7 @@ export type RunOfShowDraw = {
 import { advanceScheduleBlock, fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { applyGuestBlockChange, type BlockChange } from '@/lib/run-of-show-live';
 import { herdDelay, jittered } from '@/lib/live-day-timing';
+import { useStripOnThePage } from '@/lib/the-day-answer';
 import { pauseWhileHidden } from '@/lib/tab-return';
 import { useSaveLoader } from '@/components/sd-loader';
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
@@ -78,6 +79,7 @@ export function RunOfShowHeader({
   compact = false,
   variant = 'card',
   forGuests = false,
+  onAnswer,
   draw,
   startsOnWords = null,
 }: {
@@ -98,6 +100,8 @@ export function RunOfShowHeader({
    * (`fetchRunOfShowBlocks`, `onlyWhatGuestsMaySee`).
    */
   forGuests?: boolean;
+  /** A guest's page hands each answer on to its other lines (`lib/the-day-answer.ts`), so they move with the strip. */
+  onAnswer?: (blocks: readonly RunOfShowBlock[]) => void;
   /**
    * `strip` — the Schedule rebuild's ONE live strip (2026-09-27, prototype
    * `schedule_redesign_2026-09-25.html` § "the live strip"): Now and Up next
@@ -126,9 +130,15 @@ export function RunOfShowHeader({
   // realtime event — purely cosmetic; run-state is the source of truth.
   const [, setTick] = useState(0);
 
+  // By what it SAYS, not by the array: a page that only ticked hands over the same rows in a new list, and that put the
+  // strip back to the part the page was loaded with until its next ask.
+  const given = JSON.stringify(initial);
   useEffect(() => {
-    setBlocks(initial);
-  }, [initial]);
+    setBlocks(JSON.parse(given) as RunOfShowBlock[]);
+  }, [given]);
+  const onAnswerRef = useRef(onAnswer);
+  onAnswerRef.current = onAnswer;
+  useStripOnThePage(forGuests);
 
   useEffect(() => {
     const id = setInterval(() => setTick((n) => n + 1), 60_000);
@@ -206,6 +216,7 @@ export function RunOfShowHeader({
         const answer = (await res.json()) as { blocks?: (RunOfShowBlock & { place_withheld?: boolean })[] };
         // 🔒 Before the day the one shared answer keeps the typed places back; what this page was already given stays.
         if (alive && Array.isArray(answer.blocks)) {
+          onAnswerRef.current?.(answer.blocks);
           const known = new Map(blocksRef.current.map((b) => [b.block_id, b.location]));
           setBlocks(answer.blocks.map((b) => (b.place_withheld ? { ...b, location: known.get(b.block_id) ?? null } : b)));
         }

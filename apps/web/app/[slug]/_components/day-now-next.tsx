@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { dayMomentOf, dayNowNext, venueInstant } from '@/lib/day-moment';
 import { formatBlockTimeRange, type ScheduleBlockRow } from '@/lib/schedule';
 import { withoutBackstage } from '@/lib/chapter-section';
+import { useAskForTheStart, useTheDay } from '@/lib/the-day-answer';
 
 /**
  * ⏱ NOW · NEXT — the last thing on Live's first screen, straight under My seat · Directions · E-Gifts (the day
@@ -48,8 +49,12 @@ export function DayNowNext({
     const id = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
-  const blocks = withoutBackstage([...givenBlocks]);
+  const day = useTheDay(givenBlocks, nowTrigger);
+  const blocks = withoutBackstage(day.blocks);
   const nn = dayNowNext({ blocks, eventTz, nowMs, nowTrigger, closesMs });
+  const first = nn.ordered.find((b) => b.time_tba !== true);
+  const firstPlannedMs = first ? venueInstant(first.start_at, eventTz) : null;
+  useAskForTheStart({ eventId: givenBlocks[0]?.event_id ?? null, follow: nowTrigger, firstPlannedMs, closesMs, blocks: day.blocks, tell: day.tell });
   const moment = dayMomentOf(nn);
   if (moment === 'none') return null;
   const current = nn.currentIndex >= 0 ? nn.ordered[nn.currentIndex] : null;
@@ -77,8 +82,10 @@ export function DayNowNext({
   const lead = moment === 'during' ? current : next;
   if (!lead) return null;
   const after = moment === 'during' ? next : moment === 'before' ? nn.ordered.slice(nn.upNextIndex + 1).find((b) => b.time_tba !== true) ?? null : null;
+  /* 🕰 The day runs later than planned: the next part's time has passed and it was not started. No "in 1 min" then. */
+  const late = nn.triggered && venueInstant(lead.start_at, eventTz) <= nowMs;
   const eyebrow =
-    moment === 'during' ? 'Happening now' : moment === 'before' ? `Starts in ${waitWords(minutesTo(lead))}` : `Up next · in ${waitWords(minutesTo(lead))}`;
+    moment === 'during' ? 'Happening now' : moment === 'before' ? `Starts in ${waitWords(minutesTo(lead))}` : late ? 'Up next' : `Up next · in ${waitWords(minutesTo(lead))}`;
   const line =
     moment === 'during'
       ? [placeOf(lead), `since ${sinceOf(lead)}`].filter(Boolean).join(' · ')

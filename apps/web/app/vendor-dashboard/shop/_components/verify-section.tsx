@@ -20,6 +20,8 @@ import { DocsBody } from './docs-body';
 import { RenewalStateCard } from './renewal-state-card';
 import { renewalPageCard, type RenewalPageFacts } from '@/lib/papers-renewal';
 import { formatCount } from '@/lib/format-number';
+import { formatLongDate } from '@/lib/format-date';
+import { deadlineLabel, renewalOpensOn } from '@/lib/verified-badge';
 import { REQUIRED_DOC_COUNT, countCompleteRequiredSlots } from '@/lib/vendor-verification';
 import { Sk } from '@/components/skeletons';
 
@@ -90,6 +92,8 @@ export function VerifySection({
 }) {
   const submitted = verify.status === 'pending_review' || verify.status === 'in_review';
   const nothingToSend = verify.status === 'approved' && !verify.renewalOpen;
+  // 🗓 Until then the page says when the new papers can come, and by when.
+  const opensOn = renewalOpensOn(verify.renewal?.dueAt);
   // 📄 Papers renewal (approved design §3 · §6): the shop's state on top of the one upload place.
   const renewalCard = isVerified ? renewalPageCard(verify.renewal, submitted, new Date()) : null;
   // The papers step starts OPEN while papers are still missing — the supplier lands on exactly what to do next.
@@ -168,6 +172,8 @@ export function VerifySection({
                 ? 'Clients trust and message verified shops first. Your papers are in, nothing left for you to do.'
                 : isVerified && verify.renewalOpen
                   ? 'Upload this year’s papers here.'
+                : isVerified && nothingToSend && opensOn
+                  ? `Your papers are in. Send your new ones here from ${formatLongDate(opensOn)} to ${deadlineLabel(verify.renewal!.dueAt!)}.`
                 : isVerified
                   ? 'Setnayan keeps the papers behind every badge. Send yours when they’re handy.'
                   : 'Clients trust and message verified shops first. Add your four documents and press Submit — Setnayan checks them and confirms.'}

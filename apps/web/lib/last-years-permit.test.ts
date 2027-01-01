@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripComments } from '@/lib/strip-comments';
 import { LAST_YEARS_PERMIT, lastYearsPermitTaken, manilaDayOf, nextYearsPapersDue, papersDueIn, permitEndedOn } from './papers-due';
-import { deadlineAtApproval, permitDeadlineFrom } from './verified-badge';
+import { deadlineAtApproval, permitDeadlineFrom, renewalOpenOn, renewalOpensOn } from './verified-badge';
 import { mergeIntake, sameFileAnswer, type IntakeSlot, type PageRead } from './paper-intake';
 import { permitOnFile } from './paper-intake-shared';
 import { seedRenewalDraft } from './papers-renewal';
@@ -54,6 +54,14 @@ test('a shop approved on last year’s permit owes this year’s by 30 March of 
   assert.equal(deadlineAtApproval(jan), papersDueIn(2028), 'no permit day known: as ever');
   assert.equal(nextYearsPapersDue(at('2026-11-12T10:00:00+08:00'), '2026-12-31'), papersDueIn(2027));
   assert.equal(nextYearsPapersDue(at('2026-12-28T10:00:00+08:00'), '2027-12-31'), papersDueIn(2027), 'never later than before');
+});
+
+test('the day its new permit can come is the day the upload place opens', () => {
+  const dueAt = deadlineAtApproval(at('2027-01-03T10:00:00+08:00'), '2026-12-31');
+  assert.equal(renewalOpensOn(dueAt), '2027-01-29');
+  assert.equal(renewalOpenOn({ verified: true, dueAt }, at('2027-01-28T23:59:00+08:00')), false);
+  assert.equal(renewalOpenOn({ verified: true, dueAt }, at('2027-01-29T00:00:00+08:00')), true);
+  assert.equal(renewalOpensOn(null), null);
 });
 
 const permit = (expirationDate: string | null, over: Partial<ModelPaperRead> = {}): ModelPaperRead => ({

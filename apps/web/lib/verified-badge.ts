@@ -69,6 +69,12 @@ export function renewalUploadOpen(nextRenewalDueAt: string | null | undefined, n
   return manilaDaysUntil(ms, now) <= BADGE_REMINDER_DAYS;
 }
 
+/** The Manila day a shop can start sending its new papers (`YYYY-MM-DD`), or null: no renewal day. */
+export function renewalOpensOn(nextRenewalDueAt: string | null | undefined): string | null {
+  const ms = badgeDeadlineMs(nextRenewalDueAt);
+  return ms === null ? null : new Date(Date.parse(manilaDateKey(new Date(ms))) - BADGE_REMINDER_DAYS * DAY_MS).toISOString().slice(0, 10);
+}
+
 /** May this shop send new papers over approved ones? The one rule the page, the upload and the counts all ask. */
 export function renewalOpenOn(shop: { verified: boolean; dueAt: string | null | undefined }, now: Date = new Date()): boolean {
   return !shop.verified || renewalUploadOpen(shop.dueAt, now);

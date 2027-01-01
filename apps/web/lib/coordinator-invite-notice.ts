@@ -37,7 +37,7 @@ export function coordinatorInviteNotice(input: { token: string; eventName: strin
   body: string;
   relatedUrl: string;
 } {
-  const event = input.eventName?.trim() || 'A couple’s event';
+  const event = input.eventName?.trim() || 'A client’s event';
   return {
     title: `${event} invites you to coordinate`,
     body: `You’re booked as their coordinator. Accept to run their schedule and day-of requests — the invite lasts ${input.days} days.`,
@@ -56,7 +56,7 @@ export function coordinatorOpenedNotice(input: { eventId: string; eventName: str
   body: string;
   relatedUrl: string;
 } {
-  const event = input.eventName?.trim() || 'A couple’s event';
+  const event = input.eventName?.trim() || 'A client’s event';
   return {
     title: `You can now open ${event}`,
     body: 'You’re booked as their coordinator. Their dashboard is open to you — everything except Memories and paying.',

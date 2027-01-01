@@ -428,7 +428,7 @@ function StatusBanners({
           <AlertCircle aria-hidden className="mt-0.5 h-4 w-4" strokeWidth={1.75} />
           <span>
             {papicAccessError === 'not_a_couple'
-              ? 'Only the couple can change this event’s Papic settings.'
+              ? 'Only the hosts can change this event’s Papic settings.'
               : 'That didn’t go through — try again, or contact support.'}
           </span>
         </p>

@@ -55,16 +55,20 @@ export function noteSitesIn(src: string): number[] {
   return out;
 }
 
-test('one file reads and writes the hosts’ note, and it asks first who is asking', () => {
+test('one file reads and writes the hosts’ note, and for a host of this event alone', () => {
   const sites = [...sources].flatMap(([file, src]) => noteSitesIn(src).map((line) => `${file}:${line}`));
   assert.deepEqual([...new Set(sites.map((s) => s.slice(0, s.lastIndexOf(':'))))], [HOME], `guests.notes outside ${HOME}:\n${sites.join('\n')}`);
 
   const src = read(HOME);
   assert.match(src, /'server-only'/);
   const body = (fn: string) => src.slice(src.indexOf(`export async function ${fn}`)).split('\nexport ')[0]!;
-  for (const fn of ['readGuestNotes', 'saveGuestNote'])
-    assert.match(body(fn), /^[^\n]*\n\s*if \(!\(await isHostOfEvent\(eventId\)\)\) return/, `${fn} no longer asks first`);
-  assert.match(body('isHostOfEvent'), /member_type', 'couple'/);
+  assert.match(body('saveGuestNote'), /^[^\n]*\n\s*if \(!\(await isHostOfEvent\(eventId\)\)\) return/, 'a save no longer asks first');
+  // The read asks for the person's own host seat twice: on its own, and inside the one statement that brings the note.
+  assert.match(body('readGuestNotes'), /return host \? notes : \{ state: 'not_yours' \};/);
+  assert.match(src, /HOSTED_BY = 'events!guests_event_id_fkey!inner\(event_members!event_members_event_id_fkey!inner\(member_type\)\)'/);
+  const read1 = src.slice(src.indexOf('async function notesForHost'));
+  assert.match(read1, /\.eq\('events\.event_members\.user_id', userId\)\s*\.eq\('events\.event_members\.member_type', 'couple'\)/);
+  assert.match(src, /\?\.member_type === 'couple'/);
   // The one write that is not a host's own: a file's household, for a guest who has no note yet.
   assert.match(src, /if \(onlyIfNone\) q = q\.is\('notes', null\)/);
   const callers = [...sources].filter(([f, s]) => f !== HOME && /\bkeepImportedNotes\b/.test(s)).map(([f]) => f);

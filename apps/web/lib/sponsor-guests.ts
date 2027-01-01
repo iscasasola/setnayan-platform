@@ -217,8 +217,6 @@ export function sponsorsFromGuests(rows: readonly SponsorGuestRow[]): GuestSpons
 export async function readEventSponsorGuests(
   client: SupabaseClient,
   eventId: string,
-  /** The hosts' notes, when the one who looks is a host (`readGuestNotes`). */
-  notes?: ReadonlyMap<string, string>,
 ): Promise<GuestSponsor[] | null> {
   const roles = SPONSOR_GUEST_ROLES.join(',');
   const { data, error } = await readWhole(() =>
@@ -235,8 +233,12 @@ export async function readEventSponsorGuests(
     logQueryError('readEventSponsorGuests', error, { event_id: eventId }, 'graceful_degrade');
     return null;
   }
-  const rows = (data ?? []) as SponsorGuestRow[];
-  return sponsorsFromGuests(notes ? rows.map((g) => ({ ...g, notes: notes.get(g.guest_id) ?? null })) : rows);
+  return sponsorsFromGuests((data ?? []) as SponsorGuestRow[]);
+}
+
+/** A host's list: each sponsor with their "Relationship" (`readGuestNotes`). Nobody else's list carries the field. */
+export function withRelationships(sponsors: readonly GuestSponsor[], notes: ReadonlyMap<string, string>): GuestSponsor[] {
+  return sponsors.map((s) => ({ ...s, relationship_note: notes.get(s.id) ?? null }));
 }
 
 /**

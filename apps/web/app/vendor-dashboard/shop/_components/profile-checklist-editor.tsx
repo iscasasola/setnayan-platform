@@ -32,6 +32,7 @@ export function ProfileChecklistEditor({
   asks,
   pickedLogo = null,
   ownerOnly = false,
+  mayAsk = false,
 }: {
   items: BusinessProfileItem[];
   data: ProfileFieldData;
@@ -53,6 +54,8 @@ export function ProfileChecklistEditor({
   pickedLogo?: readonly File[] | null;
   /** 🔒 Drawn for somebody who isn't the shop's owner: each row shows its value and nothing opens. */
   ownerOnly?: boolean;
+  /** …but this person may ask Setnayan to change a locked one: a Shop Manager. */
+  mayAsk?: boolean;
 }) {
   const [openKey, setOpenKey] = useState<string | null>(pickedLogo && pickedLogo.length > 0 ? 'logo' : null);
 
@@ -127,7 +130,7 @@ export function ProfileChecklistEditor({
           // flow instead of editing a column inline (owner 2026-07-03).
           item.key === 'services' ? (
             <ServiceCoverageRow key={item.key} item={item} count={data.serviceCategoryCount} flat={flat} />
-          ) : ownerOnly ? (
+          ) : ownerOnly && !(mayAsk && rowAsks(item.key, item.ok, asks)) ? (
             <ShownRow key={item.key} item={item} data={data} flat={flat} />
           ) : rowAsks(item.key, item.ok, asks) ? (
             <RequestOnlyRow

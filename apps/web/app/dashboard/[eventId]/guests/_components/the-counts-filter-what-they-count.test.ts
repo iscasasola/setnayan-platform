@@ -347,3 +347,8 @@ test('4 · "Marked by you" — the predicate, the row, the card and Excel; NULL 
   assert.doesNotMatch(rowOf('m2'), /data-reply-marked/, 'the guest’s own reply says "marked"');
   assert.doesNotMatch(rowOf('m3'), /data-reply-marked/, 'an old row was guessed as marked');
 });
+
+test('"No seat yet" with nobody in it says so — never an empty page', () => {
+  const screen = fs.readFileSync(path.join(__dirname, 'guests-screen.tsx'), 'utf8');
+  assert.match(screen, /replyFilter === 'noseat' && !q && !empty && visible\.length === 0 \? \(\s*<p [^>]*data-everyone-seated=""/);
+});

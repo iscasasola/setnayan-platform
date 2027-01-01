@@ -36,6 +36,7 @@
 
 import { CoupleBookingEndPanel, CoupleEndAskDoor } from '@/app/_components/booking-end/for-the-couple';
 import { hostsLeft } from '@/lib/booked-by-payment';
+import { isBookedStatus } from '@/lib/booked-status';
 import { BOOKING_END_WORDS, bookingHasEnded } from '@/lib/booking-end';
 import { LEFT_WORDS } from '@/lib/left-supplier';
 import { LeaveSupplierButton, StillHaveSupplierButton } from './_components/left-supplier-buttons';
@@ -1389,6 +1390,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const coveredByPackage = (vendorBudgetSummary?.vendor as { package_role?: string | null } | undefined)?.package_role === 'covered';
   const heroPriceFormatted = vendorBudgetSummary?.noAgreedTotal
     ? 'No agreed total yet'
+    : vendorBudgetSummary && !ev.marketplace_vendor_id && !ev.event_vendor_package_id && !packageHeader && ev.total_cost_php == null && vendorBudgetSummary.itemizedTotal === 0 && vendorBudgetSummary.lineItems.length === 0
+      ? 'No price set yet'
     : vendorBudgetSummary && !coveredByPackage && (vendorBudgetSummary.itemizedTotal !== 0 || !packageHeader)
       ? formatPHP(vendorBudgetSummary.itemizedTotal)
       : packageHeader?.priceCentavos
@@ -2438,7 +2441,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         vendor_name: ev.vendor_name,
         contact_email: ev.contact_email,
         marketplace_vendor_id: ev.marketplace_vendor_id,
-        status: ev.status,
+        booked: headState === 'booked' || (isBookedStatus(ev.status) && !left),
       }}
       flash={{
         invite_sent: search.invite_sent,

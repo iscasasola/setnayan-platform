@@ -45,7 +45,7 @@ export function sponsorTierOfRole(role: string | null | undefined): SponsorTier 
 /** The guest columns a sponsor is drawn from — a purpose-built sponsor read, NOT the guest list's canonical shape
  *  (named `…_FIELDS`, not `…_COLUMNS`, so the dup-rule guard does not take it for the guests table's one list). */
 export const SPONSOR_GUEST_FIELDS =
-  'guest_id, event_id, first_name, last_name, display_name, side, role, extra_roles, email, mobile, notes, rsvp_status, rsvp_set_by, rsvp_responded_at, sponsor_asked_at, entourage_order, created_at';
+  'guest_id, event_id, first_name, last_name, display_name, side, role, extra_roles, email, mobile, rsvp_status, rsvp_set_by, rsvp_responded_at, sponsor_asked_at, entourage_order, created_at';
 
 /** The columns a PUBLIC surface may read ("who was there"): a name, a role, a side and the reply — never an email, a
  *  phone or a private note. */
@@ -63,7 +63,8 @@ export type SponsorGuestRow = {
   extra_roles: string[] | null;
   email: string | null;
   mobile: string | null;
-  notes: string | null;
+  /** The hosts' private note (`lib/guest-private-note.server.ts`). Absent: not theirs to see, or not read. */
+  notes?: string | null;
   rsvp_status: string;
   rsvp_set_by: string | null;
   rsvp_responded_at: string | null;
@@ -81,7 +82,8 @@ export type GuestSponsor = {
   sponsor_tier: SponsorTier;
   side: SponsorSide;
   full_name: string;
-  relationship_note: string | null;
+  /** Hosts only. Absent: not theirs to see, or not read, and then no box for it is drawn. */
+  relationship_note?: string | null;
   email: string | null;
   phone: string | null;
   invitation_status: SponsorInvitationStatus;
@@ -141,7 +143,7 @@ export function sponsorEdit(
     const v = form.get(name);
     return typeof v === 'string' ? v.trim() : null;
   };
-  const stands: Record<SponsorBox, string | null> = { full_name: fullNameOf(held), relationship_note: held.notes, email: held.email, phone: held.mobile };
+  const stands: Record<SponsorBox, string | null> = { full_name: fullNameOf(held), relationship_note: held.notes ?? null, email: held.email, phone: held.mobile };
   const edit: SponsorEdit = { write: {}, over: [] };
   for (const name of Object.keys(SPONSOR_BOXES) as SponsorBox[]) {
     const now = text(name);
@@ -193,7 +195,7 @@ export function sponsorsFromGuests(rows: readonly SponsorGuestRow[]): GuestSpons
         sponsor_tier: tier,
         side: g.side === 'bride' || g.side === 'groom' ? g.side : 'neutral',
         full_name: fullNameOf(g),
-        relationship_note: g.notes ?? null,
+        ...(g.notes === undefined ? {} : { relationship_note: g.notes }),
         email: g.email ?? null,
         phone: g.mobile ?? null,
         invitation_status: invitationStatusOf(g),
@@ -212,7 +214,10 @@ export function sponsorsFromGuests(rows: readonly SponsorGuestRow[]): GuestSpons
 }
 
 /** The guest list's sponsors for one event, or `null` when the read was refused (the page says so — never "0 of N"). */
-export async function readEventSponsorGuests(client: SupabaseClient, eventId: string): Promise<GuestSponsor[] | null> {
+export async function readEventSponsorGuests(
+  client: SupabaseClient,
+  eventId: string,
+): Promise<GuestSponsor[] | null> {
   const roles = SPONSOR_GUEST_ROLES.join(',');
   const { data, error } = await readWhole(() =>
     client
@@ -229,6 +234,11 @@ export async function readEventSponsorGuests(client: SupabaseClient, eventId: st
     return null;
   }
   return sponsorsFromGuests((data ?? []) as SponsorGuestRow[]);
+}
+
+/** A host's list: each sponsor with their "Relationship" (`readGuestNotes`). Nobody else's list carries the field. */
+export function withRelationships(sponsors: readonly GuestSponsor[], notes: ReadonlyMap<string, string>): GuestSponsor[] {
+  return sponsors.map((s) => ({ ...s, relationship_note: notes.get(s.id) ?? null }));
 }
 
 /**

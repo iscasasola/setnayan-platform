@@ -27,7 +27,8 @@ import { SponsorCard, type EventMini, type SponsorRow } from './_components/spon
 import { PairTargetPicker } from './_components/pair-target-picker';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { addSponsor } from './actions';
-import { readEventSponsorGuests } from '@/lib/sponsor-guests';
+import { readEventSponsorGuests, withRelationships } from '@/lib/sponsor-guests';
+import { readGuestNotes } from '@/lib/guest-private-note.server';
 import { placeSponsors, walksFor, type SponsorWalks } from '@/lib/sponsor-walks';
 import { formatCount } from '@/lib/format-number';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -107,7 +108,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
 
   // Event meta + sponsor rows both key off eventId and are independent — one
   // parallel batch instead of two serial reads (owner perf pass 2026-06-03).
-  const [{ data: eventRow, error: eventRowError }, sponsorRows] = await Promise.all([
+  const [{ data: eventRow, error: eventRowError }, sponsorsRead, noteRead] = await Promise.all([
     // Event meta — used for the invitation template + page header.
     admin
       .from('events')
@@ -117,7 +118,11 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
     // 👥 Sponsors are GUESTS with a sponsor role (owner, brief Add 41 · A2-I14) — the guest list's own rows, the
     // same list the entourage and the printed invitation read. The old `event_sponsors` table is dropped (owner 27 Nov 2026).
     readEventSponsorGuests(admin, eventId),
+    // 🔒 "Relationship" is the hosts' private note: read for a host alone.
+    readGuestNotes(eventId),
   ]);
+  const host = noteRead.state !== 'not_yours';
+  const sponsorRows = sponsorsRead && noteRead.state === 'read' ? withRelationships(sponsorsRead, noteRead.notes) : sponsorsRead;
   if (eventRowError) {
     logQueryError('SponsorsPage.eventRow', eventRowError, { event_id: eventId }, 'graceful_degrade');
   }
@@ -283,6 +288,12 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
         </div>
       </section>
 
+      {noteRead.state === 'unread' ? (
+        <p className="text-sm text-ink/70" data-sponsors-note-unread="">
+          We couldn’t load what you wrote under Relationship. Reload in a moment. Nothing was lost.
+        </p>
+      ) : null}
+
       <PartControls area={null} say className="space-y-6">
       {/* PRINCIPAL SPONSORS */}
       <section
@@ -317,6 +328,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
                 event={event}
                 coupleNames={coupleNames}
                 walks={walks}
+                host={host}
               />
             );
           })}
@@ -386,6 +398,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
                     pairIndex={null}
                     triggerLabel={`Add ${tier} sponsor`}
                     formAction={addSponsor}
+                    askRelationship={host}
                   />
                 );
               })}
@@ -454,6 +467,7 @@ function PrincipalPairRow({
   event,
   coupleNames,
   walks,
+  host,
 }: {
   eventId: string;
   pairIndex: number;
@@ -462,6 +476,8 @@ function PrincipalPairRow({
   event: EventMini;
   coupleNames: string;
   walks: SponsorWalks<SponsorRow>['walks'];
+  /** A host of the event: the only one asked for "Relationship". */
+  host: boolean;
 }) {
   /* ⚖ OWNER 2026-10-01 (DECISION_LOG "THE GUEST LIST IS ONE PERSON PER ROW" +
      "A WALK AND A COUPLE ARE INDEPENDENT"): a principal pair here is two people
@@ -499,6 +515,7 @@ function PrincipalPairRow({
               pairIndex={pairIndex}
               triggerLabel="Add sponsor"
               formAction={addSponsor}
+                    askRelationship={host}
             />
           )}
         </div>
@@ -524,6 +541,7 @@ function PrincipalPairRow({
               pairIndex={pairIndex}
               triggerLabel="Add sponsor"
               formAction={addSponsor}
+                    askRelationship={host}
             />
           )}
         </div>

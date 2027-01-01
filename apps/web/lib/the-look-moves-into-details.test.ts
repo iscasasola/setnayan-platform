@@ -453,6 +453,6 @@ test('(7) Mood Board: one board in the Maker — Studio › Mood Board; the old 
   const parts = read(`${MB}/_components/mood-board-parts.tsx`);
   assert.doesNotMatch(parts, /export function MoodPart(Note)?\(/, 'the old three-part board’s pieces are back');
   // "Make it real" (paid renders) was retired 2026-10-26 — the navigator lists no such part.
-  assert.match(read(`${L}/maker-details.tsx`), /<MoodBoardPieces \/>/);
+  assert.match(read(`${L}/maker-details.tsx`), /<MoodBoardPieces roomWord=\{moodBoardRoomWord\(eventContext\.profile\.eventType\)\} \/>/);
   assert.doesNotMatch(parts, /make-it-real/, 'the retired "Make it real" part is back in the navigator');
 });

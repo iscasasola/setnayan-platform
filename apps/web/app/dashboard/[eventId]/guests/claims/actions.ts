@@ -440,7 +440,7 @@ async function linkRequest(eventId: string, formData: FormData): Promise<boolean
   // couple's own accounts. The picker no longer offers one — this is the lock
   // behind it, because a server action can be posted directly.
   if (isCoupleSeat(target.role as string | null, target.extra_roles as string[] | null)) {
-    back(eventId, 'That is one of the couple’s own rows — a request cannot be linked to it. Keep this person as new instead.');
+    back(eventId, 'That is one of the hosts’ own rows — a request cannot be linked to it. Keep this person as new instead.');
   }
 
   const [{ data: targetBinding }, { data: sourceMember }, { data: source }] = await Promise.all([

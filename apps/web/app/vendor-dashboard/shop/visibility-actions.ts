@@ -1,6 +1,9 @@
 'use server';
 
-import { SHOP_ROW_IS_THE_OWNERS, shopSaveRefused } from '@/lib/shop-save-refused';
+import { shopSaveRefused } from '@/lib/shop-save-refused';
+import { REACHED_NO_ROW } from '@/lib/shop-refusal';
+import { SHOP_WORK_IS_SET_BY } from '@/lib/shop-page-editor';
+import { resolveShopWorkEditor, writeShopWork } from '@/lib/shop-page-edit.server';
 import { revalidatePath } from 'next/cache';
 
 import { createClient } from '@/lib/supabase/server';
@@ -55,7 +58,8 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
  */
 
 export type VisibilitySaveResult =
-  | { ok: true; sameDayAvailable: boolean; socialFeatureOptOut: boolean }
+  /** `socialFeatureOptOut` null = not this person's to change, and not changed. */
+  | { ok: true; sameDayAvailable: boolean; socialFeatureOptOut: boolean | null }
   | { ok: false; error: string };
 
 export async function updateVisibilityPreferences(
@@ -74,22 +78,21 @@ export async function updateVisibilityPreferences(
     return { ok: false, error: 'That form can’t change these settings.' };
   }
 
+  const editor = await resolveShopWorkEditor(supabase, user.id);
+  if (!editor.ok) return editor;
   const profile = await fetchOwnVendorProfile(supabase, user.id);
-  if (!profile) return { ok: false, error: 'No shop found for this account.' };
+  if (!profile || profile.vendor_profile_id !== editor.vendorProfileId) return { ok: false, error: 'No shop found for this account.' };
   const vendorProfileId = profile.vendor_profile_id as string;
 
   const sameDayAvailable = formData.get('same_day_available') === 'on';
   const socialFeatureOptOut = formData.get('social_feature_opt_out') === 'on';
 
-  const { data: saved, error } = await supabase
-    .from('vendor_profiles')
-    .update({
-      same_day_available: sameDayAvailable,
-      social_feature_opt_out: socialFeatureOptOut,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('vendor_profile_id', vendorProfileId)
-    .select('vendor_profile_id');
+  const { data: saved, error } = await writeShopWork(supabase, editor, {
+    same_day_available: sameDayAvailable,
+    // The consent is the owner's: for anybody else it isn't in the save, whatever the form posted.
+    ...(editor.owned ? { social_feature_opt_out: socialFeatureOptOut } : {}),
+    updated_at: new Date().toISOString(),
+  });
 
   if (error) {
     // Pre-migration (42703 undefined_column / 42P01 undefined_table) — the code
@@ -98,12 +101,12 @@ export async function updateVisibilityPreferences(
     if (error.code === '42703' || error.code === '42P01') {
       return { ok: false, error: 'These settings aren’t switched on yet — try again shortly.' };
     }
-    return { ok: false, error: shopSaveRefused('shop/visibility-actions.ts', error, SHOP_ROW_IS_THE_OWNERS) };
+    return { ok: false, error: shopSaveRefused('shop/visibility-actions.ts', error, SHOP_WORK_IS_SET_BY) };
   }
-  if (!saved?.length) return { ok: false, error: SHOP_ROW_IS_THE_OWNERS };
+  if (!saved?.length) return { ok: false, error: REACHED_NO_ROW };
 
   revalidateShopPage(vendorProfileId);
   revalidatePath('/vendor-dashboard/shop');
 
-  return { ok: true, sameDayAvailable, socialFeatureOptOut };
+  return { ok: true, sameDayAvailable, socialFeatureOptOut: editor.owned ? socialFeatureOptOut : null };
 }

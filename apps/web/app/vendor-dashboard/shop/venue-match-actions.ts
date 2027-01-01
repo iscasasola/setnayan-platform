@@ -1,6 +1,9 @@
 'use server';
 
-import { SHOP_ROW_IS_THE_OWNERS, shopSaveRefused } from '@/lib/shop-save-refused';
+import { shopSaveRefused } from '@/lib/shop-save-refused';
+import { REACHED_NO_ROW } from '@/lib/shop-refusal';
+import { SHOP_WORK_IS_SET_BY } from '@/lib/shop-page-editor';
+import { resolveShopWorkEditor, writeShopWork } from '@/lib/shop-page-edit.server';
 import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 
@@ -42,9 +45,7 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
  * state: it means "open to all", which is exactly what the marketplace filter
  * already assumes of a NULL.
  *
- * Writes through the vendor's OWN authenticated client so `vendor_profiles`'
- * existing write policy re-asserts ownership — a viewer-tier team member gets
- * the same refusal here as on every other field of the row.
+ * The owner's or a Shop Manager's to set (`lib/shop-page-edit.server.ts`).
  */
 
 export type VenueMatchSaveResult =
@@ -61,8 +62,10 @@ export async function updateVenueMatching(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in again.' };
 
+  const editor = await resolveShopWorkEditor(supabase, user.id);
+  if (!editor.ok) return editor;
   const profile = await fetchOwnVendorProfile(supabase, user.id);
-  if (!profile) return { ok: false, error: 'No shop found for this account.' };
+  if (!profile || profile.vendor_profile_id !== editor.vendorProfileId) return { ok: false, error: 'No shop found for this account.' };
   const vendorProfileId = profile.vendor_profile_id as string;
 
   const venueSettings = parseCompatibility(
@@ -74,14 +77,10 @@ export async function updateVenueMatching(
   const ceremonyTypes =
     parseCompatibility(formData.getAll('compatible_ceremony_types'), ALLOWED_CEREMONY_TYPES) ?? [];
 
-  const { data: saved, error } = await supabase
-    .from('vendor_profiles')
-    .update({
-      compatible_venue_settings: venueSettings,
-      compatible_ceremony_types: ceremonyTypes,
-    })
-    .eq('vendor_profile_id', vendorProfileId)
-    .select('vendor_profile_id');
+  const { data: saved, error } = await writeShopWork(supabase, editor, {
+    compatible_venue_settings: venueSettings,
+    compatible_ceremony_types: ceremonyTypes,
+  });
 
   if (error) {
     // Pre-migration (42703 undefined_column / 42P01 undefined_table) — the code
@@ -106,9 +105,9 @@ export async function updateVenueMatching(
     if (error.code === '23514') {
       return { ok: false, error: 'One of those choices isn’t available — reload and try again.' };
     }
-    return { ok: false, error: shopSaveRefused('shop/venue-match-actions.ts', error, SHOP_ROW_IS_THE_OWNERS) };
+    return { ok: false, error: shopSaveRefused('shop/venue-match-actions.ts', error, SHOP_WORK_IS_SET_BY) };
   }
-  if (!saved?.length) return { ok: false, error: SHOP_ROW_IS_THE_OWNERS };
+  if (!saved?.length) return { ok: false, error: REACHED_NO_ROW };
 
   // Both the shop editor and the public profile that renders the badges.
   revalidateShopPage(vendorProfileId);

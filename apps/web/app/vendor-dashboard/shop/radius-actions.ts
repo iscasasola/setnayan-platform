@@ -1,6 +1,9 @@
 'use server';
 
-import { SHOP_ROW_IS_THE_OWNERS, shopSaveRefused } from '@/lib/shop-save-refused';
+import { shopSaveRefused } from '@/lib/shop-save-refused';
+import { REACHED_NO_ROW } from '@/lib/shop-refusal';
+import { SHOP_WORK_IS_SET_BY } from '@/lib/shop-page-editor';
+import { resolveShopWorkEditor, writeShopWork } from '@/lib/shop-page-edit.server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -30,10 +33,8 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
  * The read path (`effectiveOuterRadiusKm`) re-clamps on every read, so the stale
  * value reads 0. Both halves are needed; neither alone is enough.
  *
- * Writes through the vendor's OWN authenticated client so `vendor_profiles`'
- * existing write policy re-asserts ownership — a viewer/agent team member gets
- * a friendly refusal from the same policy that protects every other field on
- * the row.
+ * The owner's or a Shop Manager's to set (`resolveShopWorkEditor`): the owner writes through their own session, the
+ * server for a Shop Manager. Anybody else reads who sets it.
  */
 
 export type ServiceRadiusSaveResult =
@@ -50,8 +51,10 @@ export async function updateServiceRadius(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in again.' };
 
+  const editor = await resolveShopWorkEditor(supabase, user.id);
+  if (!editor.ok) return editor;
   const profile = await fetchOwnVendorProfile(supabase, user.id);
-  if (!profile) return { ok: false, error: 'No shop found for this account.' };
+  if (!profile || profile.vendor_profile_id !== editor.vendorProfileId) return { ok: false, error: 'No shop found for this account.' };
   const vendorProfileId = profile.vendor_profile_id as string;
 
   // Server-side verification read. Never the form's word for it. The plan is NOT read: reach is not a plan
@@ -75,14 +78,10 @@ export async function updateServiceRadius(
   });
   if (!parsed.ok) return parsed;
 
-  const { data: saved, error } = await supabase
-    .from('vendor_profiles')
-    .update({
-      inner_radius_km: parsed.innerRadiusKm,
-      outer_radius_km: parsed.outerRadiusKm,
-    })
-    .eq('vendor_profile_id', vendorProfileId)
-    .select('vendor_profile_id');
+  const { data: saved, error } = await writeShopWork(supabase, editor, {
+    inner_radius_km: parsed.innerRadiusKm,
+    outer_radius_km: parsed.outerRadiusKm,
+  });
 
   if (error) {
     // Pre-migration (42703) — the code is live, the column is not. Say so in
@@ -97,9 +96,9 @@ export async function updateServiceRadius(
         error: 'Your free-travel distance can’t be further than the furthest you’ll travel.',
       };
     }
-    return { ok: false, error: shopSaveRefused('shop/radius-actions.ts', error, SHOP_ROW_IS_THE_OWNERS) };
+    return { ok: false, error: shopSaveRefused('shop/radius-actions.ts', error, SHOP_WORK_IS_SET_BY) };
   }
-  if (!saved?.length) return { ok: false, error: SHOP_ROW_IS_THE_OWNERS };
+  if (!saved?.length) return { ok: false, error: REACHED_NO_ROW };
 
   revalidateShopPage(vendorProfileId);
   revalidatePath('/vendor-dashboard/shop');

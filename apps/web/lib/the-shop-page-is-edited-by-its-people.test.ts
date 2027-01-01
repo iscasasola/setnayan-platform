@@ -34,7 +34,7 @@ function client(by: 'session' | 'server') {
     let columns = '';
     let write: Write | null = null;
     const answer = () => {
-      if (write) return { data: null, error: null };
+      if (write) return { data: columns ? [{ vendor_profile_id: where.vendor_profile_id }] : null, error: null };
       if (table === 'vendor_team_members') {
         if (roleUnread && columns.includes('duty')) return { data: null, error: { message: 'no answer' } };
         return { data: seats.filter((s) => !s.deactivated_at && (!where.vendor_profile_id || s.vendor_profile_id === where.vendor_profile_id)), error: null };
@@ -77,6 +77,10 @@ function client(by: 'session' | 'server') {
 }
 const A = require('../app/vendor-dashboard/actions') as typeof import('../app/vendor-dashboard/actions');
 const L = require('../app/vendor-dashboard/shop/public-line-actions') as typeof import('../app/vendor-dashboard/shop/public-line-actions');
+const R = require('../app/vendor-dashboard/shop/radius-actions') as typeof import('../app/vendor-dashboard/shop/radius-actions');
+const M = require('../app/vendor-dashboard/shop/venue-match-actions') as typeof import('../app/vendor-dashboard/shop/venue-match-actions');
+const T = require('../app/vendor-dashboard/shop/venue-type-actions') as typeof import('../app/vendor-dashboard/shop/venue-type-actions');
+const V = require('../app/vendor-dashboard/shop/visibility-actions') as typeof import('../app/vendor-dashboard/shop/visibility-actions');
 const G = require('./shop-page-edit.server') as typeof import('./shop-page-edit.server');
 
 const seat = (duty: VendorDuty, at = SHOP): Seat => ({ vendor_profile_id: at, duty, role: duty === 'shop_manager' ? 'admin' : duty === 'account_manager' || duty === 'branch_manager' ? 'agent' : 'viewer' });
@@ -322,5 +326,58 @@ test('the plan asks Marketing what it asks the owner', async () => {
   } finally {
     Object.assign(ROW, was);
     delete process.env.VENDOR_TIER_FEATURE_GATE;
+  }
+});
+
+/** What the shop takes on (1 Jan 2027): travel distances, venue fit, the kind of venue and same-day jobs. */
+const WORK: [string, () => Promise<{ ok: boolean; error?: string }>, string[]][] = [
+  ['how far', () => R.updateServiceRadius(null, form({ inner_radius_km: '10', outer_radius_km: '40' })), ['inner_radius_km', 'outer_radius_km']],
+  ['venue fit', () => M.updateVenueMatching(null, form({ compatible_venue_settings: 'garden', compatible_ceremony_types: 'catholic' })), ['compatible_ceremony_types', 'compatible_venue_settings']],
+  ['the kind of venue', () => T.updateVenueType(null, form({ venue_type: 'garden' })), ['venue_type']],
+  // The old form: it posts both boxes, whoever saves.
+  ['same-day jobs', () => V.updateVisibilityPreferences(null, form({ visibility_fields_present: '1', same_day_available: 'on', social_feature_opt_out: 'on' })), ['same_day_available', 'updated_at']],
+];
+
+test('what the shop takes on is set by the owner or a Shop Manager, and by nobody else', async () => {
+  for (const [name, save, columns] of WORK) {
+    as({ owns: [SHOP] });
+    assert.equal((await save()).ok, true, `${name}: the owner`);
+    assert.deepEqual(writes.map((w) => [w.by, w.where.vendor_profile_id, w.where.user_id]), [['session', SHOP, ME]], `${name}: the owner’s own session, on the owner’s own row`);
+
+    as({ seats: [seat('shop_manager')] });
+    assert.equal((await save()).ok, true, `${name}: a Shop Manager`);
+    assert.deepEqual(writes.map((w) => [w.by, w.where.vendor_profile_id, Object.keys(w.row).sort()]), [['server', SHOP, columns]], `${name}: these columns, this shop`);
+
+    for (const duty of ['marketing', 'account_manager', 'branch_manager', 'event_crew', 'helper'] as const) {
+      as({ seats: [seat(duty)] });
+      const r = await save();
+      assert.deepEqual([r.ok, writes.length], [false, 0], `${name}: ${duty}`);
+      assert.match(r.error ?? '', /owner or a Shop Manager/, `${name}: ${duty} reads who sets it`);
+    }
+    for (const who of [{ seats: [{ ...seat('shop_manager'), deactivated_at: '2026-12-01' }] }, { seats: [seat('shop_manager')], unread: true }, {}]) {
+      as(who);
+      assert.deepEqual([(await save()).ok, writes.length], [false, 0], `${name}: a paused seat, a role not read, nobody`);
+    }
+  }
+});
+
+test('the social pages’ consent is the owner’s: a Shop Manager’s save neither gives nor takes it', async () => {
+  for (const ticked of [true, false]) {
+    const save = () => V.updateVisibilityPreferences(null, form({ visibility_fields_present: '1', ...(ticked ? { social_feature_opt_out: 'on' } : {}) }));
+    as({ seats: [seat('shop_manager')] });
+    const r = await save();
+    assert.equal(r.ok && r.socialFeatureOptOut, null, 'the card keeps what it showed');
+    assert.equal(writes.length, 1);
+    assert.ok(!('social_feature_opt_out' in writes[0]!.row), 'nothing about the consent in the write');
+    as({ owns: [SHOP] });
+    await save();
+    assert.equal(writes[0]!.row.social_feature_opt_out, ticked, 'the owner’s own word, both ways');
+  }
+  as({});
+  const manager = { ok: true, vendorProfileId: SHOP, userId: ME, owned: false, manages: true } as const;
+  for (const column of ['social_feature_opt_out', 'tier_state', 'business_name', 'tagline']) {
+    const r = await G.writeShopWork(client('session') as never, manager, { venue_type: 'garden', [column]: 'x' });
+    assert.ok(r.error, column);
+    assert.equal(writes.length, 0, column);
   }
 });

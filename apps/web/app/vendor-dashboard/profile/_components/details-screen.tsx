@@ -272,6 +272,7 @@ export function DetailsScreen({
                   isVerified={d.isVerified}
                   isPaidTier={d.tier != null && d.tier !== 'free'}
                   alreadyFeatured={d.socialAlreadyFeatured}
+                  owned={seat.owned}
                 />
               ) : (
                 // 🪪 Refused, the card is not drawn with its switches OFF and a Save that would write OFF (A5-G5-05).

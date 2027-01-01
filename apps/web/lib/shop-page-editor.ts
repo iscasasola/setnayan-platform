@@ -29,6 +29,9 @@ export const OWNER_ONLY_DETAIL = 'Only the shop’s owner can change this.';
 /** Said on the Shop face, in place of the pens for the name, the logo and the details. */
 export const DETAILS_ARE_THE_OWNERS = 'Only the shop’s owner can change the name, the logo and the details.';
 
+/** Travel distances, venue fit, the kind of venue and same-day jobs: said to whoever doesn't set them. */
+export const SHOP_WORK_IS_SET_BY = 'The shop’s owner or a Shop Manager sets this. Nothing was changed.';
+
 /** What this login may do on the shop's page. A page that wasn't handed one draws the owner's view. */
 export type ShopPageSeat = {
   /** The cover, About, the page's look and the Portfolio's order and videos. */

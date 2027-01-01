@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { resolveActiveShop, SHOP_UNREADABLE } from '@/lib/active-shop';
-import { SHOP_PAGE_NOT_YOURS, SHOP_PAGE_OTHER_SHOP, SHOP_PAGE_ROLE_UNREAD, type ShopPageSeat } from '@/lib/shop-page-editor';
+import { SHOP_PAGE_NOT_YOURS, SHOP_PAGE_OTHER_SHOP, SHOP_PAGE_ROLE_UNREAD, SHOP_WORK_IS_SET_BY, type ShopPageSeat } from '@/lib/shop-page-editor';
 import { shopWriter } from '@/lib/shop-words.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -88,4 +88,44 @@ export async function writeShopPage(
     .update(row)
     .eq('vendor_profile_id', editor.vendorProfileId);
   return editor.owned ? await write.eq('user_id', editor.userId) : await write;
+}
+
+/** What the shop takes on: a Shop Manager's to set, as the shop's days are. The social pages' consent is the owner's and is
+ *  left out on purpose: a save for somebody else can't carry it. */
+export const SHOP_WORK_COLUMNS: ReadonlySet<string> = new Set([
+  'inner_radius_km',
+  'outer_radius_km',
+  'compatible_venue_settings',
+  'compatible_ceremony_types',
+  'venue_type',
+  'same_day_available',
+  'updated_at',
+]);
+const OWNERS_CONSENT = 'social_feature_opt_out';
+
+/** The owner or a Shop Manager of the shop this login is standing in; a role that couldn't be read writes nothing. */
+export async function resolveShopWorkEditor(supabase: SupabaseClient, userId: string): Promise<ShopPageEditor | { ok: false; error: string }> {
+  const editor = await resolveShopPageEditor(supabase, userId);
+  if (!editor.ok) return editor.error === SHOP_PAGE_NOT_YOURS ? { ok: false, error: SHOP_WORK_IS_SET_BY } : editor;
+  return editor.manages ? editor : { ok: false, error: SHOP_WORK_IS_SET_BY };
+}
+
+/** The one write of those settings. `data` is the rows it reached: none means that nothing was saved. */
+export async function writeShopWork(
+  session: SupabaseClient,
+  editor: ShopPageEditor,
+  patch: Record<string, unknown>,
+  server: () => SupabaseClient = createAdminClient,
+): Promise<{ data: unknown[] | null; error: { code?: string; message: string } | null }> {
+  const other = Object.keys(patch).filter((c) => !SHOP_WORK_COLUMNS.has(c) && !(editor.owned && c === OWNERS_CONSENT));
+  if (other.length > 0 || !editor.manages) {
+    const error = { code: '42501', message: 'a column or a person that is not this save’s' };
+    logQueryError('writeShopWork', error, { vendor_profile_id: editor.vendorProfileId });
+    return { data: null, error };
+  }
+  const write = (editor.owned ? session : server())
+    .from('vendor_profiles')
+    .update(patch)
+    .eq('vendor_profile_id', editor.vendorProfileId);
+  return await (editor.owned ? write.eq('user_id', editor.userId) : write).select('vendor_profile_id');
 }

@@ -50,6 +50,8 @@ export const LIST_STATE_TONE: Readonly<Record<ListState, 'pay' | 'good' | 'wait'
 };
 
 export type ListRow = {
+  /** They joined and stand at the door: the row opens the hosts' answer, not their own record of them. */
+  waitsForYou?: true;
   vendorId: string;
   name: string;
   photoUrl: string | null;
@@ -287,7 +289,7 @@ export function buildMyList(args: {
           ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
           ...(state === 'booked' && args.noPriceVendorIds?.has(v.vendorId) ? { line: LIST_WORDS.bookedNoPrice } : {}),
-          ...(atTheDoor ? { line: LIST_WORDS.waitsForYou } : {}),
+          ...(atTheDoor ? { line: LIST_WORDS.waitsForYou, waitsForYou: true as const } : {}),
           ...(left ? { line: leftLine(args.leftPaidPhp?.get(v.vendorId) ?? null) } : {}),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,

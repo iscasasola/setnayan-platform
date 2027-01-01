@@ -77,7 +77,7 @@ export function MoodBoardRead({ why, facts, photoBoard }: { why: string; facts: 
               <TemplateRows>
                 {byPart.map((p) => (
                   <li key={p.part} className="space-y-2 py-3">
-                    <b className="block text-[15px] font-semibold text-ink">{p.part}</b>
+                    <b className="block text-sn-lg font-semibold text-ink">{p.part}</b>
                     <span className="flex flex-wrap gap-2">
                       {p.urls.map((url) => (
                         // eslint-disable-next-line @next/next/no-img-element

@@ -74,20 +74,14 @@ export type SetGuestAccessResult =
   | { ok: false; error: string };
 
 type AccessGuest = { guest_id: string; email: string | null; role: string; person_id: string | null; first_name: string };
-type AccessGates = { ok: true; admin: ReturnType<typeof createAdminClient>; user: { id: string }; guest: AccessGuest } | { ok: false; error: string };
 
-/** Who may press, and for whom: a host, and a guest still on the list who isn't the creator. `gives` = what the press would give them. */
-async function accessGates(eventId: string, guestId: string, gives: string | null): Promise<AccessGates> {
-  const helperRefusal = await limitedHelperRefusal(eventId, null);
-  if (helperRefusal) return { ok: false, error: helperRefusal };
-
+/** Only a co-host changes access. Read under RLS: the caller's own row. */
+async function signedInHost(eventId: string): Promise<{ ok: true; userId: string } | { ok: false; error: string }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in.' };
-
-  // Only a co-host changes access. Read under RLS: the caller's own row.
   const { data: me } = await supabase
     .from('event_members')
     .select('member_type')
@@ -95,27 +89,28 @@ async function accessGates(eventId: string, guestId: string, gives: string | nul
     .eq('user_id', user.id)
     .eq('member_type', 'couple')
     .maybeSingle();
-  if (!me) return { ok: false, error: 'Only a co-host can change who has access.' };
+  return me ? { ok: true, userId: user.id } : { ok: false, error: 'Only a co-host can change who has access.' };
+}
 
-  const admin = createAdminClient();
-  // Setting access back to None takes something away, and stays open.
-  const asking = gives ? await letInFirstRefusal(admin, eventId, [guestId], gives) : null;
-  if (asking) return { ok: false, error: asking };
-  const { data: guest } = await admin
+/** A guest still on the list, and not the event's creator. */
+async function guestForAccess(
+  admin: ReturnType<typeof createAdminClient>,
+  eventId: string,
+  guestId: string,
+): Promise<{ ok: true; guest: AccessGuest } | { ok: false; error: string }> {
+  const { data } = await admin
     .from('guests')
     .select('guest_id, event_id, email, role, person_id, first_name')
     .eq('guest_id', guestId)
     .eq('event_id', eventId)
     .is('deleted_at', null)
     .maybeSingle();
-  if (!guest) return { ok: false, error: 'That guest is no longer on the list.' };
-  const g = guest as AccessGuest;
-
-  const isCreator = await guestIsCreator(admin, eventId, g.guest_id, g.person_id);
-  if (isCreator) {
+  if (!data) return { ok: false, error: 'That guest is no longer on the list.' };
+  const guest = data as AccessGuest;
+  if (await guestIsCreator(admin, eventId, guest.guest_id, guest.person_id)) {
     return { ok: false, error: 'The person who created the event is always the host.' };
   }
-  return { ok: true, admin, user, guest: g };
+  return { ok: true, guest };
 }
 
 export async function setGuestAccess(
@@ -123,10 +118,19 @@ export async function setGuestAccess(
   guestId: string,
   level: GuestAccessLevel,
 ): Promise<SetGuestAccessResult> {
+  const helperRefusal = await limitedHelperRefusal(eventId, null);
+  if (helperRefusal) return { ok: false, error: helperRefusal };
   if (!LEVELS.includes(level)) return { ok: false, error: 'Pick an access level.' };
-  const gate = await accessGates(eventId, guestId, level === 'none' ? null : 'give them access');
-  if (!gate.ok) return gate;
-  const { admin, user, guest: g } = gate;
+  const host = await signedInHost(eventId);
+  if (!host.ok) return host;
+
+  const admin = createAdminClient();
+  // Setting access back to None takes something away, and stays open.
+  const asking = level === 'none' ? null : await letInFirstRefusal(admin, eventId, [guestId], 'give them access');
+  if (asking) return { ok: false, error: asking };
+  const found = await guestForAccess(admin, eventId, guestId);
+  if (!found.ok) return found;
+  const g = found.guest;
 
   const { data: seatRow } = await admin
     .from('event_moderators')
@@ -173,7 +177,7 @@ export async function setGuestAccess(
           permissions_json: permissions,
           user_id: null,
           accepted_at: null,
-          invited_by_user_id: user.id,
+          invited_by_user_id: host.userId,
           invitation_email: g.email,
           updated_at: now,
         })
@@ -184,7 +188,7 @@ export async function setGuestAccess(
         guest_id: guestId,
         role_subtype: kind,
         permissions_json: permissions,
-        invited_by_user_id: user.id,
+        invited_by_user_id: host.userId,
         invitation_email: g.email,
         invitation_sent_at: now,
         user_id: null,
@@ -232,11 +236,18 @@ export async function setGuestAccess(
  * hosts picked, here or on another screen, stands (`writeHelperLink`). The link is not in the answer; the hosts' own page reads it.
  */
 export async function makeHelperLink(eventId: string, guestId: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const gate = await accessGates(eventId, guestId, 'send them a link');
-  if (!gate.ok) return gate;
-  const made = await writeHelperLink(gate.admin, eventId, guestId, generateInvitationToken);
+  const helperRefusal = await limitedHelperRefusal(eventId, null);
+  if (helperRefusal) return { ok: false, error: helperRefusal };
+  const host = await signedInHost(eventId);
+  if (!host.ok) return host;
+  const admin = createAdminClient();
+  const asking = await letInFirstRefusal(admin, eventId, [guestId], 'send them a link');
+  if (asking) return { ok: false, error: asking };
+  const found = await guestForAccess(admin, eventId, guestId);
+  if (!found.ok) return found;
+  const made = await writeHelperLink(admin, eventId, guestId, generateInvitationToken);
   if (made === 'not_waiting')
-    return { ok: false, error: `${gate.guest.first_name} isn’t waiting to join as a helper. Reload the page to see what changed.` };
+    return { ok: false, error: `${found.guest.first_name} isn’t waiting to join as a helper. Reload the page to see what changed.` };
   if (made === 'failed') return { ok: false, error: 'We couldn’t make the link. Try again.' };
   revalidatePath(`/dashboard/${eventId}/details`);
   return { ok: true };

@@ -122,10 +122,10 @@ test('two hosts at once: the second keeps the first one’s link', async () => {
 
 test('the press is the hosts’ only, writes no pick and answers without the link', () => {
   const src = read('app/dashboard/[eventId]/guests/[guestId]/access-actions.ts');
-  const gates = src.slice(src.indexOf('async function accessGates'), src.indexOf('export async function setGuestAccess'));
-  for (const must of ["eq('member_type', 'couple')", 'limitedHelperRefusal(', 'letInFirstRefusal(', "is('deleted_at', null)", 'guestIsCreator(']) assert.ok(gates.includes(must), must);
   const press = src.slice(src.indexOf('export async function makeHelperLink'), src.indexOf('async function guestIsCreator'));
-  assert.ok(press.indexOf('accessGates(') < press.indexOf('writeHelperLink('));
+  const write = press.indexOf('writeHelperLink(');
+  for (const must of ['limitedHelperRefusal(', 'signedInHost(', 'letInFirstRefusal(', 'guestForAccess(']) assert.ok(press.indexOf(must) > 0 && press.indexOf(must) < write, must);
+  assert.match(src.slice(src.indexOf('async function signedInHost'), src.indexOf('async function guestForAccess')), /eq\('member_type', 'couple'\)/);
   assert.doesNotMatch(press, /\.update\(|\.insert\(|setGuestAccess|invitation_token/);
 });
 

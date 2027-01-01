@@ -33,7 +33,8 @@ import {
   type PersonRow,
 } from '@/lib/people-with-access';
 import { setDelegateArea, removeHost } from '@/app/dashboard/[eventId]/hosts/actions';
-import { makeHelperLink, setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
+import { setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
+import { makeHelperLink } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
 import { BOARD_ON_THEIR_PAGE_LINE, SEATS_WAIT_LINE, SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ClaimAccessCard } from '@/app/dashboard/[eventId]/access-requests/_components/claim-access-card';

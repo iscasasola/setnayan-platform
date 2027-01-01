@@ -1088,6 +1088,7 @@ function VenueSlotBody({
             initialAddress={slot.address}
             initialPin={slot.pin}
             hideHints
+            placeName={slot.typed}
             pinLocked={door === 'shop' && slot.booked ? shopPinLine(slot.booked.name, slot.booked.pinned) : null}
             onChange={(next) => onTyped({ typed: latest.current.typed, address: next.address, pin: next.pin })}
           />

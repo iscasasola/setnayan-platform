@@ -1844,6 +1844,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                   eventId={eventId}
                   vendorId={ev.vendor_id}
                   vendorName={displayName}
+                  hasShop={Boolean(ev.marketplace_vendor_id)}
                   redirectToHomeOnSuccess
                   variant="cta"
                 />
@@ -2125,7 +2126,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       acceptedQuoteTotalCentavos={acceptedQuote?.totalCentavos ?? null}
       paymentDoor={itemizationDoor}
       // Its lines and payments are the hosts' to write; everybody else reads them.
-      readOnly={!isHost}
+      // Hosts who left them have nothing more to agree on or to add either.
+      readOnly={!isHost || left}
+      ended={left || hasEnded}
     />
   ) : null;
   // 🤝 Registered after the event: the card says one line; no asks, no schedule, no progress to pay through.
@@ -2276,7 +2279,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             })}
           </ol>
           {stage === null ? (
-            <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet.{isHost ? ' Log a payment above as money moves.' : null}</p>
+            <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet.{isHost && !hasEnded ? ' Log a payment above as money moves.' : null}</p>
           ) : null}
         </TemplateSection>
         )}
@@ -2315,7 +2318,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         */}
         {policyAck ? <ReservationTermsAck ack={policyAck} vendorName={displayName} /> : null}
 
-        <ChatReadOnly value={!isHost}>
+        {left && changeOrders.length === 0 ? null : <ChatReadOnly value={!isHost || left}>
           <ChangeOrderTrail
             eventId={eventId}
             vendorId={ev.vendor_id}
@@ -2327,7 +2330,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             chatHref={chatThread ? routes.dashboard.messages.detail(eventId, chatThread.thread_id) : null}
             noShop={!ev.marketplace_vendor_id}
           />
-        </ChatReadOnly>
+        </ChatReadOnly>}
 
         {/* 📦 The Delivery Handover moved to Files (walk 13 Nov 2026, F-W1-71) — see `pickedBodies.files`. */}
 
@@ -2343,7 +2346,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
 
         {itemization ? (
           itemization
-        ) : !isHost ? (
+        ) : !isHost || left ? (
           <TemplateEmpty data="milestones">No payment milestones added yet.</TemplateEmpty>
         ) : (
           <TemplateEmpty data="milestones">
@@ -2827,7 +2830,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         </section>
       ) : null;
 
-  const paymentModeSection = paidOnMainLine || (!showManualCosting && !packagePrice) ? quoteCostingSection : (
+  // The hosts left them: the price stands as it was agreed, and there is nothing to change on it.
+  const paymentModeSection = left ? null : paidOnMainLine || (!showManualCosting && !packagePrice) ? quoteCostingSection : (
         <section
           aria-labelledby="costing-heading"
           className="rounded-2xl border border-ink/10 bg-raised/60 p-5 sm:p-6"

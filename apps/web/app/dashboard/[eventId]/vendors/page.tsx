@@ -2320,6 +2320,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       firstOpen={typeof sp.team === 'string' && sp.team ? sp.team : null}
       // A delegate the host kept out of the Schedule reads no moments — their rows draw no call-time line.
       scheduleShared={!isDelegateWithoutArea(viewer, 'schedule')}
+      moneyHidden={isDelegateWithoutArea(viewer, 'budget')}
       face={face}
     />
   );

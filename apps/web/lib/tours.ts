@@ -1954,8 +1954,8 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'guests-views',
           /* 🗂 R1 (owner 2026-10-28): the RSVP settings moved here from the Event Hub's Studio — the tour says where. */
-          title: 'List, Map and ⚙',
-          body: 'List is everyone. Map groups them by side, role or group. ⚙ holds your RSVP — what it asks and the reply-by date.',
+          title: 'Guests, Plan and ⚙',
+          body: 'Guests is everyone you invited. Plan, when your event has one, is where they sit. ⚙ holds your RSVP — what it asks and the reply-by date.',
         },
         {
           anchor: 'guests-counts',
@@ -1970,7 +1970,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'guests-sort',
           title: 'Sort, select, add',
-          body: 'Group the list by role, last name, side, group or reply. Select picks several at once. The other ways to add a guest are here too.',
+          body: 'See your guests as a list or a map, and group them by role, last name, side, group or reply. Select picks several at once. The other ways to add a guest are here too.',
         },
       ],
       finale: {

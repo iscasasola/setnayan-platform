@@ -16,6 +16,7 @@
  *     No iframe per tile — the words and the picture the section already has.
  */
 import { entourageWord } from '@/lib/entourage-word';
+import { WEDDING_LOOK_SAMPLE_WORDS, type LookSampleWords } from '@/lib/hub-part-words';
 import { isWidgetType, widgetInPhase, type InvitationWidgetRow, type LifecyclePhase, type WidgetType } from '@/lib/invitation-widgets';
 import { stageRowOrder, stdShows, storedStdLead, type StdLead } from '@/lib/stage-scenes';
 import { PUBLIC_STAGE_ORDER } from '@/lib/public-site-stage-labels';
@@ -96,6 +97,8 @@ const firstLine = (s: unknown, max = 70): string | undefined => {
 export function buildMakerNavigatorData(input: {
   plan: Omit<MakerStageInput, 'stage'>;
   sectionRows: readonly InvitationWidgetRow[];
+  /** The cover tile's line on top, in this event's words (`lookSampleWords`). Absent: a wedding's. */
+  sampleWords?: LookSampleWords;
   tint: MakerNavigatorData['tint'];
   facts: {
     names: string | null;
@@ -123,7 +126,7 @@ export function buildMakerNavigatorData(input: {
   const minis: Record<string, SceneMini> = {};
 
   minis['f:hero'] = {
-    eyebrow: 'Together with their families',
+    eyebrow: (input.sampleWords ?? WEDDING_LOOK_SAMPLE_WORDS).eyebrow ?? undefined,
     title: facts.names ?? 'Your names',
     line: facts.dateLabel ?? undefined,
     photoUrl: facts.heroPhotoUrl ?? undefined,

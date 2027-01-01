@@ -238,6 +238,12 @@ test('the page’s photos: what the page showed goes with the list, and the answ
       assert.deepEqual(calls[0]!.args, { p_vendor_profile_id: SHOP, p_refs: [PHOTO('a')], p_spend_ref: calls[0]!.args.p_spend_ref, p_seen: [PHOTO('a'), PHOTO('b')] });
       for (const w of writes) assert.deepEqual(Object.keys(w.row), ['updated_at'], 'the list is written beside its one step');
     }
+    // A photo taken away while the page was open isn't counted as one added.
+    as({ seats: [seat('marketing')] });
+    commits = [{ data: { status: 'ok', kept: 0, gone: 1, others: 0 }, error: null }];
+    const one = await A.updateVendorProfileField(null, photos([PHOTO('a'), PHOTO('taken'), PHOTO('new')], [PHOTO('a'), PHOTO('b'), PHOTO('taken')]));
+    assert.ok(one.ok);
+    assert.deepEqual(one.portfolio, { added: 1, kept: 0, gone: 1, others: 0 });
     // A file of another shop never reaches the save.
     as({ seats: [seat('marketing')] });
     await A.updateVendorProfileField(null, photos([PHOTO('a'), PHOTO('x', OTHER)], [PHOTO('a')]));

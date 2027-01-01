@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { buildBudgetList } from './budget-page-view';
 import {
   computeEventMoney,
   checkMoneyInvariant,
@@ -214,6 +215,10 @@ test('added by hand and paid before a price is typed: counted as paid, never "pa
   const gift = computeEventMoney(base({ vendors: [vendor({ ...row, total_cost_php: 0 })], payments: pay }));
   assert.equal(gift.overpaid, 5000);
   assert.ok(!gift.warnings.some((w) => w.code === 'committed_without_price'));
+  for (const payments of [pay, []]) {
+    const list = buildBudgetList(computeEventMoney(base({ vendors: [vendor({ ...row, total_cost_php: 0 })], payments }))).suppliers!;
+    assert.deepEqual(list.map((r) => [r.vendorId, r.agreedPhp, r.paidPhp, r.owedPhp, r.noAgreedTotal ?? false]), [['g', 0, payments.length * 5000, 0, false]], 'a gift is in the list at ₱0, with what was paid');
+  }
   // With a price, more than it is still said.
   const over = computeEventMoney(base({ vendors: [vendor({ ...row, total_cost_php: 4000 })], payments: pay }));
   assert.equal(over.overpaid, 1000);

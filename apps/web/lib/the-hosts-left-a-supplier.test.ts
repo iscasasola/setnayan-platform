@@ -35,7 +35,7 @@ const list = (leftPaidPhp: ReadonlyMap<string, number | null> | undefined, link?
     payHrefByVendorId: {},
     starredVendorIds: new Set(),
     leftPaidPhp,
-    ...(link ? { inviteStatusByVendorId: { lake: { key: link, line: 'Link sent today', tone: 'warn' as const } } } : {}),
+    ...(link ? { inviteStatusByVendorId: { lake: { key: link, line: 'Link made today', tone: 'warn' as const } } } : {}),
   }).groups[0]!.rows[0]!;
 
 test('a link sent before they left is not said on the row; that they joined is', () => {

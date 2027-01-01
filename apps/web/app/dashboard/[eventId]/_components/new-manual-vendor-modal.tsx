@@ -55,7 +55,7 @@ import { SupplierConnectPanel } from './supplier-connect-panel';
 import { ServicesCoveredPicker } from './services-covered-picker';
 import { PaymentPlanRows } from './payment-plan-rows';
 import type { CoverCatalogFolder } from '@/lib/shortlist-taxonomy';
-import { OWN_RECORD_PILL } from '@/lib/add-your-own';
+import { OWN_RECORD_BOOKED_PILL, OWN_RECORD_PILL } from '@/lib/add-your-own';
 import { InfoTip } from '@/app/_components/info-tip';
 import { RecordCardFolds, recordLines } from './record-card-folds';
 import { CardStart } from '@/app/vendor-dashboard/services/_components/card-start';
@@ -689,7 +689,7 @@ function ManualVendorSheet({
                   {nameQuery.trim() || edit.name || 'Supplier'}
                 </h2>
                 <span data-own-record-pill="" className={`text-[12.5px] font-medium ${edit.claimAsk ? 'text-success-800 dark:text-success-200' : 'text-warn-800 dark:text-warn-200'}`}>
-                  <InfoTip label={edit.claimAsk ? '✓ Joined through your link' : OWN_RECORD_PILL} align="start" ariaLabel="About this record">
+                  <InfoTip label={edit.claimAsk ? '✓ Joined through your link' : edit.booked ? OWN_RECORD_BOOKED_PILL : OWN_RECORD_PILL} align="start" ariaLabel="About this record">
                     {edit.claimAsk
                       ? 'They joined Setnayan through your link — approve them and their card, price and plan become theirs; what you see here came from your record.'
                       : 'Your own record of what you agreed with them — not a booking on Setnayan. Suppliers you add yourself aren’t verified by Setnayan; we add them free so you can manage your whole plan in one place 💛 — just vet them yourself before booking.'}
@@ -718,7 +718,7 @@ function ManualVendorSheet({
               (the approved prototype's words, 2026-10-10) — said, not boxed. */}
           {edit ? (
             <p data-own-record-pill="" className="mt-1 text-[12.5px] font-medium text-warn-800 dark:text-warn-200">
-              {OWN_RECORD_PILL}
+              {edit.booked ? OWN_RECORD_BOOKED_PILL : OWN_RECORD_PILL}
             </p>
           ) : null}
         </header>

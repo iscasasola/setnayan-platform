@@ -42,6 +42,7 @@ export async function BookedSlot({
   rows,
   facts,
   scheduleShared = true,
+  moneyHidden = false,
   firstOpen = null,
   face = null,
 }: {
@@ -56,6 +57,8 @@ export async function BookedSlot({
    * not drawn at all, rather than "No call time yet" over moments they simply cannot see.
    */
   scheduleShared?: boolean;
+  /** The viewer has no Budget & payments: no row asks for a price or a payment. */
+  moneyHidden?: boolean;
   /** 🔗 Open on this supplier's row (`?team=`) — the invite nudge lands on their claim door. */
   firstOpen?: string | null;
 }) {
@@ -103,6 +106,7 @@ export async function BookedSlot({
     rows,
     facts,
     money: list.suppliers,
+    moneyHidden,
     plans,
     rooms,
     dateChange: dateChange.ok ? dateChange.view : null,

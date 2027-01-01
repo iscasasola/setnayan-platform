@@ -151,13 +151,13 @@ function guest(over: Partial<GuestRow> = {}): GuestRow {
   } as unknown as GuestRow;
 }
 
-async function paintCard(over: Partial<GuestRow>): Promise<string> {
+async function paintCard(over: Partial<GuestRow>, hasSides = true): Promise<string> {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const { GuestCardBody } = await import('./guest-card-body');
   const { TEMPLATE_KIT } = await import('./guest-card-template-kit');
   const data = {
-    isCouple: false, hasSides: false, availableRoles: ['guest'], groupOptions: ['other'], isIncWedding: false, showTeaCeremony: false,
+    isCouple: false, hasSides, availableRoles: ['guest'], groupOptions: ['other'], isIncWedding: false, showTeaCeremony: false,
     plusOneLines: [], plusOneGuestId: null, initialInvited: [] as string[], seatedAt: null, customGroups: [] as Array<{ label: string }>,
     recordedAt: null, access: null, canManageAccess: true, offersThisIsMe: false, nameLinked: false, linkedAccount: null, profileName: null,
     roleNames: {}, tables: null, seatTableId: null, groupChoices: null, guest: guest(over),
@@ -193,6 +193,12 @@ test('2 · the card’s Tab order IS its row order: Title → First → … → 
   assert.deepEqual(walk(basicOpen, 'name_title', 1).slice(0, 7), ['name_title', ...NAME_ROWS], 'Basic Info’s rows are not in the name’s order');
   assert.deepEqual(walk(basicOpen, 'first_name', -1), ['first_name', 'name_title'], 'Shift+Tab from First is not the Title');
   assert.equal(walk(basicOpen, 'mobile', 1)[1], 'rsvp_status', 'from Mobile, Tab does not go on to the open group (shut ones skipped)');
+});
+
+test('2a · a birthday with no chapter on its invitation asks no "Invited to": Tab goes from the reply to the meal', async () => {
+  const rows = paintedRows(await paintCard({ guest_note: 'See you!', mobile: '0917 555 0101' }, false));
+  assert.ok(!rows.some((r) => r.field === 'invited_to'), 'the five wedding words are back on a birthday’s card');
+  assert.deepEqual(walk(rows, 'rsvp_status', 1), ['rsvp_status', 'meal_preference', 'dietary_restrictions']);
 });
 
 test('2b · with every group shut — Basic Info too — nothing in a shut group is ever a stop', async () => {

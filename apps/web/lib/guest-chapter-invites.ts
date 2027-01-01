@@ -131,13 +131,13 @@ export async function readInviteTagsByGuest(client: Client, eventId: string): Pr
 /**
  * 🎉 THE GUESTS FILTER'S "INVITED TO" MODEL (owner 30 Nov, mirrors the guest card — `lib/guest-invited-model.ts`): the
  * event's chapters on the invitation, who was taken off each, and each guest's answer per chapter. An event with no
- * chapter on its invitation answers the five-word model. `null` = a read was refused: the filter row is then not drawn,
- * never drawn from a half-read model.
+ * chapter on its invitation answers the five-word model on a wedding (`fiveWords`), and nothing on any other event: its
+ * card doesn't ask them either. `null` = nothing to filter by, or a read was refused: the filter row is then not drawn.
  */
-export async function readInvitedModel(client: Client, eventId: string): Promise<InvitedModel | null> {
+export async function readInvitedModel(client: Client, eventId: string, fiveWords: boolean): Promise<InvitedModel | null> {
   const chapters = await readInvitationChapterList(client, eventId);
   if (!chapters) return null;
-  if (chapters.length === 0) return FIVE_WORD_MODEL;
+  if (chapters.length === 0) return fiveWords ? FIVE_WORD_MODEL : null;
   const [off, replies] = await Promise.all([readEventNotInvited(client, eventId), readEventChapterReplies(client, eventId)]);
   if (!off || !replies) return null;
   const on = new Set(chapters.map((c) => c.block_id));

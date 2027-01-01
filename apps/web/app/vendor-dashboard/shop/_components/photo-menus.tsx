@@ -103,7 +103,7 @@ export function CoverPhotoMenu({ coverUrl, facts, chooseHref }: { coverUrl: stri
           </Link>
         </li>
       </ul>
-      {facts ? null : <p className="pt-2 text-[12.5px] text-ink/70">{PHOTOS_ARE_ADDED_BY}</p>}
+      {facts ? null : <p className="pt-2 text-sn-md text-ink/70">{PHOTOS_ARE_ADDED_BY}</p>}
       <p className="pt-2 text-[12.5px] text-ink/70">Your cover goes live when you Apply on Your page.</p>
     </div>
   );

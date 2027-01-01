@@ -5,7 +5,7 @@
 - A supplier added by hand has no Message button on their own page (it opened an empty list) and no door to the page already open.
 - "The next payment has no set amount yet" instead of "No payment amount is set yet" beside a price.
 - Under a payment that waits: "Something wrong? Remove it and record again."
-- A host without an account yet is shown as "No account yet", not as a stand-in address.
+- A host without an account yet is shown as "No account yet", not as a stand-in address; an invitation they send says "A host invited you".
 - The open chat draws the shop's answer as it comes. Accepting a quote says it accepts the price and books nothing.
 
 SPEC IMPACT: None

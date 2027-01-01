@@ -142,7 +142,7 @@ export function timeWords(hhmm: string | null): string | null {
 /** The date's ladder: Year → Month → Day → Time (a rung is lit when known; the Day names who holds it). */
 export function dateLadder(
   d: Pick<DateSheetData, 'date' | 'precision' | 'ceremonyTime' | 'bookedNames' | 'bookedDay'> &
-    Partial<Pick<DateSheetData, 'endDate' | 'days' | 'options' | 'timeWord'>>,
+    Partial<Pick<DateSheetData, 'endDate' | 'days' | 'options' | 'timeWord' | 'bookedShops'>>,
 ): LadderRung[] {
   const at = d.date ? utc(d.date) : null;
   const p = d.precision;
@@ -187,7 +187,7 @@ export function dateLadder(
   // Only the day the booking holds is "held by" it — a drafted day nobody booked is not (batch-5 walk W2).
   const heldBy =
     d.bookedNames.length > 0 && p === 'day' && !!d.date && !!d.bookedDay && d.date.slice(0, 10) === d.bookedDay.slice(0, 10)
-      ? `held by ${d.bookedNames[0]}’s booking`
+      ? `held by ${d.bookedShops?.[0] ?? d.bookedNames[0]}’s booking`
       : null;
   return [
     { key: 'year', on: !!at, label: 'Year', value: at ? String(at.getUTCFullYear()) : 'not yet' },

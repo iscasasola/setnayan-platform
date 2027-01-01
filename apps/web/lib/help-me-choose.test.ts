@@ -132,6 +132,7 @@ test('the ladders say what is known, and a typed place says it is for guests', (
   assert.equal(savedDateNoteFor([], [], true), savedDateNote(0));
   assert.match(heldDateLine(['Tito Boy Band'], []), /^Tito Boy Band is not on Setnayan, so tell them yourself/);
   assert.doesNotMatch(heldDateLine(['Seda Vertis North'], ['Seda Vertis North']), /tell them yourself/);
+  assert.match(dateLadder({ date: '2027-08-14', precision: 'day', ceremonyTime: null, bookedNames: all, bookedShops: ['Seda Vertis North'], bookedDay: '2027-08-14' })[2]!.note!, /^held by Seda Vertis North/);
   // The time is the start of any event that is not a wedding.
   const debut = (at: string | null) => dateLadder({ date: '2027-08-07', precision: 'day', ceremonyTime: at, bookedNames: [], bookedDay: null, timeWord: 'start' })[3]!.value;
   assert.equal(debut(null), 'after the day');

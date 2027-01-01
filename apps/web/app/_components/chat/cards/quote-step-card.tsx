@@ -8,7 +8,7 @@
  * How they pay — priced by the maker's own resolvers (`lib/quote-receipt.ts`).
  *
  * Owner, 8–9 Nov, all still held: only the supplier edits the price; the paid quotation is the FLOOR ("Can't go below
- * ₱X — what they paid for. Add something to swap."); a change is a NEW VERSION the hosts accept again; no lifetime
+ * ₱X, the price you agreed, because a payment is already confirmed. Add something to swap."); a change is a NEW VERSION the hosts accept again; no lifetime
  * quotation (Valid until is required — it opens FILLED and is shown, cut 7).
  *
  * Send posts the SHIPPED writer (`sendCustomProposalFromChat`): supersede + the quote card + accept again. The plan

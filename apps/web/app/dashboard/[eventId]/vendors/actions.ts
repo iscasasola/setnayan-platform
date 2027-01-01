@@ -5492,7 +5492,7 @@ export async function raiseChangeOrder(
     revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');
     return words ? { status: 'error', message: words } : { status: 'ok' };
   }
-  if (insertErr) return notSaved('raiseChangeOrder', insertErr, floorFlagWords(floorFlagOf(insertErr.message), 'ask', 'hosts') ?? NOT_SENT);
+  if (insertErr) return notSaved('raiseChangeOrder', insertErr, floorFlagWords(floorFlagOf(insertErr.message), 'ask') ?? NOT_SENT);
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
@@ -5574,7 +5574,7 @@ export async function respondChangeOrder(
           p_reason: nullIfBlank(formData.get('reason')),
         });
   if (error) {
-    const under = floorFlagWords(floorFlagOf(error.message), 'accept', 'hosts');
+    const under = floorFlagWords(floorFlagOf(error.message), 'accept');
     return notSaved('respondChangeOrder', error, under ?? 'Your answer was not saved, so the change still waits for you. Please try again.');
   }
   const env = (data ?? {}) as { status?: string };

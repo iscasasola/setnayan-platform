@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stripComments } from '@/lib/strip-comments';
 import { guestListIsClosed } from '@/lib/guest-list-closed';
-import { FINALIZE_SHEET, REOPEN_LABEL, headcountLockedLine, plannedCountLine } from '@/lib/headcount-row';
+import { FINALIZE_SHEET, REOPEN_LABEL, headcountLockedLine, plannedCountLine, LOCK_MOVES_NO_PRICE } from '@/lib/headcount-row';
 import { callerHostsEvent, reopenGuestList } from '@/lib/pax';
 import { renderSetup } from './render-setup';
 
@@ -109,6 +109,8 @@ test('4 · when the planned count sets the number, the card says so with both nu
   assert.match(await renderSetup({ headcount: { locked: true, attending: 15, heads: 40, planned: 40 } }), new RegExp(line.replace(/\./g, '\\.')));
   const rows = read('app/dashboard/[eventId]/_components/guest-setup/guest-setup-rows.tsx');
   assert.match(rows, /FINALIZE_SHEET\.title\(heads\)\}[\s\S]{0,80}\{whyThisMany \?/, 'the confirm asks for a number without its reason');
+  assert.equal(LOCK_MOVES_NO_PRICE, 'Locking doesn’t change any price.');
+  assert.match(rows, /\{whyThisMany && view\.movesNoPrice \? [^\n]*LOCK_MOVES_NO_PRICE/, 'said only under that line, and only where it is true');
 });
 
 test('5 · a locked list asks nobody for a reply: no Nudge beside "No reply"', () => {

@@ -604,10 +604,13 @@ function ReviewsCard({
             steps are what a couple actually needs to know. A hand-typed
             duration in copy is exactly how this said 24 hours in the first place.
           */}
-          <p className="mt-1 text-[13px] text-ink/70">
-            A review opens once your supplier confirms they delivered and you
-            confirm you received it.
-          </p>
+          {/* Said only while it is still ahead: once the review is open, the button says it. */}
+          {reviewLinkHref ? null : (
+            <p className="mt-1 text-[13px] text-ink/70">
+              A review opens once your supplier confirms they delivered and you
+              confirm you received it.
+            </p>
+          )}
           {reviewLinkHref ? (
             <Link
               href={reviewLinkHref}

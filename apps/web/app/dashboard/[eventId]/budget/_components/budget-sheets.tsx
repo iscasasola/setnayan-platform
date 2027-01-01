@@ -56,6 +56,7 @@ import { EXPENSE_WAS } from '@/lib/expense-was';
 import { Peso } from './budget-summary';
 import type { BudgetOpen, SupplierExtras } from './budget-screen';
 import styles from './budget-page.module.css';
+import { formatCount } from '@/lib/format-number';
 import { PESOS_UNCLEAR, readPesos } from '@/lib/read-pesos';
 
 /** The "How" dropdown — the four ways the drawing names. Stored as written. */
@@ -254,7 +255,7 @@ function SupplierView({
       }
       title={supplier.name}
     >
-      <p className={styles.psub}>{supplier.service} · {supplier.notBooked ? 'not booked' : 'booked'}</p>
+      <p className={styles.psub}>{supplier.service} · {supplier.notBooked ? 'not booked' : 'booked'}{extras?.pricedForGuests && !supplier.notBooked ? ` · priced for ${formatCount(extras.pricedForGuests)} guests` : ''}</p>
       <div className={styles.mini}>
         <div>
           <div className={styles.k}>Agreed</div>

@@ -16,7 +16,7 @@ import {
   scheduleHasOwnBlocks,
   type ChecklistSignals,
 } from './checklist-autocomplete';
-import { CHECKLIST_TEMPLATE } from './checklist';
+import { CHECKLIST_TEMPLATE, doneOneByOne } from './checklist';
 import { EVENT_TYPE_CHECKLIST_DEFS, GENERIC_EVENT_CHECKLIST_DEF } from './checklist-event-type-defs';
 
 function signals(p: Partial<ChecklistSignals>): ChecklistSignals {
@@ -169,4 +169,32 @@ test('a new event’s own chapters and the hosts’ own names are nobody’s wor
   assert.match(reads, /from\('guests'\)[^\n]*\.not\('role', 'in', HOSTS_OWN_ROLES_FILTER\)/);
   assert.equal(HOSTS_OWN_ROLES_FILTER, '(bride,groom,celebrant,host)');
   assert.match(reads, /guestListFinal: ev\.guest_count_locked_at != null/);
+});
+
+test('several ticks in one go are left out of Today; a press and a single tick stay', () => {
+  const row = (item_id: string, completed_at: string) => ({ item_id, completed_at });
+  const rows = [row('a', '2027-01-01T16:02:03.123456+00:00'), row('b', '2027-01-01T16:02:03.123456+00:00'), row('c', '2027-01-01T16:02:03.123457+00:00'), row('d', '2027-01-01T17:00:00+00:00')];
+  assert.deepEqual(doneOneByOne(rows).map((r) => r.item_id), ['c', 'd'], 'a microsecond apart is another tick');
+  const reader = readFileSync(join(__dirname, 'checklist.ts'), 'utf8').split('export async function readChecklistDoneSince')[1]!.split('export function')[0]!;
+  assert.match(reader, /item_id, title, completed_at/);
+  assert.match(reader, /return doneOneByOne\(/);
+  assert.doesNotMatch(reader, /\.limit\(|\.range\(/, 'a cut list could hide the other half of a catch-up');
+});
+
+test('a tick the hosts took off is not ticked again', () => {
+  const actions = readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/checklist-actions.ts'), 'utf8');
+  assert.match(actions, /select\('template_key, status, unticked_at'\)/);
+  assert.match(actions, /r\.status === 'pending' && r\.unticked_at === null/);
+  assert.match(actions, /\.update\(\{ status: 'done' \}\)\n\s+\.eq\('event_id', eventId\)\n\s+\.eq\('status', 'pending'\)\n\s+\.is\('unticked_at', null\)/);
+});
+
+test('without the mark’s column nothing is ticked and nothing is added: the list stays as it is', () => {
+  const actions = readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/checklist-actions.ts'), 'utf8');
+  const seed = actions.slice(actions.indexOf('export async function ensureChecklistSeeded'), actions.indexOf('async function reconcileChecklistCompletion'));
+  const read = seed.indexOf("select('template_key, status, unticked_at')");
+  const stop = seed.indexOf('if (existingErr) return 0;');
+  assert.ok(read > 0 && read < stop, 'a refused read stops here');
+  assert.ok(stop < seed.indexOf('.insert(missing)') && stop < seed.indexOf('reconcileChecklistCompletion('), 'before any write');
+  // The list itself is read without the new column, so it is drawn either way.
+  assert.doesNotMatch(readFileSync(join(__dirname, 'checklist.ts'), 'utf8'), /unticked_at/);
 });

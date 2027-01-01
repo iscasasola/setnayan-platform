@@ -45,6 +45,7 @@ import {
   filterLine,
   groupTotals,
   isListFilter,
+  nothingDueWords,
   shortDate,
   whyEmpty,
   type BudgetList,
@@ -98,6 +99,8 @@ export type SupplierExtras = {
   amountToPayHref: string;
   /** A supplier on Setnayan opens their conversation; anyone else, Messages. */
   chat: { kind: 'thread' } | { kind: 'link'; href: string };
+  /** Priced by the head: the guests the booking's price is for. Null = it isn't, or the booking holds no count. */
+  pricedForGuests: number | null;
 };
 
 /** What the pane (a computer) or the sheet (a phone) holds. `null` = the pane rests on Due next. */
@@ -221,6 +224,7 @@ export function BudgetScreen({
       canEdit={canEdit}
       remind={remind}
       suppliersClosed={suppliersClosed}
+      owedPhp={summary.owedPhp}
       onPay={onPay}
       onRetry={retry}
       retrying={retrying}
@@ -430,6 +434,7 @@ function DueNext({
   canEdit,
   remind,
   suppliersClosed,
+  owedPhp,
   onPay,
   onRetry,
   retrying,
@@ -440,6 +445,7 @@ function DueNext({
   canEdit: boolean;
   remind: boolean;
   suppliersClosed: boolean;
+  owedPhp: number | null;
   onPay: (r: DueNextRow) => void;
   onRetry: () => void;
   retrying: boolean;
@@ -480,7 +486,7 @@ function DueNext({
         </div>
       ) : rows.length === 0 ? (
         <div className={styles.empty} data-budget-due-none="">
-          {suppliersClosed ? 'Nothing is due that you can see.' : 'Nothing is due.'}
+          {suppliersClosed ? 'Nothing is due that you can see.' : nothingDueWords(owedPhp)}
         </div>
       ) : (
         <>

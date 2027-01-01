@@ -1,0 +1,32 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { BOOKED_EVENT_VENDOR_STATUSES } from './booked-status';
+import { pricedByTheHead, type Booking, type Follow, type Quote } from './priced-by-the-head';
+import { logQueryError } from './supabase/error-detect';
+
+/**
+ * 👥 THE BOOKED SUPPLIERS PRICED BY THE HEAD, each with the guests its price is for (`event_vendors.vendor_id` → count).
+ *
+ * The count is one the booking HOLDS: the accepted quote's `billed_pax`, when the quote has a price per guest, or the
+ * guests agreed on a supplier priced per guest. A booking that holds none has `null`: it is never worked out from the
+ * guest list or from the hosts' planned count (`pax_quote_base` of any other booking is that count, and is not read).
+ * `null` for the whole answer = a read was refused: nothing is said.
+ */
+export async function readPricedByTheHead(supabase: SupabaseClient, eventId: string): Promise<Map<string, number | null> | null> {
+  const [bookings, quotes, follows] = await Promise.all([
+    supabase
+      .from('event_vendors')
+      .select('vendor_id, marketplace_vendor_id, package_role, pricing_basis, pax_quote_base')
+      .eq('event_id', eventId)
+      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
+      .is('archived_at', null),
+    supabase.from('vendor_proposals').select('vendor_profile_id, line_items, merge_snapshot').eq('event_id', eventId).eq('status', 'accepted'),
+    supabase.from('event_vendor_guest_follow').select('event_vendor_id, agreed_guests, billed_guests').eq('event_id', eventId),
+  ]);
+  const refused = bookings.error ?? quotes.error ?? follows.error;
+  if (refused) {
+    logQueryError('readPricedByTheHead', refused, { event_id: eventId }, 'graceful_degrade');
+    return null;
+  }
+  return pricedByTheHead((bookings.data ?? []) as Booking[], (quotes.data ?? []) as Quote[], (follows.data ?? []) as Follow[]);
+}

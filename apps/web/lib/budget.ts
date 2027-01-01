@@ -7,7 +7,7 @@ import { refundsTakenOff } from './refunds-taken-off-read';
 import { countedOnMainLine, mainLinesOf, type CountedPayment, type PackageLineFacts } from './package-money';
 import { readLinePayments } from './package-line-payments';
 import { VENDOR_CATEGORY_LABEL, type EventVendorRow } from './vendors';
-import { withBookedByPayment, type PaymentFact } from './booked-by-payment';
+import { BOOKING_ENDS_EMBED, withBookedByPayment, type PaymentFact } from './booked-by-payment';
 import { isBookedStatus } from './booked-status';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import {
@@ -694,7 +694,7 @@ export async function fetchVendorBudgetSummary(
     supabase
       .from('event_vendors')
       .select(
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud,deposit_declined_at',
+        `vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud,deposit_declined_at,${BOOKING_ENDS_EMBED}`,
       )
       .eq('event_id', eventId)
       .eq('vendor_id', vendorId)
@@ -832,7 +832,7 @@ export async function fetchBudgetSnapshot(
         // lineage). Both fields are nullable + non-breaking — when the
         // column is missing in prod, Supabase returns undefined and the
         // downstream code treats it as null + falls back to 'manual'.
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud,deposit_declined_at',
+        `vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud,deposit_declined_at,${BOOKING_ENDS_EMBED}`,
       )
       .eq('event_id', eventId)
       .order('created_at', { ascending: true }),

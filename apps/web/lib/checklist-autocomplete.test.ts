@@ -13,10 +13,13 @@ import { HOSTS_OWN_ROLES_FILTER } from './hosts-own-names';
 import {
   computeSatisfiedChecklistKeys,
   AUTO_COMPLETABLE_KEYS,
+  bookedCategoriesOf,
   scheduleHasOwnBlocks,
   type ChecklistSignals,
 } from './checklist-autocomplete';
 import { CHECKLIST_TEMPLATE, doneOneByOne, readChecklistItems } from './checklist';
+import { withEmbeddedPayments } from './booked-by-payment';
+import { boardIsTheCouples, themeSeedPalette } from './mood-board-palette-set';
 import { EVENT_TYPE_CHECKLIST_DEFS, GENERIC_EVENT_CHECKLIST_DEF } from './checklist-event-type-defs';
 
 function signals(p: Partial<ChecklistSignals>): ChecklistSignals {
@@ -28,7 +31,8 @@ function signals(p: Partial<ChecklistSignals>): ChecklistSignals {
     guestListFinal: false,
     seatingStarted: false,
     scheduleStarted: false,
-    paletteFinalized: false,
+    ownLookSaved: false,
+    placeWritten: false,
     monogramSet: false,
     marriageLicenseReceived: false,
     psaReceived: false,
@@ -85,8 +89,9 @@ test('first-party milestone signals map to their tasks', () => {
   );
   assert.ok(computeSatisfiedChecklistKeys(signals({ psaReceived: true })).has('psa_cenomar'));
 
-  const palette = computeSatisfiedChecklistKeys(signals({ paletteFinalized: true }));
-  assert.ok(palette.has('mood_board') && palette.has('lock_theme'));
+  const look = computeSatisfiedChecklistKeys(signals({ ownLookSaved: true }));
+  assert.deepEqual([...look].sort(), ['bday_theme', 'debut_theme', 'lock_theme']);
+  assert.ok(!AUTO_COMPLETABLE_KEYS.has('mood_board'), '"Finalize your mood board" is the hosts’ own word');
 
   const guests = computeSatisfiedChecklistKeys(signals({ hasGuests: true, guestEstimateSet: true }));
   assert.ok(guests.has('draft_guest_list') && guests.has('guest_estimate'));
@@ -210,4 +215,35 @@ test('after a tick Home reads the tasks again, and not the answer it already had
     assert.deepEqual(calls, ['signal'], 'a request with a signal is never answered from memory');
     assert.match(readFileSync(join(__dirname, 'preparation.ts'), 'utf8'), /readChecklistItems\(supabase, eventId, \{ fresh \}\)/);
   });
+});
+
+test('a supplier added by hand and paid is booked for the plan too, and a clown is entertainment', () => {
+  const row = { vendor_id: 'v', category: 'misc', category_key: 'kids_entertainer', status: 'considering', marketplace_vendor_id: null, manual_vendor_id: 'm' };
+  const ticks = (r: Parameters<typeof withEmbeddedPayments>[0][number] & typeof row) => computeSatisfiedChecklistKeys(signals({ confirmedCategories: bookedCategoriesOf(withEmbeddedPayments([r])) }));
+  assert.ok(ticks({ ...row, vendor_payments: [{ payment_refused_at: null }] }).has('bday_entertainment'));
+  assert.equal(ticks({ ...row, vendor_payments: [] }).size, 0, 'no payment, not booked');
+  assert.equal(ticks({ ...row, vendor_payments: [{ payment_refused_at: '2027-01-01' }] }).size, 0, 'a payment the supplier refused books nobody');
+  assert.equal(ticks({ ...row, vendor_payments: [{ payment_refused_at: null }], booking_ends: [{ state: 'ended_by_hosts' }] }).size, 0, 'the hosts left them');
+  assert.ok(ticks({ ...row, category: 'catering', category_key: 'catering', vendor_payments: [{ payment_refused_at: null }] }).has('bday_catering'));
+  assert.equal(ticks({ ...row, category: 'misc', category_key: null as unknown as string, status: 'contracted' }).size, 0);
+  const actions = readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/checklist-actions.ts'), 'utf8');
+  assert.match(actions, /from\('event_vendors'\)\.select\(`vendor_id, category, category_key, status, marketplace_vendor_id, manual_vendor_id, \$\{BOOKED_BY_PAYMENT_EMBED\}`\)/);
+  assert.match(actions, /bookedCategoriesOf\(\n\s+withEmbeddedPayments\(/);
+});
+
+test('a written place ticks only the tasks that say "or confirm at home"', () => {
+  const orHome = OTHER_TASKS.filter((t) => /or confirm at home/.test(t.title)).map((t) => t.key).sort();
+  assert.deepEqual([...computeSatisfiedChecklistKeys(signals({ placeWritten: true }))].sort(), orHome);
+  assert.deepEqual(orHome, ['bday_venue', 'gr_venue']);
+});
+
+test('the theme task: the hosts’ own colours or theme name, never colours a theme filled in', () => {
+  const seed = themeSeedPalette('cyber');
+  assert.ok(seed, 'the theme has colours of its own');
+  assert.equal(boardIsTheCouples(seed), false);
+  assert.equal(boardIsTheCouples({}), false, 'a new event');
+  assert.equal(boardIsTheCouples({ reception: ['#3A7BD5', '#FFFFFF', '#B8934A', '#F6F1E7', '#6F665A'], room_dressing: {}, touched_roles: [] }), true);
+  const actions = readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/checklist-actions.ts'), 'utf8');
+  assert.match(actions, /ownLookSaved: boardIsTheCouples\(ev\.role_palette\) \|\| Boolean\(ev\.moodboard_theme_name\?\.trim\(\)\)/);
+  assert.doesNotMatch(actions, /palette_finalized_at/, 'nothing writes that stamp any more');
 });

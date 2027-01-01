@@ -64,8 +64,6 @@ export type SeatGuestInput = {
   name: string;
   firstName: string;
   role: string;
-  /** Is there an email on their guest card? Absent = not read. */
-  hasEmail?: boolean;
   /** Their answer to the invitation (`guests.rsvp_status`). Absent = not read. */
   reply?: string | null;
 };
@@ -101,7 +99,7 @@ export type PersonRow = {
   /** Why this seat waits though the person has joined ({@link seatWaitsLine}): the seat they hold here, or a removal after it. */
   waitsBehind?: 'coordinator' | 'supplier' | 'helper' | 'removal' | null;
   /** A seat given from the guest list and not joined yet: what is still to do ({@link seatJoinsLine}). */
-  joinsHow?: 'email' | 'needs_email' | 'sign_in' | 'say_yes' | null;
+  joinsHow?: 'save' | 'say_yes' | null;
   /** One cell per area for a delegate; null for a co-host (every area, Edit)
    *  and for a supplier (their booking decides — not set here yet). */
   areas: AreaCell[] | null;
@@ -203,24 +201,19 @@ export function seatWaitsLine(row: Pick<PersonRow, 'name' | 'waitsBehind'>): str
 
 /**
  * 🚪 HOW A PERSON FROM THE GUEST LIST GETS IN (walk, 1 Jan 2027: "waiting to join", and nothing said how). The database opens the seat
- * once they said yes and signed in; the invitation stands on the Home of an account with the email on their guest card.
+ * once they said yes AND the invitation is saved to an account; before the Invitation is out there is no yes to say.
  */
 function joinsHow(live: boolean, guest: SeatGuestInput | undefined): PersonRow['joinsHow'] {
-  if (live || !guest || guest.hasEmail === undefined) return null;
-  if (guest.reply === 'attending') return 'sign_in';
-  if (guest.reply !== 'pending') return 'say_yes';
-  return guest.hasEmail ? 'email' : 'needs_email';
+  if (live || !guest || guest.reply === undefined) return null;
+  return guest.reply === 'attending' ? 'save' : 'say_yes';
 }
 
 /** The line under "waiting to join". Null = nothing to say. */
 export function seatJoinsLine(row: Pick<PersonRow, 'name' | 'waitsBehind' | 'joinsHow'>): string | null {
   if (row.waitsBehind || !row.joinsHow) return null;
-  return {
-    email: `To get in, ${row.name} signs in with the email on your guest list and says yes to the invitation on their Home.`,
-    needs_email: `To get in, ${row.name} needs an email on your guest list. They sign in with it and say yes to the invitation on their Home.`,
-    sign_in: `${row.name} said yes. To get in, they open their invitation and sign in there.`,
-    say_yes: `${row.name} gets in after saying yes to your invitation.`,
-  }[row.joinsHow];
+  return row.joinsHow === 'save'
+    ? `${row.name} said yes. They get in once they save your invitation to their account.`
+    : `${row.name} gets in once they say yes to your invitation and save it to their account, after your Invitation goes out.`;
 }
 
 /**

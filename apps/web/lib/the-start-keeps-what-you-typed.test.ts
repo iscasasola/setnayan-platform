@@ -28,17 +28,15 @@ test('"Save it first" comes back to the page she was on, and only ever to this s
 });
 
 test('a person from the guest list who waits: the row says how they get in', () => {
-  const row = (guest: { hasEmail?: boolean; reply?: string | null }, userId: string | null = null) =>
+  const row = (guest: { reply?: string | null }, userId: string | null = null) =>
     buildPeopleWithAccess({
       hosts: [], suppliers: [], userNames: new Map(), viewerUserId: 'x', now: new Date('2027-01-01T00:00:00Z'),
       window: { eventDate: '2027-08-14', eventEndDate: null, precision: 'day' } as never,
       seats: [{ moderatorId: 'm', userId, guestId: 'g', roleSubtype: 'viewer', displayLabel: null, invitationEmail: null, permissions: null } as never],
       seatGuests: new Map([['g', { guestId: 'g', name: 'Joy Ramos', firstName: 'Joy', role: 'guest', ...guest }]]),
     })[0]!;
-  assert.match(seatJoinsLine(row({ hasEmail: true, reply: 'pending' }))!, /signs in with the email on your guest list and says yes/);
-  assert.match(seatJoinsLine(row({ hasEmail: false, reply: 'pending' }))!, /needs an email on your guest list/);
-  assert.match(seatJoinsLine(row({ hasEmail: true, reply: 'attending' }))!, /said yes\. To get in, they open their invitation and sign in there/);
-  assert.match(seatJoinsLine(row({ hasEmail: true, reply: 'declined' }))!, /after saying yes/);
-  assert.equal(seatJoinsLine(row({ hasEmail: true, reply: 'attending' }, 'u')), null, 'joined already');
+  assert.match(seatJoinsLine(row({ reply: 'pending' }))!, /once they say yes to your invitation and save it to their account, after your Invitation goes out/);
+  assert.match(seatJoinsLine(row({ reply: 'attending' }))!, /said yes\. They get in once they save your invitation to their account/);
+  assert.equal(seatJoinsLine(row({ reply: 'attending' }, 'u')), null, 'joined already');
   assert.equal(seatJoinsLine(row({})), null, 'not read: nothing said');
 });

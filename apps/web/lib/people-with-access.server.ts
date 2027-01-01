@@ -60,7 +60,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       admin
         .from('guests')
         // The canonical guest-name read (`ENTOURAGE_COLUMNS`) — never a narrower copy.
-        .select(`${ENTOURAGE_COLUMNS}, entry_source, email, rsvp_status`, { count: 'exact' })
+        .select(`${ENTOURAGE_COLUMNS}, entry_source, rsvp_status`, { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
         .order('first_name', { ascending: true })
@@ -111,7 +111,6 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     display_name: string | null;
     role: string | null;
     entry_source: string | null;
-    email: string | null;
     rsvp_status: string | null;
   }[];
 
@@ -141,7 +140,6 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       name: guestName(g),
       firstName: g.first_name?.trim() || guestName(g),
       role: g.role ?? 'guest',
-      hasEmail: Boolean(g.email?.trim()),
       reply: g.rsvp_status,
     });
   }

@@ -71,13 +71,16 @@ export function paidSupplierIds(payments: ReadonlyArray<PaymentFact>): Set<strin
   return ids;
 }
 
-/** The ends that were reached (`booking_end_release`), and the answers to a new date that release (`date_change_release_booking`). */
-const ENDED_STATES: ReadonlySet<string | null> = new Set(['agreed', 'ended_by_setnayan']);
-const RELEASED_ANSWERS: ReadonlySet<string | null> = new Set(['unlocked', 'dropped']);
+/**
+ * What ends a booking: the closing words of `booking_end_asks`, and the answers to a new date in `event_date_change_answers`
+ * ('ended' is the answer a booking's end gives to a question that was still open). The database's own rule has the same two lists.
+ */
+export const ENDED_STATES: readonly string[] = ['agreed', 'ended_by_setnayan'];
+export const RELEASED_ANSWERS: readonly string[] = ['unlocked', 'dropped', 'ended'];
 
 /** Did a booking of this supplier on this event end? */
 export function bookingEnded(row: Pick<BookedByPaymentRow, 'booking_ends' | 'date_answers'>): boolean {
-  return (row.booking_ends ?? []).some((e) => ENDED_STATES.has(e.state)) || (row.date_answers ?? []).some((a) => RELEASED_ANSWERS.has(a.answer));
+  return (row.booking_ends ?? []).some((e) => ENDED_STATES.includes(e.state ?? '')) || (row.date_answers ?? []).some((a) => RELEASED_ANSWERS.includes(a.answer ?? ''));
 }
 
 /** Is this supplier booked — by its status, or (hand-added) by a recorded payment? */

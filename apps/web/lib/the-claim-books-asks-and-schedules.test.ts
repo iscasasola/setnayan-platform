@@ -91,6 +91,7 @@ test('A5b · a booking that ended is not booked by the payment that stays on rec
     { booking_ends: [{ state: 'stands' }, { state: 'ended_by_setnayan' }] },
     { date_answers: [{ answer: 'unlocked' }] },
     { date_answers: [{ answer: 'moved' }, { answer: 'dropped' }] },
+    { date_answers: [{ answer: 'ended' }] },
   ]) {
     assert.equal(supplierStandingWord({ ...claimed, ...ended }, paid), 'Shortlisted', JSON.stringify(ended));
     const [row] = withEmbeddedPayments([{ ...claimed, ...ended, vendor_payments: [{ payment_refused_at: null }] }]);
@@ -100,7 +101,7 @@ test('A5b · a booking that ended is not booked by the payment that stays on rec
   }
   for (const stands of [
     { booking_ends: [{ state: 'open' }, { state: 'taken_back' }, { state: 'stands' }, { state: 'day_came' }, { state: 'booking_gone' }] },
-    { date_answers: [{ answer: 'asked' }, { answer: 'moved' }, { answer: 'ended' }] },
+    { date_answers: [{ answer: 'asked' }, { answer: 'moved' }] },
   ]) assert.equal(isBookedSupplier({ ...claimed, ...stands }, paid), true, JSON.stringify(stands));
 });
 

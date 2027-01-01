@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { agreedTotalNow, type ChangeLineRow } from '@/lib/agreed-total-and-its-changes';
+import './supabase-over-pglite'; // installs the `server-only` shim the next import needs
 import { takePackageLineOut } from '@/lib/package-removal-money';
 import { createReplayedDb, setAuthUid } from './replay-migrations';
 

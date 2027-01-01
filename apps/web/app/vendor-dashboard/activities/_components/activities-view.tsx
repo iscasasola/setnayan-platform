@@ -65,7 +65,7 @@ export function ActivitiesView({
           <ToolSection
             label="Your menu"
             count={measured ? offered.length : undefined}
-            tip="Write your programme once — the roll call, the games — and every couple after picks from it. It stays yours."
+            tip="Write your programme once — the roll call, the games — and every client after picks from it. It stays yours."
             right={offered.length > 0 ? `${minutes} min end to end` : undefined}
             data="activities"
           >
@@ -73,7 +73,7 @@ export function ActivitiesView({
               unread
             ) : offered.length === 0 ? (
               <TemplateEmpty data="activities">
-                Nothing here yet. Add the segments you actually run — a couple can only pick from
+                Nothing here yet. Add the segments you actually run — a client can only pick from
                 what you have written down.
               </TemplateEmpty>
             ) : (
@@ -94,7 +94,7 @@ export function ActivitiesView({
             <div className="sn-frame mt-3 px-4 py-1">
               <Fold title={`Not offering · ${retired.length}`} data="activities-retired">
                 <p className={`pb-1 ${TEMPLATE_SUBLINE}`}>
-                  Kept, not deleted — couples who already picked these still see them on their day.
+                  Kept, not deleted — clients who already picked these still see them on their day.
                 </p>
                 <ul className="pb-2">
                   {retired.map((a) => (

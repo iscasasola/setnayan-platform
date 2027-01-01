@@ -77,7 +77,7 @@ export async function uploadVendorContract(formData: FormData) {
     throw new Error('No contract file uploaded.');
   }
   if (!eventId) {
-    throw new Error('Pick an event/couple this contract is for.');
+    throw new Error('Pick the event this contract is for.');
   }
   if (title.length < 1 || title.length > 200) {
     throw new Error('Title must be 1–200 characters.');
@@ -101,7 +101,7 @@ export async function uploadVendorContract(formData: FormData) {
     .maybeSingle();
   if (!threadCheck) {
     throw new Error(
-      'You can only upload contracts for events you are in conversation with. Start a thread with the couple first.',
+      'You can only upload contracts for events you are in conversation with. Start a thread with the hosts first.',
     );
   }
 

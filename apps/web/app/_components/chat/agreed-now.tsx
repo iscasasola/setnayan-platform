@@ -33,6 +33,7 @@ export async function AgreedNow({
   viewerUserId,
   threadId,
   isBooked,
+  ended = false,
   quoteBy = 'You',
   facts,
   money = true,
@@ -42,6 +43,8 @@ export async function AgreedNow({
   viewerUserId: string;
   threadId: string | null;
   isBooked: boolean;
+  /** The booking ended (`lib/booking-end.ts`). */
+  ended?: boolean;
   quoteBy?: string;
   /** 🧾 The plain rows as drawn (part G, 20 Nov: Venue · Hosts · Coordinator · Supplier · Stage) — facts the page
    *  already read. The Event row is added here, from this card's own event read. Absent: the card as shipped. */
@@ -69,8 +72,9 @@ export async function AgreedNow({
      event is counted as a failure below: "Couldn't load what is agreed" on a booking that was fine. The client page
      itself reads this row with the service client (`clients/[eventId]/page.tsx`, its facts read); so does this card,
      for three columns only, and only once this supplier's OWN session has shown it is on the event — a chat thread
-     with it, or a quote of its own (both read above under RLS). */
-  const onTheEvent = Boolean(threadId) || ((quotes.data ?? []) as unknown[]).length > 0;
+     with it, or a quote of its own (both read above under RLS), or its booking, which the client page read for this
+     person before it drew anything: a booked client may have neither a chat nor a quote. */
+  const onTheEvent = Boolean(threadId) || isBooked || ended || ((quotes.data ?? []) as unknown[]).length > 0;
   const ev = onTheEvent
     ? await createAdminClient().from('events').select(EVENT_COLS).eq('event_id', eventId).maybeSingle()
     : await supabase.from('events').select(EVENT_COLS).eq('event_id', eventId).maybeSingle();
@@ -120,7 +124,7 @@ export async function AgreedNow({
     event_type: string | null;
   };
   const versions = orderQuoteVersions((quotes.data ?? []) as unknown as QuoteVersionRow[]);
-  const outcome = agreedOutcome({ isBooked, declined: false }, versions);
+  const outcome = agreedOutcome({ isBooked, declined: false, ended }, versions);
   const rows = agreedRows({
     viewerUserId,
     quotes: versions,

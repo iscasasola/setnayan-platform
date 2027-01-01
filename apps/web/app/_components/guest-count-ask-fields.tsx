@@ -1,5 +1,5 @@
 /**
- * What the shop saw when it pressed "Send to the couple": the booking, the count and the difference. The server works the
+ * What the shop saw when it pressed "Send to the hosts": the booking, the count and the difference. The server works the
  * numbers out again and sends nothing when they moved (`acceptPaxSurcharge`). One set of fields, for the chat's card and
  * for Decisions.
  */

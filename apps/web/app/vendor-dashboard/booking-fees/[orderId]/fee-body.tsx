@@ -7,9 +7,9 @@ import { payPath } from '@/lib/pay-path';
 import { ActionButton } from '@/components/action-button';
 import { actionButtonClass } from '@/components/action-button-class';
 import { CopyButton } from '@/app/_components/copy-button';
-import { ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL, formatPhp, type OrderRow, type PaymentRow, type PaymentStatus } from '@/lib/orders';
+import { PAYMENT_STATUS_LABEL, formatPhp, type OrderRow, type PaymentRow, type PaymentStatus } from '@/lib/orders';
 import type { PlatformSettingsRow } from '@/lib/platform-settings';
-import { feeOrderDescriptionNow, bookingFeeErrorCopy } from '@/lib/vendor-booking-fees';
+import { feeOrderDescriptionNow, bookingFeeErrorCopy, isFeeOrderPayable } from '@/lib/vendor-booking-fees';
 import { disputeStateLine, type asDisputeStatus } from '@/lib/booking-fee-dispute';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { DisputeNoteField } from '@/app/_components/dispute-note-field';
@@ -18,11 +18,11 @@ import { TOP_UP_WORDS, topUpPayLabel, type TopUpStage } from '@/lib/booking-fee-
 import { formatDueDate } from '@/lib/booking-fee-disclosure';
 import { manilaToday } from '@/lib/std-views';
 import { PAID_BY_CREDIT } from '@/lib/booking-fee-carry';
-import { BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentRefusedWords, paymentSoFar, paymentSoFarWords, RECEIPT_AGAIN, receiptAskedAgain, REST_WORDS } from '@/lib/payment-so-far';
+import { feeOnHoldWords, BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentRefusedWords, paymentSoFar, paymentSoFarWords, RECEIPT_AGAIN, receiptAskedAgain, REST_WORDS } from '@/lib/payment-so-far';
 import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
-import { feeStatusTone } from '../booking-fees-body';
+import { feeStatusTone, feeStatusWord } from '../booking-fees-body';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 const ROUTE = '/vendor-dashboard/booking-fees/[orderId]';
@@ -70,6 +70,8 @@ export function BookingFeeBody({
   sentBy = {},
   search,
   mayaOpen = false,
+  onHold = false,
+  holdUnread = false,
 }: {
   orderId: string;
   order: OrderRow;
@@ -82,6 +84,10 @@ export function BookingFeeBody({
   lastDayLine?: string | null;
   /** ♻ A late credit paid the whole open bill (`billPaidByCredit`): it reads paid, not cancelled. */
   paidByCredit?: boolean;
+  /** The booking ended and Setnayan checks that it is off: nothing to pay now (owner 30 Dec 2026). */
+  onHold?: boolean;
+  /** Whether it is on hold could not be read: nothing is asked for until it can. */
+  holdUnread?: boolean;
   topUp: { stage: TopUpStage; dueOn: string | null } | null;
   /** The resolver's own sentence about what the payment page's code carries (`qrWords(...).pointer`). */
   pointer: ReactNode;
@@ -116,6 +122,8 @@ export function BookingFeeBody({
   const covered = soFar !== null && soFar.leftPhp === 0;
   const asksRest = soFar !== null && soFar.sentPhp === 0 && !covered;
   const toSendPhp = asksRest ? soFar.leftPhp : totals.headlineTotal;
+  // The pill's word: the same four as the list's (`BILL_SENT_WORDS`), else what the bill's own status says.
+  const sent = !isFeeOrderPayable(order.status) ? null : !payable ? (onHold ? 'held' : 'unread') : again ? 'receipt' : soFar && !asksRest ? 'checking' : null;
   const sendLabel = again
     ? BILL_SENT_WORDS.receipt.button
     : topUp
@@ -134,12 +142,22 @@ export function BookingFeeBody({
           paidByCredit ? (
             <ShopPill tone="success">{PAID_BY_CREDIT}</ShopPill>
           ) : (
-            <ShopPill tone={feeStatusTone(order.status)}>{ORDER_STATUS_LABEL[order.status]}</ShopPill>
+            <ShopPill tone={feeStatusTone(order.status)}>{sent ? BILL_SENT_WORDS[sent].pill : feeStatusWord(order.status)}</ShopPill>
           )
         }
       />
 
       {/* First on the page: under the payment details it sat below the pinned button, out of sight on a phone. */}
+      {onHold ? (
+        <PartNote tone="plain" icon={Clock} role="status">
+          <span data-fee-on-hold="">{feeOnHoldWords(headlineTotal)}</span>
+        </PartNote>
+      ) : null}
+      {holdUnread && !payable ? (
+        <PartNote tone="warn" icon={Info} role="alert">
+          <span data-fee-hold-unread="">We couldn’t check this bill just now. Please don’t send anything yet. Open this page again in a moment.</span>
+        </PartNote>
+      ) : null}
       {soFar ? (
         <PartNote tone={covered ? 'ok' : 'warn'} icon={covered ? Check : Clock} role="status">
           <span data-paid-so-far={covered ? 'covers' : asksRest ? 'received' : 'sent'}>{paymentSoFarWords(soFar)}</span>
@@ -215,7 +233,7 @@ export function BookingFeeBody({
                   ? 'Your quote rose, so your booking fee grows by this top-up. Nothing closes before the event day — you may settle it early.'
                   : topUp.stage === 'due_today'
                     ? 'Due today. Nothing closes today; settle it before tomorrow to keep the event open.'
-                    : 'Overdue. The event stays closed until it is settled — your chat with the couple stays open.'}
+                    : 'Overdue. The event stays closed until it is settled — your chat with the hosts stay open.'}
               </span>
             </PartNote>
           ) : null}
@@ -308,7 +326,7 @@ export function BookingFeeBody({
             <section data-fee-dispute-form="">
               <PartSec>Think this fee is wrong?</PartSec>
               <PartCard>
-                <p>If this couple did not find you through Setnayan, tell us and we will look at it.</p>
+                <p>If this client did not find you through Setnayan, tell us and we will look at it.</p>
                 <NotThroughForm action={bookingFeeDispute} className="space-y-3">
                   <input type="hidden" name="op" value="open" />
                   <input type="hidden" name="order_id" value={order.order_id} />

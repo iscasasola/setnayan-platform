@@ -142,7 +142,7 @@ export async function lockEventDate(formData: FormData): Promise<{ ok: false; er
     if ((count ?? 0) > 0) {
       return {
         ok: false,
-        error: `Your date is set — ${count} confirmed supplier${count === 1 ? ' is' : 's are'} booked on it. Contact support to discuss changes.`,
+        error: `Your date is set — ${count} confirmed supplier${count === 1 ? ' is' : 's are'} booked on it. To move it, open Suppliers and tap your date.`,
       };
     }
   }

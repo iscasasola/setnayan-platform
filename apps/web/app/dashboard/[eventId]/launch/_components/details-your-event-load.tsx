@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withoutWhoSaidNo } from '@/lib/said-no.server';
 import { yourEventDateDisplay, yourEventDateLabel } from '@/lib/details-your-event';
-import { VENUE_ROLE_LABEL, type VenueSlotKey } from '@/lib/event-venues';
+import { VENUE_ROLE_LABEL, standingVenueBookings, type VenueSlotKey } from '@/lib/event-venues';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { siteMediaServeRef } from '@/lib/site-media-ref';
 import { getConfirmedVendorCount } from '@/lib/events';
@@ -136,6 +136,7 @@ export async function loadYourEvent({
             /* 📍 Whose pin this is, and the booking a manual card's pin is saved through (owner 2026-10-22). */
             pinFrom: b.pinFrom ?? null,
             vendorId: b.vendorId ?? null,
+            standsInstead: standingVenueBookings({ ceremony: null, reception: null, [slot]: b }, row)[slot] ? null : base.typed.trim() || (slot === 'reception' && row.venue_name?.trim()) || base.address.trim() || 'the place you typed',
           }
         : null,
       choice,

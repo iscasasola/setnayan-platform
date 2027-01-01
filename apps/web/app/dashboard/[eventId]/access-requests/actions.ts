@@ -25,6 +25,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import type { AreaVerdict } from '@/lib/floor-command';
@@ -223,6 +224,7 @@ async function answerClaimAccess(
   if (ask.status !== 'pending') return { ok: false, error: 'That request was already answered.' };
 
   const admin = createAdminClient();
+  if (approve) await tellIfThePlacesChange(eventId);
   const { data: answer, error } = await admin.rpc('answer_claim_access_request', {
     p_request_id: requestId,
     p_decided_by: user.id,

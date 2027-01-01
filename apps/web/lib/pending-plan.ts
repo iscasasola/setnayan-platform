@@ -5,6 +5,7 @@
  * account's `app_metadata` (which only the server writes), it is not the account's address, it keeps nobody else from
  * signing up with it, and nothing but the link is mailed to it. The work is in `pending-plan.server.ts`.
  */
+import { safeNext } from './safe-next';
 export const PENDING_PLAN_KEY = 'plan_email';
 /** Addresses whose reader said "This isn't mine" (hashed): this plan mails them nothing more. */
 export const REFUSED_PLAN_EMAILS_KEY = 'plan_email_refused';
@@ -37,6 +38,16 @@ export function pendingPlanOf(user: WithMeta): PendingPlan | null {
 export function planLinkLive(p: PendingPlan | null, nowMs: number): p is PendingPlan {
   const at = p ? Date.parse(p.at) : NaN;
   return Number.isFinite(at) && nowMs - at < PLAN_LINK_HOURS * 60 * 60 * 1000;
+}
+
+/**
+ * "Save it first": where the sign-up goes back to. The page she was on (a shop she asked for a quote), and her plan when that
+ * page is nowhere of its own. Only ever a path of this site (`safeNext`).
+ */
+export function saveFirstHref(eventId: string, from?: string | null): string {
+  const page = safeNext(from, '/');
+  const back = ['/', '/dashboard', '/login', '/signup', '/forgot-password'].includes(page.split(/[?#]/)[0]!) ? `/dashboard/${eventId}` : page;
+  return `/signup?next=${encodeURIComponent(back)}`;
 }
 
 /** The plan just went to the account that signed in: its page says so once (`PlanSavedNotice`). */

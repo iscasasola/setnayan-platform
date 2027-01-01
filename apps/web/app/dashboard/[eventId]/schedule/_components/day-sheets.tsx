@@ -88,6 +88,7 @@ export function AddMomentSheet({
   eventId,
   eventType,
   dateKey,
+  dayWords,
   startMin,
   canStage,
   mayShow,
@@ -99,6 +100,8 @@ export function AddMomentSheet({
   eventType: string | null;
   /** The rail's date; null when the event has no date yet — then it is asked. */
   dateKey: string | null;
+  /** That day in words, as the rail heads it. */
+  dayWords: string | null;
   startMin: number;
   canStage: boolean;
   /** May show a moment to guests (`dayMayShowGuests`); without it a new one starts hidden. */
@@ -178,7 +181,7 @@ export function AddMomentSheet({
       onClose={onClose}
       id="add-moment-title"
       title="Add a moment"
-      aside={<span className="tabular-nums">{dateKey ? `${formatDateHeading(dateKey)} · ` : ''}{formatClock(start)}</span>}
+      aside={<span className="tabular-nums">{dayWords ? `${dayWords} · ` : ''}{formatClock(start)}</span>}
       data="add-moment"
       foot={
         <SheetFoot>
@@ -278,7 +281,7 @@ export function AddMomentSheet({
               on={staged}
               onChange={setStaged}
               label="Start staged"
-              hint="Hidden from the couple until you release it"
+              hint="Hidden from the hosts until you release it"
             />
           ) : null}
         </div>

@@ -5,7 +5,8 @@ import { vendorQrGuardRejects } from '@/lib/vendor-qr-media-guard';
 import { VENDOR_QR_MEDIA_ERROR } from '@/lib/vendor-qr-guard-shared';
 import { sanitizeBoothStudioContent, type BoothStudioContent } from '@/lib/booth-studio';
 import { boothStudioEnabled } from '@/lib/booth-studio-flag';
-import { callerClientRefusal } from '@/lib/caller-client-refusal.server';
+import { callerClientRefusal, callerDayRefusal } from '@/lib/caller-client-refusal.server';
+import { DAY_ONLY_LOOKS } from '@/lib/vendor-duties';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 
 /**
@@ -29,7 +30,7 @@ function rpcError(message: string | undefined): string {
     case 'not_your_booth':
       return 'You can only move your own booth.';
     case 'vendor_edit_off':
-      return 'The couple has turned off supplier editing for this area.';
+      return 'The hosts have turned off supplier editing for this area.';
     case 'too_many_booths':
       return 'This area is full — remove a booth first.';
     case 'too_many_signs':
@@ -38,8 +39,10 @@ function rpcError(message: string | undefined): string {
       return 'Only a supplier account can do that.';
     case 'not_booked':
       return 'You’re not booked on this event yet.';
+    case 'not_your_day':
+      return DAY_ONLY_LOOKS;
     case 'booth_frozen':
-      return 'Booth designs lock 24 hours before the event, so nothing changes under the couple on the day.';
+      return 'Booth designs lock 24 hours before the event, so nothing changes under the hosts on the day.';
     case 'poster_ref_too_long':
       return 'That upload reference is too long. Please re-upload the poster.';
     case 'poster_content_too_large':
@@ -203,7 +206,7 @@ export async function setBoothPoster(
   }
 
   const supabase = await createClient();
-  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  const onlyLooks = await callerDayRefusal(supabase, eventId);
   if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
@@ -240,7 +243,7 @@ export async function setBoothStudioContent(
   }
   const clean = content ? sanitizeBoothStudioContent(content) : null;
   const supabase = await createClient();
-  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  const onlyLooks = await callerDayRefusal(supabase, eventId);
   if (onlyLooks) return { ok: false, error: onlyLooks };
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };

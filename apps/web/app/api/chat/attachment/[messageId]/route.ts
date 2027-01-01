@@ -1,12 +1,17 @@
 import { NextResponse } from 'next/server';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { clientsAreClosed, onlyReadsAsShop } from '@/lib/vendor-role';
+import { clientMoneyAnswer, clientsAreClosed, onlyReadsAsShop } from '@/lib/vendor-role';
 import { createClient } from '@/lib/supabase/server';
 import { chatAttachmentPolicy } from '@/lib/r2-client-ref';
 import { presignClientRef } from '@/lib/r2-client-ref.server';
 import { cleanupDelete } from '@/lib/cleanup-delete';
 import { chatOwnFileScope } from '@/lib/cleanup-delete-scope';
 import { refusalFromError } from '@/lib/chat-file-removal';
+
+/** A read that failed: the file stays shut, and the page never says that it doesn't exist. */
+function notReadNow(): NextResponse {
+  return new NextResponse('We couldn’t load this file just now. Reload in a moment.', { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
+}
 
 /**
  * THE ONLY WAY TO READ A FILE SHARED IN A CONVERSATION.
@@ -73,7 +78,8 @@ export async function GET(
     // ⚠ A refused read is not an empty one, and it must not read as "no such
     // file" in the logs — that is how a broken policy hides as a missing row.
     console.error('[chat-attachment] read failed', { messageId, error: error.message });
-    return new NextResponse('Not found', { status: 404 });
+    // An address that is no message id is refused by the database too: that one is simply not there.
+    return error.code === '22P02' ? new NextResponse('Not found', { status: 404 }) : notReadNow();
   }
 
   const row = data as (ReaderRow & {
@@ -89,6 +95,8 @@ export async function GET(
   if (row.vendor_profile_id) {
     const closed = !readerMayOpenFile(row) || (await clientsAreClosed(supabase, user.id, row.vendor_profile_id));
     if (closed && (await onlyReadsAsShop(supabase, user.id, row.vendor_profile_id, row.event_id))) {
+      // The line reads the caller's role. Not read is said as that; read, a file they may not open is not there for them.
+      if ((await clientMoneyAnswer(supabase, user.id, row.vendor_profile_id)) === 'unread') return notReadNow();
       return new NextResponse('Not found', { status: 404 });
     }
   }

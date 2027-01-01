@@ -1,4 +1,5 @@
 import 'server-only';
+import { getCurrentUser } from '@/lib/auth';
 import { readQueuePlace } from '@/lib/verify-queue.server';
 import { queueLine, ticketLine } from '@/lib/verify-queue';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -16,8 +17,10 @@ import { VENDOR_CATEGORIES } from '@/lib/vendors';
 /** The coarse profile categories (`syncProfileFromCoverages` preserves the same set beside the leaves). */
 const COARSE_SERVICE_KEYS: ReadonlySet<string> = new Set<string>(VENDOR_CATEGORIES);
 import {
+  PapersAreTheOwners,
   fetchLatestApplication,
   countCompleteRequiredSlots,
+  seedDraftAfterSendBack,
   sentBackSlotKeys,
   verificationSubmitMissing,
   REQUIRED_DOC_COUNT,
@@ -79,9 +82,9 @@ export async function fetchVendorFirstStepsState(
     const open = moodboardLibraryAccessForProfile(profile, parts).allowed;
     return { open, count: open ? await countOwnLibraryPhotos((profile as { user_id?: string | null }).user_id ?? null) : undefined };
   });
-  const [application, serviceRead, customerCount, shopWideDaysOff, library] =
+  const [applicationRead, serviceRead, customerCount, shopWideDaysOff, library] =
     await Promise.all([
-      fetchLatestApplication(supabase, vendorProfileId).catch(() => null),
+      fetchLatestApplication(supabase, vendorProfileId, async () => (await getCurrentUser())?.id ?? null).catch((err: unknown) => (err instanceof PapersAreTheOwners ? ('the_owners' as const) : null)),
       readVendorServiceCards(supabase, vendorProfileId),
       countVendorCustomers(vendorProfileId),
       // Step 4 — a shop-wide day off belongs to no schedule, so Today's schedules read cannot see it. Asked only
@@ -92,7 +95,13 @@ export async function fetchVendorFirstStepsState(
   const libraryOpen = library.open;
   const libraryCount = library.count;
 
-  const uploads = (application?.doc_uploads ?? {}) as DocUploadMap;
+  // A teammate is asked for no papers; whether they are being checked is on the shop's own row.
+  const papersAreTheOwners = applicationRead === 'the_owners';
+  const application = applicationRead === 'the_owners' ? null : applicationRead;
+  const checking = papersAreTheOwners && (await shopIsBeingChecked(supabase, vendorProfileId));
+  // Sent back, the paper that needs a new copy is not in: counted as the next draft starts (`seedDraftAfterSendBack`).
+  const filed = (application?.doc_uploads ?? {}) as DocUploadMap;
+  const uploads = application?.status === 'rejected' ? seedDraftAfterSendBack(filed) : filed;
 
   // 🖼 The logo is its own step (owner 2026-10-22), so Your details counts the rest.
   const details = profileChecklist.items.filter((i) => i.key !== 'logo');
@@ -120,7 +129,8 @@ export async function fetchVendorFirstStepsState(
           ),
         )
       : null,
-    docsStatus: (application?.status as VerificationAppStatus | undefined) ?? 'none',
+    docsStatus: checking ? 'pending_review' : ((application?.status as VerificationAppStatus | undefined) ?? 'none'),
+    papersAreTheOwners,
     // 🔢 One count: the three required papers (owner 2026-10-22; three since 2026-11-14) — never every upload.
     docsIn: countCompleteRequiredSlots(uploads),
     docsTotal: REQUIRED_DOC_COUNT,
@@ -241,21 +251,25 @@ async function countVendorCustomers(vendorProfileId: string): Promise<number> {
  * but harmless, and every step in it reads `done`. The opposite default would
  * hide the rail from the brand-new vendor who is the entire reason it exists.
  */
-async function isShopVerified(
-  supabase: SupabaseClient,
-  vendorProfileId: string,
-): Promise<boolean> {
+async function isShopVerified(supabase: SupabaseClient, vendorProfileId: string): Promise<boolean> {
+  return (await stateRowOf(supabase, vendorProfileId))?.verification_state === 'verified';
+}
+
+/** Setnayan is checking the shop's papers. Unread is "no": the rail then only leaves the papers to the owner. */
+async function shopIsBeingChecked(supabase: SupabaseClient, vendorProfileId: string): Promise<boolean> {
+  return (await stateRowOf(supabase, vendorProfileId))?.verification_state === 'pending_review';
+}
+
+async function stateRowOf(supabase: SupabaseClient, vendorProfileId: string): Promise<{ verification_state: string | null } | null> {
   try {
     const { data } = await supabase
       .from('vendor_profiles')
       .select('verification_state')
       .eq('vendor_profile_id', vendorProfileId)
       .maybeSingle();
-    return (
-      (data as { verification_state?: string | null } | null)?.verification_state === 'verified'
-    );
+    return data as { verification_state: string | null } | null;
   } catch {
-    return false;
+    return null;
   }
 }
 

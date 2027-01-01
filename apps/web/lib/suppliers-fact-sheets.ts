@@ -40,6 +40,10 @@ export type DateSheetData = {
   ceremonyTime: string | null;
   /** Booked suppliers (`CONFIRMED_VENDOR_STATUSES`) — a day they cannot do is asked of them, never moved. */
   bookedNames: string[];
+  /** Those of them with a shop here. Only a shop has a calendar to check, and only a shop is asked and told by us. */
+  bookedShops?: string[];
+  /** What starts at the event's time: a wedding's ceremony, any other event's start. */
+  timeWord?: 'ceremony' | 'start';
   /**
    * The day those bookings actually hold — the event's date. Null when nobody is booked or the date is not a day.
    * "held by …" is said only of THIS day.
@@ -76,6 +80,8 @@ export type PlaceSlot = {
     name: string;
     address: string | null;
     pinned: boolean;
+    /** The typed place guests read while this one has no address. */
+    standsInstead?: string | null;
     /** 📍 Whose pin it is (`lib/venue-pin-door.ts`, owner 2026-10-22) — a shop's is the shop's; a manual supplier's is set on its card. */
     pinFrom?: 'shop' | 'manual' | 'directory' | null;
     /** The booking (`event_vendors.vendor_id`) a manual card's pin is saved through. */
@@ -108,7 +114,8 @@ export type PlaceSheetData = {
 export type FactSheetData =
   | { ok: true; which: 'date'; date: DateSheetData }
   | { ok: true; which: 'place'; place: PlaceSheetData }
-  | { ok: false; error: string };
+  /** `notTheirs` = somebody who is no host: the answer stays the same, so no "Try again". */
+  | { ok: false; error: string; notTheirs?: true };
 
 const MONTH: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric', timeZone: 'UTC' };
 const DAY: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' };
@@ -135,7 +142,7 @@ export function timeWords(hhmm: string | null): string | null {
 /** The date's ladder: Year → Month → Day → Time (a rung is lit when known; the Day names who holds it). */
 export function dateLadder(
   d: Pick<DateSheetData, 'date' | 'precision' | 'ceremonyTime' | 'bookedNames' | 'bookedDay'> &
-    Partial<Pick<DateSheetData, 'endDate' | 'days' | 'options'>>,
+    Partial<Pick<DateSheetData, 'endDate' | 'days' | 'options' | 'timeWord' | 'bookedShops'>>,
 ): LadderRung[] {
   const at = d.date ? utc(d.date) : null;
   const p = d.precision;
@@ -154,7 +161,7 @@ export function dateLadder(
         { key: 'year', on: true, label: 'Year', value: span(years) },
         { key: 'month', on: true, label: 'Month', value: span(monthsSaid) },
         { key: 'day', on: false, label: n > 1 ? 'Days' : 'Day', value: 'not yet', note: `considering ${dateMonthsWords(picked)}` },
-        timeRung(d.ceremonyTime, false),
+        timeRung(d.ceremonyTime, false, d.timeWord),
       ];
     }
     const starts = o.mode === 'specific' ? [...o.candidates].sort() : o.windowStart && o.windowEnd ? [o.windowStart, o.windowEnd] : [];
@@ -173,27 +180,27 @@ export function dateLadder(
         { key: 'year', on: true, label: 'Year', value: span(years) },
         { key: 'month', on: true, label: 'Month', value: span(months) },
         { key: 'day', on: false, label: n > 1 ? 'Days' : 'Day', value: 'not yet', note: considering },
-        timeRung(d.ceremonyTime, false),
+        timeRung(d.ceremonyTime, false, d.timeWord),
       ];
     }
   }
   // Only the day the booking holds is "held by" it — a drafted day nobody booked is not (batch-5 walk W2).
   const heldBy =
     d.bookedNames.length > 0 && p === 'day' && !!d.date && !!d.bookedDay && d.date.slice(0, 10) === d.bookedDay.slice(0, 10)
-      ? `held by ${d.bookedNames[0]}’s booking`
+      ? `held by ${d.bookedShops?.[0] ?? d.bookedNames[0]}’s booking`
       : null;
   return [
     { key: 'year', on: !!at, label: 'Year', value: at ? String(at.getUTCFullYear()) : 'not yet' },
     { key: 'month', on: !!at && p !== 'year', label: 'Month', value: at && p !== 'year' ? at.toLocaleDateString('en-US', MONTH) : 'not yet' },
     spanRung(d, at, p, heldBy),
-    timeRung(d.ceremonyTime, !!at && p === 'day'),
+    timeRung(d.ceremonyTime, !!at && p === 'day', d.timeWord),
   ];
 }
 
 /** The Time rung. A new event's Schedule starts with a ceremony time nobody chose, so until the day is chosen it is "for now". */
-function timeRung(hhmm: string | null, dayChosen: boolean): LadderRung {
+function timeRung(hhmm: string | null, dayChosen: boolean, word: 'ceremony' | 'start' = 'ceremony'): LadderRung {
   const time = timeWords(hhmm);
-  return { key: 'time', on: !!time && dayChosen, label: 'Time', value: time ? `${time} ceremony${dayChosen ? '' : ', for now'}` : 'ceremony, after the day' };
+  return { key: 'time', on: !!time && dayChosen, label: 'Time', value: time ? `${time} ${word}${dayChosen ? '' : ', for now'}` : word === 'start' ? 'after the day' : 'ceremony, after the day' };
 }
 
 /** The Day rung — one day, or the main span "Sat, Dec 19, 2026 – Sun, Dec 20, 2026 · 2 days" (owner 2026-11-13). */
@@ -232,8 +239,45 @@ export function placeLadder(p: PlaceSheetData): LadderRung[] {
 /** The note a saved date leaves — it is the event's date at once (owner 2026-11-05, "it shouldn't rely on the hub"). */
 export function savedDateNote(bookedCount: number): string {
   return bookedCount > 0
-    ? 'Saved — your booked suppliers can do this day, and each of them is told it moved.'
+    ? 'Saved — this is your date now. Your booked shops can do this day. Tell any supplier you added by hand yourself.'
     : 'Saved — this is your date now, everywhere: Home, your suppliers and your Event Hub.';
+}
+
+/** "A", "A and B", "A, B and C". */
+export function listWords(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * 🤝 WHO WE CHECKED AND TOLD, AND WHO THE HOSTS TELL (walk, 1 Jan 2027: a band and a cake maker the host typed by hand
+ * "can do this day, and each of them is told"). Only a shop here has a calendar and hears from us. A day chosen for the
+ * first time has not "moved".
+ */
+export function savedDateNoteFor(names: readonly string[], shops: readonly string[], moved: boolean): string {
+  if (names.length === 0) return savedDateNote(0);
+  const typed = names.filter((n) => !shops.includes(n));
+  return [
+    shops.length > 0
+      ? `Saved — ${listWords(shops)} can do this day${moved ? ` and ${shops.length === 1 ? 'is' : 'are'} told it moved` : ''}.`
+      : 'Saved — this is your date now.',
+    typed.length > 0 ? `Please tell ${listWords(typed)} yourself.` : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** The line under a day the bookings stand on: a shop is asked before it moves; anyone added by hand hears it from the hosts. */
+export function heldDateLine(names: readonly string[], shops: readonly string[]): string {
+  const typed = names.filter((n) => !shops.includes(n));
+  return [
+    shops.length > 0
+      ? `A day ${listWords(shops)} can’t do is never moved quietly — ${shops.length === 1 ? 'the shop is' : 'they are'} asked first, and your date stays until ${shops.length === 1 ? 'it answers' : 'they answer'}.`
+      : null,
+    typed.length > 0 ? `${listWords(typed)} ${typed.length === 1 ? 'is' : 'are'} not on Setnayan, so tell them yourself if your day changes.` : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** The words on the line while a date change is asked (ruling 10). */

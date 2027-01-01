@@ -21,7 +21,7 @@ import {
 } from './live-wall-actions';
 import { SwitchTrack } from '@/app/_components/switch-track';
 
-const WHERE_IS_THE_HOSTS = 'Only the couple can change where Memory lane shows.';
+const WHERE_IS_THE_HOSTS = 'Only the hosts can change where Memory lane shows.';
 
 export type WallScreenRow = {
   sessionId: string;

@@ -10,18 +10,16 @@
  *   • an optional anchored due date ("after booking is locked" / "before the
  *     event") + a number of days.
  *
- * The list is interactive (add / remove / move up-down). On save it submits one
- * parallel-array entry per row to setServicePaymentSchedule, which assigns seq
+ * The list is interactive (add / remove / move up-down). It has no form and no Save
+ * of its own: one parallel-array entry per row goes with the card's ONE save
+ * (`commitVendorService`, read by `parsePaymentScheduleForm`), which assigns seq
  * from array order and replaces the whole set. The schedule is OPTIONAL — saving
- * with zero rows clears it. The server action re-validates everything; this is
+ * with zero rows clears it. The server re-validates everything; this is
  * fast-feedback UX, not the security boundary.
- *
- * Styling matches the sibling SlotEditor / setServiceLinks blocks on the page
- * (cream card, ink tokens, terracotta accent, SubmitButton).
  */
 
 import { useState } from 'react';
-import { CalendarClock, Check, Plus, Trash2, ArrowUp, ArrowDown, ShieldCheck } from 'lucide-react';
+import { Plus, Trash2, ArrowUp, ArrowDown, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { ActionButton } from '@/components/action-button';
 import { routes } from '@/lib/routes';
@@ -29,10 +27,6 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { ChosenRow, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
-// Aliased, not relative: the field-parity scan (`canvas-field-parity.test.ts`) walks relative imports, and this shared
-// button's own `name={name}` is supplied at a call site, never a field of the schedule.
-import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
-import { setServicePaymentSchedule } from '../actions';
 import {
   MAX_SCHEDULE_ITEMS,
   type AmountKind,
@@ -135,7 +129,6 @@ function feeText(r: { amount_kind: AmountKind; value: string }): string {
 export function PaymentScheduleEditor({
   serviceId,
   initial,
-  bare = false,
   pricePhp = null,
   plans,
   otherCards,
@@ -145,7 +138,7 @@ export function PaymentScheduleEditor({
   initial: ScheduleItemDraft[];
   /**
    * 💳 PAYMENT STRATEGIES (DECISION_LOG 2026-11-17, "made once, used on every card") — the shop's saved pay plans, the
-   * card maker only (bare). `undefined` = not offered · `null` = the read was refused: the plan part is SAID unread and
+   * card maker only. `undefined` = not offered · `null` = the read was refused: the plan part is SAID unread and
    * posts nothing, so the save leaves the card's plan as it is.
    */
   plans?: PayPlanOption[] | null;
@@ -153,25 +146,17 @@ export function PaymentScheduleEditor({
   otherCards?: { id: string; title: string; payPlanId: string | null }[] | null;
   /** The saved plan this card follows now (`vendor_services.pay_plan_id`). */
   cardPlanId?: string | null;
-  /**
-   * The rows only, posting with the card's ONE save (the simpler maker, 2026-10-14): no `<form>`, no heading, no
-   * "Save schedule". Same field names, same row shape — `commitVendorService` parses them with the SAME parser as
-   * `setServicePaymentSchedule` (`parsePaymentScheduleForm`), the no-show terms on the first payment included.
-   */
-  bare?: boolean;
   /** The card's "from" price in pesos, when known — a peso reservation fee may not be more (card maker only). */
   pricePhp?: number | null;
 }) {
-  /** 💳 The card maker's first payment is the one-box reservation fee (bare only; the standalone form is unchanged). */
-  const oneBox = bare;
   const [feeRaw, setFeeRaw] = useState<string>(() => (initial[0] ? feeText(draftToRow(initial[0])) : ''));
   const fee = parseReservationFee(feeRaw, pricePhp);
   const [rows, setRows] = useState<Row[]>(
     initial.length > 0 ? initial.map(draftToRow) : [],
   );
 
-  // 💳 The plan part (bare + plans read). '' = this card's own rows.
-  const planOn = bare && Array.isArray(plans);
+  // 💳 The plan part (plans read). '' = this card's own rows.
+  const planOn = Array.isArray(plans);
   const [planId, setPlanId] = useState<string>(() => (planOn && cardPlanId && plans?.some((p) => p.id === cardPlanId) ? cardPlanId : ''));
   const [saveName, setSaveName] = useState('');
   const [applyTo, setApplyTo] = useState<string[]>([]);
@@ -190,7 +175,7 @@ export function PaymentScheduleEditor({
     if (!p) return;
     const next = p.items.map(draftToRow);
     setRows(next);
-    if (oneBox) setFeeRaw(next[0] ? feeText(next[0]) : '');
+    setFeeRaw(next[0] ? feeText(next[0]) : '');
     setPlanId(p.id);
     setSaveName('');
     setScope(null);
@@ -214,7 +199,7 @@ export function PaymentScheduleEditor({
   }
   /** When another payment becomes the first (moved or the first removed), the box shows ITS amount. */
   function syncFee(next: Row[]) {
-    if (oneBox) setFeeRaw(next[0] ? feeText(next[0]) : '');
+    setFeeRaw(next[0] ? feeText(next[0]) : '');
     return next;
   }
   function add() {
@@ -244,14 +229,8 @@ export function PaymentScheduleEditor({
     });
   }
 
-  const Shell = bare ? 'div' : 'form';
   return (
-    <Shell
-      {...(bare ? { 'data-schedule-bare': '' } : { action: setServicePaymentSchedule })}
-      className={bare ? 'space-y-2' : 'mt-3 space-y-2 sn-row p-3'}
-    >
-      {bare ? (
-        <>
+    <div data-schedule-bare="" className="space-y-2">
           <input type="hidden" name="schedule_present" value="1" />
           {plans === null ? (
             <p className="text-[13px] text-ink/60" role="status" data-pay-plan-unread="">
@@ -283,20 +262,6 @@ export function PaymentScheduleEditor({
               </Link>
             </div>
           ) : null}
-        </>
-      ) : (
-        <>
-          <input type="hidden" name="vendor_service_id" value={serviceId} />
-          <div className="flex items-center gap-1.5">
-            <CalendarClock aria-hidden className="h-4 w-4 text-[color:var(--m-slate-2)]" strokeWidth={1.75} />
-            <InfoTip label="Payment schedule" labelAs="p" labelClassName="text-sm font-semibold text-ink" align="start">
-              Lay out how a couple pays — a first payment plus follow-on payments. Each one can be a % of the total or
-              a fixed peso amount, with a due date anchored to booking or the event.
-            </InfoTip>
-          </div>
-          <p className="text-sm text-[color:var(--m-slate-2)]">Optional. The couple sees this on their plan.</p>
-        </>
-      )}
 
       {rows.length === 0 ? (
         <p className="py-2 text-sm text-[color:var(--m-slate-2)]">
@@ -327,7 +292,7 @@ export function PaymentScheduleEditor({
               {/* Parallel-array fields — submitted as item_*[] in row order. */}
               <input type="hidden" name="item_amount_kind" value={r.amount_kind} />
               {/* The one box writes row 0's own kind and value (below); this posts the value under the shipped name. */}
-              {oneBox && i === 0 ? <input type="hidden" name="item_value" value={r.value} /> : null}
+              {i === 0 ? <input type="hidden" name="item_value" value={r.value} /> : null}
 
               <div className="space-y-2">
                 <label className="block space-y-1">
@@ -344,7 +309,7 @@ export function PaymentScheduleEditor({
                   />
                 </label>
 
-                {oneBox && i === 0 ? (
+                {i === 0 ? (
                   <div data-reservation-fee="">
                     {/* The house typed row (lint:field-template): what is typed is read live into row 0's kind and value. */}
                     <TypedRow
@@ -456,7 +421,7 @@ export function PaymentScheduleEditor({
                         strokeWidth={1.75}
                       />
                       <InfoTip label="No-show protection (reservation terms)" labelAs="p" labelClassName={SECTION_LABEL} align="start">
-                        Spell out your cancellation / no-show terms for this first payment. The couple must tick
+                        Spell out your cancellation / no-show terms for this first payment. The client must tick
                         &ldquo;I understand&rdquo; before they can lock, and we freeze these exact words as proof if a
                         forfeit is ever disputed. Setnayan never holds the money — you collect it directly.
                       </InfoTip>
@@ -494,7 +459,7 @@ export function PaymentScheduleEditor({
 
                     <label className="block space-y-1">
                       <span className={FIELD_LABEL}>
-                        Cancellation terms (shown to the couple verbatim)
+                        Cancellation terms (shown to the client verbatim)
                       </span>
                       <textarea
                         name="item_cancellation_terms"
@@ -589,10 +554,7 @@ export function PaymentScheduleEditor({
           label={rows.length === 0 ? 'Add first payment' : 'Add payment'}
           onClick={add}
           disabled={rows.length >= MAX_SCHEDULE_ITEMS} className="!h-11" />
-        {bare ? null : (
-          <SupplierSubmit tone="brand" icon={<Check aria-hidden strokeWidth={1.9} />} label="Save schedule" pendingLabel="Saving…" />
-        )}
       </div>
-    </Shell>
+    </div>
   );
 }

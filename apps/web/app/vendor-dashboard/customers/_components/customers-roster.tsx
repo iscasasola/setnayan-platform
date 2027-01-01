@@ -96,6 +96,7 @@ const STATUS_STYLE: Readonly<Record<ClientStatus, { color: string }>> = {
   collect: { color: 'rgb(var(--color-warn))' },
   overdue: { color: 'rgb(var(--color-danger))' },
   done: { color: 'var(--m-slate-2)' },
+  ended: { color: 'var(--m-slate-2)' },
 };
 
 /** "19 / DEC" — the client's day, big, over its month (drawing clients `.dt`). No day yet → a dash. */

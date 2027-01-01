@@ -43,7 +43,7 @@ export function NotificationsView({
           returnTo={returnTo}
           emptyState={{
             title: 'Nothing yet.',
-            body: <>When a couple writes, books or pays — or someone else is booked on a date you were asked for — it shows here.</>,
+            body: <>When a client writes, books or pays — or someone else is booked on a date you were asked for — it shows here.</>,
           }}
         />
       )}

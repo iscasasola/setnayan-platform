@@ -84,7 +84,7 @@ const COUNT_REC: Readonly<Record<'opened' | 'asked' | 'booked', GrowthRecKey>> =
 
 type CountKind = 'opened' | 'asked' | 'booked';
 const COUNT_COPY: Readonly<Record<CountKind, { title: string; word: string; src: string; door: { label: string; href: string } }>> = {
-  opened: { title: 'Opened', word: 'opened', src: 'Counts · couples opening your page, by day (by month on 12 months)', door: { label: 'Share your shop link', href: '/vendor-dashboard/shop/promote' } },
+  opened: { title: 'Opened', word: 'opened', src: 'Counts · clients opening your page, by day (by month on 12 months)', door: { label: 'Share your shop link', href: '/vendor-dashboard/shop/promote' } },
   asked: { title: 'Asked', word: 'asked', src: 'Counts · inquiries, on the day they arrived', door: { label: 'Go to messages', href: '/vendor-dashboard/messages' } },
   booked: { title: 'Booked', word: 'booked', src: 'Counts · bookings confirmed', door: { label: 'Open your clients', href: '/vendor-dashboard/customers' } },
 };
@@ -95,9 +95,9 @@ function countLine(k: CountKind, n: number, win: GrowthWindow, vs: VsLastYear): 
   const w = WINDOW_WORD[win];
   const head =
     k === 'opened'
-      ? `${formatCount(n)} ${n === 1 ? 'couple' : 'couples'} opened your page ${w}`
+      ? `${formatCount(n)} ${n === 1 ? 'client' : 'clients'} opened your page ${w}`
       : k === 'asked'
-        ? `${formatCount(n)} ${n === 1 ? 'couple' : 'couples'} asked ${w}`
+        ? `${formatCount(n)} ${n === 1 ? 'client' : 'clients'} asked ${w}`
         : `${formatCount(n)} ${n === 1 ? 'booking' : 'bookings'} ${w}`;
   // 📈 vs last year (owner 21 Nov 2026): a percent joins the sentence; under 10, both counts follow it.
   const words = vsLastYearWords(vs, win);

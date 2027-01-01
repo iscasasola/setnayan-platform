@@ -64,7 +64,7 @@ export function topUpIsHeld(
 }
 
 /** One top-up bill, as a carry-over reads it. */
-export type TopUpBill = { orderId: string; amountPhp: number; dueOn: string | null; topUp?: boolean };
+export type TopUpBill = { orderId: string; amountPhp: number; dueOn: string | null; topUp?: boolean; /** 'held' = on hold after its booking ended: never overdue. */ sent?: string | null };
 
 /**
  * RULE 4 · THE CARRY-OVER. The top-ups that stop a NEW booking's yes: only the OVERDUE ones. A held top-up (before
@@ -73,7 +73,7 @@ export type TopUpBill = { orderId: string; amountPhp: number; dueOn: string | nu
 export function overdueTopUps<T extends TopUpBill>(bills: readonly T[], todayPh: string): T[] {
   return bills
     .filter((b) => b.topUp === true && Number.isFinite(b.amountPhp) && b.amountPhp > 0)
-    .filter((b) => topUpStage(b.dueOn, todayPh) === 'overdue')
+    .filter((b) => b.sent !== 'held' && topUpStage(b.dueOn, todayPh) === 'overdue')
     .sort((a, b) => (a.dueOn ?? '').localeCompare(b.dueOn ?? ''));
 }
 

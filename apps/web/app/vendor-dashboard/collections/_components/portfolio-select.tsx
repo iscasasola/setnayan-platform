@@ -43,6 +43,7 @@ import {
   type PortfolioSelectFacts,
   type PortfolioTile,
 } from '@/lib/portfolio-select';
+import { DRAWN_FOR_SHOP } from '@/lib/shop-page-editor';
 import { updateVendorProfileField } from '../../actions';
 
 /** The page's select facts (`collections-data.ts`); null = this screen offers no select (a lab without them). */
@@ -190,6 +191,7 @@ export function PortfolioSelectLayer({ g }: { g: PortfolioGridSelect }) {
       fd.set('op', op);
       fd.set('picks', JSON.stringify(list.map((t) => ({ id: t.id, group: t.group, ref: t.ref }))));
       if (to) fd.set('to', to.key);
+      if (facts?.shopId) fd.set(DRAWN_FOR_SHOP, facts.shopId);
       r = await updateVendorProfileField(null, fd).catch(() => ({ ok: false as const, error: NO_REACH }));
     }
     setBusy(null);
@@ -213,7 +215,7 @@ export function PortfolioSelectLayer({ g }: { g: PortfolioGridSelect }) {
   };
 
   const ICON: Record<PortfolioBulkKey, BarAction['icon']> = { move: FolderInput, delete: Trash2 };
-  const actions: BarAction[] = (plan?.actions ?? []).map((a) => ({
+  const actions: BarAction[] = (plan?.actions ?? []).filter((a) => a.key !== 'delete' || facts?.mayDelete !== false).map((a) => ({
     key: a.key,
     label: a.label,
     icon: ICON[a.key],

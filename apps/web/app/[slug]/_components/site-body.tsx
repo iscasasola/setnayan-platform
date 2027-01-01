@@ -1,4 +1,5 @@
 import { publicEventPath } from '@/lib/public-event-url';
+import { entourageWord } from '@/lib/entourage-word';
 import { Fragment, isValidElement } from 'react';
 import type { SetnayanMark } from '@/lib/setnayan-mark-by-plan';
 import { effectiveRoleOf, standingInWords, standsInForYouWords } from '@/lib/guest-proxy';
@@ -63,6 +64,7 @@ import type { ScheduleBlockRow } from '@/lib/schedule';
 import { GuestGuidedTour } from '@/app/_components/guest-guided-tour';
 import { guidedTourView } from '@/app/_components/guided-tour';
 import { type DayOfPhase, theDayCalendarDay } from '@/lib/day-of-mode';
+import { theDayFor } from '@/lib/event-clock.server';
 import { isGuestNowTriggerEnabled } from '@/lib/guest-now-trigger';
 import { anyoneMayAskToJoin, guestReplyBy, oneQrLetsYouIn, readRsvpWords, resolveRsvpAsk, todayYmd } from '@/lib/rsvp-ask';
 import { GuestPreload } from './guest-preload';
@@ -2773,7 +2775,7 @@ export async function SiteBody({
                   mark={giftsBlockMark}
                   giftWishes={doorways.wishes}
                   giftContent={giftPage}
-                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} /> : null}</> : null}
+                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} heading={entourageWord(clientWords.solemn).the} /> : null}</> : null}
                   venue={<DayDirections venues={dayVenues} />}
                 />
               </div>
@@ -2829,7 +2831,7 @@ export async function SiteBody({
             {/* 📏 A4-B05 (c), approved drawing § 01: 24 px between the block above (the venue) and "The entourage" eyebrow —
                 it sat flush. On the section itself (`gapAbove`; `group()` drops its own wrapper when the tabs are off), so
                 nothing is drawn when the entourage is empty; the guest tree's own wrapper already pads it, so this tree only. */}
-            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} gapAbove /> : null}</>)}
+            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} heading={entourageWord(clientWords.solemn).the} gapAbove /> : null}</>)}
             {stagesPages ? scenesByPage(stagesAround.after, 'mt-8') : detailsAround.after.length > 0 ? group(scenesTab, <div className="sn-hub-cards mt-8 space-y-4">{sceneNodes(detailsAround.after)}</div>) : null}
 
             {makerDayStandIns('last')}
@@ -2992,9 +2994,10 @@ export async function SiteBody({
        itself uses (`dayNowNext`), at this render's instant; the Now · Next block keeps reading it while open. */
     const dayTemplate = dayTemplateOn;
     const dayRenderedAt = Date.now();
+    const dayClosesMs = theDayFor(event)?.closesMs ?? null;
     const dayEventTz = eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude);
     const dayNn = dayTemplate
-      ? dayNowNext({ blocks: withoutBackstage(scheduleBlocks), eventTz: dayEventTz, nowMs: dayRenderedAt, nowTrigger: isGuestNowTriggerEnabled() })
+      ? dayNowNext({ blocks: withoutBackstage(scheduleBlocks), eventTz: dayEventTz, nowMs: dayRenderedAt, nowTrigger: isGuestNowTriggerEnabled(), closesMs: dayClosesMs })
       : null;
     const dayMoment = dayNn ? dayMomentOf(dayNn) : 'none';
     /** 🎫 A guest who holds a ticket on the day sees the ticket first; a viewer with none, the stream (owner 8 Dec, Q4). */
@@ -3290,7 +3293,7 @@ export async function SiteBody({
     /* 🫵 THE GUEST SEES THEIR PLACE (owner 2026-10-17, `entourage-you.tsx`): every look marks this guest's own name.
        Never on the Maker's canvas — See as and View as a role draw a stand-in, and no real name is marked there (the
        same rule as "You walk 5th" below, `marchPlace`). */
-    const guestEntourage = entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={isMakerCanvas ? null : guest.guest_id} /> : null;
+    const guestEntourage = entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={isMakerCanvas ? null : guest.guest_id} heading={entourageWord(clientWords.solemn).the} /> : null;
     /* Same resolver, guest viewer. The camera destination keeps the shipped
        precedence — a guest's OWN roll first, then the couple's shared camera,
        the same order GuestHubBar already uses; neither open ⇒ the resolver
@@ -3908,6 +3911,7 @@ export async function SiteBody({
                 eventTz={dayEventTz}
                 nowTrigger={isGuestNowTriggerEnabled()}
                 renderedAtMs={dayRenderedAt}
+                closesMs={dayClosesMs}
                 thanks={clientWords.solemn ? 'Thank you for being here' : 'Thank you for coming'}
                 photosHref={tabs.inPage.includes('gallery') ? hubTabHref('gallery') : null}
               />
@@ -4070,6 +4074,7 @@ export async function SiteBody({
                     eventType={event.event_type}
                     /* 📋 Live lists what is left (the day template, PLAN §6). */
                     leftOnly={dayTemplate}
+                    closesMs={dayClosesMs}
                   />
                   {/* 🎟 The guest's claim stubs stand under the ticket's tear line on the day (the day template), and in
                       full on Me. They are not drawn a second time here. */}

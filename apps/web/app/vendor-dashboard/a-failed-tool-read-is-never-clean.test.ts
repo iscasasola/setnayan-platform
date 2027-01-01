@@ -88,6 +88,14 @@ const PAGES: readonly Page[] = [
   },
 ];
 
+// Which events count is the owner's rule of 23 Nov 2026 (`vendor_event_proof_route`): a delivered booking is not enough.
+test('Track record never promises that every delivered booking lands there', () => {
+  const page = read('app/vendor-dashboard/track-record/_components/track-record-view.tsx');
+  assert.doesNotMatch(page, /marks a booking delivered, it lands here/);
+  assert.match(page, /A client you brought yourself may not count/);
+  assert.match(read('app/vendor-dashboard/_components/vendor-track-record-panel.tsx'), /a client you brought yourself may not count/);
+});
+
 for (const p of PAGES) {
   test(`${p.name} · 1 · the read returns null when it fails, never []`, () => {
     const body = fnBody(read(p.fetcherFile), p.fetcher);

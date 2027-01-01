@@ -56,6 +56,19 @@ export const HUB_BUST_COOKIE = 'sn_hub_bust';
 export const HUB_BUST_EXEMPT_PATHS: readonly string[] = ['/api/hub/seen'];
 
 /**
+ * 🔁 THE SIGNED-IN SCREENS MOVE NO GUEST'S COPY (31 Dec 2026). Nothing a guest writes is written there, and a signed-in
+ * session never reads the cached hub at all (its cookie keeps the live render); the sign-out that ends the session is
+ * itself a write under `/auth`, so it still moves the copy.
+ *
+ * It matters more than the saving: a cookie set on a server action's answer makes Next draw the WHOLE page again into
+ * that answer. Event settings reads itself again after a fresh draw of the page, so for a host whose browser also holds
+ * a guest pass it read itself once a second for as long as it was open, and letters typed in that moment were lost.
+ */
+export function isSignedInScreen(pathname: string): boolean {
+  return /^(\/u\/[^/]+)?\/(dashboard|vendor-dashboard|admin)(\/|$)/.test(pathname);
+}
+
+/**
  * EVERY query parameter the Event Hub page reads (its `Props.searchParams`, plus `generateMetadata`). Any of them on
  * the request — except `tab`, which is part of the key — keeps the live render: they are hosts' previews and one-shot
  * flashes (`?rsvp=ok`, `?save=`, `?invite=`…), and a cached copy must never answer them. A parameter the page does NOT

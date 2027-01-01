@@ -18,7 +18,7 @@ import { interestLabeller } from '@/lib/thread-interest-labels.server';
 import { sendChatMessage, markThreadRead } from '@/lib/chat-actions';
 import { getThreadBlockState } from '@/lib/chat-block';
 import { withdrawInquiry } from '@/app/dashboard/[eventId]/messages/actions';
-import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
+import { nameForThread, namesForChatList, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
 import { canonicalServiceToPlanGroupId } from '@/lib/wedding-plan-groups';
 import { closingCopy } from '@/lib/thread-closing-copy';
 import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePaxWithSource } from '@/lib/pax';
@@ -26,6 +26,7 @@ import { pricedCounts } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { YOUR_ESTIMATE } from '@/lib/live-pax-source';
 import { parseThreadView } from '@/lib/thread-view';
+import { CHAT_IS_YOUR_SHOPS } from '@/lib/closed-chats';
 import { readClosedChatsWords } from '@/lib/closed-chats.server';
 import { CoupleChatsEmpty } from '../_components/couple-chats-empty';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -528,10 +529,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
        that is already safe to print, and the avatar is its INITIALS, never the
        logo: a logo is exactly as identifying as the name it stands for. */
     const listNames = await supplierNamesRead;
-    const listDisplayNames = new Map<string, string>();
-    for (const t of listVisible) {
-      listDisplayNames.set(t.vendor_profile_id, nameForThread(listNames, t.thread_id).name);
-    }
+    const listDisplayNames = await namesForChatList(supabase, listNames, listVisible);
 
     const writerOf = await readHostsSideWriters(createAdminClient(), [...listLast.values()], user.id);
     for (const last of listLast.values()) last.by = writerOf(last);
@@ -678,6 +676,12 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     hostsRead,
     shopVerifiedNoteRead,
   ]);
+  // 🏪 A person of the shop itself, whose seat on the event opens none of the supplier chats: they read this chat as the
+  // shop, on their client page. The name list answers for everybody on the hosts' side and for the shop's own managers, so
+  // a list that was read and doesn't hold this chat is exactly that person.
+  if (!vendor.readable && !(await supplierNamesRead).failed && (await viewerRead)?.isCouple === false) {
+    return <CoupleChatsEmpty eventId={eventId} closed={CHAT_IS_YOUR_SHOPS} shopHref={`/vendor-dashboard/clients/${eventId}?tab=chat`} />;
+  }
   const shopNotYetVerified = shopVerifiedNote !== null;
   const shopPapersRenewing = shopVerifiedNote === 'renewing';
   // Owner 16 Nov: the Book confirm on the quote card tells the couple, never blocks (`AccordionLockButton`).
@@ -1065,6 +1069,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             threadId={threadId}
             initialMessages={streamMessages}
             moneyHidden={chatPins.streamMasked}
+            waitsForAnswer={thread.inquiry_status === 'pending'}
             mayAnswerQuotes={chatPins.mayAnswerQuotes}
             mayProposePrice={chatPins.mayProposePrice}
             currentUserId={user.id}

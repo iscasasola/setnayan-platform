@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
 import { packageLinePaymentRefusal } from '@/lib/package-part.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
@@ -558,6 +559,7 @@ export async function logPayment(formData: FormData) {
   if (notYet) throw new Error(notYet);
 
   // 📦 A line of a booked package is paid on the package's main line (`lib/package-part.ts`).
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const onMainLine = await packageLinePaymentRefusal(createAdminClient(), vendorId);
   if (onMainLine) throw new Error(onMainLine);
 
@@ -567,6 +569,7 @@ export async function logPayment(formData: FormData) {
   const main = { amount_php: amount, paid_at: paidAt, method: nullIfBlank(formData.get('method')) };
   const rest = { line_item_id: lineItemId, reference: nullIfBlank(formData.get('reference')), notes, proof_r2_key: proofR2Key };
   const paymentId = sentRowId({ kind: 'payment', userId: user.id, place: vendorId, form: formData });
+  await placesRead;
   const { error } = await supabase.from('event_vendor_payments').insert({
     ...(paymentId ? { payment_id: paymentId } : {}),
     event_id: eventId,
@@ -627,8 +630,8 @@ export async function logPayment(formData: FormData) {
           vendorProfileId: ev.marketplace_vendor_id,
           userId: vp.user_id,
           type: 'payment_logged',
-          title: 'A couple logged a payment',
-          body: `The couple recorded a ${formatPhp(amount)} payment.${proofLine} Confirm it was received.`,
+          title: 'A client logged a payment',
+          body: `The hosts recorded a ${formatPhp(amount)} payment.${proofLine} Confirm it was received.`,
           relatedUrl: thread?.thread_id
             ? supplierChatHref(eventId, thread.thread_id)
             : '/vendor-dashboard/messages',
@@ -725,6 +728,7 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
     return { ok: false, error: 'The supplier said this payment did not arrive, so it stays on record.' };
   }
 
+  await tellIfThisBookingIsAPlace((paymentRow as { vendor_id: string | null }).vendor_id);
   const { data: gone, error } = await supabase
     .from('event_vendor_payments')
     .delete()

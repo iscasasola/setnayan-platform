@@ -68,13 +68,13 @@ export function CouplePhotosList({
     <section id="couple-photos" className="mx-auto flex w-full max-w-3xl flex-col gap-2 scroll-mt-24" data-couple-photos="">
       <div className="flex items-center gap-2">
         <h2 className="min-w-0 flex-1 text-[17px] font-semibold text-ink">
-          Photos couples shared
+          Photos clients shared
           {waiting > 0 ? <span className="ml-1.5 text-sm font-normal text-ink/70">· {waiting} waiting</span> : null}
         </h2>
-        <Explain title="Photos couples shared">
-          A couple on one of your events shared their own photo of your work for one of your service cards. Approve it
+        <Explain title="Photos clients shared">
+          A client on one of your events shared their own photo of your work for one of your service cards. Approve it
           and it shows on that card with their credit line; until you approve, or if you decline, it shows nowhere. The
-          couple can take it back at any time, and chooses who sees it on your card (Only hosts · Exclusive · Private ·
+          hosts can take it back at any time, and choose who sees it on your card (Only hosts · Exclusive · Private ·
           Public) — you and your team always see it. It does not use your page-photo room. There is no payment either way — if
           you want to thank them, a Gift from your shop is the way, never cash.
         </Explain>
@@ -94,7 +94,7 @@ export function CouplePhotosList({
                   className="absolute inset-x-1 bottom-1 z-[1] grid gap-0.5 rounded-md bg-cream/95 p-1 [&_.ab]:w-full"
                   data-couple-photo-answer={r.shareId}
                 >
-                  <small className="px-0.5 text-xs font-semibold leading-[1.1] text-ink/70">Shared by the couple</small>
+                  <small className="px-0.5 text-xs font-semibold leading-[1.1] text-ink/70">Shared by the client</small>
                   <ActionButton tone="brand" main icon={Check} label="Approve" name={`Approve the photo for ${r.serviceTitle}`} disabled={busy !== null} onClick={() => void act(r, true)} className="!h-11" />
                 </div>
               ) : (

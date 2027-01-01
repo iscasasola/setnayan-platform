@@ -123,13 +123,13 @@ export function lockAgreeFeeHeld(raw: unknown): boolean {
 /** The redirect's `fee` value when the person who said yes is not the one the fee is billed to: only that person can open it. */
 export const LOCK_AGREE_FEE_THEIRS = 'theirs';
 /** RW-38: the booking stands for the couple whatever the supplier owes us. */
-export const BOOKING_STANDS = 'You took the booking — it stands for the couple whatever happens.';
+export const BOOKING_STANDS = 'You took the booking — it stands for the hosts whatever happens.';
 /** RW-38: what is owed, plainly. */
 export const FEE_DUE = 'Your Setnayan booking fee for it is due.';
 /** ⏳ True since 9 Dec 2026 (decision 4, option B): the couple hears the yes at once, billed fee or not. */
-export const COUPLE_TOLD_AT_THE_YES = 'The couple has been told.';
+export const COUPLE_TOLD_AT_THE_YES = 'The hosts have been told.';
 /** ⏳ When it falls due (decision 4 + d6c0c64f (a)): 7 days after the couple's first payment. */
-export const FEE_DUE_AFTER_FIRST_PAYMENT = 'It falls due 7 days after the couple’s first payment.';
+export const FEE_DUE_AFTER_FIRST_PAYMENT = 'It falls due 7 days after the hosts’ first payment.';
 /** Where the supplier pays when no one fee is known — the shipped booking-fee hub (each due bill has its Pay there). */
 const PAY_THE_FEE_HREF = '/vendor-dashboard/booking-fees';
 /** The redirect's search param that names the fee the yes just left (`payLaterHref` writes it). */
@@ -165,7 +165,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
         }
       : {
           tone: 'ok',
-          text: 'You took the booking. The couple has been told. They pay you with the payment details in your shop.',
+          text: 'You took the booking. The hosts have been told. They pay you with the payment details in your shop.',
         },
   already: () => ({
     tone: 'noop',
@@ -178,7 +178,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   }),
   not_requested: () => ({
     tone: 'noop',
-    text: 'There is nothing to answer here — this couple has not asked you to take the booking.',
+    text: 'There is nothing to answer here — the hosts have not asked you to take the booking.',
   }),
   not_pending: () => ({
     tone: 'refused',
@@ -186,18 +186,18 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   }),
   expired: () => ({
     tone: 'refused',
-    text: 'This request ran out of time before it was answered, so it has closed. If the couple still wants you, ask them to send it again.',
+    text: 'This request ran out of time before it was answered, so it has closed. If the hosts still want you, ask them to send it again.',
   }),
   group_taken: () => ({
     tone: 'refused',
-    text: 'The couple has already booked someone else for this job, so the request is closed. Nothing you can do here.',
+    text: 'The hosts have already booked someone else for this job, so the request is closed. Nothing you can do here.',
   }),
   resolve_others_first: (ctx) => ({
     tone: 'refused',
     text:
       (ctx.competing && ctx.competing > 0
-        ? `${ctx.competing} other ${ctx.competing === 1 ? 'couple is' : 'couples are'} still waiting on you for that same date. `
-        : 'Other couples are still waiting on you for that same date. ') +
+        ? `${ctx.competing} other ${ctx.competing === 1 ? 'client is' : 'clients are'} still waiting on you for that same date. `
+        : 'Other clients are still waiting on you for that same date. ') +
       'Answer them first — take one or turn the rest down — then come back and agree to this one. Nobody should be left hanging.',
   }),
   slot_full: () => ({
@@ -209,7 +209,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
     // already used up on that date — counted by the same number the couple's
     // ask and the bench search use. No number is printed: the RPC decides it.
     tone: 'refused',
-    text: 'That date already has as many bookings for this service as your “Bookings per day” allows, so this one cannot be added. If you can take more, raise “Bookings per day” on this service; if not, turn this one down so the couple can look elsewhere.',
+    text: 'That date already has as many bookings for this service as your “Bookings per day” allows, so this one cannot be added. If you can take more, raise “Bookings per day” on this service; if not, turn this one down so the hosts can look elsewhere.',
   }),
   // 🚪 Bookings are closed on Setnayan (owner 2026-11-02, `lib/bookings-open.ts`, door 6) — said by the app, not the RPC.
   bookings_closed: () => ({
@@ -218,7 +218,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   }),
   not_verified: () => ({
     tone: 'refused',
-    text: 'Setnayan has not approved your shop yet, so a couple cannot book you. Finish your shop verification and this booking can go through.',
+    text: 'Setnayan has not approved your shop yet, so a client cannot book you. Finish your shop verification and this booking can go through.',
   }),
   // 🧭 The card this ask names is on a PLAN hold (owner 2026-11-06, SERVICES LIFE CYCLE (5)) — said by the app before
   // the RPC, and by the trigger `a_held_service_takes_no_booking` if anything reaches it anyway.
@@ -233,7 +233,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   // have settled"). Only an OVERDUE top-up carries over; a held one never does. Said by the app before the RPC.
   top_up_owed: () => ({
     tone: 'refused',
-    text: 'A booking fee top-up from a past event is still unsettled, so a new booking cannot be accepted yet. Settle it and this booking can go through — your conversation with the couple stays open.',
+    text: 'A booking fee top-up from a past event is still unsettled, so a new booking cannot be accepted yet. Settle it and this booking can go through — your conversation with the hosts stay open.',
     door: { label: 'Booking fees', href: '/vendor-dashboard/booking-fees' },
   }),
   // ⛔ ONE OF THIS SHOP'S BOOKING FEES IS OVERDUE (owner 9 Dec 2026, DECISION_LOG d6c0c64f (b): "cannot say yes to a new
@@ -241,21 +241,21 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   // `event_vendors_refuse_yes_while_fee_overdue` if anything reaches it anyway. The door is the bills, where each has Pay.
   fee_overdue: () => ({
     tone: 'refused',
-    text: `A booking fee is overdue, so this booking cannot be accepted yet. ${OVERDUE_FEE_STOPS_NEW_BOOKINGS} Pay it and this booking can go through — your conversation with the couple stays open.`,
+    text: `A booking fee is overdue, so this booking cannot be accepted yet. ${OVERDUE_FEE_STOPS_NEW_BOOKINGS} Pay it and this booking can go through — your conversation with the hosts stay open.`,
     door: { label: 'Pay the booking fee', href: PAY_THE_FEE_HREF },
   }),
   // ⬜ The ask's day is one the shop CLOSED on its calendar (owner 2026-11-14, "Grey: no ask, no book") — said by the
   // app before the RPC (`closedDayOfAsk`). The ask may predate the closure; the couple is not booked.
   day_closed: () => ({
     tone: 'refused',
-    text: 'You closed this date on your calendar, so this booking cannot be taken. Open the date again in Dates if you can take it, or turn this one down so the couple can look elsewhere.',
+    text: 'You closed this date on your calendar, so this booking cannot be taken. Open the date again in Dates if you can take it, or turn this one down so the hosts can look elsewhere.',
     door: { label: 'Dates', href: '/vendor-dashboard/customers?seg=dates' },
   }),
   // 📶 EXPO MODE (owner 2026-11-24, team-clash rule 1 — "only the holder can book them"): a teammate holds this day, so
   // the database refused the yes (`event_vendors_respect_offline_holds`). Nothing was booked; the ask stays open.
   date_held: () => ({
     tone: 'refused',
-    text: 'A teammate is holding this date for expo mode, so only they can take this booking until they let it go. Nothing was booked — the couple’s ask stays open.',
+    text: 'A teammate is holding this date for expo mode, so only they can take this booking until they let it go. Nothing was booked — the hosts’ ask stays open.',
     door: { label: 'Dates', href: '/vendor-dashboard/customers?seg=dates' },
   }),
   // 📊 RENTED BY THE PIECE (Availability plan step 4, owner ruling 2): the supplier says how many pieces at the yes.
@@ -277,7 +277,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
       tone: 'refused',
       text:
         `${what}, so this booking cannot be held. ` +
-        (free.length > 0 ? `Offer ${orList(free)} instead — ${free.length === 1 ? 'it is' : 'they are'} free that day — or turn this one down.` : 'Every hall is taken that day — turn this one down so the couple can look elsewhere.'),
+        (free.length > 0 ? `Offer ${orList(free)} instead — ${free.length === 1 ? 'it is' : 'they are'} free that day — or turn this one down.` : 'Every hall is taken that day — turn this one down so the hosts can look elsewhere.'),
     };
   },
   // 👥 A TEAM SCHEDULE this booking uses is already full that day (walk 22 Nov 2026, `fullSchedulesOfAsk`) — said by the
@@ -287,7 +287,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
     const what = full.length > 0 ? `${andList(full)} ${full.length === 1 ? 'is' : 'are'} already full that day` : 'A schedule this card uses is already full that day';
     return {
       tone: 'refused',
-      text: `${what}, so this booking cannot be taken. If you can take more that day, raise how many a day it takes in Dates; if not, turn this one down so the couple can look elsewhere.`,
+      text: `${what}, so this booking cannot be taken. If you can take more that day, raise how many a day it takes in Dates; if not, turn this one down so the hosts can look elsewhere.`,
       door: { label: 'Dates', href: '/vendor-dashboard/customers?seg=dates' },
     };
   },
@@ -324,7 +324,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
 const DECLINE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   ok: () => ({
     tone: 'ok',
-    text: 'You turned this booking down. The couple has been told, with your reason if you left one.',
+    text: 'You turned this booking down. The hosts have been told, with your reason if you left one.',
   }),
   already: () => ({
     tone: 'noop',
@@ -332,11 +332,11 @@ const DECLINE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   }),
   already_agreed: () => ({
     tone: 'refused',
-    text: 'You already agreed to this booking, so it can no longer be turned down here. If you truly cannot do it, message the couple — cancelling a booking is their move to make.',
+    text: 'You already agreed to this booking, so it can no longer be turned down here. If you truly cannot do it, message the hosts — cancelling a booking is their move to make.',
   }),
   not_requested: () => ({
     tone: 'noop',
-    text: 'There is nothing to answer here — this couple has not asked you to take the booking.',
+    text: 'There is nothing to answer here — the hosts have not asked you to take the booking.',
   }),
   not_pending: () => ({
     tone: 'refused',

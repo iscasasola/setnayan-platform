@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import { papersDueIn } from './papers-due';
 import { PAPERS_LAPSED_AUDIT_ACTION } from './papers-lapse';
-import { BADGE_REMINDER_STAGES, hasVerifiedBadge } from './verified-badge';
+import { BADGE_REMINDER_STAGES, hasVerifiedBadge, renewalOpenOn } from './verified-badge';
 import { MAX_TRIES } from './paper-intake-shared';
 import * as R from './papers-renewal';
 import {
@@ -89,7 +89,7 @@ test('§2 · the day after: a live band, problem tone, no close word, with this 
     'Since 31 March your shop is Free · Unverified. Your 4 bookings carry on as normal — chat, payments, schedule, the Event Hub.',
     'You can still answer the 1 ask that came in before 31 March.',
     'You’re out of Find and Discover, so new couples can’t find you.',
-    'Send this year’s papers and it all comes back once they’re checked — usually on the spot.',
+    'Send this year’s papers and it all comes back once they’re checked.',
   ]);
 });
 
@@ -471,4 +471,90 @@ test('Today and the admin fold carry the REAL asks from before; the fold has the
   assert.match(fold, /\['Asks from before', asks\]/);
   assert.match(fold, /label="Open the papers"/);
   assert.match(fold, /label="Message the shop" href=\{`mailto:\$\{record\.contactEmail\}`\}/);
+});
+
+/* ── The renewal can be sent, and is asked for once ───────────────────────── */
+
+test('the reminder and the upload place it opens count the same days, at any hour', () => {
+  for (const [day, open] of [['2027-01-28', false], ['2027-01-29', true], ['2027-03-29', true], ['2027-03-30', true], ['2027-03-31', true]] as const) {
+    for (const hour of ['00:01', '09:00', '23:58']) {
+      const now = at(`${day}T${hour}:00+08:00`);
+      assert.equal(renewalOpenOn(verified, now), open, `${day} ${hour}: upload`);
+      assert.equal(renewalNotice(verified, now) !== null, open, `${day} ${hour}: reminder`);
+    }
+  }
+  assert.equal(renewalOpenOn({ verified: true, dueAt: null }, at('2027-02-10T09:00:00+08:00')), false);
+});
+
+test('the page, the upload and the counts ask the one rule, and a day not read claims nothing', () => {
+  const actions = code('app/vendor-dashboard/shop/inline-docs-actions.ts');
+  const details = code('app/vendor-dashboard/profile/details-data.ts');
+  for (const [name, src] of [['actions', actions], ['details', details]] as const) {
+    assert.match(src, /renewalOpenOn\(/, name);
+    assert.doesNotMatch(src, /renewalUploadOpen|BADGE_REMINDER/, `${name}: a second count`);
+  }
+  const load = actions.slice(actions.indexOf('export async function loadInlineDocs'), actions.indexOf('async function renewalIsOpen'));
+  assert.ok(load.indexOf('renewalIsOpen(') < load.indexOf('LOCKED_STATUSES.has('), 'approved papers are locked before the renewal is asked for');
+  assert.match(load, /if \(renewal === null\) throw/);
+  assert.match(actions, /if \(renewal === null\) return \{ ok: false, error: PAPERS_NOT_READ \}/);
+  assert.match(details, /app\?\.status === 'approved' && renewal === null\) verifyMeasured = false/);
+  assert.equal((actions.match(/renewalSeedOf\(app\)/g) ?? []).length, 2, 'the page and the draft start from the same papers');
+  const section = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
+  assert.match(section, /const nothingToSend = verify\.status === 'approved' && !verify\.renewalOpen;[\s\S]*\{nothingToSend \|\| papersUnread \? null : !submitted/, 'approved papers offer a Submit again');
+});
+
+test('sent papers are not asked for again; a send-back is asked anew and says so', () => {
+  const day = at('2027-03-24T09:00:00+08:00');
+  assert.equal(renewalNotice({ ...verified, sent: true }, day), null);
+  const back = renewalNotice({ ...verified, sentBack: true }, day)!;
+  assert.equal(back.title, 'A paper you sent needs a new copy — due 30 March');
+  assert.match(back.detail[0]!, /which one, and why/);
+  const [facts, steps] = ['app/vendor-dashboard/profile/details-data.ts', 'lib/vendor-first-steps.server.ts'].map(code);
+  for (const src of [facts!, steps!]) assert.match(src, /status === 'rejected'\s*\?\s*seedDraftAfterSendBack\(/, 'a paper sent back is counted as in');
+  assert.notEqual(back.key, renewalNotice(verified, day)!.key);
+  const past = at('2027-04-01T09:00:00+08:00');
+  const waiting = renewalNotice({ ...verified, sent: true }, past)!;
+  assert.equal(waiting.action, null);
+  assert.match(waiting.detail.at(-1)!, /^Your papers are in\./);
+  assert.match(renewalNotice(verified, past)!.detail.at(-1)!, /^Send this year’s papers/);
+});
+
+test('a renewal sent back leaves the approval the shop has', () => {
+  const engine = code('lib/verification-decision.server.ts');
+  const back = engine.slice(engine.indexOf("case 'rejected':"), engine.indexOf("case 'demoted':"));
+  assert.match(back, /toState = fromState === 'verified' \? 'verified' : 'rejected';/);
+  assert.match(back, /appStatus = 'rejected';/);
+  const queue = code('app/admin/verify/page.tsx');
+  assert.match(queue, /verification_state === 'verified' \? \([\s\S]{0,120}data-keeps-approval/, 'the reviewer is not told what the press leaves');
+  assert.match(queue, /<RenewalDates dueAt=/);
+  assert.match(queue, /Approve: verified until \{deadlineLabel\(deadlineAtApproval\(now\)\)\}/);
+});
+
+test('a renewal goes by itself only after an upload made on the page, read clean, and a refusal stays', () => {
+  const place = code('app/vendor-dashboard/shop/_components/paper-upload-place.tsx');
+  const effect = place.slice(place.indexOf('const uploadedHere = useRef(false)'), place.indexOf('const firstMissing ='));
+  assert.match(effect, /const ready = renewing && payload\.editable && payload\.status === 'draft' && renewalReadyToSend\(/);
+  assert.match(effect, /if \(!ready \|\| !uploadedHere\.current\) return;\s*uploadedHere\.current = false;/);
+  assert.match(effect, /setNotGone\(res\.ok \? null : res\.error\)/);
+  assert.equal(place.split('uploadedHere.current = true').length - 1, 2, 'only an upload and a read of kept files');
+  assert.match(place, /role="alert" data-papers-not-gone/);
+  const clean = { r2_key: 'a', evidence: { model: {} } };
+  assert.equal(renewalReadyToSend([clean, clean, clean, clean]), true);
+  for (const bad of [null, { r2_key: 'a' }, { ...clean, manual: true }, { evidence: { model: {} } }]) assert.equal(renewalReadyToSend([clean, clean, clean, bad]), false);
+});
+
+test('no line promises more than a check', () => {
+  const words = [...lapsedDetail('31 March', { bookings: 2, asksBefore: 1 }), ...lapsedDetail('31 March', { bookings: null, asksBefore: null }, true)].join(' ');
+  assert.doesNotMatch(words, /on the spot|at once|right away/i);
+});
+
+test('a renewal whose papers are all still good can be sent, and papers that did not load offer nothing to send', () => {
+  const acts = code('app/vendor-dashboard/shop/inline-docs-actions.ts');
+  const submit = acts.slice(acts.indexOf('export async function submitInlineForReview('));
+  const start = submit.indexOf('resolveEditableDraft(');
+  assert.ok(submit.indexOf("latest.app?.status === 'approved'") > 0 && submit.indexOf('if (open) {') < start && start < submit.indexOf("app.status !== 'draft'"));
+  assert.match(submit, /if \(open === null\) return \{ ok: false, error: PAPERS_NOT_READ \};/);
+  const page = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
+  assert.match(page, /\{nothingToSend \|\| papersUnread \? null :/);
+  assert.match(page, /useEffect\(\(\) => onUnread\(failed\), \[failed, onUnread\]\);/);
 });

@@ -126,6 +126,8 @@ export type CheckDateInput = {
   services: CheckDateService[];
   months: string[];
   today: string;
+  /** 🔢 Day → the services its yes refuses there, before a first payment (`lib/agreed-full-days.ts`). Never with `closedOnly`. */
+  refused?: ReadonlyMap<string, ReadonlySet<string>>;
   /**
    * 🔒 Only the days the SHOP CLOSED (a block or a held day) — never a day that is merely FULL. The booking ask and
    * the supplier's yes read this (`lib/closed-day.server.ts`): a full day is the waiting list's, and the yes already
@@ -210,6 +212,9 @@ export function checkDateAnswer(input: CheckDateInput): CheckDateAnswer {
     perServiceSets.set(s.serviceId, both);
   }
 
+  // 🔢 …and the days its yes refuses: full from the agreement on, not only from the first payment.
+  if (!input.closedOnly) for (const [d, ids] of input.refused ?? []) for (const id of ids) if (d >= input.today) perServiceSets.get(id)?.add(d);
+
   let day: Set<string>;
   if (input.services.length > 0) {
     const sets = [...perServiceSets.values()];
@@ -225,8 +230,9 @@ export function checkDateAnswer(input: CheckDateInput): CheckDateAnswer {
 
   // One answer per day is enough when every service sits on the same schedules.
   const signatures = new Set(input.services.map((s) => [...s.poolIds].filter((id) => known.has(id)).sort().join(',')));
+  const agreed = !input.closedOnly && (input.refused?.size ?? 0) > 0;
   const perService =
-    signatures.size > 1 ? Object.fromEntries([...perServiceSets].map(([id, set]) => [id, sorted(set)])) : null;
+    signatures.size > 1 || (agreed && input.services.length > 1) ? Object.fromEntries([...perServiceSets].map(([id, set]) => [id, sorted(set)])) : null;
   return { notBookable: sorted(day), perService };
 }
 

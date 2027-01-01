@@ -62,7 +62,7 @@ test('the resolver asks the plan row and reports a refused read as refused, neve
 
 test('the payment page draws no QR for an unchecked bill, and returns before any code is minted', () => {
   const page = stripComments(readFileSync('app/pay/[reference]/page.tsx', 'utf8'));
-  const gate = page.indexOf("if (payable.status === 'unchecked') {");
+  const gate = page.indexOf("if (payable.status === 'unchecked' || payable.onHold === 'unread') {");
   const mint = page.indexOf('mintedQrImage(');
   assert.ok(gate >= 0, 'the page no longer handles an unchecked bill');
   assert.ok(mint > gate, 'a QR is minted before the unchecked bill is turned away');

@@ -165,3 +165,7 @@ export function noPayMethodsSentence(
   if (methodCount > 0) return null;
   return `${vendorName} hasn’t added a way to pay them on Setnayan yet, so there’s nothing to show here. Ask them in chat where to send your payment — we’ve asked them to add one.`;
 }
+
+/** ✍️ A supplier the hosts added, with no shop on Setnayan: nobody there confirms a booking. A logged payment makes it one. */
+export const OWN_PAID_LINE = 'Paid them already? Log the payment below, and they count as booked.';
+export const OWN_PAID_LINE_READ = 'They count as booked once the hosts log a payment.';

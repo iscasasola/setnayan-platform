@@ -1,6 +1,7 @@
 'use client';
 
 import { sanitizeHubFontKey } from '@/lib/hub-fonts';
+import type { LookSampleWords } from '@/lib/hub-part-words';
 import { tellLookSample } from '@/lib/look-sample-store';
 import { FontPick } from './font-pick';
 /* 🔤 The Studio's four font rows — a lazy door (they hold the draft door, a server action), warmed with the Maker's other pieces. */
@@ -8,7 +9,7 @@ import { FontsLookRows } from './scene-styles-lazy';
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { WEBSITE_PRO_ITEMS } from '@/lib/website-pro-items';
+import { websiteProItemsFor } from '@/lib/website-pro-items';
 import { formatCount } from '@/lib/format-number';
 import { INVITE_THEMES, LEGACY_THEME_ALIASES, type InviteThemeId, isInviteThemeId } from '@/lib/invite-themes';
 import {
@@ -67,12 +68,16 @@ export function ProLockPanel({
   featureName,
   unlockHref,
   priceLabel,
+  weddingOnlyParts,
 }: {
   featureName: string;
   unlockHref: string;
   /** The live catalogue price, formatted — null when the catalogue did not answer. */
   priceLabel: string | null;
+  /** 🎂 The event type's wedding-only parts — a debut's list names no Save-the-Date video or Love Story (`websiteProItemsFor`). */
+  weddingOnlyParts?: Partial<Record<'save_the_date_film' | 'love_story', boolean>> | null;
 }) {
+  const items = websiteProItemsFor(weddingOnlyParts);
   return (
     <div className="border-t border-dashed border-warn-300/60 bg-warn-50 p-3">
       <p className="flex items-center gap-1.5 text-sn-sm font-semibold text-warn-900">
@@ -81,7 +86,7 @@ export function ProLockPanel({
         {featureName} is part of Event Pro
       </p>
       <p className="mt-1 text-[12px] leading-relaxed text-ink/75">
-        One unlock covers all {formatCount(WEBSITE_PRO_ITEMS.length)}: {WEBSITE_PRO_ITEMS.join(' · ')}. It also removes the
+        One unlock covers all {formatCount(items.length)}: {items.join(' · ')}. It also removes the
         “Powered by Setnayan” mark from your page.
       </p>
       <Link
@@ -103,6 +108,7 @@ export function ColorsPanel({
   artDirection,
   fontKey = null,
   siteRoles = null,
+  sampleWords,
   proLocked = false,
   proLock = null,
   proMark = null,
@@ -163,6 +169,8 @@ export function ColorsPanel({
   proMark?: PaidMarkState | null;
   /** 🔤 `events.site_roles`, the draft over live — the Headings · Text · Labels & buttons fonts (the Studio's Font part). */
   siteRoles?: unknown;
+  /** The font rows' sample lines, in this event's words. */
+  sampleWords?: LookSampleWords;
 }) {
   const mark = proMark ? <PaidMark state={proMark} word="PLUS" label={paidMarkLabel(proMark, 'Event Plus')} size="xs" /> : null;
   /* 🌗 In the new Maker's Studio, Candlelight is Background › Shade ▾'s darkest step (owner 2026-10-08, the Look
@@ -219,7 +227,7 @@ export function ColorsPanel({
      Fonts ▾ · Names · Headings · Text · Labels & buttons, each drafted by its own pick (`fonts-look-rows.tsx`), so
      there is no form to post. The shipped Maker keeps its one Typeface row below (it is the Names font). */
   if (part === 'font' && maker?.stagesStudio === true) {
-    return <FontsLookRows eventId={eventId} themeId={isInviteThemeId(themeId) ? themeId : 'house'} fontKey={sanitizeHubFontKey(fontKey)} roles={siteRoles} />;
+    return <FontsLookRows eventId={eventId} themeId={isInviteThemeId(themeId) ? themeId : 'house'} fontKey={sanitizeHubFontKey(fontKey)} roles={siteRoles} sampleWords={sampleWords} />;
   }
   return (
     <SafeForm action={action} data-look-form={part ?? undefined} className={flush ? 'flex flex-col' : 'border-t border-dashed border-ink/10 bg-cream/40 p-3'}>

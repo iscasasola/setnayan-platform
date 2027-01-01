@@ -12,6 +12,7 @@ import { WIDGET_CATALOG_BY_TYPE, type InvitationWidgetRow, type LifecyclePhase, 
 import { HubPartsSwitches } from '@/app/dashboard/[eventId]/_components/home-cards/hub-parts-switches';
 import { eventWordsFromProfile } from '@/app/[slug]/_lib/event-words';
 import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
+import { profileSetup } from '@/lib/event-type-profile';
 import type { LabTypedEvent } from './lab-event-type';
 
 const ROWS: readonly WidgetType[] = [
@@ -42,7 +43,7 @@ export function LabGuestsSee({ page, eventId, typed = null }: { page?: string; e
     widgets: labRows(),
     hasEntourage: true,
     giftsOff: false,
-    ...(typed ? { weddingOnlyParts: resolveWeddingOnlyParts(typed.profile), solemn: eventWordsFromProfile(typed.profile).solemn } : {}),
+    ...(typed ? { weddingOnlyParts: resolveWeddingOnlyParts(typed.profile), solemn: eventWordsFromProfile(typed.profile).solemn, giftsMode: profileSetup(typed.profile).giftsMode } : {}),
   });
   return (
     <div className="mx-auto w-full max-w-md px-4 py-4" data-lab-guests-see="">

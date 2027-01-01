@@ -9,6 +9,7 @@ import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
+import { fileBookingReport } from '@/lib/booking-report.server';
 import { routes } from '@/lib/routes';
 /**
  * /admin/completions actions — the human backstop for the per-vendor completion
@@ -71,81 +72,6 @@ async function vendorUserId(
     .eq('vendor_profile_id', marketplaceVendorId)
     .maybeSingle();
   return (data as { user_id: string | null } | null)?.user_id ?? null;
-}
-
-/**
- * Open a vendor_disputes row so the demotion cron has input (cross-account QA,
- * 2026-06-19). `vendor_disputes` was orphaned for INSERT, severing the
- * completion-dispute → 30-day auto-demotion chain
- * (api/admin/cron/dispute-counter). When an admin UPHOLDS a non-delivery the
- * vendor genuinely didn't deliver, so it must count toward demotion.
- *
- * Constraints honored (same as the couple-side helper in review/actions.ts):
- *  • vendor_profile_id resolved from the already-looked-up marketplace_vendor_id;
- *    SKIP when null (off-platform vendor — nothing to demote, FK would reject).
- *  • CHECK (payout_id OR order_id): link the most recent matching order when one
- *    exists; otherwise the insert can't satisfy the CHECK and is swallowed —
- *    fail-soft so the uphold write always commits.
- *  • Idempotent: dedupe on linked order_id when present, else (vendor, opener,
- *    category, open) so a re-uphold doesn't stack open disputes.
- */
-async function openUpheldDispute(
-  admin: ReturnType<typeof createAdminClient>,
-  args: {
-    eventId: string;
-    vendorProfileId: string | null;
-    openedByUserId: string | null;
-    note: string | null;
-  },
-): Promise<void> {
-  try {
-    const vendorProfileId = args.vendorProfileId;
-    if (!vendorProfileId) return; // off-platform vendor — nothing to demote.
-
-    const { data: orderRow } = await admin
-      .from('orders')
-      .select('order_id')
-      .eq('event_id', args.eventId)
-      .eq('vendor_profile_id', vendorProfileId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const orderId = (orderRow as { order_id: string } | null)?.order_id ?? null;
-
-    let dedupe = admin
-      .from('vendor_disputes')
-      .select('dispute_id')
-      .eq('vendor_profile_id', vendorProfileId)
-      .eq('status', 'open');
-    dedupe = orderId
-      ? dedupe.eq('order_id', orderId)
-      : args.openedByUserId
-        ? dedupe.eq('opened_by_user_id', args.openedByUserId).eq('category', 'quality_issue')
-        : dedupe.eq('category', 'quality_issue');
-    const { data: existing } = await dedupe.limit(1).maybeSingle();
-    if (existing) return;
-
-    const { error: insErr } = await admin.from('vendor_disputes').insert({
-      vendor_profile_id: vendorProfileId,
-      order_id: orderId,
-      opened_by_user_id: args.openedByUserId,
-      category: 'quality_issue',
-      description:
-        'Setnayan team upheld a non-delivery report — the supplier did not deliver the service.' +
-        (args.note ? ` ${args.note}` : ''),
-      counts_toward_demotion: true,
-    });
-    if (insErr) {
-      // eslint-disable-next-line no-console
-      console.error(
-        `[openUpheldDispute] insert skipped (event_id=${args.eventId}):`,
-        insErr.message,
-      );
-    }
-  } catch (e) {
-    // eslint-disable-next-line no-console
-    console.error('[openUpheldDispute] failed (non-fatal):', e);
-  }
 }
 
 async function writeAudit(
@@ -341,12 +267,17 @@ export async function upholdNonDelivery(formData: FormData) {
   // couple member (the harmed party) when resolvable. Idempotent + fail-soft —
   // never blocks the uphold write above.
   const [openerUserId] = await coupleUserIds(admin, eventId);
-  await openUpheldDispute(admin, {
-    eventId,
-    vendorProfileId: ev.marketplace_vendor_id,
-    openedByUserId: openerUserId ?? null,
-    note,
-  });
+  const filed = ev.marketplace_vendor_id
+    ? await fileBookingReport(
+        admin,
+        { eventId, eventVendorId: vendorId, vendorProfileId: ev.marketplace_vendor_id },
+        {
+          openedByUserId: openerUserId ?? null,
+          category: 'quality_issue',
+          description: `Setnayan team upheld a non-delivery report — the supplier did not deliver the service. ${note}`,
+        },
+      )
+    : 'already';
 
   // Notify couple(s): the dispute was reviewed; the review stays closed.
   try {
@@ -370,4 +301,5 @@ export async function upholdNonDelivery(formData: FormData) {
 
   revalidatePath('/admin/completions');
   revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/review`);
+  if (filed === 'failed') return refuse('Upheld and saved, but the report could not be filed on Disputes, so it does not count for the shop. Tell the team.');
 }

@@ -49,7 +49,7 @@ test('1 · Today is the date, one title and one list — the old parts are not m
 });
 
 test('2 · only Today\'s kinds are rows — never a reply', () => {
-  assert.deepEqual([...TODAY_DESK_KINDS].sort(), ['change_order', 'date_change', 'later_payment', 'lock', 'lock_request', 'report', 'review']);
+  assert.deepEqual([...TODAY_DESK_KINDS].sort(), ['booking_end', 'change_order', 'date_change', 'later_payment', 'lock', 'lock_request', 'report', 'review']);
   for (const reply of ['inquiry', 'message', 'meeting', 'quote_draft', 'contract_draft'] as const) {
     assert.equal(isTodayNeed({ key: 'c1' }, reply), false, `${reply} became a Today row`);
   }
@@ -80,6 +80,11 @@ test('4 · setup is rows, each opening its one home; a met step is born grey', (
   assert.equal(by('setup-logo').href, SETUP_ROW_HREF.logo);
   assert.equal(by('setup-card').done, true, 'a first card made is not grey');
   assert.equal(by('setup-papers').done, true, 'papers sent (being checked) are not grey');
+  // The papers are the owner's to send: a teammate has them on the list only once they are in.
+  const mate = (docsStatus: 'none' | 'pending_review') =>
+    todaySetupRows({ rail: buildFirstStepsRail({ verified: false, profileDone: 1, profileTotal: 8, serviceCount: 1, docsStatus, docsIn: 0, docsTotal: 4, submitMissing: [], customerCount: 0, papersAreTheOwners: true }), checklist, alertsOn: null, pay: 'ready' }).find((r) => r.key === 'setup-papers');
+  assert.equal(mate('none'), undefined);
+  assert.equal(mate('pending_review')?.done, true);
   assert.equal(by('setup-alerts').done, false, 'an unread alerts read claimed the alerts are on');
   assert.equal(by('setup-pay').done, false, 'an unread way to be paid was called done');
   assert.equal(by('setup-pay').href, '/vendor-dashboard/profile#pay');

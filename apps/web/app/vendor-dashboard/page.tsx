@@ -114,9 +114,9 @@ function AgentHome({ duty, today, askWho, clientsClosed }: { duty: VendorDuty | 
       <div className="sn-tile p-5 text-sm text-ink/65" data-agent-home-duty={duty ?? ''}>
         {duty ? (
           <>
-            <p className="font-medium text-ink">{VENDOR_DUTY_FOR_YOU[duty].line}.</p>
-            <p className="mt-1">{VENDOR_DUTY_FOR_YOU[duty].detail}</p>
-            <p className="mt-2">Need something your role doesn&apos;t open? Ask {askWho} — they can change your role on Team.</p>
+            {/* Can and can't, once: the role's one-line summary says the same and stays where a role is picked. */}
+            <p className="text-ink">{VENDOR_DUTY_FOR_YOU[duty].detail}</p>
+            <p className="mt-2">Need something your role doesn&rsquo;t open? Ask {askWho} — they can change your role on Team.</p>
           </>
         ) : (
           <>
@@ -464,7 +464,7 @@ export default async function VendorOverviewPage({
                 : 'bad',
         }
       : search.completed === '1'
-        ? { text: 'Marked as delivered. The couple can now confirm they received it — that opens your review.', tone: 'ok' as const }
+        ? { text: 'Marked as delivered. The hosts can now confirm they received it — that opens your review.', tone: 'ok' as const }
       : depositAnswer
         ? {
             text: depositAnswer,
@@ -516,7 +516,7 @@ export default async function VendorOverviewPage({
     eventsUnread: data.bookingsComplete === false,
     newAsks: data.newAsks ?? 0,
     health: todayHealthRows({ fair: fair?.items ?? null, couplePhotosWaiting: couplePhotos, noCover: v2r?.noCover ?? null }),
-    healthUnread: [...(fair ? fair.unread : ['your shop names']), ...(couplePhotos === null ? ['the photos couples shared'] : []), ...(v2r && !v2r.coversUnread ? [] : ['your card photos'])],
+    healthUnread: [...(fair ? fair.unread : ['your shop names']), ...(couplePhotos === null ? ['the photos clients shared'] : []), ...(v2r && !v2r.coversUnread ? [] : ['your card photos'])],
     setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn, pay: payoutReadiness }) : null,
   });
 

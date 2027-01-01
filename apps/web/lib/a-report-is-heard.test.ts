@@ -93,6 +93,17 @@ test('the owner, the Shop Managers and the holder are told once each, only the o
     assert.ok(sent.every((n) => n.inAppOnly === true && n.type === 'dispute_resolved'));
     assert.equal(sent[0]!.title, 'Bea & Sam: the reported problem is settled');
     assert.equal(sent[0]!.body, 'Setnayan’s answer: Dismissed. Nothing was cancelled.');
+    // About the delivery: the same people, nobody by email, and the same people once more when the hosts say it is sorted.
+    const { tellShopItIsSorted } = need('./shop-notice.server') as typeof import('./shop-notice.server');
+    for (const [tell, type] of [
+      [() => tellShopOfReport({ vendorProfileId: 'shop1', eventId: 'e1', about: 'They say you didn’t come', except: 'host', theyReadIt: true }), 'dispute_filed'],
+      [() => tellShopItIsSorted({ vendorProfileId: 'shop1', eventId: 'e1', except: 'host' }), 'completion_accepted'],
+    ] as const) {
+      sent.length = 0;
+      await tell();
+      assert.deepEqual(sent.map((n) => n.userId).sort(), ['both', 'holder', 'manager', 'owner']);
+      assert.ok(sent.every((n) => n.inAppOnly === true && n.type === type));
+    }
   } finally {
     Mod._load = load;
   }
@@ -169,4 +180,13 @@ test('what somebody can’t do is not on their list, and a chat they may not ope
   assert.match(today, /done: raw\.closed\.payments \? doneWithoutPayments\(raw\.done\) : raw\.done/);
   assert.match(file('app/vendor-dashboard/clients/[eventId]/_pages/chat.tsx'), /threadMayBeHidden \? 'No conversation with this client is open to you\./);
   assert.match(file('app/vendor-dashboard/clients/[eventId]/page.tsx'), /threadMayBeHidden: !threadId && !mayBuy/);
+});
+
+test('a role that cannot read the shop’s list is told so, never "No disputes"', () => {
+  const page = file('app/vendor-dashboard/disputes/page.tsx');
+  const gate = page.indexOf('!canManageVendor(role)');
+  // Both reads run together since 31 Dec 2026, so each CALL is looked for, not the word before it.
+  assert.ok(gate > 0 && gate < page.indexOf('readVendorDisputes<DisputeRow>('), 'the role is asked before the list is read');
+  assert.ok(gate < page.indexOf('readOpenReports(createAdminClient()'), 'and before the open reports are counted');
+  assert.match(page, /data-disputes-closed/);
 });

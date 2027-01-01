@@ -32,6 +32,13 @@ test('to the couple’s accounts, each once, and it opens the list of gifts', ()
   assert.match(code('app/dashboard/[eventId]/pabuya/page.tsx'), /href=\{giftsSentHref\(eventId\)\}/, 'the E-Gifts page no longer says where the gifts are');
 });
 
+test('that address opens the list itself, not the top of the settings', () => {
+  assert.match(code('lib/gift-notice.server.ts'), /item=gifts#\$\{GIFTS_SENT_HASH\}/);
+  const list = code('app/dashboard/[eventId]/launch/_components/studio-wish-list.tsx');
+  assert.match(list, /window\.location\.hash !== `#\$\{GIFTS_SENT_HASH\}`\) return;[\s\S]{0,80}setAllGifts\(true\)/);
+  assert.match(list, /giftsRef\.current\?\.scrollIntoView/);
+});
+
 test('the words: what the guest said, never that it arrived, never the guest’s message', () => {
   assert.equal(giftNoticeTitle('Tita Nene'), 'Tita Nene says they sent a gift');
   assert.equal(giftNoticeBody(2500, 'Air fryer'), '₱2,500 toward the Air fryer. Check your own account for it.');

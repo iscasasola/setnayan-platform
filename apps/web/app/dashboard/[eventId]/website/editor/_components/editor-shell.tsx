@@ -32,7 +32,7 @@ import { isMakerShellPage, type MakerShellPage } from '../../../launch/_componen
 import { HubDraftField } from '../../_components/hub-draft-field';
 import { SceneTemplatePicker } from './scene-template-picker';
 import { CanvasStaysOnThePage, MakerRefusesToBeFramed } from './maker-canvas-guard';
-import { swapsForDrop, stageTakesOwnScenes, MAKER_FIXED_SOURCE, type MakerStageList } from '@/lib/maker-scene-list';
+import { swapsForDrop, stageTakesOwnScenes, MAKER_FIXED_SOURCE, type MakerStageList, type MakerFixedKey } from '@/lib/maker-scene-list';
 import { keysLeavingWith } from '@/lib/invitation-welcome';
 import type { MakerNavigatorData, SceneMini } from './maker-navigator-data';
 import { ScenePreview } from './scene-preview';
@@ -728,6 +728,14 @@ export function MakerWork({
      2026-09-28: every pick the bridge already drew keeps the page; a render
      that drew other scenes still reloads). */
   const canvasOrder = canvasOrderOf(navigator.stageLists);
+  /** 🕯 A fixed scene's name as its stage list gave it (a wake's "The pallbearers", `entourageWord`). */
+  const fixedTileLabel = (k: MakerFixedKey): string | undefined => {
+    for (const list of Object.values(navigator.stageLists)) {
+      const t = list.shown.find((x) => x.kind === 'fixed' && x.fixed === k);
+      if (t) return t.label;
+    }
+    return undefined;
+  };
   /* 🎨 Post Event scenes drawn in a style → the style, resolved on the server
      (`maker-navigator-data.ts`), so the Maker never loads the style registry. */
   const peStyles = navigator.postEvent && navigator.postEvent !== 'unreadable' ? navigator.postEvent.styles : null;
@@ -3374,6 +3382,7 @@ export function MakerWork({
         <CanvasWordsContext.Provider value={canvasWords}>
         <Inspector
           selection={selection}
+          fixedLabel={fixedTileLabel}
           contentBound={(() => {
             if (!selectedScene) return null;
             /* ✍ A FACT'S SCENE: its Content IS the Details item's own editor
@@ -3905,7 +3914,10 @@ function Inspector({
   ticketPanel = null,
   heroParts = HUB_HERO_ELEMENT_KEYS,
   resize,
+  fixedLabel,
 }: {
+  /** 🕯 A fixed scene's name as its stage list gave it (a wake's "The pallbearers") — `MakerWork`'s `fixedTileLabel`. */
+  fixedLabel?: (k: MakerFixedKey) => string | undefined;
   /** 🎫 The Guest's ticket scene's ONE control — Ticket style ▾ (the ticket itself is drawn on the page). */
   ticketPanel?: ReactNode;
   /** ✍ A fixed scene whose words are a Details fact (the story): that item's own editor. */
@@ -3974,7 +3986,7 @@ function Inspector({
         : selection.kind === 'tool'
           ? { logo: 'Logo', hero: 'Hero', reveal: 'Reveal', 'love-story': 'Love Story', 'post-event': 'Post Event', details: 'Event Details', 'rsvp-page': 'RSVP', 'rsvp-stage': 'RSVP' }[selection.key]
           : fixedOfKey(selection.key)
-            ? fixedScenePanel(fixedOfKey(selection.key)!).label
+            ? fixedScenePanel(fixedOfKey(selection.key)!, fixedLabel?.(fixedOfKey(selection.key)!)).label
             : (rows[selection.key]?.label ?? 'Edit');
 
   const tabs = SCENE_TABS.filter((t) => showMotionTabs || t.key !== 'animate');
@@ -4041,7 +4053,7 @@ function Inspector({
        scene and setting must be there and not links"), or in one line where
        its content comes from; and for the names and date, its parts to style. */
     const fixed = fixedOfKey(selection.key)!;
-    const f = fixedScenePanel(fixed);
+    const f = fixedScenePanel(fixed, fixedLabel?.(fixed));
     /* The editor it is made in, right here: the Reveal's controls, Post Event's
        rows. (The love story and the RSVP arrive as their Details fact, `fixedFact`.) */
     const toolHere: ReactNode =

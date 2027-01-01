@@ -134,6 +134,18 @@ test('3 · "Open their event" and the Coordinator pill — only for an event THI
   assert.match(btn, /min-h-11/, 'the door is under 44 px');
 });
 
+test('3b · a booked coordinator without a seat reads who opens the event, never a door that leads back here', () => {
+  const card = src('app/vendor-dashboard/clients/[eventId]/page.tsx');
+  assert.match(card, /const waitsForASeat =\s*theBookedCoordinator &&\s*!runsThisEvent &&\s*\(await eventsYouRunP\)\.measured &&\s*!delegateAccessHasExpired\(/);
+  assert.match(card, /const notOpenYet = waitsForASeat \? <NotOpenToYouYet \/> : null;/);
+  // Said where they land (the chat, with or without a conversation) and on Details.
+  for (const [rel, times] of [['chat', 3], ['details', 2]] as const)
+    assert.equal(src(`app/vendor-dashboard/clients/[eventId]/_pages/${rel}.tsx`).split('ctx.notOpenYet').length - 1, times, rel);
+  // Chat and Details stand side by side from lg up: there only the chat says it.
+  assert.match(src('app/vendor-dashboard/clients/[eventId]/_pages/details.tsx'), /<div className="lg:hidden">\{ctx\.notOpenYet\}<\/div>/);
+  assert.match(src('app/vendor-dashboard/clients/[eventId]/_components/open-their-event.tsx'), /isn&rsquo;t open to you yet\. Ask the hosts to open it\./);
+});
+
 /* ══ 4 · inside the event — the line, for a coordinator only ════════════════ */
 
 test('4 · the coordinating line renders only for a seat-admitted coordinator with a shop, after the shipped check', () => {

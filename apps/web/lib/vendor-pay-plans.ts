@@ -113,6 +113,17 @@ export function planScopeQuestion(n: number): string {
   return `Change it on all ${n} cards, or just this one?`;
 }
 
+/** What `save_vendor_card` takes as `p_plan`: written with the card, in one step. Rows only when the plan itself takes them. */
+export type PlanWrite = { pay_plan_id: string | null; save_as?: string; items?: PayPlanItem[]; also?: string[] };
+export function cardPlanWrite(intent: PlanIntent, rows: readonly ParsedScheduleRow[]): PlanWrite {
+  if (intent.kind === 'own' || intent.kind === 'detach') return { pay_plan_id: null };
+  if (intent.kind === 'save') return { pay_plan_id: null, save_as: intent.name, items: planItemsFromRows(rows), also: intent.applyTo };
+  if (intent.kind === 'follow') return { pay_plan_id: intent.planId, also: intent.applyTo };
+  // A plan cannot be empty: with every payment taken out, the card has no plan.
+  if (rows.length === 0) return { pay_plan_id: null };
+  return { pay_plan_id: intent.planId, items: planItemsFromRows(rows), also: intent.applyTo };
+}
+
 /**
  * What the card's save does with the plan, decided from the posted fields — pure so it can be tested.
  *   own      — no plan: the card's rows are its own (pay_plan_id cleared).

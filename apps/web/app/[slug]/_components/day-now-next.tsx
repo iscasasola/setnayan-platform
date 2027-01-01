@@ -25,6 +25,7 @@ export function DayNowNext({
   eventTz,
   nowTrigger,
   renderedAtMs,
+  closesMs,
   thanks,
   photosHref,
 }: {
@@ -34,6 +35,8 @@ export function DayNowNext({
   nowTrigger: boolean;
   /** The server's instant, so the first client render matches the server's. */
   renderedAtMs: number;
+  /** When The Day closes — a row after it is never "next" (`dayNowNext`). */
+  closesMs?: number | null;
   /** "Thank you for coming" — "Thank you for being here" on a solemn day. */
   thanks: string;
   /** Memories, when this guest's bar has it; null: no link. */
@@ -46,7 +49,7 @@ export function DayNowNext({
     return () => clearInterval(id);
   }, []);
   const blocks = withoutBackstage([...givenBlocks]);
-  const nn = dayNowNext({ blocks, eventTz, nowMs, nowTrigger });
+  const nn = dayNowNext({ blocks, eventTz, nowMs, nowTrigger, closesMs });
   const moment = dayMomentOf(nn);
   if (moment === 'none') return null;
   const current = nn.currentIndex >= 0 ? nn.ordered[nn.currentIndex] : null;

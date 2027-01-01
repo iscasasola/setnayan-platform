@@ -109,7 +109,7 @@ export default async function AccessRequestsPage({
       logQueryError('AccessRequestsPage.bookings', bookingError, { eventId }, 'graceful_degrade');
     }
     // The hosts' own booked rows (RLS read above); which of them is a coordinator's is the database's one fact
-    // (`booking_is_a_coordinators`: the shop's list OR the booked card — owner 30 Nov 2026), asked server-side.
+    // (`booking_is_a_coordinators`: what the hosts booked — owner 30 Nov 2026), asked server-side.
     const booked = ((bookingRows ?? []) as Array<{ vendor_id: string; marketplace_vendor_id: string | null; status: string | null }>).filter(
       (b) => !!b.marketplace_vendor_id && isBookedEventVendorStatus(b.status),
     );

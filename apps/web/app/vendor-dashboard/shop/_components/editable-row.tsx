@@ -14,6 +14,7 @@ import { Field } from '@/app/_components/forms/field';
 import { FileUpload } from '@/app/_components/file-upload';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { HeldNameClaim } from './held-name-claim';
+import { OWNER_ONLY_DETAIL } from '@/lib/shop-page-editor';
 import type { BusinessProfileItem } from '@/lib/vendor-profile';
 import { requestProfileCorrection, updateVendorProfileField, type FieldSaveResult } from '../../actions';
 import type { LockedIdentityFieldKey } from '@/lib/vendor-corrections';
@@ -581,6 +582,28 @@ export function RequestOnlyRow({
   );
 }
 
+/** 🔒 A detail as somebody who isn't the shop's owner sees it: the value, and who changes it. */
+export function ShownRow({ item, data, flat = false }: { item: BusinessProfileItem; data: ProfileFieldData; flat?: boolean }) {
+  return (
+    <li
+      className={flat ? FLAT_ROW : 'overflow-hidden bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame'} // no-card-ok: the EditableRow's own shell, beside it in the same list
+      data-editable-row={flat ? 'flat' : undefined}
+      data-owner-only=""
+    >
+      <div className={flat ? 'flex min-h-[52px] items-center gap-3 py-2' : 'flex items-center gap-3 p-3'}>
+        <StatusChip ok={item.ok} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm" style={{ color: 'var(--m-slate)' }}>
+            {item.label}
+          </span>
+          <RowPreview itemKey={item.key} data={data} />
+          <span className="mt-0.5 block text-sn-sm text-[color:var(--m-slate-2)]">{OWNER_ONLY_DETAIL}</span>
+        </span>
+      </div>
+    </li>
+  );
+}
+
 function StatusChip({ ok }: { ok: boolean }) {
   return (
     <span
@@ -684,8 +707,8 @@ function LogoRowControl({ data, onDirty, pickedFiles = null }: { data: ProfileFi
           setFrame(f);
           onDirty();
         }}
-        alt="Your logo, as couples see it"
-        tipTitle="The circle is what couples see"
+        alt="Your logo, as clients see it"
+        tipTitle="The circle is what clients see"
       />
       <FileUpload
         bucket="media"
@@ -745,7 +768,7 @@ function FieldControl({
           htmlFor="logo_url"
           required
           // 📏 Written from the one logo rule (F-W1-09) — never a size or a type list typed here.
-          help={`${shopLogoLimitsWords()}. Couples see this on every supplier card.`}
+          help={`${shopLogoLimitsWords()}. Clients see this on every supplier card.`}
         >
           <LogoRowControl data={data} onDirty={onDirty} pickedFiles={pickedFiles} />
         </Field>
@@ -777,7 +800,7 @@ function FieldControl({
           label="Company address"
           htmlFor="hq_address"
           required
-          help="Lets couples see how far you are from their venue. Drop the pin on your exact HQ."
+          help="Lets clients see how far you are from their venue. Drop the pin on your exact HQ."
         >
           <HqAddressControl data={data} onDirty={onDirty} />
         </Field>
@@ -810,7 +833,7 @@ function FieldControl({
         <Field
           label="Room size & capacity"
           htmlFor="venue_width_m"
-          help="The rectangle that best fits your function room, in metres. A couple who books you gets their seating plan sized to it instead of guessing."
+          help="The rectangle that best fits your function room, in metres. A client who books you gets their seating plan sized to it instead of guessing."
         >
           <VenueSizeFields
             widthId="venue_width_m"

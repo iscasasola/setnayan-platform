@@ -68,6 +68,7 @@ import { deleteOwnScene } from '@/lib/own-scene-delete';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 import { parsePrintDetails } from '@/lib/print-pieces';
 import { updatePrintDetails } from '@/lib/print-details-write';
 import { updateJsonColumn, type JsonColumnClient } from '@/lib/update-json-column';
@@ -96,6 +97,7 @@ import {
   HUB_DRAFT_MAIN_COLOURS,
   HUB_DRAFT_SAVE_FAILED_MESSAGE,
   HUB_DRAFT_TOO_LARGE_MESSAGE,
+  HUB_DRAFT_VENUE_COLUMNS,
   HubDraftTooLargeError,
   emptyHubDraft,
   hubDraftFactOf,
@@ -693,6 +695,10 @@ export async function hubDraftAction(
         }
       }
     }
+    // 📍 The places typed in the Maker, and which card a booked place answers for: the suppliers they booked are told.
+    if (toWrite.some((i) => (i.kind === 'event' ? (HUB_DRAFT_VENUE_COLUMNS as readonly string[]).includes(i.column) : i.kind === 'widget' && i.field === 'venue'))) {
+      await tellIfThePlacesChange(eventId);
+    }
     if (Object.keys(eventsPatch).length > 0) {
       const { data: evRows, error: evErr } = await supabase
         .from('events')
@@ -1078,7 +1084,7 @@ export async function hubDraftAction(
     };
     // A fact held across several columns (the venues' nine) is said once.
     const heldSaid = held
-      .map(({ item, reason }) => ({ label: hubDraftItemLabel(item, label), reason }))
+      .map(({ item, reason }) => ({ label: hubDraftItemLabel(item, label, { solemn: live.solemn === true, eventType: live.eventType ?? null }), reason }))
       .filter((h, i, all) => all.findIndex((o) => o.label === h.label && o.reason === h.reason) === i);
     const applied = done(
       toWrite.length,

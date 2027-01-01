@@ -48,7 +48,7 @@ import { formatCount } from '@/lib/format-number';
 import { StayForm } from '@/app/_components/stay-form';
 
 const STATUS_BADGE: Record<VendorChallengeStatus, { label: string; tone: BadgeTone }> = {
-  pending: { label: 'Awaiting couple', tone: 'wait' },
+  pending: { label: 'Awaiting the hosts', tone: 'wait' },
   live: { label: 'Live', tone: 'ok' },
   rejected: { label: 'Declined', tone: 'no' },
 };
@@ -102,7 +102,7 @@ export async function VendorChallengeSection({
       <div className="mt-1 text-[13px] text-ink/70">
         <InfoTip label="Set a guest photo mission at this event" align="start">
           Ask guests to photograph your service (your signature dish, the booth, the pour). It&rsquo;s free and fun for
-          every guest; each challenge needs the couple&rsquo;s okay before it goes live.
+          every guest; each challenge needs the hosts&rsquo; okay before it goes live.
         </InfoTip>
       </div>
 
@@ -154,7 +154,7 @@ export async function VendorChallengeSection({
               pendingLabel="Submitting"
               className="inline-flex h-11 items-center rounded-md bg-mulberry px-5 text-sm font-semibold text-sn-on-accent transition-colors hover:bg-mulberry-600"
             >
-              Submit for the couple&rsquo;s okay
+              Submit for the hosts&rsquo; okay
             </SubmitButton>
           </StayForm>
           <div className="mt-3">

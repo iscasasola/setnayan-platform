@@ -98,7 +98,7 @@ export function QuestionsSendBody({
         <Link href="/vendor-dashboard/activities#questions" className="font-semibold text-sn-accent underline-offset-4 hover:underline">
           Write your questions
         </Link>{' '}
-        once — then send them to every couple from here.
+        once — then send them to every client from here.
       </TemplateEmpty>
     );
   }

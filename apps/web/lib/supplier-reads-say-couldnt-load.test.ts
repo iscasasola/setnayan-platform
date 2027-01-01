@@ -70,6 +70,9 @@ test('fit page: a refused calendar read is null, never `true` (A5-G1-14)', () =>
 
 test('albums, partnerships, inquiries: no empty claim or raw id on a failed read (A5-G6-01/05/06, A5-G5-08)', () => {
   assert.match(src('app/vendor-dashboard/collections/albums/page.tsx'), /upcoming\.length \+ past\.length === 0 && !room\.complete \?/);
+  // The photo counts read to the end, and a read that stopped short says no number (31 Dec 2026).
+  assert.match(src('app/vendor-dashboard/collections/albums/page.tsx'), /readAllPages\([\s\S]{0,420}vendor_papic_portfolio_photos/);
+  assert.match(src('app/vendor-dashboard/collections/albums/page.tsx'), /const counts = !albumRes\.complete\s*\? null/);
   const p = src('app/vendor-dashboard/partnerships/page.tsx');
   assert.doesNotMatch(p, /nameMap\.get\(id\) \?\? id;/);
   assert.match(p, /Incoming requests\{partnershipsMeasured \?/);

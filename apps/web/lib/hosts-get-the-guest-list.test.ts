@@ -73,7 +73,7 @@ test('4 · setDayRequestStatus admits the event side first, guest lane only, beh
   const fn = actions.slice(actions.indexOf('export async function setDayRequestStatus('), actions.indexOf('\n}\n', actions.indexOf('export async function setDayRequestStatus(')));
   assert.ok(fn.length > 400, 'anti-vacuity: the triage action was not found');
   const host = fn.indexOf('await eventSideOf(eventId)');
-  const shop = fn.indexOf('await requireBookedVendor(eventId)');
+  const shop = fn.indexOf('await requireBookedVendor(eventId, host === null)');
   assert.ok(host > 0 && shop > host, 'a host who also runs a shop is refused as "not booked" on their own event');
   const hostPart = fn.slice(host, shop);
   assert.match(hostPart, /if \(host === 'unread'\) return \{ ok: false/, 'a failed membership read is guessed');

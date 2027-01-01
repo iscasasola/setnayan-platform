@@ -115,14 +115,15 @@ export const MAKER_FIXED_TICKET: MakerFixedKey = 'pass';
  * "Open … editor" button any more. `source` is where its content comes from
  * when it has none to edit here — said, never linked.
  */
-export function fixedScenePanel(fixed: MakerFixedKey): {
+/** `label` — the name the stage list gave this tile (a wake's "The pallbearers"); absent: the fixed label. */
+export function fixedScenePanel(fixed: MakerFixedKey, label?: string): {
   label: string;
   line: string;
   tool: 'hero' | 'reveal' | 'post-event' | 'love-story' | 'rsvp-page' | null;
   source: (typeof MAKER_FIXED_SOURCE)[MakerFixedKey] | null;
 } {
   return {
-    label: MAKER_FIXED_LABEL[fixed].label,
+    label: label ?? MAKER_FIXED_LABEL[fixed].label,
     line: MAKER_FIXED_IN_PLACE.includes(fixed) ? '' : MAKER_FIXED_LABEL[fixed].why,
     tool: MAKER_FIXED_TOOL[fixed] ?? null,
     source: MAKER_FIXED_SOURCE[fixed] ?? null,

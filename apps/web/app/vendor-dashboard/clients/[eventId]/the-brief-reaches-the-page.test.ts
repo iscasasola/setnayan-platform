@@ -28,12 +28,12 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
 
 test('"This couple" is only the fallback for a missing or blank name', () => {
-  const helper = PAGE.match(/function coupleNameOrFallback\(name: string \| null\): string \{\s*return name\?\.trim\(\) \|\| 'This couple';\s*\}/g) ?? [];
+  const helper = PAGE.match(/function coupleNameOrFallback\(name: string \| null\): string \{\s*return name\?\.trim\(\) \|\| 'This client';\s*\}/g) ?? [];
   assert.equal(helper.length, 1, `expected one trimming fallback helper, found ${helper.length}`);
   const uses = PAGE.match(/const eventName = coupleNameOrFallback\(brief\.event\.display_name\);/g) ?? [];
   assert.equal(uses.length, 1, `the card title must go through the helper, found ${uses.length}`);
-  const literal = PAGE.match(/'This couple'/g) ?? [];
-  assert.equal(literal.length, 1, `"This couple" must appear only inside the helper, found ${literal.length}`);
+  const literal = PAGE.match(/'This client'/g) ?? [];
+  assert.equal(literal.length, 1, `"This client" must appear only inside the helper, found ${literal.length}`);
 });
 
 test('no lock row says the brief’s data unlocks on booking', () => {
@@ -45,9 +45,11 @@ test('no lock row says the brief’s data unlocks on booking', () => {
 });
 
 test('the venue and the pre-agreement run-of-show render from the brief', () => {
-  const venue = PAGE.match(/\{brief\.event\.venue_name \|\| brief\.event\.venue_address \? \(/g) ?? [];
+  // One list of places for every stage: a booked shop's two, else the one the brief carries (31 Dec 2026).
+  assert.match(PAGE, /\)\) \?\?\s+\(brief\.event\.venue_name \|\| brief\.event\.venue_address\s+\? \[\{ label: 'Venue', name: brief\.event\.venue_name, address: brief\.event\.venue_address \}\]/, 'the brief’s own place must reach the page at every stage');
+  const venue = PAGE.match(/\{places\.length > 0 \? \(/g) ?? [];
   assert.equal(venue.length, 1, `the venue block must key on the data, not isBooked (found ${venue.length})`);
-  const meta = PAGE.match(/brief\.event\.venue_name \?\? regionLabel\(brief\.event\.region\),/g) ?? [];
+  const meta = PAGE.match(/placeNames \?\? regionLabel\(brief\.event\.region\),\s+\]\.filter/g) ?? [];
   assert.equal(meta.length, 1, `the header meta must show the venue at every stage (found ${meta.length})`);
   const preTimeline = PAGE.match(/if \(preAgreement\) \{\s*const timeline = props\.brief\.timeline \?\? \[\];/g) ?? [];
   assert.equal(preTimeline.length, 1, `the pre-agreement schedule must read brief.timeline (found ${preTimeline.length})`);

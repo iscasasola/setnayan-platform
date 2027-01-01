@@ -14,6 +14,7 @@ import { REQUIRED_DOC_COUNT, countCompleteRequiredSlots, fetchLatestApplication,
 import { PackageEditor } from '../_components/package-editor';
 import { BundleMakerLocked } from '../_components/bundle-maker-locked';
 import { loadClaimWordsFor } from '@/lib/service-card-checks.server';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 /**
  * /vendor-dashboard/packages/[packageId] — THE BUNDLE MAKER, full screen (Build 6 · Lane D).
@@ -56,6 +57,9 @@ export default async function EditPackagePage({
   params: Promise<{ packageId: string }>;
   searchParams: Promise<{ from?: string }>;
 }) {
+  const shut = await shopPageLock('Package');
+  if (shut) return shut;
+
   if (!packageAuthoringEnabled()) notFound();
   const [{ packageId }, sp] = await Promise.all([params, searchParams]);
   // ✕ returns to the place that opened the maker (final check A5-G6-04), not always to Shop.
@@ -96,6 +100,7 @@ export default async function EditPackagePage({
   let initial = EMPTY;
   let version: string | undefined;
   let frozen = false;
+  let live = false;
 
   if (!isNew) {
     // ONE loader, shared with the save action. Both call sites used to run
@@ -128,6 +133,7 @@ export default async function EditPackagePage({
     frozen = bookings > 0;
     initial = read.loaded.draft;
     version = read.loaded.version;
+    live = read.loaded.isActive;
   }
 
   return (
@@ -139,6 +145,7 @@ export default async function EditPackagePage({
       initial={initial}
       version={version}
       frozen={frozen}
+      live={live}
       canonicalServices={CANONICAL_SERVICES}
       closeHref={closeHref}
       now={new Date().toISOString()}

@@ -22,7 +22,7 @@ export function matchedBy(line: LineRow, activityLabel: string | null): string {
   return 'Not matched to anything yet';
 }
 
-const TIP = 'Every line you write on a wedding lands here, names blanked. The next wedding opens already written. Only you see it.';
+const TIP = 'Every line you write on an event lands here, names blanked. The next event opens already written. Only you see it.';
 
 export function LinesView({
   lines,
@@ -66,7 +66,7 @@ export function LinesView({
         </ToolSection>
       ) : lines.length === 0 ? (
         <ToolSection label="Lines you say" tip={TIP} data="lines">
-          <ToolEmpty data="lines">Nothing here yet — write your lines on your next wedding and they land here on their own.</ToolEmpty>
+          <ToolEmpty data="lines">Nothing here yet — write your lines on your next event and they land here on their own.</ToolEmpty>
         </ToolSection>
       ) : null}
 
@@ -80,7 +80,7 @@ export function LinesView({
         <ToolSection
           label="Notes to yourself"
           count={notes.length}
-          tip="Written on private moments, so they are kept for you but never reused on another wedding."
+          tip="Written on private moments, so they are kept for you but never reused on another event."
           data="lines-notes"
         >
           <LineRows lines={notes} activities={activities} notes />
@@ -90,7 +90,7 @@ export function LinesView({
       <ToolLine data="lines-footer">
         <span>
           Editing a line here changes what future weddings start from. It never changes a script you have already
-          written for a couple —{' '}
+          written for a client —{' '}
           <Link href="/vendor-dashboard/customers" className="font-semibold text-[rgb(var(--color-link))] underline underline-offset-2">
             those stay as you left them
           </Link>

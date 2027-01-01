@@ -84,7 +84,7 @@ async function paint(opts: {
     PUBLIC_SITE_PAGES.map((p) => [
       p.phaseParam,
       offered.map((role) =>
-        control.resolveHubRoleView({ role, standing, slug: read.slug, guests, stage: p.phaseParam }),
+        control.resolveHubRoleView({ role, standing, slug: read.slug, guests, stage: p.phaseParam, isHost: opts.memberType === 'couple' }),
       ),
     ]),
   );

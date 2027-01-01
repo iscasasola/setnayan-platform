@@ -303,7 +303,7 @@ test('6c · the names’ Wording ▾ offers EXACTLY the three Name styles, in th
 test('6d · a name typed in Details › Your event is DRAFTED — the DATE saves to the event at once (owner 2026-11-05)', () => {
   const editors = read(`${L}details-your-event.tsx`);
   assert.doesNotMatch(editors, /updateEventMatchCriteria/, 'a Maker editor writes the names live');
-  assert.match(editors, /fd\.set\('patch', JSON\.stringify\(\{ events \}\)\);\s*const r = await makerSave\(\(\) => hubDraftAction\(eventId, fd\), requestMakerRefresh\);/);
+  assert.match(editors, /fd\.set\('patch', JSON\.stringify\(\{ events \}\)\);\s*if \(from\) fd\.set\(MERGE_BASE_FIELD, JSON\.stringify\(\{ events: from\.base\(events\) \}\)\);\s*const r = await makerSave\(\(\) => hubDraftAction\(eventId, fd\), requestMakerRefresh\);/);
   assert.match(editors, /const events = coupleNameColumns\(a, b, order\);/, 'the Personalization writer’s own composition, in the event’s order');
   assert.match(editors, /draftFacts\(eventId, \{ display_name: typed \}\)/, 'one person’s name');
   // 🗓 "it shouldn't rely on the hub": a day, a month and the governed row's day all go to the event's one date door.

@@ -98,7 +98,7 @@ export function AgreeGiftPicker({ basis, regift = false, afterEvent = false }: {
             <span className="flex min-w-0 items-start gap-2">
               <Gift {...ico} className="mt-0.5 h-4 w-4 flex-none text-terracotta-700" />
               <span className="min-w-0">
-                <span className="block text-ink">Setnayan gift for the couple&rsquo;s event services</span>
+                <span className="block text-ink">Setnayan gift for the hosts&rsquo; event services</span>
                 <span className="block text-[12.5px] text-ink/60">
                   {items ?? 'At least 1 gift'}
                   {fromStock > 0 ? ` · ${formatCount(fromStock)} from your stock` : ''}
@@ -165,10 +165,10 @@ export function AgreeGiftPicker({ basis, regift = false, afterEvent = false }: {
             align="start"
           >
             Every booking needs at least 1 gift. Everything you give together stays within your gift limit — a share of
-            this booking&rsquo;s fee, at the price couples pay; the smallest Papic pack can always be given. Gifts come
+            this booking&rsquo;s fee, at the price clients pay; the smallest Papic pack can always be given. Gifts come
             from your stock, or from gifts you bought whose payment is waiting for approval. None left? Add more in Your
             gifts and come back here.{' '}
-            {afterEvent ? 'The couple gets the gift when your shop is listed.' : <>Stock gifts land at the couple&rsquo;s first payment.</>}
+            {afterEvent ? 'The hosts get the gift when your shop is listed.' : <>Stock gifts land at the hosts&rsquo; first payment.</>}
           </InfoTip>
 
           {better ? (

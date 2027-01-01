@@ -188,7 +188,7 @@ export function ServiceRadiusFields({
   }
 
   const info = [
-    'Your pin is where trips start. Inside the green ring couples pay no transportation fee; the dashed ring is as far as you go.',
+    'Your pin is where trips start. Inside the green ring clients pay no transportation fee; the dashed ring is as far as you go.',
     'Every plan sets its own distances once your shop is verified.',
     reachNote,
     'Saves as you change it.',
@@ -248,7 +248,7 @@ export function ServiceRadiusFields({
         </Row>
         <Row
           title="You cover up to"
-          line={outer !== null && outer >= cap ? 'The farthest you can set' : "Couples farther out can't book"}
+          line={outer !== null && outer >= cap ? 'The farthest you can set' : "Clients farther out can't book"}
         >
           <KmStepper
             label="You cover up to"

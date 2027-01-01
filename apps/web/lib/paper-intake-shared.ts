@@ -11,6 +11,20 @@ import { MAX_TRIES } from '@/lib/paper-limits';
 export { MAX_TRIES, PAPER_PAGES_PER_DAY, MAX_FILES_PER_INTAKE } from '@/lib/paper-limits';
 
 /**
+ * 📥 KEPT, NOT READ YET. A file sent while our reader was away stays in the shop's own private folder, named here beside
+ * the papers in `doc_uploads` — never one of them: it is not counted, not sent and not shown to anybody else. It goes
+ * once it is read, removed or sent again, and with the draft (Submit, a deleted branch request, erasure).
+ */
+export const WAITING_KEY = 'waiting_to_read';
+
+export type WaitingPaper = { r2_key: string; kept_at: string; sha256?: string; reading_at?: string };
+
+export function waitingPapers(raw: unknown): WaitingPaper[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((w): w is WaitingPaper => Boolean(w) && typeof w === 'object' && typeof (w as WaitingPaper).r2_key === 'string' && (w as WaitingPaper).r2_key.length > 0);
+}
+
+/**
  * 🧾 ONE PAPER, ONE STATE (walk W1-B12, 16 Nov 2026). The upload place drew a paper twice from two sources: the list
  * of what the last upload did (`IntakeReport`s) and the paper's row (`doc_uploads[slot]`) — so one paper could read
  * "We couldn't open that file" in the list and "Not clear enough · Try 2 of 3" or "Waiting for a photo" on its row.

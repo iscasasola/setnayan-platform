@@ -1,4 +1,5 @@
 import { routes } from '@/lib/routes';
+import { manilaDay } from '@/lib/manila-clock';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { CheckFirst } from './money-check';
 import { didItReachTheShop } from '@/lib/shop-money-people';
@@ -179,7 +180,7 @@ const CARD_KIND: Record<
   delete_request: {
     accent: 'var(--sn-danger)',
     eye: 'var(--sn-danger)',
-    eyebrow: 'A couple wants to remove an event',
+    eyebrow: 'A client wants to remove an event',
   },
   dispute: { accent: 'var(--sn-danger)', eye: 'var(--sn-danger)', eyebrow: 'Delivery delay flagged' },
   report: { accent: 'var(--sn-danger)', eye: 'var(--sn-danger)', eyebrow: 'A problem was reported' },
@@ -189,6 +190,7 @@ const CARD_KIND: Record<
   */
   later_payment: { accent: 'var(--sn-success)', eye: 'var(--sn-success)', eyebrow: 'A payment to confirm' },
   change_order: { accent: 'var(--sn-warning)', eye: 'var(--sn-warning-deep)', eyebrow: 'A change to answer' },
+  booking_end: { accent: 'var(--sn-warning)', eye: 'var(--sn-warning-deep)', eyebrow: 'Asked to end a booking' },
   date_change: {
     accent: 'var(--sn-warning)',
     eye: 'var(--sn-warning-deep)',
@@ -286,7 +288,7 @@ export function WhatsNewFeed({
   answerDateChange: (formData: FormData) => void | Promise<void>;
   /** The review reply is TAKEN HERE — the desk could name an unanswered review and not accept the answer. */
   postReviewReply: (formData: FormData) => void | Promise<void>;
-  respondMeeting: (formData: FormData) => void | Promise<void>;
+  respondMeeting: (formData: FormData) => void | Promise<unknown>;
   /** The completion mark is TAKEN HERE — CTRL-B2 build 1. A desk that names
    *  an unmarked celebration and cannot accept the mark is the same defect as
    *  naming a review it cannot accept an answer to. */
@@ -460,7 +462,7 @@ export function NothingToAnswerFeed({
   /** 🗓 Move to <date> · Unlock my service — `vendorAnswerDateChange` (owner 2026-10-01). */
   answerDateChange: (formData: FormData) => void | Promise<void>;
   postReviewReply: (formData: FormData) => void | Promise<void>;
-  respondMeeting: (formData: FormData) => void | Promise<void>;
+  respondMeeting: (formData: FormData) => void | Promise<unknown>;
   /**
    * Forwarded because this list renders the SAME `<FeedCard>` — see the docblock
    * above. A `mark_complete` card is an ASK and so never reaches this list, but
@@ -532,7 +534,7 @@ function FeedCard({
   /** Forwarded to MarkCompleteBody — CTRL-B2 build 1. */
   markServiceComplete: (formData: FormData) => void | Promise<void>;
   postReviewReply: (formData: FormData) => void | Promise<void>;
-  respondMeeting: (formData: FormData) => void | Promise<void>;
+  respondMeeting: (formData: FormData) => void | Promise<unknown>;
   payoutReadiness: PayoutReadiness;
   feeForecasts: Record<string, FeeDisclosure | null>;
 }) {
@@ -596,6 +598,8 @@ function FeedCard({
         <ContractDraftBody card={card} />
       ) : card.kind === 'later_payment' || card.kind === 'change_order' ? (
         <ActionButton tone="brand" icon={<ArrowRight {...ico} />} label="Open" name={`Open ${card.coupleName}`} href={nextHref(todayRowTarget(card, Date.now()))} className={TAP} />
+      ) : card.kind === 'booking_end' ? (
+        <BookingEndAskBody card={card} />
       ) : card.kind === 'report' ? (
         <ReportBody card={card} />
       ) : (
@@ -646,7 +650,7 @@ export function MarkCompleteBody({
     <div className="space-y-3">
       <div className="text-[15px] text-ink">
         <InfoTip label={`${card.eventName} has finished. Confirm you delivered your service`} align="start">
-          That lets the couple confirm they received it, which is what opens your review.
+          That lets the hosts confirm they received it, which is what opens your review.
         </InfoTip>
       </div>
       <p className="text-xs text-ink/70">{metaLine([card.eventDate ? formatLongDate(card.eventDate) : null])}</p>
@@ -943,7 +947,7 @@ export function DeleteRequestBody({
       <p className="mt-0.5 text-sm text-ink/70">{detail}</p>
       <div className="mt-2 text-[13px] font-semibold text-ink">
         <InfoTip label="Your booking record, your reviews and your figures stay with your shop" align="start">
-          Their records show a payment to you. If you agree, the couple&rsquo;s event is removed — your booking record,
+          Their records show a payment to you. If you agree, the hosts&rsquo; event is removed — your booking record,
           your reviews and your figures stay with your shop. Nothing is removed until you answer, and there is no time limit.
         </InfoTip>
       </div>
@@ -1233,7 +1237,7 @@ export function ReviewBody({
           required
           rows={2}
           maxLength={VENDOR_REPLY_MAX_CHARS}
-          placeholder="Write your public reply — couples reading your shop will see it."
+          placeholder="Write your public reply — clients reading your shop will see it."
           className="input-field min-h-[64px] w-full py-2 text-sm"
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1249,9 +1253,26 @@ export function ReviewBody({
   );
 }
 
+/** They asked to end a booking with a confirmed payment. Why, the terms and the answer are on the client's page. */
+export function BookingEndAskBody({ card }: { card: Extract<WhatsNewCard, { kind: 'booking_end' }> }) {
+  return (
+    <>
+      <p className="text-sm font-semibold text-ink">{`${card.coupleName} asked to end the booking`}</p>
+      <p className="mt-0.5 text-sn-md tabular-nums text-ink/70">
+        {metaLine([card.eventDate ? monthDay(card.eventDate) : null, `Answer by ${manilaDay(card.answerUntil)}`])}
+      </p>
+      <p className="mt-2 text-sn-md text-ink">Read why they asked, then agree or not. The booking stands until then.</p>
+      <div className="mt-3">
+        <ActionButton tone="brand" main icon={<ArrowRight {...ico} />} label="Read and answer" href={`${routes.vendorDashboard.clients.detail(card.eventId)}?tab=details`} className={TAP} />
+      </div>
+    </>
+  );
+}
+
 /**
  * The hosts reported a problem with this booking to Setnayan. The card says so, what it is about and who has it; what they
  * wrote is between them and Setnayan (the hosts were told that before they sent it). Its one door is the conversation.
+ * A report about the delivery is the shop's to read too (the hosts were told so): `wordsHref` opens it on the client's page.
  */
 export function ReportBody({ card }: { card: Extract<WhatsNewCard, { kind: 'report' }> }) {
   return (
@@ -1265,7 +1286,7 @@ export function ReportBody({ card }: { card: Extract<WhatsNewCard, { kind: 'repo
       <p className="mt-2 text-sn-md text-ink">
         Setnayan looks at it and writes to you if anything is needed. Nothing is decided yet and no money moves.
       </p>
-      <div className="mt-3">
+      <div className="mt-3 flex flex-wrap gap-2">
         <ActionButton
           tone="brand"
           main
@@ -1274,6 +1295,9 @@ export function ReportBody({ card }: { card: Extract<WhatsNewCard, { kind: 'repo
           href={card.threadHref ?? routes.vendorDashboard.clients.detail(card.eventId)}
           className={TAP}
         />
+        {card.wordsHref && card.threadHref ? (
+          <ActionButton tone="neutral" icon={<ArrowRight {...ico} />} label="Read what they wrote" href={card.wordsHref} className={TAP} />
+        ) : null}
       </div>
     </>
   );
@@ -1291,7 +1315,7 @@ export function DisputeBody({ card }: { card: Extract<WhatsNewCard, { kind: 'dis
   return (
     <>
       <p className="text-sm font-semibold text-ink">
-        A couple flagged a delivery delay
+        A client flagged a delivery delay
       </p>
       <p className="mt-0.5 text-[13px] tabular-nums text-ink/70">
         {metaLine([card.eventName, card.label])}
@@ -1444,7 +1468,7 @@ export function MeetingBody({
   respondMeeting,
 }: {
   card: Extract<WhatsNewCard, { kind: 'meeting' }>;
-  respondMeeting: (formData: FormData) => void | Promise<void>;
+  respondMeeting: (formData: FormData) => void | Promise<unknown>;
 }) {
   const when = meetingWhen(card.scheduledAt);
   const hidden = (

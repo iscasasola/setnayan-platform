@@ -13,6 +13,7 @@
 import { shopInitials } from '@/lib/shop-initials';
 import { OTHER_BUCKET, bucketLabel } from './budget-buckets';
 import type { EventMoney, MoneyLine } from './budget-truth';
+import { formatPhp } from './php';
 import { paymentsStillOwed } from './payments-still-owed';
 import { daysUntilDue, paymentDueState } from './setnayan-ai-triggers';
 import { plainStepLabel, stepOpenPhp, type PlanProgress } from './vendor-service-payment-schedules';
@@ -111,6 +112,9 @@ export type BudgetMeter = {
   overPct: number;
 };
 
+/** A figure for such a seat: what the hosts typed or bought themselves stands; a bare ₱0 is not a fact, so it is not said. */
+export const figureWithoutSuppliers = (php: number | null): number | null => (php !== null && php > 0 ? php : null);
+
 export function budgetMeter(args: {
   targetPhp: number | null;
   agreedPhp: number | null;
@@ -182,6 +186,8 @@ export type SupplierRow = {
   owedPhp: number;
   /** Booked, and no total was agreed: `agreedPhp` is then only what was paid, and the row says so in words. */
   noAgreedTotal?: boolean;
+  /** Not booked (not yet, or the booking ended): the row is here for what was paid, and never reads "paid in full". */
+  notBooked?: boolean;
   /** With no agreed total: their listed price, as an estimate. 0 = nothing to go on. */
   estimatePhp?: number;
   /** Their dated payments still owed, earliest first. */
@@ -262,6 +268,7 @@ export function buildBudgetList(money: EventMoney): BudgetList {
       if (mine) mine.push(l);
       else byVendor.set(l.vendorId, [l]);
     }
+    const bookedWithoutTotal = new Set(money.warnings.filter((w) => w.code === 'committed_without_price').map((w) => w.vendorId));
     suppliers = Array.from(byVendor.entries()).map(([vendorId, lines]) => {
       const first = lines[0]!;
       const name = first.vendorName?.trim() || first.label;
@@ -283,11 +290,13 @@ export function buildBudgetList(money: EventMoney): BudgetList {
         initials: initialsOf(name),
         service: bucketLabel(first.bucket),
         agreedPhp: sumPhp(lines.map((l) => l.amountPhp)),
-        paidPhp: sumPhp(lines.map((l) => l.paidPhp)),
+        // A payment past the agreed total is on no line; it was paid all the same.
+        paidPhp: sumPhp([...lines.map((l) => l.paidPhp), ...money.warnings.flatMap((w) => (w.code === 'overpaid_vendor' && w.vendorId === vendorId ? [w.amountPhp ?? 0] : []))]),
         ...(money.givenBackPhp?.[vendorId] ? { givenBackPhp: money.givenBackPhp[vendorId] } : {}),
         owedPhp,
         dues,
         status: lines.some((l) => l.notTracked) ? 'untracked' : statusOf(owedPhp),
+        ...(lines.every((l) => l.source === 'vendor_unbooked_payment') && !bookedWithoutTotal.has(vendorId) ? { notBooked: true } : {}),
       };
     });
     // Booked with no agreed total: still booked, so still in the list. It adds nothing to the summary beyond what was paid.
@@ -565,6 +574,11 @@ export function withPlanDues(
   };
 }
 
+/** Due next with no row. Money that is still owed without a day is said: "nothing is due" alone would read as all paid. */
+export function nothingDueWords(owedPhp: number | null): string {
+  return owedPhp !== null && owedPhp > 0 ? `No payment dates yet. ${formatPhp(owedPhp)} still to pay.` : 'Nothing is due.';
+}
+
 /** "5 days late" · "today" · "in 2 days" — spells out the resolver's day count; no threshold of its own. */
 export function dueDayWords(daysUntilDue: number | null): string | null {
   if (daysUntilDue === null) return null;
@@ -600,6 +614,8 @@ export type CategoryBar = {
   countWord: 'supplier' | 'purchase' | 'expense';
   /** A booked supplier here has been paid and has no agreed total, so nothing owed does not mean paid in full. */
   noAgreedTotal?: boolean;
+  /** Nothing is owed here because what was paid is for a supplier who isn't booked: not "paid in full". */
+  notBooked?: boolean;
 };
 
 export function categoryBars(
@@ -629,6 +645,7 @@ export function categoryBars(
       count,
       countWord,
       noAgreedTotal: r.owedPhp <= 0 && mine.some((l) => l.source === 'vendor_unbooked_payment' && noTotal.has(l.vendorId ?? '')),
+      notBooked: r.owedPhp <= 0 && mine.some((l) => l.source === 'vendor_unbooked_payment' && !noTotal.has(l.vendorId ?? '')),
     };
   });
   return { booked: bars.filter((b) => b.agreedPhp > 0), others: bars.filter((b) => b.agreedPhp <= 0) };

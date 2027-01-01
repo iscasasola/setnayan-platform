@@ -108,15 +108,15 @@ export function ContractBody({
 
       {/* Hosting-only disclosure */}
       <PartNote icon={Info}>
-        Setnayan hosts this PDF for the couple to reference — we do not facilitate signing. Handle signatures externally
+        Setnayan keeps this PDF for the hosts to reference — we do not facilitate signing. Handle signatures externally
         (email, in-person, your own e-sig tool) and keep the signed copy with your records.
       </PartNote>
 
       {isDraft ? (
         <>
-          <PartSec>Share with the couple</PartSec>
+          <PartSec>Share with the hosts</PartSec>
           <PartText>
-            Right now only you can see this. Make it visible so the couple can view and download it from their
+            Right now only you can see this. Make it visible so the hosts can view and download it from their
             dashboard.
           </PartText>
         </>
@@ -124,7 +124,7 @@ export function ContractBody({
 
       {isVisible ? (
         <PartNote tone="ok" icon={Check} role="status">
-          The couple can see this contract in their dashboard.
+          The hosts can see this contract in their dashboard.
         </PartNote>
       ) : null}
 
@@ -143,7 +143,7 @@ export function ContractBody({
             </summary>
             <div className={setTwo.foldBody}>
               <p className="mb-3 text-[13px] text-[color:var(--m-slate-2)]">
-                Removes the contract from the couple&rsquo;s view. The file stays in our records for audit but is not
+                Removes the contract from the hosts&rsquo; view. The file stays in our records for audit but is not
                 shown anywhere else.
               </p>
               <StayForm door="svContracts.cancelContract" action={cancelContract} className="space-y-2">
@@ -151,7 +151,7 @@ export function ContractBody({
                 <PostedFieldRow
                   name="Reason (optional, ≤500 characters)"
                   fieldName="reason"
-                  empty="Couple changed terms / pricing renegotiated / etc."
+                  empty="Client changed terms / pricing renegotiated / etc."
                   long
                   maxLength={500}
                 />
@@ -182,7 +182,7 @@ export function ContractBody({
           <PartFoot mark="contract-publish" label="Contract actions">
             <SubmitButton form={PUBLISH_FORM} className={actionButtonClass('brand', { main: true, extra: 'w-full tab:w-auto' })} pendingLabel="Sharing…">
               <Eye aria-hidden strokeWidth={1.75} />
-              <span>Make visible to couple</span>
+              <span>Make visible to the hosts</span>
             </SubmitButton>
           </PartFoot>
         </StayForm>

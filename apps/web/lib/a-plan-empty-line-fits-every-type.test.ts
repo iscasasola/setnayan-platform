@@ -23,6 +23,6 @@ test('Home: the role group and the empty program preview fit every type', () => 
 test('Schedule: the ceremony example only where the program has a reception', () => {
   const s = read('schedule/page.tsx');
   assert.match(s, /eventType && RECEPTION_IN_PROGRAM\.includes\(eventType\)\s*\? 'Add your first one above — start with the ceremony,/);
-  assert.ok(s.includes("'Add your first one above — start with when guests arrive, then layer the program, the meal, and the send-off.'"));
+  assert.ok(s.includes("'Add your first one above — start with the main part of the day, then add what comes before and after it.'"));
   assert.deepEqual([...RECEPTION_IN_PROGRAM], ['wedding', 'christening']);
 });

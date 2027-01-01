@@ -14,8 +14,8 @@ import { isMusicToolCategory } from '@/lib/songs';
 
 function couplesSeeHrefs(hasMusicRepertoireAccess: boolean): string[] {
   const shelves = shopToolShelves(false, hasMusicRepertoireAccess);
-  const shelf = shelves.find((s) => s.key === 'couples-see');
-  assert.ok(shelf, 'the couples-see shelf must exist');
+  const shelf = shelves.find((s) => s.key === 'clients-see');
+  assert.ok(shelf, 'the clients-see shelf must exist');
   return shelf!.tools.map((t) => t.href);
 }
 

@@ -68,7 +68,7 @@ import { readFindGrid } from '@/lib/find-grid.server';
 import { readFindCategories } from '@/lib/find-categories.server';
 import { buildMyList, listWaitsWords, quoteOf, type SetBudget } from '@/lib/my-list';
 import { readEventToPay } from '@/lib/event-to-pay.server';
-import { owedVendorIdsOf } from '@/lib/budget-truth';
+import { owedPhpOf, paidPhpOf, owedVendorIdsOf } from '@/lib/budget-truth';
 import { addOwnCategoriesFromRows } from '@/lib/add-your-own';
 import { FindGrid } from './_components/find-grid';
 import { SetsControl } from './_components/sets-sheet';
@@ -1154,6 +1154,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       // lib/lock-request-state.ts and nowhere else.
       lock_request_state: v.lock_request_state ?? null,
       lock_request_expires_at: v.lock_request_expires_at ?? null,
+      lock_agreed_at: v.lock_agreed_at ?? null,
+      lock_requested_at: v.lock_requested_at ?? null,
       // The agreed total NOW (lock price + changes since), through the one rule
       // the budget uses. Every price this page derives from a pick — the card,
       // the plan-budget roll-up, "remaining budget", the build guard — reads
@@ -1578,7 +1580,13 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     const byId = new Map(
       (error ? [] : ((data ?? []) as DepositRow[])).map((r) => [r.vendor_id, r]),
     );
-    for (const id of lockedIds) m.set(id, depositStepOf(byId.get(id) ?? null, registered && registered.has(id)));
+    const ownPaid = new Set(vendors.filter((v) => v.own_paid).map((v) => v.vendor_id));
+    for (const id of lockedIds) {
+      const step = depositStepOf(byId.get(id) ?? null, registered && registered.has(id));
+      // 🧾 No shop on Setnayan, and a payment is logged already: the reservation fee is not asked for again.
+      if (step === 'due' && ownPaid.has(id)) continue;
+      m.set(id, step);
+    }
     return m;
   }
 
@@ -2312,6 +2320,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       firstOpen={typeof sp.team === 'string' && sp.team ? sp.team : null}
       // A delegate the host kept out of the Schedule reads no moments — their rows draw no call-time line.
       scheduleShared={!isDelegateWithoutArea(viewer, 'schedule')}
+      moneyHidden={isDelegateWithoutArea(viewer, 'budget')}
       face={face}
     />
   );
@@ -2764,6 +2773,11 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       partOfByVendorId: Object.fromEntries([...(packageParts ?? [])].map(([id, part]) => [id, partOfPackageLabel(part)])),
       // …and every booking with money still owed, from the one money reader (only a host pays).
       owedVendorIds: viewer.isCouple ? owedVendorIdsOf(toPay.money) : undefined,
+      ownPaidOwedPhp: viewer.isCouple
+        ? new Map(vendors.filter((v) => v.own_paid).map((v) => [v.vendor_id, owedPhpOf(toPay.money, v.vendor_id)] as const))
+        : undefined,
+      // 🚪 Suppliers with no shop here whom the hosts left: what was paid, as far as this person's own read goes.
+      leftPaidPhp: new Map(vendors.filter((v) => v.hosts_left).map((v) => [v.vendor_id, paidPhpOf(toPay.money, v.vendor_id)] as const)),
       // 🤝 Registered after the event: "Worked your event", and the review is what is next.
       registeredAfter: Object.fromEntries(
         teamRowList.flatMap((r) => (r.registeredAfter ? [[r.vendorId, viewer.isCouple && r.action?.kind === 'review' ? r.action.href : null] as const] : [])),
@@ -2827,7 +2841,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             <DatePlaceLine
               eventId={eventId}
               facts={shellFacts}
-              changeAsked={openDateChange.ok && openDateChange.view != null}
+              // The word opens the sheet, and the sheet is the hosts'. A coordinator reads each answer on the booked rows.
+              changeAsked={viewer.isCouple && openDateChange.ok && openDateChange.view != null}
               priced={pricedPickIds}
             />
           }

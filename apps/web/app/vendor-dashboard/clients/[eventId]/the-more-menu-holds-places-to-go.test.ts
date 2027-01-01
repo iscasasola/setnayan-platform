@@ -81,8 +81,8 @@ test('2 · a trade page shows only when the shop’s service has it — the ship
   const emcee = clientMoreRows({ script: BODY })[0]!;
   assert.ok(typeof emcee !== 'string' && emcee.label === 'Script' && emcee.heading === 'For your trade' && 'body' in emcee);
   // The page's two gates are the desks' own (`song_desk` · `stage_script`), on the access it already resolved.
-  assert.match(PAGE, /const showSongs = isBooked && feeUnlocked && holdsSpecialization\(scriptAccess, 'song_desk'\);/);
-  assert.match(PAGE, /const showScript = holdsSpecialization\(scriptAccess, 'stage_script'\);/);
+  assert.match(PAGE, /const showSongs = isBooked && feeUnlocked && holdsAnySpecialization\(scriptAccess, 'song_desk'\);/);
+  assert.match(PAGE, /const showScript = holdsAnySpecialization\(scriptAccess, 'stage_script'\);/);
   assert.match(PAGE, /songs: songsNode,\s*script: showScript \? gated\(scriptNode\) : null,/, 'the Script page lost its fee gate or its entitlement');
   assert.match(PAGE, /const songsNode = showSongs \? \([\s\S]{0,400}<SongDesk eventId=\{eventId\} vendorProfileId=\{profile\.vendor_profile_id\} coupleName=\{eventName\} \/>/, 'the Song list is not the shipped desk');
   // A page of its own rises like any other on a phone, and closes onto the chat.
@@ -145,6 +145,10 @@ test('5 · Details › Agreed now draws the six facts as drawn — and never an 
   // Read and none is said.
   const none = agreedFacts({ venue: 'X', hosts: [], roster: [], coordinatorTrade: COORDINATOR_TRADE_SERVICES, supplier: 'Lumina', stage: 'Booked' });
   assert.equal(none.find((r) => r.label === 'Coordinator')!.value, 'None booked');
+  // The roster names the others: a shop that coordinates this event is named by itself.
+  const mine = agreedFacts({ venue: 'X', hosts: [], roster: [], coordinatorTrade: COORDINATOR_TRADE_SERVICES, supplierCoordinates: true, supplier: 'Lumina', stage: 'Booked' });
+  assert.equal(mine.find((r) => r.label === 'Coordinator')!.value, 'Lumina');
+  assert.match(PAGE, /supplierCoordinates: theBookedCoordinator,/);
   assert.equal(agreedEventFact(null, null).value, 'Event · no date yet');
   // The page hands only what it already read; the card adds the Event row from its own event read.
   assert.match(PAGE, /roster: isBooked \? \(brief as \{ vendor_roster\?: unknown \}\)\.vendor_roster : undefined,/);

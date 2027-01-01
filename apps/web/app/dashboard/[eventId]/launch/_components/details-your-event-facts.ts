@@ -107,6 +107,8 @@ export async function readYourEventFacts({
   for (const c of [...HUB_DRAFT_FACT_COLUMNS, ...HUB_DRAFT_VENUE_COLUMNS]) {
     if (drafted && c in drafted) (row as Record<string, unknown>)[c] = drafted[c];
   }
+  // …and the place's other column says the same (`overlayHubDraftEvent`).
+  if (drafted && 'std_film_venue_name' in drafted) row.venue_name = row.std_film_venue_name || null;
 
   const [profile, roleSet, bookings, march] = await Promise.all([
     resolveProfile(row.event_type ?? 'wedding'),

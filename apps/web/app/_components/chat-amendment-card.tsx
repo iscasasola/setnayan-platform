@@ -248,7 +248,7 @@ export function ChatAmendmentCard({
 
       {data.status === 'proposed' && isProposer ? (
         <p className="border-t border-ink/10 px-3.5 py-2 text-xs text-ink/55">
-          Waiting for {viewerRole === 'couple' ? 'the supplier' : 'the couple'} to respond.
+          Waiting for {viewerRole === 'couple' ? 'the supplier' : 'the hosts'} to respond.
         </p>
       ) : null}
 
@@ -283,7 +283,7 @@ export function ChatAmendmentCard({
               ask={bookBothAskOf(lockHandshake?.categoryBooked, counterpartyLabel)}
             />
           ) : (
-            <p className="text-xs text-ink/55">Waiting for the couple to lock the deal.</p>
+            <p className="text-xs text-ink/55">Waiting for the hosts to lock the deal.</p>
           )}
         </div>
       ) : null}

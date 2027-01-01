@@ -211,7 +211,7 @@ export function InviteHelperSheet({
               fieldName="team_label"
               empty="Optional"
               onKeep={(t) => setLabel(t)}
-              note="Couples see this when they reply for you · e.g. Front desk"
+              note="Clients see this when they reply for you · e.g. Front desk"
             />
           </FormRows>
           <div className="mt-4">

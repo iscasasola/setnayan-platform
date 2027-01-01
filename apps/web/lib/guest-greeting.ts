@@ -5,7 +5,7 @@
  *   top       "Your invitation" (a guest) · the FORMAL name, in the event's Name style (`placeCardName`) — never
  *             "Hi, Inda" (2026-09-30) · the role in small caps with "· Groom's side" after it (a plain guest has NO
  *             role line — no "Guest" badge) · the date (only as exact as the hosts decided; none → no line) ·
- *             Ceremony / Reception, each on its labelled line (`VENUE_ROLE_LABEL`; one place for both → one line).
+ *             Ceremony / Reception, each on its labelled line (`venueLabelOf`; one place for both → one line).
  *   foot      the shipped Reply card's words (`replyCardOf`): "Will you join us?" · "Reply by …" · Reply; after a
  *             yes "You're coming ✓" · "N seats" · an outline "Change my reply"; declined "You can't make it"; a shut
  *             window draws its line and no button.
@@ -20,7 +20,7 @@
  */
 import type { ReplyCard } from './guest-me-parts';
 import type { EventVenue } from './event-venues';
-import { VENUE_ROLE_LABEL } from './event-venues';
+import { venueLabelOf } from './event-venues';
 import { formatEventDate, formatEventDateWithPrecision, knownEventDay } from './event-date-words';
 
 export type GuestGreetingAsk = {
@@ -84,7 +84,7 @@ export function guestGreetingOf(input: {
   sideLabel: string | null;
   /** The date line, already worded to the precision the hosts decided — null with none. */
   date: string | null;
-  venues: readonly Pick<EventVenue, 'role' | 'name'>[] | null;
+  venues: readonly Pick<EventVenue, 'role' | 'name' | 'label'>[] | null;
   /** The single venue line, when the event has no venue list. */
   venueName: string | null;
   /** 🧍 The proxy line, already worded (`standingInWords` / `standsInForYouWords`) — absent for everyone else. */
@@ -94,7 +94,7 @@ export function guestGreetingOf(input: {
   const role = input.roleCode && !PLAIN_ROLES.has(input.roleCode) ? input.roleWord?.trim() || null : null;
   const tail = input.sideLabel?.trim() || null;
   const named = (input.venues ?? [])
-    .map((v) => ({ label: VENUE_ROLE_LABEL[v.role] ?? null, name: (v.name ?? '').trim() }))
+    .map((v) => ({ label: venueLabelOf(v) ?? null, name: (v.name ?? '').trim() }))
     .filter((v) => v.name.length > 0);
   const venues = named.length > 0 ? named : input.venueName?.trim() ? [{ label: null, name: input.venueName.trim() }] : [];
   return {

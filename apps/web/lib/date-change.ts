@@ -28,7 +28,7 @@ import { DATE_CHANGE_DUE_DAYS } from './rule-constants';
 /** Days a supplier has to answer before the couple may choose (safeguard 2). */
 export { DATE_CHANGE_DUE_DAYS };
 
-export type DateChangeAnswer = 'asked' | 'moved' | 'unlocked' | 'dropped';
+export type DateChangeAnswer = 'asked' | 'moved' | 'unlocked' | 'dropped' | 'ended';
 
 /** The couple's choices on Home — the one action field `hubDraftAction` reads. */
 export const DATE_CHANGE_ACTIONS = ['ask', 'withdraw', 'wait', 'drop'] as const;
@@ -102,7 +102,7 @@ export type DateChangeView = {
   ready: boolean;
 };
 
-const ANSWER_RANK: Record<DateChangeAnswer, number> = { asked: 0, dropped: 1, unlocked: 2, moved: 3 };
+const ANSWER_RANK: Record<DateChangeAnswer, number> = { asked: 0, ended: 1, dropped: 1, unlocked: 2, moved: 3 };
 
 /** Rows → one entry per supplier (an 'asked' row anywhere keeps them asked). */
 export function summarizeDateChange(input: {
@@ -175,6 +175,8 @@ export function dateChangeAnswerLine(s: DateChangeSupplier, now: number): string
       return s.moneyToSettle
         ? 'You released them — the payment is settled by your booking’s cancellation terms'
         : 'You released them';
+    case 'ended':
+      return 'The booking ended';
     case 'asked': {
       if (s.overdue) return 'No answer after 3 days';
       const hours = Math.max(1, Math.ceil((new Date(s.dueAt).getTime() - now) / 3_600_000));
@@ -199,7 +201,7 @@ export function dateChangeRefusalText(reason: string | undefined): string {
     case 'fits':
       return 'This date works with every booked supplier — pick it and it saves as it is.';
     case 'not_couple':
-      return 'Only the couple can ask a booked supplier to move.';
+      return 'Only the hosts can ask a booked supplier to move.';
     case 'not_due':
       return 'They still have time to answer.';
     case 'not_open':

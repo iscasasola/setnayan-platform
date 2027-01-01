@@ -25,12 +25,12 @@ const plural = (v: number | null, one: string, many: string) => (v === 1 ? one :
  * 🔢 `done` / `of` are the ONE "N of 6" — Today's "Get your shop live" steps (`shopSetupView`, walk W1-B10), so this
  * row and Today can never count two different sixes. `done: null` = that count could not be read ("—"). `steps:
  * false` = a verified shop, which Today no longer counts either — the figure is left off rather than kept as a second
- * count. 📏 The two long words carry a `short` one: at 375 px the row uses them before it would slide (W1-B11).
+ * count. `docsIn: null` = the papers could not be read ("—"). 📏 The two long words carry a `short` one: at 375 px the row uses them before it would slide (W1-B11).
  */
-export function detailsFigures(f: { verified: boolean; docsIn: number; docsTotal: number; done: number | null; of: number | null; steps?: boolean }): PinFigure[] {
+export function detailsFigures(f: { verified: boolean; docsIn: number | null; docsTotal: number; done: number | null; of: number | null; steps?: boolean }): PinFigure[] {
   const out: PinFigure[] = [
     { key: 'verified', value: f.verified ? '✓' : 'Not yet', word: 'verified', hot: !f.verified, href: '/vendor-dashboard/profile#docs' },
-    { key: 'docs', value: `${n(f.docsIn)}/${n(f.docsTotal)}`, word: 'documents in', short: 'papers', hot: f.docsIn < f.docsTotal, href: '/vendor-dashboard/profile#docs' },
+    { key: 'docs', value: f.docsIn === null ? null : `${n(f.docsIn)}/${n(f.docsTotal)}`, word: 'documents in', short: 'papers', hot: f.docsIn !== null && f.docsIn < f.docsTotal, href: '/vendor-dashboard/profile#docs' },
   ];
   if (f.steps === false) return out;
   // The six is the READ's (`shopSetupView`), never a typed 6 — an unread checklist shows "—" (audit of #7898).

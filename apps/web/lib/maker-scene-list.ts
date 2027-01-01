@@ -27,7 +27,9 @@
  *
  * Pure: no React, no DB, no cookies — the unit suite runs it directly.
  */
+import type { GiftsMode } from '@/lib/event-type-profile';
 import { HUB_SETUP_LOCKED_SCENES, lockedLine } from '@/lib/hub-setup-locks';
+import { entourageWord } from '@/lib/entourage-word';
 import { resolveSiteBodyPlan } from './site-body-plan';
 import {
   WIDGET_PHASES,
@@ -438,6 +440,8 @@ export type MakerStageInput = {
   countdownPast?: boolean;
   /** 🗂 "Accept gifts? — No" (`events.gifts_on = false`, Your info): no E-Gifts tile. */
   giftsOff?: boolean;
+  /** 🕊 The type's gifts word, for the What-guests-see table's gifts row (`buildGuestsSeeTable`). */
+  giftsMode?: GiftsMode;
   /** 🔓 The event's type draws "Finish your Event Hub" (`hubSetupApplies`) — its empty parts read "Locked — finish ___". */
   setupLocks?: boolean;
   /**
@@ -603,7 +607,8 @@ export function makerStageList(input: MakerStageInput): MakerStageList {
     kind: 'fixed',
     key: `f:${k}`,
     fixed: k,
-    label: MAKER_FIXED_LABEL[k].label,
+    // 🕯 A wake's role-holders are its pallbearers (`entourageWord`).
+    label: k === 'entourage' ? entourageWord(input.solemn).the : MAKER_FIXED_LABEL[k].label,
     why: MAKER_FIXED_LABEL[k].why,
   });
 

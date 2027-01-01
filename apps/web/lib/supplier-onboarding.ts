@@ -71,7 +71,7 @@ export const OPEN_YOUR_SHOP_HEAD = ['Open your shop', 'Three answers. Free.'] as
 /** Door C's first screen (PC1): the same screen, Coordination pre-picked (`?as=coordinator`). */
 export const OPEN_YOUR_COORDINATION_HEAD = ['Open your coordination shop', 'Two answers. Free.'] as const;
 /** PB1's line under the answers — what Free is, and who couples find. No lead is promised. */
-export const OPEN_YOUR_SHOP_FREE_LINE = 'Free gives you the tools. Couples find verified shops.';
+export const OPEN_YOUR_SHOP_FREE_LINE = 'Free gives you the tools. Clients find verified shops.';
 
 /* ───────────────────────── Door B in TWO steps (owner 2026-12-01) ───────────────────────── */
 
@@ -99,7 +99,7 @@ export const OPEN_SHOP_STEP_NAMES = ['Your shop', 'Your account'] as const;
  */
 export const SHOP_ROLES = ['Owner', 'Manager', 'Other'] as const;
 export type ShopRole = (typeof SHOP_ROLES)[number];
-export const SHOP_ROLE_HINT = 'You own the shop either way. This is the title couples see next to your name.';
+export const SHOP_ROLE_HINT = 'You own the shop either way. This is the title clients see next to your name.';
 /** What a saved title reads back as: Owner / Manager as chips, anything else as Other with its words. */
 export function shopRoleOf(saved: string | null | undefined): { role: ShopRole; other: string } {
   const t = (saved ?? '').trim();
@@ -139,7 +139,7 @@ export const CLAIM_FREE_HEAD = 'Free for you';
 export function claimFreePerks(inviterName: string | null): readonly string[] {
   return [
     'A free supplier page, found by your own link and QR',
-    inviterName ? `Chat with ${inviterName} in-app` : 'Chat with couples in-app',
+    inviterName ? `Chat with ${inviterName} in-app` : 'Chat with clients in-app',
     'Calendar, payments and contracts in one place',
     'No upfront cost · no card needed',
   ];
@@ -567,7 +567,7 @@ export const welcomeDoneRow = (cardState: ReturnType<typeof firstCardStateFrom>)
 
 /** PB5 — the Free row and its line. Unverified Free is 0 km: nobody finds the shop in search yet. */
 export const DONE_FREE_ROW = { name: 'Free', line: 'Tools for the clients you have' } as const;
-export const DONE_FREE_LINE = 'Couples can’t find you yet. Get verified later.';
+export const DONE_FREE_LINE = 'Clients can’t find you yet. Get verified later.';
 
 /**
  * Which welcome Today draws — read off its own address. `?claimed=1` (Door A: the couple's invite was accepted) and

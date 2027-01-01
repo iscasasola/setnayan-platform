@@ -192,7 +192,7 @@ for (const [name, text] of [
     assert.equal(model, null, 'a failed read was turned into a read');
     const out = mergeIntake({}, [{ r2Key: 'r2://x', page: null, fileProblem: null, model, qrTexts: [] }], CTX);
     assert.equal(out.reports[0]!.outcome, 'reader_unavailable');
-    assert.equal(out.reports[0]!.message, INTAKE_MESSAGE.readerDown);
+    assert.equal(out.reports[0]!.message, INTAKE_MESSAGE.readerDownKept);
     assert.notEqual(out.reports[0]!.message, INTAKE_MESSAGE.other, 'a failed read said "not one of the three papers"');
     assert.equal(out.touched.length, 0, 'nothing is filed from a failed read');
     // At Submit, an unread paper is "could not be read" — a person checks.

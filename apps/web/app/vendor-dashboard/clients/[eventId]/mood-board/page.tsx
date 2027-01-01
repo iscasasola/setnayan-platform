@@ -1,4 +1,7 @@
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
+import { readShopPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
+import type { RedactableBrief } from '@/lib/event-access-stage';
 import { getCurrentUser } from '@/lib/auth';
 import { ReadFailedBody } from '../../../_components/set-two/read-failed';
 import type { ReactNode } from 'react';
@@ -373,12 +376,13 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         .map((r) => ({ id: r.suggestion_id, slotKey: r.slot_key, url: r.image_url!, state: 'waiting' as const }));
   /* The event's line — "Sat, Mar 13, 2027 · Tagaytay" — from the brief the customer page already reads; none = no line. */
   const briefEvent = (briefRes.data as { event?: { event_date?: string | null; venue_name?: string | null; region?: string | null } } | null)?.event ?? null;
+  const places = await readShopPlaces(eventId, { booked: (briefRes.data as { stage?: string } | null)?.stage === 'booked', gate: feeGate, brief: briefRes.data as RedactableBrief | null });
   const eventLine =
     [
       knownEventDay(briefEvent?.event_date, datePrecision)
         ? new Date(briefEvent!.event_date!).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' })
         : eventDateWords(briefEvent?.event_date, datePrecision) || null,
-      briefEvent?.venue_name ?? briefEvent?.region ?? null,
+      (places ? shopPlaceNames(places) : briefEvent?.venue_name) ?? briefEvent?.region ?? null,
     ]
       .filter(Boolean)
       .join(' · ') || null;
@@ -400,7 +404,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
     photosBySlot,
     suggestable: new Set(suggestParts.map((p) => p.key)),
   });
-  const coupleName = board.display_name?.trim() || 'This couple';
+  const coupleName = board.display_name?.trim() || 'This client';
   /* The photos the board above already draws on their parts — the older grid below keeps only the rest. */
   const drawnSlots = new Set([suggestBoard.main.slotKey, ...suggestBoard.lanes.flatMap((l) => l.parts.map((p) => p.slotKey))]);
   const otherInspirations = board.inspirations.filter((it) => !drawnSlots.has(it.slot_key));
@@ -462,7 +466,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           ) : null}
           {board.mood_board_updated_at ? (
             <p className={TEMPLATE_SUBLINE}>
-              Last updated by the couple{' '}
+              Last updated by the hosts{' '}
               {new Date(board.mood_board_updated_at).toLocaleDateString('en-PH', {
                 dateStyle: 'medium',
                 timeZone: MANILA_TZ,
@@ -505,7 +509,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           {hasReception ? (
             <TemplateSection
               label="Reception design"
-              tip="The couple’s chosen materials and treatments — ceiling, backdrop, stage, tables, entrance — in their palette."
+              tip="The hosts’ chosen materials and treatments — ceiling, backdrop, stage, tables, entrance — in their palette."
             >
               <div className="relative overflow-hidden rounded-xl">
                 <div dangerouslySetInnerHTML={{ __html: receptionSvg }} />
@@ -542,7 +546,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
           {hasInspiration ? (
             <TemplateSection
               label="More inspirations"
-              tip="Reference images the couple uploaded — venues, backdrops, florals, styling they love."
+              tip="Reference images the hosts uploaded — venues, backdrops, florals, styling they love."
             >
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {otherInspirations.map((item) => (

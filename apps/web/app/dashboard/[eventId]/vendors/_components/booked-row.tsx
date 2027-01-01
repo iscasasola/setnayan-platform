@@ -268,6 +268,7 @@ function VerbRow({
               eventId={eventId}
               vendorId={vendorId}
               vendorName={vendorName}
+              hasShop={!own}
               triggerClass={actionButtonClass(v.tone)}
               triggerWord={tiles ? v.tile : undefined}
             />

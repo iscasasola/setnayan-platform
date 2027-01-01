@@ -8,6 +8,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { TAGLINE_MAX } from '@/lib/vendor-public-line';
+import { DRAWN_FOR_SHOP, OWNERS_SEAT, type ShopPageSeat } from '@/lib/shop-page-editor';
 import { updatePublicLine } from '../public-line-actions';
 import { findFairHits } from '@/lib/fair-presentation';
 import type { ClaimWord } from '@/lib/service-card-checks';
@@ -33,10 +34,15 @@ import { notThrough } from '@/lib/not-through';
  * the value. Submitting the whole form is therefore deliberate.
  */
 export function PublicLineCard({
+  vendorId,
+  seat = OWNERS_SEAT,
   initialTagline,
   initialWebsite,
   fairWords = null,
 }: {
+  vendorId: string;
+  /** Who is looking: the line is the page's, the website the owner's. */
+  seat?: ShopPageSeat;
   initialTagline: string | null;
   initialWebsite: string | null;
   /** 🚫 The claim words this shop may not use (`loadClaimWordsFor`); `null` = unread — the save asks again. */
@@ -58,7 +64,8 @@ export function PublicLineCard({
   function save() {
     const fd = new FormData();
     fd.set('tagline', tagline);
-    fd.set('website', website);
+    if (seat.owned) fd.set('website', website);
+    fd.set(DRAWN_FOR_SHOP, vendorId);
     setPending(true);
     setJustSaved(false);
     startTransition(async () => {
@@ -74,6 +81,7 @@ export function PublicLineCard({
       // disagrees with the public page.
       setTagline(res.tagline ?? '');
       setWebsite(res.website ?? '');
+      if (res.note) toast.info(res.note);
       setJustSaved(true);
     });
   }
@@ -81,7 +89,7 @@ export function PublicLineCard({
   return (
     <section className="mt-5" data-public-line-card>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]">
-        Your line and your link (optional)
+        {seat.owned ? 'Your line and your link (optional)' : 'Your one line (optional)'}
       </h3>
       {/*
         SUP-30 · THIS SENTENCE USED TO PUT THE WEBSITE INSIDE "what couples read".
@@ -98,7 +106,7 @@ export function PublicLineCard({
         the sentence was true; only the website half was not.
       */}
       <p className="mt-1 text-sm text-[color:var(--m-slate-2)]">
-        The one line couples read under your name on your page and in search results.
+        The one line clients read under your name on your page and in search results.
       </p>
 
       <div className="mt-2 divide-y divide-[color:var(--m-line)]">
@@ -123,7 +131,7 @@ export function PublicLineCard({
           </p>
           <FairNote hits={fair} field="tagline" />
         </div>
-
+        {seat.owned ? (
         <div className="py-3">
           <div className="flex items-center gap-1">
             <label htmlFor="public-line-website" className="block text-sm font-semibold text-ink">
@@ -155,9 +163,10 @@ export function PublicLineCard({
               and phone are absent. Saved, not published. The rest (no link off the app; the one free read
               that suggests coverage) sits behind the ⓘ beside the label. */}
           <p className="mt-1 text-sm text-[color:var(--m-slate-2)]">
-            Couples don&rsquo;t see this. Leave blank if you don&rsquo;t have one.
+            Clients don&rsquo;t see this. Leave blank if you don&rsquo;t have one.
           </p>
         </div>
+        ) : null}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">

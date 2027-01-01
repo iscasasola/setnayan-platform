@@ -38,7 +38,7 @@ export function DetailsDecisionsList({
         labelClassName="home-k2"
         align="start"
       >
-        Every quote, meeting, payment and change with this couple collects here, each showing where it stands now. The
+        Every quote, meeting, payment and change with this client collects here, each showing where it stands now. The
         same list is in Chat.
       </InfoTip>
       {partial ? (

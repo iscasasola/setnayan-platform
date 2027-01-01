@@ -194,7 +194,7 @@ test('3 · "Free" only where a schedule says so; a shop with no schedule is "Not
   assert.match(FOLDS, /data-dates-not-set=""[^>]*>\s*Not set\./, 'How many a day with no schedule does not say "Not set"');
   // Owner 2026-11-10: "Schedule not set — open ⚙ › How many a day" read as "how many DAYS" — the line now says what it
   // is for and carries "Set it", which opens the ⚙ straight at How many a day.
-  assert.match(PAGE, /Set how many events you take a day so couples see if your date is open\./, 'Dates with no schedule does not say so over the month');
+  assert.match(PAGE, /Set how many events you take a day so clients see if your date is open\./, 'Dates with no schedule does not say so over the month');
   assert.match(PAGE, /href=\{SET_HOW_MANY_A_DAY_HREF\}[^>]*>\s*Set it\s*</, 'the month\'s no-schedule line has no "Set it"');
   assert.match(FOLDS, /title="How many a day"[^>]*anchor=\{HOW_MANY_A_DAY_ANCHOR\}/, '"Set it" has no How many a day fold to open');
   assert.equal(SET_HOW_MANY_A_DAY_HREF, `/vendor-dashboard/customers?seg=dates&gear=1#${HOW_MANY_A_DAY_ANCHOR}`);
@@ -204,7 +204,7 @@ test('3 · "Free" only where a schedule says so; a shop with no schedule is "Not
   assert.deepEqual(dayAnswerOf({ schedules: 1, capacity: 2, taken: 1, asking: 0, closedWhy: null, partWords: ['morning'] }), { tone: 'ok', word: 'Still has room', line: '1 booked · 1 more fits · morning not available' });
   assert.equal(dayAnswerOf({ schedules: 1, capacity: 1, taken: 1, asking: 0, closedWhy: null, partWords: [] })?.word, 'Full');
   assert.equal(dayAnswerOf({ schedules: 1, capacity: 1, taken: 1, asking: 0, closedWhy: 'Masses', partWords: [] })?.word, 'Not available');
-  assert.match(DAY, /Set how many events you take a day so couples see if your date is open\./, 'the day with no schedule does not say "Not set"');
+  assert.match(DAY, /Set how many events you take a day so clients see if your date is open\./, 'the day with no schedule does not say "Not set"');
   assert.match(DAY, /href=\{SET_HOW_MANY_A_DAY_HREF\}[^>]*>\s*Set it\s*</, 'the day with no schedule has no "Set it"');
   assert.doesNotMatch(PAGE + DAY, /Schedule not set/, 'the "how many DAYS" misread is back');
   for (const [name, src] of [['customers-calendar', MONTH], ['dates-folds', FOLDS]] as const) {
@@ -264,7 +264,7 @@ test('4 · Holding is read from events (admin, this shop’s threads) — never 
   );
   assert.deepEqual(asks.map((a) => a.name), ['Dela Cruz', 'Santos']);
   assert.deepEqual(asksByDate(asks), [{ requestedDate: '2026-10-24', count: 2 }]);
-  assert.doesNotMatch(MONTH, /clientContact|clientNote|display_name/, 'a contact, a note or a couple’s name reaches the browser’s month');
+  assert.doesNotMatch(MONTH, /clientContact|clientNote|display_name/, 'a contact, a note or a client’s name reaches the browser’s month');
 });
 
 /* ── 5 · the tools come back to Dates ─────────────────────────────────── */

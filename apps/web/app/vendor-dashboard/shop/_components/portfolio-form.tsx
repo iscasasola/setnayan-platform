@@ -19,6 +19,7 @@ import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-subm
 import { FileUpload } from '@/app/_components/file-upload';
 import type { useToast } from '@/app/_components/toast/toast-provider';
 import { updateVendorProfileField, type FieldSaveResult } from '../../actions';
+import { DRAWN_FOR_SHOP, PHOTOS_LEFT_OUT_STAY, photosGoneMeanwhile } from '@/lib/shop-page-editor';
 import {
   PORTFOLIO_RULE,
   portfolioAdded,
@@ -33,18 +34,7 @@ import {
  * which writes the list and charges nothing. `/api/upload` refuses a file the plan's storage cannot hold, with the way up.
  * (The free room, the bar and the shop-wallet lines left with the cap — owner 2026-10-23's option A is retired.)
  */
-export function PortfolioForm({
-  vendorProfileId,
-  storedRefs,
-  displayMap,
-  labPicked,
-  toast,
-  addOnly = false,
-  pickedFiles = null,
-  onSaved,
-  saveWhenUploaded = false,
-  onBusy,
-}: {
+type PortfolioFormProps = {
   vendorProfileId: string;
   storedRefs: string[];
   displayMap: Record<string, string>;
@@ -70,7 +60,27 @@ export function PortfolioForm({
   saveWhenUploaded?: boolean;
   /** True while a photo is uploading or its save is on its way — the screen's own way forward waits for it. */
   onBusy?: (busy: boolean) => void;
-}) {
+};
+
+/** Drawn again from the saved list when a save answers with another list than this page sent (a teammate changed it too). */
+export function PortfolioForm(props: PortfolioFormProps) {
+  const [round, setRound] = useState(0);
+  return <PortfolioFormOnce key={round} {...props} onOtherList={() => setRound((r) => r + 1)} />;
+}
+
+function PortfolioFormOnce({
+  vendorProfileId,
+  storedRefs,
+  displayMap,
+  labPicked,
+  toast,
+  addOnly = false,
+  pickedFiles = null,
+  onSaved,
+  saveWhenUploaded = false,
+  onBusy,
+  onOtherList,
+}: PortfolioFormProps & { onOtherList: () => void }) {
   const [state, formAction, saving] = useActionState(notThroughAction<FieldSaveResult | null>(updateVendorProfileField, { ok: false, error: NOT_THROUGH }), null);
   const initial = useMemo(() => [...storedRefs, ...(labPicked ?? [])], [storedRefs, labPicked]);
   const [refs, setRefs] = useState<string[]>(initial);
@@ -78,20 +88,29 @@ export function PortfolioForm({
   const [uploading, setUploading] = useState(false);
   const dirty = refs.length !== storedRefs.length || refs.some((r, i) => r !== storedRefs[i]);
   // The save's own moment reads the list as it was pressed — never re-fired by a later edit.
-  const savedRef = useRef({ refs, storedRefs, onSaved });
-  savedRef.current = { refs, storedRefs, onSaved };
+  const savedRef = useRef({ refs, storedRefs, onSaved, onOtherList });
+  savedRef.current = { refs, storedRefs, onSaved, onOtherList };
+  // 👀 What this page shows as the shop's list: the one it was opened with, then the one each save took.
+  const [seen, setSeen] = useState<string[]>(storedRefs);
+  const sentRef = useRef<string[]>([]);
 
   useEffect(() => {
     if (!state) return;
     if (state.ok) {
       const p = state.portfolio;
       toast.success(portfolioSavedText(p?.added ?? 0));
+      if (p?.kept) toast.info(PHOTOS_LEFT_OUT_STAY);
+      if (p?.gone) toast.info(photosGoneMeanwhile(p.gone));
+      setSeen(sentRef.current);
       const cur = savedRef.current;
       cur.onSaved?.(cur.refs.filter((r) => !cur.storedRefs.includes(r)));
+      // The list on the page isn't the one this page sent: draw it again from what is saved now. A door that draws only
+      // the new photos reads the saved list anew by itself, and would upload its picked files twice.
+      if (!addOnly && p && p.kept + p.gone + p.others > 0) cur.onOtherList();
     } else if (!isNotThrough(state.error)) {
       toast.error(state.error);
     }
-  }, [state, toast]);
+  }, [state, toast, addOnly]);
 
   // Each uploaded list is sent once; one the server refused waits for the person's own press on Save.
   const [sentList, setSentList] = useState('');
@@ -129,8 +148,13 @@ export function PortfolioForm({
         <span style={{ color: 'var(--m-slate-3)' }}>{counter.right}</span>
       </div>
 
-      <form ref={formRef} action={formAction} className="mt-3 space-y-3">
+      <form ref={formRef} action={formAction} onSubmit={() => {
+          sentRef.current = refs;
+        }} className="mt-3 space-y-3">
         <input type="hidden" name="field" value="portfolio" />
+        <input type="hidden" name={DRAWN_FOR_SHOP} value={vendorProfileId} />
+        <input type="hidden" name="portfolio_seen_sent" value="1" />
+        {(addOnly ? initial : seen).map((r) => <input key={`seen-${r}`} type="hidden" name="portfolio_seen" value={r} />)}
         {addOnly ? initial.map((r) => <input key={r} type="hidden" name="portfolio_r2_keys" value={r} />) : null}
         <FileUpload
           bucket="media"

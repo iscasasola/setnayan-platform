@@ -25,7 +25,7 @@ export default function OpenShopLogoLoading() {
           </div>
         </div>
         <Ghost
-          known="Couples see your logo on every supplier card. Changes save on their own."
+          known="Clients see your logo on every supplier card. Changes save on their own."
           textClassName="!whitespace-normal text-sm text-[var(--m-slate)]"
         />
         <div className="flex-1 space-y-4">

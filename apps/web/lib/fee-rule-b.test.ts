@@ -78,7 +78,7 @@ test('no price, a zero price or a broken tolerance is never a match', () => {
 
 test("the supplier's bill says WHY a booking the couple typed in carries a fee — and only when it does", async () => {
   const { feeIntroducedLine } = await import('./booking-fee-disclosure');
-  assert.equal(feeIntroducedLine({ introducedOn: '2026-09-20' }), 'Setnayan introduced this couple to you on Sep 20, 2026.');
+  assert.equal(feeIntroducedLine({ introducedOn: '2026-09-20' }), 'Setnayan introduced this client to you on Sep 20, 2026.');
   assert.equal(feeIntroducedLine({ introducedOn: null }), null);
   assert.equal(feeIntroducedLine({}), null);
   assert.equal(feeIntroducedLine({ introducedOn: 'soon' }), null);

@@ -3,6 +3,8 @@
  * server (`lib/shop-page-edit.server.ts`); a screen only says what that answer was.
  */
 
+import { formatCount } from '@/lib/format-number';
+
 /** The form field that says which shop the page was drawn for. It is compared, never written to. */
 export const DRAWN_FOR_SHOP = 'drawn_for_shop';
 
@@ -20,7 +22,7 @@ export const PHOTOS_ARE_DELETED_BY = 'The shop’s owner or a Shop Manager delet
 export const PHOTOS_LEFT_OUT_STAY = 'The photos you left out are still there. A Shop Manager can delete them.';
 /** A list that still held a photo somebody else took away while the page was open. */
 export const photosGoneMeanwhile = (n: number): string =>
-  n === 1 ? 'A photo was deleted meanwhile, so it isn’t on your page any more.' : `${n} photos were deleted meanwhile, so they aren’t on your page any more.`;
+  n === 1 ? 'A photo was deleted meanwhile, so it isn’t on your page any more.' : `${formatCount(n)} photos were deleted meanwhile, so they aren’t on your page any more.`;
 /** Under a host's review, and under a guest's, for whoever doesn't answer it. */
 export const REVIEWS_ARE_ANSWERED_BY = 'Only the shop’s owner can answer this review.';
 export const GUEST_REVIEWS_ARE_ANSWERED_BY = 'The shop’s owner or a Shop Manager answers this review.';

@@ -341,7 +341,7 @@ test('7 · Mood Board: Palette · Attire · Do’s & Don’ts (Inspiration is IN
   assert.match(src, /\{ROOM_LANE_PARTS\.map\(partBlock\)\}/, 'the room’s boards are not on their parts');
   /* RE-AIMED 2026-10-14: in Attire a board is the role's compact photo row (`ideasRow`, the prototype's `ideasHTML`), inside the role's block. */
   assert.match(src, /\{attireBoardsUnder\(row\.key\)\.map\(\(slot\) => \(\s*<div key=\{slot\.slotKey\} data-mood-board-attire-board=\{slot\.slotKey\}>\s*\{ideasRow\(slot,/, 'an attire board is not beside its role');
-  assert.match(src, /\{attireBoardsAfter\(props\.attire\.map\(\(r\) => r\.key\)\)\.map\(\(slot\) => \(\s*<div key=\{slot\.slotKey\} data-mood-board-attire-board=\{slot\.slotKey\}[^>]*>\s*\{ideasRow\(slot, true\)\}/, 'a board whose role is not on the list yet has no place');
+  assert.match(src, /\{attireBoardsAfter\(props\.attire\.map\(\(r\) => r\.key\)\)\.filter\(\(s\) => boardIsDrawn\(s\.slotKey, wedding, boardHolds\(s\.slotKey\)\)\)\.map\(\(slot\) => \(\s*<div key=\{slot\.slotKey\} data-mood-board-attire-board=\{slot\.slotKey\}[^>]*>\s*\{ideasRow\(slot, true\)\}/, 'a board whose role is not on the list yet has no place');
   const row = src.slice(src.indexOf('const ideasRow = '), src.indexOf('const bar = ('));
   assert.match(row, /onClick=\{\(\) => openUpload\(slot\.slotKey\)\}/, 'an attire board cannot take the couple’s own photo');
   assert.match(row, /setSheet\(\{ kind: 'browse', slot \}\)/, 'an attire board cannot search the suppliers’ photos');

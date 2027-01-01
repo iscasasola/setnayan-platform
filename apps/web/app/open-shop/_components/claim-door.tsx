@@ -43,7 +43,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { ServicePicker, type PickerParentView } from '@/app/_components/service-picker';
 import { PLAN_AGREE_ERROR, PlanAgree, PlanOnLastScreen } from './plan-sheet';
 import { Sheet } from '@/app/_components/sheet';
-import { ACCEPT_LABEL, ACCEPT_LINE, CLAIM_FREE_HEAD, claimFreePerks, claimInvitedByLine, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, OPEN_YOUR_SHOP_HEAD, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
+import { ACCEPT_LABEL, ACCEPT_LINE, CLAIM_EMAIL_LINK_LINE, CLAIM_KEPT_HERE_LINE, claimKeptElsewhereLine, CLAIM_FREE_HEAD, claimFreePerks, claimInvitedByLine, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, OPEN_YOUR_SHOP_HEAD, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
 // 🔵 The supplier blue look (owner 19 Nov) — the dashboard's own token scope, re-used.
 import '@/app/vendor-dashboard/_components/supplier-look.css';
 import { useOpenShopHead } from './open-shop-layer';
@@ -133,6 +133,8 @@ type Draft = {
   payWays?: PayDraft[];
   /** 🚪 The first card's way (19 Nov) — absent until picked. */
   firstCard?: FirstCardChoice | null;
+  /** They reached the last screen — back from the email link, they land there and not on step 2 again. */
+  atEnd?: boolean;
 };
 
 const peso = (n: number | string | null | undefined) => formatPhp(typeof n === 'number' ? n : typedPesos(n ?? ''));
@@ -182,6 +184,7 @@ export function ClaimDoor({
   declineAction,
   taken = false,
   sentTo = null,
+  mailsALink = false,
 }: {
   record: ClaimDoorRecord;
   tree: PickerParentView[];
@@ -201,6 +204,8 @@ export function ClaimDoor({
   taken?: boolean;
   /** `&check_inbox=` — the account waits for its email link (verification on), which lands back on this slide. */
   sentTo?: string | null;
+  /** A new account must open the link we send before it can finish (`isEmailVerificationRequired`) — said up front. */
+  mailsALink?: boolean;
 }) {
   const leafOfTile = useMemo(() => {
     const m = new Map<string, { leaf: string; label: string } | null>();
@@ -244,7 +249,8 @@ export function ClaimDoor({
         return {
           ...base,
           basis: pre.basis,
-          basisFromRecord: true,
+          // Said as theirs only where they wrote it: a price, or a way of pricing other than the one a new record starts on.
+          basisFromRecord: record.price != null || pre.basis !== 'fixed',
           ...(pre.basis === 'per_pax' ? { perPax: pre.perPax, minPax: pre.minPax, rounds: pre.rounds } : {}),
           ...(pre.basis === 'per_hour' ? { minHours: pre.minHours, hourBase: pre.hourBase, extraHour: pre.extraHour } : {}),
           extras: [{ name: '', price: '' }],
@@ -283,21 +289,25 @@ export function ClaimDoor({
   // email boxes, all at once — as Door B's PB2. `startOnEmail` (the lab's `&way=email`) now matches the default.
   const [emailWay, setEmailWay] = useState(true);
 
+  const signedIn = signedInAs !== null;
   // The draft survives signing in with Google / Apple (they leave the page) AND the email link (which can open in a
   // NEW tab — so localStorage, not sessionStorage) — this browser only, this link only. The password is never in it.
+  // Back from the mail link (or a sign-in) with nothing kept here: what was typed stayed in another browser, and the door says so.
+  const [keptElsewhere, setKeptElsewhere] = useState(false);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(claimDraftKey(record.token));
+      if (!raw && startOnAccount && signedIn) setKeptElsewhere(true);
       if (raw) {
         const saved = JSON.parse(raw) as Draft;
         // A draft kept before 19 Nov may sit on a slide that is now a sheet — it comes back on the list instead.
-        const screen: Screen = startOnAccount ? 'account' : FLOW_SCREENS.has(saved.screen) ? saved.screen : 'details';
+        const screen: Screen = startOnAccount && !(signedIn && saved.atEnd) ? 'account' : startOnAccount ? 'plan' : FLOW_SCREENS.has(saved.screen) ? saved.screen : 'details';
         setD({ ...saved, email: saved.email ?? record.inviteEmail ?? '', screen });
       }
     } catch {
       /* no storage — the door works from the record */
     }
-  }, [record.token, record.inviteEmail, startOnAccount]);
+  }, [record.token, record.inviteEmail, startOnAccount, signedIn]);
   useEffect(() => {
     try {
       localStorage.setItem(claimDraftKey(record.token), JSON.stringify(d));
@@ -320,7 +330,7 @@ export function ClaimDoor({
   /** The fact sheet open over "Check your shop", or null. Not kept in the draft — the list is where they come back. */
   const [sheet, setSheet] = useState<Screen | null>(null);
   const at = Math.max(0, order.indexOf(d.screen));
-  const go = (s: Screen) => set({ screen: s });
+  const go = (s: Screen) => set(s === 'plan' ? { screen: s, atEnd: true } : { screen: s });
   const next = () => go(order[Math.min(order.length - 1, at + 1)]!);
   const back = () => go(order[Math.max(0, at - 1)]!);
   // The cards follow the services: one per service, in order; a card the supplier touched keeps its words.
@@ -630,7 +640,8 @@ export function ClaimDoor({
             },
           ]
         : []),
-      ...(has('price') || has('incl') || !team
+      // Only where they wrote a price or what is in it — a row named "Booked" over nothing would be our word, not theirs.
+      ...(has('price') || has('incl')
         ? [
             {
               fact: 'package' as const,
@@ -865,6 +876,7 @@ export function ClaimDoor({
       <CardPricing
         c={c}
         inviter={record.inviterName}
+        recordPrice={record.price ?? null}
         agreedCount={record.agreedCount ?? null}
         error={cardErr}
         onChange={(patch) => {
@@ -951,7 +963,8 @@ export function ClaimDoor({
           sourceHead={`Built from what ${record.inviterName} recorded`}
           sources={[
             ['Category', s?.label ?? '—', 'they picked it'],
-            ['Service', c.name.trim() || s?.label || '—', 'they booked you for'],
+            // The same word as the category is no name anybody wrote.
+            ...(c.name.trim() && c.name.trim() !== s?.label ? [['Service', c.name.trim(), 'as they wrote it'] as const] : []),
             [
               'Price',
               cardPriceNum ? peso(c.price) : 'Not logged',
@@ -1042,10 +1055,9 @@ export function ClaimDoor({
         {i === 0 ? (
           // P4 (19 Nov): Edit · Skip for now · Approve card. 🎁 The Setnayan team's door has NO Edit: its finish lands
           // on Shop › Your details (`finishClaimDoor`), never the Card Maker hand-off — so it must not promise it.
-          // As drawn (P4 · PB4): Approve full width on top, the quieter ways under it — three in one row ran past the
-          // right gutter at 375 px.
+          // Approve card stands in the bar, where every step's main button is (walk 2 Jan 2027: it was below the fold
+          // and the bar held only Back). The two quieter ways stay under the card.
           <div className={`grid max-w-[620px] gap-2 [&>.ab]:w-full [&>.ab]:justify-center ${team ? 'grid-cols-1' : 'grid-cols-2'}`} data-claim-door-card-ways="">
-            <ActionButton tone="brand" main icon={Check} label="Approve card" className={team ? undefined : 'col-span-2'} onClick={() => choose('approve')} data-testid="claim-door-card-approve" />
             {team ? null : <ActionButton tone="neutral" icon={PenLine} label="Edit" onClick={() => choose('edit')} data-testid="claim-door-card-edit" />}
             <ActionButton tone="neutral" icon={SkipForward} label="Skip for now" onClick={() => choose('skip')} data-testid="claim-door-card-skip" />
           </div>
@@ -1054,12 +1066,12 @@ export function ClaimDoor({
           <p className="max-w-[620px] text-xs" style={{ color: 'var(--m-slate-3)' }} data-claim-door-card-note="">
             {team
               ? 'Skip makes no card — add one from Today.'
-              : 'Edit opens the Card Maker once your shop is open. Skip makes no card — the booking stays in Clients.'}
+              : 'Edit opens the Card Maker once your shop is open. Skip makes no card — you still join their event.'}
           </p>
         ) : null}
       </>
     );
-    primary = i === 0 ? null : { label: 'Continue', onClick: () => (pricingOk() ? (setCardErr(null), next()) : undefined) };
+    primary = i === 0 ? { label: 'Approve card', onClick: () => choose('approve') } : { label: 'Continue', onClick: () => (pricingOk() ? (setCardErr(null), next()) : undefined) };
   } else if (view === 'pay') {
     title = 'Your payment details';
     line = `As ${record.inviterName} recorded — confirm or fix them.`;
@@ -1200,7 +1212,7 @@ export function ClaimDoor({
       { key: 'shop', name: 'Shop', value: d.name.trim() || record.business, ok: true },
       // 🃏 No ✓ on Cards (review 20 Nov, as Door B's PB5): they are made when the shop opens, as drafts, and only the
       // shipped switch puts the first on the page — Today says which are.
-      { key: 'cards', name: 'Cards', value: cardNames.length ? `${cardNames.join(' · ')} · ${CLAIM_CARDS_MADE_AS}` : team ? 'None yet — add one from Today' : 'None yet — the booking stays in Clients', ok: false },
+      { key: 'cards', name: 'Cards', value: cardNames.length ? `${cardNames.join(' · ')} · ${CLAIM_CARDS_MADE_AS}` : team ? 'None yet — add one from Today' : 'None yet — you still join their event', ok: false },
       ...(team ? [] : [{ key: 'client', name: 'Client', value: record.inviterName, ok: true }]),
     ];
     body = (
@@ -1251,13 +1263,19 @@ export function ClaimDoor({
     // 🚪 CREATE YOUR ACCOUNT — SECOND (owner 19 Nov). Google / Apple / Sign in finish here and come back signed in; the
     // email way's boxes are typed here and stay MOUNTED inside the finish form, which posts on You're all set.
     [title] = ONBOARDING_HEADS.account;
-    line = signedInAs ? `Signed in as ${signedInAs}.` : ONBOARDING_HEADS.account[1];
+    // The answers wait in this browser only; where a mail link is on the way, the head says so.
+    line = signedInAs ? `Signed in as ${signedInAs}.` : mailsALink ? CLAIM_KEPT_HERE_LINE : ONBOARDING_HEADS.account[1];
     const returnTo = claimDoorHref(record.token) + '&step=account';
     if (signedInAs) {
       body = (
-        <p className="max-w-[620px] text-[13.5px]" style={{ color: 'var(--m-slate)' }} data-claim-door-account="">
-          Your shop will be opened on this account.
-        </p>
+        <div className="grid max-w-[620px] gap-2 text-sn-sm text-[color:var(--m-slate)]" data-claim-door-account="">
+          <p>Your shop will be opened on this account.</p>
+          {keptElsewhere ? (
+            <p role="status" data-claim-door-kept-elsewhere="">
+              {claimKeptElsewhereLine(record.inviterName)}
+            </p>
+          ) : null}
+        </div>
       );
     } else if (sentTo) {
       line = 'One more tap.';
@@ -1268,7 +1286,7 @@ export function ClaimDoor({
             <span>We sent a link to {sentTo} — tap it to finish.</span>
           </p>
           <p className="text-[13.5px]" style={{ color: 'var(--m-slate)' }}>
-            It signs you in and brings you back here, with everything you confirmed, to open your shop.
+            Open it on this phone, in this browser: it brings you back here with everything you filled in, to open your shop.
           </p>
         </div>
       );
@@ -1308,6 +1326,11 @@ export function ClaimDoor({
               inputMode="email"
               className="input-field"
             />
+            {mailsALink ? (
+              <span className="block text-xs" style={{ color: 'var(--m-slate-3)' }} data-claim-door-email-link="">
+                {CLAIM_EMAIL_LINK_LINE}
+              </span>
+            ) : null}
             {record.inviteEmail && d.email.trim().toLowerCase() === record.inviteEmail ? (
               <span className="block text-xs" style={{ color: 'var(--m-slate-3)' }} data-claim-door-email-from="">
                 From {record.inviterName}’s invite · your login, never shown on your page
@@ -1578,12 +1601,15 @@ export function ClaimDoor({
 function CardPricing({
   c,
   inviter,
+  recordPrice,
   agreedCount,
   error,
   onChange,
 }: {
   c: Card;
   inviter: string;
+  /** What the hosts themselves wrote — null when they wrote no price. Never the price typed on this card. */
+  recordPrice: number | null;
   agreedCount: number | null;
   error: string | null;
   onChange: (patch: Partial<Card>) => void;
@@ -1620,7 +1646,9 @@ function CardPricing({
       ) : null}
     </div>
   );
-  const stays = claimStaysLine(inviter, basis, total, agreedCount);
+  const stays = claimStaysLine(inviter, basis, recordPrice, agreedCount);
+  // "Pre-filled with …" is said only where the hosts wrote what it was filled from.
+  const filled = (from: string, when: boolean) => (when ? ` Pre-filled with ${from}.` : '');
   return (
     <div className="grid gap-4" data-claim-door-pricing={basis}>
       {c.basisFromRecord ? (
@@ -1639,14 +1667,14 @@ function CardPricing({
         <>
           {pfield(
             'From, per guest (PHP)',
-            `Your per-head rate. Pre-filled with ${inviter}’s total ÷ the guests they agreed; change it if it’s wrong.`,
+            `Your per-head rate.${filled(`${inviter}’s total ÷ the guests they agreed; change it if it’s wrong`, recordPrice != null && agreedCount != null)}`,
             amountBox(c.perPax, (v) => onChange({ perPax: v, rounds: false }), '', 'From, per guest (PHP)'),
             c.rounds && total && agreedCount ? `Rounded to whole pesos from ${peso(total)} ÷ ${formatCount(agreedCount)}` : undefined,
             'per_pax',
           )}
           {pfield(
             'Minimum guests',
-            `The floor — your card shows rate × minimum. Pre-filled with the guests ${inviter} agreed.`,
+            `The floor — your card shows rate × minimum.${filled(`the guests ${inviter} agreed`, agreedCount != null)}`,
             <Box value={num(c.minPax)} inputMode="numeric" aria-label="Minimum guests" onChange={(e) => onChange({ minPax: digits(e.target.value) })} />,
             undefined,
             'min_pax',
@@ -1656,7 +1684,7 @@ function CardPricing({
         <>
           {pfield(
             'Minimum hours',
-            `Hours your “from” price covers. Pre-filled with the hours ${inviter} agreed.`,
+            `Hours your “from” price covers.${filled(`the hours ${inviter} agreed`, agreedCount != null)}`,
             <Box
               value={c.minHours ?? ''}
               inputMode="decimal"
@@ -1668,7 +1696,7 @@ function CardPricing({
           )}
           {pfield(
             'From (PHP)',
-            `Covers your minimum hours. Pre-filled with ${inviter}’s total.`,
+            `Covers your minimum hours.${filled(`${inviter}’s total`, recordPrice != null)}`,
             amountBox(c.hourBase, (v) => onChange({ hourBase: v }), '', 'From (PHP)'),
             undefined,
             'hour_base',
@@ -1691,7 +1719,7 @@ function CardPricing({
         <>
           {pfield(
             'From (PHP)',
-            `Whole pesos — clients see it as “from”. Pre-filled with the one price ${inviter} recorded.`,
+            `Whole pesos — clients see it as “from”.${filled(`the one price ${inviter} recorded`, recordPrice != null)}`,
             amountBox(c.price, (v) => onChange({ price: v }), '', 'From (PHP)'),
             undefined,
             'from',

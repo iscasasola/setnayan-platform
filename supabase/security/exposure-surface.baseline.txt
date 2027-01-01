@@ -9,7 +9,7 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9219
+# facts: 9221
 #   schema    4
 #   rls       0
 #   rlsforce  0
@@ -17,7 +17,7 @@
 #   col       6416
 #   policy    1594
 #   view      9
-#   func      491
+#   func      493
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8977,6 +8977,8 @@ func	public.host_agree_coordinator_access(p_event_id uuid, p_vendor_profile_id u
 func	public.host_ask_supplier_where(p_vendor_id uuid, p_block_ids uuid[], p_note text, p_by_name text)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.host_opened_a_credit_review(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.host_review_booking_is_complete(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
+func	public.hosts_leave_supplier(p_event_vendor_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.hosts_still_have_supplier(p_event_vendor_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.import_external_client(p_vendor_profile_id uuid, p_pool_id uuid, p_client_name text, p_client_contact text, p_client_note text, p_start_date date, p_end_date date, p_client_time time without time zone)	secdef=yes exec=authenticated search_path=public
 func	public.incoming_requests_for_me()	secdef=yes exec=authenticated search_path=public
 func	public.inspiration_category_service_pairs()	secdef=no exec=authenticated search_path=public

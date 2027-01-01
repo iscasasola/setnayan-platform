@@ -75,11 +75,11 @@ export async function ensureChecklistSeeded(eventId: string): Promise<number> {
   // Which template keys + statuses does this event already have? (RLS read.)
   const { data: existingRows, error: existingErr } = await supabase
     .from('event_checklist_items')
-    .select('template_key, status')
+    .select('template_key, status, unticked_at')
     .eq('event_id', eventId);
   if (existingErr) console.error('[supabase-error] app/dashboard/[eventId]/checklist-actions.ts · from:event_checklist_items.select', existingErr);
   // Graceful skip if the table isn't here yet — the card simply won't render
-  // rather than crashing home.
+  // rather than crashing home. The same while `unticked_at` isn't here yet: nothing is ticked, the list stays as it is.
   if (existingErr) return 0;
 
   // Ceremony type drives the deterministic tailoring. A read error just means
@@ -152,14 +152,14 @@ export async function ensureChecklistSeeded(eventId: string): Promise<number> {
     ? buildSeedRows(eventId, [...filteredTemplate, ...filteredSuggestions], null) // per-type + captured-signal suggestions
     : buildChecklistSeed(eventId, ceremonyType, secondaryCeremonyType); // wedding / unset path
 
-  const rows = (existingRows ?? []) as { template_key: string | null; status: string }[];
+  const rows = (existingRows ?? []) as { template_key: string | null; status: string; unticked_at: string | null }[];
   const existingKeys = new Set(
     rows.map((r) => r.template_key).filter((k): k is string => k != null),
   );
-  // Tasks still open AND auto-completable — the only reason to run the reconcile.
+  // Tasks still open AND auto-completable — the only reason to run the reconcile. A tick the hosts took off stays off.
   const candidateAutoKeys = new Set(
     rows
-      .filter((r) => r.status === 'pending' && r.template_key != null)
+      .filter((r) => r.status === 'pending' && r.unticked_at === null && r.template_key != null)
       .map((r) => r.template_key as string)
       .filter((k) => AUTO_COMPLETABLE_KEYS.has(k)),
   );
@@ -303,12 +303,14 @@ async function reconcileChecklistCompletion(
     );
     if (satisfied.length === 0) return 0;
 
-    // Flip only still-pending matching rows; the DB trigger stamps completed_at.
+    // Flip only still-pending matching rows nobody took a tick off, in ONE update: the DB trigger gives them one and the
+    // same completed_at, which is how Today knows a catch-up from a task done just now (`doneOneByOne`).
     const { data: updated, error } = await admin
       .from('event_checklist_items')
       .update({ status: 'done' })
       .eq('event_id', eventId)
       .eq('status', 'pending')
+      .is('unticked_at', null)
       .in('template_key', satisfied)
       .select('item_id');
     if (error) console.error('[supabase-error] app/dashboard/[eventId]/checklist-actions.ts · from:event_checklist_items.update', error);

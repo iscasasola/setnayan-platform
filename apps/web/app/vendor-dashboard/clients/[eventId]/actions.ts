@@ -1530,7 +1530,7 @@ export async function vendorRespondChangeOrder(formData: FormData) {
   const back = changeAnswerReturnTo(formData.get('return_to'), eventId);
   if (back) {
     revalidatePath(revalidationTarget(back));
-    redirect(error ? `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(floorFlagWords(flag, 'accept', 'shop') ?? 'Your answer was not saved. Try again.')}` : back);
+    redirect(error ? `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(floorFlagWords(flag, 'accept') ?? 'Your answer was not saved. Try again.')}` : back);
   }
   redirect(
     vendorClientSurfaceHref(eventId, 'delivery', {

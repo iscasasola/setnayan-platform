@@ -139,7 +139,7 @@ export function BookedBudgetSection({ eventId, budget }: { eventId: string; budg
             )}
           </>
         ) : (
-          <span className={styles.nextTxt}>{b.partial ? 'couldn’t check' : 'nothing due'}</span>
+          <span className={styles.nextTxt}>{b.partial ? 'couldn’t check' : b.owed && b.owed.php > 0 ? 'no payment dates yet' : 'nothing due'}</span>
         )}
       </div>
 

@@ -469,7 +469,10 @@ test('the finalized banner does not claim guests the list does not have', () => 
   */
   const code = g.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.ok(!/guests locked in/.test(code), '"N guests locked in" must not return');
-  assert.match(code, /[Yy]our suppliers price for/, 'it must say what the number is for');
+  // ⤷ 2027-01-01: "Your suppliers price for it" read as if the lock set a price. The number says instead where it comes from
+  // (`plannedCountLine`) whenever it isn't the count of those who said yes.
+  assert.match(code, /`Locked at \$\{heads\} heads\. Guests can no longer reply\.`/);
+  assert.match(code, /You planned \$\{v\.heads\}, and the list locks at the bigger number/, 'it must say where the number comes from');
   // ⤷ 2026-10-07: the old Finalize / Reopen control was deleted (finalize lives
   // in Setup, PR 4d #6409, and the hosts can reopen it there).
   // What holds HERE: the old file is gone, so its banner cannot return.

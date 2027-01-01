@@ -279,7 +279,7 @@ const PROPOSAL_NOTICE: Record<string, string> = {
   pax_ask_first: 'Send the new price to the hosts first. Nothing changed.',
   pax_already_sent: 'This was sent already. The hosts have not answered yet.',
   pax_moved: 'The guest count or the price moved while you were looking. Check the new amount, then send it.',
-  pax_floor: 'Not sent: the total would go below what they paid for.',
+  pax_floor: 'Not sent: the total would go below the price you agreed, and a payment is already confirmed.',
   pax_not_sent: 'Not sent. Nothing changed.',
   proposal_failed: 'Couldn’t send that quote. Please try again.',
   proposal_needs_template: 'Pick a template to send a quote.',

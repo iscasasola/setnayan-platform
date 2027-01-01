@@ -220,6 +220,9 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
     <p className="text-sn-base text-ink/80">{areasOpenLine(helperCells(invite.permissions_json), 'You')} Only the hosts book and pay.</p>
   ) : null;
 
+  // A helper's link names no email: the sign-up page opens with an empty box.
+  const inviteeEmail = helper ? '' : (invite.invitation_email ?? '').toLowerCase().trim();
+
   if (!user) {
     const nextUrl = `/host/accept/${token}`;
     return (
@@ -255,7 +258,7 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
         {opens}
         <DoorActions>
           <Link
-            href={helper ? `/signup?next=${encodeURIComponent(nextUrl)}` : `/signup?next=${encodeURIComponent(nextUrl)}&email=${encodeURIComponent(invite.invitation_email ?? '')}`}
+            href={`/signup?next=${encodeURIComponent(nextUrl)}&email=${encodeURIComponent(inviteeEmail)}`}
             className={actionButtonClass('brand', { main: true, extra: '!h-11' })}
           >
             Create account
@@ -279,7 +282,6 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
   }
 
   // Signed-in branch — check email match (loose UX guard).
-  const inviteeEmail = helper ? '' : (invite.invitation_email ?? '').toLowerCase().trim();
   const userEmail = (user.email ?? '').toLowerCase().trim();
   const emailMismatch = inviteeEmail && userEmail && inviteeEmail !== userEmail;
 

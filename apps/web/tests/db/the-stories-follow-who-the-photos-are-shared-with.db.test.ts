@@ -99,3 +99,24 @@ test('the hosts, their coordinator and a plain guest read as before', async () =
   assert.deepEqual(await reads('planner'), EVERYTHING);
   assert.deepEqual(await reads('ana'), { notes: 'Ana approved', feed: 0, screens: 0 });
 });
+
+test('who does not read a story or a screen does not change one either', async () => {
+  const changes = async (who: string) => {
+    await setAuthUid(db, uid[who]!);
+    await db.exec('SAVEPOINT w; SET LOCAL ROLE authenticated');
+    try {
+      const screens = await db.query(`UPDATE public.wall_display_sessions SET display_code = display_code WHERE event_id = $1 RETURNING 1`, [event]);
+      const gone = await db.query(`DELETE FROM public.wall_display_sessions WHERE event_id = $1 RETURNING 1`, [event]);
+      return [screens.rows.length, gone.rows.length];
+    } finally {
+      await db.exec('ROLLBACK TO SAVEPOINT w');
+      await setAuthUid(db, null);
+    }
+  };
+  assert.deepEqual(await changes('helper'), [0, 0]);
+  await photos('helper', 'view');
+  const open = await changes('helper');
+  await photos('helper', null);
+  assert.deepEqual(await changes('host'), [1, 1]);
+  assert.deepEqual(open, await changes('planner'));
+});

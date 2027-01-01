@@ -8,6 +8,8 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
+import { isBookedStatus } from '@/lib/booked-status';
 import type { BookingEndOutcome } from '@/lib/booking-end';
 import { leftSaid, type LeftSaid } from '@/lib/left-supplier';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -6153,6 +6155,8 @@ export type SelfAddedSupplierPrefill = {
   covers: string[];
   /** The row the card is drawn under (`homeTileForRow`) — finer than `category` for a moved supplier. */
   homeTile?: string | null;
+  /** Booked as every list says it, a payment logged to them included. */
+  booked?: boolean;
   /** They claimed the couple's link and wait for Approve (#6709). */
   claimAsk?: boolean;
   inclusions: string;
@@ -6209,7 +6213,7 @@ export async function loadSelfAddedSupplier(
   const { data: evRow, error: evErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, category, vendor_name, host_inclusions, covers_plan_groups, category_key, manual_vendor_id, marketplace_vendor_id, pricing_basis, pax_quote_base, agreed_hours',
+      `vendor_id, status, category, vendor_name, host_inclusions, covers_plan_groups, category_key, manual_vendor_id, marketplace_vendor_id, pricing_basis, pax_quote_base, agreed_hours, ${BOOKED_BY_PAYMENT_EMBED}`,
     )
     .eq('event_id', eventId)
     .eq('vendor_id', vendorId)
@@ -6307,6 +6311,7 @@ export async function loadSelfAddedSupplier(
     prefill: {
       vendorId: row.vendor_id,
       category: row.category ?? '',
+      booked: isBookedStatus(withEmbeddedPayments([evRow as unknown as BookedByPaymentRow])[0]!.status),
       name: (m?.business_name ?? row.vendor_name ?? '').trim(),
       contactPerson: m?.contact_person ?? '',
       contactNumber: m?.contact_number ?? '',

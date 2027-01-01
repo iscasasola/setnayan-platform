@@ -36,7 +36,13 @@ test('a coordinator booked no more: the seats that stand are named, never guesse
   assert.equal(seatsStillStanding([g, old], lab, [gina], false), null, 'never booked: another person’s seat is no news here');
   assert.equal(seatsStillStanding([seat(null, 'Gina Plans', 'gina@x.test')], gina, [], true), null, 'an invitation nobody took opens nothing');
   const page = code('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx');
-  assert.match(page, /isHost && ev\.category === 'planner_coordinator' && headState !== 'booked' \? \(\s*<SeatsStillStand/);
+  assert.match(page, /isHost && isCoordinatorTrade\(\[ev\.category\]\) && headState !== 'booked' \? \(\s*<SeatsStillStand/);
+});
+
+test('the record of a supplier who is booked by hand does not say "not a booking"', () => {
+  const load = code('app/dashboard/[eventId]/vendors/actions.ts');
+  assert.match(load, /booked: isBookedStatus\(withEmbeddedPayments\(\[evRow/);
+  assert.match(code('app/dashboard/[eventId]/_components/record-card-folds.tsx'), /priceN >= 0 && get\('total_cost_php', edit\.price\) !== ''/, '₱0 reads "Set the price"');
 });
 
 test('the shop’s inquiry card says the count the hosts gave, not the names typed so far', () => {

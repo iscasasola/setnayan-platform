@@ -286,7 +286,8 @@ export function buildBudgetList(money: EventMoney): BudgetList {
         initials: initialsOf(name),
         service: bucketLabel(first.bucket),
         agreedPhp: sumPhp(lines.map((l) => l.amountPhp)),
-        paidPhp: sumPhp(lines.map((l) => l.paidPhp)),
+        // A payment past the agreed total is on no line; it was paid all the same.
+        paidPhp: sumPhp([...lines.map((l) => l.paidPhp), ...money.warnings.flatMap((w) => (w.code === 'overpaid_vendor' && w.vendorId === vendorId ? [w.amountPhp ?? 0] : []))]),
         ...(money.givenBackPhp?.[vendorId] ? { givenBackPhp: money.givenBackPhp[vendorId] } : {}),
         owedPhp,
         dues,

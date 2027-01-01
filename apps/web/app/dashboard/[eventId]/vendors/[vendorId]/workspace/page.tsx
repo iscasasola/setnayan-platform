@@ -164,6 +164,7 @@ import { readBookedMoney } from '@/lib/booked-money-step.server';
 import { PACKAGE_PRICE_WORDS, packagePriceOf, pricedInPackageWords } from '@/lib/package-part';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { ColourAccessCard } from './_components/colour-access-card';
+import { isCoordinatorTrade } from '@/lib/coordinator-trade';
 import { SeatsStillStand } from './_components/seats-still-stand';
 import { PromoteCoordinatorCard, type PromoteCoordinatorFlash } from './_components/promote-coordinator-card';
 import {
@@ -1795,7 +1796,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           </div>
         ) : null}
 
-        {isHost && ev.category === 'planner_coordinator' && headState !== 'booked' ? (
+        {isHost && isCoordinatorTrade([ev.category]) && headState !== 'booked' ? (
           <SeatsStillStand eventId={eventId} booking={{ vendor_id: vendorId, vendor_name: ev.vendor_name, contact_email: ev.contact_email }} ended={left || hasEnded} />
         ) : null}
 

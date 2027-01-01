@@ -1291,11 +1291,20 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     }
 
     // ── Not booked yet → the money is an ESTIMATE (§18.5 rule 3) ───────────
+    const byHand = isCommitted && !v.marketplace_vendor_id && !(v as { package_role?: string | null }).package_role && !isPackageAnchor && vendorLines.length === 0;
+    const noPriceStored = v.total_cost_php == null;
+    // 🎁 ₱0 typed as the price (a friend's gift) is a price: they stand in the list at ₱0, never as "no agreed total yet".
+    if (byHand && !noPriceStored) {
+      vendorLines.push(
+        pushLine({
+          costKey: `vendor:${v.vendor_id}:price`, label: priceLabel, bucket: bucketId, amountC: 0, kind, paidC: 0, owedC: 0, creditC: 0,
+          source: priceKind, sourceRef: priceRef, vendorId: v.vendor_id, vendorName: v.vendor_name, readOnly: false, dueDate: null,
+        }),
+      );
+    }
     // ✍️ A supplier added by hand, paid before any price was typed (walk, 1 Jan 2027: "₱5,000 paid past what was agreed"
     // where nothing was agreed): booked by that payment, with no total yet, as a shop booked without one.
-    const noPriceTyped =
-      isCommitted && !v.marketplace_vendor_id && !(v as { package_role?: string | null }).package_role && !isPackageAnchor && vendorLines.length === 0 && vendorPaidC > 0 &&
-      v.total_cost_php == null; // ₱0 typed as the price (a friend's gift) is a price
+    const noPriceTyped = byHand && noPriceStored && vendorPaidC > 0;
     const unpriced = noTotal || noPriceTyped;
     if (!isCommitted || unpriced) {
       const estC = vendorLines.reduce((acc, l) => acc + l.amountC, 0);
@@ -1354,7 +1363,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     // ── Booked → real money. Settle credits, then payments ────────────────
     const vendorCommittedC = vendorLines.reduce((acc, l) => acc + l.amountC, 0);
 
-    if (vendorCommittedC === 0 && vendorPaidC === 0) {
+    if (vendorCommittedC === 0 && vendorPaidC === 0 && vendorLines.length === 0) {
       warnings.push({
         code: 'committed_without_price',
         message: `${v.vendor_name} is booked but has no price recorded yet.`,

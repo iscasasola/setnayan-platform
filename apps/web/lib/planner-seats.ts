@@ -24,7 +24,7 @@
  */
 
 import { isBookedStatus } from './booked-status';
-import { withEmbeddedPayments, type BookedByPaymentRow } from './booked-by-payment';
+import { isCoordinatorTrade } from './coordinator-trade';
 
 /** The seat kind a hired planner holds — never a guest-list Access level. */
 export const PLANNER_SEAT_ROLE = 'wedding_planner_external';
@@ -79,14 +79,12 @@ export function plannerMayBeInvited(
 /** The name an invitation carries, as `inviteHost` stores it. */
 export const plannerInviteLabel = (name: string): string => name.trim().slice(0, 80).trim();
 
-type PlannerBooking = BookedByPaymentRow & { category: string | null; vendor_payments?: { payment_refused_at: string | null }[] | null };
-
 /**
  * WHY THE HOSTS' INVITATION IS REFUSED, asked where the seat is written: the same "booked" as the card's (its status, or a
- * payment logged to a planner added by hand). `null` = it may go. An unread booking is never a yes.
+ * payment logged to a planner added by hand: `status` comes through the resolver). `null` = it may go. An unread booking is never a yes.
  */
-export function plannerInviteRefusal(booking: PlannerBooking | null | 'unread'): string | null {
+export function plannerInviteRefusal(booking: { category: string | null; status: string | null } | null | 'unread'): string | null {
   if (booking === 'unread') return 'We couldn’t check this booking just now. Try again in a moment.';
-  if (!booking || booking.category !== 'planner_coordinator') return 'Open your coordinator’s own page to invite them.';
-  return isBookedStatus(withEmbeddedPayments([booking])[0]!.status) ? null : 'Book your coordinator first. Then you can invite them.';
+  if (!booking || !booking.category || !isCoordinatorTrade([booking.category])) return 'Open your coordinator’s own page to invite them.';
+  return isBookedStatus(booking.status) ? null : 'Book your coordinator first. Then you can invite them.';
 }

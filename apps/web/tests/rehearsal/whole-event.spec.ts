@@ -1856,7 +1856,18 @@ test('one whole event, both sides', async ({ browser }) => {
       const page = supplier.locator(`${mark}:visible`).first();
       await expect(page, path).toBeVisible(LONG);
       await expect(page, path).not.toContainText(/couldn.t (read|load)|could not be read|something went wrong/i);
-      check(`${path.split('/').pop()}: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 220)}`);
+      // The first graph of the supplier's Business page was blank in one picture: say whether it is drawn once the page rests.
+    const graph = page.locator('[data-snap-track]:visible > [data-snap-slide]').first();
+    if (await graph.count()) {
+      await page.waitForTimeout(2000);
+      const at = await graph.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(window.innerWidth / 2, r.top + r.height / 2);
+        return { left: Math.round(r.left), inside: el.contains(top) };
+      });
+      expect(at.inside, `the first graph sits in the middle (it starts at ${at.left}px)`).toBe(true);
+    }
+    check(`${path.split('/').pop()}: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 220)}`);
     }
   });
 
@@ -1946,6 +1957,7 @@ test('one whole event, both sides', async ({ browser }) => {
     const report = lookUp(`SELECT dispute_id FROM public.vendor_disputes WHERE vendor_profile_id = '${PLANNER.id}' AND event_id = '${E.eventId}' AND status = 'open'`).trim();
     await open(team, '/admin/disputes');
     await expect(team.getByText(lacking).filter({ visible: true }).first()).toBeVisible(LONG);
+    await team.locator('summary:visible', { hasText: 'Supplier\'s response' }).first().click();
     await expect(team.getByText(theirSide).filter({ visible: true }).first()).toBeVisible(LONG);
     check('both sides are on the desk');
     const how = team.locator(`details:has(input[name="dispute_id"][value="${report}"]):visible`).first();
@@ -2022,7 +2034,7 @@ test('one whole event, both sides', async ({ browser }) => {
   const NIKAH = 'L19 · A nikah';
   await walk.step(NIKAH, 'A Muslim wedding keeps its mahr and seating', () => couple, async (check) => {
     const rite = lookUp(`SELECT coalesce(ceremony_type, '-') FROM public.events WHERE event_id = '${E.eventId}'`).trim();
-    const become = (to: string) => lookUp(`WITH turned AS (UPDATE public.events SET ceremony_type = ${to === '-' ? 'NULL' : `'${to}'`} WHERE event_id = '${E.eventId}' RETURNING 1) SELECT count(*) FROM turned`);
+    const become = (to: string) => lookUp(`WITH turned AS (UPDATE public.events SET ceremony_type = ${to === '-' ? 'NULL' : `'${to}'`}, ceremony_sub_type = ${to === 'muslim' ? `coalesce(ceremony_sub_type, 'nikah')` : `nullif(ceremony_sub_type, 'nikah')`} WHERE event_id = '${E.eventId}' RETURNING 1) SELECT count(*) FROM turned`);
     become('muslim');
     try {
       await open(couple, `${event}/nikah`);

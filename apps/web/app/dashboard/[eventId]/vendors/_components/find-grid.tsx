@@ -159,7 +159,7 @@ export function FindGrid({
       />
       <div className="flex items-center gap-3">
         <CategoriesButton model={categories} tileLabel={tileLabel} onPick={pickCategory} />
-        {read && !noneListed ? (
+        {read && !noneListed && !wordCategory ? (
           <p className="ml-auto text-right text-sn-sm text-ink/70" data-find-count="">
             {findCountWords(read)}
           </p>

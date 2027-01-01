@@ -28,7 +28,7 @@ test('nobody listed is measured: the whole answer was read, no name narrowed it,
 });
 
 test('nobody listed: no count, no "free on", and adding one’s own is the main button', () => {
-  assert.match(GRID, /\{read && !noneListed \? \(\s*<p[^>]*data-find-count=""/);
+  assert.match(GRID, /\{read && !noneListed && !wordCategory \? \(\s*<p[^>]*data-find-count=""/);
   const block = GRID.slice(GRID.indexOf('data-find-nobody-listed=""'), GRID.indexOf('data-find-word-is-category=""'));
   assert.match(block, /\{FIND_NOBODY_LISTED\}/);
   assert.match(block, /<ActionButton tone="brand" main/);

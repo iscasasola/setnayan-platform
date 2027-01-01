@@ -66,3 +66,25 @@ test('a web address is let go by the host only after the shop’s row is gone', 
   const src = body('app/vendor-dashboard/website/actions.ts', 'removeVendorDomain');
   assert.ok(src.indexOf('if (no)') < src.indexOf('removeProjectDomain('));
 });
+
+test('the other saves that answer a press ask for their rows back too', () => {
+  for (const [rel, name, refuse] of [
+    ['app/vendor-dashboard/shop/radius-actions.ts', 'updateServiceRadius', /if \(!saved\?\.length\) return \{ ok: false, error: SHOP_ROW_IS_THE_OWNERS \};/],
+    ['app/vendor-dashboard/shop/venue-match-actions.ts', 'updateVenueMatching', /if \(!saved\?\.length\) return \{ ok: false, error: SHOP_ROW_IS_THE_OWNERS \};/],
+    ['app/vendor-dashboard/shop/venue-type-actions.ts', 'updateVenueType', /if \(!saved\?\.length\) return \{ ok: false, error: SHOP_ROW_IS_THE_OWNERS \};/],
+    ['app/vendor-dashboard/shop/visibility-actions.ts', 'updateVisibilityPreferences', /if \(!saved\?\.length\) return \{ ok: false, error: SHOP_ROW_IS_THE_OWNERS \};/],
+    ['app/vendor-dashboard/offers/actions.ts', 'removeOffer', /if \(no\) return \{ ok: false, message: no \};/],
+    ['app/vendor-dashboard/proposals/actions.ts', 'deleteTemplate', /if \(no\) return \{ ok: false, error: no \};/],
+    ['app/vendor-dashboard/proposals/actions.ts', 'deleteDraftProposal', /back\(no \? 'save_failed' : undefined\)/],
+    ['app/vendor-dashboard/repertoire/actions.ts', 'removeRepertoireSong', /if \(no\) return \{ ok: false, error: no \};/],
+    ['app/vendor-dashboard/attributes/actions.ts', 'removeVendorServiceAttribute', /if \(no\) return redirect\(/],
+    ['app/vendor-dashboard/bookings/actions.ts', 'vendorDeletePreparationItem', /if \(no\) throw new Error\(no\);/],
+    ['app/vendor-dashboard/clients/[eventId]/actions.ts', 'toggleClientNoteDone', /error \?\? noNote\(data\)/],
+    ['app/vendor-dashboard/clients/[eventId]/actions.ts', 'deleteClientNote', /error \?\? noNote\(data\)/],
+    ['app/vendor-dashboard/clients/[eventId]/production-sheet/actions.ts', 'deletePortionRule', /no \? `\$\{back\}\?rule=error` : back/],
+  ] as const) {
+    const src = body(rel, name);
+    assert.match(src, /\.(?:update|delete)\([\s\S]*?\.select\('\w+'\)/, `${name}: the write doesn’t ask what it changed`);
+    assert.match(src, refuse, `${name}: nothing changed isn’t said`);
+  }
+});

@@ -12,6 +12,7 @@
  */
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { notLanded } from '@/lib/shop-refusal';
 import { canUse } from '@/lib/locks';
 import { readOfferMaker, readOfferShop, type OfferMakerData } from '@/lib/offer-maker.server';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
@@ -187,8 +188,8 @@ async function setOfferOn(offerId: string, on: boolean): Promise<OfferResult> {
 async function removeOffer(offerId: string): Promise<{ ok: true } | { ok: false; message: string }> {
   const g = await gate();
   if (!g.ok) return g;
-  const { error } = await g.supabase.from('vendor_offers').delete().eq('vendor_profile_id', g.shop.id).eq('public_id', offerId);
-  if (error) return { ok: false, message: 'Couldn’t remove it — try again.' };
+  const no = notLanded('removeOffer', await g.supabase.from('vendor_offers').delete().eq('vendor_profile_id', g.shop.id).eq('public_id', offerId).select('public_id'));
+  if (no) return { ok: false, message: no };
   after(g.shop);
   return { ok: true };
 }

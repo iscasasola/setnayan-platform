@@ -1,6 +1,6 @@
 'use server';
 
-import { shopSaveRefused } from '@/lib/shop-save-refused';
+import { SHOP_ROW_IS_THE_OWNERS, shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 
 import { createClient } from '@/lib/supabase/server';
@@ -81,14 +81,15 @@ export async function updateVisibilityPreferences(
   const sameDayAvailable = formData.get('same_day_available') === 'on';
   const socialFeatureOptOut = formData.get('social_feature_opt_out') === 'on';
 
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from('vendor_profiles')
     .update({
       same_day_available: sameDayAvailable,
       social_feature_opt_out: socialFeatureOptOut,
       updated_at: new Date().toISOString(),
     })
-    .eq('vendor_profile_id', vendorProfileId);
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('vendor_profile_id');
 
   if (error) {
     // Pre-migration (42703 undefined_column / 42P01 undefined_table) — the code
@@ -97,8 +98,9 @@ export async function updateVisibilityPreferences(
     if (error.code === '42703' || error.code === '42P01') {
       return { ok: false, error: 'These settings aren’t switched on yet — try again shortly.' };
     }
-    return { ok: false, error: shopSaveRefused('shop/visibility-actions.ts', error, 'Only shop admins can change where your shop shows up.') };
+    return { ok: false, error: shopSaveRefused('shop/visibility-actions.ts', error, SHOP_ROW_IS_THE_OWNERS) };
   }
+  if (!saved?.length) return { ok: false, error: SHOP_ROW_IS_THE_OWNERS };
 
   revalidateShopPage(vendorProfileId);
   revalidatePath('/vendor-dashboard/shop');

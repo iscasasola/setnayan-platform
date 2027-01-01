@@ -525,6 +525,9 @@ function noteSaved(eventId: string, error: { message: string } | null, where: st
   revalidatePath(`/vendor-dashboard/clients/${eventId}`);
 }
 
+/** A change that came back without a note changed none. */
+const noNote = (data: unknown[] | null) => (data?.length ? null : { message: 'the change reached no note' });
+
 /** Toggle a note's done/reopened state. Team-shared: any org member may flip. */
 export async function toggleClientNoteDone(formData: FormData) {
   const eventId = formData.get('event_id');
@@ -541,11 +544,12 @@ export async function toggleClientNoteDone(formData: FormData) {
   if (!user) redirect('/login');
 
   // RLS scopes the UPDATE to the caller's own org's notes — no extra gate here.
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_client_notes')
     .update({ done_at: done ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
-    .eq('note_id', noteId);
-  noteSaved(eventId as string, error, 'toggleClientNoteDone');
+    .eq('note_id', noteId)
+    .select('note_id');
+  noteSaved(eventId as string, error ?? noNote(data), 'toggleClientNoteDone');
 }
 
 /** Delete a private note. Team-shared: any org member may remove any org note. */
@@ -563,8 +567,8 @@ export async function deleteClientNote(formData: FormData) {
   if (!user) redirect('/login');
 
   // RLS scopes the DELETE to the caller's own org's notes.
-  const { error } = await supabase.from('vendor_client_notes').delete().eq('note_id', noteId);
-  noteSaved(eventId as string, error, 'deleteClientNote');
+  const { data, error } = await supabase.from('vendor_client_notes').delete().eq('note_id', noteId).select('note_id');
+  noteSaved(eventId as string, error ?? noNote(data), 'deleteClientNote');
 }
 
 /**

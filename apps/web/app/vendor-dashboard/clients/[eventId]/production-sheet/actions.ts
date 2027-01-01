@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { notLanded } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -73,8 +74,8 @@ export async function deletePortionRule(formData: FormData) {
   if (!user) redirect('/login');
 
   // RLS limits the delete to the caller's own org rows.
-  await supabase.from('vendor_portion_rules').delete().eq('rule_id', ruleId);
+  const no = notLanded('deletePortionRule', await supabase.from('vendor_portion_rules').delete().eq('rule_id', ruleId).select('rule_id'));
 
   revalidatePath(back);
-  redirect(back);
+  redirect(no ? `${back}?rule=error` : back);
 }

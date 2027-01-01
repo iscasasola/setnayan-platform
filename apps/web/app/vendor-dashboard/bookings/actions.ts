@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { notLanded } from '@/lib/shop-refusal';
 
 /**
  * Vendor-side server actions for the HYBRID Preparation schedule
@@ -179,11 +180,8 @@ export async function vendorDeletePreparationItem(formData: FormData): Promise<v
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const { error } = await supabase
-    .from('event_preparation_items')
-    .delete()
-    .eq('item_id', itemId);
-  if (error) throw new Error(error.message);
+  const no = notLanded('vendorDeletePreparationItem', await supabase.from('event_preparation_items').delete().eq('item_id', itemId).select('item_id'));
+  if (no) throw new Error(no);
 
   revalidatePath('/vendor-dashboard/bookings');
 }

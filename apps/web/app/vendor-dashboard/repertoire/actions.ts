@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { shopRefusal } from '@/lib/shop-refusal';
+import { notLanded, shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { findOrCreateSongId, isMusicToolCategory } from '@/lib/songs';
@@ -117,12 +117,11 @@ export async function removeRepertoireSong(songId: number): Promise<{ ok: true }
   const shut = await songBankRefusal(profile.vendor_profile_id);
   if (shut) return { ok: false, error: shut };
 
-  const { error } = await supabase
-    .from('vendor_songs')
-    .delete()
-    .eq('vendor_profile_id', profile.vendor_profile_id)
-    .eq('song_id', songId);
-  if (error) return { ok: false, error: shopRefusal('removeRepertoireSong', error) };
+  const no = notLanded(
+    'removeRepertoireSong',
+    await supabase.from('vendor_songs').delete().eq('vendor_profile_id', profile.vendor_profile_id).eq('song_id', songId).select('song_id'),
+  );
+  if (no) return { ok: false, error: no };
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath(BASE);

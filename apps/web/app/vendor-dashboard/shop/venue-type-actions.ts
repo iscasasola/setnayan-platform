@@ -1,6 +1,6 @@
 'use server';
 
-import { shopSaveRefused } from '@/lib/shop-save-refused';
+import { SHOP_ROW_IS_THE_OWNERS, shopSaveRefused } from '@/lib/shop-save-refused';
 import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 
@@ -52,10 +52,11 @@ export async function updateVenueType(
   const raw = formData.get('venue_type');
   const venueType = isVendorVenueType(raw) ? raw : null;
 
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from('vendor_profiles')
     .update({ venue_type: venueType })
-    .eq('vendor_profile_id', vendorProfileId);
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('vendor_profile_id');
 
   if (error) {
     // Pre-migration (42703 undefined_column / 42P01 undefined_table) — the
@@ -64,8 +65,9 @@ export async function updateVenueType(
     if (error.code === '42703' || error.code === '42P01') {
       return { ok: false, error: 'Venue type isn’t switched on yet — try again shortly.' };
     }
-    return { ok: false, error: shopSaveRefused('shop/venue-type-actions.ts', error, 'Only shop admins can change your venue type.') };
+    return { ok: false, error: shopSaveRefused('shop/venue-type-actions.ts', error, SHOP_ROW_IS_THE_OWNERS) };
   }
+  if (!saved?.length) return { ok: false, error: SHOP_ROW_IS_THE_OWNERS };
 
   revalidateShopPage(vendorProfileId);
   revalidatePath('/vendor-dashboard/shop');

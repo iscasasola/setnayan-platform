@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { shopRefusal } from '@/lib/shop-refusal';
+import { notLanded, shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -236,16 +236,16 @@ export async function removeVendorServiceAttribute(formData: FormData) {
       return redirect('/vendor-dashboard?error=no_profile');
     }
 
-    const { error } = await supabase
-      .from('vendor_service_attributes')
-      .delete()
-      .eq('vendor_profile_id', profile.vendor_profile_id)
-      .eq('canonical_service', canonicalService);
-    if (error) {
-      return redirect(
-        `/vendor-dashboard/attributes?error=${encodeURIComponent(shopRefusal('removeVendorServiceAttribute', error))}`,
-      );
-    }
+    const no = notLanded(
+      'removeVendorServiceAttribute',
+      await supabase
+        .from('vendor_service_attributes')
+        .delete()
+        .eq('vendor_profile_id', profile.vendor_profile_id)
+        .eq('canonical_service', canonicalService)
+        .select('canonical_service'),
+    );
+    if (no) return redirect(`/vendor-dashboard/attributes?error=${encodeURIComponent(no)}`);
 
     revalidateShopPage(profile.vendor_profile_id);
     revalidatePath('/vendor-dashboard/attributes');

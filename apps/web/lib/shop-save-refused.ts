@@ -13,3 +13,6 @@ export function shopSaveRefused(where: string, error: { message: string; code?: 
   logQueryError(where, error);
   return SHOP_SAVE_REFUSED;
 }
+
+/** The shop's own row is its owner's to write, and it is always there: no row back means that somebody else pressed. */
+export const SHOP_ROW_IS_THE_OWNERS = 'Only the shop’s owner can change this. Nothing was changed.';

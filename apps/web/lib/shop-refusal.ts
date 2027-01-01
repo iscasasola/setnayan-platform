@@ -46,9 +46,11 @@ export const REACHED_NO_ROW =
 export function notLanded(
   callSite: string,
   answer: { data: readonly unknown[] | null; error: { message?: string | null; code?: string } | null },
+  /** What no row means here. */
+  none = REACHED_NO_ROW,
 ): string | null {
   if (answer.error) return refusedFor(callSite, answer.error);
-  return answer.data && answer.data.length > 0 ? null : REACHED_NO_ROW;
+  return answer.data && answer.data.length > 0 ? null : none;
 }
 
 /** A refusal by the row's own rule names who can; every other one reads as in `shopRefusal`. */

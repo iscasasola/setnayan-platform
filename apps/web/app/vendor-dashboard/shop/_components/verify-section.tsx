@@ -95,6 +95,9 @@ export function VerifySection({
   // The papers step starts OPEN while papers are still missing — the supplier lands on exactly what to do next.
   const [open, setOpen] = useState<boolean>(() => !verify.requiredDocsIn && !submitted);
 
+  /** The papers didn't load: nothing is offered to send until they do. */
+  const [papersUnread, setPapersUnread] = useState(false);
+
   // 🛡 [Get verified] (`GetVerifiedLine`, owner 2026-10-29 v13 note 4) lands on `#docs`: the fold opens, and HERE the
   // papers step opens with it, so the first missing paper is on screen — not a closed step to find.
   useEffect(() => {
@@ -210,12 +213,13 @@ export function VerifySection({
             vendorProfileId={vendorProfileId}
             isVerified={isVerified}
             papersAbove={papersAbove}
+            onUnread={setPapersUnread}
           />
         </div>
         )}
 
         {/* Approved papers are not sent twice: until the renewal opens there is nothing to submit. */}
-        {nothingToSend ? null : !submitted && !verify.ownersOnly && verify.measured !== false ? <SubmitBlock missing={verify.submitMissing} /> : null}
+        {nothingToSend || papersUnread ? null : !submitted && !verify.ownersOnly && verify.measured !== false ? <SubmitBlock missing={verify.submitMissing} /> : null}
       </div>
     </section>
   );
@@ -331,8 +335,11 @@ function DocsStep({
   vendorProfileId,
   isVerified,
   papersAbove = null,
+  onUnread,
 }: {
   papersAbove?: string | null;
+  /** The page around this step hears whether its papers failed to load. */
+  onUnread: (unread: boolean) => void;
   n: number;
   done: boolean;
   open: boolean;
@@ -376,6 +383,8 @@ function DocsStep({
     if (open && !papersAbove && !payload && !loading && !failed) reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, payload, loading, failed]);
+
+  useEffect(() => onUnread(failed), [failed, onUnread]);
 
   const handleToggle = () => {
     onToggle();

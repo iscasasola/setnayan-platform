@@ -991,8 +991,19 @@ export async function submitInlineForReview(
   const auth = await requireVendorId();
   if (!auth) return { ok: false, error: 'Please sign in again.' };
 
-  const latest = await latestOrWhy(auth.supabase, auth.vendorProfileId);
+  let latest = await latestOrWhy(auth.supabase, auth.vendorProfileId);
   if ('why' in latest) return { ok: false, error: latest.why };
+  // 🔁 A renewal whose papers are all still good has nothing to upload: this press starts its draft and sends it.
+  if (latest.app?.status === 'approved') {
+    const open = await renewalIsOpen(auth.vendorProfileId);
+    if (open === null) return { ok: false, error: PAPERS_NOT_READ };
+    if (open) {
+      const draft = await resolveEditableDraft(auth.supabase, auth.vendorProfileId);
+      if (!draft.ok) return { ok: false, error: draft.error };
+      latest = await latestOrWhy(auth.supabase, auth.vendorProfileId);
+      if ('why' in latest) return { ok: false, error: latest.why };
+    }
+  }
   const app = latest.app;
   if (!app || app.status !== 'draft') {
     return { ok: false, error: 'Nothing to submit yet — upload your documents first.' };

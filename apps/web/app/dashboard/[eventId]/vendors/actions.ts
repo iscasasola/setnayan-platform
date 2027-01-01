@@ -5960,6 +5960,7 @@ export async function addManualSupplier(
       const today = manilaTodayIso();
       const logged: Array<PaidAtAdd & { withProof: boolean }> = [];
       let proofLost = false;
+      await tellIfThisBookingIsAPlace(eventVendorId);
       for (const line of lines) {
         const paymentId = sentRowId({ kind: 'own_supplier_payment', userId: created.userId, place: eventId, form: formData, part: line.seq });
         if (paymentId && there.payments.has(paymentId)) {

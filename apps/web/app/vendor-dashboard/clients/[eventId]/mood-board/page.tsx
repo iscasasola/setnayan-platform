@@ -1,4 +1,7 @@
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
+import { readShopPlaces } from '@/lib/shop-places.server';
+import { shopPlaceNames } from '@/lib/shop-places';
+import type { RedactableBrief } from '@/lib/event-access-stage';
 import { getCurrentUser } from '@/lib/auth';
 import { ReadFailedBody } from '../../../_components/set-two/read-failed';
 import type { ReactNode } from 'react';
@@ -373,12 +376,13 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         .map((r) => ({ id: r.suggestion_id, slotKey: r.slot_key, url: r.image_url!, state: 'waiting' as const }));
   /* The event's line — "Sat, Mar 13, 2027 · Tagaytay" — from the brief the customer page already reads; none = no line. */
   const briefEvent = (briefRes.data as { event?: { event_date?: string | null; venue_name?: string | null; region?: string | null } } | null)?.event ?? null;
+  const places = await readShopPlaces(eventId, { booked: (briefRes.data as { stage?: string } | null)?.stage === 'booked', gate: feeGate, brief: briefRes.data as RedactableBrief | null });
   const eventLine =
     [
       knownEventDay(briefEvent?.event_date, datePrecision)
         ? new Date(briefEvent!.event_date!).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' })
         : eventDateWords(briefEvent?.event_date, datePrecision) || null,
-      briefEvent?.venue_name ?? briefEvent?.region ?? null,
+      (places ? shopPlaceNames(places) : briefEvent?.venue_name) ?? briefEvent?.region ?? null,
     ]
       .filter(Boolean)
       .join(' · ') || null;

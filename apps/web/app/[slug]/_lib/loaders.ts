@@ -105,7 +105,7 @@ import { siteMediaServeRef, siteMediaServeRefs } from '@/lib/site-media-ref';
 import { resolveHero } from '@/lib/event-hero';
 import { resolveStdMedia, stdVideoNeedsGrandfatherHeal } from '@/lib/std-media';
 import { loadStdNsfwVerdict, stdVideoServeUrls } from '@/lib/std-video-gate';
-import { loadVenueBookings, resolveEventVenues } from '@/lib/event-venues';
+import { loadVenueBookings, resolveEventVenues, standingVenueBookings } from '@/lib/event-venues';
 import { stdFilmOwnCity, withheldPlaces } from '@/lib/venue-disclosure';
 import { eventStdOpeningsActive } from '@/lib/std-openings';
 import { parseRsvpBackdropConfig, type RsvpBackdropConfig } from '@/lib/spatial-backdrop';
@@ -881,11 +881,24 @@ export const loadMedia = cache(
     // page.tsx hands it to `withheldVenue`, which closes each address and pin
     // for a viewer who has not replied, exactly as it closes the event's own.
     const venueBookings = await venueBookingsAhead;
+    const venueColumns = {
+      venue_name: event.venue_name,
+      venue_address: event.venue_address,
+      venue_latitude: event.venue_latitude,
+      venue_longitude: event.venue_longitude,
+      std_film_ceremony_name: event.std_film_ceremony_name as string | null,
+      std_film_venue_name: event.std_film_venue_name as string | null,
+      ceremony_venue_address: (event as { ceremony_venue_address?: string | null }).ceremony_venue_address ?? null,
+      // 📍 The ceremony's own pin (20271263730696) — guests' Directions open it.
+      ceremony_venue_latitude: (event as { ceremony_venue_latitude?: number | string | null }).ceremony_venue_latitude ?? null,
+      ceremony_venue_longitude: (event as { ceremony_venue_longitude?: number | string | null }).ceremony_venue_longitude ?? null,
+    };
+    const standingVenues = standingVenueBookings(venueBookings, venueColumns);
     const stdVenues = {
       ceremony:
-        venueBookings.ceremony?.name ?? (event.std_film_ceremony_name as string | null) ?? null,
+        standingVenues.ceremony?.name ?? (event.std_film_ceremony_name as string | null) ?? null,
       reception:
-        venueBookings.reception?.name ??
+        standingVenues.reception?.name ??
         (event.std_film_venue_name as string | null) ??
         event.venue_name,
       // 🔒 THE STD's OWN CITY ONLY — never the street address (2026-09-27 ·
@@ -897,18 +910,7 @@ export const loadMedia = cache(
         venue_address: event.venue_address,
       }),
     };
-    const resolvedVenues = resolveEventVenues(venueBookings, {
-      venue_name: event.venue_name,
-      venue_address: event.venue_address,
-      venue_latitude: event.venue_latitude,
-      venue_longitude: event.venue_longitude,
-      std_film_ceremony_name: event.std_film_ceremony_name as string | null,
-      std_film_venue_name: event.std_film_venue_name as string | null,
-      ceremony_venue_address: (event as { ceremony_venue_address?: string | null }).ceremony_venue_address ?? null,
-      // 📍 The ceremony's own pin (20271263730696) — guests' Directions open it.
-      ceremony_venue_latitude: (event as { ceremony_venue_latitude?: number | string | null }).ceremony_venue_latitude ?? null,
-      ceremony_venue_longitude: (event as { ceremony_venue_longitude?: number | string | null }).ceremony_venue_longitude ?? null,
-    });
+    const resolvedVenues = resolveEventVenues(venueBookings, venueColumns);
     // 🏛📷 Each venue card's picture (owner 2026-09-30), signed here beside the
     // other site media. The ref was already checked against the supplier's
     // CURRENT public photos or this event's own upload folder

@@ -43,7 +43,12 @@ export type ManagerMethod = {
   note: string | null;
   is_enabled: boolean;
   qrDisplayUrl: string | null;
+  /** "Changed by … · <day, time>" (`readEgiftStampLines`); null when nothing is kept or it couldn't be read. */
+  stampLine: string | null;
 };
+
+/** A way to give as the Maker's own editor reads it: it says nothing about who changed it. */
+export type StudioMethod = Omit<ManagerMethod, 'stampLine'>;
 
 type DraftState = {
   kind: EgiftMethodKind;
@@ -333,6 +338,12 @@ export function PabuyaManager({
                     </span>
                   ) : null}
                 </div>
+
+                {m.stampLine ? (
+                  <p className="mt-2 text-sn-sm text-ink/70" data-egift-stamp="">
+                    {m.stampLine}
+                  </p>
+                ) : null}
 
                 {readOnlyWhy ? null : (
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">

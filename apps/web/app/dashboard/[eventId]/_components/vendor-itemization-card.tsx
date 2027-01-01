@@ -94,6 +94,7 @@ import {
   type PaymentDoor,
   type QuoteLine,
 } from '@/lib/accepted-quote-terms';
+import { endedForNow } from '@/lib/booked-by-payment';
 import { depositStepHref, noPayMethodsSentence } from '@/lib/deposit-pay-step';
 import {
   addLineItem,
@@ -218,6 +219,7 @@ export function VendorItemizationCard({
     lineItemsMeasured,
     notTracked: summary.notTracked,
     noAgreedTotal,
+    ended: endedForNow(vendor),
   });
 
   const refusedReadNotice = paymentsMeasured ? null : (
@@ -262,7 +264,7 @@ export function VendorItemizationCard({
           tone={
             balance.state === 'owing' || balance.state === 'overpaid'
               ? 'warn'
-              : balance.state === 'untracked'
+              : balance.state === 'ended' || balance.state === 'untracked'
                 ? 'default'
                 : balance.state === 'no_total'
                   ? 'muted'

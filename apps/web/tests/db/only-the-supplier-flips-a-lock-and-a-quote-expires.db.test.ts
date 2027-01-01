@@ -211,9 +211,9 @@ test('a sent form and the questions set: the host and the coordinator are refuse
   }
   assert.equal(await formLocked(), false);
   assert.equal(await qLocked(), false);
-  // A viewer on the shop's own team reaches the row through the team policy — the column rule refuses.
-  const viewerErr = await attempt(w.viewerTeammate, () => db.query(`UPDATE public.event_form_sends SET locked = TRUE WHERE event_id = $1 AND form_id = $2`, [w.eventId, form]));
-  assert.match(viewerErr ?? '', /ONLY_THE_SUPPLIER/);
+  // A viewer on the shop's own team doesn't have this client: the row isn't theirs to change, and no row is changed.
+  const byViewer = await as(w.viewerTeammate, () => db.query(`UPDATE public.event_form_sends SET locked = TRUE WHERE event_id = $1 AND form_id = $2 RETURNING form_id`, [w.eventId, form]));
+  assert.equal(byViewer.rows.length, 0);
   assert.equal(await formLocked(), false);
 
   assert.equal((await as(w.supplier, () => one<{ r: string }>(`SELECT public.vendor_set_form_lock('form', $1, $2, TRUE) AS r`, [w.eventId, form]))).r, 'ok');

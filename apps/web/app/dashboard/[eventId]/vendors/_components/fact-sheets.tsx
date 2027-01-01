@@ -76,7 +76,7 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
 import { AddressPinField } from '../../_components/address-pin-field';
 import { ManualVenuePin, ShopPinNote, type ManualVenuePinSave } from '../../_components/venue-pin-part';
 import { saveManualVenuePin } from '../[vendorId]/workspace/actions';
-import { shopPinLine, venuePinDoor } from '@/lib/venue-pin-door';
+import { bookedPlaceLine, shopPinLine, venuePinDoor } from '@/lib/venue-pin-door';
 import { CityPick } from '../../launch/_components/details-city-pick';
 import { lockedPlaceWhy, placeLockedByReception } from '@/lib/your-place';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
@@ -165,7 +165,7 @@ type SaveAnswer = { ok: true } | { ok: false; error: string; clashed?: boolean }
 
 /* ── THE SHEET ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-type Loaded = { kind: 'loading' } | { kind: 'failed'; error: string } | { kind: 'ready'; data: FactSheetData & { ok: true } };
+type Loaded = { kind: 'loading' } | { kind: 'failed'; error: string; notTheirs?: true } | { kind: 'ready'; data: FactSheetData & { ok: true } };
 
 export function FactSheet({
   eventId,
@@ -192,7 +192,7 @@ export function FactSheet({
       setState((s) => (s.kind === 'ready' ? s : { kind: 'loading' }));
       doors
         .open(which, month)
-        .then((r) => setState(r.ok ? { kind: 'ready', data: r } : { kind: 'failed', error: r.error }))
+        .then((r) => setState(r.ok ? { kind: 'ready', data: r } : { kind: 'failed', error: r.error, notTheirs: r.notTheirs }))
         .catch(() => setState({ kind: 'failed', error: 'This could not be opened just now. Nothing was changed — try again.' }));
     },
     [doors, which],
@@ -225,7 +225,7 @@ export function FactSheet({
         ) : state.kind === 'failed' ? (
           <p role="alert" className="flex flex-wrap items-center gap-2 text-[14px] text-ink/75" data-fact-sheet-failed="">
             {state.error}
-            <ActionButton tone="neutral" quiet icon={RotateCcw} label="Try again" onClick={() => load()} />
+            {state.notTheirs ? null : <ActionButton tone="neutral" quiet icon={RotateCcw} label="Try again" onClick={() => load()} />}
           </p>
         ) : state.data.which === 'date' ? (
           <DateBody
@@ -1054,7 +1054,7 @@ function VenueSlotBody({
               <CopyButton value={slot.booked.address} label="Copy address" />
             </p>
           ) : null}
-          <p className="text-xs text-ink/70">Booked · follows the booking{slot.booked.pinned && door !== 'shop' ? ' · pinned on the map' : ''}</p>
+          <p className="text-xs text-ink/70">{bookedPlaceLine(slot.booked.standsInstead, slot.booked.pinned && door !== 'shop', door === 'manual' && !slot.booked.address && !slot.booked.pinned ? slot.booked.name : null)}</p>
           {door === 'shop' ? <ShopPinNote shop={slot.booked.name} pinned={slot.booked.pinned} /> : null}
           {door === 'manual' && slot.booked.vendorId ? (
             /* 📍 A supplier added by hand: its pin is set right here, on its own card (owner 2026-10-22). */

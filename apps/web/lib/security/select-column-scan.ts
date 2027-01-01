@@ -605,6 +605,9 @@ export function resolveConstantAliases(
  *
  * Only `${IDENT_COLUMNS}` / `${IDENT_SELECT}` parts are followed; any other
  * expression leaves the constant unresolved, where T20 will count it.
+ *
+ * `${IDENT_EMBED}` is an embed (`alias:table!key(cols)`) under a name: its columns are another table's, so it adds none here,
+ * as `parseSelectList` drops a written-out embed whole. T20b holds every `*_EMBED` constant to that.
  */
 export type SelectConstantComposite = {
   name: string;
@@ -629,6 +632,7 @@ export function extractSelectConstantComposites(sourceRaw: string, file: string)
     if (!name || body === undefined) continue;
     const parts: SelectConstantComposite['parts'] = [];
     let ok = true;
+    let embeds = false;
     let last = 0;
     const hole = /\$\{\s*([A-Za-z_$][\w$]*)\s*\}/g;
     let h: RegExpExecArray | null;
@@ -636,6 +640,11 @@ export function extractSelectConstantComposites(sourceRaw: string, file: string)
       const literal = body.slice(last, h.index);
       if (literal.trim()) parts.push({ literal });
       const ref = h[1] ?? '';
+      if (/^[A-Z][A-Z0-9_]*_EMBED$/.test(ref)) {
+        last = h.index + h[0].length;
+        embeds = true;
+        continue;
+      }
       if (!/^[A-Z][A-Z0-9_]*_(?:SELECT|COLUMNS)$/.test(ref)) {
         ok = false; // an expression, not a canonical constant — leave it unresolved
         break;
@@ -646,7 +655,7 @@ export function extractSelectConstantComposites(sourceRaw: string, file: string)
     if (!ok) continue;
     const tail = body.slice(last);
     if (tail.trim()) parts.push({ literal: tail });
-    if (parts.some((p) => 'ref' in p)) out.push({ name, file, parts, exported: Boolean(m[1]) });
+    if (embeds || parts.some((p) => 'ref' in p)) out.push({ name, file, parts, exported: Boolean(m[1]) });
   }
   return out;
 }

@@ -126,6 +126,7 @@ import { loadPassGuestNames, loadQrGuestNames, loadSeatedGuestNames, loadVipTabl
 import { printPreviewVersion } from '@/lib/print-preview-cache';
 import { printDraftOf } from '@/lib/ceremony-time';
 import { updateSpecialMessage } from '../website/special-message/actions';
+import { readEgiftStampLines } from '@/lib/egift-changed.server';
 import { egiftMethodsRefusal } from '../pabuya/egift-methods-gate.server';
 import { fetchEgiftMethods, isPabuyaPublicRouteEnabled, readEgiftMethods } from '@/lib/egift';
 import { readStudioWishList } from '@/lib/wish-list.server';
@@ -1521,6 +1522,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
         const words = eventWordsFromProfile(detailsProfile);
         const qrDisplayUrls: Record<string, string> = {};
         for (const m of all) if (m.qr_r2_key && m.qrDisplayUrl) qrDisplayUrls[m.qr_r2_key] = m.qrDisplayUrl;
+        const stampLines = await readEgiftStampLines(all.map((m) => m.egift_method_id));
         return (
           <>
           {/* The E-Gifts page's own writes — live, and said so (the thank-you beside it is too). */}
@@ -1547,6 +1549,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
               note: m.note,
               is_enabled: m.is_enabled,
               qrDisplayUrl: m.qrDisplayUrl,
+              stampLine: stampLines[m.egift_method_id] ?? null,
             }))}
             qrDisplayUrls={qrDisplayUrls}
           />

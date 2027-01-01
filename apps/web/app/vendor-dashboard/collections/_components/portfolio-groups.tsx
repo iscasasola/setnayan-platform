@@ -223,7 +223,7 @@ export function AlbumGrids({ albums, data }: { albums: (OpenedPhotos & { key: st
           <section key={a.key} aria-label={a.title} data-portfolio-risen-album={a.key}>
             <MomentHead label={`${a.title} · ${formatCount(a.total)}`} top="top-0" />
             {a.sub.replace(/\s*·?\s*[\d,]+ photos?$/, '') ? (
-              <small className="block truncate px-4 text-sn-sm text-ink/60 sm:px-6 lg:px-8">{a.sub.replace(/\s*·?\s*[\d,]+ photos?$/, '')}</small>
+              <small className="block break-words px-4 text-sn-sm text-ink/60 sm:px-6 lg:px-8">{a.sub.replace(/\s*·?\s*[\d,]+ photos?$/, '')}</small>
             ) : null}
             {a.note ? (
               <small className="block truncate px-4 text-sn-sm text-ink/60 sm:px-6 lg:px-8" data-album-services="">

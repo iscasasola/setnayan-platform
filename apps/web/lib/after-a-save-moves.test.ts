@@ -139,7 +139,7 @@ const STILL_MOVE: Record<string, number> = {
   'app/papic/actions.ts': 2,
   'app/vendor-dashboard/clients/[eventId]/actions.ts': 3,
   'app/vendor-dashboard/creators/actions.ts': 1,
-  'app/vendor-dashboard/services/actions.ts': 36,
+  'app/vendor-dashboard/services/actions.ts': 25,
   'app/vendor-dashboard/services/addon-actions.ts': 1,
   'app/vendor-dashboard/services/coverage-actions.ts': 1,
   'app/vendor-dashboard/services/refinement-actions.ts': 6,

@@ -8,7 +8,8 @@ import { acceptEventInvitation } from '@/lib/accept-host-invite';
 import { fetchPendingHostInvite } from '@/lib/event-moderators';
 import { isPlaceholderEmail } from '@/lib/anon-onboarding';
 import { isHelperLinkSeat } from '@/lib/helper-link';
-import { readHelperLinkAnswer, tellTheHostsAHelperJoined } from '@/lib/helper-link.server';
+import { readHelperLinkAnswer, tellTheHostsAHelperJoined, tellTheHostsSomebodySaidNo } from '@/lib/helper-link.server';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { stampCoordinatorConsentRevoked } from '@/lib/coordinator-consent-revoke';
 
 // Iteration 0048 — V1 multi-host accept-invite server action.
@@ -103,8 +104,7 @@ export async function acceptHostInvite(formData: FormData) {
 
 /**
  * Decline an invitation. Marks the row removed_at + clears the token so
- * the link goes terminal. Soft "no thanks" — doesn't notify the inviter
- * automatically (V1.1 follow-up).
+ * the link goes terminal, and the hosts read it in the app (quiet, no email).
  */
 export async function declineHostInvite(formData: FormData) {
   const token = formData.get('token');
@@ -129,7 +129,7 @@ export async function declineHostInvite(formData: FormData) {
     if (answer !== 'open') redirect(`/host/accept/${token}?error=${answer === 'unread' ? 'accept_failed' : answer}`);
   }
 
-  await admin
+  const { data: ended, error: endError } = await admin
     .from('event_moderators')
     .update({
       removed_at: new Date().toISOString(),
@@ -137,12 +137,23 @@ export async function declineHostInvite(formData: FormData) {
       invitation_token: null,
     })
     .eq('moderator_id', invite.moderator_id)
-    .eq('invitation_token', token as string);
+    .eq('invitation_token', token as string)
+    .select('moderator_id');
+  // Not ended: the invitation still waits, so the page never says it was declined.
+  if (endError) {
+    logQueryError('declineHostInvite', endError, { eventId: invite.event_id }, 'graceful_degrade');
+    redirect(`/host/accept/${token}?error=accept_failed`);
+  }
 
   // Close the RA 10173 audit loop (corpus Coordinator_Whats_Next § 4): a
   // declined invite means the consented share never becomes access — stamp
   // the consent revoked. Best-effort no-op when no consent row exists.
   await stampCoordinatorConsentRevoked(admin, invite.event_id, invite.moderator_id);
+
+  // Said once: a second press of the same link ends nothing and tells nobody.
+  if (ended?.length) {
+    await tellTheHostsSomebodySaidNo(admin, invite).catch((e: unknown) => logQueryError('declineHostInvite.tell', e instanceof Error ? e : new Error(String(e)), { eventId: invite.event_id }, 'graceful_degrade'));
+  }
 
   redirect(`/host/accept/${token}?declined=1`);
 }

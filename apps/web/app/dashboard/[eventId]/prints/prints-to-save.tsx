@@ -41,7 +41,7 @@ export async function PrintsToSave({ eventId }: { eventId: string }) {
   return (
     <section className="sn-col space-y-4" data-prints-to-save="">
       <PageMasthead title={PRINTS_PAGE_LABEL} />
-      <p className="text-sm text-ink/70">Save any print as a file. The couple choose its look and its words.</p>
+      <p className="text-sm text-ink/70">Save any print as a file. The hosts choose its look and its words.</p>
       <ul className="divide-y divide-ink/10">
         {rows.map((row) => (
           <li key={row.key} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3" data-print-row={row.key}>

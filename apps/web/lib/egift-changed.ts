@@ -20,7 +20,7 @@ export function egiftChangedBody(change: EgiftChange, name: string | null): stri
     case 'removed':
       return `${who} removed a way to send gifts.`;
     case 'both':
-      return `${who} changed and removed ways to send gifts. Please check it.`;
+      return `${who} changed and removed ways to send gifts. Please check them.`;
   }
 }
 

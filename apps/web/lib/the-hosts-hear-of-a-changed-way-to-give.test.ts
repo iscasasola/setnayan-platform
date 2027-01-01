@@ -112,7 +112,7 @@ test('one person’s saves within the half hour are one notice, unread again, an
   assert.equal(tables.notifications!.length, 2, 'one for each host');
   for (const n of tables.notifications!) {
     assert.equal(n.read_at, null);
-    assert.equal(n.body, 'Cora Lim changed and removed ways to send gifts. Please check it.');
+    assert.equal(n.body, 'Cora Lim changed and removed ways to send gifts. Please check them.');
   }
   stamp('ana');
   await tellHostsOfWaysToGive({ eventId: 'e', by: 'ana', methodId: 'm' });

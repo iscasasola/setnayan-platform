@@ -115,7 +115,7 @@ const EXEMPT: Record<string, { count: number; why: string }> = {
   // real instant, read on the venue's clock. `fmtTime` beside it reads the
   // stored wall clock with timeZone: 'UTC' and is not counted.
   'app/_components/run-of-show-header.tsx': { count: 1, why: 'when a moment ACTUALLY started (actual_start_at) is a real instant, shown in the venue zone' },
-  'app/[slug]/_components/day-now-next.tsx': { count: 1, why: 'the Now · Next card’s “since” — when the hosts ACTUALLY started a part (actual_start_at) is a real instant, shown in the venue zone, as run-of-show-header.tsx' },
+  'lib/day-moment.ts': { count: 1, why: 'the Now · Next card’s “since” — when the hosts ACTUALLY started a part (actual_start_at) is a real instant, shown in the venue zone, as run-of-show-header.tsx' },
   'lib/alaala-chapters.ts': { count: 1, why: 'venue parts of real capture instants' },
   'lib/papic-window.ts': { count: 1, why: 'the capture window closes at a real instant' },
   'lib/papic-chapter.ts': { count: 1, why: 'Papic by chapter says when a chapter’s capture window opens and closes — REAL instants the database lifted from the chapter’s wall clock (papic_event_chapters.opens_at/closes_at), on the venue clock' },

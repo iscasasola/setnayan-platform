@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { dayMomentOf, dayNowNext, venueInstant } from '@/lib/day-moment';
+import { dayMomentOf, dayNowNext, nextTimeIsAhead, venueInstant, venueTimeOf } from '@/lib/day-moment';
 import { formatBlockTimeRange, type ScheduleBlockRow } from '@/lib/schedule';
 import { withoutBackstage } from '@/lib/chapter-section';
 import { useAskForTheStart, useTheDay } from '@/lib/the-day-answer';
@@ -83,13 +83,13 @@ export function DayNowNext({
   if (!lead) return null;
   const after = moment === 'during' ? next : moment === 'before' ? nn.ordered.slice(nn.upNextIndex + 1).find((b) => b.time_tba !== true) ?? null : null;
   /* 🕰 The day runs later than planned: the next part's time has passed and it was not started. No "in 1 min" then. */
-  const late = nn.triggered && venueInstant(lead.start_at, eventTz) <= nowMs;
+  const late = nn.triggered && !nextTimeIsAhead(lead.start_at, eventTz, nowMs);
   const eyebrow =
     moment === 'during' ? 'Happening now' : moment === 'before' ? `Starts in ${waitWords(minutesTo(lead))}` : late ? 'Up next' : `Up next · in ${waitWords(minutesTo(lead))}`;
   const line =
     moment === 'during'
       ? [placeOf(lead), `since ${sinceOf(lead)}`].filter(Boolean).join(' · ')
-      : [timeOf(lead), placeOf(lead)].filter(Boolean).join(' · ');
+      : [late ? null : timeOf(lead), placeOf(lead)].filter(Boolean).join(' · ');
 
   return (
     <section aria-label={moment === 'during' ? 'Happening now' : 'Up next'} data-day-now-next={moment} className="space-y-1">
@@ -105,20 +105,13 @@ export function DayNowNext({
             <span className="text-ink/70">{moment === 'during' ? 'Up next' : 'Then'} </span>
             <b className="font-semibold text-ink">{after.label}</b>
           </span>
-          <span className="shrink-0 font-semibold text-ink">{timeOf(after)}</span>
+          {nextTimeIsAhead(after.start_at, eventTz, nowMs) ? <span className="shrink-0 font-semibold text-ink">{timeOf(after)}</span> : null}
         </p>
       ) : null}
     </section>
   );
 }
 
-/** "4:10 PM" — a real instant on the venue's clock; null when it cannot be read. A plain space always: browsers and the
- *  server disagree on the one before "PM", and the first paint must match. */
-export function venueTimeOf(iso: string, eventTz: string): string | null {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return null;
-  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: eventTz }).replace(/\s/g, ' ');
-}
 
 /** "18 min", "1 h 48 min", "2 h". */
 export function waitWords(minutes: number): string {

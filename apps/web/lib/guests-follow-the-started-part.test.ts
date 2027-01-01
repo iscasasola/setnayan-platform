@@ -3,7 +3,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayMomentOf, dayNowNext, type DayMomentRow } from './day-moment';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { dayMomentOf, dayNowNext, nextTimeIsAhead, type DayMomentRow } from './day-moment';
+import { stripComments } from './strip-comments';
 import { isGuestNowTriggerEnabled } from './guest-now-trigger';
 import { guestScheduleByChapter, type InvitationChapter } from './invitation-chapters';
 import type { RunOfShowBlock, RunState } from './run-of-show';
@@ -89,4 +92,16 @@ test('before the first Start a page asks from half an hour before, on The Day on
   assert.equal(at('16:10', { closesMs: null }), false);
   assert.equal(at('16:10', { started: true, stripOnPage: true }), false, 'the strip asks now');
   assert.equal(BEFORE_START_ASK_MS, 120_000);
+});
+
+test('a next part whose planned time has passed is named without a time, and no guest reads how late the day runs', () => {
+  assert.equal(nextTimeIsAhead('2027-01-09T18:00:00+00:00', TZ, manila('17:59')), true);
+  assert.equal(nextTimeIsAhead('2027-01-09T18:00:00+00:00', TZ, manila('18:00')), false);
+  const src = (rel: string) => stripComments(readFileSync(join(import.meta.dirname, '..', rel), 'utf8'));
+  const card = src('app/[slug]/_components/day-now-next.tsx');
+  assert.match(card, /late \? null : timeOf\(lead\)/);
+  assert.match(card, /nextTimeIsAhead\(after\.start_at, eventTz, nowMs\) \? /);
+  const strip = src('app/_components/run-of-show-header.tsx');
+  assert.match(strip, /const drift = forGuests \? null : driftLabel\(driftMinutes\);/);
+  assert.match(strip, /\{\[nextTime\(next\), next\.location\]/);
 });

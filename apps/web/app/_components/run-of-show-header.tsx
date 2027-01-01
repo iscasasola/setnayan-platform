@@ -33,6 +33,7 @@ export type RunOfShowDraw = {
 import { advanceScheduleBlock, fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { applyGuestBlockChange, type BlockChange } from '@/lib/run-of-show-live';
 import { herdDelay, jittered } from '@/lib/live-day-timing';
+import { nextTimeIsAhead, venueTimeOf } from '@/lib/day-moment';
 import { useStripOnThePage } from '@/lib/the-day-answer';
 import { pauseWhileHidden } from '@/lib/tab-return';
 import { useSaveLoader } from '@/components/sd-loader';
@@ -362,7 +363,14 @@ export function RunOfShowHeader({
   // light it) and ADVANCE (target live → done + next live), so the control calls
   // the same action on whichever block is actionable: the current live block to
   // advance, or the next upcoming block to start the show.
-  const drift = driftLabel(driftMinutes);
+  // How late the day runs is for the hosts and their team: a guest reads when the part really began, and the next
+  // part's time only while it is still ahead (the card on the same page says the same, `day-now-next.tsx`).
+  const drift = forGuests ? null : driftLabel(driftMinutes);
+  const nowTime = (b: RunOfShowBlock) => {
+    const since = forGuests && b.actual_start_at ? venueTimeOf(b.actual_start_at, DEFAULT_EVENT_TZ) : null;
+    return since ? `since ${since}` : fmtTime(b.start_at);
+  };
+  const nextTime = (b: RunOfShowBlock) => (forGuests && !notStarted && !nextTimeIsAhead(b.start_at, DEFAULT_EVENT_TZ, Date.now()) ? null : fmtTime(b.start_at));
 
   if (variant === 'strip') {
     const doneCount = blocks.filter((b) => b.run_state === 'done').length;
@@ -510,7 +518,7 @@ export function RunOfShowHeader({
               <>
                 <p className="mt-1 text-sm font-semibold text-ink">{current.label}</p>
                 <p className="text-xs text-ink/55">
-                  {fmtTime(current.start_at)}
+                  {nowTime(current)}
                   {current.location ? ` · ${current.location}` : ''}
                   {drift ? (
                     <span className={driftMinutes && driftMinutes > 0 ? ' text-terracotta-700' : ' text-success-700'}>
@@ -535,8 +543,7 @@ export function RunOfShowHeader({
               <>
                 <p className="mt-1 text-sm font-semibold text-ink">{next.label}</p>
                 <p className="text-xs text-ink/55">
-                  {fmtTime(next.start_at)}
-                  {next.location ? ` · ${next.location}` : ''}
+                  {[nextTime(next), next.location].filter(Boolean).join(' · ')}
                 </p>
               </>
             ) : (

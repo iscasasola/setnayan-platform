@@ -74,6 +74,20 @@ function byTheHead(c: MakeQuoteCardOption, each: NonNullable<MakeQuoteCardOption
   return { ...c, fromCentavos: Math.round(each.pricePhp * 100) * heads, priceNote: `${times}${least}` };
 }
 
+/**
+ * "₱650 × 120 guests." explains the price the card filled in. Once the supplier types their own (the offer, or that card's
+ * line on the receipt) it explains a number that isn't there, so it goes. Any other note stays.
+ */
+export function headNoteStands(
+  c: MakeQuoteCardOption,
+  now: { offerCentavos: number; startCentavos: number; lines: readonly { cardId: string | null; pricePhp: number; qty: number }[] | null },
+): boolean {
+  if (!c.each) return true;
+  if (!now.lines) return now.offerCentavos === now.startCentavos;
+  const line = now.lines.find((l) => l.cardId === c.id);
+  return !!line && Math.round(line.pricePhp * 100) * Math.max(1, line.qty) === (c.fromCentavos ?? 0);
+}
+
 const NO_COUNT = 'No guest count yet, so this is the card’s starting price.';
 const COUNT_UNREAD = 'We couldn’t read the guest count, so this is the card’s starting price.';
 

@@ -35,6 +35,7 @@ import {
   makeQuoteOfferStart,
   makeQuoteRefusal,
   cardsForGuests,
+  headNoteStands,
   type MakeQuoteCardOption,
   openingQuoteNote,
   QUOTE_NOTE_MAX,
@@ -304,7 +305,7 @@ function MakeQuoteForm({
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
                 {c.fromCentavos != null || c.each ? <span className="font-mono text-sn-sm text-ink/55">{c.fromCentavos != null ? formatCentavosPhp(c.fromCentavos) : `${formatPhp(c.each!.pricePhp)} / ${c.each!.of}`}</span> : null}
               </button>
-              {on && c.priceNote ? (
+              {on && c.priceNote && headNoteStands(c, { offerCentavos: offerC, startCentavos: makeQuoteOfferStart(chosen), lines: draft?.lines ?? null }) ? (
                 <p className="px-3 pt-1 text-sn-base text-ink/70" data-make-quote-price-note="">
                   {c.priceNote}
                 </p>

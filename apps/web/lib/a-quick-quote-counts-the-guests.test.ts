@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cardsForGuests, makeQuoteOfferStart, makeQuoteRefusal, type MakeQuoteCardOption, type QuoteGuestCount } from './make-a-quote';
+import { cardsForGuests, headNoteStands, makeQuoteOfferStart, makeQuoteRefusal, type MakeQuoteCardOption, type QuoteGuestCount } from './make-a-quote';
 import { receiptFromCards, receiptLineUnpriced, receiptMoney, receiptRefusal } from './quote-receipt';
 import { discountAnchorPhp, type ServiceCardForQuote } from './quote-from-service-card';
 import { stripComments } from './strip-comments';
@@ -62,4 +62,18 @@ test('a quote waits on the host: every Answer on the event’s Home opens My lis
     const src = stripComments(readFileSync(join(__dirname, '..', p), 'utf8'));
     assert.doesNotMatch(src, /vendors\?tab=shortlist`/, `${p} opens Find`);
   }
+});
+
+test('the sum stands only beside the price it explains', () => {
+  const [c] = open(120, buffet());
+  const at = (offerCentavos: number, pricePhp: number | null = null) =>
+    headNoteStands(c!, { offerCentavos, startCentavos: 7_800_000, lines: pricePhp == null ? null : [{ cardId: 'c1', pricePhp, qty: 1 }] });
+  assert.equal(at(7_800_000), true);
+  assert.equal(at(7_000_000), false, 'their own offer');
+  assert.equal(at(7_000_000, 78_000), true, 'a discount on the receipt leaves the card’s line');
+  assert.equal(at(7_000_000, 70_000), false, 'their own price on the line');
+  const [asks] = open(null, buffet());
+  assert.equal(headNoteStands(asks!, { offerCentavos: 0, startCentavos: 0, lines: null }), true);
+  assert.equal(headNoteStands(asks!, { offerCentavos: 7_000_000, startCentavos: 0, lines: null }), false);
+  assert.equal(headNoteStands(arch, { offerCentavos: 1, startCentavos: 2, lines: null }), true, 'a card at one price keeps its note');
 });

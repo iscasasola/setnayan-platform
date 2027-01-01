@@ -105,7 +105,7 @@ export async function InvitePanel({
           fallback: resolveReplyBy({ deadline: null, eventDate: knownEventDay(row.event_date, row.event_date_precision) })?.date ?? null,
         }}
         oneLink={oneLink}
-        headcount={{ locked: finalize.locked, attending, heads: finalize.locked ? finalize.finalPax : priceablePax(livePax) }}
+        headcount={{ locked: finalize.locked, attending, heads: finalize.locked ? finalize.finalPax : priceablePax(livePax), planned: finalize.estimatedPax }}
         requests={requests}
       />
     </div>

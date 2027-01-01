@@ -65,6 +65,8 @@ type Props = {
    * and the program draws nothing. Live on The Day only; every other page lists the whole day.
    */
   leftOnly?: boolean;
+  /** When The Day closes — on The Day, a row after it is never "Up next" (`dayNowNext`). Absent = no limit. */
+  closesMs?: number | null;
 };
 
 /**
@@ -88,6 +90,7 @@ export function ScheduleWidget({
   sceneStyle = null,
   chapters,
   leftOnly = false,
+  closesMs = null,
 }: Props) {
   // 🎭 Backstage (a chapter's Ingress · Egress) never reaches a guest, on either path — by chapter or the plain list.
   const blocks = useMemo(() => withoutBackstage(givenBlocks), [givenBlocks]);
@@ -113,7 +116,7 @@ export function ScheduleWidget({
   // Time-TBA chapters that are never now).
   // ✉ By chapter, the order is the chapters' own (a Time-TBA chapter after the timed ones — its 00:00 is a placeholder).
   const nowMs = now?.getTime() ?? 0;
-  const nn = dayNowNext<GuestScheduleRow>({ blocks, ordered: byChapter, eventTz, nowMs: now ? nowMs : null, nowTrigger });
+  const nn = dayNowNext<GuestScheduleRow>({ blocks, ordered: byChapter, eventTz, nowMs: now ? nowMs : null, nowTrigger, closesMs });
   const { ordered, currentIndex, upNextIndex } = nn;
   const triggerPick = nn.triggered ? true : null;
   /** Live on The Day: the rows from the one on now (or the next) onwards. Before mount the whole list (no clock yet). */

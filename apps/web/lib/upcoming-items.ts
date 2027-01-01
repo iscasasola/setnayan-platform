@@ -47,6 +47,7 @@
  * feed, not the "next-up" surface.
  */
 
+import { BOOKING_ENDS_EMBED, endedForNow, type EndedFacts } from './booked-by-payment';
 import { PLAN_PAYMENT_COLUMNS, type PlanPaymentRow } from './plan-payments';
 import { keptPhp, reopenedByRefund } from './refunds-taken-off';
 import { refundsTakenOff } from './refunds-taken-off-read';
@@ -418,13 +419,16 @@ async function fetchVendorPaymentItems(
   );
   const { data: vendors } = await supabase
     .from('event_vendors')
-    .select('vendor_id, vendor_name')
+    .select(`vendor_id, vendor_name, status, ${BOOKING_ENDS_EMBED}`)
     .in('vendor_id', vendorIds);
   const vendorName = new Map<string, string>(
     ((vendors as EventVendorNameRow[]) ?? []).map((v) => [v.vendor_id, v.vendor_name]),
   );
 
-  return (lineItems as VendorLineItemRow[]).map((row) => {
+  // A booking that ended keeps its dates on record, and none of them is asked for.
+  const over = new Set(((vendors as (EventVendorNameRow & EndedFacts)[]) ?? []).filter(endedForNow).map((v) => v.vendor_id));
+
+  return (lineItems as VendorLineItemRow[]).filter((row) => !over.has(row.vendor_id)).map((row) => {
     // due_date is a DATE (no time component). Anchor to noon local so
     // the day-bucketing in the merged stream is unambiguous.
     const date = new Date(`${row.due_date}T12:00:00`);

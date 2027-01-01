@@ -16,6 +16,7 @@
  * supplier owns this booking (a supplier holds no `event_vendors` RLS).
  */
 import 'server-only';
+import { BOOKING_ENDS_EMBED, bookingEnded, type BookedByPaymentRow } from '@/lib/booked-by-payment';
 import { firstPaymentRecordedAt } from '@/lib/first-payment-once';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { knownEventDay } from '@/lib/event-date-words';
@@ -126,7 +127,7 @@ export async function readBookedMoney(
   let bookingQuery = db
     .from('event_vendors')
     .select(
-      `vendor_id, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, event_vendor_package_id, ${MAIN_LINE_FACTS}`,
+      `vendor_id, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, event_vendor_package_id, ${BOOKING_ENDS_EMBED}, ${MAIN_LINE_FACTS}`,
     )
     .eq('event_id', args.eventId);
   if (args.eventVendorId) bookingQuery = bookingQuery.eq('vendor_id', args.eventVendorId);
@@ -155,6 +156,8 @@ export async function readBookedMoney(
     event_vendor_package_id: string | null;
     archived_at: string | null;
     created_at: string | null;
+    booking_ends?: BookedByPaymentRow['booking_ends'];
+    date_answers?: BookedByPaymentRow['date_answers'];
   }[];
   // A supplier can sit on one event twice (two categories, or a package and its lines): `mainLineOf` says which.
   const booking = mainLineOf(rows);
@@ -276,7 +279,7 @@ export async function readBookedMoney(
       ofPackage: booking.package_role === 'anchor',
       terms,
       // ✍️ No shop to say yes: a payment the hosts logged books them (`lib/booked-by-payment.ts`).
-      booked: booked || (!booking.marketplace_vendor_id && (ledger?.count ?? 0) > 0),
+      booked: booked || (!booking.marketplace_vendor_id && (ledger?.count ?? 0) > 0 && !bookingEnded(booking)),
       // TODAY IN MANILA — the one clock that decides "not due yet". Never
       // `new Date()` on a due-date string: that is midnight UTC, the day
       // before in Manila.

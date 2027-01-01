@@ -39,7 +39,8 @@ test('no guest page prints the role word past `venueLabelOf`, and the page loade
     assert.doesNotMatch(read(`_components/${f}.tsx`), /VENUE_ROLE_LABEL/, f);
     assert.match(read(`_components/${f}.tsx`), /venueLabelOf\(/, f);
   }
-  assert.match(read('_lib/loaders.ts'), /resolveEventVenues\(venueBookings, \{\s*event_type:/);
+  assert.match(read('_lib/loaders.ts'), /const venueColumns = \{\s*event_type:/);
+  assert.match(read('_lib/loaders.ts'), /resolveEventVenues\(venueBookings, venueColumns\)/);
 });
 
 test('only a wedding’s roles can fill the entourage, so only a wedding is told to check back', () => {

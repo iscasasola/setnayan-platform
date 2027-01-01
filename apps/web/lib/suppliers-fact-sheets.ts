@@ -76,6 +76,8 @@ export type PlaceSlot = {
     name: string;
     address: string | null;
     pinned: boolean;
+    /** The typed place guests read while this one has no address. */
+    standsInstead?: string | null;
     /** 📍 Whose pin it is (`lib/venue-pin-door.ts`, owner 2026-10-22) — a shop's is the shop's; a manual supplier's is set on its card. */
     pinFrom?: 'shop' | 'manual' | 'directory' | null;
     /** The booking (`event_vendors.vendor_id`) a manual card's pin is saved through. */
@@ -108,7 +110,8 @@ export type PlaceSheetData = {
 export type FactSheetData =
   | { ok: true; which: 'date'; date: DateSheetData }
   | { ok: true; which: 'place'; place: PlaceSheetData }
-  | { ok: false; error: string };
+  /** `notTheirs` = somebody who is no host: the answer stays the same, so no "Try again". */
+  | { ok: false; error: string; notTheirs?: true };
 
 const MONTH: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric', timeZone: 'UTC' };
 const DAY: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' };

@@ -240,7 +240,7 @@ export type ParsedSlot = {
   display_order: number;
 };
 
-/** One slot's checks — the SAME as `addServiceTimeSlot` always made. Throws a supplier-readable sentence. */
+/** One slot's checks. Throws a supplier-readable sentence. */
 export function checkSlot(input: {
   label: string;
   start: string;
@@ -267,7 +267,7 @@ export function checkSlot(input: {
 
 /**
  * The maker's NEW slot rows (`new_slot_label[]` · `new_slot_start[]` · `new_slot_end[]` · `new_slot_capacity[]`). A
- * row left wholly blank is dropped; a half-filled one is refused with the sentence `addServiceTimeSlot` gives.
+ * row left wholly blank is dropped; a half-filled one is refused with `checkSlot`'s sentence.
  */
 export function parseNewSlotRows(formData: FormData): ParsedSlot[] {
   const labels = formData.getAll('new_slot_label').map(String);
@@ -285,7 +285,7 @@ export function parseNewSlotRows(formData: FormData): ParsedSlot[] {
   return out;
 }
 
-/** The slots a supplier ticked to remove (`remove_slot_id[]`). Removing soft-deactivates, as `deleteServiceTimeSlot` does. */
+/** The slots a supplier ticked to remove (`remove_slot_id[]`). Removing soft-deactivates. */
 export function parseRemovedSlotIds(formData: FormData): string[] {
   return Array.from(
     new Set(

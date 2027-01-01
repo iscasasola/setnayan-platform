@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { daysUntilEvent, toChecklistView, type ChecklistItemRow } from './checklist';
 import { manilaDaysUntil } from './manila-clock';
+import { stripComments } from './strip-comments';
 
 const task = { item_id: 'i', template_key: 'bday_theme', title: 'Set your party theme', status: 'pending', due_offset_days: 4, sort_order: 1 } as unknown as ChecklistItemRow;
 /** Manila's wall clock, 2 January 2027. */
@@ -27,7 +28,7 @@ test('at 00:30, 07:59 and 08:01 in Manila it is the same day, for the plan and t
 
 test('an event whose own timezone is not Manila counts the same: the plan is never given one', () => {
   for (const file of ['checklist.ts', 'preparation.ts']) {
-    const source = readFileSync(join(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const source = stripComments(readFileSync(join(__dirname, file), 'utf8'));
     assert.doesNotMatch(source, /setHours\(0/, `${file}: a midnight of the server's`);
     assert.doesNotMatch(source, /\.timezone|venueTimezone/, `${file}: a second clock`);
   }

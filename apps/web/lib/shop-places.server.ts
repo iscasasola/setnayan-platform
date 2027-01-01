@@ -36,16 +36,45 @@ export async function readShopPlaces(
 ): Promise<ShopPlace[] | null> {
   if (!may.booked || !may.brief || may.gate.access.reason === 'fee_unreadable') return null;
   if (reconcileStageWithPayload(may.gate.stage, may.brief) !== 'unlocked') return null;
+  return (await readEventPlaces(eventId))?.rows ?? null;
+}
+
+/** The event's places as the page draws them, and what the notice of a new place needs beside them. */
+export type EventPlacesRead = {
+  rows: ShopPlace[];
+  /** The ceremony's place is known: one row then stands for both. */
+  ceremonyKnown: boolean;
+  /** The Setnayan shop that is booked as each place, if any. */
+  shops: { ceremony: string | null; event: string | null };
+  /** Every read answered. Not sure = shown, but never told as news. */
+  sure: boolean;
+};
+
+/** The one read behind the page (`readShopPlaces`) and the notice (`lib/place-moved.server.ts`). Null = not read. */
+export async function readEventPlaces(eventId: string): Promise<EventPlacesRead | null> {
   try {
     const admin = createAdminClient();
+    let sure = true;
     const [row, bookings] = await Promise.all([
       admin.from('events').select(PLACE_COLUMNS).eq('event_id', eventId).maybeSingle(),
-      loadVenueBookings(admin, eventId),
+      loadVenueBookings(admin, eventId, undefined, undefined, () => {
+        sure = false;
+      }),
     ]);
-    if (row.error) logQueryError('readShopPlaces', row.error, { event_id: eventId }, 'graceful_degrade');
-    return row.data ? shopPlaces(resolveEventVenues(bookings, row.data as EventVenueColumns)) : null;
+    if (row.error) logQueryError('readEventPlaces', row.error, { event_id: eventId }, 'graceful_degrade');
+    if (!row.data) return null;
+    const event = row.data as EventVenueColumns;
+    const { std_film_ceremony_name, ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude } = event;
+    const ceremonyAlone = resolveEventVenues({ ...bookings, reception: null }, { std_film_ceremony_name, ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude });
+    const shopOf = (key: string | null | undefined) => (key?.startsWith('p:') ? key.slice(2) : null);
+    return {
+      rows: shopPlaces(resolveEventVenues(bookings, event)),
+      ceremonyKnown: ceremonyAlone.some((v) => v.role === 'ceremony'),
+      shops: { ceremony: shopOf(bookings.ceremony?.placeKey), event: shopOf(bookings.reception?.placeKey) },
+      sure,
+    };
   } catch (e) {
-    console.error('[readShopPlaces] not read:', e);
+    console.error('[readEventPlaces] not read:', e);
     return null;
   }
 }

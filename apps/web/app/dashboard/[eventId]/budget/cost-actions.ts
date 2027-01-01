@@ -33,6 +33,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 import { manilaTodayISO } from '@/lib/event-board';
 import {
   readCostDraft,
@@ -96,6 +97,7 @@ async function recordWithSupplier(
   const lineId = keyOf('expense_line');
   const paidId = keyOf('expense_payment');
 
+  await tellIfThePlacesChange(eventId, vendorCategoryForCostCategory(draft.planGroupId));
   const { data: vendorRow, error: vendorErr } = await supabase
     .from('event_vendors')
     .insert({

@@ -38,6 +38,7 @@ import { revalidatePath } from 'next/cache';
 import { ANSWER_IN_PLACE_FIELD, answersInPlace } from '@/lib/answer-in-place';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThePlacesChange, tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { readCoverCatalog, type CoverCatalogRead } from '@/lib/cover-catalog.server';
 import { categoryKeyForAdd, homeTileForRow } from '@/lib/shortlist-taxonomy';
 import { getTaxonomy } from '@/lib/taxonomy-db';
@@ -450,6 +451,7 @@ async function updateVendorStatus(formData: FormData) {
   // Snapshot the prior state so we can detect the "first-time delivered"
   // transition that triggers the review-request notification below, and
   // the white→BOOKED capacity transition for the schedule-pool gate.
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const { data: prev } = await supabase
     .from('event_vendors')
     .select('status, vendor_name, marketplace_vendor_id, service_id, category, contact_email, event_vendor_package_id')
@@ -529,6 +531,7 @@ async function updateVendorStatus(formData: FormData) {
     }
   }
 
+  await placesRead;
   const { data: moved, error } = await supabase
     .from('event_vendors')
     .update({ status, updated_at: new Date().toISOString() })
@@ -654,6 +657,7 @@ export async function deleteVendor(formData: FormData): Promise<void | { status:
   if (refusal) return { status: 'error', message: refusal.message };
 
   // Any seat it still holds in the shop's calendar goes with the row (ON DELETE CASCADE), and only if the row goes.
+  await tellIfThisBookingIsAPlace(vendorId);
   const { error } = await supabase
     .from('event_vendors')
     .delete()
@@ -1198,6 +1202,7 @@ export async function finalizeVendor(
   // OTHER services to cascade in from, so the cascade is gated on the
   // marketplace link being non-null.
   // 🔒 the booking amounts come from event_vendor_money_read (#5936), not the row select.
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const { data: targetVendorRow, error: targetErr } = await supabase
     .from('event_vendors')
     // The change lines ride along (named-FK embed) so the downpayment below is a
@@ -1390,6 +1395,7 @@ export async function finalizeVendor(
     };
   }
 
+  await placesRead;
   // Switch flow: revert the existing locked vendor to 'considering' so the
   // host's prior research stays on the card but doesn't double-occupy the
   // hard-single slot. We don't delete the row — the host can re-lock the
@@ -3363,6 +3369,7 @@ export async function revertVendorToConsidering(
   // 'cancelled' and is refused only 'agreed' / 'declined' / 'expired'. So this
   // needs no RPC, and `cancel_vendor_lock_request` could not do it anyway — that
   // one refuses everything except a still-pending request, by design.
+  await tellIfThisBookingIsAPlace(vendorId);
   const { error: revertErr } = await supabase
     .from('event_vendors')
     .update({
@@ -3823,6 +3830,7 @@ async function deleteManualVendor(
     .maybeSingle();
   const eventIdForRevalidate = row?.event_id as string | undefined;
 
+  if (eventIdForRevalidate) await tellIfThePlacesChange(eventIdForRevalidate);
   const { error } = await supabase
     .from('event_manual_vendors')
     .delete()
@@ -4713,6 +4721,7 @@ export async function cancelBookingAsHost(
   // this delete (multi-host race), the delete affects 0 rows but doesn't
   // throw — we still return 'ok' because the desired state (row gone) is
   // achieved. Only the press that took the row away tells the shop, so two at once tell it once.
+  await tellIfThisBookingIsAPlace(vendorIdRaw);
   const { data: taken, error: deleteErr } = await supabase
     .from('event_vendors')
     .delete()
@@ -4812,6 +4821,7 @@ export async function recordDeposit(
   // 🔒 ONLY A HOST RECORDS A PAYMENT (owner 2026-11-21, `lib/coordinator-money-scope.ts`): the invite-time scopes are
   // retired, so whoever is not a couple member is refused here, whatever they were granted. Recording stamps money and
   // holds the supplier's day, and everything below runs as a host.
+  const placesRead = tellIfThisBookingIsAPlace(vendorId);
   const { data: callerMember } = await supabase
     .from('event_members')
     .select('member_type')
@@ -5039,6 +5049,7 @@ export async function recordDeposit(
   // never reopens the vendor's acknowledgement (we leave deposit_acknowledged_at alone — only the RPC may set it).
   // Update proof_url only when a new file was uploaded.
   const markedAt = new Date().toISOString();
+  await placesRead;
   const update: Record<string, unknown> = {
     deposit_recorded_at: ev.deposit_recorded_at ?? markedAt,
     updated_at: markedAt,
@@ -6366,6 +6377,7 @@ export async function updateSelfAddedSupplier(
     unsaved.push(...boxes);
   };
 
+  await tellIfThisBookingIsAPlace(vendorId);
   // 2 · The booking's own name, which is what the bench card prints.
   const name = formData.get('business_name');
   if (write.name && typeof name === 'string' && name.trim().length > 0) {

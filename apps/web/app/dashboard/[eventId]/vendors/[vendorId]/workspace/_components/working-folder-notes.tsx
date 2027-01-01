@@ -135,7 +135,7 @@ export async function WorkingFolderNotes({
           align="start"
         >
           {viewer.isCoordinator
-            ? 'Prep privately, share when ready — private notes stay between coordinators; shared notes are visible to the couple.'
+            ? 'Prep privately, share when ready — private notes stay between coordinators; shared notes are visible to the hosts.'
             : 'Notes you and your coordinator keep on this supplier. Your coordinator may also keep private working notes.'}
         </InfoTip>
       </h2>

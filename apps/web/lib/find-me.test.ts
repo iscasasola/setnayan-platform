@@ -126,7 +126,7 @@ test('the Requests page pre-match: the one exact name, else nothing', () => {
   assert.equal(preMatchFor(typed('Mario', 'Santos'), cands), null);
   const page = read('app/dashboard/[eventId]/guests/claims/page.tsx');
   assert.match(page, /const exact = preMatchFor\(g, candidates\);\s*if \(exact\) return \{ g, name, match: exact \};/, 'Requests no longer shows the pre-match');
-  assert.match(page, /\.select\(`\$\{ENTOURAGE_COLUMNS\}, email, mobile, rsvp_status, notes, created_at`, \{ count: 'exact' \}\)/, 'the request’s own name parts are not read');
+  assert.match(page, /\.select\(`\$\{ENTOURAGE_COLUMNS\}, email, mobile, rsvp_status, created_at`, \{ count: 'exact' \}\)/, 'the request’s own name parts are not read');
 });
 
 test('🔒 1 · nothing about the guest is drawn before the check', () => {

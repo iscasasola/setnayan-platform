@@ -46,6 +46,7 @@ import type { MenuLifecyclePhase } from '@/lib/day-of-mode';
 import { hubOffersAllowed } from '@/lib/event-hub-control';
 import {
   WEBSITE_PRO_ITEMS,
+  websiteProItemsFor,
   NOT_SOLD_ON,
   PRO_THEMES_ITEM,
   type WebsiteProItem,
@@ -243,6 +244,8 @@ export function resolveHubProOffer(args: {
   phase: MenuLifecyclePhase | null;
   /** Measured ownership of `COUPLE_WEBSITE_PRO`. True ⇒ no offer, anywhere. */
   ownsPro: boolean;
+  /** 🎂 The event type's wedding-only parts — an item for a part it lacks is not listed (`websiteProItemsFor`). */
+  weddingOnlyParts?: Partial<Record<'save_the_date_film' | 'love_story', boolean>> | null;
 }): HubProOffer | null {
   if (args.ownsPro) return null;
   if (args.channel === null) return null;
@@ -263,15 +266,17 @@ export function resolveHubProOffer(args: {
   // never an empty one.
   const pitch = PITCH[lead];
   if (!pitch) return null;
+  const items = websiteProItemsFor(args.weddingOnlyParts);
+  if (!items.includes(lead)) return null;
 
   return {
     lead,
     channel: args.channel,
     headline: pitch.headline,
     blurb: pitch.blurb,
-    chips: WEBSITE_PRO_ITEMS.map((name) => ({ name, here: name === lead })),
+    chips: items.map((name) => ({ name, here: name === lead })),
     // The count is the list's, never typed — a typed number word went stale each time the list grew.
-    ctaLabel: `Unlock all ${formatCount(WEBSITE_PRO_ITEMS.length)}`,
+    ctaLabel: `Unlock all ${formatCount(items.length)}`,
     // The SHIPPED buy surface — the same href `website/editor/page.tsx` uses for
     // `ProLockPanel`. No new checkout, no new route.
     ctaPath: '/studio/website-pro',

@@ -119,6 +119,7 @@ import { firstRunHomeRows } from '@/lib/first-run-home';
 import { manilaToday } from '@/lib/chat-cards';
 import { labEventSettingsRows, labYourAccessRows } from './lab-event-settings';
 import { labTypeNeeds, labTypeTodo, labTypedEvent } from './lab-event-type';
+import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
 import { eventNoun } from '@/lib/event-noun';
 import { PapicBuySheet } from '@/app/dashboard/[eventId]/studio/papic/_components/papic-buy-sheet';
 import { PapicCameraSettings } from '@/app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings';
@@ -468,7 +469,9 @@ export default async function HomeLab({
   // 🎂 A typed event's own date stands in where none was picked, so its countdown is the real `homeFacts` too.
   const pickedDay = dayOf(q.picked) ?? (q.nodate === '1' ? dayOf((await cookies()).get('lab_home_date')?.value) : T?.eventDate ?? null);
   const labDated = pickedDay
-    ? homeFacts({ eventDate: pickedDay, precision: 'day', timezone: null, guests: { stats: LAB_NO_GUEST_STATS, measured: false, noReply: 0, coming: 0 }, money: 'hidden' })
+    ? homeFacts({ eventDate: pickedDay, precision: 'day', timezone: null, guests: { stats: LAB_NO_GUEST_STATS, measured: false, noReply: 0, coming: 0 }, money: 'hidden',
+        // 🕯 A wake names its day, as the real page does (#9472: `composeEventToday` hands `solemnWord` to `homeFacts`).
+        solemnWord: T?.profile.terminology?.register === 'solemn' ? T.profile.terminology.eventWord : null })
     : null;
   const labDate: { cover: Partial<typeof F>; countdown: { value: string; label: string; days: number | null; hasDate: boolean; long: string; placeLine: string } } | null = pickedDay && labDated
     ? {
@@ -547,12 +550,14 @@ export default async function HomeLab({
   if (q.view === 'guests-see') return <LabGuestsSee page={q.page} eventId={E} typed={T} />;
   // 💎 Host 5 — far from the lab's Papic ladder seed, whose figures are not Event Pro's.
   if (q.view === 'pro') {
-    const offer = resolveHubProOffer({ channel: 'save_the_date', phase: 'plan', ownsPro: false });
+    // 🎂 `&type=` lists the type's own items (a debut: no Save-the-Date video, no Love Story).
+    const parts = T ? resolveWeddingOnlyParts(T.profile) : null;
+    const offer = resolveHubProOffer({ channel: 'save_the_date', phase: 'plan', ownsPro: false, weddingOnlyParts: parts });
     return (
       <div className="mx-auto w-full max-w-md px-4 py-4" data-lab-pro-list="">
         {offer ? <HubProOffer offer={offer} channelName="Save-the-Date" priceLabel={null} base={`/dashboard/${E}`} /> : null}
         <div className="mt-4">
-          <ProLockPanel featureName="Background music" unlockHref={`/dashboard/${E}/studio/website-pro`} priceLabel={null} />
+          <ProLockPanel featureName="Background music" unlockHref={`/dashboard/${E}/studio/website-pro`} priceLabel={null} weddingOnlyParts={parts} />
         </div>
       </div>
     );
@@ -935,7 +940,7 @@ export default async function HomeLab({
         /* `&as=helper|coordinator` — 🪪 a helper's ⚙ (owner 2026-10-31): the same sheet, "Your access" alone, read-only. */
         eventSettings={labAs === null}
         helperSettings={labAs !== null}
-        eventSettingsRows={labAs ? labYourAccessRows(E, labAs, q.asked === '1') : labEventSettingsRows(E, q.asked === '1', T)}
+        eventSettingsRows={labAs ? labYourAccessRows(E, labAs, q.asked === '1', T?.eventDate) : labEventSettingsRows(E, q.asked === '1', T)}
         /* `?settings=1[&row=access]` — the sheet opens with the page, as Home's own link does (the ☰'s mark). */
         dateFinderOpen={q.date === 'find'}
         eventSettingsLink={{

@@ -112,7 +112,7 @@ for (const [table, list] of Object.entries(LISTS)) {
 
   test(`${table}: everybody reads what they read before`, async () => {
     const kinds = (await db.query<{ cmd: string; open: boolean }>(`SELECT polcmd::text AS cmd, polpermissive AS open FROM pg_policy WHERE polrelid = $1::regclass AND polname LIKE 'shop_reader_%'`, [`public.${table}`])).rows;
-    assert.deepEqual(kinds.map((k) => `${k.cmd}${k.open}`).sort(), ['afalse', 'dfalse', 'wfalse'], 'three rules, none of them for reading');
+    assert.deepEqual(kinds.map((k) => `${k.cmd}${k.open}`).sort(), list.kept ? ['afalse', 'wfalse'] : ['afalse', 'dfalse', 'wfalse'], 'a rule for each right people have, none of them for reading');
     const read = `SELECT ${list.id} FROM public.${table} WHERE vendor_profile_id = $1`;
     for (const who of ['owner', 'manager', 'branchManager', 'accountManager', 'marketing', 'eventCrew', 'helper', 'ownerOfAnother', 'admin']) assert.equal(await as(who, read, [shop]), 1, `${who} reads`);
     assert.equal(await as('pausedManager', read, [shop]), await as('stranger', read, [shop]), 'a paused seat reads what a stranger reads');

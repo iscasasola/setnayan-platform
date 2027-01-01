@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9209
+# facts: 9207
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     705
 #   col       6416
-#   policy    1584
+#   policy    1582
 #   view      9
 #   func      491
 #
@@ -8440,7 +8440,6 @@ policy	public.vendor_follows|vendor_follows_follower_insert	mode=PERMISSIVE cmd=
 policy	public.vendor_follows|vendor_follows_follower_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(follower_user_id = ( SELECT auth.uid() AS uid)) check=NULL
 policy	public.vendor_follows|vendor_follows_vendor_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_form_service_links|vendor_form_service_links_owner_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=((form_id IN ( SELECT f.form_id FROM vendor_forms f WHERE (f.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)))) OR ( SELECT is_admin() AS is_admin)) check=((form_id IN ( SELECT f.form_id FROM vendor_forms f WHERE (f.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)))) OR ( SELECT is_admin() AS is_admin))
-policy	public.vendor_forms|shop_reader_delete	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
 policy	public.vendor_forms|shop_reader_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read)))
 policy	public.vendor_forms|shop_reader_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
 policy	public.vendor_forms|vendor_forms_owner_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
@@ -8583,7 +8582,6 @@ policy	public.vendor_push_tokens|admins read push tokens	mode=PERMISSIVE cmd=SEL
 policy	public.vendor_push_tokens|vendors manage own push tokens	mode=PERMISSIVE cmd=ALL roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
 policy	public.vendor_qr_media_flags|vendor_qr_media_flags_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_qr_media_flags|vendor_qr_media_flags_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
-policy	public.vendor_questions|shop_reader_delete	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
 policy	public.vendor_questions|shop_reader_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read)))
 policy	public.vendor_questions|shop_reader_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
 policy	public.vendor_questions|vendor_questions_owner_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))

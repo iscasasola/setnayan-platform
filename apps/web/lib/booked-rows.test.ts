@@ -198,6 +198,8 @@ test('₱15,000 still to pay and no dated payment: the next step says the amount
   assert.ok(r);
   assert.deepEqual(r.next, { kind: 'said', text: '₱15,000 still to pay', needsYou: false });
   assert.match(keys(r.verbs), /^pay /);
+  const closed = bookedView({ rows: rowsOf([team({ vendorId: 't', name: 'Tito Boy Band', depositStep: 'confirmed' })]), facts: [fact({ vendorId: 't', own: true, pricePhp: 25_000 })], money, moneyHidden: true, now: NOW });
+  assert.doesNotMatch(JSON.stringify(closed.booked[0]!.next), /₱|still to pay/, 'somebody without Budget & payments reads no amount');
 });
 
 test('A REFUSED MONEY READ: a priced row says it could not be checked — never Pay, never "Paid in full", never an amount', () => {

@@ -152,6 +152,8 @@ export default async function VendorPapicCapturePage({
   const openRails = openRailOptions(await fetchPlatformSettings(supabase));
   // "Put on my page" is an owner/admin press (the action refuses everyone else) — never offered to a Helper.
   const canPutOnPage = canManageVendor(await resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id));
+  // Buying a pack is theirs too (the action refuses everyone else), and never drawn in the store shell.
+  const packsSold = portfolioCredits.offerPack && !(await isStoreShellRequest());
 
   // The camera asks who may work this day (`dayReach`), so nobody else is drawn one.
   const [reach, driveReach] = await Promise.all([
@@ -189,7 +191,8 @@ export default async function VendorPapicCapturePage({
           left={portfolioCredits.left}
           // 🔒 No pack for sale in the App Store / Play Store shell (guideline
           // 3.1.1; lib/store-shell.ts) — the credit count still shows.
-          offerPack={portfolioCredits.offerPack && !(await isStoreShellRequest())}
+          offerPack={packsSold && canPutOnPage}
+          othersBuy={packsSold && !canPutOnPage}
           packs={portfolioCredits.packs}
           openRails={openRails}
         />
@@ -204,6 +207,7 @@ export default async function VendorPapicCapturePage({
           // import itself still meters on the server).
           creditsLeft={portfolioCredits.credits === null ? null : portfolioCredits.left}
           canPutOnPage={canPutOnPage}
+          canBuyCredits={packsSold && canPutOnPage}
           vendorProfileId={profile.vendor_profile_id}
           driveReach={driveReach}
           eventEnded={eventEnded}

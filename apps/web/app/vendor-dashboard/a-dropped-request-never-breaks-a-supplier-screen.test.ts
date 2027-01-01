@@ -184,7 +184,7 @@ test('…and says it in place by the form — a toast alone is not enough', () =
   assert.match(line, /if \(!isNotThrough\(said\)\) return null;/);
   assert.match(line, /role="alert"/);
   assert.equal(isNotThrough(NOT_THROUGH), true);
-  assert.equal(isNotThrough('Only the owner or an admin can buy Papic credits.'), false);
+  assert.equal(isNotThrough('Only the shop’s owner or a Shop Manager can buy Papic credits.'), false);
   assert.equal(isNotThrough(null), false);
 });
 

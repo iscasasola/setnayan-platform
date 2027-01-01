@@ -26,7 +26,7 @@ test('🪑 the Hub opens the shipped seat finder, anchored', () => {
   // await onTheDayBody(…)`), never ahead of it.
   const hub = src('app/vendor-dashboard/on-the-day/page.tsx');
   assert.match(hub, /\{isToday \? await onTheDayBody\(input, booking, look\) : null\}/);
-  assert.match(hub.slice(hub.indexOf('async function onTheDayBody(')), /<SeatFinderRow eventId=\{booking\.eventId\}/);
+  assert.match(hub.slice(hub.indexOf('async function onTheDayBody(')), /\{floorIsTheirs === false \? null : <SeatFinderRow eventId=\{booking\.eventId\}/, 'only where the Hub has the floor it opens');
 });
 
 test('📣 Message everyone opens the shipped announcement sheet — only where it can send', () => {

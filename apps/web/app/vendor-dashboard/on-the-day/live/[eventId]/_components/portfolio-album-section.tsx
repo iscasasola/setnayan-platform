@@ -36,6 +36,7 @@ export async function PortfolioAlbumSection({
   eventId,
   creditsLeft,
   canPutOnPage = false,
+  canBuyCredits = true,
   vendorProfileId,
   eventEnded = false,
   coupleName = 'the hosts',
@@ -47,6 +48,8 @@ export async function PortfolioAlbumSection({
   creditsLeft: number | null;
   /** Owners and admins only — the page is an owner room, and `putAlbumPhotoOnMyPage` refuses everyone else. */
   canPutOnPage?: boolean;
+  /** The credit packs are drawn above for this person. */
+  canBuyCredits?: boolean;
   /** The shop this album belongs to — its plan and its share switch are read for it (owner 2026-11-13). */
   vendorProfileId?: string;
   /** The event's day has passed — an Ultra that never answered is asked once to share. */
@@ -144,6 +147,7 @@ export async function PortfolioAlbumSection({
       summary={portfolioAlbumSummary(photos)}
       share={share}
       canPutOnPage={canPutOnPage}
+      canBuyCredits={canBuyCredits}
       eventEnded={eventEnded}
       coupleName={coupleName}
       creditsLeft={creditsLeft}
@@ -171,6 +175,7 @@ export function PortfolioAlbumView(
         summary: string;
         share: AlbumShare;
         canPutOnPage: boolean;
+        canBuyCredits?: boolean;
         eventEnded: boolean;
         coupleName: string;
         creditsLeft: number | null;
@@ -193,7 +198,7 @@ export function PortfolioAlbumView(
       </PartCard>
     );
   }
-  const { eventId, summary, share, canPutOnPage, eventEnded, coupleName, creditsLeft, vendorProfileId, tiles, noticeByPhoto, drive = null } = props;
+  const { eventId, summary, share, canPutOnPage, canBuyCredits = true, eventEnded, coupleName, creditsLeft, vendorProfileId, tiles, noticeByPhoto, drive = null } = props;
   const canImport = creditsLeft == null || creditsLeft >= 1;
 
   return (
@@ -246,6 +251,7 @@ export function PortfolioAlbumView(
           eventId={eventId}
           canImport={canImport}
           creditsLeft={creditsLeft}
+          canBuy={canBuyCredits}
           // 🎬 Videos go into the album a Supplier Ultra can share (owner 2026-11-13); other plans import photos.
           vendorProfileId={share.ready && share.isUltra ? vendorProfileId : null}
         />

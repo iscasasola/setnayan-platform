@@ -30,6 +30,7 @@ export function PortfolioImportForm({
   canImport,
   creditsLeft = null,
   vendorProfileId = null,
+  canBuy = true,
 }: {
   eventId: string;
   canImport: boolean;
@@ -37,6 +38,8 @@ export function PortfolioImportForm({
   creditsLeft?: number | null;
   /** Set (to the shop) when this album takes videos — Supplier Ultra. Absent = photos only. */
   vendorProfileId?: string | null;
+  /** The packs are drawn above for this person. False = the line names no button that isn't there. */
+  canBuy?: boolean;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -147,7 +150,7 @@ export function PortfolioImportForm({
   if (!canImport) {
     return (
       <p className="mt-3 text-xs" style={{ color: 'var(--m-slate-3)' }}>
-        Out of Papic credits for this event — buy more above to keep importing.
+        {canBuy ? 'Out of Papic credits for this event — buy more above to keep importing.' : 'Out of Papic credits for this event.'}
       </p>
     );
   }

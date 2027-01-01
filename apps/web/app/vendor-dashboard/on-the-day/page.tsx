@@ -707,7 +707,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }, loo
   const admin = createAdminClient();
   // Delivery-to-the-couple + editorial-media counts — both keyed on today's event. Admin reads (couple-scoped
   // tables); the vendor is already booked-gated by the RPC / room read above.
-  const [completionRes, handoverRes, mediaRes, eventRes] = await Promise.all([
+  const [completionRes, handoverRes, mediaRes, eventRes, floorIsTheirs] = await Promise.all([
     readShopsMainLine<{
       vendor_id: string;
       completion_status: string | null;
@@ -730,6 +730,9 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }, loo
       .eq('vendor_profile_id', profile.vendor_profile_id),
     // The event's own date — the 30-day review fallback counts from it (lib/completion-handshake.ts).
     admin.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', booking.eventId).maybeSingle(),
+    // The seat finder stands on the coordinator's floor in the Hub, so its door is drawn where that floor is theirs
+    // (the Hub's own question; null = not read, and the floor says so itself).
+    isCoordinatorTrade(profile.services) ? shopCoordinatesEvent(admin, { eventId: booking.eventId, vendorProfileId: profile.vendor_profile_id }) : false,
   ]);
   const c = completionRes.row;
   const handovers = (handoverRes.data ?? []) as { status: string | null; couple_acknowledged_at: string | null }[];
@@ -776,7 +779,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }, loo
       </HubEyebrow>
       {lookLine ? <p className="text-sm text-[color:var(--m-slate-2)]" data-day-look="">{lookLine}</p> : null}
       {/* 🪑 Find a guest's seat — today's booked event's shipped scanner, one row (S9, owner 2026-10-29). */}
-      <SeatFinderRow eventId={booking.eventId} name={coupleName} />
+      {floorIsTheirs === false ? null : <SeatFinderRow eventId={booking.eventId} name={coupleName} />}
 
       {/* Photo / Video — delivery progress + guests headcount; every other trade gets its own door. */}
       {kind === 'photo' ? (
@@ -793,7 +796,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }, loo
             <div className="mt-3 h-2 overflow-hidden rounded-full" style={{ background: 'var(--m-line-soft)' }}>
               <div className="h-full rounded-full transition-all" style={{ width: `${deliveryUnread ? 0 : DELIVERY_PCT}%`, background: 'var(--m-sage-deep)' }} />
             </div>
-            <p className="mt-3 text-xs text-[color:var(--m-slate-2)]">They see these updates live.{look ? null : ' Post your album link + mark complete from the brief.'}</p>
+            <p className="mt-3 text-xs text-[color:var(--m-slate-2)]">They see these updates live.{look || !opensClient ? null : ' Post your album link + mark complete from the brief.'}</p>
           </div>
           <div className="sn-tile">
             <div className="flex items-center gap-2">

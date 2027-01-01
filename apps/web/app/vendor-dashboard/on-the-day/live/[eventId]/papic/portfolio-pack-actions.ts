@@ -131,7 +131,7 @@ export async function buyVendorPapicPortfolioPack(
   // reasoning as booth-addon-actions.ts.
   const role = await resolveVendorRoleForProfile(supabase, user.id, vendorProfileId);
   if (!canManageVendor(role)) {
-    return err('Only the owner or an admin can buy Papic credits.');
+    return err('Only the shop’s owner or a Shop Manager can buy Papic credits.');
   }
 
   if (String(formData.get('for') ?? '') === 'gift_cart') {

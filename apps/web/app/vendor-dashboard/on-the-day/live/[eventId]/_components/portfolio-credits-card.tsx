@@ -42,6 +42,7 @@ export function PortfolioCreditsCard({
   credits,
   left,
   offerPack,
+  othersBuy = false,
   packs,
   openRails,
 }: {
@@ -51,6 +52,8 @@ export function PortfolioCreditsCard({
   /** What's left to spend, across both doors (capture + portfolio import). `null` = unlimited. */
   left: number | null;
   offerPack: boolean;
+  /** A pack could be bought, by somebody else on the team: said, with no form they can't send. */
+  othersBuy?: boolean;
   /** The couple's Papic packs on sale to the shop (2026-11-04); `null`/empty = render "unavailable", never a number. */
   packs: readonly ShopPapicPack[] | null;
   /** openChannels(settings) — the rails the owner has left ON. Empty = payments
@@ -90,6 +93,11 @@ export function PortfolioCreditsCard({
           </p>
         ) : null}
 
+        {othersBuy ? (
+          <p className="text-sn-sm text-ink/70" data-portfolio-credits="others-buy">
+            The shop’s owner or a Shop Manager buys more.
+          </p>
+        ) : null}
         {offerPack && openRails.length === 0 ? (
           <PaymentsPausedNote />
         ) : offerPack ? (

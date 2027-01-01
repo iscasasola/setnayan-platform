@@ -12,6 +12,7 @@ import { packageIsOnlyAskedFor } from '@/lib/package-only-asked-for.server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
@@ -99,6 +100,7 @@ export async function claimLockedQr(formData: FormData): Promise<void> {
   // stays unused (single-use, so nothing is lost) — the couple is told why instead of a generic error.
   if (!(await areBookingsOpen())) backToLock(token, 'bookings_closed');
 
+  await tellIfThePlacesChange(eventId);
   const { data, error } = await supabase.rpc('vendor_claim_locked_qr', {
     p_token: token,
     p_event_id: eventId,

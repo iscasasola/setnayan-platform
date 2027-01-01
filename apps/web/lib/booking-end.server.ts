@@ -28,6 +28,7 @@ import type { PolicySnapshot } from './vendor-service-payment-schedules';
 import { formatPhp } from './php';
 import { VENDOR_BOOKING_FEES_PATH, vendorBookingFeePayPath } from './vendor-booking-fees';
 import { notifyWaitlistIfBookingReleased } from './vendor-waitlist';
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 
 type Client = SupabaseClient;
 type EndLines = { main_line: string; lines: string[]; event_id: string; shop: string | null };
@@ -134,6 +135,7 @@ export async function runBookingEnd(supabase: Client, formData: FormData, side: 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return bookingEndSaid(null, '');
 
+  if (press === 'agree') await tellIfThisBookingIsAPlace((await readAsk(createAdminClient(), askId))?.event_vendor_id);
   const call = () => {
     switch (press) {
       case 'ask': return supabase.rpc('booking_end_ask', { p_event_vendor_id: text('vendor_id'), p_reason: reason });
@@ -184,6 +186,7 @@ export async function runBookingEnd(supabase: Client, formData: FormData, side: 
 
 /** Setnayan's decision on an ask, on the admin's own session (the database asks who they are). */
 export async function decideBookingEnd(supabase: Client, args: { askId: string; ended: boolean; reason: string }): Promise<{ result: string }> {
+  if (args.ended) await tellIfThisBookingIsAPlace((await readAsk(createAdminClient(), args.askId))?.event_vendor_id);
   const { data, error } = await supabase.rpc('booking_end_decide', { p_ask_id: args.askId, p_ended: args.ended, p_reason: args.reason });
   if (error) {
     logQueryError('decideBookingEnd', error, { ask_id: args.askId });

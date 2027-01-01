@@ -140,7 +140,7 @@ export const USER_1_TOPICS: HelpTopic[] = [
         // lib/headcount-row.ts FINALIZE_NOW_LABEL, FINALIZE_SHEET, REOPEN_LABEL
         slug: 'finalize-the-headcount',
         title: 'Can I close replies once my count is final?',
-        body: 'Yes. Lock guest list closes replies, so guests can no longer answer. It locks at the bigger number: the guests who are coming, or the guest count you planned. You can open the list again at any time, from the same place.',
+        body: 'Yes. Lock guest list closes replies, so guests can no longer answer. It locks at the bigger number: the guests who said yes, or the guest count you planned. You can open the list again at any time, from the same place.',
       },
       {
         // guest-setup/guest-setup-rows.tsx "Download as Excel"; guests/export/route.ts

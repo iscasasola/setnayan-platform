@@ -1,4 +1,5 @@
 import 'server-only';
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isMarketplaceVendorBookable } from '@/lib/vendor-verification';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
@@ -93,6 +94,7 @@ export async function bookVendorAtChatLock(
   // 🚪 DOOR 4 · BOOKINGS CLOSED (owner 2026-11-02). Read before the verified read; ACTED ON once the press is planned
   // (below): a closed platform neither books nor asks, but a new price on a supplier ALREADY booked (`refresh_fee_only`,
   // recorded beside the agreed total) is not a booking and stays open. The trigger is the backstop.
+  const placesRead = tellIfThisBookingIsAPlace(eventVendorId);
   const bookingsOpen = await deps.bookingsOpen();
 
   // Friendly verified pre-check (the DB trigger is the hard backstop below).
@@ -114,6 +116,7 @@ export async function bookVendorAtChatLock(
   } | null;
   const currentStatus = curRow?.status ?? null;
 
+  await placesRead;
   const action = planChatLockBooking({
     marketplaceVendorId,
     verified,

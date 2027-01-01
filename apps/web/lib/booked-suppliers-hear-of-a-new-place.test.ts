@@ -1,5 +1,6 @@
 /**
- * 📍 THE HOSTS CHANGE THE PLACE; EVERY SHOP THEY BOOKED READS IT (31 Dec 2026). A new date was told, a new place was not.
+ * 📍 THE HOSTS CHANGE WHERE THE EVENT IS; EVERY SHOP THEY BOOKED READS IT (31 Dec 2026): the ceremony's place and the
+ * event's, typed or booked, exactly as the client's page shows them. A new date was told, a new place was not.
  *
  * Run (from apps/web): npx tsx --test lib/booked-suppliers-hear-of-a-new-place.test.ts
  */
@@ -7,13 +8,15 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { placeChange, placeNoticeBody, placeOf, PLACE_NOTICE_WINDOW_MS } from './place-moved';
+import { placeChange, placeNews, placeNoticeBody, PLACE_NOTICE_WINDOW_MS, PLACE_TITLES, type EventPlace, type EventPlaces, type PlaceNews } from './place-moved';
 import { stripComments } from './strip-comments';
 
 type Row = Record<string, unknown>;
 let tables: Record<string, Row[]> = {};
 let sent: Row[] = [];
 let broken = false;
+/** What a door left for after its answer (`after`). */
+let later: Array<() => Promise<void>> = [];
 let gate: { stage: string; access: { reason: string } } = { stage: 'unlocked', access: { reason: 'settled' } };
 const db = {
   from(table: string) {
@@ -22,7 +25,8 @@ const db = {
     let patch: Row | null = null;
     let gone = false;
     const q: Row = {};
-    for (const m of ['select', 'limit', 'not', 'order']) q[m] = () => q;
+    for (const m of ['select', 'limit', 'not', 'order', 'is']) q[m] = () => q;
+    q.like = (k: string, v: string) => ((rows = rows.filter((r) => String(r[k]).includes(v.replaceAll('%', '')))), q);
     q.update = (v: Row) => ((patch = v), q);
     q.delete = () => ((gone = true), q);
     q.eq = (k: string, v: unknown) => ((rows = rows.filter((r) => r[k] === v)), q);
@@ -43,6 +47,7 @@ const db = {
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
     if (request === 'server-only') return {};
+    if (request === 'next/server') return { after: (f: () => Promise<void>) => later.push(f) };
     if (request.endsWith('/supabase/admin')) return { createAdminClient: () => db };
     if (request.endsWith('/notification-emit'))
       return {
@@ -57,10 +62,11 @@ const db = {
     return load.call(this, request, ...rest);
   };
 }
-const { tellBookedOfPlace } = require('./place-moved.server') as typeof import('./place-moved.server');
+const { tellBookedOfPlace, tellIfThePlacesChange, tellIfThisBookingIsAPlace } = require('./place-moved.server') as typeof import('./place-moved.server');
 
 beforeEach(() => {
   sent = [];
+  later = [];
   broken = false;
   gate = { stage: 'unlocked', access: { reason: 'settled' } };
   tables = {
@@ -78,6 +84,9 @@ beforeEach(() => {
     ],
   };
 });
+const notes = () => tables.notifications ?? [];
+const nobody = { ceremony: null, event: null };
+const save = (before: EventPlace, after: EventPlace) => tellBookedOfPlace({ eventId: 'e', before: { ceremony: null, event: before }, after: { ceremony: null, event: after }, shops: nobody });
 const none = { name: null, address: null };
 const hall = { name: 'Orchid Hall', address: '1 Sampaguita St' };
 const lake = { name: 'Lake House', address: '2 Rosal St' };
@@ -89,15 +98,64 @@ test('only a real change counts', () => {
   assert.deepEqual([placeChange(none, hall), placeChange(hall, lake), placeChange(hall, { ...hall, address: '9 New St' }), placeChange(hall, none)], ['set', 'moved', 'address', 'removed']);
 });
 
-test('the words say the place and never the street', () => {
-  assert.equal(placeNoticeBody('moved', 'Ana & Ben', lake.name), 'Ana & Ben changed the place of their event to Lake House. Your booking stays as it is.');
-  assert.equal(placeNoticeBody('set', 'Ana & Ben', hall.name), 'Ana & Ben set the place of their event: Orchid Hall. Your booking stays as it is.');
-  assert.equal(placeNoticeBody('address', 'Ana & Ben', hall.name), 'Ana & Ben changed the address of Orchid Hall. Your booking stays as it is.');
-  assert.equal(placeNoticeBody('moved', 'Ana & Ben', null), 'Ana & Ben changed the place of their event. Your booking stays as it is.');
+const at = (event: EventPlace | null, ceremony: EventPlace | null = null): EventPlaces => ({ ceremony, event });
+const news = (which: PlaceNews['which'], change: PlaceNews['change']): PlaceNews => ({ which, change });
+const church = { name: 'San Agustin Church', address: '3 Luna St' };
+const chapel = { name: 'Old Chapel', address: '4 Rizal St' };
+
+test('the words say the places that stand now, the ceremony first, and never the street', () => {
+  const say = (n: PlaceNews, now: EventPlaces | null) => {
+    const body = placeNoticeBody(n, 'Ana & Ben', now);
+    assert.doesNotMatch(body, /\bSt\b/);
+    assert.ok(body.endsWith(' Your booking stays as it is.'));
+    return `${PLACE_TITLES[n.which][n.change]} | ${body.slice(0, -' Your booking stays as it is.'.length)}`;
+  };
+  assert.equal(say(news('event', 'moved'), at(lake)), 'The place changed | Ana & Ben changed the place of their event to Lake House.');
+  assert.equal(say(news('event', 'set'), at(hall)), 'The place is set | Ana & Ben set the place of their event: Orchid Hall.');
+  assert.equal(say(news('event', 'address'), at(hall)), 'The address changed | Ana & Ben changed the address of Orchid Hall.');
+  assert.equal(say(news('event', 'removed'), at(null)), 'The place was taken off | Ana & Ben took the place off their event for now.');
+  assert.equal(say(news('ceremony', 'moved'), at(lake, church)), 'The place of the ceremony changed | Ana & Ben changed the place of the ceremony to San Agustin Church.');
+  assert.equal(say(news('ceremony', 'set'), at(lake, church)), 'The place of the ceremony is set | Ana & Ben set the place of the ceremony: San Agustin Church.');
+  assert.equal(say(news('ceremony', 'address'), at(lake, church)), 'The address of the ceremony changed | Ana & Ben changed the address of San Agustin Church.');
+  assert.equal(say(news('ceremony', 'removed'), at(lake)), 'The place of the ceremony was taken off | Ana & Ben took the place of the ceremony off for now.');
+  assert.equal(say(news('both', 'moved'), at(lake, church)), 'The places changed | Ana & Ben changed the places of their event: San Agustin Church · Lake House.');
+  assert.equal(say(news('both', 'set'), at(lake, church)), 'The places are set | Ana & Ben set the places of their event: San Agustin Church · Lake House.');
+  assert.equal(say(news('both', 'address'), at(lake, church)), 'The addresses changed | Ana & Ben changed the addresses of San Agustin Church · Lake House.');
+  assert.equal(say(news('both', 'removed'), at(null)), 'The places were taken off | Ana & Ben took the places off their event for now.');
+  assert.equal(say(news('both', 'moved'), at(lake)), 'The places changed | Ana & Ben changed the places of their event: Lake House.', 'only what stands now');
+  assert.equal(say(news('event', 'moved'), null), 'The place changed | Ana & Ben changed the place of their event.');
+  assert.equal(say(news('ceremony', 'address'), null), 'The address of the ceremony changed | Ana & Ben changed the address of the ceremony.');
+  assert.equal(say(news('both', 'set'), null), 'The places are set | Ana & Ben set the places of their event.');
+});
+
+test('one save is one piece of news, and only when the page reads differently', () => {
+  const cases: Array<[EventPlaces, EventPlaces, PlaceNews | null]> = [
+    [at(lake, church), at(lake, church), null],
+    [at(lake, church), at(hall, church), news('event', 'moved')],
+    [at(lake, church), at(lake, chapel), news('ceremony', 'moved')],
+    [at(lake), at(lake, church), news('ceremony', 'set')],
+    [at(lake, church), at(lake), news('ceremony', 'removed')],
+    [at(lake, church), at(hall, chapel), news('both', 'moved')],
+    [at(null), at(lake, church), news('both', 'set')],
+    [at(lake, church), at(null), news('both', 'removed')],
+    [at(lake), at(null, church), news('both', 'moved')],
+    // One place for both is one line on the page, said as the event's.
+    [at(lake, church), at(lake, lake), news('event', 'moved')],
+    [at(lake, church), at(church, church), news('event', 'moved')],
+    [at(null), at(lake, lake), news('event', 'set')],
+    [at(lake, lake), at(hall, hall), news('event', 'moved')],
+    [at(lake, lake), at(null), news('event', 'removed')],
+    [at(lake, lake), at(hall), news('event', 'moved')],
+    [at(lake), at(lake, lake), null],
+    [at(lake, lake), at(lake), null],
+    [at(lake, lake), at(lake, church), news('ceremony', 'moved')],
+    [at(lake, lake), at(hall, lake), news('event', 'moved')],
+  ];
+  for (const [was, now, said] of cases) assert.deepEqual(placeNews(was, now), said, JSON.stringify([was, now]));
 });
 
 test('the owner and the holder of each booked shop, once each, in the app only', async () => {
-  await tellBookedOfPlace({ eventId: 'e', before: hall, after: lake });
+  await save(hall, lake);
   assert.deepEqual(sent.map((n) => n.userId).sort(), ['am', 'food-owner']);
   for (const n of sent) {
     assert.equal(n.type, 'supplier_where_changed');
@@ -109,9 +167,9 @@ test('the owner and the holder of each booked shop, once each, in the app only',
 });
 
 test('nothing is sent for the same place, or once the event is over', async () => {
-  await tellBookedOfPlace({ eventId: 'e', before: hall, after: { ...hall } });
+  await save(hall, { ...hall });
   tables.events![0]!.event_date = '2020-02-14';
-  await tellBookedOfPlace({ eventId: 'e', before: hall, after: lake });
+  await save(hall, lake);
   assert.deepEqual(sent, []);
 });
 
@@ -120,28 +178,27 @@ test('a shop that may not read the place yet hears that it changed, not where to
     sent = [];
     tables.notifications = [];
     gate = g;
-    await tellBookedOfPlace({ eventId: 'e', before: hall, after: lake });
+    await save(hall, lake);
     assert.equal(sent.length, 2);
     for (const n of sent) assert.doesNotMatch(String(n.body), /Lake House|Orchid|Rosal/);
   }
 });
 
 test('several saves in a short time are one notice with the newest place, unread again', async () => {
-  await tellBookedOfPlace({ eventId: 'e', before: none, after: hall });
+  await save(none, hall);
   for (const r of tables.notifications!) r.read_at = 'read';
-  await tellBookedOfPlace({ eventId: 'e', before: hall, after: lake });
+  await save(hall, lake);
   assert.equal(tables.notifications!.length, 2, 'one for each of the two people');
   for (const r of tables.notifications!) {
     assert.match(String(r.body), /Lake House/);
     assert.equal(r.read_at, null);
     r.created_at = new Date(Date.now() - PLACE_NOTICE_WINDOW_MS - 1000).toISOString();
   }
-  await tellBookedOfPlace({ eventId: 'e', before: lake, after: hall });
+  await save(lake, hall);
   assert.equal(tables.notifications!.length, 4, 'later it is news again');
 });
 
-const notes = () => tables.notifications ?? [];
-const save = (before: typeof none | typeof hall, after: typeof none | typeof hall) => tellBookedOfPlace({ eventId: 'e', before, after });
+
 
 test('the kind of news follows from the start of the half hour, not from the last save', async () => {
   await save(none, hall);
@@ -192,7 +249,7 @@ test('a merged notice says what this reader may see at that moment', async () =>
 test('the link carries no place in it', async () => {
   await save(hall, lake);
   for (const n of sent) {
-    assert.match(String(n.relatedUrl), /\?place_was=[\w-]{16}\.[\w-]{16}$/);
+    assert.match(String(n.relatedUrl), /\?place_was=\.\.[\w-]{16}\.[\w-]{16}$/);
     assert.doesNotMatch(String(n.relatedUrl), /Orchid|Sampaguita|Lake|Rosal/);
   }
 });
@@ -209,13 +266,140 @@ test('a notice that fails never undoes or stops the save', async () => {
   assert.deepEqual(sent, []);
 });
 
-test('both doors that save the place tell, after the write landed, with what the row held before', () => {
+const saveBoth = (before: EventPlaces, after: EventPlaces, shops: { ceremony: string | null; event: string | null } = nobody) => tellBookedOfPlace({ eventId: 'e', before, after, shops });
+
+test('the half hour covers both places in one notice', async () => {
+  await saveBoth(at(lake), at(hall));
+  await saveBoth(at(hall), at(hall, church));
+  assert.equal(notes().length, 2, 'one for each of the two people');
+  for (const r of notes()) assert.deepEqual([r.title, r.body], ['The places changed', 'Ana & Ben changed the places of their event: San Agustin Church · Orchid Hall. Your booking stays as it is.']);
+  await saveBoth(at(hall, church), at(lake, church));
+  for (const r of notes()) assert.equal(r.title, 'The place of the ceremony is set', 'the event is back where it started');
+  await saveBoth(at(lake, church), at(lake));
+  assert.deepEqual(notes(), []);
+});
+
+test('a shop that is the booked place is not told about itself, only about the other place', async () => {
+  tables.event_vendors!.push({ event_id: 'e', marketplace_vendor_id: 'garden', status: 'contracted' });
+  tables.vendor_profiles!.push({ vendor_profile_id: 'garden', user_id: 'garden-owner' });
+  const garden = { name: 'Garden', address: null };
+  await saveBoth(at(lake, church), at(garden, church), { ceremony: null, event: 'garden' });
+  assert.deepEqual(sent.map((n) => n.userId).sort(), ['am', 'food-owner']);
+  await saveBoth(at(garden, church), at(garden, chapel), { ceremony: null, event: 'garden' });
+  const own = notes().filter((r) => r.user_id === 'garden-owner');
+  assert.deepEqual(own.map((r) => r.title), ['The place of the ceremony changed']);
+  assert.doesNotMatch(String(own[0]!.body), /Garden/);
+  assert.deepEqual(notes().filter((r) => r.user_id === 'am').map((r) => r.title), ['The places changed']);
+});
+
+/** A door's whole press: what stood, the write, then what `after` runs. */
+async function press(write: () => void, watch: () => Promise<void> = () => tellIfThePlacesChange('e')) {
+  await watch();
+  write();
+  for (const f of later.splice(0)) await f();
+}
+const venue = (over: Row = {}): Row => ({ vendor_id: 'v', event_id: 'e', category: 'venue', status: 'contracted', vendor_name: 'Garden Hall', updated_at: '2026-12-01', marketplace_vendor_id: null, manual_vendor_id: null, archived_at: null, ...over });
+
+test('a door tells what the page shows, once its own work is done', async () => {
+  const e = tables.events![0]!;
+  Object.assign(e, { std_film_venue_name: 'Lake House', venue_name: 'Lake House', venue_address: '2 Rosal St' });
+  await press(() => Object.assign(e, { std_film_ceremony_name: 'San Agustin Church', std_film_venue_name: 'Orchid Hall', venue_name: 'Orchid Hall' }));
+  assert.equal(notes().length, 2, 'both places in one save, one notice each');
+  assert.match(String(notes()[0]!.body), /changed the places of their event: San Agustin Church · Orchid Hall\./);
+
+  tables.notifications = [];
+  tables.event_vendors!.push(venue({ status: 'considering' }));
+  const row = tables.event_vendors!.at(-1)!;
+  await press(() => (row.status = 'contracted'), () => tellIfThisBookingIsAPlace('v'));
+  assert.match(String(notes()[0]!.body), /changed the place of their event to Garden Hall\./, 'a booked place answers with its own name');
+
+  tables.notifications = [];
+  await press(() => Object.assign(e, { std_film_venue_name: 'Third', venue_name: 'Third' }));
+  assert.deepEqual(notes(), [], 'typed behind a booked place: the page did not change');
+
+  await press(() => (tables.event_vendors = tables.event_vendors!.filter((r) => r !== row)), () => tellIfThisBookingIsAPlace('v'));
+  assert.match(String(notes()[0]!.body), /to Third\./, 'the booking of the place was cancelled');
+});
+
+test('a booking that is no place, or a read that failed, tells nobody', async () => {
+  tables.event_vendors!.push(venue({ vendor_id: 'p', category: 'photography', status: 'considering' }));
+  await press(() => (tables.event_vendors!.at(-1)!.status = 'contracted'), () => tellIfThisBookingIsAPlace('p'));
+  await tellIfThePlacesChange('e', 'photography');
+  assert.deepEqual([later.length, notes().length], [0, 0]);
+  const said = console.error;
+  console.error = () => {};
+  try {
+    tables.event_vendors!.push(venue());
+    await tellIfThePlacesChange('e');
+    broken = true;
+    for (const f of later.splice(0)) await f();
+    broken = false;
+  } finally {
+    console.error = said;
+  }
+  assert.deepEqual(notes(), [], 'not read is never "taken off"');
+});
+
+test('two watches of one press start together and are still one notice, with the newest names', async () => {
+  const row = venue({ vendor_name: 'Old House' });
+  tables.event_vendors!.push(row);
+  await tellIfThisBookingIsAPlace('v');
+  await tellIfThePlacesChange('e');
+  await tellIfThePlacesChange('e');
+  row.vendor_name = 'Garden Hall';
+  // As `after` runs them: all at once, and the first one fails.
+  const [first, ...rest] = later.splice(0);
+  assert.equal(rest.length, 2);
+  const said = console.error;
+  const from = db.from;
+  let asked = 0;
+  console.error = () => {};
+  db.from = (table: string) => {
+    if (asked++ === 0) throw new Error('down');
+    return from(table);
+  };
+  try {
+    await Promise.all([first!(), ...rest.map((f) => f())]);
+  } finally {
+    console.error = said;
+    db.from = from;
+  }
+  assert.deepEqual(notes().map((n) => n.user_id).sort(), ['am', 'food-owner'], 'one each');
+  for (const n of notes()) assert.match(String(n.body), /Garden Hall/);
+});
+
+test('every door that can change a place asks before its own write', () => {
   const src = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
-  const film = src('app/dashboard/[eventId]/studio/save-the-date/actions.ts');
-  assert.ok(film.indexOf("select('std_film_venue_name, venue_address')") < film.indexOf('.update(patch)'), 'read before the write');
-  assert.ok(film.indexOf('.update(patch)') < film.indexOf('await tellBookedOfPlace('));
-  const apply = src('app/dashboard/[eventId]/website/hub-draft-actions.ts');
-  assert.ok(apply.indexOf('.update(eventsPatch)') < apply.indexOf('await tellBookedOfPlace('));
-  assert.match(apply, /before: placeOf\(live\.events\), after: placeOf\(now\)/);
-  assert.deepEqual(placeOf({ std_film_venue_name: 'Orchid Hall', venue_address: null, other: 1 }), { name: 'Orchid Hall', address: null });
+  const V = 'app/dashboard/[eventId]/vendors/actions.ts';
+  const doors: Array<[file: string, fn: string, write: string]> = [
+    ['app/dashboard/[eventId]/studio/save-the-date/actions.ts', 'export async function saveAllStdContent(', '.update(patch)'],
+    ['app/dashboard/[eventId]/website/hub-draft-actions.ts', 'export async function hubDraftAction(', '.update(eventsPatch)'],
+    [V, 'async function updateVendorStatus(', '.update({ status, updated_at'],
+    [V, 'export async function finalizeVendor(', "status: 'considering', updated_at"],
+    [V, 'export async function deleteVendor(', '.delete()'],
+    [V, 'export async function revertVendorToConsidering(', "status: 'considering'"],
+    [V, 'async function deleteManualVendor(', '.delete()'],
+    [V, 'export async function cancelBookingAsHost(', '.delete()'],
+    [V, 'export async function recordDeposit(', 'deposit_recorded_at: ev.deposit_recorded_at ??'],
+    [V, 'export async function updateSelfAddedSupplier(', '.update({ vendor_name:'],
+    ['app/dashboard/[eventId]/vendors/packages/actions.ts', 'export async function lockPackage(', "rpc('book_package'"],
+    ['app/dashboard/[eventId]/vendors/packages/actions.ts', 'export async function releasePackage(', "rpc('release_package'"],
+    ['app/dashboard/[eventId]/access-requests/actions.ts', 'async function answerClaimAccess(', "rpc('answer_claim_access_request'"],
+    ['app/dashboard/[eventId]/budget/cost-actions.ts', 'async function recordWithSupplier(', '.insert({'],
+    ['app/dashboard/[eventId]/wizard-actions.ts', 'async function completeVendorPickFromMarketplace(', '.insert({'],
+    ['app/dashboard/[eventId]/wizard-actions.ts', 'async function completeVendorPickFromCustom(', '.insert(insertPayload)'],
+    ['lib/chat-lock-booking.server.ts', 'export async function bookVendorAtChatLock(', '.update('],
+    ['app/dashboard/[eventId]/budget/actions.ts', 'export async function logPayment(', '.insert('],
+    ['app/vendor-dashboard/clients/[eventId]/actions.ts', 'export async function vendorAgreeToLock(', "rpc('vendor_agree_to_lock'"],
+    ['lib/booking-end.server.ts', 'export async function runBookingEnd(', 'const sent = call();'],
+    ['lib/booking-end.server.ts', 'export async function decideBookingEnd(', "rpc('booking_end_decide'"],
+  ];
+  for (const [file, fn, write] of doors) {
+    const code = src(file);
+    const start = code.indexOf(fn);
+    assert.ok(start >= 0, `${fn} moved`);
+    const body = code.slice(start, code.indexOf('\n}\n', start));
+    const ask = body.search(/await (?:tellIfTh(?:ePlacesChange|isBookingIsAPlace)\(|placesRead;)/);
+    assert.ok(ask >= 0 && ask < body.indexOf(write), `${file} ${fn}: the places must be read before the write`);
+  }
 });

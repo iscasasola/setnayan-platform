@@ -500,7 +500,7 @@ test('the page, the upload and the counts ask the one rule, and a day not read c
   assert.match(details, /app\?\.status === 'approved' && renewal === null\) verifyMeasured = false/);
   assert.equal((actions.match(/renewalSeedOf\(app\)/g) ?? []).length, 2, 'the page and the draft start from the same papers');
   const section = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
-  assert.match(section, /const nothingToSend = verify\.status === 'approved' && !verify\.renewalOpen;[\s\S]*\{nothingToSend \? null : !submitted/, 'approved papers offer a Submit again');
+  assert.match(section, /const nothingToSend = verify\.status === 'approved' && !verify\.renewalOpen;[\s\S]*\{nothingToSend \|\| papersUnread \? null : !submitted/, 'approved papers offer a Submit again');
 });
 
 test('sent papers are not asked for again; a send-back is asked anew and says so', () => {
@@ -546,4 +546,15 @@ test('a renewal goes by itself only after an upload made on the page, read clean
 test('no line promises more than a check', () => {
   const words = [...lapsedDetail('31 March', { bookings: 2, asksBefore: 1 }), ...lapsedDetail('31 March', { bookings: null, asksBefore: null }, true)].join(' ');
   assert.doesNotMatch(words, /on the spot|at once|right away/i);
+});
+
+test('a renewal whose papers are all still good can be sent, and papers that did not load offer nothing to send', () => {
+  const acts = code('app/vendor-dashboard/shop/inline-docs-actions.ts');
+  const submit = acts.slice(acts.indexOf('export async function submitInlineForReview('));
+  const start = submit.indexOf('resolveEditableDraft(');
+  assert.ok(submit.indexOf("latest.app?.status === 'approved'") > 0 && submit.indexOf('if (open) {') < start && start < submit.indexOf("app.status !== 'draft'"));
+  assert.match(submit, /if \(open === null\) return \{ ok: false, error: PAPERS_NOT_READ \};/);
+  const page = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
+  assert.match(page, /\{nothingToSend \|\| papersUnread \? null :/);
+  assert.match(page, /useEffect\(\(\) => onUnread\(failed\), \[failed, onUnread\]\);/);
 });

@@ -607,6 +607,8 @@ export async function loadVenueBookings(
    * which reads the row exactly as before.
    */
   storedVenueSceneConfig?: PromiseLike<unknown>,
+  /** Called when any read was refused: the answer is then "what we know", which is no ground to tell anybody news. */
+  onRefused?: () => void,
 ): Promise<VenueBookings> {
   const none: VenueBookings = { ceremony: null, reception: null };
   try {
@@ -625,11 +627,12 @@ export async function loadVenueBookings(
           .eq('widget_type', 'venue_map')
           .limit(1);
         if (we) console.error('[supabase-error] lib/event-venues.ts · from:invitation_widgets.select', we);
+        if (we) onRefused?.();
         config = (ws as { config_json?: unknown }[] | null)?.[0]?.config_json ?? null;
       }
       const stored = readVenueChoices(config, eventId);
       return drafted ? { ...stored, ...readVenueChoices({ [VENUE_CHOICES_KEY]: drafted }, eventId) } : stored;
-    })().catch((): VenueChoices => ({}));
+    })().catch((): VenueChoices => (onRefused?.(), {}));
     const { data, error } = await admin
       .from('event_vendors')
       .select(
@@ -639,6 +642,7 @@ export async function loadVenueBookings(
       .is('archived_at', null)
       .in('category', [...CEREMONY_VENUE_CATEGORIES, RECEPTION_VENUE_CATEGORY]);
     if (error) console.error('[supabase-error] lib/event-venues.ts · from:event_vendors.select', error);
+    if (error) onRefused?.();
     if (error || !data) return applyVenueChoices(none, await choicesRead, eventId);
 
     // Pick first, then look up the location of just the (at most two) winners.
@@ -666,6 +670,7 @@ export async function loadVenueBookings(
       if (scopeToEvent) q = q.eq('event_id', eventId);
       const { data: rs, error: e } = await q;
       if (e) console.error(`[supabase-error] lib/event-venues.ts · from:${table}.select`, e);
+      if (e) onRefused?.();
       for (const r of (rs ?? []) as unknown as Record<string, unknown>[]) out.set(String(r[idCol]), map(r));
       return out;
     };
@@ -713,6 +718,7 @@ export async function loadVenueBookings(
     const [photos, choices] = await Promise.all([photosRead, choicesRead]);
     return applyVenueChoices(pickVenueBookings(rows, { manual, directory, profile }, photos), choices, eventId);
   } catch {
+    onRefused?.();
     return none;
   }
 }

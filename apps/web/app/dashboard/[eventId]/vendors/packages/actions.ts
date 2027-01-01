@@ -4,6 +4,7 @@ import { agree, wantsToBookWords } from '@/lib/client-words';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { isMarketplaceVendorBookable } from '@/lib/vendor-verification';
@@ -550,6 +551,7 @@ export async function lockPackage(
   const anchorCategory = resolveVendorCategory(pkg.primary_canonical_service);
   const anchorItem = kept.find((i) => resolveVendorCategory(i.canonical_service) === anchorCategory) ?? null;
   const shopName = vendor.business_name || pkg.package_name || 'this supplier';
+  await tellIfThePlacesChange(eventId);
   const { data: booked, error: bookErr } = await createMoneyWriterClient().rpc('book_package', {
     p_actor: user.id,
     p_event_id: eventId,
@@ -713,6 +715,7 @@ export async function releasePackage(formData: FormData): Promise<{ status: 'ok'
 
   // The rows, the booking and the place it held, in one step; the database asks about payments again while it holds them.
   const admin = createMoneyWriterClient();
+  await tellIfThePlacesChange(eventId);
   const { data, error } = await admin.rpc('release_package', { p_actor: user.id, p_event_id: eventId, p_booking_id: bookingId });
   const said = (data ?? {}) as { status?: string; vendor_profile_id?: string | null };
   if (error || (said.status !== 'released' && said.status !== 'already')) {

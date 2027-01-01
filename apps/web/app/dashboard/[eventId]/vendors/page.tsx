@@ -157,6 +157,7 @@ import { isBookedStatus, isBookedView } from '@/lib/booked-status';
 import {
   buildShortlistFolders,
   COVER_TILE_PREFIX,
+  homeTileForRow,
   LOCKED_VENDOR_STATUSES,
   planGroupForCover,
   type ShortlistVendor,
@@ -2558,6 +2559,12 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     // no existing build pick · not decided above.
     // `proposeBuildFromQuotes` re-derives the SAME four conditions server-side
     // before it writes — this list only decides what the row SAYS.
+    /** What My list calls each supplier's service, and who has a shop here (only a shop sends a quote). */
+    const listNameOf = new Map(vendorRows.map((v) => {
+      const tile = homeTileForRow(v);
+      return [v.vendor_id, tile ? taxonomy.tileLabel[tile] : undefined] as const;
+    }));
+    const listShopOf = new Set(vendorRows.filter((v) => v.marketplace_vendor_id != null).map((v) => v.vendor_id));
     const quoteFillable: FillableCategory[] = !isExploreReplanEnabled()
       ? []
       : buildChildren
@@ -2570,6 +2577,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
                 vendorId: p.vendor_id,
                 name: p.marketplace_business_name ?? p.vendor_name ?? 'Supplier',
                 pricePhp: p.rolled_cost_php ?? p.total_cost_php ?? null,
+                service: listNameOf.get(p.vendor_id) ?? c.label,
+                typed: !listShopOf.has(p.vendor_id),
               })),
           }))
           .filter(

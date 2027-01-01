@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import PaymentOptionsSurface from '../payment-options/surface';
 import { BranchPanel } from '../shop/_components/branch-panel';
+import { readShopPageSeat } from '@/lib/shop-page-edit.server';
 import { loadDetailsData } from './details-data';
 import { DetailsScreen } from './_components/details-screen';
 import { shopGearBodyAlways } from '../shop/_components/shop-settings-body';
@@ -44,10 +45,11 @@ export default async function YourDetailsPage({
   // 🔢 ONE CHECKLIST, ONE COUNT (walk W1-B10): the "N of 6" here is Today's "Get your shop live" six — the same rail,
   // the same step-6 record, the same assembly (`shopSetupView`). A verified shop has no rail (Today folds nothing),
   // so neither surface counts; a refused read is said, never guessed.
-  const [d, rail, qrSaved] = await Promise.all([
+  const [d, rail, qrSaved, seat] = await Promise.all([
     loadDetailsData(supabase, profile),
     fetchVendorFirstStepsState(supabase, profile).catch(() => undefined),
     readTourSeen(supabase, user.id, SETUP_TOUR_KEY).catch(() => null),
+    readShopPageSeat(supabase, user.id),
   ]);
   const live =
     rail === undefined
@@ -59,6 +61,7 @@ export default async function YourDetailsPage({
   return (
     <DetailsScreen
       d={d}
+      seat={seat}
       live={live}
       payBody={<PaymentOptionsSurface searchParams={searchParams} embedded preloaded={d.pay} />}
       branchBody={<BranchPanel {...d.branch} />}

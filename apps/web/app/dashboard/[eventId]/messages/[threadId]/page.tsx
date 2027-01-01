@@ -18,7 +18,7 @@ import { interestLabeller } from '@/lib/thread-interest-labels.server';
 import { sendChatMessage, markThreadRead } from '@/lib/chat-actions';
 import { getThreadBlockState } from '@/lib/chat-block';
 import { withdrawInquiry } from '@/app/dashboard/[eventId]/messages/actions';
-import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
+import { nameForThread, namesForChatList, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
 import { canonicalServiceToPlanGroupId } from '@/lib/wedding-plan-groups';
 import { closingCopy } from '@/lib/thread-closing-copy';
 import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePaxWithSource } from '@/lib/pax';
@@ -529,10 +529,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
        that is already safe to print, and the avatar is its INITIALS, never the
        logo: a logo is exactly as identifying as the name it stands for. */
     const listNames = await supplierNamesRead;
-    const listDisplayNames = new Map<string, string>();
-    for (const t of listVisible) {
-      listDisplayNames.set(t.vendor_profile_id, nameForThread(listNames, t.thread_id).name);
-    }
+    const listDisplayNames = await namesForChatList(supabase, listNames, listVisible);
 
     const writerOf = await readHostsSideWriters(createAdminClient(), [...listLast.values()], user.id);
     for (const last of listLast.values()) last.by = writerOf(last);

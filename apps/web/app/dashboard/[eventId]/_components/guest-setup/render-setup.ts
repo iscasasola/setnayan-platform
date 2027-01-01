@@ -20,7 +20,7 @@ import type { HeadcountView } from './guest-setup-rows';
 
 const ROUTER = { push() {}, replace() {}, refresh() {}, prefetch() {}, back() {}, forward() {} };
 
-export const HEADCOUNT_OPEN: HeadcountView = { locked: false, attending: 3, heads: 3 };
+export const HEADCOUNT_OPEN: HeadcountView = { locked: false, attending: 3, heads: 3, planned: null };
 
 export async function renderSetup(
   opts: { getIn?: GetIn; headcount?: Partial<HeadcountView> } = {},

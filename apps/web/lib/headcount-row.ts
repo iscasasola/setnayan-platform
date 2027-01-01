@@ -29,6 +29,15 @@ export function headcountLockedLine(heads: number | null): string {
     ? `Locked at ${heads} heads. Your suppliers price for it; guests can no longer reply.`
     : 'Locked. Guests can no longer reply.';
 }
+/**
+ * 🔢 WHY THE NUMBER IS BIGGER THAN WHO SAID YES. The list locks at the bigger of the two: the guest count the hosts planned,
+ * or who is coming (`finalizeGuestList`, lib/pax.ts). When the plan set it, the card and the confirm say so in one line —
+ * "Lock at 40 heads?" over 15 yeses gave no reason. Null when the list itself set the number, or the yeses were not read.
+ */
+export function plannedCountLine(v: { heads: number | null; attending: number | null; planned: number | null }): string | null {
+  if (v.heads === null || v.attending === null || v.heads !== v.planned || v.heads <= v.attending) return null;
+  return `${v.attending} said yes. You planned ${v.heads}, and the list locks at the bigger number.`;
+}
 export const FINALIZE_NOW_LABEL = 'Lock guest list';
 
 /** The one confirmation (owner: *"a confirmation Finalize | Not Now"*). It never says "cannot be undone":

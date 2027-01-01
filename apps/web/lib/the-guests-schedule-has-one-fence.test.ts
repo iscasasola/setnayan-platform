@@ -249,7 +249,7 @@ test('A5 · the guests’ live header refetches by the same rule', () => {
   const widget = stripComments(readFileSync(path.join(WEB, 'app/[slug]/_components/schedule-widget.tsx'), 'utf8'));
   const mounts = widget.match(/<RunOfShowHeader\b[^>]*>/g) ?? [];
   assert.equal(mounts.length, 1, 'the guests’ schedule mounts the header once');
-  assert.match(mounts[0]!, /\sforGuests\s*\/>$/, 'the guests’ schedule mounts the header without forGuests');
+  assert.match(mounts[0]!, /\sforGuests(?:\s+onAnswer=\{day\.tell\})?\s*\/>$/, 'the guests’ schedule mounts the header without forGuests');
 });
 
 test('A6 · no guest route reaches for the whole timeline', () => {

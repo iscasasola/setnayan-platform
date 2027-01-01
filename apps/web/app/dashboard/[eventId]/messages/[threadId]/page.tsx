@@ -1072,6 +1072,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             threadId={threadId}
             initialMessages={streamMessages}
             moneyHidden={chatPins.streamMasked}
+            waitsForAnswer={thread.inquiry_status === 'pending'}
             mayAnswerQuotes={chatPins.mayAnswerQuotes}
             mayProposePrice={chatPins.mayProposePrice}
             currentUserId={user.id}

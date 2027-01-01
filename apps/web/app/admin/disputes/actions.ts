@@ -1,5 +1,6 @@
 'use server';
 
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -285,6 +286,7 @@ export async function settleDepositDispute(formData: FormData) {
     other than the caller.
   */
   const sessionDb = await createClient();
+  await tellIfThisBookingIsAPlace(eventVendorId);
   const { data, error } = await sessionDb.rpc('settle_vendor_deposit_dispute', {
     p_event_vendor_id: eventVendorId,
     p_outcome: outcome,
@@ -447,6 +449,7 @@ export async function settlePaymentDispute(formData: FormData) {
   // auth.uid() — the service-role client carries no user and would be refused
   // on every call (lib/admin-gated-rpc-needs-a-session.test.ts).
   const sessionDb = await createClient();
+  await tellIfThisBookingIsAPlace(pay.vendor_id);
   const { data, error } = await sessionDb.rpc('settle_vendor_payment_dispute', {
     p_payment_id: paymentId,
     p_outcome: outcome,

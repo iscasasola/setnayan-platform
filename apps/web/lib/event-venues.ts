@@ -56,6 +56,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments } from '@/lib/booked-by-payment';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { PUBLIC_R2_BUCKET } from '@/lib/r2-client-ref';
 import { isPubliclyVisible } from '@/lib/vendor-visibility';
@@ -291,6 +292,9 @@ export type VenueBookingRow = {
   marketplace_vendor_id?: string | null;
   linked_vendor_profile_id?: string | null;
 };
+
+/** The same rows with their payments, as `BOOKED_BY_PAYMENT_EMBED` reads them in the one select. */
+export type VenueBookingRows = Array<VenueBookingRow & { vendor_id: string; vendor_payments?: ReadonlyArray<{ payment_refused_at?: string | null }> | null }>;
 
 /** A recorded location (manual supplier · directory · supplier profile). */
 export type PlaceRecord = {
@@ -639,7 +643,7 @@ export async function loadVenueBookings(
     const { data, error } = await admin
       .from('event_vendors')
       .select(
-        'vendor_id, category, status, vendor_name, updated_at, manual_vendor_id, source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id',
+        `vendor_id, category, status, vendor_name, updated_at, manual_vendor_id, source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id, ${BOOKED_BY_PAYMENT_EMBED}`,
       )
       .eq('event_id', eventId)
       .is('archived_at', null)
@@ -649,7 +653,8 @@ export async function loadVenueBookings(
     if (error || !data) return applyVenueChoices(none, await choicesRead, eventId);
 
     // Pick first, then look up the location of just the (at most two) winners.
-    const rows = data as VenueBookingRow[];
+    // 💸 A venue the hosts added by hand is booked once a payment is logged (owner 2026-10-20), and no longer when it is taken back.
+    const rows = withEmbeddedPayments(data as unknown as VenueBookingRows);
     const won = pickVenueBookingRows(rows);
     const winners = [won.ceremony, won.reception].filter((r): r is VenueBookingRow => r != null);
     const ids = (f: (r: VenueBookingRow) => (string | null | undefined)[]) => [

@@ -80,6 +80,19 @@ const CASES: Record<string, () => void> = {
     const e = tables.events!.at(-1)!.event_id as string;
     tables.event_vendors!.push(booking(e, 'venue', 'Old House', { archived_at: '2026-12-02' }), booking(e, 'venue', 'Maybe House', { status: 'considering' }), booking(e, 'catering', 'Lab Kitchen'));
   },
+  'a hand-added venue with a logged payment': () => {
+    const e = tables.events!.at(-1)!.event_id as string;
+    tables.event_vendors!.push(booking(e, 'venue', 'Paid House', { status: 'considering', vendor_payments: [{ payment_refused_at: null }] }), booking(e, 'religious_venue', 'Refused Church', { status: 'shortlisted', vendor_payments: [{ payment_refused_at: '2026-12-03' }] }));
+  },
+  'a paid venue, but Enter your own': () => {
+    const e = tables.events!.at(-1)!.event_id as string;
+    tables.event_vendors!.push(booking(e, 'venue', 'Paid House', { status: 'considering', vendor_payments: [{ payment_refused_at: null }] }));
+    tables.invitation_widgets!.push(own(e));
+  },
+  'a shop found on Setnayan is booked by its yes, not by a payment': () => {
+    const e = tables.events!.at(-1)!.event_id as string;
+    tables.event_vendors!.push(booking(e, 'venue', 'Shop Hall', { status: 'considering', marketplace_vendor_id: 'shop', vendor_payments: [{ payment_refused_at: null }] }));
+  },
   'two booked: the one touched last': () => {
     const e = tables.events!.at(-1)!.event_id as string;
     tables.event_vendors!.push(booking(e, 'venue', 'First House'), booking(e, 'venue', 'Second House', { updated_at: '2026-12-09' }));
@@ -127,6 +140,8 @@ test('a list says the same places as the page, case by case', async () => {
   assert.deepEqual(names('Enter your own'), [['Typed Church', '2 Typed St'], ['Typed Hall', '1 Typed St']]);
   assert.equal(names('both the same place').length, 1);
   assert.deepEqual(names('a contact card of another event')[1], ['Lake House', null]);
+  assert.deepEqual(names('a hand-added venue with a logged payment'), [['Typed Church', '2 Typed St'], ['Paid House', null]], 'paid is booked; a payment the supplier refused is not');
+  for (const typed of ['a paid venue, but Enter your own', 'a shop found on Setnayan is booked by its yes, not by a payment']) assert.deepEqual(names(typed)[1], ['Typed Hall', '1 Typed St'], typed);
   assert.deepEqual(names('an archived row, a considered one and another category')[1], ['Typed Hall', '1 Typed St']);
 });
 

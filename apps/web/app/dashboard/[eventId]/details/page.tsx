@@ -35,7 +35,8 @@ import {
   papicLabel,
 } from '@/lib/event-answers';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
-import { pickVenueBookingRows, type VenueBookingRow } from '@/lib/event-venues';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments } from '@/lib/booked-by-payment';
+import { pickVenueBookingRows, type VenueBookingRow, type VenueBookingRows } from '@/lib/event-venues';
 import { planGroupLabelForCategory } from '@/lib/lock-impact-inputs';
 import { CEREMONY_LABEL, VENUE_LABEL, titleCase } from '@/lib/personalized-menu';
 import { CEREMONY_VENUE_SETTING_SHORT_LABEL } from '@/lib/venue-settings';
@@ -271,12 +272,12 @@ export default async function EventDetailsPage({
             .from('event_vendors')
             .select(
               'vendor_id, category, status, vendor_name, updated_at, archived_at, manual_vendor_id, ' +
-                'source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id',
+                `source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id, ${BOOKED_BY_PAYMENT_EMBED}`,
             )
             .eq('event_id', eventId)
             .is('archived_at', null);
           if (error) throw new Error(error.message);
-          return (data ?? []) as unknown as (VenueBookingRow & { vendor_id: string })[];
+          return (data ?? []) as unknown as VenueBookingRows;
         })(),
       ),
       settle(fetchScheduleBlocks(supabase, eventId)),
@@ -328,7 +329,7 @@ export default async function EventDetailsPage({
   // The governed facts (kind · date · guest estimate) lock to support once any
   // supplier is confirmed — the same rule `GovernedFields` enforces.
   const bookingLocks = lockedSuppliers.length > 0;
-  const venuesWon = vendorsRead.ok ? pickVenueBookingRows(vendorsRead.v) : { ceremony: null, reception: null };
+  const venuesWon = vendorsRead.ok ? pickVenueBookingRows(withEmbeddedPayments(vendorsRead.v)) : { ceremony: null, reception: null };
 
   // ── The look (as drafted) ─────────────────────────────────────────────────
   // 💎 Part by part (owner 2026-10-22): "Event Pro · Active" is everything; a Pro theme is gate 13 — the Style part's,

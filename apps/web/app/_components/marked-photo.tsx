@@ -2,6 +2,7 @@ import { PHOTO_ARRIVES } from '@/lib/photo-arrives';
 import Image from 'next/image';
 import { displayAspectAllowed, type FrameShape } from '@/lib/photo-mark-geometry';
 import { framedImageStyle } from '@/lib/photo-frame-display';
+import { framedImageStyleInAnyBox } from '@/lib/photo-frame-any-box';
 
 /**
  * A MARKED supplier photo, drawn so its mark is never cropped off (controller
@@ -18,12 +19,16 @@ import { framedImageStyle } from '@/lib/photo-frame-display';
  * `displayAspect` is the DESIGNED aspect of the slot (w/h at the phone width);
  * `the-mark-is-never-cropped-off.test.ts` holds every supplier-photo display
  * to declaring it.
+ *
+ * `boxFollowsScreen`: the slot has no one aspect (the shop page's hero is upright on a phone and wide on a computer).
+ * A framed photo is then placed in the box's own units, never stretched into the declared aspect.
  */
 export function MarkedPhoto({
   src,
   alt,
   frame = 'square',
   displayAspect,
+  boxFollowsScreen = false,
   sizes,
   priority,
   className = '',
@@ -32,6 +37,7 @@ export function MarkedPhoto({
   alt: string;
   frame?: FrameShape;
   displayAspect: number;
+  boxFollowsScreen?: boolean;
   sizes?: string;
   priority?: boolean;
   className?: string;
@@ -40,6 +46,15 @@ export function MarkedPhoto({
   // place is DERIVED from it (keep the frame, widen; cut from the top when the
   // original runs out), which keeps the frame's mark square in view at any
   // aspect — no blurred fill needed.
+  const placed = boxFollowsScreen ? framedImageStyleInAnyBox(src, frame) : null;
+  if (placed) {
+    return (
+      <span className="absolute inset-0 block overflow-hidden [container-type:size]">
+        {/* object-cover: a browser without container units fills the box unstretched. */}
+        <Image {...PHOTO_ARRIVES} src={src} alt={alt} fill sizes={sizes} priority={priority} className={`object-cover ${className}`} style={placed} data-framed="" />
+      </span>
+    );
+  }
   const framed = framedImageStyle(src, frame, displayAspect);
   if (framed) {
     return <Image {...PHOTO_ARRIVES} src={src} alt={alt} fill sizes={sizes} priority={priority} className={className} style={framed} data-framed="" />;

@@ -416,8 +416,8 @@ function Designer({
                     <ShapeCards ids={o.shapes.filter((k) => BQ_SHAPES[k].g)} on={config.shape} onPick={setShape} />
                   </Sec>
                 ) : null}
-                <Sec title="Where is the wedding?">
-                  <div className={css.pills} role="radiogroup" aria-label="Where is the wedding?">
+                <Sec title="Where is the event?">
+                  <div className={css.pills} role="radiogroup" aria-label="Where is the event?">
                     {(Object.keys(BQ_SETTINGS) as (keyof typeof BQ_SETTINGS)[]).map((k) => (
                       <PillBtn key={k} on={config.setting === k} label={BQ_SETTINGS[k]} onClick={() => patch({ setting: k })} />
                     ))}

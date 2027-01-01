@@ -115,7 +115,7 @@ export function DetailsScreen({
       <section className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-32 sm:px-6" data-supplier-details="">
         {/* ‹ + the title, the one pinned row (final check B18). Risen from the avatar, the layer's head names it instead. */}
         <ToolPin route="/vendor-dashboard/profile" inPlace title="Your details" />
-        <ShopSegments on="details" figures={detailsFigures({ verified: d.isVerified, docsIn: d.verifyMeasured ? d.docsIn : null, docsTotal: d.docsTotal, done: count ? count.done : null, of: count ? count.of : null, steps: live !== null })} gearBody={gearBody} />
+        <ShopSegments on="details" figures={detailsFigures({ verified: d.isVerified, docsIn: d.verifyMeasured ? d.docsIn : null, docsTotal: d.docsTotal, done: count ? count.done : null, of: count ? count.of : null, steps: live !== null, papers: seat.owned })} gearBody={gearBody} />
         <div>
           <p className="text-[15px] text-ink" data-details-line="" aria-live="polite">
             {seat.manages ? (

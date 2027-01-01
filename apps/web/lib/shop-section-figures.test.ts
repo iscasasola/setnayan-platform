@@ -4,6 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { analyticsFigures, changeWord, detailsFigures, galleryFigures, pageFigures, promoteFigures } from './shop-section-figures';
 
 test('Details — verified · documents in · details done', () => {
@@ -15,6 +16,14 @@ test('Details — verified · documents in · details done', () => {
   ]);
   assert.ok(f.every((x) => x.hot), 'what waits on the shop is the brand colour');
   assert.ok(detailsFigures({ verified: true, docsIn: 4, docsTotal: 4, done: 6, of: 6 }).every((x) => !x.hot));
+});
+
+test('Details — the papers are between the owner and Setnayan: nobody else gets their figure, not even an unread one', () => {
+  const keys = (papers?: boolean) => detailsFigures({ verified: true, docsIn: null, docsTotal: 4, done: 6, of: 6, papers }).map((x) => x.key);
+  assert.deepEqual(keys(), ['verified', 'docs', 'done']);
+  assert.deepEqual(keys(true), ['verified', 'docs', 'done']);
+  assert.deepEqual(keys(false), ['verified', 'done']);
+  assert.match(readFileSync('app/vendor-dashboard/profile/_components/details-screen.tsx', 'utf8'), /papers: seat\.owned \}\)/);
 });
 
 test('Page — opened · reviews · rating; no reviews = "New", an unread count = "—"', () => {

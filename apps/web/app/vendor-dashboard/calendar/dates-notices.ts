@@ -18,6 +18,8 @@ export const DATES_NOTICES: Readonly<Record<string, { tone: SupplierOutcomeTone;
   waitlist_notified: { tone: 'ok', text: 'Told them — the clients waiting know the date is open.' },
   waitlist_settings_saved: { tone: 'ok', text: 'Waiting list saved.' },
   waitlist_picked: { tone: 'ok', text: 'Picked — they hold their place for that date.' },
+  waitlist_picked_untold: { tone: 'note', text: 'Picked — they hold their place for that date. We couldn’t send them the notice, so please tell them.' },
+  waitlist_taken: { tone: 'note', text: 'Someone in your shop just picked that client. Nothing else changed.' },
   waitlist_full: { tone: 'note', text: 'That date’s waiting list is full. Raise how many a date to pick more.' },
   waitlist_not_in_plan: { tone: 'note', text: 'A waiting list comes with the paid plans. Nothing changed.' },
   waitlist_none: { tone: 'note', text: 'No one is waiting on that date yet.' },
@@ -40,10 +42,10 @@ export const DATES_NOTICES: Readonly<Record<string, { tone: SupplierOutcomeTone;
 };
 
 /**
- * The outcomes that are NOT a save — every `bad` one, and the four `note`s that say nothing happened (a full waiting
+ * The outcomes that are NOT a save — every `bad` one, and the five `note`s that say nothing happened (a client just picked, a full waiting
  * list, a plan without one, nobody waiting, a closure already taken off). `capacity_clamped` is a note too, but it DID save (at the most a day).
  */
-const NOTHING_HAPPENED = new Set(['waitlist_full', 'waitlist_not_in_plan', 'waitlist_none', 'block_gone']);
+const NOTHING_HAPPENED = new Set(['waitlist_full', 'waitlist_taken', 'waitlist_not_in_plan', 'waitlist_none', 'block_gone']);
 
 /** The sentence for a calendar outcome that did not save, or null when it saved (or is not a calendar outcome). */
 export function datesRefusal(notice: string | null): string | null {

@@ -40,7 +40,7 @@ import {
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { bookingWindowFromForm } from '@/lib/booking-window';
 import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
-import { canManageVendor, resolveVendorStanding } from '@/lib/vendor-role';
+import { canManageVendor, resolveVendorStandingForProfile } from '@/lib/vendor-role';
 import { linkServiceHalls } from '@/lib/service-card-save-parts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -125,7 +125,7 @@ async function requireShopOwner(formData: FormData) {
 async function requireShopManager(formData: FormData, fail: (notice: string) => never = (n) => backToCalendar(formData, n)) {
   const shop = await requireVendor();
   if (shop.profile.user_id === shop.user.id) return shop;
-  const standing = await resolveVendorStanding(shop.supabase, shop.user.id).catch(() => null);
+  const standing = await resolveVendorStandingForProfile(shop.supabase, shop.user.id, shop.profile.vendor_profile_id, { ownsIt: false }).catch(() => null);
   if (!standing) return fail('save_failed');
   if (!canManageVendor(standing.role)) return fail('managers_only');
   return shop;
@@ -593,17 +593,11 @@ export async function pickWaitlistCouple(formData: FormData): Promise<void> {
   ).waitlistAcceptances;
   const unlimited = !Number.isFinite(planCap);
 
-  // Cap: how many already picked (accepted) for this date.
-  const { count, error: countErr } = await supabase
-    .from('vendor_date_waitlist')
-    .select('waitlist_id', { count: 'exact', head: true })
-    .eq('vendor_profile_id', vp)
-    .eq('requested_date', requestedDate)
-    .not('accepted_at', 'is', null);
-  // D-6 (supplier audit 2026-11-17): a REFUSED count is not 0 — `count ?? 0` let a pick past the cap. Fail closed.
-  if (countErr || count == null) backToCalendar(formData, 'save_failed');
-  if (!unlimited && (count ?? 0) >= cap) backToCalendar(formData, 'waitlist_full');
-
+  // ⚖ READ THE NEXT CLIENT, THEN COUNT — in this order. The mark below lands only on this one row while it is unpicked.
+  // Two people pressing at once read the same row: one marks it, the other marks nothing. Whoever reads the client AFTER
+  // that one reads them because the mark is already there, so the count below has it — and the shop's number holds.
+  // ⚠ This holds only while nobody picks out of turn. Whoever adds "pick this one" must move the number into the mark's
+  // own statement (a function in the database).
   // Pick the next couple in line (oldest interest) that isn't picked yet.
   // `user_id` comes back too — it is who the pick HAPPENED TO, and the reason
   // this action can tell them at all.
@@ -621,6 +615,17 @@ export async function pickWaitlistCouple(formData: FormData): Promise<void> {
   if (nextErr) backToCalendar(formData, 'save_failed');
   if (!next) backToCalendar(formData, 'waitlist_none');
 
+  // Cap: how many already picked (accepted) for this date.
+  const { count, error: countErr } = await supabase
+    .from('vendor_date_waitlist')
+    .select('waitlist_id', { count: 'exact', head: true })
+    .eq('vendor_profile_id', vp)
+    .eq('requested_date', requestedDate)
+    .not('accepted_at', 'is', null);
+  // D-6 (supplier audit 2026-11-17): a REFUSED count is not 0 — `count ?? 0` let a pick past the cap. Fail closed.
+  if (countErr || count == null) backToCalendar(formData, 'save_failed');
+  if (!unlimited && (count ?? 0) >= cap) backToCalendar(formData, 'waitlist_full');
+
   const picked = next as { waitlist_id: string; user_id: string | null };
 
   // The row is the client's own, so a shop's session can read it and never write it (`lib/vendor-waitlist.ts`): the one
@@ -634,7 +639,8 @@ export async function pickWaitlistCouple(formData: FormData): Promise<void> {
     .in('status', ['pending', 'notified'])
     .is('accepted_at', null)
     .select('waitlist_id');
-  if (error || !stamped?.length) backToCalendar(formData, 'save_failed');
+  if (error) backToCalendar(formData, 'save_failed');
+  if (!stamped?.length) backToCalendar(formData, 'waitlist_taken');
 
   /*
     🔴 AND NOW THE COUPLE IS TOLD. Until 2026-08-29 this action stamped
@@ -653,6 +659,7 @@ export async function pickWaitlistCouple(formData: FormData): Promise<void> {
     is REPORTED, never silently discarded — a swallowed error here is how the
     silence came back.
   */
+  let told = false;
   if (picked.user_id) {
     try {
       const admin = createAdminClient();
@@ -675,6 +682,9 @@ export async function pickWaitlistCouple(formData: FormData): Promise<void> {
         body: `You were on the waitlist and ${shop} has chosen you. Book it with them soon — they can hold it for only so long.`,
         // No shop page → Discover's supplier view (`/explore` retired into `/` 2026-11-12).
         relatedUrl: v?.business_slug ? `/${v.business_slug}` : '/?browse=1',
+        onRow: () => {
+          told = true;
+        },
       });
     } catch (e) {
       console.error('[waitlist] pick notify failed:', String(e), {
@@ -685,7 +695,7 @@ export async function pickWaitlistCouple(formData: FormData): Promise<void> {
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidateScheduleSurfaces();
-  backToCalendar(formData, 'waitlist_picked');
+  backToCalendar(formData, told ? 'waitlist_picked' : 'waitlist_picked_untold');
 }
 
 /**

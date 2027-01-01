@@ -93,6 +93,8 @@ import { lockedShopOnMoments } from '@/lib/supplier-part-lock';
 import { lockedLine } from '@/lib/supplier-schedule-marks';
 import { chapterStage, chapterSuppliers, chapterWhere, gapWords, type Chapter } from '@/lib/schedule-chapters';
 import { dayList } from '@/lib/day-list';
+import { deriveRunOfShow } from '@/lib/run-of-show';
+import { blocksWithAClock } from '@/lib/supplier-schedule';
 import { DayList } from './day-list';
 import { EVERYONE, lensAllowed, type ViewLens } from '@/lib/schedule-view-as';
 import { ViewAsBody, ViewAsMenu } from './schedule-view-as';
@@ -331,6 +333,11 @@ export function ScheduleDay({
         .map((m) => ({ ...m, ...(overrides[m.block_id] ?? {}) })),
     [moments, added, overrides, gone, held, ch?.chapters],
   );
+  /** ▶ The part that was started, by the strip's own reader — null until one is, so the clock decides (`dayList`). */
+  const startedPart = useMemo(() => {
+    const run = isEventDay ? deriveRunOfShow(blocksWithAClock(merged).map((m) => ({ ...m, actual_start_at: null }))) : null;
+    return run && !run.notStarted ? { part: run.current ? { block_id: run.current.block_id, parent_block_id: run.current.parent_block_id ?? null } : null } : null;
+  }, [merged, isEventDay]);
   const topLevel = useMemo(() => merged.filter((m) => m.parent_block_id === null), [merged]);
   const partsOf = useMemo(() => {
     const map = new Map<string, DayMoment[]>();
@@ -1077,6 +1084,7 @@ export function ScheduleDay({
                 },
                 pickingOf: (id) => ch.picking[id] ?? [],
                 nowIso,
+                started: startedPart,
               });
               return (
                 <section key={dateKey} aria-label={dayHeading(dateKey)} data-day-list-day={dateKey}>

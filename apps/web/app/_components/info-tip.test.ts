@@ -98,6 +98,20 @@ test('it renders its own visible label beside the (i) — never a lone circle', 
   assert.match(heading, /^<div[^>]*><h2>Your inspirations<\/h2>/, 'a heading label gets a block wrapper');
 });
 
+test('with a labelNode the (i) is named by the words on the screen, never by a hand-copied label', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { InfoTip } = await import('./info-tip');
+  const draw = (props: object) => renderToStaticMarkup(React.createElement(InfoTip as never, props, 'x'));
+  const html = draw({ label: 'Tidies off your list', labelNode: React.createElement(React.Fragment, null, 'Tidies ', 'Ana’s debut', ' off your list') });
+  const [btn, words] = html.match(/aria-labelledby="([^"]+)"/)![1]!.split(' ');
+  assert.match(html, new RegExp(`<button[^>]*id="${btn}"[^>]*aria-label="About"`));
+  assert.match(html, new RegExp(`id="${words}"[^>]*>Tidies Ana’s debut off your list<`));
+  assert.match(draw({ label: 'x', labelNode: 'y', labelId: 'mine' }), /aria-labelledby="[^" ]+ mine"/);
+  const named = draw({ label: 'x', labelNode: 'y', ariaLabel: 'About your guest count' });
+  assert.match(named, /aria-label="About your guest count"/);
+  assert.doesNotMatch(named, /aria-labelledby/);
+});
+
 test('the mood board renders the shared InfoTip; its local copy is gone', () => {
   const dir = join(__dirname, '..', 'dashboard', '[eventId]', 'studio', 'mood-board');
   // The board lives in one component since Details part 3 (its page and the Maker draw it).

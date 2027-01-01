@@ -13,6 +13,7 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { BranchManager } from '@/app/vendor-dashboard/_components/branch-manager';
 import { BranchRequestsView } from '@/app/admin/verify/_components/branch-requests';
 import type { InlineDocsPayload } from '@/app/vendor-dashboard/shop/inline-docs-actions';
+import { mainShopTinLine } from '@/lib/vendor-branch-papers';
 import type { VendorBranchView } from '@/lib/vendor-branches';
 import type { WaitingBranchRequest } from '@/lib/vendor-branch-review.server';
 
@@ -139,6 +140,7 @@ const ADMIN: WaitingBranchRequest[] = [
     submittedAt: '2026-12-08T03:00:00Z',
     shopName: 'Liwanag Lights and Sound',
     paperKeys: { bir_2303: FILED.bir_2303.r2_key, mayors_permit: FILED.mayors_permit.r2_key },
+    tinLine: mainShopTinLine({ bir_2303: { evidence: { model: { registrationNumber: '210-334-871-000', tin: null, unsure: [], couldNotRead: [] } } } }, 'team'),
   },
 ];
 

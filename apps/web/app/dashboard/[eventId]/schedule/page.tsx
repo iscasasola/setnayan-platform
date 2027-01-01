@@ -612,7 +612,6 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   // The live run-of-show strip is drawn ON THE DAY only (prototype: "one live
   // strip on the day"); before it the page is for planning.
   const isEventDay = clock.theDayOpen;
-  const eventDateKey = eventDate ? eventDate.slice(0, 10) : null;
   // 🔢 W4 B4: the ONE days-to-go calculation (`daysToGoCount`) — the same number Home prints.
   // 📅 The day the hosts chose. The moments still stand on the stored date; the words and the count do not.
   const knownDay = knownEventDay(eventDate, eventRow?.event_date_precision);
@@ -1096,7 +1095,9 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
             {...(initialLens ? { initialLens } : {})}
             eventId={eventId}
             eventType={eventRow?.event_type ?? null}
-            eventDateKey={eventDateKey}
+            // Only a day somebody chose is drawn or offered; a month alone is said as the month.
+            eventDateKey={knownDay}
+            notADay={!knownDay && eventDate && dateWords ? { key: eventDate.slice(0, 10), words: dateWords } : null}
             moments={dayMoments}
             requests={dayRequests}
             // A2-I1: a refused requests read is said in the sheet, never "Nothing waiting".

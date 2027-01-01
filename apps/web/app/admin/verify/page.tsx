@@ -2472,15 +2472,6 @@ function VouchControls({
 }
 
 /**
- * Where this shop's Verified badge stands against its deadline — so the
- * reviewer sees a lapse the day it happens, not when a supplier writes in.
- * Says nothing when there is no deadline to speak of.
- *
- * ⚖ A LAPSE IS THE BADGE ONLY (owner 2026-09-11 · Q5): the line says so in the
- * same breath, because the natural misreading of "badge off" on an admin desk
- * is "the shop is down", and it is not.
- */
-/**
  * A renewal's two days, on its card: the one the shop's approval runs to, and the one an Approve gives. The queue stays
  * first come, first served (the shop is told its place in it, `lib/verify-queue.ts`), so a near day is marked here.
  */
@@ -2509,6 +2500,15 @@ function RenewalDates({ dueAt }: { dueAt: string }) {
 /** A waiting renewal is marked with its days left from here on. */
 const RENEWAL_MARK_DAYS = 14;
 
+/**
+ * Where this shop's Verified badge stands against its deadline — so the
+ * reviewer sees a lapse the day it happens, not when a supplier writes in.
+ * Says nothing when there is no deadline to speak of.
+ *
+ * ⚖ A LAPSE IS THE BADGE ONLY (owner 2026-09-11 · Q5): the line says so in the
+ * same breath, because the natural misreading of "badge off" on an admin desk
+ * is "the shop is down", and it is not.
+ */
 function BadgeDeadlineLine({
   verificationState,
   deadline,

@@ -12,6 +12,11 @@
 --      hosts did, 'ended' = the question was open when the booking ended.
 --   2. The COMMENT says so.
 -- A supplier booked again after that by a real yes has a booked status already, so this function does not touch it, as before.
+--
+-- PART TWO, at the end: who reads what ended a booking. `booking_end_asks` is read by the hosts and their coordinator, the answers
+-- to a new date by the hosts alone, so a coordinator could not read that a new date released a supplier. Now both tables are read
+-- by the same people of the event, and both stay closed where the seat's Suppliers part is closed. A shop and an admin: as before.
+-- Nobody writes here: every write is a function, which still asks for a host.
 
 CREATE OR REPLACE FUNCTION public.event_vendor_booked_by_payment_catch_up()
 RETURNS TRIGGER
@@ -66,3 +71,14 @@ COMMENT ON FUNCTION public.event_vendor_booked_by_payment_catch_up() IS
   'When such a payment lands on a hand-added row the couple''s Approve already bonded to the claimed shop (shop set, the '
   'couple''s own card kept), its stored status moves from considering/shortlisted to contracted, so the day-of room, the claim scanner and the guests'' stubs read what the '
   'couple reads. Never a Setnayan-found shop; never a booking that ended; never refuses the payment. 20271417500487.';
+
+-- PART TWO ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+DROP POLICY IF EXISTS event_date_change_answers_read ON public.event_date_change_answers;
+CREATE POLICY event_date_change_answers_read ON public.event_date_change_answers FOR SELECT TO authenticated USING (
+  event_id IN (SELECT public.current_couple_or_coordinator_event_ids())
+  OR vendor_profile_id IN (SELECT public.current_vendor_ids())
+  OR vendor_profile_id IN (SELECT public.current_vendor_profile_ids())
+  OR (SELECT public.is_admin()));
+DROP POLICY IF EXISTS pt_read_event_date_change_answers ON public.event_date_change_answers;
+CREATE POLICY pt_read_event_date_change_answers ON public.event_date_change_answers AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (event_id NOT IN (SELECT public.seat_closed_event_ids('vendors')) OR vendor_profile_id IN (SELECT public.current_vendor_profile_ids()) OR vendor_profile_id IN (SELECT public.current_vendor_ids()));

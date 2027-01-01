@@ -2838,7 +2838,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             <DatePlaceLine
               eventId={eventId}
               facts={shellFacts}
-              changeAsked={openDateChange.ok && openDateChange.view != null}
+              // The word opens the sheet, and the sheet is the hosts'. A coordinator reads each answer on the booked rows.
+              changeAsked={viewer.isCouple && openDateChange.ok && openDateChange.view != null}
               priced={pricedPickIds}
             />
           }

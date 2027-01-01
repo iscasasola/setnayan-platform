@@ -37,6 +37,7 @@ import type { DateSheetData, FactSheetData, FactSheetKey, PlaceSheetData } from 
 import { loadYourEvent } from '../../launch/_components/details-your-event-load';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
 import { regionLabel } from '@/lib/region-source';
+import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { cleanDateMonths } from '@/lib/event-date-options';
 
 const NOT_OPENED = 'This could not be opened just now. Nothing was changed — close it and try again in a moment.';
@@ -53,7 +54,10 @@ export async function openFactSheet(
     } = await supabase.auth.getUser();
     if (!user) return { ok: false, error: 'Please sign in again.' };
     const [viewer, profile] = await Promise.all([fetchEventViewer(supabase, eventId, user.id), resolveProfileByEvent(eventId)]);
-    if (!viewer.isCouple || !surfaceEnabled(profile, 'website')) return { ok: false, error: 'Only the couple can change the date and the place.' };
+    if (!viewer.isCouple || !surfaceEnabled(profile, 'website')) {
+      const words = await eventWordsForEvent(eventId).catch(() => null);
+      return { ok: false, error: `Only ${words?.theOrganizer ?? 'the hosts'} can change the date and the place.` };
+    }
 
     const draft = await readHubDraft(supabase, eventId).catch(() => null);
     const drafted = (draft?.events ?? {}) as Record<string, unknown>;

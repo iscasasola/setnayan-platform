@@ -5,12 +5,18 @@
  * ended (both sides agreed, Setnayan ended it, or a new date released it), its payments stay on record and one more books nothing.
  * Every ending here is the real one: the hosts, the shop and the admin press the functions the app calls.
  *
+ * And who reads what ended it: both tables are open to the same people of the event, and closed with their Suppliers part.
+ *
  * Run (from apps/web): tsx --test tests/db/an-ended-booking-stays-ended-when-a-payment-is-logged.db.test.ts
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
+import { COORDINATOR_AREAS, levelOfChoice, withArea, type ModeratorPermissions } from '../../lib/delegate-areas';
+import { areaCells, coordinatorSwitchWrites } from '../../lib/people-with-access';
 import { createReplayedDb, setAuthUid } from './replay-migrations';
+
+const seatOf = (areas: ModeratorPermissions['areas']): ModeratorPermissions => ({ edit_all: false, checkout: false, invite_hosts: false, remove_hosts: false, areas });
 
 let db: PGlite;
 before(async () => {
@@ -124,4 +130,55 @@ test('an ask that ended nothing leaves the rule as it was', async () => {
   await db.query(`UPDATE public.event_vendors SET status = 'shortlisted' WHERE vendor_id = $1`, [b.line]);
   await logs(b);
   assert.equal(await status(b), 'contracted');
+});
+
+test('who reads what ended a booking: the same people for both tables, and only reads', async () => {
+  const b = await joined();
+  const a = await asks(b);
+  await as(b.owner, 'authenticated', () => v<R>(`SELECT public.booking_end_answer($1,true,null) AS v`, [a]));
+  const c = await joined();
+  const q = (await newDate(c)).request_id!;
+  const [coord, helper, stranger] = [await person(), await person(), await person()];
+  for (const [who, role] of [[coord, 'wedding_planner_external'], [helper, 'viewer']] as const)
+    for (const event of [b.event, c.event]) {
+      await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1,$2,'coordinator')`, [event, who]);
+      await db.query(
+        `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1,$2,$3,now(),'{}'::jsonb)
+         ON CONFLICT (event_id, user_id) DO UPDATE SET role_subtype = EXCLUDED.role_subtype, accepted_at = now()`,
+        [event, who, role],
+      );
+    }
+  // The coordinator is a booked one: their seat is their shop's.
+  const studio = await v(`INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services) VALUES ($1,'A studio','Manila',ARRAY['planner_coordinator']::text[]) RETURNING vendor_profile_id AS v`, [coord]);
+  for (const event of [b.event, c.event])
+    await db.query(`INSERT INTO public.event_vendors (event_id, vendor_name, category, status, marketplace_vendor_id) VALUES ($1,'A studio','planner_coordinator','contracted',$2)`, [event, studio]);
+  const seat = (who: string, permissions: unknown) => db.query(`UPDATE public.event_moderators SET permissions_json = $2::jsonb WHERE user_id = $1`, [who, JSON.stringify(permissions)]);
+  const reads = (who: string) =>
+    as(who, 'authenticated', async () => ({
+      ends: await v<number>(`SELECT count(*)::int AS v FROM public.booking_end_asks WHERE event_vendor_id = $1`, [b.line]),
+      answers: await v<number>(`SELECT count(*)::int AS v FROM public.event_date_change_answers WHERE event_vendor_id = $1`, [c.line]),
+      request: await v<number>(`SELECT count(*)::int AS v FROM public.event_date_change_requests WHERE request_id = $1`, [q]),
+    }));
+  const OPEN = { ends: 1, answers: 1, request: 1 };
+  const SHUT = { ends: 0, answers: 0, request: 0 };
+  const booked = seatOf({ ...COORDINATOR_AREAS });
+  const switchedOff = coordinatorSwitchWrites(areaCells(booked), false).reduce((p, w) => withArea(p, w.area, levelOfChoice(w.choice)), booked);
+
+  await seat(coord, booked);
+  assert.deepEqual(await reads(coord), OPEN, 'the coordinator');
+  await seat(coord, switchedOff);
+  assert.deepEqual(await reads(coord), SHUT, 'the coordinator, closed');
+  await seat(helper, seatOf({ vendors: 'view' }));
+  assert.deepEqual(await reads(helper), OPEN, 'a helper with Suppliers');
+  await seat(helper, withArea(seatOf({ guest_list: 'view', vendors: 'view' }), 'vendors', null));
+  assert.deepEqual(await reads(helper), SHUT, 'a helper, Suppliers closed');
+  assert.deepEqual(await reads(stranger), SHUT, 'a stranger');
+  // Each of the two hosts is the other event's stranger; each shop reads its own.
+  assert.deepEqual([await reads(b.host), await reads(c.host)], [{ ...SHUT, ends: 1 }, { ...SHUT, answers: 1, request: 1 }]);
+  assert.deepEqual([await reads(b.owner), await reads(c.owner)], [{ ...SHUT, ends: 1 }, { ...SHUT, answers: 1, request: 1 }]);
+
+  // Reading is all: the coordinator neither writes an answer nor settles one.
+  await seat(coord, booked);
+  await assert.rejects(as(coord, 'authenticated', () => db.query(`UPDATE public.event_date_change_answers SET answer = 'dropped' WHERE event_vendor_id = $1`, [c.line])), /permission denied/);
+  await assert.rejects(as(coord, 'authenticated', () => db.query(`SELECT public.settle_event_date_change($1,'withdraw',NULL)`, [q])), /not_your_event/);
 });

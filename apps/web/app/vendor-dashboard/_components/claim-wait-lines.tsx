@@ -21,8 +21,8 @@ export function ClaimWaitLines({ read, left = null }: { read: ClaimWaitsRead; le
           <div key={c.requestId} className="flex items-start gap-3 py-3" data-claim-let-in="">
             <DoorOpen aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--m-slate-2)]" strokeWidth={1.75} />
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold text-ink">{said.title}</p>
-              <p className="mt-0.5 text-[13px] text-[color:var(--m-slate-2)]">{letInButWaitsLine(left ?? '')}</p>
+              <p className="text-sn-base font-semibold text-ink">{said.title}</p>
+              <p className="mt-0.5 text-sn-sm text-[color:var(--m-slate-2)]">{letInButWaitsLine(left ?? '')}</p>
               <div className="mt-2">
                 <ActionButton tone="brand" main icon={<ArrowRight aria-hidden strokeWidth={1.9} />} label="Add them now" href={said.relatedUrl} className="min-h-11" />
               </div>

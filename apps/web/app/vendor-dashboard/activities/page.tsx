@@ -8,6 +8,7 @@ import { offeredCatalogue, totalMinutes, type VendorActivity } from '@/lib/vendo
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { QuestionsSection } from './questions-section';
 import { startersForShopServices } from '@/lib/supplier-question-starters.server';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Your segments · Supplier' };
 
@@ -36,6 +37,9 @@ export default async function VendorActivitiesPage({
 }: {
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
+  const shut = await shopPageLock('Your segments');
+  if (shut) return shut;
+
   const sp = await searchParams;
   const supabase = await createClient();
   const user = await getCurrentUser();

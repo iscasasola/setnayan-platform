@@ -9,6 +9,7 @@ import { isMusicToolCategory, readVendorSongs } from '@/lib/songs';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readShareTargets } from '@/lib/service-share-targets.server';
 import { offerServiceInterest } from '../messages/[threadId]/actions';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Portfolio' };
 
@@ -47,6 +48,9 @@ export default async function YourCollectionsPage({
 }: {
   searchParams: Promise<{ ig_connected?: string; ig_error?: string }>;
 }) {
+  const shut = await shopPageLock('Portfolio');
+  if (shut) return shut;
+
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');

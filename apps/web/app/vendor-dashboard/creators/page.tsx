@@ -9,6 +9,7 @@ import { settledValue } from '@/lib/settled-read';
 import { fetchEligibleCreators, fetchVendorSentOffers } from '@/lib/creator-offers';
 import { fetchVendorCreatorRoi } from '@/lib/creator-analytics';
 import { CreatorsView } from './_components/creators-view';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Creators · Supplier' };
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,9 @@ export default async function VendorCreatorsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const shut = await shopPageLock('Creators');
+  if (shut) return shut;
+
   const search = await searchParams;
   const supabase = await createClient();
   const user = await getCurrentUser();

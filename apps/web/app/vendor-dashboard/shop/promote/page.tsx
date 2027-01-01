@@ -10,6 +10,7 @@ import { PromoteBody } from './_components/promote-body';
 import { myQrCodeOf, myQrHref } from '@/lib/supplier-qr-codes';
 import { routes } from '@/lib/routes';
 import { ToolFail } from '../../_components/tool-page';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Promote · Shop · Supplier' };
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,9 @@ export default async function ShopPromotePage({
 }: {
   searchParams: Promise<{ et?: string; cat?: string; mode?: string; gear?: string; print?: string; piece?: string }>;
 }) {
+  const shut = await shopPageLock('Promote');
+  if (shut) return shut;
+
   const search = await searchParams;
   // 🔳 An old link to one code (Today's "Open QR", a bookmark, a Shortlist pick) lands on that code's page in My QRs.
   const asked = myQrCodeOf(search.mode);

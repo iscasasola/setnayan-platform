@@ -9,6 +9,7 @@
  */
 
 import { manilaDayKey } from '@/lib/manila-clock';
+import type { MouseEvent } from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { FormRows, TypedRow } from '@/app/_components/form-row';
@@ -101,6 +102,7 @@ export function RecordCardFolds({
   onPriceType,
   onPriceKeep,
   onMoved,
+  onPay,
 }: {
   eventId: string;
   edit: SelfAddedSupplierPrefill;
@@ -126,6 +128,8 @@ export function RecordCardFolds({
   onPriceType: (t: string) => void;
   onPriceKeep: (t: string) => void;
   onMoved: () => void;
+  /** "Record a payment" pressed: the sheet keeps what was typed and closes before the payments open. */
+  onPay: (e: MouseEvent<HTMLAnchorElement>, href: string) => void;
 }) {
   const row = (last = false) => `px-0.5 ${last ? '' : 'border-b border-ink/10'}`;
   const keptTotal = Number(priceKept.replace(/,/g, ''));
@@ -239,6 +243,7 @@ export function RecordCardFolds({
             className={actionButtonClass('neutral', { extra: 'mt-2' })}
             data-tone="neutral"
             data-record-pay-door=""
+            onClick={(e) => onPay(e, `${routes.dashboard.vendors.workspace(eventId, edit.vendorId)}?tab=payments`)}
           >
             <Check aria-hidden className="h-4 w-4" strokeWidth={1.9} />
             <span className="lbl">Record a payment</span>

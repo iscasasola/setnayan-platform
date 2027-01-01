@@ -470,7 +470,7 @@ function DueNext({
     <div data-budget-due="">
       <div className={styles.ph}>
         <h2>Due next</h2>
-        {due === null ? null : <span className={`${styles.cnt} ${styles.num}`}>{formatCount(rows.length)}</span>}
+        {due === null || (suppliersClosed && rows.length === 0) ? null : <span className={`${styles.cnt} ${styles.num}`}>{formatCount(rows.length)}</span>}
       </div>
       {due === null ? (
         <div className={styles.fail} role="status" data-budget-unread="due">
@@ -480,7 +480,7 @@ function DueNext({
         </div>
       ) : rows.length === 0 ? (
         <div className={styles.empty} data-budget-due-none="">
-          {suppliersClosed ? SUPPLIERS_NOT_SHARED : 'Nothing is due.'}
+          {suppliersClosed ? 'Nothing is due that you can see.' : 'Nothing is due.'}
         </div>
       ) : (
         <>

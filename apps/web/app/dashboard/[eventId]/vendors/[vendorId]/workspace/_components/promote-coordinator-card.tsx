@@ -161,7 +161,7 @@ export async function PromoteCoordinatorCard({
   const offPlatform = isOffPlatformSupplier(vendor);
   // A coordinator added by hand has no email on the booking: the hosts type it here (walk, 1 Jan 2027).
   const canPromote =
-    !promotePartlyRefused &&
+    !promotePartlyRefused && vendor.booked &&
     plannerMayBeInvited({ booked: vendor.booked, name: vendor.vendor_name, email: vendor.contact_email, offPlatform }, allSeats, now);
 
   let threadId: string | undefined;

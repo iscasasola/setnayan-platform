@@ -1,7 +1,7 @@
 /**
  * Auto-completion mapping: structural signals → satisfied checklist tasks.
  * Deterministic; the load-bearing guard is the last test — every key the
- * reconcile can flip must be a real CHECKLIST_TEMPLATE key (catches typos that
+ * reconcile can flip must be a real template key, a wedding's or another event's (catches typos that
  * would silently never auto-complete).
  */
 import { test } from 'node:test';
@@ -17,6 +17,7 @@ import {
   type ChecklistSignals,
 } from './checklist-autocomplete';
 import { CHECKLIST_TEMPLATE } from './checklist';
+import { EVENT_TYPE_CHECKLIST_DEFS, GENERIC_EVENT_CHECKLIST_DEF } from './checklist-event-type-defs';
 
 function signals(p: Partial<ChecklistSignals>): ChecklistSignals {
   return {
@@ -119,10 +120,43 @@ test('no signals → nothing satisfied (never auto-checks blindly)', () => {
   assert.equal(computeSatisfiedChecklistKeys(signals({})).size, 0);
 });
 
-test('every auto-completable key is a real CHECKLIST_TEMPLATE key', () => {
-  const templateKeys = new Set(CHECKLIST_TEMPLATE.map((t) => t.key));
+/** Every task of every event that is not a wedding. */
+const OTHER_TASKS = [...Object.values(EVENT_TYPE_CHECKLIST_DEFS), GENERIC_EVENT_CHECKLIST_DEF].flatMap((d) => d.template);
+
+/** The ones only the host can tick: nothing the app holds says they are done, or the task asks for two things. */
+const BY_HAND = new Set([
+  'debut_court', 'debut_gown', 'debut_cotillion', 'debut_program',
+  'bday_favors',
+  'christ_parish', 'christ_godparents', 'christ_application', 'christ_seminar', 'christ_reception', 'christ_outfit',
+  'corp_objective', 'corp_av', 'corp_program', 'corp_giveaways', 'corp_tech_run',
+  'tourn_format', 'tourn_registration', 'tourn_officials', 'tourn_medic', 'tourn_awards', 'tourn_fixtures', 'tourn_close_reg',
+  'gr_mechanic', 'gr_keeper', 'gr_reveal_order',
+  'travel_destination', 'travel_docs', 'travel_transport', 'travel_insurance', 'travel_itinerary', 'travel_activities', 'travel_pack',
+  'celeb_purpose', 'celeb_program',
+  'date_where', 'date_book', 'date_when', 'date_extras',
+  'hang_where', 'hang_who', 'hang_when', 'hang_split',
+  'fun_documents', 'fun_schedule', 'fun_notify', 'fun_resting_place', 'fun_service', 'fun_transport', 'fun_memorial_cards',
+]);
+
+test('a debut with its list drafted and locked, caterer and band booked ticks those tasks — and no other', () => {
+  const s = computeSatisfiedChecklistKeys(signals({ confirmedCategories: new Set(['catering', 'band_dj']), hasGuests: true, guestListFinal: true }));
+  const debut = EVENT_TYPE_CHECKLIST_DEFS.debut!.template.map((t) => t.key).filter((k) => s.has(k));
+  assert.deepEqual(debut, ['debut_guest_list', 'debut_catering', 'debut_final_headcount']);
+  assert.ok(s.has('bday_entertainment'), 'a booked band is a birthday’s entertainment');
+  assert.ok(!computeSatisfiedChecklistKeys(signals({ confirmedCategories: new Set(['choir', 'religious_venue']) })).has('bday_entertainment'));
+  assert.ok(!computeSatisfiedChecklistKeys(signals({ confirmedCategories: new Set(['religious_venue']) })).has('debut_venue'));
+});
+
+test('every other event’s task is either ticked by what was done or named as the host’s own tick', () => {
+  for (const t of OTHER_TASKS) {
+    assert.notEqual(AUTO_COMPLETABLE_KEYS.has(t.key), BY_HAND.has(t.key), `"${t.key}" (${t.title}) is on neither list, or on both`);
+  }
+});
+
+test('every auto-completable key is a real template key', () => {
+  const templateKeys = new Set([...CHECKLIST_TEMPLATE, ...OTHER_TASKS].map((t) => t.key));
   for (const k of AUTO_COMPLETABLE_KEYS) {
-    assert.ok(templateKeys.has(k), `auto-completable key "${k}" is not in CHECKLIST_TEMPLATE`);
+    assert.ok(templateKeys.has(k), `auto-completable key "${k}" is in no event’s template`);
   }
 });
 

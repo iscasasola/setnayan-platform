@@ -109,7 +109,7 @@ export default async function SaveTheDatePage({ params }: Props) {
   const { data: event, error: eventError } = await supabase
     .from('events')
     .select(
-      'public_id, slug, display_name, event_date, event_date_precision, venue_name, venue_address, ceremony_type, secondary_ceremony_type, love_story, monogram_text, monogram_color, monogram_style, monogram_font_key, monogram_frame_key, monogram_custom_svg, monogram_uploaded_svg, monogram_motion_key, monogram_studio_config, role_palette, wax_seal_config, std_reveal_template, std_reveal_effects, std_invitation_launch_date, std_theme, std_film_date, std_film_venue_name, std_film_venue_city, std_film_ceremony_name, std_film_story, std_film_accent_hex, std_background, site_bg_color, invite_theme, std_media, our_photos, site_bg_music_enabled, site_bg_music_r2_key, landing_page_hero_image_url, date_candidates, date_mode, landing_page_visibility, std_launched_at, scheduled_launch_at',
+      'public_id, slug, display_name, event_date, event_date_precision, venue_name, venue_address, venue_latitude, venue_longitude, ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude, ceremony_type, secondary_ceremony_type, love_story, monogram_text, monogram_color, monogram_style, monogram_font_key, monogram_frame_key, monogram_custom_svg, monogram_uploaded_svg, monogram_motion_key, monogram_studio_config, role_palette, wax_seal_config, std_reveal_template, std_reveal_effects, std_invitation_launch_date, std_theme, std_film_date, std_film_venue_name, std_film_venue_city, std_film_ceremony_name, std_film_story, std_film_accent_hex, std_background, site_bg_color, invite_theme, std_media, our_photos, site_bg_music_enabled, site_bg_music_r2_key, landing_page_hero_image_url, date_candidates, date_mode, landing_page_visibility, std_launched_at, scheduled_launch_at',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -361,7 +361,7 @@ export default async function SaveTheDatePage({ params }: Props) {
   // Ceremony + reception venues auto-fill from the couple's FINALIZED bookings
   // (event_vendors). Each falls back to its manual override then the event venue.
   // (Same resolution as the live page.)
-  const finalizedVenues = await resolveStdFinalizedVenues(supabase, eventId);
+  const finalizedVenues = await resolveStdFinalizedVenues(supabase, eventId, event ?? {});
   const ceremonyVenue = finalizedVenues.ceremony ?? stdCeremonyName;
   const receptionVenue = finalizedVenues.reception ?? stdVenueName ?? event?.venue_name ?? null;
   const receptionCity = stdVenueCity ?? event?.venue_address ?? null;

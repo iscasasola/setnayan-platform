@@ -20,7 +20,7 @@
  * on any read error so the film simply falls back to manual / skips the beat.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { loadVenueBookings } from '@/lib/event-venues';
+import { loadVenueBookings, standingVenueBookings, type EventVenueColumns } from '@/lib/event-venues';
 
 export type StdFinalizedVenues = {
   /** Finalized ceremony venue name, or null when none is booked on platform. */
@@ -41,7 +41,9 @@ export type StdFinalizedVenues = {
 export async function resolveStdFinalizedVenues(
   admin: SupabaseClient,
   eventId: string,
+  /** The event's typed places: a paid venue with no address gives way to one that has (`standingVenueBookings`). */
+  event: EventVenueColumns = {},
 ): Promise<StdFinalizedVenues> {
-  const b = await loadVenueBookings(admin, eventId);
+  const b = standingVenueBookings(await loadVenueBookings(admin, eventId), event);
   return { ceremony: b.ceremony?.name ?? null, reception: b.reception?.name ?? null };
 }

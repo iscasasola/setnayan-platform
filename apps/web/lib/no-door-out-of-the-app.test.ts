@@ -347,6 +347,15 @@ const BOOKED_HANDOFF_BILL: ReadonlyMap<string, { count: number; why: string; gat
 
 const SHOP_CONTACT_READ_BILL: ReadonlyMap<string, { count: number; why: string }> = new Map([
   [
+    'lib/claim-access-wait.server.ts',
+    {
+      count: 1,
+      why:
+        'readSetupHoldOfShop asks whether the shop\'s basics are filled in (the same checklist its own layout asks) so ' +
+        'the notice to the SUPPLIER can say what is left. Only the names of the empty boxes leave the function, never a value.',
+    },
+  ],
+  [
     'app/dashboard/[eventId]/vendors/[vendorId]/review/page.tsx',
     { count: 1, why: 'server: `rowsAtAddress` compares it whole with the address on the couple’s own record; the page keeps the shop’s id, name and page address' },
   ],

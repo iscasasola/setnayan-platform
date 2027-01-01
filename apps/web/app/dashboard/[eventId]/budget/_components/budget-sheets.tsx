@@ -278,7 +278,7 @@ function SupplierView({
 
       {supplier.noAgreedTotal ? (
         <p className={styles.empty} data-budget-no-total="">
-          No agreed total yet, so nothing is owed. Agree on a price with the supplier in chat.
+          No agreed total yet, so nothing is owed. It shows here once a price is agreed.
         </p>
       ) : null}
 

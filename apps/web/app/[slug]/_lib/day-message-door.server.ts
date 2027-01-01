@@ -20,7 +20,8 @@ type On = { schedule: typeof readPublicSchedule; now?: () => number; pass?: type
  */
 export async function dayMessageDoorFor(admin: ReturnType<typeof createAdminClient>, event: DayMessageEvent, guestId: string, on: On): Promise<DayMessageTo | null> {
   const nowMs = (on.now ?? Date.now)();
-  if (!event.event_date || !eventClockNow(event, { nowMs }).theDayOpen) return null;
+  const clock = eventClockNow(event, { nowMs });
+  if (!event.event_date || !clock.theDayOpen) return null;
   try {
     const [session, schedule, to, off] = await Promise.all([
       (on.pass ?? readGuestSession)({ eventId: event.event_id }),
@@ -30,7 +31,7 @@ export async function dayMessageDoorFor(admin: ReturnType<typeof createAdminClie
     ]);
     if (session?.event_id !== event.event_id || session.guest_id !== guestId || schedule.scheduleUnreadable || to.error || off.error) return null;
     if ((off.data ?? []).length > 0) return null;
-    const nn = dayNowNext({ blocks: withoutBackstage(schedule.scheduleBlocks), eventTz: venueTimezone(event), nowMs, nowTrigger: isGuestNowTriggerEnabled() });
+    const nn = dayNowNext({ blocks: withoutBackstage(schedule.scheduleBlocks), eventTz: venueTimezone(event), nowMs, nowTrigger: isGuestNowTriggerEnabled(), closesMs: clock.closesMs });
     return liveOrder({ moment: dayMomentOf(nn), ticketHolder: true }).includes('message') ? asDayMessageTo(to.data) : null;
   } catch {
     return null;

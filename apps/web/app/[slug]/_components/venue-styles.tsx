@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { VENUE_WITHHELD_LINE } from '@/lib/venue-disclosure';
-import { VENUE_ROLE_LABEL, type EventVenue, type VenueRole } from '@/lib/event-venues';
+import { venueLabelOf, type EventVenue, type VenueRole } from '@/lib/event-venues';
 import { DirectionsMenu } from '@/app/_components/nav-links';
 import { ceremonyBlock, firstBlockOf, type ScheduleBlockRow } from '@/lib/print-pieces';
 import { formatBlockTimeRange } from '@/lib/schedule';
@@ -80,9 +80,9 @@ export function PinnedMap({ venues, route = false }: { venues: readonly EventVen
   const pins = located.map(({ v }) => ({ latitude: v.latitude as number, longitude: v.longitude as number }));
   const frame = mapFrame(pins, MAP_CARD_BOX);
   if (!frame) return null;
-  const label = located.map(({ v }) => v.name ?? VENUE_ROLE_LABEL[v.role]).join(' and ');
+  const label = located.map(({ v }) => v.name ?? venueLabelOf(v)).join(' and ');
   const missing = unplaced.length
-    ? `. ${unplaced.map(({ v }) => v.name ?? VENUE_ROLE_LABEL[v.role]).join(' and ')} ${unplaced.length > 1 ? 'are' : 'is'} not on the map`
+    ? `. ${unplaced.map(({ v }) => v.name ?? venueLabelOf(v)).join(' and ')} ${unplaced.length > 1 ? 'are' : 'is'} not on the map`
     : '';
   const line = route && located.length > 1 ? frame.spots.map((s) => `${s.leftPct},${s.topPct}`).join(' ') : null;
   // 🔍 The bigger map opens on the view that holds every pin (the middle of them, at this card's zoom).
@@ -114,7 +114,7 @@ export function PinnedMap({ venues, route = false }: { venues: readonly EventVen
                   >
                     {n}
                   </span>
-                  {VENUE_ROLE_LABEL[v.role]} · not on the map
+                  {venueLabelOf(v)} · not on the map
                 </li>
               ))}
             </ul>
@@ -155,7 +155,7 @@ export function PinnedMap({ venues, route = false }: { venues: readonly EventVen
                     {n}
                   </span>
                   <span>
-                    <span className="font-medium text-ink">{VENUE_ROLE_LABEL[v.role]}</span>
+                    <span className="font-medium text-ink">{venueLabelOf(v)}</span>
                     {v.name ? ` · ${v.name}` : null}
                   </span>
                 </p>
@@ -186,8 +186,8 @@ type StyleProps = {
  * eyebrow, `the-invitation-is-not-a-receipt.test.ts`), written ONCE for both
  * styles here. On the plate it takes the plate's ink; on a photo, the caption's white.
  */
-function RoleLabel({ role, className = '' }: { role: VenueRole; className?: string }) {
-  return <p className={`font-mono text-[0.66rem] uppercase tracking-[0.28em] ${className}`}>{VENUE_ROLE_LABEL[role]}</p>;
+function RoleLabel({ venue, className = '' }: { venue: EventVenue; className?: string }) {
+  return <p className={`font-mono text-[0.66rem] uppercase tracking-[0.28em] ${className}`}>{venueLabelOf(venue)}</p>;
 }
 
 function Eyebrow({ count }: { count: number }) {
@@ -250,7 +250,7 @@ export function VenueFullPhoto({ venues, withheld, showMap, plateStyle }: StyleP
       {venues.map((venue) => {
         const words = (
           <>
-            <RoleLabel role={venue.role} />
+            <RoleLabel venue={venue} />
             {venue.name ? <h3 className="font-pahina text-2xl font-light leading-snug tracking-tight">{venue.name}</h3> : null}
           </>
         );
@@ -323,7 +323,7 @@ export function VenueJourney({
               {i < venues.length - 1 ? <span className="absolute bottom-0 top-5 border-l-2 border-dashed border-ink/40" /> : null}
             </span>
             <div className={`min-w-0 space-y-1 ${i < venues.length - 1 ? 'pb-6' : ''}`}>
-              <RoleLabel role={venue.role} className="text-ink/80" />
+              <RoleLabel venue={venue} className="text-ink/80" />
               {venue.name ? (
                 <h3 className="font-pahina text-xl font-light leading-snug tracking-tight text-ink">{venue.name}</h3>
               ) : null}

@@ -1,3 +1,4 @@
+import { isPlaceholderEmail } from '@/lib/anon-onboarding';
 import { eventDateWords } from '@/lib/event-date-words';
 import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
@@ -142,10 +143,14 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
   // "Wedding date:" · "Wake date:" · "Birthday date:" — only the article-less
   // first letter is capitalised, matching the guest tree's own convention.
   const dateLabel = `${w.eventWord.charAt(0).toUpperCase()}${w.eventWord.slice(1)} date`;
-  const inviterName =
+  const named =
     (inviterRow as { display_name?: string | null; email?: string | null } | null)?.display_name?.trim() ||
-    (inviterRow as { email?: string | null } | null)?.email ||
-    'a host';
+    // Someone planning without an account yet has a stand-in address, which is nobody's name.
+    (isPlaceholderEmail((inviterRow as { email?: string | null } | null)?.email) ? null : (inviterRow as { email?: string | null } | null)?.email) ||
+    null;
+  const inviterName = named ?? 'a host';
+  /** The same, where it opens a sentence. */
+  const inviterFirst = named ?? 'A host';
 
   // Terminal-state guards.
   if (invite.removed_at || search.error === 'revoked') {
@@ -210,7 +215,7 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
             You&apos;re invited
           </>
         }
-        title={`${inviterName} invited you to help plan ${eventName}`}
+        title={`${inviterFirst} invited you to help plan ${eventName}`}
         sub={
           <>
             Role:{' '}
@@ -310,7 +315,7 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
       title={`Help plan ${eventName}`}
       sub={
         <>
-          {inviterName} invited you as{' '}
+          {inviterFirst} invited you as{' '}
           <span className="font-medium text-ink">
             {ROLE_SUBTYPE_LABEL[invite.role_subtype]}
           </span>

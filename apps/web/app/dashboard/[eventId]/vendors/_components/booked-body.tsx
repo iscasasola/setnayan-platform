@@ -210,7 +210,7 @@ export function BookedBody({
                   first payment keeps its own pill (owner 2026-11-17, Q10) and is said beside the count, not left out. */}
               {formatCount(booked.length)} booked
               {owedWord}
-              {unpriced > 0 ? (
+              {unpriced === null ? null : unpriced > 0 ? (
                 <>
                   {' · '}
                   <span className="font-medium text-sn-accent">{formatCount(unpriced)} without a price</span>

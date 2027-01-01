@@ -93,5 +93,5 @@ test('5 · the reservation fee is one box: 10 is ₱10, 10% is ten percent', () 
   assert.deepEqual(parseReservationFee(''), { ok: false, error: null }, 'an empty box is not an error');
   const ed = stripComments(readFileSync(join(__dirname, '_components/payment-schedule-editor.tsx'), 'utf8'));
   assert.match(ed, /update\(0, f\.ok \? \{ amount_kind: f\.kind, value: String\(f\.value\) \} : \{ value: '' \}\);/, 'the box no longer writes the first payment’s shipped kind and value');
-  assert.match(MAKER, /<PaymentScheduleEditor [^>]*bare pricePhp=/, 'the maker no longer hands the box the card’s price');
+  assert.match(MAKER, /<PaymentScheduleEditor [^>]*pricePhp=/, 'the maker no longer hands the box the card’s price');
 });

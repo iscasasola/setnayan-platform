@@ -121,3 +121,14 @@ export function checkManualVenueAddress(
   }
   return { ok: true, value: text };
 }
+
+/**
+ * A place's name was typed anew while its address and pin stand: where the map still points. Null = nothing to say (the same
+ * name, no name, or a first name given to a pin).
+ */
+export function mapStillPointsLine(namePinned: string, name: string, address: string): string | null {
+  const was = namePinned.trim();
+  const now = name.trim();
+  if (!was || !now || was.toLowerCase() === now.toLowerCase()) return null;
+  return `The map still points to ${address.trim() || was}.`;
+}

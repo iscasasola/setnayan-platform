@@ -18,6 +18,7 @@ import { wishListWrite, type WishWriteResult } from './wish-items.server';
 import { GIFT_READ_OP } from './gift-records.server';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { EGIFT_WORDS_ARE_THE_HOSTS } from '@/lib/egift-methods-words';
+import { tellHostsOfWaysToGive } from '@/lib/egift-changed.server';
 import { egiftBudgetRefusal, wishListRefusal } from './egift-methods-gate.server';
 
 /**
@@ -323,6 +324,8 @@ export async function saveEgiftMethod(
     }
     if (error) return { ok: false, error: GENERIC_WRITE_ERROR };
     if (!updated || updated.length === 0) return { ok: false, error: STALE_ROW_ERROR };
+    // 🔔 The other hosts hear of it, after the answer (`lib/egift-changed.server.ts`).
+    if (Object.keys(fields).length > 0) after(() => tellHostsOfWaysToGive({ eventId, by: user.id, methodId: editingId }));
     if (!writesQr) {
       // The QR was not this screen's change: the row's image is not this save's to retire.
       await revalidateSurfaces(eventId);
@@ -377,6 +380,8 @@ export async function saveEgiftMethod(
     if (error) return { ok: false, error: GENERIC_WRITE_ERROR };
     // An insert refused by RLS WITH CHECK returns no row and no error here.
     if (!inserted || inserted.length === 0) return { ok: false, error: GENERIC_WRITE_ERROR };
+    const addedId = (inserted[0] as { egift_method_id: string }).egift_method_id;
+    after(() => tellHostsOfWaysToGive({ eventId, by: user.id, methodId: addedId }));
     /* A FIRST upload that was redrawn leaves the couple's own file behind too —
        the insert path displaces an object just as the edit path does. */
     await deleteDisplacedPabuyaQr({
@@ -426,6 +431,7 @@ export async function deleteEgiftMethod(
   // 🔑 A delete that removed nothing must not report "removed" — the couple
   // would believe their account details are gone when the row still stands.
   if (!removed || removed.length === 0) return { ok: false, error: STALE_ROW_ERROR };
+  after(() => tellHostsOfWaysToGive({ eventId, by: user.id, methodId: id, removed: true }));
 
   /* 🔑 THE ROW IS NOT THE DETAILS. Until now "Remove" deleted the row and left
      the QR — an image encoding the couple's account number — as a live object.
@@ -476,6 +482,7 @@ export async function setEgiftMethodEnabled(
   // Hiding a destination is how a couple retires an account. A no-op that
   // reports success leaves it live on the guest page.
   if (!toggled || toggled.length === 0) return { ok: false, error: STALE_ROW_ERROR };
+  after(() => tellHostsOfWaysToGive({ eventId, by: user.id, methodId: id }));
 
   await revalidateSurfaces(eventId);
   return { ok: true };

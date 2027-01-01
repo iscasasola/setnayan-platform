@@ -47,7 +47,12 @@ test('2 · both rises move on their own layer, open and close', () => {
 
 test('3 · RiseScreen: the body is in the open’s own render, so main’s grow can step its blocks in', () => {
   const screen = code('app/_components/rise/rise-screen.tsx');
-  assert.match(screen, /<RiseCloseContext\.Provider value=\{close\}>\{children\}<\/RiseCloseContext\.Provider>/, 'the body is held back — playGrowParts finds no blocks');
+  assert.match(screen, /<RiseCloseContext\.Provider value=\{close\}>\{drawn \? children : null\}<\/RiseCloseContext\.Provider>/, 'the body is held back — playGrowParts finds no blocks');
+  // Held back for one case alone, a whole page in a panel (`standsFirst`), and then the open waits for it too: one step
+  // later, before a paint (tests/e2e/a-chat-stands-on-its-risen-screen.spec.ts).
+  assert.match(screen, /standsFirst = false,/);
+  assert.match(screen, /const drawn = !standsFirst \|\| !host \|\| stands;/);
+  assert.match(screen, /if \(!el \|\| !host \|\| !drawn\) return;/, 'the grow starts before the body is there');
   assert.doesNotMatch(screen, /bodyIn/, 'the body waits for a transition again');
 });
 

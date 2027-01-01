@@ -125,6 +125,27 @@ test('2 · a new event has a stamp; a write moves it to a value never used befor
   await moved('a guest renamed', `UPDATE public.guests SET display_name = 'Nene R.' WHERE guest_id = $1`, [GUEST]);
 });
 
+/* 📍 Where the event is: the page remembers the event's suppliers under the stamp and reads payments live (`loadVenueBookings`). */
+test('2a · every change to a venue the hosts added by hand moves the stamp', async () => {
+  const card = (await db.query<{ id: string }>(`INSERT INTO public.event_manual_vendors (event_id, business_name) VALUES ($1, 'Lake House') RETURNING manual_vendor_id AS id`, [EVENT])).rows[0]!.id;
+  let was = await revOf(EVENT);
+  const moved = async (what: string, sql: string, params: unknown[]) => {
+    const { rows } = await db.query<{ id: string }>(sql, params);
+    const now = await revOf(EVENT);
+    assert.ok(now && now !== was, `${what}: guests would go on reading the old list`);
+    was = now;
+    return rows[0]?.id;
+  };
+  const v = await moved('added', `INSERT INTO public.event_vendors (event_id, category, vendor_name, status, manual_vendor_id) VALUES ($1, 'catering', 'Lake House', 'considering', $2) RETURNING vendor_id AS id`, [EVENT, card]);
+  await moved('made the venue', `UPDATE public.event_vendors SET category = 'venue' WHERE vendor_id = $1`, [v]);
+  await moved('renamed', `UPDATE public.event_vendors SET vendor_name = 'Lake House Tagaytay' WHERE vendor_id = $1`, [v]);
+  await moved('booked', `UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [v]);
+  await moved('not booked any more', `UPDATE public.event_vendors SET status = 'considering' WHERE vendor_id = $1`, [v]);
+  await moved('archived', `UPDATE public.event_vendors SET archived_at = now() WHERE vendor_id = $1`, [v]);
+  await moved('back in the list', `UPDATE public.event_vendors SET archived_at = NULL WHERE vendor_id = $1`, [v]);
+  await moved('removed', `DELETE FROM public.event_vendors WHERE vendor_id = $1`, [v]);
+});
+
 test('2b · a guest’s RSVP or face-tagging answer does NOT move the stamp — the day’s own writes keep the cache', async () => {
   const before = await revOf(EVENT);
   await db.query(`UPDATE public.guests SET rsvp_status = 'attending' WHERE guest_id = $1`, [GUEST]);

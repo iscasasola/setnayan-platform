@@ -340,6 +340,17 @@ test('a booking that is no place, or a read that failed, tells nobody', async ()
   assert.deepEqual(notes(), [], 'not read is never "taken off"');
 });
 
+test('a payment logged for a hand-added venue makes it the place, and taken back the typed one stands again', async () => {
+  tables.events![0]!.std_film_venue_name = tables.events![0]!.venue_name = 'Typed Hall';
+  const row: Row = venue({ status: 'considering', vendor_payments: [] });
+  tables.event_vendors!.push(row);
+  await press(() => (row.vendor_payments = [{ payment_refused_at: null }]), () => tellIfThisBookingIsAPlace('v'));
+  assert.match(String(notes()[0]!.body), /to Garden Hall\./);
+  tables.notifications = [];
+  await press(() => (row.vendor_payments = []), () => tellIfThisBookingIsAPlace('v'));
+  assert.match(String(notes()[0]!.body), /to Typed Hall\./);
+});
+
 test('two watches of one press start together and are still one notice, with the newest names', async () => {
   const row = venue({ vendor_name: 'Old House' });
   tables.event_vendors!.push(row);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
@@ -84,9 +84,10 @@ export function PanelFrame({
   useKeepsTheTabsPlace();
   if (kind === 'rise') {
     return (
-      <RiseRoute key={round} title={title} data={data} onLeave={query ? home : undefined}>
+      <RiseRoute key={round} title={title} data={data} onLeave={query ? home : undefined} standsFirst>
         <div className={column} data-panel-body="">
-          {children}
+          {/* A page still on its way waits here, under its standing screen, never higher (it would take the tab with it). */}
+          <Suspense fallback={null}>{children}</Suspense>
         </div>
       </RiseRoute>
     );

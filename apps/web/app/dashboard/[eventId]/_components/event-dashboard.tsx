@@ -33,6 +33,7 @@ import { getIapGate, isStoreShellRequest } from '@/lib/request-platform';
 import { setnayanAiTierInApp } from '@/lib/iap/setnayan-ai-in-app.server';
 import { storeShellAllowsPaidFeature } from '@/lib/store-shell';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
+import { SUPPLIERS_NOT_SHARED } from '@/lib/budget-page-view';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { GuestStats } from '@/lib/guests';
@@ -1033,10 +1034,12 @@ export async function EventDashboard({
   // 🔒 A HIDDEN AMOUNT IS NOT ₱0 (#5936): a Suppliers-only delegate reads every
   // booking amount as hidden, and summing those as 0 printed "₱2,499 committed
   // so far" against a real ₱152,499. Hidden is its own state — lib/budget-tile-committed.ts.
+  // 🔒 With Suppliers closed the read has no rows at all, which would sum to ₱0 just the same.
+  const budgetVisibility = await budgetVisibilityRead;
   const committed = budgetTileCommitted({
     vendorsMeasured,
     ordersMeasured,
-    amountsHidden: anyBookingAmountHidden(eventVendors),
+    amountsHidden: budgetVisibility.suppliersClosed || anyBookingAmountHidden(eventVendors),
     centavos: committedCentavos,
   });
   const committedMeasured = committed.state === 'measured';
@@ -1047,7 +1050,6 @@ export async function EventDashboard({
   // resolver too — the couple always sees it; a delegate sees it only if the
   // couple gave them budget access. Null here means the tile falls into its
   // existing no-target branch, which prints committed spend and no target.
-  const budgetVisibility = await budgetVisibilityRead;
   // 🔒 A seat without Budget & payments reads no order. "Your services" still says what is active: names and status only.
   const activeServicesRes = budgetVisibility.mayRead
     ? null
@@ -1546,7 +1548,7 @@ export async function EventDashboard({
     // The couple's money, from THE resolver — see the `budget:` slot below.
     // Fail-soft to null: no money → no GRD-05 here, which beats a guard firing
     // on a figure `/budget` does not print.
-    const aiRailMoney = budgetVisibility.mayRead ? guardMoney : null;
+    const aiRailMoney = budgetVisibility.mayRead && !budgetVisibility.suppliersClosed ? guardMoney : null;
     const snapshot: PlanningSnapshot = {
       eventType,
       payments: upcoming.paymentItemsNext30d.map((item) => ({
@@ -2057,7 +2059,7 @@ export async function EventDashboard({
               —
             </span>
             <span className="mt-0.5 block text-[11.5px] text-ink/55">
-              {COMMITTED_HIDDEN_LINE}
+              {budgetVisibility.mayRead && budgetVisibility.suppliersClosed ? SUPPLIERS_NOT_SHARED : COMMITTED_HIDDEN_LINE}
             </span>
           </>
         ) : budgetTargetCentavos && budgetTargetCentavos > 0 ? (

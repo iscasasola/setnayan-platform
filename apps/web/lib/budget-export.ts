@@ -25,6 +25,7 @@
  * opened in a spreadsheet, so text cells are prefixed with `'`. Amounts are
  * written as bare numbers and never go through that path.
  */
+import { figureWithoutSuppliers, SUPPLIERS_NOT_SHARED } from './budget-page-view';
 import { PAYMENTS_NOT_TRACKED } from './registered-after';
 import type { EventMoney, MoneyLine } from './budget-truth';
 import { bucketLabel } from './budget-truth';
@@ -36,6 +37,8 @@ export type BudgetExportInput = {
   ledger: BudgetLedger;
   /** When the export was made — printed on the page so an old printout says so. */
   generatedAt: Date;
+  /** 🔒 The reader's seat has Suppliers closed: the file says so, and a ₱0 is left empty. */
+  suppliersClosed?: boolean;
 };
 
 /**
@@ -88,9 +91,11 @@ export function budgetExportCsv(input: BudgetExportInput): string {
   row('');
   row('Summary', 'Amount (PHP)');
   row('Budget target', csvNum(money.targetPhp));
-  row('Agreed', csvNum(money.committed));
-  row('Paid', csvNum(money.paid));
-  row('Still owed', csvNum(money.stillOwed));
+  const sum = (n: number) => csvNum(input.suppliersClosed ? figureWithoutSuppliers(n) : n);
+  row('Agreed', sum(money.committed));
+  row('Paid', sum(money.paid));
+  row('Still owed', sum(money.stillOwed));
+  if (input.suppliersClosed) row(csvText(SUPPLIERS_NOT_SHARED));
   if ((money.notTracked ?? 0) > 0) row(PAYMENTS_NOT_TRACKED, csvNum(money.notTracked));
   if (money.overpaid > 0) row('Paid beyond what was agreed', csvNum(money.overpaid));
   row('');
@@ -100,9 +105,9 @@ export function budgetExportCsv(input: BudgetExportInput): string {
       csvText(r.label),
       csvNum(r.plannedPhp),
       r.plannedSource === 'saved' ? 'Your plan' : r.plannedSource === 'suggested' ? 'Suggested' : '',
-      csvNum(r.agreedPhp),
-      csvNum(r.paidPhp),
-      csvNum(r.owedPhp),
+      sum(r.agreedPhp),
+      sum(r.paidPhp),
+      sum(r.owedPhp),
     );
   }
   row('');

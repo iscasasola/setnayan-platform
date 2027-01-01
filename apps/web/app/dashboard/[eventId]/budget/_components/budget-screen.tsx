@@ -39,6 +39,7 @@ import { Sheet } from '@/app/_components/sheet';
 import type { PaymentDoor } from '@/lib/accepted-quote-terms';
 import {
   LIST_FILTERS,
+  SUPPLIERS_NOT_SHARED,
   dueDayWords,
   filterBudgetList,
   filterLine,
@@ -139,6 +140,7 @@ export function BudgetScreen({
   eventId,
   canEdit,
   remind = false,
+  suppliersClosed = false,
   summary,
   due,
   bars,
@@ -154,6 +156,8 @@ export function BudgetScreen({
   canEdit: boolean;
   /** The booked coordinator whose seat opens Payments: Due next carries "Remind the hosts" (21 Nov). */
   remind?: boolean;
+  /** 🔒 This seat's Suppliers are closed (`BudgetVisibility.suppliersClosed`): no zero and no "nobody" is claimed for them. */
+  suppliersClosed?: boolean;
   summary: {
     targetPhp: number | null;
     agreedPhp: number | null;
@@ -216,13 +220,14 @@ export function BudgetScreen({
       due={due}
       canEdit={canEdit}
       remind={remind}
+      suppliersClosed={suppliersClosed}
       onPay={onPay}
       onRetry={retry}
       retrying={retrying}
       limit={compact ? PHONE_DUE_ROWS : null}
     />
   );
-  const categoryView = <Categories bars={bars} onRetry={retry} retrying={retrying} />;
+  const categoryView = <Categories bars={bars} suppliersClosed={suppliersClosed} onRetry={retry} retrying={retrying} />;
 
   const opened =
     sheetsWanted && open ? (
@@ -253,6 +258,7 @@ export function BudgetScreen({
         overpaidPhp={summary.overpaidPhp}
         notTrackedPhp={summary.notTrackedPhp}
         partial={summary.partial}
+        suppliersClosed={suppliersClosed}
         targetUnread={summary.targetUnread}
         targetNote={targetNote}
       />
@@ -326,6 +332,7 @@ export function BudgetScreen({
           >
             <SupplierGroup
               eventId={eventId}
+              closed={suppliersClosed}
               rows={list.suppliers}
               shown={shown.suppliers}
               owedPhp={totals.suppliersOwedPhp}
@@ -422,6 +429,7 @@ function DueNext({
   due,
   canEdit,
   remind,
+  suppliersClosed,
   onPay,
   onRetry,
   retrying,
@@ -431,6 +439,7 @@ function DueNext({
   due: DueNextView;
   canEdit: boolean;
   remind: boolean;
+  suppliersClosed: boolean;
   onPay: (r: DueNextRow) => void;
   onRetry: () => void;
   retrying: boolean;
@@ -471,7 +480,7 @@ function DueNext({
         </div>
       ) : rows.length === 0 ? (
         <div className={styles.empty} data-budget-due-none="">
-          Nothing is due.
+          {suppliersClosed ? SUPPLIERS_NOT_SHARED : 'Nothing is due.'}
         </div>
       ) : (
         <>
@@ -529,10 +538,12 @@ function DueNext({
 
 function Categories({
   bars,
+  suppliersClosed,
   onRetry,
   retrying,
 }: {
   bars: { booked: CategoryBar[]; others: CategoryBar[] } | null;
+  suppliersClosed: boolean;
   onRetry: () => void;
   retrying: boolean;
 }) {
@@ -548,11 +559,15 @@ function Categories({
   }
   return (
     <div data-budget-bycategory="">
-      {bars.booked.length === 0 ? <div className={styles.empty}>Nothing agreed yet.</div> : null}
+      {suppliersClosed ? (
+        <div className={styles.empty}>{SUPPLIERS_NOT_SHARED}</div>
+      ) : bars.booked.length === 0 ? (
+        <div className={styles.empty}>Nothing agreed yet.</div>
+      ) : null}
       {bars.booked.map((b) => (
         <CategoryRow key={b.bucketId} bar={b} />
       ))}
-      {bars.others.length > 0 ? (
+      {bars.others.length > 0 && !suppliersClosed ? (
         others ? (
           bars.others.map((b) => <CategoryRow key={b.bucketId} bar={b} />)
         ) : (
@@ -704,6 +719,7 @@ function nextWords(s: SupplierRow): string | null {
 
 function SupplierGroup({
   eventId,
+  closed,
   rows,
   shown,
   owedPhp,
@@ -714,6 +730,7 @@ function SupplierGroup({
   retrying,
 }: GroupProps<SupplierRow> & {
   eventId: string;
+  closed: boolean;
   owedPhp: number | null;
   openKey: string | null;
   onOpen: (vendorId: string) => void;
@@ -722,11 +739,15 @@ function SupplierGroup({
     <>
       <GroupHead
         title="Suppliers"
-        count={rows === null ? null : rows.length}
+        count={rows === null || closed ? null : rows.length}
         sum={owedPhp !== null && owedPhp > 0 ? <><Peso value={owedPhp} /> owed</> : null}
       />
       {rows === null ? (
         <GroupUnread what="your suppliers" onRetry={onRetry} retrying={retrying} />
+      ) : closed ? (
+        <div className={styles.empty} data-budget-empty="suppliers-closed">
+          {SUPPLIERS_NOT_SHARED}
+        </div>
       ) : rows.length === 0 ? (
         <div className={styles.empty} data-budget-empty="suppliers">
           Nobody is booked yet.

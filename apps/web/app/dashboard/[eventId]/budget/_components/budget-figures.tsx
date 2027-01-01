@@ -42,8 +42,8 @@ export type BudgetFigureCell = {
   /** `data-budget-cell` — "target" · "agreed" · "paid" · "owed" · "collect". */
   key: string;
   label: ReactNode;
-  /** A figure, `null` when nobody measured it. Ignored when `body` is given. */
-  value?: number | null;
+  /** A figure, `null` when nobody measured it, `'closed'` when this reader's seat can't know it ("—"). Ignored when `body` is given. */
+  value?: number | null | 'closed';
   /** The cell's own body in place of a figure (the couple's Target field, edited in place). */
   body?: ReactNode;
   id?: string;
@@ -192,7 +192,8 @@ export const COULD_NOT_READ = 'Couldn’t read';
  * One summary figure — or "Couldn't read" when nobody measured it. Never ₱0, never "—".
  * `atLeast`: a floor, drawn with a "+" ("₱994,400+ — at least this").
  */
-function Figure({ value, id, tone, atLeast = false }: { value: number | null; id: string; tone: 'ok' | 'wine' | null; atLeast?: boolean }) {
+function Figure({ value, id, tone, atLeast = false }: { value: number | null | 'closed'; id: string; tone: 'ok' | 'wine' | null; atLeast?: boolean }) {
+  if (value === 'closed') return <div className={`${styles.v} ${styles.vUnread}`}>—</div>;
   if (value === null) {
     return (
       <div className={`${styles.v} ${styles.vUnread}`} data-budget-unread-figure="">

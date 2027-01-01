@@ -510,6 +510,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
         eventId={eventId}
         canEdit={budgetAccess.mayEdit}
         remind={remind}
+        suppliersClosed={budgetAccess.suppliersClosed}
         summary={{
           targetPhp: stripMoney.targetPhp,
           agreedPhp: summaryFigures.agreedPhp,

@@ -521,6 +521,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
       location: b.location,
       run_state: b.run_state,
       actual_start_at: b.actual_start_at,
+      sort_order: b.sort_order,
     }));
 
   // Vendor meetings on the schedule (negotiation → schedule integration).

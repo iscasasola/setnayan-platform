@@ -23,6 +23,8 @@ export type RunOfShowBlock = {
   location: string | null;
   run_state: RunState;
   actual_start_at: string | null;
+  /** The chapter's own number: two parts at the same time run in this order (`byProgramOrder`). */
+  sort_order?: number | null;
   /** Schedule block type — feeds the per-trade relevance lens. Empty string when
    *  a legacy row has none, which the lens treats as "no rule", never a throw. */
   block_type?: string;
@@ -58,17 +60,20 @@ export type RunOfShowState = {
 };
 
 /**
- * Order blocks the same way the run-of-show advance does: sort_order is folded
- * in upstream (the queries already order by start_at then sort_order), so here
- * we only need a stable start_at ordering for next-pointer derivation.
+ * The order the program runs in: by time, then by the chapter's own number, then by id. `advance_schedule_block` lights
+ * "next" by the same three, so the part a button names is the part that starts. Without a number the read's order stays
+ * (every read is ordered by time, then number).
  */
-function byStart(a: RunOfShowBlock, b: RunOfShowBlock): number {
+export function byProgramOrder(
+  a: { block_id: string; start_at: string; sort_order?: number | null },
+  b: { block_id: string; start_at: string; sort_order?: number | null },
+): number {
   const ta = new Date(a.start_at).getTime();
   const tb = new Date(b.start_at).getTime();
-  if (Number.isNaN(ta) || Number.isNaN(tb) || ta === tb) {
-    return a.block_id < b.block_id ? -1 : a.block_id > b.block_id ? 1 : 0;
-  }
-  return ta - tb;
+  if (!Number.isNaN(ta) && !Number.isNaN(tb) && ta !== tb) return ta - tb;
+  if (a.sort_order == null || b.sort_order == null) return 0;
+  if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+  return a.block_id < b.block_id ? -1 : a.block_id > b.block_id ? 1 : 0;
 }
 
 /**
@@ -114,7 +119,7 @@ export function deriveRunOfShow(
    */
   eventTz?: string,
 ): RunOfShowState {
-  const ordered = [...blocks].sort(byStart);
+  const ordered = [...blocks].sort(byProgramOrder);
   const current = ordered.find((b) => b.run_state === 'live') ?? null;
 
   // Next = the first 'upcoming' block after the current one (or the first
@@ -167,6 +172,7 @@ export function deriveRunOfShow(
 type MaybeRunStateBlock = {
   block_id: string;
   start_at: string;
+  sort_order?: number | null;
   run_state?: RunState | null;
 };
 
@@ -198,14 +204,7 @@ export function pickTriggerNowNext<T extends MaybeRunStateBlock>(
   blocks: ReadonlyArray<T>,
 ): { current: T | null; next: T | null } | null {
   if (!hasRunShowSignal(blocks)) return null;
-  const ordered = [...blocks].sort((a, b) => {
-    const ta = new Date(a.start_at).getTime();
-    const tb = new Date(b.start_at).getTime();
-    if (Number.isNaN(ta) || Number.isNaN(tb) || ta === tb) {
-      return a.block_id < b.block_id ? -1 : a.block_id > b.block_id ? 1 : 0;
-    }
-    return ta - tb;
-  });
+  const ordered = [...blocks].sort(byProgramOrder);
   const currentIdx = ordered.findIndex((b) => b.run_state === 'live');
   const current = currentIdx >= 0 ? (ordered[currentIdx] ?? null) : null;
   const searchFrom = currentIdx >= 0 ? currentIdx + 1 : 0;

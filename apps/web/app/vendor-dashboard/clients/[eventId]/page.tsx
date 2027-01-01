@@ -2026,6 +2026,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       location: b.location,
       run_state: (b.run_state ?? 'upcoming') as RunOfShowBlock['run_state'],
       actual_start_at: b.actual_start_at ?? null,
+      sort_order: b.sort_order ?? null,
     }));
 
   // The old "Full timeline / My slots only" lens and its per-moment forms moved into the Schedule view (Step 4b):

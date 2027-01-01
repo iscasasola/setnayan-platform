@@ -77,7 +77,7 @@ export async function fetchRunOfShowBlocks(
     // it: the anonymous policy already filters the column away, so a guest's
     // rows all come back `true`.
     .select(
-      'block_id, label, start_at, end_at, location, run_state, actual_start_at, block_type, is_public',
+      'block_id, label, start_at, end_at, location, run_state, actual_start_at, sort_order, block_type, is_public',
     )
     .eq('event_id', eventId)
     // ⏰ A Time-TBA chapter cannot be run (no clock): left out, never a 12:00 AM line on the desk — the same fence as
@@ -97,6 +97,7 @@ export async function fetchRunOfShowBlocks(
     location: (b.location as string | null) ?? null,
     run_state: (b.run_state as RunState) ?? 'upcoming',
     actual_start_at: (b.actual_start_at as string | null) ?? null,
+    sort_order: (b.sort_order as number | null) ?? null,
     block_type: (b.block_type as string | null) ?? '',
     is_public: (b.is_public as boolean | null) ?? true,
   }));

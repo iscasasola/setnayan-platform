@@ -1,4 +1,4 @@
-import type { RunOfShowBlock, RunState } from './run-of-show';
+import { byProgramOrder, type RunOfShowBlock, type RunState } from './run-of-show';
 import { rowGuestsMaySee } from './schedule';
 
 /**
@@ -60,6 +60,7 @@ export function applyGuestBlockChange(blocks: readonly RunOfShowBlock[], change:
     location: str(row.location),
     run_state: state && (RUN_STATES as readonly string[]).includes(state) ? (state as RunState) : 'upcoming',
     actual_start_at: str(row.actual_start_at),
+    sort_order: typeof row.sort_order === 'number' ? row.sort_order : null,
     block_type: str(row.block_type) ?? '',
     is_public: true,
   };
@@ -67,6 +68,6 @@ export function applyGuestBlockChange(blocks: readonly RunOfShowBlock[], change:
   const at = blocks.findIndex((b) => b.block_id === id);
   if (at >= 0 && blocks[at]!.start_at === startAt) return blocks.map((b, i) => (i === at ? next : b));
   const others = blocks.filter((b) => b.block_id !== id);
-  // Otherwise by start time — the order the fenced read returns (start_at, then sort_order).
-  return [...others, next].sort((a, b) => (a.start_at < b.start_at ? -1 : a.start_at > b.start_at ? 1 : 0));
+  // Otherwise in the program's order — the order the fenced read returns (start_at, then sort_order).
+  return [...others, next].sort(byProgramOrder);
 }

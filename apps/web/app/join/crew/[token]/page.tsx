@@ -111,7 +111,7 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
       ? onlyWhatABookedShopMaySee(
           admin
             .from('event_schedule_blocks')
-            .select('block_id, label, start_at, end_at, location, run_state, actual_start_at, responsible_vendor_ids')
+            .select('block_id, label, start_at, end_at, location, run_state, actual_start_at, sort_order, responsible_vendor_ids')
             .eq('event_id', eventId)
             // ⏰ No Time-TBA chapter on the crew's run of show: its 00:00 is only its day. Same fence as onlyTimedBlocks.
             .eq('time_tba', false),

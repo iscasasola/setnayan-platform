@@ -146,7 +146,9 @@ export async function openFactSheet(
     const precision = date ? ((PRECISIONS.has(rawPrecision) ? rawPrecision : 'day') as DateSheetData['precision']) : null;
     const ceremonyTime = typeof drafted.ceremony_time === 'string' ? drafted.ceremony_time : liveTime;
     const confirmed = new Set<string>(CONFIRMED_VENDOR_STATUSES as readonly string[]);
-    const bookedNames = vendors.filter((v) => confirmed.has(v.status)).map((v) => v.vendor_name);
+    const bookedRows = vendors.filter((v) => confirmed.has(v.status));
+    const bookedNames = bookedRows.map((v) => v.vendor_name);
+    const bookedShops = bookedRows.filter((v) => v.marketplace_vendor_id).map((v) => v.vendor_name);
 
     // ── HELP ME CHOOSE — one month's Saturdays, through the calendar truth ─────
     // "Some months" at sign-up keeps no date at all: the first of those months opens, never "which month?" again.
@@ -164,7 +166,9 @@ export async function openFactSheet(
           askTheirDays(admin, eventId, asked),
         );
         const days = fittingDates(daysFreeForPricedPicks(m.dates, priced)).map((d, i) => ({ ...d, isBest: i === 0 && d.totalCategories > 0 }));
-        help = { month, days, pricedCount: priced.size, offPlatformCount: m.offPlatformCount };
+        // Only a shop's calendar was read; one added by hand is counted in `offPlatformCount` alone.
+        const shops = vendors.filter((v) => v.marketplace_vendor_id && priced.has(v.vendor_id)).length;
+        help = { month, days, pricedCount: shops, offPlatformCount: m.offPlatformCount };
       } catch (e) {
         console.error('[suppliers fact sheet] help me choose could not be read:', e instanceof Error ? e.message : e);
         help = 'unread';
@@ -179,6 +183,8 @@ export async function openFactSheet(
         precision,
         ceremonyTime,
         bookedNames,
+        bookedShops,
+        timeWord: profile.eventType === 'wedding' ? 'ceremony' : 'start',
         // The day the bookings hold — the event's date when it is one day.
         bookedDay: bookedNames.length > 0 && live.event_date && (live.event_date_precision ?? 'day') === 'day' ? live.event_date : null,
         change: change.ok ? change.view : null,

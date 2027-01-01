@@ -848,6 +848,7 @@ export function VenuesEditor({
                   initialPin={v.pin}
                   hideHints
                   onChange={(next) => edit(s.slot, next)}
+                  placeName={v.name}
                   pinLocked={doorOf(s) === 'shop' && s.booked ? shopPinLine(s.booked.name, s.booked.pin != null) : null}
                 />
               </>

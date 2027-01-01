@@ -117,6 +117,16 @@ test('a price that re-split the rows by itself is not a change to the plan', () 
   assert.match(typed.lines.join(' '), /The payment plan was changed on another screen/);
 });
 
+test('a first price typed on its own saves, with the two starting payments nobody touched still blank', () => {
+  const blank = record({ price: '', planSaved: false, planStored: undefined });
+  const starter = { total_cost_php: '', plan_label: ['First payment', 'Balance'], plan_value: ['', ''], plan_kind: ['amount', 'amount'] };
+  const work = (over: Record<string, string | string[]>) => recordWork({ base: boxesOf(sheet(blank, starter)), opened: blank }, sheet(blank, { ...starter, ...over }), blank);
+  assert.equal(work({ total_cost_php: '25000' }).write.price, true);
+  assert.equal(work({ total_cost_php: '25000' }).write.plan, false, 'blank lines are no plan: the price must not be held up by them');
+  assert.equal(work({ plan_value: ['10000', '15000'] }).write.plan, true, 'the starting lines with amounts are saved as before');
+  assert.equal(work({ plan_edited: '1' }).write.plan, true, 'lines somebody typed in are theirs, and a missing amount is said');
+});
+
 test('a payment with money on it: an older sheet may not change, move or remove it', () => {
   const start = planStartOf(record());
   const paid = { ...start, settledSeqs: [1], heldPhp: { 1: 40000 } };

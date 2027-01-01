@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9221
+# facts: 9222
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     705
-#   col       6416
+#   col       6417
 #   policy    1594
 #   view      9
 #   func      493
@@ -5663,6 +5663,7 @@ col	public.vendor_correction_requests.field_key	anon=SIU authenticated=SIU
 col	public.vendor_correction_requests.id	anon=SIU authenticated=SIU
 col	public.vendor_correction_requests.note	anon=SIU authenticated=SIU
 col	public.vendor_correction_requests.public_id	anon=SIU authenticated=SIU
+col	public.vendor_correction_requests.requested_by	anon=SIU authenticated=SIU
 col	public.vendor_correction_requests.requested_value	anon=SIU authenticated=SIU
 col	public.vendor_correction_requests.resolved_at	anon=SIU authenticated=SIU
 col	public.vendor_correction_requests.resolved_by	anon=SIU authenticated=SIU
@@ -8382,7 +8383,7 @@ policy	public.vendor_contracts|vendor_contracts_given_read	mode=PERMISSIVE cmd=S
 policy	public.vendor_contracts|vendor_contracts_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_correction_requests|vendor_correction_requests_admin_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_correction_requests|vendor_correction_requests_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
-policy	public.vendor_correction_requests|vendor_correction_requests_owner_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = vendor_correction_requests.vendor_profile_id) AND (vp.user_id = ( SELECT auth.uid() AS uid))))) AND (status = 'open'::text) AND (resolved_at IS NULL) AND (resolved_by IS NULL))
+policy	public.vendor_correction_requests|vendor_correction_requests_owner_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = vendor_correction_requests.vendor_profile_id) AND (vp.user_id = ( SELECT auth.uid() AS uid))))) AND (status = 'open'::text) AND (resolved_at IS NULL) AND (resolved_by IS NULL) AND ((requested_by IS NULL) OR (requested_by = ( SELECT auth.uid() AS uid))))
 policy	public.vendor_correction_requests|vendor_correction_requests_owner_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = vendor_correction_requests.vendor_profile_id) AND (vp.user_id = ( SELECT auth.uid() AS uid))))) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_coverages|vendor_coverages_admin_read	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=( SELECT is_console_admin() AS is_console_admin) check=NULL
 policy	public.vendor_coverages|vendor_coverages_vendor_all	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
@@ -8624,7 +8625,7 @@ policy	public.vendor_reviews|vendor_reviews_couple_delete	mode=PERMISSIVE cmd=DE
 policy	public.vendor_reviews|vendor_reviews_couple_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((couple_user_id = ( SELECT auth.uid() AS uid)) AND (event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) AND (host_review_booking_is_complete(event_id, vendor_profile_id) OR host_opened_a_credit_review(event_id, vendor_profile_id)))
 policy	public.vendor_reviews|vendor_reviews_couple_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((couple_user_id = ( SELECT auth.uid() AS uid)) AND (event_id IS NOT NULL)) check=((couple_user_id = ( SELECT auth.uid() AS uid)) AND (event_id IS NOT NULL) AND (vendor_reply IS NULL) AND (vendor_reply_at IS NULL))
 policy	public.vendor_reviews|vendor_reviews_public_read	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=true check=NULL
-policy	public.vendor_reviews|vendor_reviews_vendor_reply	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE (vp.user_id = ( SELECT auth.uid() AS uid)))) check=(vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE (vp.user_id = ( SELECT auth.uid() AS uid))))
+policy	public.vendor_reviews|vendor_reviews_vendor_reply	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE (vp.user_id = ( SELECT auth.uid() AS uid)))) OR ((vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) AND (couple_user_id IS DISTINCT FROM ( SELECT auth.uid() AS uid)))) check=((vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE (vp.user_id = ( SELECT auth.uid() AS uid)))) OR ((vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) AND (couple_user_id IS DISTINCT FROM ( SELECT auth.uid() AS uid))))
 policy	public.vendor_ring_makers|vendor_ring_makers_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_role_names|vendor_role_names_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_role_names|vendor_role_names_manager_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_ids('admin'::text) AS current_vendor_ids))
@@ -9123,7 +9124,7 @@ func	public.shop_gift_reward_stock_status(p_vendor_profile_id uuid, p_except_eve
 func	public.shop_gift_stock_status(p_vendor_profile_id uuid, p_except_event_id uuid)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.shop_held_days(p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.shop_papic_wallet_balance(p_vendor_profile_id uuid)	secdef=no exec=authenticated search_path=public, pg_temp
-func	public.shop_portfolio_commit(p_vendor_profile_id uuid, p_refs text[], p_spend_ref text)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.shop_portfolio_commit(p_vendor_profile_id uuid, p_refs text[], p_spend_ref text, p_seen text[])	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.shop_portfolio_forget_views(p_vendor_profile_id uuid, p_refs text[])	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.shop_portfolio_ref_credits(p_ref text)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.shops_i_only_read(p_day_writes boolean)	secdef=yes exec=authenticated search_path=public

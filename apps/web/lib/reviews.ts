@@ -675,26 +675,35 @@ export async function fetchOwnReviewForVendor(
 
 export const VENDOR_REPLY_MAX_CHARS = 500;
 
+/** What became of a reply: posted, or the one that already stands, or a review of another shop, or nothing written. */
+export type ReplyOutcome = { posted: true; coupleUserId: string | null; eventId: string | null } | { posted: false; standing: string | null; otherShop: boolean };
+
 /**
- * Vendor-side reply (initial post or edit). The DB trigger stamps
- * vendor_reply_at automatically; subsequent edits update it to NOW() as well.
- * Validates the vendor owns the review before writing — RLS enforces this too,
- * but we fail early to give a clearer error.
+ * The shop's one public reply to a client's review. It is written only on a review of the shop the person works in and
+ * only while there is none yet, and the row that changed is read back: a second press, or a colleague who was first, is
+ * answered with the reply that stands, never with "posted". Who may is the database's rule (the owner and a Shop Manager).
  */
 export async function submitVendorReply(
   supabase: SupabaseClient,
+  vendorProfileId: string,
   reviewId: string,
   reply: string,
-): Promise<void> {
-  const trimmed = reply.trim();
-  if (trimmed.length === 0) throw new Error('Reply cannot be empty.');
-  if (trimmed.length > VENDOR_REPLY_MAX_CHARS)
-    throw new Error(`Reply must be ${VENDOR_REPLY_MAX_CHARS} characters or fewer.`);
-  const { error } = await supabase
+): Promise<ReplyOutcome> {
+  const { data, error } = await supabase
     .from('vendor_reviews')
-    .update({ vendor_reply: trimmed })
-    .eq('review_id', reviewId);
+    .update({ vendor_reply: reply })
+    .eq('review_id', reviewId)
+    .eq('vendor_profile_id', vendorProfileId)
+    .is('vendor_reply', null)
+    .select('couple_user_id, event_id');
   if (error) throw new Error(`submitVendorReply failed: ${error.message}`);
+  const row = (data ?? [])[0] as { couple_user_id: string | null; event_id: string | null } | undefined;
+  if (row) return { posted: true, coupleUserId: row.couple_user_id, eventId: row.event_id };
+  const now = await supabase.from('vendor_reviews').select('vendor_profile_id, vendor_reply').eq('review_id', reviewId).maybeSingle();
+  if (now.error) throw new Error(`submitVendorReply failed: ${now.error.message}`);
+  const stands = now.data as { vendor_profile_id: string; vendor_reply: string | null } | null;
+  const otherShop = !!stands && stands.vendor_profile_id !== vendorProfileId;
+  return { posted: false, standing: otherShop ? null : (stands?.vendor_reply ?? null), otherShop };
 }
 
 export type ReviewFlagReason =

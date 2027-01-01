@@ -79,15 +79,22 @@ export function dayNowNext<T extends DayMomentRow>(input: {
   nowTrigger: boolean;
   /** The program's own order, when it is not simply by time. */
   ordered?: readonly T[] | null;
+  /**
+   * 🌙 When The Day closes (`theDayFor(event).closesMs`, lib/event-clock.ts). A row that starts after it is not part of
+   * the day: it is never next (walk, 1 Jan 2027: a guest at the event read "Up next · in 169 days"). Absent = no limit.
+   */
+  closesMs?: number | null;
 }): DayNowNext<T> {
   const { eventTz, nowMs, nowTrigger } = input;
   const at = (iso: string) => venueInstant(iso, eventTz);
   const ordered: T[] = input.ordered ? [...input.ordered] : [...input.blocks].sort((a, b) => at(a.start_at) - at(b.start_at));
+  const offTheDay = (b: T) => input.closesMs != null && at(b.start_at) >= input.closesMs;
   const ends = ordered.map((b, i) => {
     if (b.end_at) return at(b.end_at);
     // A chapter heading runs until the next CHAPTER (its own moments sit inside it); a moment until the next row.
     const next = ordered.slice(i + 1).find((n) => timed(n) && (!b.chapter_heading || n.chapter_heading));
-    if (next) return at(next.start_at);
+    // …but never on to a row after The Day closes: the day's last moment ends with its own day.
+    if (next && (offTheDay(b) || !offTheDay(next))) return at(next.start_at);
     return endOfVenueDay(at(b.start_at), eventTz);
   });
   let currentIndex = -1;
@@ -106,6 +113,8 @@ export function dayNowNext<T extends DayMomentRow>(input: {
       else if (currentIndex === -1 && start > nowMs && upNextIndex === -1) upNextIndex = i;
     }
   }
+  const nextRow = ordered[upNextIndex];
+  if (nextRow && timed(nextRow) && offTheDay(nextRow)) upNextIndex = -1;
   const completed = pick
     ? ordered.filter((b) => b.run_state === 'done').length
     : nowMs !== null

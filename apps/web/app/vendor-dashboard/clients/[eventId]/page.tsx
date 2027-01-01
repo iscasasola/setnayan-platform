@@ -2026,6 +2026,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       location: b.location,
       run_state: (b.run_state ?? 'upcoming') as RunOfShowBlock['run_state'],
       actual_start_at: b.actual_start_at ?? null,
+      sort_order: b.sort_order ?? null,
+      parent_block_id: b.parent_block_id,
     }));
 
   // The old "Full timeline / My slots only" lens and its per-moment forms moved into the Schedule view (Step 4b):
@@ -3307,7 +3309,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     quoteWaiting: proposalRowsError || !money ? null : isQuoted && !isAccepted && !lockRequest,
     nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}), ...(nextDueRollup.toAgree ? { toAgree: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
-    handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
+    // Sent by whoever has every client (the send asks it): nobody else is told to.
+    handoverSent: mayBuy && handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
   });
 
   // 💬 THE CHAT STRIP (owner 19 Nov 2026 — the client page is ONE chat that holds everything; `lib/client-chat-strip.ts`).

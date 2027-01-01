@@ -1,3 +1,5 @@
+import { WhoMakesACard } from '../_components/who-makes-a-card';
+import { canManageVendor, readVendorStanding } from '@/lib/vendor-role';
 import { getCurrentUser } from '@/lib/auth';
 import { BackButton } from '@/app/_components/back-button';
 import { loadRequestTree } from '@/lib/service-requests.server';
@@ -25,6 +27,7 @@ import { buildLeafIndex, isCoverageLeafKind } from '@/lib/service-card-kind';
 import { getTaxonomy } from '@/lib/taxonomy-db';
 import { buildCanvasInitialFromCard } from '@/lib/vendor-card-copy';
 import { cardQueueLine, encodeCardSpecialties, parseCardQueue, parseCardSpecialties, specialtiesAsInitial } from '@/lib/card-queue';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Add a service' };
 
@@ -84,6 +87,9 @@ export default async function NewServicePage({
   params: Promise<{ category: string }>;
   searchParams: Promise<{ claim?: string; from?: string; error?: string; then?: string; sp?: string }>;
 }) {
+  const shut = await shopPageLock('New service card');
+  if (shut) return shut;
+
   const { category } = await params;
   const { claim, from, error, then, sp } = await searchParams;
   // ➕ MAKE N CARDS (ruling 5820): the services still to make after this one — checked, never this one again.
@@ -115,6 +121,9 @@ export default async function NewServicePage({
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // ＋ A new card is made by the owner or a Shop Manager: said here, before the maker opens and anything is typed.
+  const standing = await readVendorStanding(supabase, user.id, profile.vendor_profile_id).catch(() => 'unread' as const);
+  if (standing === 'unread' || !canManageVendor(standing?.role)) return <WhoMakesACard unread={standing === 'unread'} />;
 
   // PR-C — claim context. When the vendor arrived here from a couple's claim
   // QR (?claim=<token>), resolve the claim so we can (a) show the "set up your

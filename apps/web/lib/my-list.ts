@@ -287,7 +287,8 @@ export function buildMyList(args: {
           // A booking outranks the calendar: only a supplier still in play is said to be taken.
           // The card's own predicate (`isUnavailableOnDate`): a couple's own pending ask is never "taken".
           takenOn: state !== 'booked' && !left && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
-          link: linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true),
+          // A link sent before the hosts left asks nothing any more; one that was answered still says so.
+          link: notSentAnyMore(left, linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true)),
           ownRecord: v.marketplaceVendorId == null && !left ? ownRecordLine(state === 'booked' || ownPaid) : null,
           ...(ownPaid ? { ownPaid } : {}),
           quotePhp: quoteOf(standing),
@@ -317,6 +318,11 @@ export function linkOf(
   if (!s) return null;
   if (v.marketplaceVendorId != null && s.key !== 'joined') return null;
   return { key: s.key, line: s.key === 'joined' ? joinedLine(hasOwnCard) : s.line, tone: s.tone };
+}
+
+/** The hosts left a supplier who has no shop here: only that they joined is still worth saying. */
+function notSentAnyMore(left: boolean, link: ListRow['link']): ListRow['link'] {
+  return left && link !== null && link !== 'unread' && link.key !== 'joined' ? null : link;
 }
 
 /** "1 not asked yet" — beside the checkout. */

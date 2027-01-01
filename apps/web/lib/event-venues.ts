@@ -58,6 +58,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BOOKED_BY_PAYMENT_EMBED, isHandAdded, withEmbeddedPayments } from '@/lib/booked-by-payment';
 import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from '@/lib/booked-status';
+import { RECEPTION_IN_PROGRAM } from '@/lib/ceremony-time-label';
 import { PUBLIC_R2_BUCKET } from '@/lib/r2-client-ref';
 import { isPubliclyVisible } from '@/lib/vendor-visibility';
 
@@ -90,6 +91,8 @@ export type EventVenue = {
   drawingChosen?: true;
   /** That ref, signed for display — attached by the page's loader. */
   photoUrl?: string | null;
+  /** The word above this venue when its role's own word would be untrue (`resolveEventVenues`). Read by `venueLabelOf`. */
+  label?: string;
 };
 
 /** What the guest reads above each venue. */
@@ -98,6 +101,23 @@ export const VENUE_ROLE_LABEL: Record<VenueRole, string> = {
   reception: 'Reception',
   both: 'Ceremony & Reception',
 };
+
+/** The word above ONE place at an event with no ceremony and reception — Event Details' own word for it. */
+export const ONE_PLACE_LABEL = 'Where';
+
+/**
+ * 🎂 A LONE VENUE OFF A WEDDING IS JUST THE PLACE (a debut walked as a guest, 30 Dec 2026): a debut in one hotel told
+ * its guests "Ceremony & Reception". Only a wedding and a christening seed a reception (`RECEPTION_IN_PROGRAM`); every
+ * other type's one venue reads "Where". Two venues keep their own words: there the host set a ceremony apart.
+ */
+export function loneVenueLabel(eventType: string | null | undefined): string | undefined {
+  return RECEPTION_IN_PROGRAM.includes(eventType ?? 'wedding') ? undefined : ONE_PLACE_LABEL;
+}
+
+/** What a guest reads above this venue. */
+export function venueLabelOf(venue: Pick<EventVenue, 'role' | 'label'>): string {
+  return venue.label ?? VENUE_ROLE_LABEL[venue.role];
+}
 
 /**
  * 📍 Whose pin a booking carries (owner 2026-10-22):
@@ -434,6 +454,8 @@ export function pickVenueBookings(
 
 /** The event columns the fallback reads. */
 export type EventVenueColumns = {
+  /** Whether a lone venue is "Ceremony & Reception" or just "Where" (`loneVenueLabel`). Absent = a wedding. */
+  event_type?: string | null;
   venue_name?: string | null;
   venue_address?: string | null;
   venue_latitude?: number | string | null;
@@ -494,7 +516,13 @@ export function standingVenueBookings(bookings: VenueBookings, event: EventVenue
  * ceremony, then reception — or one entry when they are the same place.
  * Empty when nothing names or locates a venue; never a placeholder.
  */
-export function resolveEventVenues(given: VenueBookings, event: EventVenueColumns): EventVenue[] {
+export function resolveEventVenues(bookings: VenueBookings, event: EventVenueColumns): EventVenue[] {
+  const venues = venuesInOrder(bookings, event);
+  const label = venues.length === 1 ? loneVenueLabel(event.event_type) : undefined;
+  return label ? venues.map((v) => ({ ...v, label })) : venues;
+}
+
+function venuesInOrder(given: VenueBookings, event: EventVenueColumns): EventVenue[] {
   const bookings = standingVenueBookings(given, event);
   // 🏛📷 Each card's picture (owner 2026-09-30) — the supplier's, the couple's
   // own, or none. Decided per slot BEFORE the merge below, so "one place" keeps

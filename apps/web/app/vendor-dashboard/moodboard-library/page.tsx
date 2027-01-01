@@ -21,6 +21,7 @@ import { settledValue } from '@/lib/settled-read';
 import { InfoTip } from '@/app/_components/info-tip';
 import { formatCount } from '@/lib/format-number';
 import { ToolPin } from '../_components/tool-page';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Moodboard Library · My Designs' };
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,9 @@ export const dynamic = 'force-dynamic';
 const BUCKET = 'moodboard-library';
 
 export default async function StylistMoodboardLibraryPage() {
+  const shut = await shopPageLock('Moodboard library');
+  if (shut) return shut;
+
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');

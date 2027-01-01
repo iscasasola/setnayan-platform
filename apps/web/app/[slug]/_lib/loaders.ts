@@ -882,6 +882,7 @@ export const loadMedia = cache(
     // for a viewer who has not replied, exactly as it closes the event's own.
     const venueBookings = await venueBookingsAhead;
     const venueColumns = {
+      event_type: (event as { event_type?: string | null }).event_type ?? null,
       venue_name: event.venue_name,
       venue_address: event.venue_address,
       venue_latitude: event.venue_latitude,

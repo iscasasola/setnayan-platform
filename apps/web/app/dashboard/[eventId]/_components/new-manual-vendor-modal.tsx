@@ -12,6 +12,7 @@ import {
   useTransition,
   type ChangeEvent,
   type FormEvent,
+  type MouseEvent,
 } from 'react';
 import { X, Check, Camera, AlertCircle, Upload, ArrowLeft, MapPin, RotateCw, Plus, UserCheck } from 'lucide-react';
 import { routes } from '@/lib/routes';
@@ -43,6 +44,8 @@ import {
   manualVendorNeedsAddress,
 } from '@/lib/manual-venue-address';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
+import { goOnceLayerCloses } from '@/lib/use-back-closes';
 import { usePortalHost } from '@/lib/use-portal-host';
 import { Sheet } from '@/app/_components/sheet';
 import { ActionButton } from '@/components/action-button';
@@ -187,6 +190,11 @@ export function NewManualVendorModal(props: Props) {
   );
 }
 
+/** Everything the form would send, as words: has anybody changed it since it opened? */
+function formWords(form: HTMLFormElement): string {
+  return JSON.stringify([...new FormData(form)].map(([k, v]) => [k, typeof v === 'string' ? v : `${v.name} ${v.size}`]));
+}
+
 function ManualVendorSheet({
   eventId,
   category,
@@ -204,6 +212,7 @@ function ManualVendorSheet({
   onSavedOver,
 }: Props & { savedNote: string | null; onSavedOver: (edit: SelfAddedSupplierPrefill, note: string) => void }) {
   const portalHost = usePortalHost();
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   /** The record sheet stays open on what a save said: this line, and what the sheet starts from now. */
@@ -398,9 +407,38 @@ function ManualVendorSheet({
     setErrorMsg(null);
   }
 
+  /**
+   * "Record a payment" on the record sheet opens the payments page (walk, 1 Jan 2027: the page opened UNDER this sheet,
+   * which stayed up — so the press looked like nothing, and a price just typed was not on the page). The sheet closes
+   * first; what was typed is saved on the way, and a save that has something to say keeps the sheet open.
+   */
+  const startWords = useRef<string | null>(null);
+  useEffect(() => {
+    if (edit && formRef.current) startWords.current ??= formWords(formRef.current);
+  }, [edit, portalHost]);
+  const payAt = useRef<string | null>(null);
+  function openPayments(href: string, close: () => void) {
+    close();
+    goOnceLayerCloses(() => router.push(href));
+  }
+  function recordPayment(e: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // its own tab: nothing here is left behind
+    e.preventDefault();
+    const form = formRef.current;
+    if (pending || !form) return;
+    if (startWords.current === formWords(form)) {
+      openPayments(href, dismiss);
+      return;
+    }
+    payAt.current = href;
+    form.requestSubmit();
+    payAt.current = null;
+  }
+
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
+    const thenPayAt = payAt.current;
 
     // Linked-mode branch (NEW · marketplace vendor picked from
     // autocomplete). Skip the manual create + attach two-step entirely
@@ -531,7 +569,8 @@ function ManualVendorSheet({
           setErrorMsg(result.warning);
           return;
         }
-        onCreated();
+        if (thenPayAt) openPayments(thenPayAt, onCreated);
+        else onCreated();
       });
       return;
     }
@@ -761,6 +800,7 @@ function ManualVendorSheet({
                 setPriceInput(t);
               }}
               onMoved={() => setMoved(true)}
+              onPay={recordPayment}
             />
           ) : (
             <>

@@ -5,7 +5,7 @@ import { Check } from 'lucide-react';
 import { InfoTip } from '@/app/_components/info-tip';
 
 import type { BusinessProfileItem } from '@/lib/vendor-profile';
-import { EditableRow, RequestOnlyRow, ServiceCoverageRow, type ProfileFieldData } from './editable-row';
+import { EditableRow, RequestOnlyRow, ServiceCoverageRow, ShownRow, type ProfileFieldData } from './editable-row';
 import { ADMIN_SET_UP_ROW_FIELD, rowAsks, type LockedIdentityFieldKey } from '@/lib/vendor-corrections';
 import { formatCount } from '@/lib/format-number';
 
@@ -31,6 +31,8 @@ export function ProfileChecklistEditor({
   flat = false,
   asks,
   pickedLogo = null,
+  ownerOnly = false,
+  mayAsk = false,
 }: {
   items: BusinessProfileItem[];
   data: ProfileFieldData;
@@ -50,6 +52,10 @@ export function ProfileChecklistEditor({
   asks?: { requestOnly: readonly LockedIdentityFieldKey[]; pending: readonly string[] };
   /** 📂 Shop › Logo's "Upload photo": the file the device picker chose — the logo row opens with it, into its framer. */
   pickedLogo?: readonly File[] | null;
+  /** 🔒 Drawn for somebody who isn't the shop's owner: each row shows its value and nothing opens. */
+  ownerOnly?: boolean;
+  /** …but this person may ask Setnayan to change a locked one: a Shop Manager. */
+  mayAsk?: boolean;
 }) {
   const [openKey, setOpenKey] = useState<string | null>(pickedLogo && pickedLogo.length > 0 ? 'logo' : null);
 
@@ -124,6 +130,8 @@ export function ProfileChecklistEditor({
           // flow instead of editing a column inline (owner 2026-07-03).
           item.key === 'services' ? (
             <ServiceCoverageRow key={item.key} item={item} count={data.serviceCategoryCount} flat={flat} />
+          ) : ownerOnly && !(mayAsk && rowAsks(item.key, item.ok, asks)) ? (
+            <ShownRow key={item.key} item={item} data={data} flat={flat} />
           ) : rowAsks(item.key, item.ok, asks) ? (
             <RequestOnlyRow
               key={item.key}

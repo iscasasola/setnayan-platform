@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { namesForChatList, SUPPLIER_NAME_UNREADABLE, threadSupplierName, type CoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
 import {
   CONVERSATION_FILTERS,
   COUPLE_CONVERSATION_FILTERS,
@@ -39,6 +40,7 @@ import { THREAD_STAGE_LABEL, THREAD_STAGE_TONE, type ThreadStage } from '@/lib/v
 const WEB = join(import.meta.dirname, '..');
 const COLUMN = 'app/_components/chat/conversation-column.tsx';
 const COUPLE_PAGE = 'app/dashboard/[eventId]/messages/[threadId]/page.tsx';
+const COUPLE_LIST = 'app/dashboard/[eventId]/messages/page.tsx';
 const BUILDER = 'lib/conversation-list.ts';
 const PAGE = 'app/vendor-dashboard/messages/[threadId]/page.tsx';
 /** The supplier's row words, read once for the thread column AND the Chats inbox (2026-11-06). */
@@ -397,21 +399,51 @@ test('🔑 13 · the couple’s side reads with the couple’s own session, batc
   assertNamesNoRung(helper, 'the shared stage-facts reader');
 });
 
-test('🔑 14 · a masked supplier’s real name never reaches the column', () => {
+test('🔑 14 · a masked supplier’s real name never reaches the column', async () => {
   // 🔒 The couple's Messages list and thread header both put every vendor
   // through `resolveVendorDisplayName`; a third surface printing business_name
   // straight would reveal a free vendor's real name before the reveal.
-  const couplePage = read(COUPLE_PAGE);
-  assert.ok(
-    /listDisplayNames\.set\(/.test(couplePage),
-    'the couple page stopped resolving the column’s names',
-  );
-  // Since 2026-10-28 the name arrives through `nameForThread` (lib/chat-supplier-names.ts), which runs the
-  // resolver on `couple_thread_supplier_names` — the RLS-refused embed printed "Supplier" for hidden shops.
-  assert.ok(
-    /listDisplayNames\.set\([^)]*nameForThread\(/.test(couplePage),
-    'the column’s names stopped going through the anonymity resolver',
-  );
+  // Since 2026-10-28 the names are the couple's own resolved answer (`couple_thread_supplier_names`, through the anonymity
+  // resolver); since 2027-01-01 `namesForChatList` builds the whole column from it. What it may read, run:
+  const row = (thread_id: string, shop: string, business_name: string | null, screen_name: string | null) =>
+    [thread_id, threadSupplierName({ thread_id, vendor_profile_id: shop, name_revealed: false, business_name, logo_url: null, screen_name, primary_service: null, location_city: null })] as const;
+  const answer = (failed: boolean): CoupleThreadSupplierNames => ({
+    byThread: new Map(failed ? [] : [row('t-named', 'named', 'Sample Flowers', null), row('t-masked', 'masked', null, 'Flowers 7')]),
+    byShop: new Map(),
+    failed,
+  });
+  const threads = ['named', 'masked', 'left-out'].map((shop) => ({ thread_id: `t-${shop}`, vendor_profile_id: shop }));
+  const asked: string[][] = [];
+  // A profile read that would hand out every shop's name, if it were asked for them.
+  const session = {
+    from: (table: string) => ({
+      select: () => ({
+        in: async (_: string, ids: string[]) => {
+          asked.push([table, ...ids]);
+          return { data: ids.map((id) => ({ vendor_profile_id: id, business_name: `Real name of ${id}` })), error: null };
+        },
+      }),
+    }),
+  } as never;
+  const list = await namesForChatList(session, answer(false), threads);
+  assert.equal(list.get('named'), 'Sample Flowers');
+  assert.equal(list.get('masked'), 'Flowers 7', 'a masked shop’s profile name replaced the couple’s own answer');
+  assert.equal(list.get('left-out'), 'Real name of left-out');
+  assert.deepEqual(asked, [['vendor_profiles', 'left-out']], 'the profile is read only for the chat the answer left out');
+  const unread = await namesForChatList(session, answer(true), threads);
+  assert.deepEqual([...new Set(unread.values())], [SUPPLIER_NAME_UNREADABLE], 'a failed read is said as that');
+  assert.equal(asked.length, 1, 'after a failed read no profile is asked');
+  // Both lists build their names there and nowhere else, under the reader's own session.
+  for (const [rel, call] of [
+    [COUPLE_PAGE, /const listDisplayNames = await namesForChatList\(supabase, listNames, listVisible\);/],
+    [COUPLE_LIST, /const displayNames = await namesForChatList\(supabase, supplierNames, threads\);/],
+  ] as const) {
+    const page = read(rel);
+    assert.match(page, call, `${rel} stopped resolving the column’s names`);
+    assert.match(page, /const supabase = await createClient\(\);/);
+    assert.doesNotMatch(page, /isplayNames\.set\(/, `${rel} writes a name of its own into the column`);
+  }
+  assert.doesNotMatch(read('lib/chat-supplier-names.ts'), /createAdminClient|service_role/, 'the names are read past the reader’s own session');
   assert.ok(
     /resolveVendorDisplayName\s*\(/.test(read('lib/chat-supplier-names.ts')),
     'the one supplier-name reader stopped calling the anonymity resolver',

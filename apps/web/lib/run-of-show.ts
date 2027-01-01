@@ -161,6 +161,13 @@ export function deriveRunOfShow(
   };
 }
 
+/** What is still to come, in program order: after the part that runs, or all of it when none does. Its first is `next`. */
+export function partsAhead(blocks: ReadonlyArray<RunOfShowBlock>): RunOfShowBlock[] {
+  const ordered = [...blocks].sort(byProgramOrder);
+  const live = ordered.findIndex((b) => b.run_state === 'live');
+  return ordered.slice(live + 1).filter((b) => b.run_state === 'upcoming');
+}
+
 // ── Guest "What's happening now" trigger read (owner directive 2026-07-23) ──
 //
 // Guest surfaces historically infer "now" from the wall clock. When the host /

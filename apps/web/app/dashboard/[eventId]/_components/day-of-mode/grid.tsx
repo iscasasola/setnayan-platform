@@ -16,6 +16,8 @@ import { SupplierUpdatesCard, type SupplierUpdateCardLine } from './supplier-upd
 import { GuestMessagesCard } from './guest-messages-card';
 import type { DayRequestRow } from '@/lib/day-requests';
 import type { SameDayVendor } from '@/lib/same-day-vendors';
+import { RunOfShowHeader, type RunOfShowDraw } from '@/app/_components/run-of-show-header';
+import type { RunOfShowBlock } from '@/lib/run-of-show';
 import { DoorWhenOpen } from '../closed-controls';
 
 type Block = {
@@ -31,6 +33,12 @@ type Block = {
 type Props = {
   eventId: string;
   blocks: Block[];
+  /**
+   * ▶ THE DAY AS THE SCHEDULE RUNS IT (1 Jan 2027: Home named the part on by the clock while Schedule named the part
+   * that was started). The parts with a clock, as `/schedule` hands them to the same header; null while The Day is not
+   * open. Once a part is started, the banner, Happening now and Up next say what Schedule says; before that, the clock.
+   */
+  run?: RunOfShowBlock[] | null;
   headTable: EventTableRow | null;
   nearbyTables: EventTableRow[];
   /** The table read was refused — the Head table card says so instead of hiding. */
@@ -64,9 +72,18 @@ type Props = {
   guestMessages?: DayRequestRow[] | null;
 };
 
-export function DayOfModeGrid({
+export function DayOfModeGrid({ run = null, ...rest }: Props) {
+  if (!run || run.length === 0) return <DayGrid {...rest} started={null} />;
+  // The header's own read, its live channel and its words: one reader for Schedule and Home.
+  return (
+    <RunOfShowHeader eventId={rest.eventId} initial={run} draw={(d) => <DayGrid {...rest} started={d.empty || d.notStarted ? null : d} />} />
+  );
+}
+
+function DayGrid({
   eventId,
   blocks,
+  started,
   headTable,
   nearbyTables,
   tablesFailed = false,
@@ -77,13 +94,13 @@ export function DayOfModeGrid({
   papic = null,
   supplierUpdates,
   guestMessages,
-}: Props) {
+}: Omit<Props, 'run'> & { started: RunOfShowDraw | null }) {
   return (
     // 📐 DESIGN TEMPLATE (14 Nov 2026, rules 2 · 3 · 12): no frame around the day and no card per part — one column
     // (it never fans into 2–3 columns on a computer), each part divided by one hairline; Happening now is the one warm
     // surface at the top. The close-out door is the shared pill, not a dashed box.
     <section aria-label="Day-of event mode" className="space-y-4">
-      <DayOfModeBanner eventId={eventId} blocks={blocks} failed={blocksFailed} />
+      <DayOfModeBanner eventId={eventId} blocks={blocks} failed={blocksFailed} started={started} />
 
       {/* ─── THE WRAP-UP DOOR, MOVED UP (2026-08-21) ────────────────────────
           It used to be the LAST element in this section, under seven cards —
@@ -111,7 +128,7 @@ export function DayOfModeGrid({
       </DoorWhenOpen>
 
       <div className="flex flex-col divide-y divide-ink/10 [&>*]:py-4 [&>*:first-child]:pt-0">
-        <WhatsHappeningCard blocks={blocks} failed={blocksFailed} />
+        <WhatsHappeningCard blocks={blocks} failed={blocksFailed} started={started} />
         {guestMessages !== undefined ? <GuestMessagesCard eventId={eventId} rows={guestMessages} /> : null}
         {supplierUpdates !== undefined ? <SupplierUpdatesCard lines={supplierUpdates} /> : null}
         <YourTableCard
@@ -122,7 +139,7 @@ export function DayOfModeGrid({
         />
         {papic ? <div data-day-papic-slot="">{papic}</div> : null}
         {liveWallActive ? <LivePhotoWallCard eventId={eventId} /> : null}
-        <LiveScheduleCard eventId={eventId} blocks={blocks} failed={blocksFailed} />
+        <LiveScheduleCard eventId={eventId} blocks={blocks} failed={blocksFailed} started={started} />
         <CoordinatorBroadcastCard eventId={eventId} broadcast={broadcast} />
         <GetHelpCard sameDayVendors={sameDayVendors} />
       </div>

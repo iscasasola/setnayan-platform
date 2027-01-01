@@ -111,7 +111,8 @@ test('3 · the request is the SHIPPED door — the same action, table and admin 
   assert.match(card, /OTHER_LOCKED\.filter\(\(f\) => requestOnly\.includes\(f\)\)/, 'the card offers something other than the rule’s list');
   const actions = src('app/vendor-dashboard/actions.ts');
   const ask = actions.slice(actions.indexOf('export async function requestProfileCorrection'));
-  assert.match(ask, /\.from\('vendor_correction_requests'\)\.insert\(/);
+  assert.match(ask, /await fileCorrectionRequest\(supabase, by, \{/);
+  assert.match(src('lib/correction-request.server.ts'), /\.from\('vendor_correction_requests'\)\.insert\(/);
   // No second request table / action anywhere in the supplier tree.
   assert.doesNotMatch(src('lib/vendor-corrections.ts'), /\.insert\(/, 'the lock module grew a writer');
 });

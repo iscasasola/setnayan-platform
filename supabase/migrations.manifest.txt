@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2273
+# versions: 2275
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2268,6 +2268,7 @@
 20271417500471	20271417500471_who_changes_the_shops_songs_and_lists.sql
 20271417500472	20271417500472_what_reaches_a_client_comes_from_who_has_it.sql
 20271417500473	20271417500473_the_portfolio_is_changed_by_the_people_who_work_on_it.sql
+20271417500474	20271417500474_a_correction_request_keeps_who_asked.sql
 20271417500477	20271417500477_done_starts_the_part_it_names.sql
 20271417500480	20271417500480_a_shops_planning_steps_are_its_own.sql
 20271417500481	20271417500481_the_payment_list_answers_the_team.sql
@@ -2275,6 +2276,7 @@
 20271417500483	20271417500483_one_picked_day_is_the_date_for_every_type.sql
 20271417500484	20271417500484_the_place_is_one_name.sql
 20271417500485	20271417500485_a_card_save_is_made_over_what_stands.sql
+20271417500486	20271417500486_the_supplier_list_follows_the_stage.sql
 20271417500487	20271417500487_an_ended_booking_stays_ended_when_a_payment_is_logged.sql
 20271417500488	20271417500488_the_hosts_left_a_supplier_with_no_shop.sql
 20271417500489	20271417500489_only_a_host_cancels_a_booking.sql

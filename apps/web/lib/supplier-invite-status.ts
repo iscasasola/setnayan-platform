@@ -139,6 +139,9 @@ export function joinedLine(hasOwnCard: boolean): string {
   return hasOwnCard ? 'Now on Setnayan — their own card' : 'Joined through your link · their card is not up yet';
 }
 
+/** They joined, and the hosts have not answered yet (the record has no shop until they approve). */
+export const JOINED_WAITING_LINE = 'Joined through your link · waiting for your yes';
+
 /**
  * 👀 THE HOST OPENING THEIR OWN LINK (supplier growth walk, 13 Dec 2026) — what the claim page says to the couple who
  * made the link (or a couple member of its event), by where the link stands. The supplier's door is never drawn for
@@ -153,7 +156,7 @@ export function ownLinkWords(status: StoredInviteStatus, businessName: string): 
       return {
         eyebrow: 'Your link',
         title: `${who} joined from your link.`,
-        sub: 'Approve them to let them into your event. Nothing of your event is open to them before you do.',
+        sub: 'Approve books them and lets them into your event. Nothing of your event is open to them before you do.',
         button: 'Review and approve',
       };
     case 'pending':

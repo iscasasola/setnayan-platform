@@ -172,7 +172,7 @@ export async function applyClaimAutoLink(args: {
               userId: uid,
               type: 'vendor_joined',
               title: `${name} joined from your link`,
-              body: 'Approve to let them into your event.',
+              body: 'Approve books them and lets them into your event.',
               relatedUrl: routes.dashboard.accessRequests(parent.event_id as string),
               eventId: parent.event_id as string,
             }),

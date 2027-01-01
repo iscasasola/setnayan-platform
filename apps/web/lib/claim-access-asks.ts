@@ -17,12 +17,15 @@ export type ClaimAccessAsk = {
   createdAt: string;
 };
 
-/** What Approve gives — a coordinator the couple's own access, anyone else their category's. */
-export function claimAskLine(ask: Pick<ClaimAccessAsk, 'coordinator' | 'categoryLabel'>): string {
+/** What Approve does: it books them (owner, 13 Dec 2026) and opens the event — a coordinator gets the hosts' own access. */
+export function claimAskLine(ask: Pick<ClaimAccessAsk, 'coordinator'>): string {
   return ask.coordinator
-    ? 'Approve to give them the same access as you.'
-    : `Approve to give them what a booked ${ask.categoryLabel.toLowerCase()} sees.`;
+    ? 'Approve books them and gives them the same access as you.'
+    : 'Approve books them: they see what a booked supplier sees.';
 }
+
+/** The short line under "<shop> joined from your link", wherever the answer is one press away. */
+export const CLAIM_ASK_SHORT_LINE = 'Approve books them and lets them in';
 
 /** The doorway's one line for N waiting asks. */
 export function claimAsksDoorwayTitle(asks: ReadonlyArray<Pick<ClaimAccessAsk, 'name'>>): string | null {

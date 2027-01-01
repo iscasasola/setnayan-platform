@@ -2301,6 +2301,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         inquiryStatus: ext?.inquiry_status ?? card?.v.inquiryStatus ?? null,
         threadId: ext?.thread_id ?? card?.v.threadId ?? null,
         pricePhp: where?.pricePhp ?? card?.v.totalCostPhp ?? null,
+        noPrice: viewer.isCouple && (where?.pricePhp ?? card?.v.totalCostPhp ?? null) === null,
         depositStep: packageParts === null && (depositStep === 'due' || depositStep === 'refused') ? 'unknown' : depositStep,
         partOf: packageParts?.get(row.vendor_id) ?? null,
         reviewStatus: reviewStatusByVendorId.get(row.vendor_id) ?? null,
@@ -2779,6 +2780,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             teamRowList.flatMap((r) => (r.action?.kind === 'pay' ? [[r.vendorId, r.action.href] as const] : [])),
           )
         : {},
+      noPriceVendorIds: new Set(teamRowList.filter((r) => r.noPrice).map((r) => r.vendorId)),
       partOfByVendorId: Object.fromEntries([...(packageParts ?? [])].map(([id, part]) => [id, partOfPackageLabel(part)])),
       // …and every booking with money still owed, from the one money reader (only a host pays).
       owedVendorIds: viewer.isCouple ? owedVendorIdsOf(toPay.money) : undefined,

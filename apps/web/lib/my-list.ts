@@ -32,7 +32,8 @@ import type { HomeMoneyRead } from './home-facts';
 export const TO_PAY_UNREAD = 'Couldn’t read what’s to pay';
 import { formatCount } from './format-number';
 import { leftLine } from './left-supplier';
-import { joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
+import { JOINED_WAITING_LINE, joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
+import { BOOK_STATUS_NO_PRICE } from './your-team-rows';
 
 /** Where one supplier stands, as the cart says it — one per row, in this order of weight. */
 export type ListState = 'booked' | 'to_pay' | 'quote_in' | 'asked' | 'said_no' | 'not_asked';
@@ -115,6 +116,9 @@ export const LIST_WORDS = {
   /** 💸 Money is owed, and it is not the reservation fee (paid, or none is due now). */
   stillToPay: 'Booked · still to pay',
   booked: THREAD_STAGE_LABEL.booked,
+  bookedNoPrice: BOOK_STATUS_NO_PRICE,
+  /** They joined through the hosts' link and stand at the door: the hosts' yes is next. */
+  waitsForYou: 'Waiting for your yes',
   /** 🤝 Registered after the event (`lib/registered-after.ts`). */
   worked: WORKED_YOUR_EVENT,
   leaveReview: 'Leave a review',
@@ -227,6 +231,8 @@ export function buildMyList(args: {
   leftPaidPhp?: ReadonlyMap<string, number | null>;
   /** 📦 Lines of a booked package → "part of <package>" (`lib/package-part.ts`). */
   partOfByVendorId?: Readonly<Record<string, string>>;
+  /** Booked with no price written (`teamRows`' own answer): the row says so, and asks for no payment. */
+  noPriceVendorIds?: ReadonlySet<string>;
   /** 🤝 Bookings registered after the event → their review page, or null once it is written (`teamRows`' own answer). */
   registeredAfter?: Readonly<Record<string, string | null>>;
   /** The ★ picks (`event_build_picks`). */
@@ -263,6 +269,8 @@ export function buildMyList(args: {
         const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
         const inAsk = state === 'asked' ? pack : undefined;
         const partOf = state === 'booked' ? args.partOfByVendorId?.[v.vendorId] : undefined;
+        const link = notSentAnyMore(left, linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true));
+        const atTheDoor = !left && !locked && joinedAndWaits(v, args.inviteStatusByVendorId);
         const row: ListRow = {
           vendorId: v.vendorId,
           name: v.name,
@@ -277,10 +285,12 @@ export function buildMyList(args: {
           ...(ownPaid && state === 'to_pay' ? { line: owedPhp === null ? TO_PAY_UNREAD : `${formatPhp(owedPhp)} still to pay` } : {}),
           ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
+          ...(state === 'booked' && args.noPriceVendorIds?.has(v.vendorId) ? { line: LIST_WORDS.bookedNoPrice } : {}),
+          ...(atTheDoor ? { line: LIST_WORDS.waitsForYou } : {}),
           ...(left ? { line: leftLine(args.leftPaidPhp?.get(v.vendorId) ?? null) } : {}),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,
-          href: review ?? (left ? routes.dashboard.vendors.workspace(args.eventId, v.vendorId) : null) ?? (inAsk ? routes.dashboard.vendors.packages.detail(args.eventId, inAsk.bookingId) : null) ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
+          href: (atTheDoor ? routes.dashboard.accessRequests(args.eventId) : null) ?? review ?? (left ? routes.dashboard.vendors.workspace(args.eventId, v.vendorId) : null) ?? (inAsk ? routes.dashboard.vendors.packages.detail(args.eventId, inAsk.bookingId) : null) ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
           marketplaceVendorId: v.marketplaceVendorId,
           threadId: v.threadId,
           chatHref: v.threadId ? routes.dashboard.messages.detail(args.eventId, v.threadId) : null,
@@ -288,8 +298,8 @@ export function buildMyList(args: {
           // The card's own predicate (`isUnavailableOnDate`): a couple's own pending ask is never "taken".
           takenOn: state !== 'booked' && !left && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
           // A link sent before the hosts left asks nothing any more; one that was answered still says so.
-          link: notSentAnyMore(left, linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true)),
-          ownRecord: v.marketplaceVendorId == null && !left ? ownRecordLine(state === 'booked' || ownPaid) : null,
+          link,
+          ownRecord: v.marketplaceVendorId == null && !left && !atTheDoor ? ownRecordLine(state === 'booked' || ownPaid) : null,
           ...(ownPaid ? { ownPaid } : {}),
           quotePhp: quoteOf(standing),
         };
@@ -306,6 +316,11 @@ export function buildMyList(args: {
   return { groups, booked, count: all.length, askTargets, hasSet };
 }
 
+/** They joined through the hosts' link, and the hosts have not said yes: the record has no shop until they do. */
+export function joinedAndWaits(v: Pick<ShortlistVendor, 'vendorId' | 'marketplaceVendorId'>, statuses: InviteStatusByVendorId | undefined): boolean {
+  return v.marketplaceVendorId == null && statuses?.[v.vendorId]?.key === 'joined';
+}
+
 /** A self-added row's link line — the bench's rule: a hand-added supplier, or one who joined through the link. */
 export function linkOf(
   v: Pick<ShortlistVendor, 'vendorId' | 'marketplaceVendorId'>,
@@ -317,7 +332,7 @@ export function linkOf(
   const s = statuses[v.vendorId];
   if (!s) return null;
   if (v.marketplaceVendorId != null && s.key !== 'joined') return null;
-  return { key: s.key, line: s.key === 'joined' ? joinedLine(hasOwnCard) : s.line, tone: s.tone };
+  return { key: s.key, line: s.key !== 'joined' ? s.line : joinedAndWaits(v, statuses) ? JOINED_WAITING_LINE : joinedLine(hasOwnCard), tone: s.tone };
 }
 
 /** The hosts left a supplier who has no shop here: only that they joined is still worth saying. */

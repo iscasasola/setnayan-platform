@@ -36,15 +36,11 @@ CREATE POLICY chat_threads_a_reading_seat_starts_none ON public.chat_threads
     OR vendor_profile_id NOT IN (SELECT public.my_reader_shop_ids())
   );
 
--- Which cards a form goes with: whoever may change the form.
+-- Which cards a form goes with: whoever may change the form. A link is made and taken away, never changed.
 DROP POLICY IF EXISTS shop_reader_insert ON public.vendor_form_service_links;
 CREATE POLICY shop_reader_insert ON public.vendor_form_service_links
   AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (form_id NOT IN (SELECT f.form_id FROM public.vendor_forms f WHERE f.vendor_profile_id IN (SELECT public.shops_i_only_read(FALSE))));
-DROP POLICY IF EXISTS shop_reader_update ON public.vendor_form_service_links;
-CREATE POLICY shop_reader_update ON public.vendor_form_service_links
-  AS RESTRICTIVE FOR UPDATE TO authenticated
-  USING (form_id NOT IN (SELECT f.form_id FROM public.vendor_forms f WHERE f.vendor_profile_id IN (SELECT public.shops_i_only_read(FALSE))));
 DROP POLICY IF EXISTS shop_reader_delete ON public.vendor_form_service_links;
 CREATE POLICY shop_reader_delete ON public.vendor_form_service_links
   AS RESTRICTIVE FOR DELETE TO authenticated

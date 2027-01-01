@@ -153,6 +153,8 @@ test('which cards a form goes with: whoever changes the form', async () => {
   const link: Step = () => [`INSERT INTO public.vendor_form_service_links (form_id, vendor_service_id) VALUES ($1,$2)`, [form, card]];
   await onlyThese(LINKS, '42501', [link]);
   await onlyThese(WORKS_ON_THE_LISTS, 0, [() => [`DELETE FROM public.vendor_form_service_links WHERE form_id = $1`, [form]]], [link]);
+  // A link is made and taken away: nobody signed in has the right to change one.
+  await onlyThese([], '42501', [() => [`UPDATE public.vendor_form_service_links SET vendor_service_id = $2 WHERE form_id = $1`, [form, card]]], [link]);
 });
 
 test('“Do it tomorrow” moves the shop’s task for whoever works on the shop, and is taken back by them', async () => {
@@ -174,7 +176,7 @@ test('reading is not touched, and every rule here only closes', async () => {
       WHERE polname LIKE '%from_who_has_the_client%' OR polname = 'chat_threads_a_reading_seat_starts_none'
          OR (polname LIKE 'shop_reader_%' AND polrelid IN ('public.vendor_form_service_links'::regclass, 'public.supplier_today_put_offs'::regclass))`,
   )).rows;
-  assert.equal(rules.length, 12);
+  assert.equal(rules.length, 11);
   for (const r of rules) assert.ok(!r.open && ['a', 'w', 'd'].includes(r.cmd), `${r.t} ${r.cmd}`);
   const byTheOwner: Step = () => [`INSERT INTO public.supplier_today_put_offs (vendor_profile_id, task_key, until_day, put_off_by) VALUES ($1,'fee_sample',CURRENT_DATE + 1,$2)`, [shop, U.owner]];
   for (const who of ['owner', 'marketing', 'eventCrew', 'helper']) {

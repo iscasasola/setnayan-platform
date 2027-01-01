@@ -3920,7 +3920,7 @@ export async function buildSeatingDraft(
   const lockId = lockIdFrom(formData);
   await assertSeatingLockHeld(supabase, eventId, lockId);
 
-  const [existing, guests, floorPlan, memberships, eventRow] = await Promise.all([
+  const [existing, guests, floorPlan, memberships, eventRow, roleSet] = await Promise.all([
     fetchTables(supabase, eventId),
     guestsOrStop(supabase, eventId),
     floorPlanOrStop(supabase, eventId),
@@ -3930,6 +3930,7 @@ export async function buildSeatingDraft(
       .select('ceremony_type, secondary_ceremony_type')
       .eq('event_id', eventId)
       .maybeSingle(),
+    resolveRoleSetForEvent(eventId),
   ]);
 
   /* ↩ UNDO THE DRAFT (owner 2026-11-20: the draft's message is ONE line with Undo) — an intent of this action (the
@@ -3990,10 +3991,11 @@ export async function buildSeatingDraft(
   const skipFour = isChineseWedding(eventRow.data ?? null);
   const recommended = recommendTableSet(
     guests.map((g) => ({ role: g.role, rsvp_status: g.rsvp_status })),
-    { skipFour },
+    // 💍 A Sweetheart table only where the event has a couple to sit at it — on a debut or a party it stayed 0 of 2.
+    { skipFour, sweetheart: roleSet.coupleRoles.size > 0 },
   );
   // No guests yet → nothing to size a floor from; the CTA stays a no-op.
-  if (recommended.length <= 1) {
+  if (!recommended.some((t) => t.type !== 'sweetheart_2')) {
     await refreshSeatingLock(supabase, lockId);
     return { tables: 0, seated: 0 };
   }
@@ -4063,7 +4065,6 @@ export async function buildSeatingDraft(
   // Iteration 0053 P4 Unit 6: tier by the event's role set (wedding → identical).
   // priorityOrder passed as null (this call's current effective default) so the
   // roleSet 6th arg can be threaded without changing the draft's fill order.
-  const roleSet = await resolveRoleSetForEvent(eventId);
   const rows = computeAutoSeat(
     positioned,
     autoSeatGuestList,

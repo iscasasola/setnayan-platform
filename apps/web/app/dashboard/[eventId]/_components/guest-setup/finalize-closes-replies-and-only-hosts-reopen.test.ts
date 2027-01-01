@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stripComments } from '@/lib/strip-comments';
 import { guestListIsClosed } from '@/lib/guest-list-closed';
-import { FINALIZE_SHEET, REOPEN_LABEL, headcountLockedLine } from '@/lib/headcount-row';
+import { FINALIZE_SHEET, REOPEN_LABEL, headcountLockedLine, plannedCountLine } from '@/lib/headcount-row';
 import { callerHostsEvent, reopenGuestList } from '@/lib/pax';
 import { renderSetup } from './render-setup';
 
@@ -96,4 +96,24 @@ test('3 · the confirm never says "cannot be undone"; the locked card offers Unl
   const row = html.slice(at, html.indexOf('data-settings-cluster', at));
   assert.match(row, /Guest list locked/);
   assert.ok(row.includes(`aria-label="${REOPEN_LABEL}"`), 'the locked card has no Unlock');
+});
+
+/* 🔢 "Lock at 40 heads?" stood over 15 yeses with no reason (a debut a month out, 1 Jan 2027): the plan had set the number. */
+test('4 · when the planned count sets the number, the card says so with both numbers — and only then', async () => {
+  const line = '15 said yes. You planned 40, and the list locks at the bigger number.';
+  assert.equal(plannedCountLine({ heads: 40, attending: 15, planned: 40 }), line);
+  assert.equal(plannedCountLine({ heads: 52, attending: 52, planned: 40 }), null, 'the list set the number: nothing to explain');
+  assert.equal(plannedCountLine({ heads: 40, attending: 40, planned: 40 }), null, 'both say the same');
+  assert.equal(plannedCountLine({ heads: 16, attending: 15, planned: null }), null, 'nobody planned a number');
+  assert.equal(plannedCountLine({ heads: 40, attending: null, planned: 40 }), null, 'an unread count is never said');
+  assert.match(await renderSetup({ headcount: { locked: true, attending: 15, heads: 40, planned: 40 } }), new RegExp(line.replace(/\./g, '\\.')));
+  const rows = read('app/dashboard/[eventId]/_components/guest-setup/guest-setup-rows.tsx');
+  assert.match(rows, /FINALIZE_SHEET\.title\(heads\)\}[\s\S]{0,80}\{whyThisMany \?/, 'the confirm asks for a number without its reason');
+});
+
+test('5 · a locked list asks nobody for a reply: no Nudge beside "No reply"', () => {
+  const page = read('app/dashboard/[eventId]/guests/page.tsx');
+  assert.match(page, /GUESTS_EVENT_COLUMNS =\s*'[^']*\bguest_count_locked_at'/);
+  assert.match(page, /listLocked=\{guestListIsClosed\(\{ lockedAt: eventRow\.data\?\.guest_count_locked_at \}\)\}/);
+  assert.match(read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx'), /nudgeHref=\{writesOff \|\| listLocked \? null :/);
 });

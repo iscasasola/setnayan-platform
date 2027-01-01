@@ -58,7 +58,8 @@ test('step 3 takes who they talk to OR their mobile — one is enough', () => {
 
 test('what the couple typed is their record, not a booking — said in the same words everywhere', () => {
   assert.equal(OWN_RECORD_PILL, 'Your record, not a booking');
-  assert.equal(addOwnRecordNote('Tita Baby’s Catering').strong, 'your record, not a booking');
+  const note = addOwnRecordNote('Tita Baby’s Catering');
+  assert.equal(note.lead + note.strong + note.tail, 'Until they join, what you write about Tita Baby’s Catering is your record. A payment you log books them.');
   assert.equal(addOwnDoneLine('Tita Baby’s Catering'), 'You added Tita Baby’s Catering — your record, not a booking');
   assert.equal(
     addOwnNobodyLine(' Tita Baby’s Catering ', 'Catering'),
@@ -191,4 +192,12 @@ test('a shop asked with no category chosen is filed under what it does; a chosen
   assert.equal(addOwnAskAt(band, first, null), first);
   assert.equal(addOwnAskAt({ categories: ['band_dj', 'venue'], serves_current_category: true }, first, rows), first);
   assert.equal(addOwnAskAt({ categories: [], serves_current_category: false }, first, rows), first);
+});
+
+test('opened from no category nothing is picked for the hosts, and Next asks', () => {
+  assert.equal(addOwnNobodyLine('Kuya Jun', null), 'Nobody called “Kuya Jun” yet — add them as your own.');
+  const walk = readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/_components/add-your-own-walk.tsx'), 'utf8');
+  assert.match(walk, /useState<string>\(categoryGuessed \? '' : \(openedTile \?\? openedCategory\)\)/);
+  assert.match(walk, /if \(step === 2 && unpicked\) \{\s*setErr\(ADD_OWN_WHAT_ERROR\);\s*return;/, 'step 3 is never reached without a category');
+  assert.match(walk, /buttonText=\{unpicked \? 'Choose' : label\}/);
 });

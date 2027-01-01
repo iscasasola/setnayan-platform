@@ -35,9 +35,12 @@ export const ADD_OWN_MATCH_TAIL = 'already on Setnayan';
 export const ADD_OWN_SEARCH_MIN = 2;
 
 /** "Nobody called “Tita Baby's Catering” in Catering yet — add them as your own." */
-export function addOwnNobodyLine(name: string, categoryLabel: string): string {
-  return `Nobody called “${name.trim()}” in ${categoryLabel} yet — add them as your own.`;
+export function addOwnNobodyLine(name: string, categoryLabel: string | null): string {
+  return `Nobody called “${name.trim()}”${categoryLabel ? ` in ${categoryLabel}` : ''} yet — add them as your own.`;
 }
+
+/** Step 2 with nothing picked: opened from no category, the list starts on none. */
+export const ADD_OWN_WHAT_ERROR = 'Pick what they do first.';
 
 /** Step 1 with no name typed. */
 export const ADD_OWN_NAME_ERROR = 'Type their name first.';
@@ -53,9 +56,9 @@ export function addOwnContactError(who: string, mobile: string): string | null {
     : null;
 }
 
-/** The note under the link, and the toast after Done — the couple's record is not a booking. */
-export function addOwnRecordNote(name: string): { lead: string; strong: string } {
-  return { lead: `Until they join, what you write about ${name} is `, strong: 'your record, not a booking' };
+/** The note under the link: the record is the hosts', and a payment they log books the supplier (owner, 20 Oct 2026). */
+export function addOwnRecordNote(name: string): { lead: string; strong: string; tail: string } {
+  return { lead: `Until they join, what you write about ${name} is `, strong: 'your record', tail: '. A payment you log books them.' };
 }
 export function addOwnDoneLine(name: string): string {
   return `You added ${name} — your record, not a booking`;

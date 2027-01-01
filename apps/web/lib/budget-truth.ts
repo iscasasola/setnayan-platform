@@ -1764,14 +1764,14 @@ export function checkMoneyInvariant(money: EventMoney): string | null {
 
 // ── The I/O wrapper ──────────────────────────────────────────────────────────
 
-const VENDOR_SELECT =
+const VENDOR_BASE_SELECT =
   // 🔒 total_cost_php · transport_php · food_allowance_php · deposit_paid_php are NOT selectable on a user session
   //    (#5936) — they are merged in from event_vendor_money_read (readBookingMoney) below.
   'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,' +
   'covers_plan_groups,' +
   'archived_at,voided_by_fraud,package_role,notes,created_at,marketplace_vendor_id,manual_vendor_id,' +
-  'event_vendor_package_id,' +
-  BOOKING_ENDS_EMBED;
+  'event_vendor_package_id';
+const VENDOR_SELECT = `${VENDOR_BASE_SELECT},${BOOKING_ENDS_EMBED}`;
 
 /** PostgREST's "relation does not exist" — graceful-degrade, same as lib/budget.ts. */
 function isMissingRelation(error: { code?: string } | null | undefined): boolean {

@@ -98,4 +98,8 @@ test('5 · reduced motion shows the final values at once', () => {
   const reanimate = read('app/vendor-dashboard/performance/_components/reanimate.tsx');
   assert.match(reanimate, /still/);
   assert.match(reanimate, /prefers-reduced-motion/);
+  // The switch is USED by every card (2 Jan 2027: it existed, no card asked for it, and the first graph stayed see-through)…
+  assert.match(read(TILE), /<Reanimate className="ag-card" still>/);
+  // …and a card that has played is drawn by its own rule, not only by its animation's last frame.
+  assert.match(read('app/globals.css'), /\.perf-reanim\.perf-play \{ opacity: 1;/);
 });

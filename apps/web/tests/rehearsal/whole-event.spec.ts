@@ -1856,16 +1856,24 @@ test('one whole event, both sides', async ({ browser }) => {
       const page = supplier.locator(`${mark}:visible`).first();
       await expect(page, path).toBeVisible(LONG);
       await expect(page, path).not.toContainText(/couldn.t (read|load)|could not be read|something went wrong/i);
-      // The first graph of the supplier's Business page was blank in one picture: say whether it is drawn once the page rests.
+      // The first graph of the supplier's Business page was blank, in its place but see-through: it must be drawn with
+    // reduced motion (this walk's own setting) and with motion on, as most people have it.
     const graph = page.locator('[data-snap-track]:visible > [data-snap-slide]').first();
     if (await graph.count()) {
-      await page.waitForTimeout(2000);
-      const at = await graph.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const top = document.elementFromPoint(window.innerWidth / 2, r.top + r.height / 2);
-        return { left: Math.round(r.left), inside: el.contains(top) };
+      const drawn = () => graph.evaluate((el) => {
+        const card = el.querySelector('.perf-reanim') ?? el;
+        const box = el.getBoundingClientRect();
+        return `${getComputedStyle(card).opacity} (${card.className}; at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}; ${document.visibilityState})`;
       });
-      expect(at.inside, `the first graph sits in the middle (it starts at ${at.left}px)`).toBe(true);
+      await expect.poll(drawn, 'the first graph is drawn with reduced motion').toMatch(/^1 /);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      try {
+        await open(page, path);
+        await expect.poll(drawn, 'the first graph is drawn with motion on').toMatch(/^1 /);
+        check(`the first graph is drawn: ${await drawn()}`);
+      } finally {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+      }
     }
     check(`${path.split('/').pop()}: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 220)}`);
     }
@@ -1966,7 +1974,7 @@ test('one whole event, both sides', async ({ browser }) => {
     await team.locator('[data-pick-option="resolved_for_vendor"]:visible').first().click();
     await how.locator('textarea[name="resolution_notes"]').fill(ruling);
     await how.getByRole('button', { name: 'Apply resolution' }).click();
-    await team.locator('[role="dialog"]:visible, [role="alertdialog"]:visible').last().getByRole('button', { name: 'Apply resolution' }).click();
+    await team.getByRole('dialog').filter({ hasText: 'Apply this resolution?' }).getByRole('button', { name: 'Apply resolution' }).click();
     await expect.poll(() => lookUp(`SELECT status FROM public.vendor_disputes WHERE dispute_id = '${report}'`).trim(), LONG).toBe('resolved_for_vendor');
     check('settled');
   }, [MISSING]);

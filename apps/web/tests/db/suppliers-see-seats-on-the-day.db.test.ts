@@ -167,3 +167,21 @@ test('a room the couple already saved is left as it is when another table is add
   const r = (await db.query<{ stage_x: string; venue_width_m: string }>(`SELECT stage_x, venue_width_m FROM public.event_floor_plan WHERE event_id = $1`, [eventId])).rows;
   assert.deepEqual(r.map((x) => [Number(x.stage_x), Number(x.venue_width_m)]), [[12, 30]]);
 });
+
+test('a seated guest who has not chosen a meal is counted as such, and the plan still opens', async () => {
+  await db.exec('RESET ROLE').catch(() => {});
+  await setAuthUid(db, null);
+  const table = (await db.query<{ t: string }>(`SELECT table_id AS t FROM public.event_tables WHERE event_id = $1 AND table_label = 'Table 1'`, [eventId])).rows[0]!.t;
+  for (const [name, meal] of [['Ana', 'fish'], ['Ben', null], ['Cora', null]] as const) {
+    const g = (await db.query<{ g: string }>(
+      `INSERT INTO public.guests (event_id, first_name, last_name, side, group_category, meal_preference)
+       VALUES ($1, $2, 'Test', 'both', 'friends', $3) RETURNING guest_id AS g`,
+      [eventId, name, meal],
+    )).rows[0]!.g;
+    await db.query(`INSERT INTO public.event_seat_assignments (event_id, table_id, guest_id) VALUES ($1, $2, $3)`, [eventId, table, g]);
+  }
+  await setDay(MANILA_TODAY);
+  await setAuthUid(db, vendorUid);
+  const plan = (await db.query<{ p: { tables: { label: string; meal_counts: Record<string, number> }[] } }>(`SELECT public.get_vendor_seat_plan($1) AS p`, [eventId])).rows[0]!.p;
+  assert.deepEqual(plan.tables.find((t) => t.label === 'Table 1')!.meal_counts, { fish: 1, unspecified: 2 });
+});

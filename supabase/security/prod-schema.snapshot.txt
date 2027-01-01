@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2266
+# ledger: 2272
 # tables: 605
 # columns: 7166
-# notnull: 4297
+# notnull: 4296
 [ledger]
 20260512000000
 20260513000000
@@ -2268,12 +2268,18 @@
 20271417500468
 20271417500469
 20271417500470
+20271417500471
+20271417500472
+20271417500477
 20271417500480
 20271417500481
 20271417500482
 20271417500483
 20271417500484
 20271417500485
+20271417500487
+20271417500488
+20271417500489
 20271417500490
 20271417500495
 20271417500498
@@ -9615,7 +9621,6 @@ booking_end_asks.event_id
 booking_end_asks.event_vendor_id
 booking_end_asks.reason
 booking_end_asks.state
-booking_end_asks.vendor_profile_id
 booking_fee_charges.amount_charged_centavos
 booking_fee_charges.carried_in_centavos
 booking_fee_charges.carry_over_centavos

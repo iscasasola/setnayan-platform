@@ -196,5 +196,7 @@ test('a list that could not be read names no place; an address that could not be
 test('the hosts read which place their guests see while a paid one has no address', () => {
   const { bookedPlaceLine } = require('./venue-pin-door') as typeof import('./venue-pin-door');
   assert.equal(bookedPlaceLine('Typed Hall', false), 'Your Event Hub shows “Typed Hall” until this place has an address');
+  assert.equal(bookedPlaceLine('Typed Hall', false, 'Lake House'), bookedPlaceLine('Typed Hall', false), 'the guests read the typed one: that is said');
+  assert.equal(bookedPlaceLine(null, false, 'Lake House'), 'Guests see “Lake House” without an address. Add it here.');
   assert.equal(bookedPlaceLine(null, true), 'Booked · follows the booking · pinned on the map');
 });

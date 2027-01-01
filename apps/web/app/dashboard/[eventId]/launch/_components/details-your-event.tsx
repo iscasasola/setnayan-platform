@@ -815,7 +815,7 @@ export function VenuesEditor({
                   <p className="text-sm font-medium text-ink">{s.booked.name}</p>
                   {s.booked.address ? <p className="text-xs text-ink/65">{s.booked.address}</p> : null}
                   <p className="mt-1 text-[11.5px] text-ink/55">
-                    {bookedPlaceLine(s.booked.standsInstead, s.booked.pin !== null && doorOf(s) !== 'shop')}
+                    {bookedPlaceLine(s.booked.standsInstead, s.booked.pin !== null && doorOf(s) !== 'shop', doorOf(s) === 'manual' && !s.booked.address && !s.booked.pin ? s.booked.name : null)}
                   </p>
                   {doorOf(s) === 'shop' ? <ShopPinNote shop={s.booked.name} pinned={s.booked.pin != null} /> : null}
                 </div>

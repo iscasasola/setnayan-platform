@@ -478,6 +478,8 @@ export function sameVenue(
  * 📍 A PLACE NOBODY COULD FIND DOES NOT PUSH OUT ONE THEY CAN. A hand-added venue that only a logged payment books, with no
  * address and no pin on record, leaves the typed place standing while that one has an address or a pin: the guests keep
  * the way there, and never read one place's name over another's address. With nothing typed to lose, its name is shown.
+ * Only a PAID one: where the hosts confirmed the venue, the typed place may be the old plan, and a wrong address sends guests
+ * to the wrong place, while a name alone makes them ask.
  */
 export function standingVenueBookings(bookings: VenueBookings, event: EventVenueColumns): VenueBookings {
   const found = (address: string | null | undefined, lat: unknown, lng: unknown) => Boolean(clean(address)) || pin(lat, lng).latitude != null;

@@ -1054,7 +1054,7 @@ function VenueSlotBody({
               <CopyButton value={slot.booked.address} label="Copy address" />
             </p>
           ) : null}
-          <p className="text-xs text-ink/70">{bookedPlaceLine(slot.booked.standsInstead, slot.booked.pinned && door !== 'shop')}</p>
+          <p className="text-xs text-ink/70">{bookedPlaceLine(slot.booked.standsInstead, slot.booked.pinned && door !== 'shop', door === 'manual' && !slot.booked.address && !slot.booked.pinned ? slot.booked.name : null)}</p>
           {door === 'shop' ? <ShopPinNote shop={slot.booked.name} pinned={slot.booked.pinned} /> : null}
           {door === 'manual' && slot.booked.vendorId ? (
             /* 📍 A supplier added by hand: its pin is set right here, on its own card (owner 2026-10-22). */

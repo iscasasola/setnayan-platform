@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { runAdvance } from '@/lib/run-of-show-advance';
 import { byProgramOrder, type RunOfShowBlock, type RunState } from '@/lib/run-of-show';
+import { withTheRunningPart } from '@/lib/guests-running-part';
 import { withoutSkipped } from '@/lib/change-the-schedule';
 import { onlyWhatGuestsMaySee } from '@/lib/schedule';
 
@@ -99,7 +100,8 @@ export async function fetchRunOfShowBlocks(
   // One order for every list drawn from this read (`byProgramOrder`): a chapter above its moments at the same time.
   const data = (rows ?? []).filter((b) => !waiting.has(b.parent_block_id as string)).sort(byProgramOrder);
   // 🎟 A skipped part is not on a guest's schedule (`withoutSkipped`) — after the read, so the fence chain stays pinned.
-  return (forGuests ? withoutSkipped(data) : data).map((b) => ({
+  // 🕰 …and there a chapter with a running part inside it is running (`withTheRunningPart`, the guests' one rule).
+  return (forGuests ? await withTheRunningPart(createAdminClient(), eventId, withoutSkipped(data)) : data).map((b) => ({
     block_id: b.block_id as string,
     label: b.label as string,
     start_at: b.start_at as string,

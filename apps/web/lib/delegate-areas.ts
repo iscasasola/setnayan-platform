@@ -108,7 +108,7 @@ export const DELEGATE_AREA_DOES: Readonly<Record<DelegateArea, string>> = {
   vendors: 'Your suppliers — their details, milestones and status.',
   invitations: 'Your Event Hub — what your guests see.',
   mood_board: 'Add, replace, move and remove the board’s photos. The palette and the dress code stay with you.',
-  budget: 'Your budget plan. Never Edit — View at most.',
+  budget: 'Each supplier’s price, what’s paid and what’s still to pay, while Suppliers is open to them too. They can look, never change it.',
   payments: 'What is due to your suppliers, to remind you. Never logs or pays.',
   photos: 'The event’s photos. View at most.',
 };

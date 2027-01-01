@@ -46,7 +46,7 @@ test('2 · the lifted card: one public reply, the posted reply read-only, Flag a
   assert.match(LIST, /<NotThroughForm action=\{submitFlagAsFake\}/);
   assert.match(LIST, /maxLength=\{VENDOR_REPLY_MAX_CHARS\}/);
   assert.match(LIST, /id=\{`reply_\$\{reviewId\}`\}/, 'a link to one review no longer lands on its box');
-  assert.match(LIST, /review\.vendor_reply \? <ExistingReplySection/, 'a posted reply is offered a second form');
+  assert.match(LIST, /review\.vendor_reply \? \(\s*<ExistingReplySection/, 'a posted reply is offered a second form');
   assert.match(LIST, /can’t be edited once posted/);
   // Waiting reviews first.
   assert.match(LIST, /const ordered = \[\.\.\.waiting, \.\.\.reviews\.filter\(\(r\) => !!r\.vendor_reply\)\];/);

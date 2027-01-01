@@ -17,6 +17,9 @@ export const NEW_CARD_ROLE_NOT_READ = 'We couldn’t check your role just now. R
 /** Said where the page's photos are added, to everybody but the owner. */
 export const PHOTOS_ARE_ADDED_BY = 'The shop’s owner adds and removes the photos on your page. Ask them for a new one.';
 /** Said under one detail, to everybody but the owner — the words the save itself answers with (`lib/active-shop.ts`). */
+/** Under a host's review, and under a guest's, for whoever doesn't answer it. */
+export const REVIEWS_ARE_ANSWERED_BY = 'Only the shop’s owner can answer this review.';
+export const GUEST_REVIEWS_ARE_ANSWERED_BY = 'The shop’s owner or a Shop Manager answers this review.';
 export const OWNER_ONLY_DETAIL = 'Only the shop’s owner can change this.';
 /** Said on the Shop face, in place of the pens for the name, the logo and the details. */
 export const DETAILS_ARE_THE_OWNERS = 'Only the shop’s owner can change the name, the logo and the details.';

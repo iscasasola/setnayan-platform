@@ -85,6 +85,8 @@ export function addOwnAskedLine(name: string): string {
 
 /** The pill on the record sheet (edit mode). */
 export const OWN_RECORD_PILL = 'Your record, not a booking';
+/** The same once they are booked: a status the hosts set, or a payment they logged. */
+export const OWN_RECORD_BOOKED_PILL = 'Your record · booked by hand';
 
 /**
  * "Their claim link" — the words over the QR, wherever the link is shown (the

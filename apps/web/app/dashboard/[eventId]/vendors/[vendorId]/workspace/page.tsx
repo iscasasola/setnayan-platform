@@ -164,6 +164,8 @@ import { readBookedMoney } from '@/lib/booked-money-step.server';
 import { PACKAGE_PRICE_WORDS, packagePriceOf, pricedInPackageWords } from '@/lib/package-part';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { ColourAccessCard } from './_components/colour-access-card';
+import { isCoordinatorTrade } from '@/lib/coordinator-trade';
+import { SeatsStillStand } from './_components/seats-still-stand';
 import { PromoteCoordinatorCard, type PromoteCoordinatorFlash } from './_components/promote-coordinator-card';
 import {
   laneForVendorCategory,
@@ -1792,6 +1794,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             <p className="text-sn-base text-ink/80">{LEFT_WORDS.kept(paidSoFarPhp)}</p>
             <StillHaveSupplierButton eventId={eventId} vendorId={vendorId} vendorName={displayName} />
           </div>
+        ) : null}
+
+        {isHost && isCoordinatorTrade([ev.category]) && headState !== 'booked' ? (
+          <SeatsStillStand eventId={eventId} booking={{ vendor_id: vendorId, vendor_name: ev.vendor_name, contact_email: ev.contact_email }} ended={left || hasEnded} />
         ) : null}
 
         {/* Action row — All services + (cancel | dispute) per status. */}

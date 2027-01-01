@@ -123,6 +123,7 @@ test('a first price typed on its own saves, with the two starting payments nobod
   const work = (over: Record<string, string | string[]>) => recordWork({ base: boxesOf(sheet(blank, starter)), opened: blank }, sheet(blank, { ...starter, ...over }), blank);
   assert.equal(work({ total_cost_php: '25000' }).write.price, true);
   assert.equal(work({ total_cost_php: '25000' }).write.plan, false, 'blank lines are no plan: the price must not be held up by them');
+  assert.deepEqual([work({ total_cost_php: '0', plan_value: ['0', '0'] }).write.price, work({ total_cost_php: '0', plan_value: ['0', '0'] }).write.plan], [true, false], 'a gift at ₱0 saves alone');
   assert.equal(work({ plan_value: ['10000', '15000'] }).write.plan, true, 'the starting lines with amounts are saved as before');
   assert.equal(work({ plan_edited: '1' }).write.plan, true, 'lines somebody typed in are theirs, and a missing amount is said');
 });
@@ -190,6 +191,15 @@ test('costs: transport typed on an older page writes transport alone, and the pr
   const w = write(costs({ transport_php: '2500' }));
   assert.deepEqual(w.payload, { transport_php: 2500 });
   assert.equal(w.totalChanged, false);
+});
+
+test('costs: ₱0 typed as the price is written, and a price left blank is not', () => {
+  const fd = (price: string) => { const f = new FormData(); f.set('total_cost_php', price); return f; };
+  const none = { total_cost_php: [''] };
+  assert.ok(costsTouched(none, fd('0')).has('total_cost_php'), 'a friend’s gift could not be saved');
+  assert.ok(!costsTouched(none, fd('')).has('total_cost_php'));
+  assert.ok(!costsTouched({ total_cost_php: ['0'] }, fd('0.00')).has('total_cost_php'));
+  assert.ok(costsTouched({ total_cost_php: ['0'] }, fd('')).has('total_cost_php'));
 });
 
 test('costs: a crew the provider feeds has no food of its own, whoever said so', () => {

@@ -131,6 +131,7 @@ export function ScheduleDay({
   eventId,
   eventType,
   eventDateKey,
+  notADay = null,
   moments,
   requests,
   requestsUnread = false,
@@ -181,8 +182,13 @@ export function ScheduleDay({
   daysToGo?: number | null;
   eventId: string;
   eventType: string | null;
-  /** events.event_date as "YYYY-MM-DD", or null when no date is set. */
+  /** The event's CHOSEN day as "YYYY-MM-DD"; null when none is chosen, a month or a year alone included. */
   eventDateKey: string | null;
+  /**
+   * Only a month (or a year) is known: the words for it, and the date the event's row holds in its place. No day is drawn
+   * or offered from it; moments already standing on that date read the words above them.
+   */
+  notADay?: { key: string; words: string } | null;
   moments: DayMoment[];
   requests: DayRequest[];
   /** A2-I1: the requests read was refused — the sheet says so instead of "Nothing waiting". */
@@ -353,8 +359,11 @@ export function ScheduleDay({
   const rails = useMemo(() => {
     const grouped = groupByWallDate(onRail);
     if (grouped.length === 0 && eventDateKey) return [{ dateKey: eventDateKey, rows: [] }];
+    // No day chosen and no chapter with a time: the list still stands, for the chapters whose time is not set.
+    if (grouped.length === 0 && tbaChapters.length > 0) return [{ dateKey: '', rows: [] }];
     return grouped;
-  }, [onRail, eventDateKey]);
+  }, [onRail, eventDateKey, tbaChapters.length]);
+  const dayHeading = (key: string) => (!key || key === notADay?.key ? (notADay?.words ?? 'No date yet') : formatDateHeading(key));
 
   const selected = merged.find((m) => m.block_id === selectedId) ?? null;
   const visibleCount = topLevel.filter((m) => m.is_public && !m.staged).length;
@@ -605,7 +614,7 @@ export function ScheduleDay({
   }
 
   const lastEnd = topLevel.reduce((acc, m) => Math.max(acc, spanOf(m.start_at, m.end_at).endMin), 0);
-  const lastDateKey = rails.length > 0 ? rails[rails.length - 1]!.dateKey : eventDateKey;
+  const lastDateKey = rails.length > 0 ? rails[rails.length - 1]!.dateKey || null : eventDateKey;
 
   const dim = (m: DayMoment): boolean => {
     if (lens.kind === 'guest') return !m.is_public || m.staged;
@@ -675,6 +684,7 @@ export function ScheduleDay({
         eventId={eventId}
         eventType={eventType}
         dateKey={sheet?.kind === 'add' ? sheet.dateKey : null}
+        dayWords={sheet?.kind === 'add' && sheet.dateKey ? dayHeading(sheet.dateKey) : null}
         startMin={sheet?.kind === 'add' ? sheet.startMin : 14 * 60}
         canStage={canStage}
         mayShow={mayShow}
@@ -754,6 +764,7 @@ export function ScheduleDay({
         <StudioDay
           eventId={eventId}
           dateKey={lastDateKey}
+          notADay={notADay}
           moments={topLevel}
           canEdit={canEdit}
           notice={notice}
@@ -1006,7 +1017,7 @@ export function ScheduleDay({
       <div className={viewingAs ? 'hidden' : 'lg:flex lg:items-start lg:gap-6'}>
         <div className="min-w-0 flex-1 space-y-8">
           {rails.length === 0 && !ch ? (
-            <NoDateYet canEdit={canEdit} onAdd={() => openAdd(null, 14 * 60)} />
+            <NoDateYet when={notADay?.words ?? null} canEdit={canEdit} onAdd={() => openAdd(null, 14 * 60)} />
           ) : null}
           {/* 📭 AN EVENT WITH NO CHAPTERS (Simplest Schedule frame 8, follow-ups 3 Dec 2026): the fact and one main action —
               no sample rows, no hint text. Nothing to open, so the list takes the middle too; the thumb pill steps aside
@@ -1068,8 +1079,8 @@ export function ScheduleDay({
                 nowIso,
               });
               return (
-                <section key={dateKey} aria-label={formatDateHeading(dateKey)} data-day-list-day={dateKey}>
-                  {rails.length > 1 ? <h2 className="pb-1 font-display text-base text-ink">{formatDateHeading(dateKey)}</h2> : null}
+                <section key={dateKey} aria-label={dayHeading(dateKey)} data-day-list-day={dateKey}>
+                  {rails.length > 1 ? <h2 className="pb-1 font-display text-base text-ink">{dayHeading(dateKey)}</h2> : null}
                   <DayList
                     rows={list}
                     canEdit={canEdit && lens.kind === 'all'}
@@ -1109,11 +1120,11 @@ export function ScheduleDay({
             const dayVisible = rows.filter((m) => m.is_public && !m.staged).length;
             const dayStaged = rows.filter((m) => m.staged).length;
             return (
-              <section key={dateKey} aria-label={formatDateHeading(dateKey)}>
+              <section key={dateKey} aria-label={dayHeading(dateKey)}>
                 {/* Under Booked the page's date line already says the one day — its heading is for a screen reader only,
                     so the moments start right under the line (owner 2026-10-31, "so many upper space not used"). */}
                 <header className={booked && rails.length === 1 ? 'sr-only' : 'flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pb-2 pl-[54px] lg:pl-16'}>
-                  <h2 className="font-display text-base text-ink">{formatDateHeading(dateKey)}</h2>
+                  <h2 className="font-display text-base text-ink">{dayHeading(dateKey)}</h2>
                   <p className="text-xs text-ink/55">
                     <b className="font-semibold text-ink/80">{rows.length}</b> moment{rows.length === 1 ? '' : 's'}
                     {' · '}
@@ -1657,10 +1668,11 @@ function Glance({
   );
 }
 
-function NoDateYet({ canEdit, onAdd }: { canEdit: boolean; onAdd: () => void }) {
+function NoDateYet({ when, canEdit, onAdd }: { /** "June 2027" where only that is known. */ when: string | null; canEdit: boolean; onAdd: () => void }) {
   return (
     <div className="py-10 text-center">
       <CalendarClock aria-hidden className="mx-auto mb-2 h-6 w-6 text-ink/35" strokeWidth={1.5} />
+      {when ? <h2 className="pb-1 font-display text-base text-ink">{when}</h2> : null}
       <p className="text-sm font-medium text-ink">No moments yet.</p>
       {canEdit ? (
         <ActionButton tone="brand" main icon={Plus} label="Add the first moment" onClick={onAdd} className="mt-3" />

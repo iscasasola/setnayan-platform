@@ -21,6 +21,7 @@ import { sameValue } from '@/lib/merge-from-base';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThePlacesChange, tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { PLAN_GROUPS } from '@/lib/wedding-plan-groups';
 import { getTaxonomy } from '@/lib/taxonomy-db';
 import { COVER_TILE_PREFIX, tileForCover } from '@/lib/shortlist-taxonomy';
@@ -275,6 +276,7 @@ export async function moveSupplierToCategory(input: {
   );
   if ('refused' in plan) return { ok: false, error: `${name} is already in that category.` };
 
+  await tellIfThePlacesChange(eventId, row.category as string, plan.category);
   const { data: moved, error: moveErr } = await supabase
     .from('event_vendors')
     .update({ category: plan.category, category_key: plan.category_key, covers_plan_groups: plan.covers })
@@ -599,6 +601,7 @@ export async function saveSelfAddedServiceCard(formData: FormData): Promise<void
     Math.abs(pinLat) <= 90 &&
     Math.abs(pinLng) <= 180;
 
+  await tellIfThisBookingIsAPlace(vendorId);
   if (row.manual_vendor_id) {
     // 🔑 `.select()` AND A ROW COUNT. A zero-row UPDATE returns no error, so an
     // RLS refusal would otherwise be indistinguishable from a save and the card

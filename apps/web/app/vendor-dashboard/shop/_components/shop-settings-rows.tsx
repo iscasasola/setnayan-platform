@@ -120,7 +120,7 @@ export function ShopSettingsRows({
           ) : null}
           {docs.permit ? (
             <div id="permit" className="scroll-mt-24">
-              <DatesRow data="shop-gear-permit" title="Business permit" line={docs.permit.line} badge={docs.permit.badge} />
+              <DatesRow data="shop-gear-permit" title="Business permit" line={docs.permit.line} badge={docsChecking ? null : docs.permit.badge /* sent: nothing left for them to press */} />
             </div>
           ) : null}
           <p className="text-xs text-ink/55">Kept private — only Setnayan sees them.</p>

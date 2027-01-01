@@ -61,6 +61,7 @@ import { revalidatePath } from 'next/cache';
 import { parsePersonName } from '@/lib/person-name-parse';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { workedOurEventFirst } from '@/lib/work-credits.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
@@ -580,6 +581,7 @@ async function completeVendorPickFromMarketplace(
   // arm applies: 'pending' is permitted (only agreed/declined/expired are
   // refused) and the trigger materializes the 7-day deadline on the way in.
   const handshakeAsk = isLockHandshakeEnabled();
+  await tellIfThePlacesChange(eventIdRaw, category);
   const { data: inserted, error: insertErr } = await supabase
     .from('event_vendors')
     .insert({
@@ -692,6 +694,7 @@ async function completeVendorPickFromCustom(
     insertPayload.contact_email = contactEmailRaw.trim();
   }
 
+  await tellIfThePlacesChange(eventIdRaw, category);
   const { data: inserted, error: insertErr } = await supabase
     .from('event_vendors')
     .insert(insertPayload)

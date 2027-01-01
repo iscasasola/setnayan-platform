@@ -11,7 +11,7 @@ export type SupplierRow = { key: string; name: string; service: string | null };
 export function supplierRows(roster: unknown): SupplierRow[] | undefined {
   if (!Array.isArray(roster)) return undefined;
   return roster
-    .filter((r): r is { vendor_name: string | null; category: string } => Boolean(r) && typeof r === 'object' && ['string', 'object'].includes(typeof (r as { vendor_name?: unknown }).vendor_name) && typeof (r as { category?: unknown }).category === 'string')
+    .filter((r): r is { vendor_name: string | null; category: string } => Boolean(r) && typeof r === 'object' && (typeof (r as { vendor_name?: unknown }).vendor_name === 'string' || (r as { vendor_name?: unknown }).vendor_name === null) && typeof (r as { category?: unknown }).category === 'string')
     .map((r, i) => ({
       key: `${r.category}:${r.vendor_name ?? ''}:${i}`,
       // No name = the event's place, while its exact place is not shown yet (`redactBriefForStage`): the row says the service.

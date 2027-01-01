@@ -1,4 +1,5 @@
 import 'server-only';
+import { tellIfThePlacesChange, tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { eventDateFloorRefusal } from '@/lib/event-date-floor';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -265,6 +266,7 @@ export async function settleDateChange({
   if (!open.view) return { ok: false, error: dateChangeRefusalText('not_open') };
   const view = open.view;
 
+  await tellIfThePlacesChange(eventId);
   const { data, error } = await supabase.rpc('settle_event_date_change', {
     p_request_id: view.requestId,
     p_action: action,
@@ -346,6 +348,7 @@ export async function answerDateChange({
   answer: SupplierDateAnswer;
   supplierName: string;
 }): Promise<{ ok: true; eventId: string } | { ok: false; reason: string }> {
+  await tellIfThisBookingIsAPlace(eventVendorId);
   const { data, error } = await supabase.rpc('answer_event_date_change', {
     p_event_vendor_id: eventVendorId,
     p_answer: answer,
@@ -481,6 +484,7 @@ export async function afterDateApplied({
 }): Promise<void> {
   if (requestId) {
     await safely('applied', async () => {
+      await tellIfThePlacesChange(eventId);
       const { data, error } = await supabase.rpc('settle_event_date_change', { p_request_id: requestId, p_action: 'applied', p_event_vendor_id: null });
       // The date is already live; an unclosed request only keeps Home's card up
       // (it then says every supplier answered) — logged, never thrown.

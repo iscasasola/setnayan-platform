@@ -36,6 +36,7 @@ test('while the fee is due the place keeps its row in the supplier list, and eve
   assert.ok(rows.every((r) => r.name.trim() && !/null/.test(r.name + r.key)));
   assert.equal(rows[0]!.service, null, 'the service is said once');
   assert.equal(rows[3]!.name, 'Ana Photo');
+  assert.deepEqual(supplierRows([{ vendor_name: { a: 1 }, category: 'venue' }, { category: 'venue' }]), [], 'a name is a text or null, nothing else');
   assert.equal(roster[0]!.vendor_name, 'Blue Lake House', 'the brief itself is not changed');
 });
 
@@ -67,4 +68,16 @@ test('no reader on the shop’s side says the typed place by itself', () => {
   const silent = reads.filter((f) => !/readListedPlaces\(|readShopPlaces\(|placesOfEvents\(/.test(readFileSync(f, 'utf8'))).map((f) => relative(WEB, f));
   // Their event's small page types the field and never prints it.
   assert.deepEqual(silent, ['app/vendor-dashboard/clients/[eventId]/their-event/[part]/page.tsx']);
+});
+
+test('a line that may name two places is said in full, never cut to the first', () => {
+  const at = (f: string) => readFileSync(join(WEB, 'app', f), 'utf8');
+  assert.match(at('vendor-dashboard/_components/today-v2.tsx'), /eventRowWords\(event\)[\s\S]{0,260}lineWrap="all"/);
+  assert.match(at('_components/fold.tsx'), /lineWrap === 'all' \? 'break-words/);
+  assert.match(at('vendor-dashboard/_components/body-panel.tsx'), /titleLines === 2 \? 'break-words' : 'truncate'\}`\}>\{sub\}/);
+  assert.match(at('vendor-dashboard/_components/events-you-run-rows.tsx'), /where === 'today' \? 'truncate' : 'break-words'/);
+  assert.match(at('vendor-dashboard/collections/_components/portfolio-groups.tsx'), /break-words[^>]*>\{a\.sub/);
+  const sheet = readFileSync(join(WEB, 'app/vendor-dashboard/customers/_components/day-sheet.tsx'), 'utf8');
+  assert.match(sheet, /line=\{r\.line \|\| undefined\}\s+wrap="all"/);
+  assert.match(readFileSync(join(WEB, 'app/vendor-dashboard/customers/_components/dates-row.tsx'), 'utf8'), /wrap === 'all' \? 'block break-words'/);
 });

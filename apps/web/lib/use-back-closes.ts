@@ -31,6 +31,47 @@ export function layerHolder(state: unknown): unknown {
 }
 
 /**
+ * 🧭 A JUMP TO A PART OF THE PAGE IS AN ENTRY NEXT KNOWS (1 Jan 2027: a photo picked under two sheets was gone after
+ * "Looks good"). Next writes its mark (`__NA`) and its tree on each entry it makes, and copies both onto each one we push,
+ * from the entry we stand on. A jump (`location.hash`, a plain `#` link) is the browser's own entry and has no state at
+ * all, so:
+ *   · a layer's entry pushed over it had no mark either, and a step back onto it (the layer above closing) made Next load
+ *     the whole page again, with everything typed or picked on it (`onPopState`, app-router.js);
+ *   · a Back from another page onto the jump itself moved the address and left the other page on the screen.
+ * So a jump's entry is given the mark and the tree of the page it is on, both together and never one without the other:
+ * the ones last seen on an entry of Next's at this same address. None seen: it is left as the browser made it.
+ */
+const TREE = '__PRIVATE_NEXTJS_INTERNALS_TREE';
+export type NextEntry = { page: string; state: Record<string, unknown> };
+
+/** What to remember of the entry we stand on: Next's mark and tree, or nothing when it has not both (pure). `page` is
+ *  the path AND the search: another `?tab=` is another tree. */
+export function nextEntryOf(state: unknown, page: string): NextEntry | null {
+  const st = state as Record<string, unknown> | null;
+  return st?.__NA && st[TREE] ? { page, state: { __NA: st.__NA, [TREE]: st[TREE] } } : null;
+}
+
+/** The state to write on a jump's empty entry, or null to leave the entry alone (pure). */
+export function jumpTakes(state: unknown, page: string, seen: NextEntry | null): Record<string, unknown> | null {
+  return state == null && seen?.page === page ? seen.state : null;
+}
+
+let seenEntry: NextEntry | null = null;
+function knowThisEntry() {
+  const page = window.location.pathname + window.location.search;
+  const own = nextEntryOf(window.history.state, page);
+  if (own) seenEntry = own;
+  const takes = jumpTakes(window.history.state, page, seenEntry);
+  // The browser's own call: the state only. No address, no scroll, no focus, and the router draws nothing.
+  if (takes) History.prototype.replaceState.call(window.history, takes, '');
+}
+// Read where a layer's owner is drawn, and at each press (a jump follows one); `hashchange` comes right after the jump.
+if (typeof window !== 'undefined') {
+  window.addEventListener('click', knowThisEntry, true);
+  window.addEventListener('hashchange', knowThisEntry);
+}
+
+/**
  * What a layer does to the history when it opens (pure): push its own entry when none is marked; take over an entry
  * another layer marked (the screen it replaced); nothing when the entry is already its own (React's dev double-effect).
  */
@@ -354,6 +395,7 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
     watchPresses();
     const mine = id.current;
     const takeEntry = () => {
+      knowThisEntry();
       const st = window.history.state as Record<string, unknown> | null;
       /* React's dev double-effect must not stack two entries for one opening. */
       // An entry another layer marked (the screen this one replaced) is taken over, so that layer's clean-up leaves it be.
@@ -396,6 +438,7 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
+    knowThisEntry();
     return () => {
       alive.current = false;
       window.setTimeout(() => {

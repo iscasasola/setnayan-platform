@@ -1091,10 +1091,14 @@ export type SchedulePreviewSelection = {
  * the whole program is already past so the card never reads empty while data
  * exists. Preserves the caller's ordering (fetchScheduleBlocks orders by
  * start_at then sort_order).
+ *
+ * ▶ `stillToRun` (`chaptersStillToRun`, lib/run-of-show.ts) — on the event day, once a part was started: the chapters
+ * that run or are still to come, whatever the clock says. Null or absent = the clock decides.
  */
 export function selectSchedulePreviewBlocks(
   blocks: ScheduleBlockRow[],
   now: Date,
+  stillToRun: ReadonlySet<string> | null = null,
 ): SchedulePreviewSelection {
   const topLevel = blocks.filter((b) => b.parent_block_id === null);
   // ⏰ A Time-TBA chapter is NEVER RANKED BY TIME: its stored 00:00 is a placeholder for its day, so comparing it with
@@ -1107,7 +1111,7 @@ export function selectSchedulePreviewBlocks(
   // hours: the preview kept offering moments that had already happened.
   const nowMs = venueNowMs(DEFAULT_EVENT_TZ, now);
   const upcoming = timed.filter(
-    (b) => new Date(b.start_at).getTime() >= nowMs,
+    (b) => (stillToRun ? stillToRun.has(b.block_id) : new Date(b.start_at).getTime() >= nowMs),
   );
   const source = [...(upcoming.length > 0 ? upcoming : timed), ...tba];
   const display = source.slice(0, SCHEDULE_PREVIEW_LIMIT);

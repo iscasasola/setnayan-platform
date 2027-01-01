@@ -17,6 +17,7 @@ import {
   type SeedCeremonyType,
   type ScheduleBlockRow,
 } from './schedule';
+import { chaptersStillToRun } from './run-of-show';
 
 const TEA = 'Tea ceremony (敬茶)';
 const EVENT_DATE = '2026-12-12';
@@ -178,6 +179,22 @@ test('selectSchedulePreviewBlocks: all past → falls back to earliest, never em
   assert.equal(sel.isEmpty, false);
   assert.deepEqual(sel.display.map((b) => b.block_id), ['p1', 'p2']);
   assert.equal(sel.moreCount, 0);
+});
+
+test('selectSchedulePreviewBlocks: once a part was started, the chapters that run or are still to come', () => {
+  const at = (h: string) => `2026-12-12T${h}:00.000Z`;
+  const late = new Date('2026-12-12T13:00:00.000Z'); // 9 PM at the venue: by the clock only the party is ahead.
+  const day = (over: Partial<Record<'cer' | 'toast' | 'rec' | 'party', ScheduleBlockRow['run_state']>>) => [
+    blk({ block_id: 'cer', start_at: at('14:00'), run_state: over.cer ?? 'upcoming' }),
+    blk({ block_id: 'rec', start_at: at('18:00'), run_state: over.rec ?? 'upcoming' }),
+    blk({ block_id: 'toast', parent_block_id: 'rec', start_at: at('18:30'), run_state: over.toast ?? 'upcoming' }),
+    blk({ block_id: 'party', start_at: at('22:00'), run_state: over.party ?? 'upcoming' }),
+  ];
+  const shown = (rows: ScheduleBlockRow[]) => selectSchedulePreviewBlocks(rows, late, chaptersStillToRun(rows)).display.map((b) => b.block_id);
+  assert.deepEqual(shown(day({})), ['party'], 'nothing started: the clock decides');
+  assert.deepEqual(shown(day({ cer: 'live' })), ['cer', 'rec', 'party']);
+  assert.deepEqual(shown(day({ cer: 'done', rec: 'upcoming', toast: 'live' })), ['rec', 'party'], 'a moment that runs keeps its chapter');
+  assert.deepEqual(shown(day({ cer: 'done' })), ['rec', 'party'], 'between two parts');
 });
 
 test('selectSchedulePreviewBlocks: nested child blocks are excluded', () => {

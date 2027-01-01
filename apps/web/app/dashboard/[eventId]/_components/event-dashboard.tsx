@@ -66,6 +66,8 @@ import {
   scheduleBlockLabelFor,
   type ScheduleBlockRow,
 } from '@/lib/schedule';
+import { chaptersStillToRun } from '@/lib/run-of-show';
+import { blocksWithAClock } from '@/lib/supplier-schedule';
 import { isTimeTba, TIME_TBA } from '@/lib/schedule-chapters';
 import { isSetnayanAiActiveForEvent, setnayanAiOffered } from '@/lib/setnayan-ai';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
@@ -252,6 +254,7 @@ export async function EventDashboard({
   inspectId,
   slotAfterBento,
   dayOfActive = false,
+  theDayOpen = false,
   lifecyclePhase = 'plan',
   canViewPapicCounts = false,
   daysOut,
@@ -273,6 +276,8 @@ export async function EventDashboard({
    * — the one-obsidian-per-view rule (rollout plan § 1.3) stays satisfied.
    */
   dayOfActive?: boolean;
+  /** The Day is open, by Schedule's own gate (`theDayOpen`): a part that was started counts only then. */
+  theDayOpen?: boolean;
   /*
     ─── THE EVENT LIFECYCLE PHASE ──────────────────────────────────────────
 
@@ -1620,7 +1625,11 @@ export async function EventDashboard({
   // Schedule doorstep card — the couple's own program. Prefer upcoming top-level
   // blocks; fall back to the earliest when the whole program is already past so
   // the card never reads empty while blocks exist (see selectSchedulePreviewBlocks).
-  const schedulePreview = selectSchedulePreviewBlocks(scheduleBlocks, now);
+  const schedulePreview = selectSchedulePreviewBlocks(
+    scheduleBlocks,
+    now,
+    theDayOpen ? chaptersStillToRun(blocksWithAClock(scheduleBlocks)) : null,
+  );
 
   // ── Presentation — the Atelier-Glass kit (rollout plan § 1.2). The old
   //    m-card + retired-wine `mulberry` gradient skin (R7 — half-broken since

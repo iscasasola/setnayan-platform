@@ -168,6 +168,20 @@ export function partsAhead(blocks: ReadonlyArray<RunOfShowBlock>): RunOfShowBloc
   return ordered.slice(live + 1).filter((b) => b.run_state === 'upcoming');
 }
 
+/**
+ * The chapters that run or are still to come, once a part was started: the one that is on (or whose moment is) and every
+ * one with a part after it in program order. Null when nothing was started, so the caller keeps the clock.
+ */
+export function chaptersStillToRun(blocks: ReadonlyArray<RunOfShowBlock>): ReadonlySet<string> | null {
+  const { current, notStarted } = deriveRunOfShow(blocks);
+  if (blocks.length === 0 || notStarted) return null;
+  const ordered = [...blocks].sort(byProgramOrder);
+  const over = ordered.reduce((last, b, i) => (b.run_state === 'upcoming' ? last : i), -1);
+  const at = current ? ordered.findIndex((b) => b.block_id === current.block_id) : over;
+  const ids = ordered.slice(at + 1).filter((b) => b.run_state === 'upcoming').map((b) => b.parent_block_id ?? b.block_id);
+  return new Set(current ? [current.parent_block_id ?? current.block_id, ...ids] : ids);
+}
+
 // ── Guest "What's happening now" trigger read (owner directive 2026-07-23) ──
 //
 // Guest surfaces historically infer "now" from the wall clock. When the host /

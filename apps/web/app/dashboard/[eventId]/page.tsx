@@ -1053,6 +1053,7 @@ export default async function EventHomePage({
                 inspectId={search.inspect}
                 slotAfterBento={hasOverlays ? overlays : undefined}
                 dayOfActive={dayOfActive}
+                theDayOpen={todayReads.theDayOpen}
                 lifecyclePhase={lifecyclePhase}
                 canViewPapicCounts={canViewPapicCounts}
                 daysOut={facts.daysOut}
@@ -1128,6 +1129,7 @@ export default async function EventHomePage({
                 inspectId={search.inspect}
                 slotAfterBento={hasOverlays ? overlays : undefined}
                 dayOfActive={dayOfActive}
+                theDayOpen={todayReads.theDayOpen}
                 lifecyclePhase={lifecyclePhase}
                 canViewPapicCounts={canViewPapicCounts}
                 daysOut={facts.daysOut}

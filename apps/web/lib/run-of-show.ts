@@ -23,8 +23,9 @@ export type RunOfShowBlock = {
   location: string | null;
   run_state: RunState;
   actual_start_at: string | null;
-  /** The chapter's own number: two parts at the same time run in this order (`byProgramOrder`). */
+  /** Two parts at the same time run by these two (`byProgramOrder`). `null` for the parent is a chapter. */
   sort_order?: number | null;
+  parent_block_id?: string | null;
   /** Schedule block type — feeds the per-trade relevance lens. Empty string when
    *  a legacy row has none, which the lens treats as "no rule", never a throw. */
   block_type?: string;
@@ -59,19 +60,21 @@ export type RunOfShowState = {
   notStarted: boolean;
 };
 
+/** What `byProgramOrder` reads of a part. A field that was not read is absent; `null` for the parent is a chapter. */
+type InProgram = { block_id: string; start_at: string; sort_order?: number | null; parent_block_id?: string | null };
+
 /**
- * The order the program runs in: by time, then by the chapter's own number, then by id. `advance_schedule_block` lights
- * "next" by the same three, so the part a button names is the part that starts. Without a number the read's order stays
- * (every read is ordered by time, then number).
+ * The order the program runs in: by time, then a chapter before its moments, then the number, then id. A moment is
+ * numbered inside its chapter, so its number never stands beside the chapter's. `advance_schedule_block` lights "next" by
+ * the same four, so the part a button names is the part that starts. Where a field was not read, the read's order stays.
  */
-export function byProgramOrder(
-  a: { block_id: string; start_at: string; sort_order?: number | null },
-  b: { block_id: string; start_at: string; sort_order?: number | null },
-): number {
+export function byProgramOrder(a: InProgram, b: InProgram): number {
   const ta = new Date(a.start_at).getTime();
   const tb = new Date(b.start_at).getTime();
   if (!Number.isNaN(ta) && !Number.isNaN(tb) && ta !== tb) return ta - tb;
-  if (a.sort_order == null || b.sort_order == null) return 0;
+  if (a.sort_order == null || b.sort_order == null || a.parent_block_id === undefined || b.parent_block_id === undefined) return 0;
+  const moments = Number(a.parent_block_id !== null) - Number(b.parent_block_id !== null);
+  if (moments !== 0) return moments;
   if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
   return a.block_id < b.block_id ? -1 : a.block_id > b.block_id ? 1 : 0;
 }
@@ -173,6 +176,7 @@ type MaybeRunStateBlock = {
   block_id: string;
   start_at: string;
   sort_order?: number | null;
+  parent_block_id?: string | null;
   run_state?: RunState | null;
 };
 

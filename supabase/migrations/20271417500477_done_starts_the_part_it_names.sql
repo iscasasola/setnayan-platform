@@ -1,8 +1,10 @@
--- "Done — start the next part" starts the part it names. Every screen reads the program by time (`start_at`, then
--- `sort_order`); this function lit the next part by `sort_order` first. A part whose time was changed keeps its old
--- number, so the two could name different parts. Now both read by time.
+-- "Done — start the next part" starts the part it names. Every screen reads the program by time; this function lit the
+-- next part by `sort_order` first. A part whose time was changed keeps its old number, so the two could name different
+-- parts. Now there is one order, the app's `byProgramOrder` (lib/run-of-show.ts): by time, then a chapter before its
+-- moments (a moment's number counts inside its chapter, so it never stands beside the chapter's), then the number, then id.
 --
--- `advance_schedule_block` is the text of 20271417500464 with two lines changed: the comparison and the order of "next".
+-- `advance_schedule_block` is the text of 20271417500464; only the order of "next" is new, with the live part's own
+-- place (is it a moment?) read beside its number and time.
 -- Who may press it is as it was. Its grants stand (CREATE OR REPLACE).
 CREATE OR REPLACE FUNCTION public.advance_schedule_block(p_block_id uuid)
  RETURNS jsonb
@@ -15,6 +17,7 @@ DECLARE
   v_run_state  public.schedule_run_state;
   v_sort_order INT;
   v_start_at   TIMESTAMPTZ;
+  v_is_moment  BOOLEAN;
   v_rows       INTEGER;
   v_live_count INTEGER;
   v_next_id    UUID;
@@ -22,8 +25,8 @@ BEGIN
   -- FOR UPDATE serializes concurrent advancers (double-tap / two devices): the
   -- second waits, re-reads the now-changed row, and is caught by the idempotent
   -- branches below.
-  SELECT event_id, run_state, sort_order, start_at
-    INTO v_event_id, v_run_state, v_sort_order, v_start_at
+  SELECT event_id, run_state, sort_order, start_at, parent_block_id IS NOT NULL
+    INTO v_event_id, v_run_state, v_sort_order, v_start_at, v_is_moment
     FROM public.event_schedule_blocks
    WHERE block_id = p_block_id
    FOR UPDATE;
@@ -97,7 +100,7 @@ BEGIN
     RETURN jsonb_build_object('status', 'already', 'block_id', p_block_id);
   END IF;
 
-  -- Light the NEXT block live (by start_at, then sort_order: the order the program is read in). Only an
+  -- Light the NEXT block live (by time, a chapter before its moments, then sort_order). Only an
   -- 'upcoming' block strictly after this one is promoted, so re-advancing
   -- earlier in the list never resurrects a finished block.
   SELECT block_id
@@ -110,8 +113,8 @@ BEGIN
      AND NOT EXISTS (SELECT 1 FROM public.event_schedule_blocks parent
                       WHERE parent.block_id = event_schedule_blocks.parent_block_id
                         AND parent.time_tba IS TRUE)
-     AND (start_at, sort_order, block_id) > (v_start_at, v_sort_order, p_block_id)
-   ORDER BY start_at ASC, sort_order ASC, block_id ASC
+     AND (start_at, parent_block_id IS NOT NULL, sort_order, block_id) > (v_start_at, v_is_moment, v_sort_order, p_block_id)
+   ORDER BY start_at ASC, (parent_block_id IS NOT NULL) ASC, sort_order ASC, block_id ASC
    LIMIT 1
    FOR UPDATE;
 

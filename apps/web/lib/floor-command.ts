@@ -65,7 +65,7 @@ export function nextAdvanceAction(
   }
 
   // Nothing live. The RPC starts the earliest UPCOMING block by
-  // (start_at, sort_order) — `deriveRunOfShow` surfaces that as `next`.
+  // time, then chapters before moments, then number — `deriveRunOfShow` surfaces that as `next`.
   if (state.next) {
     return { kind: 'start', blockId: state.next.block_id, label: state.next.label };
   }

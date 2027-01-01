@@ -61,6 +61,7 @@ export function applyGuestBlockChange(blocks: readonly RunOfShowBlock[], change:
     run_state: state && (RUN_STATES as readonly string[]).includes(state) ? (state as RunState) : 'upcoming',
     actual_start_at: str(row.actual_start_at),
     sort_order: typeof row.sort_order === 'number' ? row.sort_order : null,
+    ...(row.parent_block_id === undefined ? {} : { parent_block_id: str(row.parent_block_id) }),
     block_type: str(row.block_type) ?? '',
     is_public: true,
   };

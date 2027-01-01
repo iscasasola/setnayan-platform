@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { hubDayWords } from '@/lib/hub-events';
-import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { byProgramOrder, type RunOfShowBlock } from '@/lib/run-of-show';
 import { onlyWhatABookedShopMaySee } from '@/lib/schedule';
 import { shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { CREW_STATUS_WORDS, crewRequestStatusOf, crewRoleOf, crewRoleReadsRunOfShow, isCrewToken } from '@/lib/crew-pass';
@@ -111,7 +111,7 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
       ? onlyWhatABookedShopMaySee(
           admin
             .from('event_schedule_blocks')
-            .select('block_id, label, start_at, end_at, location, run_state, actual_start_at, sort_order, responsible_vendor_ids')
+            .select('block_id, label, start_at, end_at, location, run_state, actual_start_at, sort_order, parent_block_id, responsible_vendor_ids')
             .eq('event_id', eventId)
             // ⏰ No Time-TBA chapter on the crew's run of show: its 00:00 is only its day. Same fence as onlyTimedBlocks.
             .eq('time_tba', false),
@@ -130,7 +130,7 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
   // A refused read keeps the scanner: it is only a hint here — the scanner's own door is the boundary and says
   // its own refusal — while hiding it would take a coordinator crew's one tool away on a blip.
   const coordinator = coordinates ?? true;
-  const blocks = blocksRes.error ? null : ((blocksRes.data ?? []) as RunOfShowBlock[]);
+  const blocks = blocksRes.error ? null : ((blocksRes.data ?? []) as RunOfShowBlock[]).sort(byProgramOrder);
   /* 🗓 ASK TO SKIP (owner 2026-11-05, "yes they can request"): which parts a LOCKED supplier is on — the sheet says the
      lock's line there and offers no ask (the database refuses the ask the same way) — and which parts already wait on
      an ask. Read only for a phone that may ask; a refused read offers the ask, and the database still refuses it. */

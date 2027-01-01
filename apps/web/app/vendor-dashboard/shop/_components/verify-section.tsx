@@ -169,7 +169,7 @@ export function VerifySection({
                 : isVerified && verify.renewalOpen
                   ? 'Upload this year’s papers here.'
                 : isVerified
-                  ? 'Setnayan keeps the papers behind every badge. Send yours when they’re handy — your badge stays either way.'
+                  ? 'Setnayan keeps the papers behind every badge. Send yours when they’re handy.'
                   : 'Clients trust and message verified shops first. Add your four documents and press Submit — Setnayan checks them and confirms.'}
             </p>
           </div>

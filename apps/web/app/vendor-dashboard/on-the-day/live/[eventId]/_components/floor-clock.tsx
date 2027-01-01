@@ -71,7 +71,7 @@ export function FloorClock({ blocks }: { blocks: RunOfShowBlock[] }) {
           ) : words ? (
             <>
               <p className="text-xl font-bold tabular-nums" style={{ color: MAIN }} data-floor-clock="">
-                {words.lead}
+                {words.lead}{' '}
                 <span className="ml-2 text-sm font-medium" style={{ color: SUB }}>
                   {words.label}
                 </span>

@@ -33,7 +33,11 @@ CREATE POLICY chat_threads_a_reading_seat_starts_none ON public.chat_threads
   WITH CHECK (
     vendor_profile_id IS NULL
     OR event_id IN (SELECT public.current_couple_event_ids())
-    OR vendor_profile_id NOT IN (SELECT public.my_reader_shop_ids())
+    OR vendor_profile_id NOT IN (
+      SELECT public.current_vendor_ids('viewer')
+      EXCEPT SELECT public.current_vendor_ids('agent')
+      EXCEPT SELECT public.current_vendor_profile_ids()
+    )
   );
 
 -- Which cards a form goes with: whoever may change the form. A link is made and taken away, never changed.

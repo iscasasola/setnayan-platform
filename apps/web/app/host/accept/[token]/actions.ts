@@ -6,6 +6,9 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { acceptEventInvitation } from '@/lib/accept-host-invite';
 import { fetchPendingHostInvite } from '@/lib/event-moderators';
+import { isPlaceholderEmail } from '@/lib/anon-onboarding';
+import { isHelperLinkSeat } from '@/lib/helper-link';
+import { readHelperLinkAnswer, tellTheHostsAHelperJoined } from '@/lib/helper-link.server';
 import { stampCoordinatorConsentRevoked } from '@/lib/coordinator-consent-revoke';
 
 // Iteration 0048 — V1 multi-host accept-invite server action.
@@ -60,7 +63,10 @@ export async function acceptHostInvite(formData: FormData) {
 
   // Loose email match — defensive UX, not security. The token IS the secret;
   // we just steer accidental wrong-account-on-shared-device cases.
-  const inviteeEmail = (invite.invitation_email ?? '').toLowerCase().trim();
+  // A helper's link names no email: the database asks who the account is (`accept_event_invitation`).
+  const helper = isHelperLinkSeat(invite);
+  if (helper && (!user.email || isPlaceholderEmail(user.email))) redirect(`/login?next=${encodeURIComponent(`/host/accept/${token}`)}`);
+  const inviteeEmail = helper ? '' : (invite.invitation_email ?? '').toLowerCase().trim();
   const userEmail = (user.email ?? '').toLowerCase().trim();
   if (inviteeEmail && userEmail && inviteeEmail !== userEmail) {
     redirect(
@@ -70,11 +76,14 @@ export async function acceptHostInvite(formData: FormData) {
 
   // The database decides, in one write. Its words go to the log, never into the address or onto the card (A2-A9).
   const outcome = await acceptEventInvitation(admin, invite, token as string, user.id);
+  if (helper && (outcome === 'already' || outcome === 'someone_else')) redirect(`/host/accept/${token}?error=${outcome}`);
   if (outcome === 'already') redirect(`/dashboard/${invite.event_id}`);
   if (outcome !== 'accepted') {
-    const said = { withdrawn: 'revoked', expired: 'expired', wrong_account: 'email_mismatch', spent: 'not_found_or_terminal', refused: 'accept_failed' }[outcome];
+    const said = { withdrawn: 'revoked', expired: 'expired', wrong_account: helper ? 'no_email' : 'email_mismatch', someone_else: 'someone_else', spent: 'not_found_or_terminal', refused: 'accept_failed' }[outcome];
     redirect(`/host/accept/${token}?error=${said}`);
   }
+
+  if (helper && invite.guest_id) await tellTheHostsAHelperJoined(admin, { event_id: invite.event_id, guest_id: invite.guest_id }, user.id);
 
   // The coordinator event_members row is minted by the DATABASE now —
   // trigger `sync_delegate_membership` (migration 20271161203067), owner
@@ -109,6 +118,17 @@ export async function declineHostInvite(formData: FormData) {
     redirect(`/host/accept/${token}?error=not_found_or_terminal`);
   }
 
+  // 🔗 A helper's link names no email, so it is declined only by somebody who could accept it. Nobody else ends the hosts' pick.
+  if (isHelperLinkSeat(invite) && invite.guest_id) {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user?.email || isPlaceholderEmail(user.email)) redirect(`/host/accept/${token}?error=sign_in_first`);
+    const { answer } = await readHelperLinkAnswer(admin, { event_id: invite.event_id, guest_id: invite.guest_id }, user.id);
+    if (answer !== 'open') redirect(`/host/accept/${token}?error=${answer === 'unread' ? 'accept_failed' : answer}`);
+  }
+
   await admin
     .from('event_moderators')
     .update({
@@ -116,7 +136,8 @@ export async function declineHostInvite(formData: FormData) {
       removal_reason: 'invitation_declined_by_invitee',
       invitation_token: null,
     })
-    .eq('moderator_id', invite.moderator_id);
+    .eq('moderator_id', invite.moderator_id)
+    .eq('invitation_token', token as string);
 
   // Close the RA 10173 audit loop (corpus Coordinator_Whats_Next § 4): a
   // declined invite means the consented share never becomes access — stamp

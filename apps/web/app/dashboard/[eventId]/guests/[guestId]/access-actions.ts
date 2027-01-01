@@ -37,6 +37,8 @@ import {
   type GuestAccessState,
 } from '@/lib/guest-access';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { HELPER_LINK_DAYS } from '@/lib/helper-link';
+import { generateInvitationToken } from '@/lib/event-moderators';
 import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 const LEVELS: readonly GuestAccessLevel[] = ['none', 'co_host', 'limited_helper'];
@@ -75,6 +77,8 @@ export async function setGuestAccess(
   eventId: string,
   guestId: string,
   level: GuestAccessLevel,
+  /** 🔗 Also make the link a waiting helper joins by. The hosts send it themselves. */
+  opts: { link?: boolean } = {},
 ): Promise<SetGuestAccessResult> {
   const helperRefusal = await limitedHelperRefusal(eventId, null);
   if (helperRefusal) return { ok: false, error: helperRefusal };
@@ -197,6 +201,12 @@ export async function setGuestAccess(
     return { ok: false, error: 'Could not change access. Try again.' };
   }
 
+  if (opts.link) {
+    const made = level === 'limited_helper' ? await makeHelperLink(admin, eventId, guestId) : 'not_waiting';
+    if (made === 'not_waiting') return { ok: false, error: `${g.first_name} isn’t waiting to join as a helper. Reload the page to see what changed.` };
+    if (made === 'failed') return { ok: false, error: 'We couldn’t make the link. Try again.' };
+  }
+
   // Read the seat back — the database decided whether it is live.
   const { data: after } = await admin
     .from('event_moderators')
@@ -218,6 +228,49 @@ export async function setGuestAccess(
       isCreator: false,
     }),
   };
+}
+
+/**
+ * 🔗 One live link a seat. A link that still runs is kept, so a second press hands out the same one; a new one is made only after it
+ * ran out. Token, day sent and last day go in one write, and only while the seat still waits: nobody in it, not taken away, a
+ * limited helper's. The link itself is never sent back from here: the hosts' own page reads it.
+ */
+async function makeHelperLink(admin: ReturnType<typeof createAdminClient>, eventId: string, guestId: string): Promise<'made' | 'not_waiting' | 'failed'> {
+  const waiting = () =>
+    admin
+      .from('event_moderators')
+      .select('moderator_id, invitation_token, invitation_expires_at')
+      .eq('event_id', eventId)
+      .eq('guest_id', guestId)
+      .eq('role_subtype', ACCESS_SEAT_KIND.limited_helper)
+      .is('user_id', null)
+      .is('removed_at', null)
+      .maybeSingle();
+  const { data: seat, error } = await waiting();
+  if (error) return 'failed';
+  if (!seat) return 'not_waiting';
+  const now = Date.now();
+  if (seat.invitation_token && seat.invitation_expires_at && Date.parse(seat.invitation_expires_at) > now) return 'made';
+  let write = admin
+    .from('event_moderators')
+    .update({
+      invitation_token: generateInvitationToken(),
+      invitation_sent_at: new Date(now).toISOString(),
+      invitation_expires_at: new Date(now + HELPER_LINK_DAYS * 86_400_000).toISOString(),
+      updated_at: new Date(now).toISOString(),
+    })
+    .eq('moderator_id', seat.moderator_id)
+    .eq('role_subtype', ACCESS_SEAT_KIND.limited_helper)
+    .is('user_id', null)
+    .is('removed_at', null);
+  // Two hosts pressing at once: the second write finds the first one's link and keeps it.
+  write = seat.invitation_token ? write.eq('invitation_token', seat.invitation_token) : write.is('invitation_token', null);
+  const { data: written, error: writeError } = await write.select('moderator_id');
+  if (writeError) return 'failed';
+  if (written?.length) return 'made';
+  const { data: after, error: afterError } = await waiting();
+  if (afterError) return 'failed';
+  return after?.invitation_token ? 'made' : 'not_waiting';
 }
 
 /**

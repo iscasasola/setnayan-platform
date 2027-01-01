@@ -214,7 +214,15 @@ export function SignInCard({
   );
   useEffect(() => {
     const back = recallTypedEmail();
-    if (back) setTyped(back);
+    if (!back) return;
+    setTyped(back);
+    // Back in the box too, but only beside the reason it was refused: on a shared phone the next person sees no address.
+    const box = formRef.current?.querySelector<HTMLInputElement>('input[name="email"]');
+    if (errorMessage && box && !box.value) {
+      box.value = back;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival: the carry is read once and removed
   }, []);
 
   // Success is reported by the ACTION, not by the click — a submit that never

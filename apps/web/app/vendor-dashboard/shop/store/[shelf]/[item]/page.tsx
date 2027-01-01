@@ -7,6 +7,7 @@ import { avTemplateOf, payTemplateOf } from '@/lib/toolkit-templates';
 import { loadStore } from '../../_components/store-data';
 import { StoreItemScreen } from '../../_components/store-screens';
 import { awardPageHref, isAwardId } from '@/lib/shop-awards';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +37,9 @@ export async function generateMetadata({ params }: { params: Promise<{ shelf: st
  * installed, Where it works. A badge has no item of its own: it opens on the Badges page. Every other shelf has none.
  */
 export default async function StoreItemPage({ params }: { params: Promise<{ shelf: string; item: string }> }) {
+  const shut = await shopPageLock('Toolkit');
+  if (shut) return shut;
+
   const { shelf, item } = await params;
   if (!isStoreShelf(shelf)) notFound();
   const key = decodeURIComponent(item);

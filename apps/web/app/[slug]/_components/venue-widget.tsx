@@ -3,7 +3,7 @@ import { VendorLocationMap } from '@/app/_components/vendor-location-map';
 import { DirectionsMenu } from '@/app/_components/nav-links';
 import type { EventRow } from '../_lib/types';
 import { VENUE_WITHHELD_LINE } from '@/lib/venue-disclosure';
-import { VENUE_ROLE_LABEL, type EventVenue } from '@/lib/event-venues';
+import { loneVenueLabel, venueLabelOf, type EventVenue } from '@/lib/event-venues';
 import type { ScheduleBlockRow } from '@/lib/print-pieces';
 import { ParishDrawingFigure, PinnedMap, VenueFullPhoto, VenueJourney, locatedVenueCount, venuePicture, venueStopTimes } from './venue-styles';
 
@@ -114,6 +114,7 @@ function legacyVenues(event: EventRow): EventVenue[] {
       address: event.venue_address ?? null,
       latitude: event.venue_latitude ?? null,
       longitude: event.venue_longitude ?? null,
+      label: loneVenueLabel(event.event_type),
     },
   ];
 }
@@ -182,7 +183,7 @@ function VenuePlate({ venue, event, ownMap }: { venue: EventVenue; event: EventR
         {/* The label is words a guest reads, so it takes the plate's ink — the
             gild is a decor metal and measured 1.76 : 1 here (cale-ice, 2026-09-30). */}
         <p className="font-mono text-[0.66rem] uppercase tracking-[0.28em] text-ink/80">
-          {VENUE_ROLE_LABEL[venue.role]}
+          {venueLabelOf(venue)}
         </p>
         {/* "Venue to be confirmed" is only honest when nothing locates the
             venue. With a pin on the map it contradicts the map directly above

@@ -33,6 +33,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { BOOKINGS_UNREAD, cardEditLockOf, deleteWarningLines, openBookingsRefusal, readCardBookings } from '@/lib/service-open-bookings';
 import { setServiceHalls } from '../../calendar/actions';
 import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 export const metadata = { title: 'Your service' };
 
@@ -52,6 +53,9 @@ export default async function EditServiceCardPage({
   params: Promise<{ serviceId: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
+  const shut = await shopPageLock('Service card');
+  if (shut) return shut;
+
   const { serviceId } = await params;
   const { error } = await searchParams;
   const supabase = await createClient();

@@ -863,7 +863,7 @@ export function ServiceDetailsSheet({
           >
             <button
               type="button"
-              onClick={() => setTold('This is the couple’s button. On your own card it is a preview — it opens no chat.')}
+              onClick={() => setTold('This is the client’s button. On your own card it is a preview — it opens no chat.')}
               // The couple's button reads "Choose this service" on this redesign (one Inquire per shop page), so its
               // preview reads the same; the visible "Preview" pill names it, so no aria-label repeats the words.
               className={actionButtonClass('brand', { main: true, extra: 'w-full' })}

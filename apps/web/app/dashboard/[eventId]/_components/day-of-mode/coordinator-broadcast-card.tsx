@@ -31,7 +31,7 @@ const LABEL = 'inline-flex items-center gap-1.5 text-xs font-semibold uppercase 
  */
 
 const SENDER_LABEL: Record<BroadcastSenderRole, string> = {
-  couple: 'The couple',
+  couple: 'The hosts',
   coordinator: 'Your coordinator',
 };
 

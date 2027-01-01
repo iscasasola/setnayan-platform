@@ -148,7 +148,7 @@ test('E · the seat shows only from 00:00 Manila on the event date', () => {
     'On March 13 it will also show your seat.',
   ], 'a table was named before the day');
   // Frame 6 — on the day, two lines: the door, then the table.
-  assert.deepEqual(howToUseLines({ seatDay: true, dateLabel: 'March 13', table: 'Table 7' }), ['Show this at the door.', 'Find Table 7 in the reception.']);
+  assert.deepEqual(howToUseLines({ seatDay: true, dateLabel: 'March 13', table: 'Table 7' }), ['Show this at the door.', 'Find Table 7 at the venue.']);
   // The page reads the seat only on the day (the read leaves with the body's others — 2026-10-12 — and is asked
   // only then; the seat is taken only from that read).
   assert.match(ENTER, /const ticketSeatsAhead = canvas \|\| !seatDay \? null : startAhead\(readTicketSeats\(/, 'the landing page reads a seat before the day');

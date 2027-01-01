@@ -59,7 +59,7 @@ test('step 3 takes who they talk to OR their mobile — one is enough', () => {
 test('what the couple typed is their record, not a booking — said in the same words everywhere', () => {
   assert.equal(OWN_RECORD_PILL, 'Your record, not a booking');
   const note = addOwnRecordNote('Tita Baby’s Catering');
-  assert.equal(note.lead + note.strong + note.tail, 'Until they join, what you write about Tita Baby’s Catering is your record. A payment you log books them.');
+  assert.equal(note.lead + note.strong + note.tail, 'Until they join, what you write about Tita Baby’s Catering is your record. A payment you log books them, and so does your Approve when they join.');
   assert.equal(addOwnDoneLine('Tita Baby’s Catering'), 'You added Tita Baby’s Catering — your record, not a booking');
   assert.equal(
     addOwnNobodyLine(' Tita Baby’s Catering ', 'Catering'),

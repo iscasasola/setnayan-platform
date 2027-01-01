@@ -85,9 +85,12 @@ type Props = {
     slotPosition: number;
     assetId: string;
   }) => Promise<{ status: 'ok' | 'error'; imageUrl?: string; message?: string }>;
+  /** "Reception" on a wedding or a christening, "Venue" on every other type (`moodBoardRoomWord`). Off a wedding the
+   *  two venue slots read "Main venue" / "Other venue" — the same slots and photos, only their names change. */
+  roomWord?: 'Reception' | 'Venue';
 };
 
-const GROUPS: ReadonlyArray<{ title: string; slots: { k: string; label: string }[] }> = [
+const BASE_GROUPS: ReadonlyArray<{ title: string; slots: { k: string; label: string }[] }> = [
   {
     title: 'Venue & feel',
     slots: [
@@ -131,6 +134,13 @@ const GROUPS: ReadonlyArray<{ title: string; slots: { k: string; label: string }
   },
 ];
 
+/** The slots as this event names them: a type with no ceremony and reception gets "Main venue" / "Other venue". */
+function groupsFor(roomWord: 'Reception' | 'Venue'): typeof BASE_GROUPS {
+  if (roomWord === 'Reception') return BASE_GROUPS;
+  const rename: Partial<Record<string, string>> = { venue: 'Main venue', reception_venue: 'Other venue' };
+  return BASE_GROUPS.map((g) => ({ ...g, slots: g.slots.map((sl) => ({ ...sl, label: rename[sl.k] ?? sl.label })) }));
+}
+
 const key = (slot: string, pos: number) => `${slot}:${pos}`;
 
 /** A part's cell: a saved photo · a photo on its way up · a photo that did not go up (kept, so Retry can resend it). */
@@ -147,7 +157,9 @@ export function InspirationBoard({
   fetchGalleryAction,
   applyGalleryAction,
   wedding = true,
+  roomWord = 'Reception',
 }: Props) {
+  const GROUPS = groupsFor(roomWord);
   const [tiles, setTilesState] = useState<Record<string, Tile>>(() => {
     const m: Record<string, Tile> = {};
     for (const it of initial) {

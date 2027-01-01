@@ -84,6 +84,7 @@ export function StillHaveSupplierButton(props: Props) {
   const { pending, refused, send } = usePress(props, 'back');
   return (
     <div className="space-y-2">
+      <p className="text-sn-base text-ink/70">{LEFT_WORDS.undo}</p>
       <button type="button" disabled={pending} onClick={() => send()} className={actionButtonClass('neutral', { quiet: true })}>
         <RotateCcw aria-hidden strokeWidth={1.9} />
         <span className="lbl">{pending ? 'Saving…' : LEFT_WORDS.back}</span>

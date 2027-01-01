@@ -50,7 +50,8 @@ test('the row: "You left · ₱10,000 paid", and no amount for somebody who does
 
 test('the words, before and after', () => {
   assert.equal(LEFT_WORDS.after('Lake House', 10_000), 'Lake House is no longer your supplier. The ₱10,000 you logged stays in your Budget, and nothing is left to pay.');
-  assert.deepEqual(leftSaid('left', 'Lake House'), { ok: true, said: 'You left Lake House. If that was a mistake, press “We still have them”.' });
+  assert.deepEqual(leftSaid('left', 'Lake House'), { ok: true, said: 'You left Lake House.' });
+  assert.equal(LEFT_WORDS.undo, `If that was a mistake, press “${LEFT_WORDS.back}”.`);
   // Every answer the two functions can give has its own sentence, never a code.
   const sql = readFileSync('../../supabase/migrations/20271417500488_the_hosts_left_a_supplier_with_no_shop.sql', 'utf8');
   const answers = [...new Set([...sql.matchAll(/'result', '(\w+)'/g)].map((m) => m[1]!))];

@@ -16,7 +16,9 @@ export const LEFT_WORDS = {
   after: (name: string, paidPhp: number) => `${name} is no longer your supplier. The ${formatPhp(paidPhp)} you logged stays in your Budget, and nothing is left to pay.`,
   /** The second way: the payment itself was wrong. */
   mistake: 'If the payment was a mistake, delete it in your Budget.',
-  done: (name: string) => `You left ${name}. If that was a mistake, press “We still have them”.`,
+  done: (name: string) => `You left ${name}.`,
+  /** Stands beside the way back: the notice on top cuts a long line after two rows. */
+  undo: 'If that was a mistake, press “We still have them”.',
   kept: (paidPhp: number | null) => (paidPhp ? `The ${formatPhp(paidPhp)} you logged stays in your Budget, and nothing is left to pay.` : 'Nothing is left to pay.'),
   returned: (name: string) => `${name} is your supplier again, as before.`,
 } as const;

@@ -98,7 +98,7 @@ export type BuildLineInputVendor = {
    * `(status, lock_request_state)`, the pair the supplier's answer writes.
    * No new status: the shipped vocabulary, read as it is.
    */
-  lockState?: 'none' | 'requested' | 'declined' | 'cancelled' | 'expired' | 'locked';
+  lockState?: 'none' | 'requested' | 'declined' | 'cancelled' | 'ended' | 'expired' | 'locked';
   /**
    * Set when this is the supplier shown again under a category their package
    * "also covers" (`ShortlistVendor.includedWith`): the label of the row they

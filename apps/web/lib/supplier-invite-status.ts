@@ -101,7 +101,7 @@ export function supplierInviteStatus(
       }
       return {
         key: 'sent',
-        line: `Link sent${sentWhen(invite.sentAt, nowMs)} · ${invite.openedAt === null ? 'not opened yet' : 'no answer yet'}`,
+        line: `Link made${sentWhen(invite.sentAt, nowMs)} · ${invite.openedAt === null ? 'not opened yet' : 'no answer yet'}`,
         tone: 'warn',
       };
     }

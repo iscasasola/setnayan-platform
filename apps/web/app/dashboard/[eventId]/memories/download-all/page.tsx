@@ -62,24 +62,25 @@ export default async function DownloadAllPage({ params }: { params: Promise<{ ev
     fp: partFingerprint(p),
   }));
 
+  // Each photo once, though one in two chapters is in both zips.
+  const countWords = formatFileCount([...new Map(plan.parts.flatMap((p) => p.files).map((f) => [f.id, f])).values()]);
+
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-6">
       <PageMasthead title="Download all" />
       <div className="mb-4">
-        <p className="flex items-center gap-1.5 text-[17px] font-semibold text-ink">
-          Download all
-          <InfoTip label="About these zips" align="start">
-            One zip set per chapter, then Unsorted (photos in no chapter). A chapter bigger than about 2 GB comes in numbered
-            parts. Photos are the originals while we keep them —{' '}
-            {keptMonths === null ? 'for the time your plan keeps them' : `${originalsKeptWords(keptMonths)} after your event’s last day`}
-            {' '}— then the 720p copies; location data is removed. A photo in two chapters is in both. Each zip is made when you press it and is
-            deleted from our side after {ZIP_KEEP_HOURS} hours; the ✓ is kept on this device.
-          </InfoTip>
-        </p>
+        <InfoTip labelAs="p" label="Download all" labelClassName="text-[17px] font-semibold text-ink" align="start">
+          One zip set per chapter, then Unsorted (photos in no chapter), then the photos your
+          suppliers took, in a folder with each supplier’s name. A set bigger than about 2 GB comes in numbered
+          parts. Photos are the originals while we keep them —{' '}
+          {keptMonths === null ? 'for the time your plan keeps them' : `${originalsKeptWords(keptMonths)} after your event’s last day`}
+          {' '}— then the 720p copies; location data is removed. A photo in two chapters is in both. Each zip is made when you press it and is
+          deleted from our side after {ZIP_KEEP_HOURS} hours; the ✓ is kept on this device.
+        </InfoTip>
         <p className="text-[14px] text-ink/70" data-download-all="summary">
           {plan.parts.length === 0
             ? 'No photos or clips to download yet.'
-            : `${plan.count.toLocaleString('en-PH')} photos and clips · about ${formatBytes(plan.bytes)} in ${plan.parts.length} ${plan.parts.length === 1 ? 'zip' : 'zips'}.`}
+            : `${countWords} · about ${formatBytes(plan.bytes)} in ${plan.parts.length} ${plan.parts.length === 1 ? 'zip' : 'zips'}.`}
         </p>
         {missing > 0 ? (
           <p className="mt-1 text-[13px] text-warn-800" data-download-all="missing">

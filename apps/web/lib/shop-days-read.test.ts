@@ -95,7 +95,7 @@ test("every screen that says whether a day is free counts the other people's cli
   const page = src('../app/vendor-dashboard/customers/page.tsx');
   assert.match(page, /datesBookingsForWire\(\[\.\.\.bookings, \.\.\.others\]/);
   assert.match(page, /\.concat\(othersToday\.map/);
-  assert.equal(page.match(/seatsByPool\(pools, \[\.\.\.bookings, \.\.\.(bookedRead|bookingsRead)\.others\]/g)?.length, 2);
+  assert.equal(page.match(/seatsByPool\(pools, \[\.\.\.bookings, \.\.\.(bookedRead|bookingsRead)\.others, \.\.\.fullDaysAsSeats\(fullDays, pools\)\]/g)?.length, 2);
   assert.match(src('../app/vendor-dashboard/customers/actions.ts'), /datesBookingsForWire\(\[\.\.\.bookings, \.\.\.others\]/);
   assert.match(src('../app/vendor-dashboard/customers/calendar.ics/route.ts'), /\[\.\.\.booked\.bookings, \.\.\.booked\.others\]/);
   for (const p of ['./thread-day-answer.server.ts', './spaces.server.ts', '../app/vendor-dashboard/invite/date-status-actions.ts', './vendor-schedule.ts']) {

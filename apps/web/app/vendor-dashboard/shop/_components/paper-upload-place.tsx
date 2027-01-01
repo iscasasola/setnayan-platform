@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { Check, Clock, Minus, UserRound } from 'lucide-react';
+import { Check, Clock, Minus, RotateCw, UserRound } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { FileUpload } from '@/app/_components/file-upload';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { useConfirm } from '@/app/_components/confirm-dialog';
@@ -25,13 +26,13 @@ import {
   type RenewalSlotKey,
 } from '@/lib/papers-renewal';
 import { PAPER_MAX_BYTES } from '@/lib/paper-max-bytes';
-import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, latestReportBySlot, paperState, sawLine, unplacedReports } from '@/lib/paper-intake-shared';
+import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, WAITING_KEY, latestReportBySlot, paperState, sawLine, unplacedReports, waitingPapers } from '@/lib/paper-intake-shared';
 import { OWNER_ID_WORD, maskIdNumber } from '@/lib/owner-id';
 import { sentBackOf, type DocUpload } from '@/lib/vendor-verification';
 import type { IntakeReport, IntakeSlot } from '@/lib/paper-intake';
 import type { ModelPaperRead, ReadableSlotKey } from '@/lib/verification-paper-read';
 import { branchRequest } from '../../branches/actions';
-import { BRANCH_PAPER_SLOTS, BRANCH_PAPER_TITLE, branchPaperFolder } from '@/lib/vendor-branch-papers';
+import { BRANCH_PAPER_SLOTS, BRANCH_PAPER_TITLE, branchPaperFolder, mainShopTinLine } from '@/lib/vendor-branch-papers';
 import { notThrough } from '@/lib/not-through';
 
 /**
@@ -220,7 +221,9 @@ export function PaperUploadPlace({
       }),
     ]),
   ) as Record<ReadableSlotKey, ReturnType<typeof paperState>>;
-  const unplaced = unplacedReports(reports);
+  // 📥 Kept while the reader was away: listed on its own below, never as a refused file.
+  const waiting = locked ? [] : waitingPapers(payload.docMap[WAITING_KEY]);
+  const unplaced = unplacedReports(reports).filter((r) => !r.waiting);
   const inCount = ROWS.filter((r) => states[r.slot].isIn).length;
   // 🔁 A RENEWAL (approved design "Papers renewal", §3): last year's papers that are still good were kept in the
   // draft (`seedRenewalDraft`) — their rows say "Still good", the one that ran out says "Ended …", and the button
@@ -234,19 +237,21 @@ export function PaperUploadPlace({
   const endedSlots = ROWS.filter((_, i) => standings[i]?.kind === 'ended').map((r) => r.slot as RenewalSlotKey);
   const renewLabel = renewing ? renewalButtonLabel(endedSlots) : null;
   // One tap: once every paper of the renewal is in and read clean, the page presses the SAME Submit itself, so clean
-  // papers restore the shop on the spot (§6). Only after an upload made here — never on a page load.
+  // papers go to Setnayan with that upload (§6). Only after an upload made here — never on a page load.
   const uploadedHere = useRef(false);
   const [sending, startSend] = useTransition();
+  /** Why the papers didn't go by themselves: it stays, and Submit below sends them. */
+  const [notGone, setNotGone] = useState<string | null>(null);
   const ready = renewing && payload.editable && payload.status === 'draft' && renewalReadyToSend(ROWS.map((r) => payload.docMap[r.slot]));
   useEffect(() => {
     if (!ready || !uploadedHere.current) return;
     uploadedHere.current = false;
     startSend(async () => {
       const res = await submitInlineForReview(null, new FormData()).catch(notThrough);
-      if (!res.ok) toast.error(res.error);
+      setNotGone(res.ok ? null : res.error);
       onSaved();
     });
-  }, [ready, onSaved, toast]);
+  }, [ready, onSaved]);
   // 🛡 THE PAPER THAT HOLDS THEM BACK (owner 2026-10-29, v13 note 4 — carried over from the retired pairs): an
   // unverified shop's FIRST missing paper is marked, and [Get verified] (`#docs`) brings it into view.
   const firstMissing = isVerified || locked ? null : (ROWS.find((r) => !slots[r.slot]?.r2_key)?.slot ?? null);
@@ -269,6 +274,7 @@ export function PaperUploadPlace({
   const save = (refs: string[], turnedBack: string[]) => {
     if (refs.length === 0) return;
     setNotSent([]);
+    setNotGone(null);
     setChecking(refs.length);
     start(async () => {
       const fd = new FormData();
@@ -283,6 +289,29 @@ export function PaperUploadPlace({
         return;
       }
       setReports(res.reports ?? []);
+      uploadedHere.current = true;
+      onSaved();
+    });
+  };
+
+  /** 📥 "Read again": the server reads the files it kept. Its answer is told only when they are still not read. */
+  const readAgain = () => {
+    setChecking(Math.min(waiting.length, MAX_FILES_PER_INTAKE));
+    start(async () => {
+      const fd = new FormData();
+      fd.set('intent', 'intake');
+      fd.set('waiting', '1');
+      const res = await act(fd).catch(notThrough);
+      setChecking(0);
+      if (!res.ok) {
+        toast.error(res.error);
+        onSaved(); // another phone may be reading them: what is on screen is read again
+        return;
+      }
+      const said = res.reports ?? [];
+      setReports(said);
+      const still = said.find((r) => r.waiting);
+      if (still) toast.error(still.message);
       uploadedHere.current = true;
       onSaved();
     });
@@ -336,12 +365,38 @@ export function PaperUploadPlace({
     });
   };
 
+  const removeWaiting = async (ref: string, close: () => void) => {
+    const yes = await confirm({
+      title: 'Remove this file?',
+      body: 'It’s deleted for good. You can upload it again any time.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    });
+    if (!yes) {
+      close();
+      return;
+    }
+    startRemove(async () => {
+      const fd = new FormData();
+      fd.set('intent', 'remove_paper');
+      fd.set('waiting_ref', ref);
+      const res = await act(fd).catch(notThrough);
+      close();
+      if (!res.ok) toast.error(res.error);
+      else setReports((rs) => rs.filter((r) => r.r2Key !== ref));
+      onSaved();
+    });
+  };
+
   return (
     <div className="space-y-4">
       {dialog}
-      <p className="text-base font-semibold" style={{ color: 'var(--m-ink)' }}>
-        {branch ? 'Please upload this branch’s documents here.' : 'Please upload your 4 documents here.'}
-      </p>
+      {/* A renewal asks only for the paper its row names; "your 4 documents" would ask for all of them. */}
+      {locked || renewing ? null : (
+        <p className="text-base font-semibold" style={{ color: 'var(--m-ink)' }}>
+          {branch ? 'Please upload this branch’s documents here.' : 'Please upload your 4 documents here.'}
+        </p>
+      )}
 
       {locked ? null : (
         <div className="space-y-1.5">
@@ -386,6 +441,11 @@ export function PaperUploadPlace({
               Checking your papers…
             </p>
           ) : null}
+          {notGone && !sending ? (
+            <p className="text-sn-md text-danger-700" role="alert" data-papers-not-gone="">
+              {notGone} Your papers are saved here. Press Submit for review below to send them.
+            </p>
+          ) : null}
           {pending && checking > 0 ? (
             <p className="inline-flex items-center gap-1.5 text-sm" role="status" style={{ color: 'var(--m-ink)' }}>
               Checking {checking} {checking === 1 ? 'paper' : 'papers'}…
@@ -396,6 +456,35 @@ export function PaperUploadPlace({
           ) : null}
         </div>
       )}
+
+      {waiting.length > 0 ? (
+        <div className="space-y-2 rounded-lg px-3 py-3" style={{ background: 'var(--m-orange-4)', color: 'var(--m-ink)' }} data-papers-waiting="">
+          <p className="text-sn-md font-semibold" role="status">
+            {waiting.length === 1 ? 'One file is kept, not read yet' : `${formatCount(waiting.length)} files are kept, not read yet`}
+          </p>
+          <p className="text-sn-sm">We couldn&rsquo;t read papers just now. Nothing to upload again: press Read again in a few minutes.</p>
+          <p className="text-sn-sm">They count once they&rsquo;re read. Only what is read is sent. Slide a file left to remove it.</p>
+          <ul>
+            {waiting.map((w) => (
+              <li key={w.r2_key}>
+                <SwipeToDelete
+                  label={`Remove ${fileName(w.r2_key)}`}
+                  word="Remove"
+                  busy={removing || pending}
+                  radiusClass=""
+                  surfaceClass="bg-[color:var(--m-orange-4)]"
+                  onDelete={(close) => void removeWaiting(w.r2_key, close)}
+                >
+                  <span className="flex min-h-11 items-center">
+                    <span className="min-w-0 truncate text-sn-sm">{fileName(w.r2_key)}</span>
+                  </span>
+                </SwipeToDelete>
+              </li>
+            ))}
+          </ul>
+          <ActionButton tone="brand" main icon={RotateCw} label="Read again" disabled={pending || removing} onClick={readAgain} />
+        </div>
+      ) : null}
 
       {unplaced.length > 0 ? (
         <ul className="space-y-1.5" aria-live="polite" data-paper-unplaced="">
@@ -485,9 +574,11 @@ export function PaperUploadPlace({
           else if (standing?.kind === 'ended' && st.kind === 'reading') status = { icon: 'wait', text: 'Checking…' };
           else if (standing?.kind === 'ended' && st.kind === 'waiting') status = { icon: 'wait', text: standing.line };
           // 🗑 A filed paper can be taken back while the papers are still the supplier's draft (owner 2 Dec 2026).
-          const removable = !locked && st.isIn && Boolean(s?.r2_key);
+          // A renewal not started yet has no draft to take a paper out of: what it keeps is the approved record.
+          const removable = !locked && st.isIn && Boolean(s?.r2_key) && (Boolean(branch) || payload.applicationId !== null);
           // 🔎 What the reader thought this copy was, when it was refused (owner 2 Dec 2026).
           const saw = st.kind === 'refused' ? sawLine(lastSaid[row.slot]?.saw) : null;
+          const mainTin = branch && row.slot === 'bir_2303' && st.kind === 'in' ? mainShopTinLine(payload.docMap, 'shop') : null;
           const tip =
             st.kind === 'refused' && lastSaid[row.slot]?.outcome === 'unreadable'
               ? st.attempts === 1
@@ -556,7 +647,12 @@ export function PaperUploadPlace({
                       </div>
                     ))}
                   </dl>
-                  {locked ? null : (
+                  {mainTin ? (
+                    <p className="text-sn-sm" style={{ color: 'var(--m-ink)' }} data-branch-tin="">
+                      {mainTin}
+                    </p>
+                  ) : null}
+                  {!removable ? null : (
                     <p className="text-xs" style={{ color: MUTE }}>
                       Something wrong? Upload a clearer copy, or slide this paper left to remove it.
                     </p>
@@ -581,7 +677,7 @@ export function PaperUploadPlace({
               ref={row.slot === firstMissing ? firstMissingRef : undefined}
               data-first-missing={row.slot === firstMissing ? '' : undefined}
               data-paper-removable={removable ? '' : undefined}
-              className={row.slot === firstMissing ? 'scroll-mt-24 ring-2 ring-[color:var(--m-orange)]' : undefined}
+              className={row.slot === firstMissing ? 'relative z-10 scroll-mt-24 ring-2 ring-[color:var(--m-orange)]' : undefined}
               style={{ borderColor: 'var(--m-line)' }}
             >
               {removable ? (
@@ -769,7 +865,7 @@ function PermitPin({
         Is this your address?
       </p>
       <p className="text-xs" style={{ color: MUTE }}>
-        {branch ? 'Read from this branch’s Business Permit.' : 'Read from your Business Permit. Couples see this pin on your shop.'}
+        {branch ? 'Read from this branch’s Business Permit.' : 'Read from your Business Permit. Clients see this pin on your shop.'}
       </p>
       <CityPin defaultAddress={address} defaultCity={city} onConfirmedChange={setConfirmedCity} />
       <p className="text-xs" style={{ color: MUTE }}>

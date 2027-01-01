@@ -58,7 +58,7 @@ test('the save asks the same checks again, before the card is written', () => {
   assert.ok(start > 0);
   const body = ACTIONS.slice(start);
   const ask = body.indexOf('await cardCheckRefusal(');
-  const write = body.indexOf("rpc('save_vendor_service'");
+  const write = body.indexOf("rpc('save_vendor_card'");
   assert.ok(ask > 0, 'commitVendorService no longer asks the card checks');
   assert.ok(write > 0);
   assert.ok(ask < write, 'the checks run AFTER the card is written — a card would be created and then held');

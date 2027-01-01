@@ -1,5 +1,6 @@
 'use server';
 
+import { runBookingEnd } from '@/lib/booking-end.server';
 import { NO_FIRST_PAYMENT_WORDS } from '@/lib/first-payment-once';
 import { whyNoFirstPayment } from '@/lib/first-payment-there.server';
 import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
@@ -12,6 +13,7 @@ import { papicCardHref } from '@/lib/papic-home-href';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
@@ -58,7 +60,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { canManageVendor, mayChangeClient, mayOnProfile, resolveVendorRole } from '@/lib/vendor-role';
+import { canManageVendor, clientChangeRefusal, mayChangeClient, mayOnProfile, resolveVendorRole } from '@/lib/vendor-role';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isSupplierDateAnswer } from '@/lib/date-change';
 import { answerDateChange } from '@/lib/date-change.server';
@@ -70,7 +72,7 @@ import { answerScheduleAsk } from '@/lib/schedule-ask.server';
 import { isNoteOnlySuggestion } from '@/lib/schedule-ros';
 import { shiftWall } from '@/lib/schedule-chapters';
 import { crewFromText, momentMinutes, momentStartIn, timesRequests } from '@/lib/supplier-schedule';
-import { isOwnClock, supplierTimesNotice } from '@/lib/supplier-own-times';
+import { isOwnClock, supplierTimesNotice, whoSetsTheTimes } from '@/lib/supplier-own-times';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { agreeGiftCodesOrPrefill, recordAgreeGifts } from '@/lib/agree-gifts.server';
@@ -672,6 +674,13 @@ export async function suggestScheduleChange(formData: FormData): Promise<Supplie
     return answer;
   };
 
+  // Somebody of the shop who only looks at this client asks, answers, locks and sends nothing in the shop's name.
+  const onlyLooks = await clientChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (onlyLooks) {
+    if (sheetAsk || quiet) return { ok: false, error: onlyLooks };
+    redirect(vendorClientSurfaceHref(eventId, 'delivery', { shellOn: isRelationshipWorkspaceEnabled() }));
+  }
+
   // ── Take back · Seen · Confirm — one RPC each, the database decides who may ──────────────────────────────────────
   if (request === 'take_back') {
     const { data, error } = await supabase.rpc('withdraw_schedule_request', {
@@ -884,6 +893,8 @@ export async function suggestScheduleChange(formData: FormData): Promise<Supplie
   // ── My times — an arrive and a done per linked chapter ───────────────────────────────────────────────────────────
   // ── 🕕 Your times — kept before the program exists; slotted in once a linked chapter does (cut 5) ─────────────
   if (request === 'own_times') {
+    // Asked again at the save: the client may have been given to somebody else while the form stood open.
+    if (!(await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId))) return { ok: false, error: whoSetsTheTimes('the person who has this client') };
     const own = ownTimesFromForm(formData);
     if (!own.ok) return { ok: false, error: own.error };
     // 🕕 What they had, so the hosts are told only of a real set or change (rule 3) — never of the same times again. A
@@ -1117,6 +1128,7 @@ export async function createVendorChallengeAction(formData: FormData) {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId)) redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));
   // The booking fee unlocks the event (owner, 2026-09-20 · item 3: Papic for that event). The client page draws the lock.
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));
@@ -1518,7 +1530,7 @@ export async function vendorRespondChangeOrder(formData: FormData) {
   const back = changeAnswerReturnTo(formData.get('return_to'), eventId);
   if (back) {
     revalidatePath(revalidationTarget(back));
-    redirect(error ? `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(floorFlagWords(flag, 'accept', 'shop') ?? 'Your answer was not saved. Try again.')}` : back);
+    redirect(error ? `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(floorFlagWords(flag, 'accept') ?? 'Your answer was not saved. Try again.')}` : back);
   }
   redirect(
     vendorClientSurfaceHref(eventId, 'delivery', {
@@ -1614,6 +1626,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
+  const placesRead = tellIfThisBookingIsAPlace(eventVendorId);
   const booking = await readBookingAsked(eventVendorId);
   if (!booking || !(await mayChangeClient(supabase, user.id, booking.shopId, booking.eventId))) {
     redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=${booking === undefined ? 'error' : 'not_your_client'}`);
@@ -1692,7 +1705,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   // The card draws "Settle ₱X to accept" in Agree's place; this is the server half — a hidden button is not a gate.
   // An unreadable bill list refuses nothing (fail open, as every fee read does).
   {
-    const bills = await fetchDueFeeBills(supabase, user.id);
+    const bills = await fetchDueFeeBills(supabase, user.id, booking.shopId);
     if (bills !== FEE_BILLS_UNREADABLE && overdueTopUps(bills, manilaTodayYmd()).length > 0) {
       redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=top_up_owed`);
     }
@@ -1765,6 +1778,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   // THE YES IS TO THE PRICE THAT WAS SHOWN: the database compares it with the row it books, in the same transaction, and
   // another price takes the whole yes back (`price_changed`). A page from before the field posts none and goes on as it did.
   const priceSeen = priceSeenOf(formData.get(PRICE_SEEN_FIELD));
+  await placesRead;
   const { data, error } =
     priceSeen === null
       ? await supabase.rpc('vendor_agree_to_lock', {
@@ -1886,8 +1900,8 @@ export async function vendorAgreeToLock(formData: FormData) {
           // the one message they are guaranteed to receive about this agreement
           // is the message that has to say so.
           body: narrowedDate
-            ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. They will send you their payment details next.`
-            : `${vendorName} agreed to your booking. They will send you their payment details next.`,
+            ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. Open it to see what comes next.`
+            : `${vendorName} agreed to your booking. Open it to see what comes next.`,
           relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
@@ -2197,7 +2211,19 @@ async function answerDeletionRequest(formData: FormData, agree: boolean) {
  * ⚠ THE EVENT IS READ OFF THE ROW, NEVER FROM THE FORM — the function returns
  * it. Every outcome ends on a named flag the Today page says out loud.
  */
-export async function vendorAnswerDateChange(formData: FormData) {
+export async function vendorAnswerDateChange(formData: FormData): Promise<void> {
+  // The other answer about a booked day: the booking ends (`lib/booking-end.server.ts`). It answers in place, as
+  // `vendorAskForPayment` does with `inline=1`; the declared return stays a form action's.
+  if (formData.get('booking_end')) {
+    const outcome = await runBookingEnd(await createClient(), formData, 'shop');
+    if (outcome.ok) {
+      revalidatePath('/vendor-dashboard');
+      revalidatePath('/vendor-dashboard/customers');
+      revalidatePath('/vendor-dashboard/booking-fees');
+      revalidatePath('/vendor-dashboard/clients/[eventId]', 'page');
+    }
+    return outcome as unknown as void;
+  }
   const eventVendorId = formData.get('vendor_id');
   const answer = formData.get('answer');
   if (typeof eventVendorId !== 'string' || !eventVendorId || !isSupplierDateAnswer(answer)) {

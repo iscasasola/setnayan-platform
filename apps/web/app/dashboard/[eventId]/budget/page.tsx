@@ -1,3 +1,4 @@
+import { readBookedPlans } from '@/lib/booked-plans.server';
 import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -33,6 +34,7 @@ import {
   payTargetVendor,
   paymentStanding,
   pickDueNext,
+  withPlanDues,
 } from '@/lib/budget-page-view';
 import { resolveAllocationInputs, fetchSavedAllocationPlan } from '@/lib/budget-allocation-data';
 import { buildBudgetLedger, suggestedPlanByBucket } from '@/lib/budget-ledger';
@@ -47,6 +49,7 @@ import { DeniedState } from '@/app/_components/states/denied-state';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { resolveAreaLevel } from '@/lib/delegate-areas';
+import { readPricedByTheHead } from '@/lib/priced-by-the-head.server';
 import { remindLandingVendor } from '@/lib/remind-the-hosts';
 import { Spotlight } from '@/app/_components/spotlight';
 import { HOST_PAGE_TOURS, HOST_PAGE_TOURS_AFTER } from '@/lib/host-page-tours';
@@ -335,15 +338,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
 
   // ── 📅 DUE NEXT (3 Dec) ────────────────────────────────────────────────────
   // Every dated payment still owed, earliest first — for the hosts AND the coordinator (it replaced the single Next line,
-  // which showed one payment only). From the resolver's own lines; a refused ledger is `null` (said, never "nothing").
-  const due: DueNextView = money
-    ? {
-        rows: pickDueNext(money.lines),
-        overduePhp: money.due.overduePhp,
-        dueSoonPhp: money.due.dueSoonPhp,
-        windowDays: TRIGGER_THRESHOLDS.paymentDueWindowDays,
-      }
-    : null;
+  // which showed one payment only). A refused ledger is `null` (said, never "nothing"). Built below, after the list.
 
   // ── 📊 BY CATEGORY (23 Nov, built 3 Dec) ───────────────────────────────────
   // `buildBudgetLedger` is the one per-category reader (the export's); each bar measures agreed against the category's
@@ -381,6 +376,24 @@ export default async function BudgetPage({ params, searchParams }: Props) {
   // read "Couldn't load …" instead. (Production has run with the switch ON
   // since 2026-09-02.)
   const list = buildBudgetList(moneyRead ?? unreadEventMoney());
+
+  // 📅 A booking's agreed plan keeps its days beside the ledger (`withPlanDues`). A refused plan read is a refused list.
+  const [plans, byTheHead] = await Promise.all([
+    money ? readBookedPlans(supabase, eventId, (list.suppliers ?? []).map((r) => r.vendorId)) : null,
+    readPricedByTheHead(supabase, eventId),
+  ]);
+  const due: DueNextView =
+    money && plans
+      ? {
+          ...withPlanDues(
+            { rows: pickDueNext(money.lines), overduePhp: money.due.overduePhp, dueSoonPhp: money.due.dueSoonPhp },
+            list.suppliers ?? [],
+            plans,
+            new Date(),
+          ),
+          windowDays: TRIGGER_THRESHOLDS.paymentDueWindowDays,
+        }
+      : null;
   // The categories the Add expense sheet offers: every plan group this event
   // type shows, plus "Other". The ids are `plan_group_id`, the namespace
   // `MoneyBucket.bucketId` uses.
@@ -462,6 +475,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
       // A shop on Setnayan is reached through its conversation. Anyone else has
       // no thread to open, so Chat lands on Messages.
       chat: onSetnayan ? { kind: 'thread' } : { kind: 'link', href: `/dashboard/${eventId}/messages` },
+      pricedForGuests: byTheHead?.get(row.vendorId) ?? null,
     };
   }
 
@@ -501,6 +515,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
         eventId={eventId}
         canEdit={budgetAccess.mayEdit}
         remind={remind}
+        suppliersClosed={budgetAccess.suppliersClosed}
         summary={{
           targetPhp: stripMoney.targetPhp,
           agreedPhp: summaryFigures.agreedPhp,

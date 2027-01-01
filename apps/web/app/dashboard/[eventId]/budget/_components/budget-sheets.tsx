@@ -52,9 +52,11 @@ import {
 import type { CostCategoryOption } from '@/lib/event-costs';
 import { deletePayment, logScheduledPayment } from '../actions';
 import { deleteEventCost, recordEventCost } from '../cost-actions';
+import { EXPENSE_WAS } from '@/lib/expense-was';
 import { Peso } from './budget-summary';
 import type { BudgetOpen, SupplierExtras } from './budget-screen';
 import styles from './budget-page.module.css';
+import { formatCount } from '@/lib/format-number';
 import { PESOS_UNCLEAR, readPesos } from '@/lib/read-pesos';
 
 /** The "How" dropdown — the four ways the drawing names. Stored as written. */
@@ -253,12 +255,12 @@ function SupplierView({
       }
       title={supplier.name}
     >
-      <p className={styles.psub}>{supplier.service} · booked</p>
+      <p className={styles.psub}>{supplier.service} · {supplier.notBooked ? 'not booked' : 'booked'}{extras?.pricedForGuests && !supplier.notBooked ? ` · priced for ${formatCount(extras.pricedForGuests)} guests` : ''}</p>
       <div className={styles.mini}>
         <div>
           <div className={styles.k}>Agreed</div>
           <div className={`${styles.v} ${styles.num}`}>
-            {supplier.noAgreedTotal ? 'Not yet' : <Peso value={supplier.agreedPhp} />}
+            {supplier.notBooked ? 'Nothing' : supplier.noAgreedTotal ? 'Not yet' : <Peso value={supplier.agreedPhp} />}
           </div>
         </div>
         <div>
@@ -277,7 +279,7 @@ function SupplierView({
 
       {supplier.noAgreedTotal ? (
         <p className={styles.empty} data-budget-no-total="">
-          No agreed total yet, so nothing is owed. Agree on a price with the supplier in chat.
+          No agreed total yet, so nothing is owed. It shows here once a price is agreed.
         </p>
       ) : null}
 
@@ -315,6 +317,14 @@ function SupplierView({
           <span>Paid</span>
           <span className={`${styles.plA} ${styles.ok} ${styles.num}`}>
             <Peso value={supplier.paidPhp} />
+          </span>
+        </div>
+      ) : null}
+      {supplier.givenBackPhp ? (
+        <div className={styles.pl} data-budget-given-back="">
+          <span>Given back by {supplier.name}</span>
+          <span className={`${styles.plA} ${styles.num}`}>
+            <Peso value={supplier.givenBackPhp} />
           </span>
         </div>
       ) : null}
@@ -371,7 +381,7 @@ function SupplierView({
         );
       })}
 
-      {door === 'unknown' && canEdit && !untracked ? (
+      {door === 'unknown' && canEdit && !untracked && !supplier.notBooked ? (
         <p className={styles.said} role="status">
           We couldn&rsquo;t check how a payment to {supplier.name} is recorded, so recording one is paused. Refresh to
           try again.
@@ -770,6 +780,11 @@ function ExpenseView({
   const seq = useRef(0);
   // What the next save will send — a ref, so a debounced save reads the latest keystroke.
   const draft = useRef({ amount, paid });
+  /* 🔀 The two figures as this sheet last knew them saved. A save carries only the one that was typed in, and what it was
+     changed from, so the other host's figure is never put back (`lib/expense-figures.ts`). */
+  const known = useRef({ amount: expense.amountPhp, paid: expense.paidPhp });
+  // One save at a time: each is worked out from what the one before it left, and a refused one is carried by the next.
+  const line = useRef<Promise<void>>(Promise.resolve());
 
   const mounted = useRef(true);
   /**
@@ -804,15 +819,37 @@ function ExpenseView({
       return;
     }
     const mine = ++seq.current;
+    await line.current;
+    if (mine !== seq.current) return; // a newer save is behind this one and carries what it had
+    const sent = send(mine, amountPhp, paidPhp ?? 0);
+    line.current = sent;
+    await sent;
+  }
+
+  async function send(mine: number, amountPhp: number, paidPhp: number) {
+    const before = known.current;
+    const typed = { amount: amountPhp, paid: paidPhp };
+    if (typed.amount === before.amount && typed.paid === before.paid) {
+      setSaid({ tone: 'ok', text: 'Saved.' });
+      return;
+    }
     const fd = new FormData();
     fd.set('event_id', eventId);
     fd.set('cost_id', expense.costId);
-    fd.set('amount_php', String(amountPhp));
-    fd.set('paid_php', String(paidPhp ?? 0));
+    for (const field of ['amount', 'paid'] as const) {
+      if (typed[field] === before[field]) continue;
+      fd.set(`${field}_php`, String(typed[field]));
+      fd.set(EXPENSE_WAS[field], String(before[field]));
+    }
     let error: string | null = null;
+    let elsewhere: string | null = null;
     try {
       const res = await recordEventCost(fd);
       if (!res.ok) error = res.error;
+      else {
+        elsewhere = res.elsewhere ?? null;
+        if (res.now) showNow(typed, { amount: res.now.amountPhp, paid: res.now.paidPhp });
+      }
     } catch {
       error = 'Could not save that. Try again.';
     }
@@ -820,13 +857,26 @@ function ExpenseView({
     // Closed while it saved: the sheet's line is gone, so a refusal is said where it can still be seen.
     if (!mounted.current) {
       if (error) toast.error(`${expense.name} not saved. ${error}`);
+      else if (elsewhere) toast.success(`${expense.name} saved. ${elsewhere}`);
       return;
     }
     if (error) {
       setSaid({ tone: 'bad', text: `Not saved. ${error}` });
       return;
     }
-    setSaid({ tone: 'ok', text: 'Saved.' });
+    setSaid({ tone: 'ok', text: elsewhere ? `Saved. ${elsewhere}` : 'Saved.' });
+  }
+
+  /** A figure nobody typed in here since the save shows what stands: the other host's newest. */
+  function showNow(sent: { amount: number; paid: number }, now: { amount: number; paid: number }) {
+    known.current = now;
+    if (!mounted.current) return;
+    const put = { amount: setAmount, paid: setPaid };
+    for (const field of ['amount', 'paid'] as const) {
+      if (now[field] === sent[field] || (parsePesos(draft.current[field]) ?? 0) !== sent[field]) continue;
+      draft.current = { ...draft.current, [field]: pesoText(now[field]) };
+      put[field](pesoText(now[field]));
+    }
   }
 
   function onType(field: 'amount' | 'paid', value: string) {

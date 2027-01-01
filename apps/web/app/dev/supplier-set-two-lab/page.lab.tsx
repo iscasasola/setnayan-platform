@@ -279,16 +279,16 @@ const STATES: Record<string, { label: string; draw: () => ReactNode }> = {
     label: 'Upload · your conversations could not be read (honest state · new)',
     draw: () => <UploadContractBody eventOptions={null} defaultEventId="" />,
   },
-  'contract-draft': { label: 'Contract · draft', draw: () => <ContractBody contract={CONTRACT} event={EVENT} eventFailed={false} /> },
+  'contract-draft': { label: 'Contract · draft', draw: () => <ContractBody fileHref="#lab-file" contract={CONTRACT} event={EVENT} eventFailed={false} /> },
   'contract-visible': {
     label: 'Contract · visible to the couple',
-    draw: () => <ContractBody contract={{ ...CONTRACT, status: 'sent_for_signature' }} event={EVENT} eventFailed={false} />,
+    draw: () => <ContractBody fileHref="#lab-file" contract={{ ...CONTRACT, status: 'sent_for_signature' }} event={EVENT} eventFailed={false} />,
   },
   'contract-cancelled': {
     label: 'Contract · cancelled',
     draw: () => (
       <ContractBody
-        contract={{ ...CONTRACT, status: 'cancelled', cancelled_at: '2026-11-20T07:40:00Z', cancelled_reason: 'Couple changed terms' }}
+        fileHref="#lab-file" contract={{ ...CONTRACT, status: 'cancelled', cancelled_at: '2026-11-20T07:40:00Z', cancelled_reason: 'Couple changed terms' }}
         event={EVENT}
         eventFailed={false}
       />

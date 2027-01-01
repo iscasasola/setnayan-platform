@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
+import { logQueryError } from '@/lib/supabase/error-detect';
 
 /**
  * The ONE authorised vendor-initiated writer of `vendor_profiles.verification_state`.
@@ -105,10 +106,8 @@ export async function markVendorPendingReview(
     .eq('user_id', userId)
     .maybeSingle();
   if (readErr) {
-    return {
-      ok: false,
-      error: `Couldn't read your shop's verification status: ${readErr.message}`,
-    };
+    logQueryError('vendor-verification-state: read before the submit', readErr, { vendor_profile_id: vendorProfileId });
+    return { ok: false, error: 'We couldn’t check your shop just now, so nothing was sent. Try again in a moment.' };
   }
   if (!row) {
     return { ok: false, error: "We couldn't match that shop to your account." };
@@ -138,10 +137,8 @@ export async function markVendorPendingReview(
   // The home page remembers this for 60 s — forget it now (lib/home-shelf-clear.ts).
   clearHomeShelf('shops');
   if (updErr) {
-    return {
-      ok: false,
-      error: `We couldn't start your review: ${updErr.message}`,
-    };
+    logQueryError('vendor-verification-state: mark in review', updErr, { vendor_profile_id: vendorProfileId });
+    return { ok: false, error: 'Your papers didn’t go through just now. Try again in a moment.' };
   }
   // A 0-row result is the signature of a refused/filtered write. Treating it as
   // success is precisely the bug being fixed, so it is an ERROR here.

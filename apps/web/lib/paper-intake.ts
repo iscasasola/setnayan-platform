@@ -44,7 +44,8 @@ export { isBarangayClearance };
 /** Below this similarity (0..1, folded names) a paper is "from a different shop name". */
 export const DIFFERENT_NAME_BELOW = 0.6;
 
-import { MAX_TRIES, NOT_RECOGNISED_PREFIX, PAPER_PAGES_PER_DAY } from '@/lib/paper-intake-shared';
+import { MAX_TRIES, NOT_RECOGNISED_PREFIX, PAPER_PAGES_PER_DAY, WAITING_KEY, waitingPapers, type WaitingPaper } from '@/lib/paper-intake-shared';
+import { MAX_WAITING_PAPERS } from '@/lib/paper-limits';
 export { MAX_TRIES };
 
 export type DetectedKind = 'dti' | 'sec' | 'bir' | 'lgu' | 'id' | 'other' | 'unknown';
@@ -127,6 +128,8 @@ export type IntakeReport = {
    * permit cannot be detected"). Their own paper, shown back to them only; never logged unmasked.
    */
   saw?: string | null;
+  /** 📥 The file is kept and waits to be read (`waiting_to_read`): nothing to upload again. */
+  waiting?: boolean;
 };
 
 export type SlotEvidence = {
@@ -189,6 +192,9 @@ export const INTAKE_MESSAGE = {
   idDifferentName: 'This ID’s name doesn’t match the owner on your business papers — upload the owner’s ID. Not counted as a try.',
   /** 📄 Ten pages a day per shop (owner 2 Dec 2026: "limit it to 10 pages"). */
   dailyLimit: `You’ve used today’s ${PAPER_PAGES_PER_DAY} pages. Send this one again tomorrow — it was not kept. Your other papers are still in.`,
+  /** 📥 Kept while the reader is away: nothing to upload again. */
+  readerDownKept: 'We couldn’t read papers just now. This one is kept, not read yet.',
+  dailyLimitKept: `You’ve used today’s ${PAPER_PAGES_PER_DAY} pages. This one is still kept — read it tomorrow.`,
   differentName: 'This paper is for a different shop name than your other papers — upload the one for your shop. Not counted as a try.',
   readerDown: 'We couldn’t read papers just now. Try again in a minute.',
   barangayClearance: 'This is a barangay clearance — we need the Mayor’s / Business Permit from city hall.',
@@ -411,6 +417,16 @@ export function mergeIntake(
   const base: Record<string, unknown> =
     current && typeof current === 'object' && !Array.isArray(current) ? { ...(current as Record<string, unknown>) } : {};
   const reports: IntakeReport[] = [];
+  // 📥 The files kept while the reader was away, and those this request leaves waiting.
+  const waitingBefore = waitingPapers(base[WAITING_KEY]);
+  const wasWaiting = new Set(waitingBefore.map((w) => w.r2_key));
+  const stillWaiting = new Map<string, WaitingPaper>();
+  const keepWaiting = (p: PageRead): boolean => {
+    const before = waitingBefore.find((w) => w.r2_key === p.r2Key);
+    if (!before && !stillWaiting.has(p.r2Key) && new Set([...wasWaiting, ...stillWaiting.keys()]).size >= MAX_WAITING_PAPERS) return false;
+    stillWaiting.set(p.r2Key, { r2_key: p.r2Key, kept_at: before?.kept_at ?? ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : before?.sha256 ? { sha256: before.sha256 } : {}) });
+    return true;
+  };
   const touched = new Set<ReadableSlotKey>();
   const keep = new Set<string>();
   const seen = new Set<string>();
@@ -433,15 +449,25 @@ export function mergeIntake(
 
     // 📄🧬 Not sent to the reader: today's pages are used, or this exact file was read before. Never a try.
     if (p.skip) {
+      if (p.skip.outcome === 'daily_limit' && wasWaiting.has(p.r2Key) && keepWaiting(p)) {
+        say({ outcome: 'daily_limit', slot: null, message: INTAKE_MESSAGE.dailyLimitKept, waiting: true });
+        continue;
+      }
       say({ outcome: p.skip.outcome, slot: p.skip.slot ?? null, message: p.skip.message });
       continue;
     }
     if (p.fileProblem) {
+      // Not opened just now (no fingerprint: our storage didn't answer) says nothing about a file we already hold.
+      if (!p.sha256 && wasWaiting.has(p.r2Key) && keepWaiting(p)) {
+        say({ outcome: 'reader_unavailable', slot: null, message: INTAKE_MESSAGE.readerDownKept, waiting: true });
+        continue;
+      }
       say({ outcome: 'file_refused', slot: null, message: p.fileProblem });
       continue;
     }
     if (!p.model) {
-      say({ outcome: 'reader_unavailable', slot: null, message: INTAKE_MESSAGE.readerDown });
+      const kept = keepWaiting(p);
+      say({ outcome: 'reader_unavailable', slot: null, message: kept ? INTAKE_MESSAGE.readerDownKept : INTAKE_MESSAGE.readerDown, ...(kept ? { waiting: true } : {}) });
       continue;
     }
     const kind = kindOf(p.model);
@@ -608,7 +634,18 @@ export function mergeIntake(
     const s = asSlot(base[k]);
     if (s?.r2_key) filed.add(s.r2_key);
   }
-  const discard = [...seen].filter((r) => !filed.has(r));
+  // 📥 What waits now: the ones this request left unread, and the ones it didn't touch — except a file sent again just
+  // now (the same fingerprint), which the new upload replaces.
+  const sentAgain = new Set(pages.map((p) => p.sha256).filter(Boolean));
+  const replaced = waitingBefore.filter((w) => !seen.has(w.r2_key) && w.sha256 && sentAgain.has(w.sha256));
+  const waitingNow = [
+    ...waitingBefore.filter((w) => !seen.has(w.r2_key) && !replaced.includes(w)),
+    ...stillWaiting.values(),
+  ];
+  if (waitingNow.length > 0) base[WAITING_KEY] = waitingNow;
+  else delete base[WAITING_KEY];
+  const waits = new Set(waitingNow.map((w) => w.r2_key));
+  const discard = [...seen, ...replaced.map((w) => w.r2_key)].filter((r) => !filed.has(r) && !waits.has(r));
 
   for (const k of touched) {
     base[k] = sealSlot(k, base[k] as IntakeSlot, ctx.key);
@@ -679,6 +716,38 @@ export function removeFiledPaper(
   if (Object.keys(keep).length > 0) base[slot] = { attempts: 0, ...keep };
   else delete base[slot];
   return { removed: true, next: base, r2Key };
+}
+
+/** How long one press owns the files it reads: longer than the reader is given (`INTAKE_BUDGET_MS`). */
+const CLAIM_MS = 90_000;
+
+/**
+ * 📥 "Read them now": take up to `max` waiting files for THIS press. A file another press took in the last minute and a
+ * half is left to it, so pressing twice (or on two phones) never reads one twice.
+ */
+export function claimWaiting(current: unknown, nowIso: string, max: number): { next: Record<string, unknown>; refs: string[]; busy: boolean } {
+  const base: Record<string, unknown> = current && typeof current === 'object' && !Array.isArray(current) ? { ...(current as Record<string, unknown>) } : {};
+  const now = Date.parse(nowIso);
+  const waiting = waitingPapers(base[WAITING_KEY]);
+  const taken = (w: WaitingPaper) => {
+    const at = Date.parse(w.reading_at ?? '');
+    return Number.isFinite(at) && now - at < CLAIM_MS && now >= at;
+  };
+  const mine = waiting.filter((w) => !taken(w)).slice(0, max);
+  if (mine.length > 0) base[WAITING_KEY] = waiting.map((w) => (mine.includes(w) ? { ...w, reading_at: nowIso } : w));
+  return { next: base, refs: mine.map((w) => w.r2_key), busy: waiting.length > 0 && mine.length === 0 };
+}
+
+/** 📥 Let waiting files go: one (`ref`), or all of them (the papers are sent). Its files are the caller's to delete. */
+export function dropWaiting(current: unknown, ref: string | null): { next: Record<string, unknown>; gone: string[] } {
+  const base: Record<string, unknown> = current && typeof current === 'object' && !Array.isArray(current) ? { ...(current as Record<string, unknown>) } : {};
+  const waiting = waitingPapers(base[WAITING_KEY]);
+  const left = ref === null ? [] : waiting.filter((w) => w.r2_key !== ref);
+  if (left.length > 0) base[WAITING_KEY] = left;
+  else delete base[WAITING_KEY];
+  // A PDF whose other page was read is filed under that paper: the file stays.
+  const filed = new Set(ALL_PAPER_SLOTS.map((k) => asSlot(base[k])?.r2_key).filter(Boolean));
+  return { next: base, gone: waiting.filter((w) => !left.includes(w)).map((w) => w.r2_key).filter((k) => !filed.has(k)) };
 }
 
 /**

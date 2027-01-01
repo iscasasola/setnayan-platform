@@ -99,13 +99,13 @@ export function ScheduleUpdater({
           after the schedule has already been moved. */}
       {onLoan ? (
         <p className="text-sm leading-snug text-[color:var(--m-slate-2)]">
-          The couple&rsquo;s running order, shared with you for tonight. What you move here moves for everyone.
+          The hosts&rsquo; running order, shared with you for tonight. What you move here moves for everyone.
         </p>
       ) : null}
 
       {action.kind === 'empty' ? (
         <p className="text-sm text-[color:var(--m-slate-2)]">
-          The couple hasn’t built a run-of-show yet, so there’s nothing to call.
+          The hosts haven’t built a run-of-show yet, so there’s nothing to call.
         </p>
       ) : action.kind === 'all_done' ? (
         <p className="text-sm text-[color:var(--m-slate-2)]">Every block has run. Nothing left to call.</p>

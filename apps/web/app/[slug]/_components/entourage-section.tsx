@@ -54,6 +54,7 @@ export function EntourageSection({
   sceneStyle = null,
   myGuestId = null,
   gapAbove = false,
+  heading = 'The entourage',
 }: {
   groups: readonly EntourageGroup[];
   id?: string;
@@ -62,6 +63,8 @@ export function EntourageSection({
    * entourage" sat flush under the block above. The guest tree's own wrapper already pads it, so only that tree asks.
    */
   gapAbove?: boolean;
+  /** The section's name — "The pallbearers" at a wake (`entourageWord`). */
+  heading?: string;
   /**
    * When set, this is the PREVIEW: the first `previewGroups` groups, then a
    * door to the full list. Omit it and the whole cast renders — which is what
@@ -115,7 +118,7 @@ export function EntourageSection({
     <section id={id} className="scroll-mt-6 space-y-6" data-scene-style={look === 'lines' ? 'lines' : 'roll-call'} style={gapAbove ? ENTOURAGE_GAP_ABOVE : undefined}>
       <header className="space-y-2">
         <p className="pahina-eyebrow">
-          <span>The entourage</span>
+          <span>{heading}</span>
         </p>
         <h3 className="font-pahina text-3xl font-light leading-tight tracking-tight text-ink">
           Standing with us

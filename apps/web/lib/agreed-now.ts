@@ -69,7 +69,7 @@ export type AgreedInputs = {
   /** user id → first name (missing = "Someone"). */
   names: ReadonlyMap<string, string>;
   /** `event_vendors` state for this supplier. */
-  booking: { isBooked: boolean; declined: boolean };
+  booking: { isBooked: boolean; declined: boolean; ended?: boolean };
   /** Who sends a quote, as this reader says it — "You" for the supplier, the shop's name for the hosts. */
   quoteBy: string;
   /**
@@ -161,6 +161,7 @@ function historyOf(
 /** Won / lost is automatic (owner 8 Nov) — never a (+) row. */
 export function agreedOutcome(b: AgreedInputs['booking'], quotes: readonly QuoteVersion[]): AgreedOutcome {
   if (b.isBooked) return { kind: 'won', line: 'Booked · you won this booking' };
+  if (b.ended) return { kind: 'lost', line: 'This booking ended' };
   if (b.declined) return { kind: 'lost', line: 'Not booked · this booking went elsewhere' };
   const latest = [...quotes].sort((a, b2) => b2.version - a.version)[0];
   if (latest && latest.status === 'declined') return { kind: 'lost', line: 'Not booked · they turned the quote down' };

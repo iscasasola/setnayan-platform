@@ -114,7 +114,7 @@ export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null, s
         <div className="space-y-0.5">
           <h3 className="text-[17px] font-semibold text-ink">Add a payment option</h3>
           <p className="text-[13px] text-[color:var(--m-slate-2)]">
-            Couples pay you directly with whatever you add here. Setnayan never holds the money.
+            Clients pay you directly with whatever you add here. Setnayan never holds the money.
           </p>
         </div>
         <ActionButton tone="neutral" iconOnly icon={X} label="Cancel" onClick={() => setOpen(false)} />

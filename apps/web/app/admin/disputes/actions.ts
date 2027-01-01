@@ -1,5 +1,6 @@
 'use server';
 
+import { tellIfThisBookingIsAPlace } from '@/lib/place-moved.server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -284,6 +285,7 @@ export async function settleDepositDispute(formData: FormData) {
     `admin` is still used above and below, for reads and for notifying people
     other than the caller.
   */
+  await tellIfThisBookingIsAPlace(eventVendorId);
   const sessionDb = await createClient();
   const { data, error } = await sessionDb.rpc('settle_vendor_deposit_dispute', {
     p_event_vendor_id: eventVendorId,
@@ -446,6 +448,7 @@ export async function settlePaymentDispute(formData: FormData) {
   // 🔑 The admin's OWN session: the function gates on is_admin(), which reads
   // auth.uid() — the service-role client carries no user and would be refused
   // on every call (lib/admin-gated-rpc-needs-a-session.test.ts).
+  await tellIfThisBookingIsAPlace(pay.vendor_id);
   const sessionDb = await createClient();
   const { data, error } = await sessionDb.rpc('settle_vendor_payment_dispute', {
     p_payment_id: paymentId,

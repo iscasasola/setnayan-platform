@@ -626,7 +626,7 @@ function paymentNow(p: PaymentFact, f: ThreadDecisionFacts): DecisionNow {
       stage: null,
       text:
         f.viewer === 'vendor'
-          ? `You said it never reached you${words} · Setnayan is checking`
+          ? `The shop said it never arrived${words} · Setnayan is checking`
           : `They said it never reached them${words} · Setnayan is checking`,
       needsYou: false,
       wasText: null,

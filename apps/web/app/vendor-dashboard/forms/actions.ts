@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { parseClientRef } from '@/lib/r2-client-ref';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientChangeRefusal, shopFormsRefusal } from '@/lib/vendor-role';
 import { asVendorTier, firstPlanWith, tierCaps, TIER_LABEL } from '@/lib/vendor-tier-caps';
 import { notifyHostsOfForm } from '@/lib/vendor-forms-on-booking.server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -127,9 +128,15 @@ export async function formsAction(_prev: FormsActionState, formData: FormData): 
   const op = String(formData.get('op') ?? '');
   const ctx = await shopContext();
   if ('error' in ctx) return { status: 'error', message: ctx.error ?? 'Please sign in again.' };
-  const { supabase, profile } = ctx;
+  const { supabase, user, profile } = ctx;
   const shop = profile.vendor_profile_id;
   const path = String(formData.get('return_path') ?? '');
+
+  // Reading which forms a client may be sent (`client`) stays open; writing one, or sending one, is by role.
+  if (op !== 'client' && op !== 'send') {
+    const refusal = await shopFormsRefusal(supabase, user.id, shop);
+    if (refusal) return { status: 'error', message: refusal };
+  }
 
   if (op === 'save') {
     const draft = parseDraft(formData.get('draft'));
@@ -226,6 +233,8 @@ export async function formsAction(_prev: FormsActionState, formData: FormData): 
     const eventId = String(formData.get('event_id') ?? '');
     const again = formData.get('again') === '1';
     if (!formId || !eventId) return { status: 'error', message: 'Missing form.' };
+    const onlyLooks = await clientChangeRefusal(supabase, user.id, shop, eventId);
+    if (onlyLooks) return { status: 'error', message: onlyLooks };
     // 🪪 A ＋ tool needs a verified shop — asked before the form reaches the chat; a refused read refuses too.
     const unverified = plusGateRefusal(await shopPlusGate(supabase, shop));
     if (unverified) return { status: 'error', message: unverified };
@@ -359,7 +368,7 @@ async function sendFormIntoEvent(
     .eq('vendor_profile_id', args.shop)
     .maybeSingle();
   if (tErr) return { error: 'We couldn’t send this form. Please try again.' };
-  if (!thread) return { error: 'Start a conversation with this couple first.' };
+  if (!thread) return { error: 'Start a conversation with this client first.' };
   const t = thread as { thread_id: string; event_id: string; vendor_profile_id: string };
 
   const { data: form, error: fErr } = await supabase

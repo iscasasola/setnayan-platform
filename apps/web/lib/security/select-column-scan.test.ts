@@ -50,6 +50,8 @@ import { join } from 'node:path';
 import { readDeclaredViews, readSchema } from './migration-schema';
 import { stripComments } from '../strip-comments';
 import {
+  APP_ROOT,
+  collectSourceFiles,
   extractAllSelectConstants,
   extractRefSelectSites,
   extractTableConstants,
@@ -737,6 +739,23 @@ test('T19b · a canonical list EXTENDED in a template (`${A_COLUMNS}, more`) is 
   // surfaced to T20, never guessed.
   const expr = 'export const ODD_COLUMNS = `${cols.join(", ")}, x`;';
   assert.deepEqual(extractSelectConstantComposites(expr, 'lib/odd.ts'), []);
+});
+
+test('T20b · a list that carries a named embed is checked; the embed adds no column of its own table', () => {
+  const src = "const ROW_COLUMNS = `vendor_id, phantom_col, ${PAID_EMBED}`;\nawait db.from('event_vendors').select(ROW_COLUMNS);";
+  const constants = resolveConstantComposites([], extractSelectConstantComposites(src, 'lib/x.ts'));
+  const { resolved, unresolved } = resolveConstantSelectSites(extractConstantSelectSites(src, 'lib/x.ts'), constants);
+  assert.equal(unresolved.length, 0);
+  assert.deepEqual(resolved[0]?.columns, ['vendor_id', 'phantom_col']);
+  // Every `*_EMBED` constant holds embeds alone: a plain column in one would be a column nobody checks.
+  const found: string[] = [];
+  for (const file of collectSourceFiles(APP_ROOT)) {
+    for (const [, name, body] of readFileSync(file, 'utf8').matchAll(/const ([A-Z][A-Z0-9_]*_EMBED)\s*(?::[^=]*)?=\s*['`]([^'`]*)['`]/g)) {
+      found.push(name!);
+      assert.deepEqual(parseSelectList(body!.replace(/\$\{[A-Z0-9_]*_EMBED\}/g, '')), [], `${name} in ${file}`);
+    }
+  }
+  assert.ok(found.includes('BOOKING_ENDS_EMBED') && found.includes('BOOKED_BY_PAYMENT_EMBED'), found.join(', '));
 });
 
 /**

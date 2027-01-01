@@ -1,12 +1,15 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ANOTHER_CLIENT } from '@/lib/booked-day-not-set';
+import { fullPoolDays, type FullDay } from '@/lib/agreed-full-days';
+import { readRefusedCards } from '@/lib/agreed-full-days.server';
 import { readShopDays } from '@/lib/shop-days-read';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchVendorBlocksDetailed, fetchVendorDayStates, fetchVendorPoolBookings } from '@/lib/vendor-schedule';
 import { cleanDetails, isSpaceKind, type Space } from '@/lib/spaces';
 import { isAlong, isDoorKind, isTableShape, isWall, type Door, type SpaceTables, type Unit, type UnitGroup } from '@/lib/space-tables';
-import { holdsAsClosures, type HallBlock, type HallBooking } from '@/lib/vendor-halls';
+import { holdsAsClosures, withAgreedHalls, type HallBlock, type HallBooking } from '@/lib/vendor-halls';
 
 /**
  * 🏛 SPACES — the ONE read for Shop › Spaces (house rule: one batched read per screen): the shop's spaces, the tables and
@@ -77,8 +80,25 @@ export async function readSpaceList(supabase: SupabaseClient, vendorProfileId: s
   return ((data ?? []) as PoolRow[]).map(spaceOf).filter((s): s is Space => s !== null);
 }
 
+/** The halls the shop's yes refuses that day, by the services on each. The page has proven the shop is their own. */
+async function readFullHalls(vendorProfileId: string, date: string): Promise<FullDay[] | null> {
+  const admin = createAdminClient();
+  const refused = await readRefusedCards(admin, { vendorProfileId, from: date, to: date });
+  if (!refused || refused.byDay.size === 0) return refused && [];
+  const { data, error } = await admin.from('vendor_service_halls').select('pool_id, vendor_service_id').eq('vendor_profile_id', vendorProfileId);
+  if (error) {
+    logQueryError('spaces.fullHalls', error, { vendor_profile_id: vendorProfileId, date }, 'graceful_degrade');
+    return null;
+  }
+  const byHall = new Map<string, string[]>();
+  for (const h of (data ?? []) as { pool_id: string; vendor_service_id: string }[]) byHall.set(h.pool_id, [...(byHall.get(h.pool_id) ?? []), h.vendor_service_id]);
+  return fullPoolDays(refused, [...byHall].map(([poolId, hallServiceIds]) => ({ poolId, capacity: 1, hallServiceIds })));
+}
+
 export async function readSpaces(supabase: SupabaseClient, vendorProfileId: string, date: string): Promise<SpacesRead | null> {
-  const [list, u, d, dayBookings, blocks, holds] = await Promise.all([
+  const [full, list, u, d, dayBookings, blocks, holds] = await Promise.all([
+    // 🔢 Halls full from the yes on, before a first payment (`lib/agreed-full-days.ts`).
+    readFullHalls(vendorProfileId, date),
     readSpaceList(supabase, vendorProfileId),
     supabase
       .from('vendor_units')
@@ -131,6 +151,8 @@ export async function readSpaces(supabase: SupabaseClient, vendorProfileId: stri
     logQueryError('spaces.dayBookings', dayBookings.error, { vendor_profile_id: vendorProfileId, date }, 'graceful_degrade');
   } else if (holds === null) {
     // Logged by the reader. A day whose hold was not read is not called free.
+  } else if (full === null) {
+    // Logged by the reader too: a hall that may be full from the yes on is not called free.
   } else if (!blocks.complete) {
     logQueryError('spaces.dayBlocks', { message: 'closures read did not finish' }, { vendor_profile_id: vendorProfileId, date }, 'graceful_degrade');
   } else {
@@ -142,10 +164,13 @@ export async function readSpaces(supabase: SupabaseClient, vendorProfileId: stri
     }
     day = {
       date,
-      bookings: rows.map((r) =>
-        r.event_id
-          ? { poolId: r.pool_id, eventId: r.event_id, title: names.get(r.event_id) || 'A booking' }
-          : { poolId: r.pool_id, eventId: r.pool_booking_id, title: ANOTHER_CLIENT },
+      bookings: withAgreedHalls(
+        rows.map((r) =>
+          r.event_id
+            ? { poolId: r.pool_id, eventId: r.event_id, title: names.get(r.event_id) || 'A booking' }
+            : { poolId: r.pool_id, eventId: r.pool_booking_id, title: ANOTHER_CLIENT },
+        ),
+        full,
       ),
       blocks: [...holdsAsClosures(holds), ...blocks.blocks.map((b) => ({
         poolId: b.poolId,

@@ -48,7 +48,11 @@
  * fetch is a thin wrapper. Consumers: computeUserAiDigest (the account digest
  * render) and lib/setnayan-ai-notify.ts (the guard-notification sweep).
  */
+import { BOOKING_ENDS_EMBED, endedForNow, type EndedFacts } from './booked-by-payment';
+import { PLAN_PAYMENT_COLUMNS } from '@/lib/plan-payments';
 import { readRegisteredAfter } from './registered-after';
+import { keptPhp, reopenedByRefund } from './refunds-taken-off';
+import { refundsTakenOff } from './refunds-taken-off-read';
 import { blockClosesDay, manilaDayOf, NOT_AVAILABLE_COLUMNS, notAvailableFieldsOf, type DayPart, type RepeatRule } from '@/lib/not-available';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -557,11 +561,11 @@ export async function buildPlanningSnapshot(
       .maybeSingle(),
     admin
       .from('event_vendor_line_items')
-      .select('line_item_id, vendor_id, amount_php, due_date, event_vendors(vendor_name)')
+      .select(`line_item_id, vendor_id, amount_php, due_date, event_vendors(vendor_name, status, ${BOOKING_ENDS_EMBED})`)
       .eq('event_id', eventId),
     admin
       .from('event_vendor_payments')
-      .select('amount_php, line_item_id')
+      .select(`vendor_id, line_item_id, ${PLAN_PAYMENT_COLUMNS}`)
       .eq('event_id', eventId)
       // A payment the supplier says never arrived settles nothing: its reminder stays.
       .is('payment_refused_at', null),
@@ -614,24 +618,30 @@ export async function buildPlanningSnapshot(
   // --- GRD-01 payments (line items + per-line settlement) --------------------
   // 🤝 A booking registered after the event owes nothing, so none of its lines is a reminder. Refused = no reminders.
   const registered = await readRegisteredAfter(admin, { eventId });
-  const owedLines = registered ? (lineRows ?? []).filter((r) => !registered.has((r as { vendor_id: string }).vendor_id)) : [];
+  // 💸 With what the shops gave back off. Refused = no reminders, for the same reason.
+  const payments = await refundsTakenOff((payRows ?? []) as { vendor_id: string; amount_php: number; line_item_id: string | null; vendor_confirmed_at: string | null; is_deposit_record: boolean | null }[], admin);
+  // Nor does a booking that ended: its dates stay on record, and none of them is a reminder.
+  const over = (r: unknown) => [(r as { event_vendors?: EndedFacts | EndedFacts[] | null }).event_vendors ?? []].flat().some(endedForNow);
+  const owedLines = registered && payments ? (lineRows ?? []).filter((r) => !registered.has((r as { vendor_id: string }).vendor_id) && !over(r)) : [];
   const lineItems: BudgetLineItem[] = owedLines.map((r) => {
     const ev = (r as { event_vendors?: { vendor_name?: string } | { vendor_name?: string }[] })
       .event_vendors;
     const vendorName = Array.isArray(ev) ? ev[0]?.vendor_name : ev?.vendor_name;
+    const lineItemId = (r as { line_item_id?: string | null }).line_item_id ?? null;
     return {
       vendorName: vendorName ?? 'a supplier',
       amountPhp: Number((r as { amount_php: number }).amount_php) || 0,
-      dueDate: (r as { due_date: string | null }).due_date,
-      lineItemId: (r as { line_item_id?: string | null }).line_item_id ?? null,
+      // 💸 Paid, and open again because the shop gave the money back: no day, so no reminder.
+      dueDate: reopenedByRefund(Number(r.amount_php) || 0, (payments ?? []).filter((p) => p.line_item_id === lineItemId)) ? null : (r as { due_date: string | null }).due_date,
+      lineItemId,
     };
   });
   let totalPaymentsPhp = 0;
   const paidPhpByLineItem = new Map<string, number>();
-  for (const p of payRows ?? []) {
-    const amount = Number((p as { amount_php: number }).amount_php) || 0;
+  for (const p of payments ?? []) {
+    const amount = keptPhp(p);
     totalPaymentsPhp += amount;
-    const lineId = (p as { line_item_id?: string | null }).line_item_id;
+    const lineId = p.line_item_id;
     if (lineId) paidPhpByLineItem.set(lineId, (paidPhpByLineItem.get(lineId) ?? 0) + amount);
   }
   snap.payments = paymentsFromBudget(lineItems, totalPaymentsPhp, paidPhpByLineItem);

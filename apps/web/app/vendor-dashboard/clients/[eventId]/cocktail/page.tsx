@@ -2,6 +2,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { callerClientRefusal } from '@/lib/caller-client-refusal.server';
 import type { CocktailEditorData } from './cocktail-editor';
 import { CocktailBody, CocktailReadFailed } from './cocktail-body';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -41,6 +42,9 @@ export default async function VendorCocktailPage({ params }: Props) {
   if (feeGate.stage !== 'unlocked') {
     return <EventLockedPage eventId={eventId} gate={feeGate} />;
   }
+
+  // Arranging the area is a change to this client: who only looks at it lands on the client, not on tools that refuse.
+  if (await callerClientRefusal(supabase, eventId)) redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));
 
   // not_a_vendor / not_booked / category_not_cocktail / vendor_edit_off are the RPC's GATES — an answer, and the brief is
   // the right place for it, as always. Any other error is a read that did not happen: it is SAID, in place (supplier

@@ -151,8 +151,8 @@ test('the stage is HANDED the resolved reads — it resolves no role of its own'
   assert.match(src, /armedRole=\{armedRole\}/);
   assert.match(
     src,
-    /resolveHubRoleView\(\{\s*role,\s*standing,\s*slug:\s*eventSlug,\s*guests:\s*guestFacts,\s*stage:\s*page\.phaseParam\s*\}\)/,
-    'the role reads are built from the SAME standing and guest facts the stage shows — once per stage',
+    /resolveHubRoleView\(\{\s*role,\s*standing,\s*slug:\s*eventSlug,\s*guests:\s*guestFacts,\s*stage:\s*page\.phaseParam,\s*isHost:\s*isHostHere\s*\}\)/,
+    'the role reads are built from the SAME standing and guest facts the stage shows — once per stage — and say who the host is',
   );
 });
 

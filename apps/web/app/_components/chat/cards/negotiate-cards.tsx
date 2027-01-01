@@ -698,7 +698,7 @@ function PlanRows({ rows, paid, owedBack = 0 }: { rows: readonly StoredPlanRow[]
       ))}
       {owedBack > 0 ? (
         <p className="text-[13px] font-semibold text-warn-900" data-owed-back="">
-          {pesos(owedBack)} owed back to the couple
+          {pesos(owedBack)} owed back to the hosts
         </p>
       ) : null}
     </div>
@@ -791,7 +791,7 @@ export function NegotiationCard({
     ? 'wait'
     : ask.status === 'accepted'
       ? 'done'
-      : ask.status === 'declined' || ask.status === 'countered'
+      : ask.status === 'declined' || ask.status === 'countered' || ask.status === 'closed'
         ? 'old'
         : ask.status === 'open' && !until.expired && onLiveQuote && !ask.moneyHidden && !theHostsAnswer && !notYours && !mine
           ? 'me'
@@ -895,10 +895,10 @@ export function NegotiationCard({
       </div>
     ) : null;
   const settled =
-    ask && (ask.status === 'accepted' || ask.status === 'declined' || ask.status === 'countered')
+    ask && (ask.status === 'accepted' || ask.status === 'declined' || ask.status === 'countered' || ask.status === 'closed')
       ? kind === 'counter'
-        ? `${counterWords(ask)} · ${ask.status === 'accepted' ? 'accepted' : ask.status === 'declined' ? 'declined' : 'answered'}`
-        : `${title} · ${ask.status === 'accepted' ? 'Accepted' : ask.status === 'declined' ? 'Declined' : 'Countered'}`
+        ? `${counterWords(ask)} · ${ask.status === 'accepted' ? 'accepted' : ask.status === 'declined' ? 'declined' : ask.status === 'closed' ? 'the booking ended' : 'answered'}`
+        : `${title} · ${ask.status === 'accepted' ? 'Accepted' : ask.status === 'declined' ? 'Declined' : ask.status === 'closed' ? 'The booking ended' : 'Countered'}`
       : undefined;
   const negotiationStatus = ask ? (until.expired && ask.status === 'open' ? 'expired' : ask.status) : undefined;
 
@@ -1060,6 +1060,7 @@ function Status({
   if (ask.status === 'accepted') return line((ask.kind ?? (ask.amountCentavos != null ? 'counter' : 'plan')) === 'counter' ? 'Accepted · the new version is the quote now · what was paid stays' : 'Accepted · the new plan is on the quote now', true);
   if (ask.status === 'declined') return line('Declined');
   if (ask.status === 'countered') return line('Countered');
+  if (ask.status === 'closed') return line('The booking ended');
   if (ask.status !== 'open') return null;
   if (expired) return line(expiredWords ?? 'Expired · ask again');
   // 💰 Money withheld from this reader: they cannot weigh the price, so they do not answer it — the hosts do.

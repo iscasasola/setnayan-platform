@@ -64,7 +64,7 @@ test('2 · each card is the actual service card and its row — and nothing else
   ] as const) assert.doesNotMatch(below, bad, `the Service cards tab draws ${why}`);
   assert.match(below, /data-plan-hold="held"/, 'the plan’s hold is hidden on the Service cards tab');
   assert.match(m, /if \(face === 'list'\) return null;\s*const tally = reachTally/, 'the reach tally draws on the Service cards tab');
-  assert.match(m, /<EmptyState Icon=\{Tag\} title="No service cards yet" blurb="Couples book from your cards\." readPermitted \/>/);
+  assert.match(m, /<EmptyState Icon=\{Tag\} title="No service cards yet" blurb="Clients book from your cards\." readPermitted \/>/);
   assert.match(read('app/vendor-dashboard/services/actions.ts'), /export async function toggleVendorServiceActive/);
 });
 

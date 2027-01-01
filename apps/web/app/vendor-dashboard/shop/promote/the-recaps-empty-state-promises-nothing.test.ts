@@ -2,7 +2,7 @@
  * The empty Recaps page says what will appear, not "Coming soon".
  *
  * Supplier sign-up sweep (2026-11-05): Recaps WORKS — it lists every published
- * recap of an event the shop worked — and is simply empty until a couple
+ * recap of an event the shop worked — and is simply empty until a client
  * publishes. It wore a literal "Coming soon" tag over that empty state, which
  * told a new supplier the feature was unfinished. Same fix and same guard as
  * real-stories/the-empty-state-promises-nothing.test.ts.
@@ -32,5 +32,5 @@ test('the empty Recaps page carries no "Coming soon" tag', () => {
 });
 
 test('the empty state still says what appears here', () => {
-  assert.match(code, /Your couples&rsquo; recaps will appear here\./);
+  assert.match(code, /Your clients&rsquo; recaps will appear here\./);
 });

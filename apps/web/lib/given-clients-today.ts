@@ -1,5 +1,6 @@
 import { needsYouLevel } from '@/lib/chat-pins';
 import { eventHubViewHref } from '@/lib/event-hub-views';
+import { hubHref } from '@/lib/hub-events';
 import { lockRequestFuseLabel } from '@/lib/lock-request-state';
 import { todayNeedOf, type SupplierNextTarget, type TodayRowIcon } from '@/lib/supplier-today';
 import type { WhatsNewCard } from '@/lib/vendor-overview';
@@ -16,6 +17,7 @@ export const GIVEN_TODAY_KINDS: ReadonlySet<WhatsNewCard['kind']> = new Set<What
   'change_order',
   'date_change',
   'meeting',
+  'report',
 ]);
 
 export type GivenTodayRow = {
@@ -72,15 +74,23 @@ export function givenTodayRows(input: {
       target: { to: 'card', eventId: b.eventId, tab: 'schedule' },
     }),
   );
-  const days = (input.onTheDay ?? []).map(
-    (b): GivenTodayRow => ({
-      key: `day-${b.eventId}`,
-      label: `${b.eventName} is today`,
-      line: 'open the Hub',
-      icon: 'run',
-      waits: true,
-      target: { to: 'given', href: eventHubViewHref(b.eventId, 'day') },
-    }),
+  return [...(input.onTheDay ?? []).map(dayRow), ...desk, ...times];
+}
+
+const dayRow = (b: GivenBooking): GivenTodayRow => ({
+  key: `day-${b.eventId}`,
+  label: `${b.eventName} is today`,
+  line: 'open the Hub',
+  icon: 'run',
+  waits: true,
+  target: { to: 'given', href: eventHubViewHref(b.eventId, 'day') },
+});
+
+/** Event Crew's Today: the days they were given, today's first, each a door to that event's Hub. */
+export function crewDayRows(ahead: readonly GivenBooking[], today: string, dayWords: (isoDay: string) => string | null): GivenTodayRow[] {
+  return ahead.map((b) =>
+    b.date === today
+      ? dayRow(b)
+      : { key: `day-${b.eventId}`, label: b.eventName, line: [dayWords(b.date), 'open the Hub'].filter(Boolean).join(' · '), icon: 'run', waits: false, target: { to: 'given', href: hubHref(b.eventId) } },
   );
-  return [...days, ...desk, ...times];
 }

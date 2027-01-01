@@ -84,6 +84,17 @@ export const BOOKING_FEE_CHARGED_WHEN = `Setnayan makes this fee when you say ye
 export const OVERDUE_FEE_STOPS_NEW_BOOKINGS =
   'Until it is paid, you can’t say yes to a new booking. Bookings you already have keep working.';
 
+/**
+ * A booking-fee order that was refunded or cancelled and then replaced by a new one keeps its payment and its refund under
+ * this key (`booking_fee_bill_can_be_paid`). It is still a booking fee on every list, and it settles nothing any more.
+ */
+export const BOOKING_FEE_RETURNED_SERVICE_PREFIX = 'vendor_booking_fee_returned__';
+
+/** Is this order a booking fee, the bill of today or one that was replaced? To settle or pay, ask for the charge below. */
+export function isAnyBookingFeeServiceKey(serviceKey: string | null | undefined): boolean {
+  return chargeIdFromBookingFeeLockServiceKey(serviceKey) !== null || (typeof serviceKey === 'string' && serviceKey.startsWith(BOOKING_FEE_RETURNED_SERVICE_PREFIX));
+}
+
 /** Build the order service_key for a lock booking-fee charge. */
 export function bookingFeeLockServiceKey(chargeId: string): string {
   return `${BOOKING_FEE_LOCK_SERVICE_PREFIX}${chargeId}`;

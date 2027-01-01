@@ -69,7 +69,7 @@ export async function SponsoredShotsStrip({
     <TemplateSection
       label="From your challenge"
       data="sponsored-shots"
-      tip="Guests took these for the challenge you sponsored and chose to share them — only where the couple approved it."
+      tip="Guests took these for the challenge you sponsored and chose to share them — only where the hosts approved it."
     >
 
       {[...byPrompt.entries()].map(([prompt, group]) => (

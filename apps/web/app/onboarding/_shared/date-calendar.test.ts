@@ -86,8 +86,8 @@ test('🗓 with allowMonths the dropdown is the four of drawing v15 — and neve
   assert.match(html, /aria-label="How sure are you of the date\?: Some months"/);
   assert.match(html, /data-datecal-months=""/, 'the month list is not drawn in months mode');
   // A rainy month is never sold as busy: the month's own demand, not one day's.
-  assert.match(html, /<b>August 2027<\/b><small>Quiet<\/small>/);
-  assert.match(html, /<b>February 2027<\/b><small>In demand<\/small>/);
+  assert.match(html, /<b>August 20\d\d<\/b><small>Quiet<\/small>/);
+  assert.match(html, /<b>February 20\d\d<\/b><small>In demand<\/small>/);
 });
 
 test('no raw \\u escape reaches the screen', async () => {

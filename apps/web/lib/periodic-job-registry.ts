@@ -453,6 +453,13 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
     reportsCount: true,
   },
   {
+    key: 'booking-end-asks',
+    kind: 'operational',
+    gapMs: DAILY_GAP_MS,
+    what: 'An ask to end a paid booking that nobody answered in 3 days goes to Setnayan',
+    reportsCount: true,
+  },
+  {
     key: 'badge-reward-sweep',
     kind: 'operational',
     gapMs: BADGE_REWARD_SWEEP_GAP_MS,

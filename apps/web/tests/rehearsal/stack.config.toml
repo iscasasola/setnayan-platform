@@ -49,6 +49,11 @@ enable_anonymous_sign_ins = true
 enable_signup = true
 enable_confirmations = false
 
+# Two-step sign-in, as the live project has it: an authenticator app, no backup codes.
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [analytics]
 enabled = false
 

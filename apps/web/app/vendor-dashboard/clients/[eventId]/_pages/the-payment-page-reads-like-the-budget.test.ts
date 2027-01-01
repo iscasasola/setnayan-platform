@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { customerLandingHref } from '../../../customers/anchors';
+import { pickedClient } from '@/lib/picked-client.fixture';
 
 (globalThis as unknown as { React: unknown }).React = React;
 {
@@ -32,7 +33,7 @@ import { customerLandingHref } from '../../../customers/anchors';
 }
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&rsquo;/g, '’').replace(/\s+/g, ' ');
-const CTX = { eventId: 'e1', vendorProfileId: 'v1', viewerUserId: 'u1', threadId: 't1', eventName: 'Reyes & Santos wedding', stage: 'booked' as const, isBooked: true, money: true, feeUnlocked: true, eventVendorId: 'ev1', eventDate: '2026-11-08' };
+const CTX = pickedClient();
 const step = (seq: number, label: string, amount: number, due: string, state: 'paid' | 'pending' | 'due') => ({ seq, label, amount_php: amount, due_date: due, amount_kind: 'fixed', percent_bps: null, state });
 const PENDING = { paymentId: 'p1', eventVendorId: 'ev1', amountPhp: 30000, paidAt: '2026-11-07T02:00:00Z', method: 'GCash', reference: null, notes: null, installmentLabel: 'Balance', proofUrl: 'https://x/proof.jpg', isDepositRecord: false, dispute: null };
 
@@ -69,7 +70,7 @@ test('2 · the shipped parts: kind-26 rows, Confirm received · Not received, th
   assert.match(html, /data-price-summary=""/, 'the plan rows are not the shipped kind 26');
   assert.match(t, /Payment plan · frozen on booking · 2/);
   assert.match(html, /data-client-payment-pending="p1"/);
-  assert.match(t, /Payments the couple logged ₱30,000 · Balance · logged Nov 7/);
+  assert.match(t, /Payments the hosts logged ₱30,000 · Balance · logged Nov 7/);
   assert.match(t, /Their receipt/);
   const src = readFileSync(join(import.meta.dirname, 'payment.tsx'), 'utf8');
   assert.match(src, /<PendingPaymentAnswer payment=\{p\} threadId=\{ctx\.threadId \?\? ''\} returnTo=\{cardPath\} \/>/, 'the logged payment is not answered with the shipped answer');

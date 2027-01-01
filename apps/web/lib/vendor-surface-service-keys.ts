@@ -54,7 +54,7 @@
  * both a server action and the activation library.
  */
 
-import { BOOKING_FEE_LOCK_SERVICE_PREFIX } from './booking-fee-lock';
+import { BOOKING_FEE_LOCK_SERVICE_PREFIX, BOOKING_FEE_RETURNED_SERVICE_PREFIX } from './booking-fee-lock';
 import { BRANCH_SERVICE_KEY_PREFIX } from './vendor-branches';
 import { SEAT_SERVICE_KEY_PREFIX } from './vendor-seats';
 import { COUNT_ADDON_SERVICE_KEY_PREFIXES } from './vendor-ultra-addons';
@@ -67,6 +67,7 @@ import { COUNT_ADDON_SERVICE_KEY_PREFIXES } from './vendor-ultra-addons';
  */
 export const VENDOR_SURFACE_SERVICE_KEY_PREFIXES: readonly string[] = Object.freeze([
   BOOKING_FEE_LOCK_SERVICE_PREFIX,
+  BOOKING_FEE_RETURNED_SERVICE_PREFIX,
   BRANCH_SERVICE_KEY_PREFIX,
   SEAT_SERVICE_KEY_PREFIX,
   // vendor_extra_{category,service_card,waitlist,booking_per_date}__<vendor_profile_id> → recompute a paid Ultra

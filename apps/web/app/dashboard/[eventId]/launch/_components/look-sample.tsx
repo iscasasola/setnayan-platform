@@ -13,6 +13,7 @@ import { lookEffectOn, lookSampleEffect, lookSampleGround, lookSampleScope, type
 import { cssColourHex, lookSampleVersion, readLookSample, subscribeLookSample, tellLookSampleInks, tellLookSampleWorn, type LookSampleValues } from '@/lib/look-sample-store';
 import { boardWithMainColours, mainColoursOf, type MainColourDraft } from '@/lib/main-colours';
 import { LOOK_SECTION_ITEM_KEYS } from '@/lib/maker-details-items';
+import { WEDDING_LOOK_SAMPLE_WORDS, type LookSampleWords } from '@/lib/hub-part-words';
 import { holdCanvasRedraw } from '@/lib/maker-refresh';
 import { tellFilmLoad } from '@/lib/pick-load';
 import { isStdLibrarySrc } from '@/lib/std-backgrounds';
@@ -64,6 +65,8 @@ export type LookSampleSeed = {
   coverRef: string | null;
   sources: LookGroundSources;
   words: { names: string | null; date: string | null; line: string | null };
+  /** The line on top and the section heading, in this event's words (`lookSampleWords`). Absent: a wedding's. */
+  sampleWords?: LookSampleWords;
   musicOn: boolean;
   /** 🎵 The music button's design, the draft over live (`hubMusicButton`). */
   musicButton: HubMusicButton;
@@ -71,7 +74,6 @@ export type LookSampleSeed = {
 
 /** The sample's own words where the event has none yet — never an empty header. */
 const SAMPLE_NAMES = 'Your names';
-const EYEBROW = 'Together with their families';
 const BLUR_PX = { soft: 5, strong: 14 } as const;
 
 function useLookSample(seed: LookSampleSeed) {
@@ -193,6 +195,7 @@ export function LookSample({ seed }: { seed: LookSampleSeed }) {
   });
 
   const [first, second] = splitNames(seed.words.names);
+  const sampleWords = seed.sampleWords ?? WEDDING_LOOK_SAMPLE_WORDS;
   const moving = Boolean(picture?.clip);
   const blur = picture?.blur ? { filter: `blur(${BLUR_PX[picture.blur]}px)`, transform: 'scale(1.08)' } : undefined;
   const drifting = !moving && drawn !== null && 'motion' in drawn && drawn.motion === 'parallax';
@@ -250,9 +253,11 @@ export function LookSample({ seed }: { seed: LookSampleSeed }) {
       <div className="relative z-[1] flex min-h-0 flex-1 flex-col items-center justify-center px-[22px] py-3 text-center">
         {/* The small label — the guest page's own eyebrow style (`EYEBROW` in `post-event-scene-views.tsx`: the labels
             face, small caps spacing, the Accent deepened to read). */}
-        <p data-look-sample-eyebrow="" className="mb-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.22em] text-terracotta-700">
-          {EYEBROW}
-        </p>
+        {sampleWords.eyebrow ? (
+          <p data-look-sample-eyebrow="" className="mb-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.22em] text-terracotta-700">
+            {sampleWords.eyebrow}
+          </p>
+        ) : null}
         {/* 🔤 THE NAMES, AS THE HERO DRAWS THEM: `font-pahina` + `data-hub-names` (`pahina-masthead.tsx`). Until 2026-10-08 this
             line was `font-display` — the headings' face — and so showed the names in a font the guest page never used for
             them: the SAMPLE was the one that was wrong. */}
@@ -301,7 +306,7 @@ export function LookSample({ seed }: { seed: LookSampleSeed }) {
           style={PLATE_INK}
         >
           <span data-look-sample-style="heading" className="font-display text-[14px]">
-            Our day
+            {sampleWords.heading}
           </span>
           <span data-look-sample-style="link" className="font-medium text-link underline underline-offset-2">
             Directions

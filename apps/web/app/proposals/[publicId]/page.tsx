@@ -312,7 +312,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     });
     if (read.step.kind !== 'not_booked') bookedMoney = read;
   }
-  const noteShown = quoteNoteShown(proposal.rendered_body, bookedMoney !== null);
+  const noteShown = quoteNoteShown(proposal.rendered_body, proposal.status === 'accepted');
 
   /**
    * THE WAY BACK (owner, live, 2026-09-20: *"when i click view proposal, it
@@ -542,7 +542,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
         </p>
       </header>
 
-      {quoteWhere && quoteWhere.kind !== 'none' && proposal.event_id ? (
+      {/* An event with no chapters has nothing to pick here yet: no Where row until there is one. */}
+      {quoteWhere && quoteWhere.kind !== 'none' && !(quoteWhere.kind !== 'unread' && quoteWhere.where.kind === 'no_chapters') && proposal.event_id ? (
         <section data-quote-where={quoteWhere.kind} aria-label="Where">
           {quoteWhere.kind === 'unread' ? (
             <QuoteWhereFact where={{ kind: 'unread' }} />
@@ -666,7 +667,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium">
                     {m.label}
-                    {m.provider ? <span className="text-ink/50"> · {m.provider}</span> : null}
+                    {m.provider && m.provider !== m.label ? <span className="text-ink/50"> · {m.provider}</span> : null}
                   </p>
                   {m.is_primary ? (
                     <span className="rounded-full bg-terracotta/10 px-2 py-0.5 text-[10px] font-medium text-terracotta-700">
@@ -792,7 +793,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
             </SubmitButton>
           </StayForm>
           <p className="w-full text-xs text-ink/45">
-            Accepting tells {businessName} you&rsquo;re going with this — it doesn&rsquo;t
+            Accepting tells {businessName} you accept this price. Nothing is booked, and it doesn&rsquo;t
             charge you anything.
           </p>
           {/* 📜 Terms at Accept (Unichat part H2, 20 Nov 2026): said beside the press, only when this quote states terms. */}
@@ -818,7 +819,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
           <p className="text-sm font-semibold text-success-800">
             {isVendorSide
               ? 'Booked — this quote is your agreement with the couple.'
-              : `Booked — this quote is your agreement with ${businessName}.`}
+              : `Booked — this quote is your agreement with ${businessName.replace(/\.$/, '')}.`}
           </p>
           <p className="mt-1 text-sm text-ink/80">
             {moneyStepLine(bookedMoney.step, isVendorSide ? 'vendor' : 'couple', businessName, { records: mayAnswer })}

@@ -57,7 +57,7 @@ function BranchRequestCard({ request: r }: { request: WaitingBranchRequest }) {
         {BRANCH_PAPER_SLOTS.map((slot) => {
           const key = r.paperKeys[slot];
           return (
-            <li key={slot} className="flex min-h-11 items-center justify-between gap-3">
+            <li key={slot} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
               <span className="text-sn-md text-ink">{BRANCH_PAPER_TITLE[slot]}</span>
               {key ? (
                 <form action={openApplicationDocument}>
@@ -69,6 +69,11 @@ function BranchRequestCard({ request: r }: { request: WaitingBranchRequest }) {
               ) : (
                 <span className="text-sn-sm text-ink/55">Not in</span>
               )}
+              {slot === 'bir_2303' && r.tinLine ? (
+                <span className="basis-full text-sn-sm text-warn-900" data-branch-tin="">
+                  {r.tinLine}
+                </span>
+              ) : null}
             </li>
           );
         })}

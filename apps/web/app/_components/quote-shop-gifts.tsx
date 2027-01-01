@@ -98,8 +98,8 @@ export function QuoteShopGifts({
   return (
     <div data-testid="quote-shop-gifts" className="mt-3 space-y-2">
       <InfoTip label="Gifts from you" labelClassName="text-sm font-semibold text-ink" align="start">
-        Gifts from your own stock. They leave your stock when the couple&rsquo;s first payment clears, and land on their
-        event — a Papic pack&rsquo;s credits in its shared Papic pool (whole packs, one at a time, at the price couples
+        Gifts from your own stock. They leave your stock when the hosts&rsquo; first payment clears, and land on their
+        event — a Papic pack&rsquo;s credits in its shared Papic pool (whole packs, one at a time, at the price clients
         pay), Event Plus, Event Pro or Event Ultra unlocked on it. A second Event Plus on an event that already has one
         makes it Event Pro; Event Ultra on an event with Plus or Pro makes it Event Ultra. Gifts from your badge rewards
         are used first and sit outside this booking&rsquo;s gift limit.
@@ -174,7 +174,7 @@ export function QuoteShopGifts({
 
       {verdict.state === 'ok' ? (
         <p className="text-xs text-ink/60" data-testid="quote-shop-gifts-worth">
-          Gifts worth {formatCentavos(verdict.valueCentavos)} at the price couples pay
+          Gifts worth {formatCentavos(verdict.valueCentavos)} at the price clients pay
           {verdict.rewardCentavos > 0 ? ` · ${formatCentavos(verdict.rewardCentavos)} from badge rewards, outside the limit` : ''}
           {verdict.alwaysAllowed ? '' : ` · of ${formatCentavos(verdict.limitCentavos)}`}
           {leftAfter !== null && lastPapic ? ` · ${giftCount(leftAfter)} × ${lastPapic.title} left in your stock after` : ''}

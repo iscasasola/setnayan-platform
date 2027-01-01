@@ -225,9 +225,52 @@ export function nameKey(s: string): string {
 
 const SEED_BY_NAME: ReadonlyMap<string, HubToolsSeedRow> = new Map(HUB_TOOLS_SEED.map((r) => [nameKey(r.category), r]));
 
-/** The seed row for a category's name, or the catch-all. `matched` says which. */
+/**
+ * The categories were renamed after their starting sets were approved (migration 20271350082350). Today's name → the
+ * seed row's: a renamed category keeps its own set, instead of starting with "Everything else".
+ */
+export const SEED_NAME_OF_RENAMED: Readonly<Record<string, string>> = {
+  'Gowns & Couturiers': "Bride's Attire",
+  'Barong & Suits': "Groom's Attire",
+  'Entourage & Sponsors': "Women's Attire",
+  'Hair & Make-up (HMUA)': 'HMUA',
+  'Jewellers & Accessories': 'Jewelleries & Accessories',
+  'Bridal Spa': 'Wellness & Fitness',
+  Photobooths: 'Photo Booth',
+  'Coffee Cart': 'Coffee / Espresso',
+  'Food Carts': 'Food Cart',
+  Games: 'Arcade / Games',
+  'Live Art': 'Caricature / Calligraphy / Painting',
+  'Make & Take': 'Engraving / Embroidery',
+  Pampering: 'Massage Chair',
+  'Van / Coaster Rental': 'Guest Shuttle',
+  'Cakes & Desserts': 'Cake',
+  'Live Stations': 'Stations',
+  'Coordinators & Planners': 'Coordinator / Planner',
+  'Date & Feng Shui': 'Date & Feng-shui Specialist',
+  Documents: 'Paperwork & Government',
+  Host: 'Host / MC',
+  'Live Band & Singers': 'Live Band',
+  'Choir & Strings': 'Choir',
+  'Dance Instructors & Choreographers': 'Choreographer',
+  'Cultural Performers': 'Performers',
+  "Kids' Party Entertainers": "Kids' Entertainer",
+  'Speakers & AV': 'Speakers / Talent',
+  'Invitations & Signage': 'Printing',
+  'Gifts, Giveaways & Souvenirs': 'Souvenir / Giveaways',
+  'Trophies & Medals': 'Trophies & Awards',
+  'Medic, Staff & Security': 'Medic / First-aid',
+  'Rentals & Special Effects': 'Chairs & tents',
+  'Reception Venues': 'Reception',
+  'Ceremony Venues': 'Ceremony',
+  'Hotels & Resorts': 'Accommodation',
+};
+const RENAMED: ReadonlyMap<string, string> = new Map(Object.entries(SEED_NAME_OF_RENAMED).map(([now, seed]) => [nameKey(now), nameKey(seed)]));
+
+/** The seed row for a category's name (today's or the seed's own), or the catch-all. `matched` says which. */
 export function seedFor(categoryLabel: string): { row: HubToolsSeedRow; matched: boolean } {
-  const hit = SEED_BY_NAME.get(nameKey(categoryLabel));
+  const key = nameKey(categoryLabel);
+  const hit = SEED_BY_NAME.get(key) ?? SEED_BY_NAME.get(RENAMED.get(key) ?? '');
   return hit ? { row: hit, matched: true } : { row: HUB_TOOLS_FALLBACK, matched: false };
 }
 

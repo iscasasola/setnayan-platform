@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import * as Sentry from '@sentry/nextjs';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { dayChangeRefusal, shopListRefusal } from '@/lib/vendor-role';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveOwnBookingId } from './own-booking.server';
@@ -111,6 +112,9 @@ export async function saveBlockScript(
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return err('No supplier profile found for this account.');
+  // The lines are for the day: whoever works this event's day writes them, as the database asks (`may_work_the_day`).
+  const onlyLooks = await dayChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (onlyLooks) return err(onlyLooks);
   // The booking fee unlocks the event (owner, 2026-09-20): the Script tab is gated, and so is its save.
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return err(feeBlocked);
@@ -195,9 +199,10 @@ export async function saveBlockScript(
   // wrong one. Read-then-write is explicit and correct.
   let savedToLibrary = false;
   const key = labelKey(row.label);
-  const template = coupleName ? toTemplate(body, { 'the couple': coupleName }) : body;
+  const template = coupleName ? toTemplate(body, { 'the hosts': coupleName }) : body;
 
-  if (key) {
+  // Somebody who works this day without working on the shop's own list keeps the event's copy alone.
+  if (key && (await shopListRefusal(supabase, user.id, profile.vendor_profile_id, 'lines')) === null) {
     const { data: existing, error: findError } = await supabase
       .from('vendor_lines')
       .select('line_id, use_count')
@@ -208,11 +213,10 @@ export async function saveBlockScript(
       .maybeSingle();
 
     const now = new Date().toISOString();
-    const libError = findError
-      ? findError
+    const library = findError
+      ? { data: null, error: findError }
       : existing
-        ? (
-            await supabase
+        ? await supabase
               .from('vendor_lines')
               .update({
                 // "cache, not log" — newest wins, the vendor_reply_templates
@@ -225,9 +229,8 @@ export async function saveBlockScript(
                 updated_at: now,
               })
               .eq('line_id', (existing as { line_id: string }).line_id)
-          ).error
-        : (
-            await supabase.from('vendor_lines').insert({
+              .select('line_id')
+        : await supabase.from('vendor_lines').insert({
               vendor_profile_id: profile.vendor_profile_id,
               label_key: key,
               block_type: row.block_type,
@@ -235,16 +238,16 @@ export async function saveBlockScript(
               is_private_note: isPrivate,
               last_used_at: now,
               use_count: 1,
-            })
-          ).error;
+            }).select('line_id');
 
-    if (libError) {
-      Sentry.captureException(libError, {
+    if (library.error) {
+      Sentry.captureException(library.error, {
         tags: { feature: 'emcee-lines-library-save' },
         extra: { eventId, vendorProfileId: profile.vendor_profile_id },
       });
     } else {
-      savedToLibrary = !isPrivate;
+      // No row came back: the list was not written, so it is not said to be.
+      savedToLibrary = !isPrivate && Boolean(library.data?.length);
     }
   }
 

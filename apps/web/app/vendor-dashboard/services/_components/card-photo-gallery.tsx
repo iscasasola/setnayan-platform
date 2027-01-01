@@ -39,7 +39,7 @@ import { formatCount } from '@/lib/format-number';
  */
 
 /** The section's ⓘ (T17) — every help line the two uploaders used to print, in one place. */
-export const CARD_PHOTOS_TIP = `The first photo is the primary — the first thing couples see on the card. Tap a photo to make it primary or delete it. PNG, JPEG or WebP up to 5 MB each; the Setnayan mark is added as it uploads. Up to ${formatCount(CARD_NEW_PHOTO_LIMIT)} photos.`;
+export const CARD_PHOTOS_TIP = `The first photo is the primary — the first thing clients see on the card. Tap a photo to make it primary or delete it. PNG, JPEG or WebP up to 5 MB each; the Setnayan mark is added as it uploads. Up to ${formatCount(CARD_NEW_PHOTO_LIMIT)} photos.`;
 /** The ⓘ once the grid is full — why the add tile is gone (the primary and 4 more; and 5 more on a card opened with 6). */
 export function cardPhotosFullTip(limit: number = CARD_NEW_PHOTO_LIMIT): string {
   return `A card holds the primary and ${formatCount(limit - 1)} more. Delete one to add another.`;
@@ -48,7 +48,7 @@ export function cardPhotosFullTip(limit: number = CARD_NEW_PHOTO_LIMIT): string 
 export const CARD_PHOTOS_FULL_TIP = cardPhotosFullTip();
 /** Why "Set as primary" is greyed on the primary itself. */
 export const ALREADY_PRIMARY_TIP =
-  'This is the first thing couples see on the card. Open another photo to make that one the primary instead.';
+  'This is the first thing clients see on the card. Open another photo to make that one the primary instead.';
 /** The failed tile's words (the shipped `failedSays`). */
 export const CARD_PHOTO_FAILED_SAYS = 'Couldn’t upload. Try again.';
 
@@ -167,7 +167,7 @@ export function CardPhotoGallery({
             ) : null}
             <span id={headId} className="min-w-0 flex-1 font-semibold text-ink">
               {openIsPrimary ? 'Primary photo' : `Photo ${formatCount(openIdx + 1)} of ${formatCount(n)}`}
-              {openIsPrimary ? <small className="block text-[12.5px] font-normal text-ink/55">the first thing couples see</small> : null}
+              {openIsPrimary ? <small className="block text-[12.5px] font-normal text-ink/55">the first thing clients see</small> : null}
             </span>
             <ActionButton tone="neutral" icon={X} label="Cancel" onClick={close} />
           </div>

@@ -8,6 +8,7 @@ import { fetchSongRequestsPaused } from '@/lib/vendor-dayof-config';
 import { buildVendorSets, fetchVendorEventSets } from '@/lib/vendor-sets';
 import { groupPicksBySlot } from '@/lib/playlist';
 import { SetsPanel } from './sets-panel';
+import { LookSets } from '../hub-tools/look-tool';
 import { fetchActSongRequests } from '../../../../actions';
 import { RequestsInbox } from './requests-inbox';
 import {
@@ -75,7 +76,7 @@ import { ActionButton } from '@/components/action-button';
  * one of that same user's booked music acts. Worth knowing before this read is
  * copied somewhere the mounting rules differ.
  */
-export async function SongDesk({ eventId, vendorProfileId, coupleName }: SpecializationSurfaceProps) {
+export async function SongDesk({ eventId, vendorProfileId, coupleName, look = false }: SpecializationSurfaceProps) {
   const supabase = await createClient();
 
   // Independent reads → one parallel batch, matching the repertoire page's own
@@ -116,7 +117,7 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName }: Special
   return (
     <div className="space-y-4">
       {/* The inbox goes FIRST. Everything else on this desk is reference — what
-          the couple chose, what you play, what the night looks like — and none of
+          the hosts chose, what you play, what the night looks like — and none of
           it is waiting on the act. A pending request is the only thing on the
           screen that someone is standing there expecting an answer to. */}
       <RequestsInbox eventId={eventId} requests={guestRequests} paused={paused} dayIsYours={dayIsYours} />
@@ -135,7 +136,7 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName }: Special
         <Group
           tone="gap"
           title={desk.gaps.length === 1 ? '1 request you don’t play yet' : `${desk.gaps.length} requests you don’t play yet`}
-          caption="Worth a word with the couple before you go on — learn it, swap it, or say so early."
+          caption="Worth a word with the hosts before you go on — learn it, swap it, or say so early."
           entries={desk.gaps}
         />
       ) : null}
@@ -163,7 +164,7 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName }: Special
           the gaps; a setlist is what you built beforehand and open when you want
           it. A band mid-set should not scroll past six expanded sets to reach a
           pending request. */}
-      <SetsPanel eventId={eventId} sets={sets} repertoire={repertoire} />
+      {look ? <LookSets title="Your sets" icon={Music} sets={sets} /> : <SetsPanel eventId={eventId} sets={sets} repertoire={repertoire} />}
 
       <ConsoleRule />
       <ActionButton

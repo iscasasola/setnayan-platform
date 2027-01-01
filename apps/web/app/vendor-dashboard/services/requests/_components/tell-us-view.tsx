@@ -154,7 +154,7 @@ export function TellUsWhatYouDoView({
   // ── Step 1 · Pick a group ──────────────────────────────────────────────────
   return (
     <div className="space-y-2 px-4 py-4 sm:px-6" data-request-step="group">
-      <TemplateSection label="Where does it belong?" first tip="The same list couples browse. Open the group closest to what you do." right="Step 1 of 3">
+      <TemplateSection label="Where does it belong?" first tip="The same list clients browse. Open the group closest to what you do." right="Step 1 of 3">
         {errorLine}
         <TemplateRows label="Groups">
           {groups.map((g) => (

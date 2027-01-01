@@ -115,7 +115,7 @@ export function ServiceCardItem({ liId, live, nameLower, face, below, row, actio
         }
         if (r.retired) {
           setGone(false);
-          guestToast.info('Couples booked this card, so it is hidden instead of deleted — their record stays.');
+          guestToast.info('Clients booked this card, so it is hidden instead of deleted — their record stays.');
         }
         return { ok: true };
       },

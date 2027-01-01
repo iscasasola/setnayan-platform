@@ -237,6 +237,11 @@ test('a full card: the preview says daily_limit_reached, and so does the yes', a
   const line = dayCheckLine(parsed, 'Dec 19');
   assert.equal(line.full, true);
   assert.match(line.text, /^Full on Dec 19 · Lopez & Pineda, Tan & Uy booked · you take 2 a day$/);
+  // …and the calendars, the chat's day and the search read the same refusal, though neither couple has paid: no seat is held.
+  const refused = await db.query(`SELECT 1 FROM public.service_cards_unbookable_on(ARRAY[$1]::uuid[], ARRAY[$2]::date[], TRUE)`, [F.card, FULL_DAY]);
+  assert.equal(refused.rows.length, 1);
+  const seats = await db.query(`SELECT 1 FROM public.vendor_schedule_pool_bookings WHERE booked_date = $1::date`, [FULL_DAY]);
+  assert.equal(seats.rows.length, 0, 'fixture: agreed, not paid');
 });
 
 test('"Waiting list" on a full day puts the couple on the shop\'s existing waiting list — once', async () => {

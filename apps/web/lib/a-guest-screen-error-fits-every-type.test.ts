@@ -11,7 +11,7 @@ import { join } from 'node:path';
 const E = join(__dirname, '..', 'app/dashboard/[eventId]');
 const read = (p: string) => readFileSync(join(E, p), 'utf8');
 const LINES: Array<[string, string, RegExp]> = [
-  ['guests/_components/guest-card-body.tsx', 'Only the hosts can unlink an account from an invitation.', /Only the couple can unlink/],
+  ['guests/_components/guest-card-refusals.ts', 'Only the hosts can unlink an account from an invitation.', /Only the couple can unlink/],
   ['guests/checkin/actions.ts', 'Not confirmed yet — the hosts haven’t accepted this request.', /the couple hasn’t accepted/],
   ['guests/claims/actions.ts', 'That is one of the hosts’ own rows', /one of the couple’s own rows/],
   ['guests/inline-actions.ts', 'The hosts’ own rows are always attending', /The couple’s own rows are always attending/],

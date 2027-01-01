@@ -149,3 +149,14 @@ test('the status flip INTO booked refuses a non-host (a coordinator may write ev
   assert.ok(write < 0 || check < write, 'the refusal must run BEFORE the status write');
   assert.match(fn, /throw new Error\(ONLY_A_HOST_BOOKS\)/);
 });
+
+test('undoing a booking asks the same: take off the list, change pick, cancel', () => {
+  const s = readFileSync('app/dashboard/[eventId]/vendors/actions.ts', 'utf8');
+  for (const [name, write] of [['deleteVendor', '.delete()'], ['revertVendorToConsidering', "status: 'considering'"], ['cancelBookingAsHost', '.delete()']] as const) {
+    const fn = s.slice(s.indexOf(`export async function ${name}(`));
+    const asked = fn.indexOf('await onlyTheyCancelABooking(');
+    assert.ok(asked > 0 && asked < fn.indexOf(write), name);
+  }
+  assert.match(s, /async function onlyTheyCancelABooking[\s\S]{0,420}coordinatorMoneyScopeAllowed\([\s\S]{0,260}can cancel a booking\./);
+  assert.match(readFileSync('app/dashboard/[eventId]/vendors/_components/accordion-lock.tsx', 'utf8'), /function ChangePickButton[\s\S]{0,1100}if \(!useIsHost\(\)\) return null;/);
+});

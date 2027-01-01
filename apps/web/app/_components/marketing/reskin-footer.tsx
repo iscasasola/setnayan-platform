@@ -22,6 +22,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { CopyrightYear } from '@/app/_components/copyright-year';
 import { SetnayanMark } from '@/app/_components/setnayan-mark-icon';
 import { pinFooter } from './footer-pin';
 
@@ -101,7 +102,7 @@ export function ReskinFooter() {
       </div>
 
       <div className="hr-foot-base">
-        <span>&copy; 2026 Setnayan &middot; Made in the Philippines</span>
+        <span>&copy; <CopyrightYear /> Setnayan &middot; Made in the Philippines</span>
         <span>
           Data Protection Officer ·{' '}
           <a href="mailto:dpo@setnayan.com">dpo@setnayan.com</a>

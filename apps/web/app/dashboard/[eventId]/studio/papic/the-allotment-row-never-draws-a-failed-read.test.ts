@@ -115,8 +115,8 @@ test("🔴 moderation says it couldn't check, and keeps its own capture list", (
   );
   assert.match(
     src,
-    /\{guestAccess === 'off' \? \(/,
-    '"once Papic is on" may render only when the check answered off',
+    /\{guestAccess === 'off' && captureRows\.length === 0 \? \(/,
+    '"once Papic is on" may render only when the check answered off AND no photo was taken — one already taken is still the hosts\u2019 to hide',
   );
   // 📷 "When guests can shoot" is part of the Papic card's head dropdown now (owner 2026-10-30): a failed read of the
   // saved value — or of the Event Hub draft — is null, which the head says as "Couldn’t check", never a position.

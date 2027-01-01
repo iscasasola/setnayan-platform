@@ -46,7 +46,10 @@ function client(uid: string, broken?: string): SupabaseClient {
       const args: unknown[] = [];
       let cols = '*';
       const q = {
-        select: (c: string) => ((cols = c), q),
+        // `name:table!foreign_key(column)`: the rows of `table` that point at this one, as PostgREST gives them.
+        select: (c: string) => (
+          (cols = c.replace(/(\w+):(\w+)!\w+\((\w+)\)/g, (_, name, of, col) => `(SELECT coalesce(json_agg(json_build_object('${col}', x.${col})), '[]') FROM public.${of} x WHERE x.event_vendor_id = ${table}.vendor_id) AS ${name}`)), q
+        ),
         eq: (c: string, v: unknown) => (args.push(v), where.push(`${c}::text = $${args.length}`), q),
         in: (c: string, v: unknown[]) => (args.push(v), where.push(`${c}::text = ANY ($${args.length}::text[])`), q),
         maybeSingle: async () => {
@@ -339,5 +342,5 @@ test('every button that takes a booking back asks before it writes', () => {
   assert.ok(contact.indexOf('if (input.openOnly) return openQuietly(') < contact.indexOf('return startServiceInquiry('), 'the quiet way comes first');
   // The words of a waiting first payment name the Budget page (it is removed there), so its button stands beside them.
   assert.match(read(`${D}_components/cancel-refusal-note.tsx`), /refusal\.way === 'answer' \? \(\s*<Link href=\{routes\.dashboard\.budget\(eventId\)\}/);
-  assert.match(page, /refusal && refusalAbout \? \(\s*<CancelRefusalNote[\s\S]*\) : isLocked \? \(\s*<SafeForm action=\{releasePackage\}>/);
+  assert.match(page, /refusal && refusalAbout \? \(\s*<div[^>]*>\s*<CancelRefusalNote[\s\S]*\) : refusal \? \([\s\S]*\) : isLocked \? \(\s*<SafeForm action=\{releasePackage\}>/);
 });

@@ -87,7 +87,7 @@ export function ShopHeroGallery({
         {lead.map((p, i) => (
           <div key={p.key} className="relative h-full w-full flex-none snap-start">
             {/* The SAME aspect the single hero photo declares (`ShopHero`), so a slide is drawn exactly as the hero was. */}
-            <MarkedPhoto src={p.url} alt="" frame="square" displayAspect={16 / 9} priority={i === 0} sizes="100vw" />
+            <MarkedPhoto src={p.url} alt="" frame="square" displayAspect={16 / 9} boxFollowsScreen priority={i === 0} sizes="100vw" />
           </div>
         ))}
       </div>

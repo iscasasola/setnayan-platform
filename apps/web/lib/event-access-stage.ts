@@ -68,6 +68,7 @@
  */
 
 import { BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
+import { PLACE_CATEGORIES } from '@/lib/event-venues';
 import { isBookingFeeEnabled } from '@/lib/booking-fee-gate';
 import { TOP_UP_CHARGE_KIND, TOP_UP_WORDS, topUpIsHeld } from '@/lib/booking-fee-top-up';
 import { formatPhp } from './php';
@@ -390,6 +391,8 @@ export type RedactableBrief = {
   timeline?: unknown;
   seat_plan?: unknown;
   monogram?: unknown;
+  /** The other suppliers booked here, `{ vendor_name, category }`; the key is absent before this shop is booked. */
+  vendor_roster?: unknown;
   budget_band?: unknown;
   /**
    * WHAT THE DATABASE ALREADY TOOK. Since migration 20271236283573
@@ -474,6 +477,12 @@ export function redactBriefForStage<T extends RedactableBrief>(
     if (ev && (ev.venue_name != null || ev.venue_address != null)) withheld.push('venue');
     // `region` and `ceremony_type` survive — the AREA is a stage-1 field.
     out.event = ev ? { ...ev, venue_name: null, venue_address: null } : ev;
+    // The supplier list follows the same stage: a supplier booked as the event's place keeps its row, without its name.
+    if (Array.isArray(out.vendor_roster)) {
+      const isPlace = (r: unknown) => (PLACE_CATEGORIES as readonly unknown[]).includes((r as { category?: unknown } | null)?.category) && (r as { vendor_name?: unknown }).vendor_name != null;
+      if (out.vendor_roster.some(isPlace) && !withheld.includes('venue')) withheld.push('venue');
+      out.vendor_roster = out.vendor_roster.map((r) => (isPlace(r) ? { ...(r as object), vendor_name: null } : r));
+    }
   }
 
   if (out.dietary != null) withheld.push('dietary');

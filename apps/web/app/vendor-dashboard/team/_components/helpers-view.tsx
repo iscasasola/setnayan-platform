@@ -24,6 +24,7 @@ import {
   dutyWorksAtABranch,
   isVendorDuty,
   roleNameOf,
+  VENDOR_DUTY_LINE,
   roleOptionLabel,
   rolesRowLine,
   type VendorDuty,
@@ -32,7 +33,7 @@ import {
 import { StayConfirmForm, StayForm } from '@/app/_components/stay-form';
 import { AgentServiceAssignment } from './who-works-what-services';
 import { keyOfBranchId, whoWorksWhatLine, type BranchScope, type ScopedService } from '@/lib/branch-copy';
-import { INVITE_SENT_WORDS, type ShopInvite } from '@/lib/team-invites';
+import { GIVE_THEM_CLIENTS, inviteSentWords, type ShopInvite } from '@/lib/team-invites';
 import { monthDay } from '@/lib/format-date';
 import { manilaDayKey } from '@/lib/manila-clock';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
@@ -149,7 +150,7 @@ export function HelpersView({
   // 🧑‍🤝‍🧑 The role pick: the shop's name with the fixed role beside it (drawing (c)). A Branch Manager gives the roles
   // at or below theirs only.
   const givable: readonly VendorDuty[] = isShopManager ? VENDOR_DUTIES : BRANCH_MANAGER_MAY_GIVE;
-  const roleOptions = givable.map((d) => ({ key: d as string, label: roleOptionLabel(roleNames, d) }));
+  const roleOptions = givable.map((d) => ({ key: d as string, label: roleOptionLabel(roleNames, d), hint: VENDOR_DUTY_LINE[d] }));
   // Who works what names each service by its card title, filed under its location (owner 2026-11-14, item 9).
   const myBranchKey = keyOfBranchId(manager.branchId);
   const allLocations = branchScope?.locations ?? [];
@@ -185,7 +186,7 @@ export function HelpersView({
         ) : null}
         {search.invited ? (
           <ShopNotice tone="success" role="status">
-            {INVITE_SENT_WORDS}
+            {inviteSentWords(search.invited)}
           </ShopNotice>
         ) : null}
         {search.motion ? (
@@ -297,6 +298,10 @@ export function HelpersView({
                 }`}
                 badge={i.state === 'waiting' ? null : { tone: 'quiet', word: i.state === 'said_no' ? 'Said no' : 'No answer' }}
               />
+              {/* An invite is saved with the page still, so the line after it is said here, where the invite appears. */}
+              {i.state === 'waiting' && i.duty === 'account_manager' ? (
+                <p className="pb-2 text-sn-md text-ink/70" data-give-them-clients="">{GIVE_THEM_CLIENTS}</p>
+              ) : null}
               {/* A waiting invite has a button too: beside the address it left a phone no room to read it. */}
               {i.state === 'waiting' ? (
                 <div className="flex items-center justify-between gap-3 pb-3">

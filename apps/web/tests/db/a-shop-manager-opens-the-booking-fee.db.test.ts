@@ -96,7 +96,7 @@ before(async () => {
   // The bill names one shop and the fee behind it another: neither shop's manager gets it.
   await fee('mixed', otherShop, 'owner', { orderShop: shop });
   await fee('hisCelebration', shop, 'owner', { event: managersParty });
-  await order('gift', 'owner', 'SHOP_GIFT_PACK', { event: null });
+  await order('gift', 'owner', 'vendor_gift__GIFT_CART', { event: null });
   await order('plan', 'owner', 'vendor_plan_pro', { event: null });
   await order('ownersHostOrder', 'owner', 'PAPIC_GUEST', { event: ownersParty, shop: null });
 });
@@ -115,10 +115,10 @@ test('a paused seat, an Account Manager, a Helper, Marketing and another shop do
   for (const who of ['manager', 'anotherShopsManager']) assert.equal(await reads(who, 'mixed'), false, `${who} · a bill and a fee of two shops`);
 });
 
-test('the owner’s own host orders stay unreadable, and so do the shop’s gift and plan bills', async () => {
+test('the owner’s own host orders stay unreadable; the shop’s gift and plan bills are the shop’s (`a-shops-own-bill-opens-for-its-managers`)', async () => {
   for (const o of ['ownersHostOrder', 'gift', 'plan']) {
     assert.equal(await reads('owner', o), true, `the owner · ${o}`);
-    assert.equal(await reads('manager', o), false, `the manager · ${o}`);
+    assert.equal(await reads('manager', o), o !== 'ownersHostOrder', `the manager · ${o}`);
   }
 });
 

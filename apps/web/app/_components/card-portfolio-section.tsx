@@ -90,7 +90,7 @@ export function CardPortfolioSection({
       {variant === 'vendor' ? (
         <p className="text-[13px] text-ink/60">
           {albums.length
-            ? 'Albums arrive from the events this card was booked for — the photos the couple showed, and your Papic album 7 days after the guests are told. Type · venue · month, never a name. Each one is the same album as in Their work.'
+            ? 'Albums arrive from the events this card was booked for — the photos the hosts showed, and your Papic album 7 days after the guests are told. Type · venue · month, never a name. Each one is the same album as in Their work.'
             : 'Albums arrive on their own from the events this card is booked for, 7 days after the guests are told.'}
         </p>
       ) : null}

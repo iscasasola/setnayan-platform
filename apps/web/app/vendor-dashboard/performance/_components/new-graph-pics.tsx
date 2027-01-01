@@ -19,7 +19,7 @@ const W = 358;
 export function LostPic({ l }: { l: LostDates }) {
   const max = Math.max(1, ...l.byWeekday.map((d) => d.closed + d.full));
   return (
-    <span className="ag-lost" data-graph-pic="lost" role="img" aria-label="Dates couples asked for that you could not take, by weekday">
+    <span className="ag-lost" data-graph-pic="lost" role="img" aria-label="Dates clients asked for that you could not take, by weekday">
       <span className="ag-lost-cols">
         {WEEKDAYS.map((d, i) => {
           const v = l.byWeekday[i]!;

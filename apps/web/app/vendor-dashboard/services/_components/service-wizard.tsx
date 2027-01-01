@@ -225,7 +225,7 @@ export function ServiceWizard({
         <Field
           label="Cover photo"
           htmlFor="primary_photo_r2_key"
-          help="Couples see this on your service card — it's the first thing they notice. PNG, JPEG, or WebP up to 5 MB. Required to publish."
+          help="Clients see this on your service card — it's the first thing they notice. PNG, JPEG, or WebP up to 5 MB. Required to publish."
         >
           {/* watermark: owner-locked 2026-07-03 — service COVERS carry the
               SETNAYAN watermark like every other marketplace photo (closes the
@@ -294,7 +294,7 @@ export function ServiceWizard({
           }}
           fixedExtra={<PriceBracketsEditor initial={[]} />}
         />
-        <p className="text-[13px] text-[color:var(--m-slate-2)]">A &ldquo;from&rdquo; anchor. The real number is quoted in each couple&rsquo;s inquiry.</p>
+        <p className="text-[13px] text-[color:var(--m-slate-2)]">A &ldquo;from&rdquo; anchor. The real number is quoted in each client&rsquo;s inquiry.</p>
         <Field label="Crew size (optional)" htmlFor="crew_size">
           <input id="crew_size" name="crew_size" type="number" min={0} step={1} className="input-field" />
         </Field>
@@ -316,7 +316,7 @@ export function ServiceWizard({
               labelClassName="text-[13px] text-[color:var(--m-slate-2)]"
               align="start"
             >
-              Starting points the platform uses — the real numbers are set in each couple&rsquo;s inquiry.
+              Starting points the platform uses — the real numbers are set in each client&rsquo;s inquiry.
             </InfoTip>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field label="Recommended lead (months)" htmlFor="recommended_lead_time_months">
@@ -349,10 +349,10 @@ export function ServiceWizard({
           align="start"
         >
           <span className="block">
-            Free Papic photos for every couple who books this card, in your name — worked out from your booking fee.
+            Free Papic photos for every client who books this card, in your name — worked out from your booking fee.
           </span>
           <span className="mt-1 block">
-            Say yes and every couple who books this card gets{' '}
+            Say yes and every client who books this card gets{' '}
             <span className="font-medium">free Papic photos</span> for their event,
             given in your name. How many is worked out from your booking fee and shown on the quote —
             there is nothing here for you to set. It is added to your lock bill, capped at {giftLimitPctOrDefault(giftLimitPct)}% of
@@ -382,7 +382,7 @@ export function ServiceWizard({
           optional, replace-all on save). */}
       <section {...show('extras')} className="space-y-3">
         <InfoTip label="Make the card sell itself" labelAs="p" labelClassName="text-sm font-medium text-ink" align="start">
-          All optional — free items bundled into your price, discounts couples can qualify for, and real photos or a short clip of your work.
+          All optional — free items bundled into your price, discounts clients can qualify for, and real photos or a short clip of your work.
         </InfoTip>
         <InclusionsEditor initial={[]} />
         <DiscountsEditor initial={[]} />
@@ -405,7 +405,7 @@ export function ServiceWizard({
       {otherCategories.length > 0 ? (
         <section {...show('links')} className="space-y-2">
           <p className="text-sm font-medium text-ink">What&rsquo;s included with this service?</p>
-          <p className="text-[13px] text-[color:var(--m-slate-2)]">Pick other things you offer that come bundled — couples see &ldquo;comes with&rdquo; on your card. Up to 6.</p>
+          <p className="text-[13px] text-[color:var(--m-slate-2)]">Pick other things you offer that come bundled — clients see &ldquo;comes with&rdquo; on your card. Up to 6.</p>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {otherCategories.map((c) => (
               <label key={c.value} className="flex min-h-11 items-center gap-2 border-b border-[color:var(--m-line)] py-2 text-[15px] text-ink">
@@ -442,7 +442,7 @@ export function ServiceWizard({
           labelClassName="text-[13px] text-[color:var(--m-slate-2)]"
           align="start"
         >
-          Payment terms are agreed in each couple&rsquo;s inquiry — so this listing stays simple.
+          Payment terms are agreed in each client&rsquo;s inquiry — so this listing stays simple.
         </InfoTip>
         {/* The refusal NAMES EVERY missing thing, one line each. The old copy
             enumerated combinations of two by hand and could only ever mention

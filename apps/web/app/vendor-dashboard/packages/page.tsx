@@ -19,6 +19,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { packageAuthoringEnabled } from '@/lib/package-authoring-flag';
 import { formatCentavosPhp } from '@/lib/vendor-packages';
 import { ToolPin } from '../_components/tool-page';
+import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
 /**
  * /vendor-dashboard/packages — the vendor's package list.
@@ -30,6 +31,9 @@ import { ToolPin } from '../_components/tool-page';
 export const dynamic = 'force-dynamic';
 
 export default async function VendorPackagesPage() {
+  const shut = await shopPageLock('Packages');
+  if (shut) return shut;
+
   if (!packageAuthoringEnabled()) notFound();
 
   const supabase = await createClient();
@@ -75,7 +79,7 @@ export default async function VendorPackagesPage() {
       <TemplateSection
         label="Your packages"
         first
-        tip="A bundle a couple can make their own — they swap and drop items, and you see exactly what they picked before you quote."
+        tip="A bundle a client can make their own — they swap and drop items, and you see exactly what they picked before you quote."
       >
         {!measured ? (
           <TemplateFail data="packages" retryHref="/vendor-dashboard/packages">
@@ -84,7 +88,7 @@ export default async function VendorPackagesPage() {
           </TemplateFail>
         ) : rows.length === 0 ? (
           <TemplateEmpty data="packages">
-            No packages yet. Build one and it appears on your page for couples to customize.
+            No packages yet. Build one, then turn it online under Service cards. Clients see it from then on.
           </TemplateEmpty>
         ) : (
           <TemplateRows label="Your packages">

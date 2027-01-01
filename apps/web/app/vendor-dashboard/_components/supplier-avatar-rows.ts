@@ -23,7 +23,7 @@ import type { ShopRow } from '@/app/_components/account-switcher/account-switche
  */
 const SUPPLIER_ROOM_WORDS: Readonly<Record<string, { label: string; sub: string }>> = {
   details: { label: 'Your details', sub: 'Name · documents · how clients pay you' },
-  page: { label: 'Your page', sub: 'See it as couples do · edit · share' },
+  page: { label: 'Your page', sub: 'See it as clients do · edit · share' },
   helpers: { label: 'Helpers', sub: 'Who can see your schedule' },
   plan: { label: 'Plan', sub: 'What you pay · what it gives you' },
   settings: { label: 'Settings', sub: 'Notifications · getting paid · help' },

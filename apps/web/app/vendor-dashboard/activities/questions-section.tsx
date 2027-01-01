@@ -82,8 +82,9 @@ export function QuestionsSectionBody({
 }) {
   // 🔤 One client's page names that client by its event kind; the every-client lines say "client" (owner, 17 Nov:
   // "Questions for the couple" on a debut). The shared page (no noun) keeps its shipped words.
-  const one = clientNoun ?? 'couple';
-  const every = clientNoun ? 'client' : 'couple';
+  const one = clientNoun ?? 'client';
+  // The shared page says "client" too (owner 30 Dec 2026: "Say Clients Everywhere").
+  const every = 'client';
   const asked = askedQuestions(all);
   const retired = all.filter((q) => !q.is_asked);
   const starters = measured ? startersNotYetAdded(all, tradeStarters) : [];
@@ -102,7 +103,7 @@ export function QuestionsSectionBody({
           }
           align="start"
         >
-          {every === 'client' ? 'Clients' : 'Couples'} who book you answer them in their event. Before a booking, send them from the
+          Clients who book you answer them in their event. Before a booking, send them from the
           chat: ＋ › Questions for the {one}. You read the answers on their customer card. Their
           answers stay with their event — only your questions carry on.
         </InfoTip>

@@ -8,6 +8,8 @@ import { SUPPLIER_SEAT_CHATS, type SupplierSeatKind } from './supplier-seat';
 
 export const CHATS_SWITCHED_OFF = 'The hosts turned your access off, so the chats with their suppliers are closed to you.';
 export const CHATS_NOT_SHARED = 'The hosts have not opened Suppliers to you, so the chats with them are closed to you.';
+/** The chat of the reader's own shop, opened by its address on the hosts' side. */
+export const CHAT_IS_YOUR_SHOPS = 'This is your shop’s chat with the hosts. You read it on your client page.';
 
 export function closedChatsWords(input: {
   supplierSeat: SupplierSeatKind | null;

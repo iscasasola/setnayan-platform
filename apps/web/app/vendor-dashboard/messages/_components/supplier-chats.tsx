@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react';
+import type { GroupListRow } from '@/lib/chat-groups';
 import { BackButton } from '@/app/_components/back-button';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { TimelineReadProblem } from '@/app/_components/timeline-read-problem';
+import { GroupsList } from '@/app/dashboard/[eventId]/messages/_components/event-groups';
 import { ChatInbox, type InboxRow } from '@/app/dashboard/[eventId]/messages/_components/chat-inbox';
 
 /**
@@ -38,19 +41,19 @@ export type SupplierChatsRead =
       complete: boolean;
     };
 
-export function SupplierChats({ read, viewerId }: { read: SupplierChatsRead; viewerId: string }) {
+export function SupplierChats({
+  read,
+  viewerId,
+  groups = [],
+}: {
+  read: SupplierChatsRead;
+  viewerId: string;
+  /** The groups a host put this person in, above the clients. None = no heading; null = they could not be read. */
+  groups?: readonly GroupListRow[] | null;
+}) {
   return (
-    <section data-chat-takeover="" data-supplier-chats="" className="mx-auto flex min-h-[27rem] w-full max-w-2xl flex-col px-4 pt-2">
-      <PageMasthead title="Chats" />
-      <header className="mb-1 flex items-center gap-1">
-        <BackButton route="/vendor-dashboard/messages" variant="chat" className="-ml-2" />
-        {/* Rule 1 — a full-screen page has no pinned row, so its name sits in its own top bar: the body font, not a
-            serif heading. */}
-        <h2 aria-hidden className="text-[17px] font-semibold leading-tight text-ink">
-          Chats
-        </h2>
-      </header>
-
+    <ChatsFrame>
+      {groups?.length === 0 ? null : <GroupsList rows={groups} newGroup={null} under="Clients" />}
       {read.kind === 'refused' ? (
         <TimelineReadProblem title="Couldn’t load your chats">
           This does not mean you have none — your chats are safe. Try again in a moment.
@@ -77,6 +80,32 @@ export function SupplierChats({ read, viewerId }: { read: SupplierChatsRead; vie
           />
         </>
       )}
+    </ChatsFrame>
+  );
+}
+
+/** A teammate without clients (Event Crew, Marketing): the groups a host put them in, and no client's chat. */
+export function ShopGroups({ groups }: { groups: readonly GroupListRow[] | null }) {
+  return (
+    <ChatsFrame>
+      <GroupsList rows={groups} newGroup={null} under={null} />
+    </ChatsFrame>
+  );
+}
+
+function ChatsFrame({ children }: { children: ReactNode }) {
+  return (
+    <section data-chat-takeover="" data-supplier-chats="" className="mx-auto flex min-h-[27rem] w-full max-w-2xl flex-col px-4 pt-2">
+      <PageMasthead title="Chats" />
+      <header className="mb-1 flex items-center gap-1">
+        <BackButton route="/vendor-dashboard/messages" variant="chat" className="-ml-2" />
+        {/* Rule 1 — a full-screen page has no pinned row, so its name sits in its own top bar: the body font, not a
+            serif heading. */}
+        <h2 aria-hidden className="text-[17px] font-semibold leading-tight text-ink">
+          Chats
+        </h2>
+      </header>
+      {children}
     </section>
   );
 }

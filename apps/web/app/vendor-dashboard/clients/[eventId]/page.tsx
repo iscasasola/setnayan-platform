@@ -1,4 +1,10 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { feeIsOnHold } from '@/lib/payment-so-far.server';
+import { feeOnHoldWords } from '@/lib/payment-so-far';
+import { ShopBookingEndPanel, ShopEndAskForm } from '@/app/_components/booking-end/for-the-shop';
+import { BOOKING_END_WORDS, bookingHasEnded, type BookingEndRead } from '@/lib/booking-end';
+import { readShopBookingEnds, type ShopBookingEnd } from '@/lib/booking-end.server';
+import { CheckFirst } from '@/app/vendor-dashboard/_components/money-check';
 import { SentOnceField } from '@/app/_components/sent-once-field';
 import { repeatFlagWords } from '@/lib/sent-once-words';
 import { pricedCounts } from '@/lib/guest-count-given';
@@ -54,13 +60,18 @@ import { floorFlagWords, lowestTotalLine, type ChangeFloor } from '@/lib/change-
 import { readChangeFloor } from '@/lib/change-floor-read';
 import { ServerTimer } from '@/lib/server-timing';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readClientHandling } from '@/lib/client-handling.server';
+import { ClientHandling } from '../../customers/_components/client-handling';
+import { setVendorRoleNames } from '../../team/actions';
 import { mainLineOf } from '@/lib/package-part';
 import { completionDay, type CompletionEvent } from '@/lib/completion-handshake';
+import { bookingReport } from '@/lib/booking-report.server';
+import { reportSaid } from '@/lib/booking-report';
 import { SUPPLIER_COMPLETION_WORDS, supplierCompletionStage, type SupplierCompletionStage } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readEventsYouRun } from '@/lib/events-you-run.server';
-import { OpenTheirEvent } from './_components/open-their-event';
+import { NotOpenToYouYet, OpenTheirEvent } from './_components/open-their-event';
 import { Badge } from '@/app/_components/badge';
 import { getEditorialEligibility } from '@/lib/editorial-vendor-media';
 import { storyAddsClosedWords, storyAddsOpensWords, storyAddsUntilWords } from '@/lib/story-photo-adds';
@@ -117,6 +128,8 @@ import {
 import { ScriptTab } from './_components/script-tab';
 import { SongDesk } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/song-desk/song-desk';
 import { agreedFacts } from '@/lib/agreed-facts';
+import { shopPlaceNames, type ShopPlace } from '@/lib/shop-places';
+import { readShopPlaces } from '@/lib/shop-places.server';
 import { hubHref } from '@/lib/hub-events';
 import { bookedCounterpartyPhone, shopIsBookedOnEvent } from '@/lib/shop-booking.server';
 import { BookedCallChoices, bookedCallReachable } from '@/app/_components/chat/booked-call-choices';
@@ -138,11 +151,12 @@ import { readMyChangeRequests, readOpenChangeRequests, readProposeTargets } from
 import { proposableOps } from '@/lib/change-requests';
 import { COORDINATOR_TRADE_SERVICES, askIsBookedCoordinator } from '@/lib/coordinator-trade';
 import type { DelegateArea } from '@/lib/delegate-areas';
-import { holdsSpecialization } from '@/lib/vendor-specialization-gate';
+import { holdsAnySpecialization } from '@/lib/vendor-specialization-gate';
+import { delegateAccessHasExpired } from '@/lib/delegate-access-window';
 import { resolveEventFeeGate, resolveFeeEnforcement } from '@/lib/vendor-event-fee-access.server';
 import { redactBriefForStage, reconcileStageWithPayload } from '@/lib/event-access-stage';
 import { EventLockedByFee } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
-import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
+import { bookedForOf } from '@/lib/vendor-event-roles';
 // ONE definition of a category's name. A file-local `CATEGORY_LABELS` used to
 // live here with 28 of the 52 categories, so `CATEGORY_LABELS[c] ?? c` printed
 // the RAW ENUM KEY for the other 24 — `funeral_home`, `crew_meals`,
@@ -176,12 +190,13 @@ import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
 import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-day-lines';
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
-import { clientFeeLine } from '@/lib/shop-money-people';
+import { SHOP_MONEY_PEOPLE, clientFeeLine } from '@/lib/shop-money-people';
+import { clientHolderName } from '@/lib/handled-by.server';
 import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole, shopListRefusal } from '@/lib/vendor-role';
 import { RoleNotRead } from '../../_components/role-not-read';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
@@ -205,6 +220,7 @@ import { BookingMoneySummary } from './_components/booking-money-summary';
 import { bookingMoney, manilaTodayIso, type BookingMoney } from '@/lib/vendor-cashflow';
 import { readVendorPaydayInstallments } from '@/lib/vendor-payday-read';
 import { AppointmentsSection } from '@/app/_components/appointments-section';
+import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import {
   appointmentCategoriesFor,
   resolveAppointmentLabel,
@@ -239,7 +255,6 @@ import { ClientChatStrip } from './_components/client-chat-strip';
 import { chatStrip, nextDated, suggestedStep } from '@/lib/client-chat-strip';
 import { manilaDayAndTime } from '@/lib/schedule-days';
 import { readOpenFormCount } from '@/lib/vendor-forms.server';
-import { refundedTotalPhp } from '@/lib/client-refunds';
 import { clientNextStep, workColumnDefault } from '@/lib/client-next-step';
 import { hostRows } from './_components/hosts-rows';
 // 🗂 THE PICKED CLIENT (THE ONE BUILD, 8 Nov 2026) — the flag-ON shell, its nine page bodies and the page-id switch.
@@ -278,6 +293,7 @@ import {
   type ChatFileInput,
   type SharedFileEntry,
 } from '@/lib/chat-shared-files';
+import { contractFileHref } from '@/lib/contract-file';
 // The tree kit (W4-B): `Card` here IS ShopCard — the local definition this
 // file used to carry was byte-identical to the kit's dominant card recipe.
 import { ShopCard, ShopCard as Card, ShopEmpty, shopInputClass } from '../../_components/kit';
@@ -522,7 +538,7 @@ function fmtPesoCentavos(centavos: number | null): string {
 
 /** Initials for the avatar — from the event display name (never a guest name). */
 function coupleNameOrFallback(name: string | null): string {
-  return name?.trim() || 'This couple';
+  return name?.trim() || 'This client';
 }
 
 function initials(name: string | null): string {
@@ -807,6 +823,14 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   };
   const { brief, withheld: feeWithheld } = redactBriefForStage(rawBrief, feeGate.stage);
   const feeUnlocked = feeGate.stage === 'unlocked';
+  // 📍 Both places, as the hosts see them: only for a booked shop that reads the event's place today, and never on a fee
+  // we could not read. Not read, or not theirs yet: the one typed place the brief carries, as before.
+  const places: ShopPlace[] =
+    (await readShopPlaces(eventId, { booked: isBooked, gate: feeGate, brief: rawBrief })) ??
+    (brief.event.venue_name || brief.event.venue_address
+      ? [{ label: 'Venue', name: brief.event.venue_name, address: brief.event.venue_address }]
+      : []);
+  const placeNames = shopPlaceNames(places);
   // 🔒 ONE BOOLEAN, AND IT IS THE NEGATIVE OF 'booked' — NOT `stage === 'inquiry'`.
   // This used to read `stage === 'inquiry'`, which was correct while there were
   // exactly two rungs and became a LEAK-SHAPED BUG the moment a third arrived:
@@ -870,6 +894,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // Only what the host has not already shared — asking for what you hold
   // spends the host's attention on nothing.
   const askableAreas = FLOOR_REQUESTABLE_AREAS.filter((a) => !myGrants[a]) as DelegateArea[];
+  // Who answers this client's ask: the same question the answer itself asks.
+  const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
+  // The booth is dressed by whoever works the day, as its two writes ask.
+  const worksTheDay = mayAnswer || (isBooked && (await dayReach(supabase, user.id, profile.vendor_profile_id, eventId)) !== null);
   // 🚪 "THEIR EVENT" (owner 2026-11-21): a booked supplier who is NOT the coordinator gets a short list of links to only
   // their parts — here and in the chat. The coordinator has the hosts' dashboard instead ("Open their event").
   const theirEvent =
@@ -881,6 +909,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           grants: myGrants,
           monogramSvg: brief.monogram?.custom_svg ?? null,
           tables: brief.seat_plan?.table_count ?? null,
+          board: mayAnswer,
         })
       : null;
   const theirEventNode = theirEvent ? <TheirEventList eventId={eventId} rows={theirEvent.rows} /> : null;
@@ -923,7 +952,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       admin
         .from('event_vendors')
         .select(
-          'vendor_id, source, status, lock_request_state, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at, completion_status, service_marked_complete_at, customer_confirmed_received_at, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, package_role, archived_at, created_at',
+          'vendor_id, source, status, lock_request_state, lock_requested_at, lock_agreed_at, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at, completion_status, service_marked_complete_at, customer_confirmed_received_at, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, package_role, archived_at, created_at',
         )
         .eq('event_id', eventId)
         .eq('marketplace_vendor_id', profile.vendor_profile_id)
@@ -1087,10 +1116,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // 🔑 Who may change how the shop is paid and buy its gifts: the Shop Manager (the layout asked this same question, so
   // this is its answer). Somebody they put on the client gets no door the server would refuse; no answer opens none.
   const mayBuy = await resolveVendorRole(supabase, user.id).then(canManageVendor, () => false);
-  // Who answers this client's ask: the same question the answer itself asks.
-  const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
   // Who does buy and pay for the shop, by name, for a reader who may not.
   const whoPays = mayBuy ? null : await shopMoneyPeople(profile.vendor_profile_id);
+  // Who sets the shop's times on this client, for a reader who may only look at them.
+  const timesBy = mayAnswer ? null : ((await clientHolderName(admin, profile.vendor_profile_id, eventId)) ?? whoPays ?? SHOP_MONEY_PEOPLE);
   // This reader said yes and the fee is billed to somebody else: the answer names that person, once.
   const feePayer = search.lock_agree === 'ok' && search.fee === LOCK_AGREE_FEE_THEIRS ? (await shopFeePayer(profile.vendor_profile_id)).name : null;
   const lockNotice = lockAnswerFor(
@@ -1163,6 +1192,19 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         )
       : null;
 
+  // What the hosts reported, for a booking that stands reported: the words they were told the shop reads.
+  const reportRead =
+    completionStage === 'disputed' && completionRow?.vendor_id
+      ? await bookingReport(admin, { eventId, eventVendorId: completionRow.vendor_id, vendorProfileId: profile.vendor_profile_id })
+      : null;
+  const reportedProblem: ReportedProblemForShop = !reportRead
+    ? null
+    : !reportRead.ok
+      ? 'unread'
+      : reportRead.report
+        ? { said: reportSaid(reportRead.report.category), words: reportRead.report.description, open: reportRead.report.status === 'open' }
+        : null;
+
   // ⏳ Expiry wins (N9): a live quote past its date reads "Expired" here, as the chat says — not the stored "Sent".
   const quoteDay = manilaTodayIsoFor(Date.now());
   const proposals = ((proposalRows ?? []) as ProposalRow[]).map((p) => ({ ...p, status: quoteStatusNow(p, quoteDay) }));
@@ -1195,6 +1237,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? startRead(myShopsWayToBePaid(supabase, profile.vendor_profile_id))
     : Promise.resolve('unreadable');
   // Where the fee stands, for somebody who has the client but does not pay for the shop (no amount in it).
+  // Ending a paid booking: a Helper, Marketing or Event Crew reads nothing of it.
+  const endingsP = startRead(mayAnswer ? readShopBookingEnds(supabase, { eventId, vendorProfileId: profile.vendor_profile_id, may: mayAnswer, decides: mayBuy }) : Promise.resolve([]));
   const clientFeeP = isBooked && whoPays && mayAnswer ? startRead(myClientsFeeState(supabase, profile.vendor_profile_id, eventId)) : null;
   const askReadsP = money && lockRequest?.event_vendor_id
     ? startRead(Promise.all([
@@ -1225,7 +1269,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     : null;
   // 🎁 An agreed booking whose gift was cleared (its store payment refused or refunded): "Needs at least 1 gift."
   const giftNeededP = money ? startRead(fetchGiftNeeded(admin, { vendorProfileId: profile.vendor_profile_id, eventId })) : null;
-  const feeBillsP = money ? startRead(fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE)) : [];
+  const feeBillsP = money ? startRead(fetchDueFeeBills(supabase, user.id, profile.vendor_profile_id).catch(() => FEE_BILLS_UNREADABLE)) : [];
   const clientWaivedP = money ? startRead(fetchWaivedFeeCharges(
     admin,
     profile.vendor_profile_id,
@@ -1244,7 +1288,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           vendorProfileId: profile.vendor_profile_id,
           eventDate: payDay,
           viewer: 'vendor',
-          otherName: 'the couple',
+          otherName: 'the hosts',
         })) : null;
   const reviewP = isBooked && isCompleteConfirmed ? startRead(supabase
       .from('vendor_reviews')
@@ -1266,7 +1310,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       }),
       // This event's rows only, paged to the server's exact count
       // (`lib/vendor-payday-read.ts`) — never one capped request.
-      readVendorPaydayInstallments(supabase, { eventId, ledgerAdmin: admin }),
+      readVendorPaydayInstallments(supabase, { eventId, ledgerAdmin: admin, shop: profile.vendor_profile_id, ownLogin: profile.user_id === user.id }),
     ])) : null;
   const refundsP = money && isBooked && eventVendorId ? startRead(supabase
       .from('event_vendor_refunds')
@@ -1299,7 +1343,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     .eq('event_id', eventId)
     .order('created_at', { ascending: false }));
   const payoutReadiness: PayoutReadiness = await payoutReadinessP;
-  const clientFeeWords = whoPays && clientFeeP ? clientFeeLine(await clientFeeP, whoPays) : null;
+  // A bill on hold after the booking ended is said without its amount too.
+  const clientFeeWords = whoPays && clientFeeP ? clientFeeLine(await clientFeeP, whoPays) : whoPays && mayAnswer && (await feeIsOnHold(admin, profile.vendor_profile_id, eventId)) ? feeOnHoldWords(null) : null;
 
   // ── THE BOOKING FEE, BOTH HALVES ────────────────────────────────────────
   // BEFORE they agree: what agreeing will cost them, priced by the same
@@ -1413,7 +1458,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       // sentence, so neither side is told a payment is owed when it is not.
       supplierMoney.step.kind === 'installment_not_due_yet' ||
       supplierMoney.step.kind === 'paid_in_full')
-      ? moneyStepLine(supplierMoney.step, 'vendor', 'the couple')
+      ? moneyStepLine(supplierMoney.step, 'vendor', 'the hosts')
       : null;
   const supplierPaymentHistory = supplierMoney?.history ?? null;
   const agreedNowPhp = supplierPaymentHistory?.state === 'rows' && supplierPaymentHistory.totalCentavos !== null ? supplierPaymentHistory.totalCentavos / 100 : null;
@@ -1430,7 +1475,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           datesWait: datedTerms.datesWait,
         }
       : null;
-  const contracts = (contractRows ?? []) as ContractRow[];
+  // Each file's own signed link: the column holds a private ref, never an address a browser can open.
+  const contracts = await Promise.all(
+    ((contractRows ?? []) as ContractRow[]).map(async (c) => ({
+      ...c,
+      file_url: await contractFileHref({ file_url: c.file_url, vendor_profile_id: profile.vendor_profile_id }),
+    })),
+  );
   // 🧾 A6-47 (final check 25 Nov): a refused contracts read is not "no contract" — the Contract door then opens the
   // contracts list (which says what it could read), never a second upload for a couple who may already have one.
   if (contractRowsError) logQueryError('VendorClientPage.contracts', contractRowsError, { eventId }, 'graceful_degrade');
@@ -1946,12 +1997,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           const r = myOwnTimesRes.data as { call_clock: string | null; arrive_clock: string | null; done_clock: string | null; filed_at: string | null } | null;
           return { call: r?.call_clock ?? null, arrive: r?.arrive_clock ?? null, done: r?.done_clock ?? null, filedAt: r?.filed_at ?? null };
         })(),
+    timesBy,
     eventDate: saidDay,
   };
   // The couple's invitation to arrange the cocktail area is a WORKING control
   // (ruling item 7): its own page is gated, so the door to it is too — a link
   // that only ever lands on a locked screen is a dead end, not an invitation.
-  const canEditCocktail = !!cocktailEdit && feeUnlocked;
+  const canEditCocktail = !!cocktailEdit && feeUnlocked && mayAnswer;
 
   // Booth poster: the stored ref is raw (r2://bucket/key), so resolve it to a
   // display URL for the preview — the same ref → URL step the 3D scenes do.
@@ -1974,6 +2026,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       location: b.location,
       run_state: (b.run_state ?? 'upcoming') as RunOfShowBlock['run_state'],
       actual_start_at: b.actual_start_at ?? null,
+      sort_order: b.sort_order ?? null,
+      parent_block_id: b.parent_block_id,
     }));
 
   // The old "Full timeline / My slots only" lens and its per-moment forms moved into the Schedule view (Step 4b):
@@ -2053,9 +2107,22 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // "Open their event" + the seat pill (Coordinator · Co-host) — only with a LIVE seat on THIS event (`seatRunsTheEvent`).
   const runThisEvent = (await eventsYouRunP).events.find((e) => e.eventId === eventId) ?? null;
   const runsThisEvent = runThisEvent !== null;
+  // Booked as the coordinator, no seat (yet): the hosts' address leads back to this page, so this page says why. Only on
+  // seats that were read, and not once a coordinator's access has ended by itself.
+  const waitsForASeat =
+    theBookedCoordinator &&
+    !runsThisEvent &&
+    (await eventsYouRunP).measured &&
+    !delegateAccessHasExpired({
+      isCouple: false,
+      eventDate: completionEvent.event_date,
+      eventEndDate: completionEvent.event_end_date,
+      precision: completionEvent.event_date_precision,
+      now: new Date(),
+    });
   const metaBits = [
     fmtShortDate(saidDate) || null,
-    brief.event.venue_name ?? regionLabel(brief.event.region),
+    placeNames ?? regionLabel(brief.event.region),
   ].filter(Boolean);
 
   // ---- Activity feed events (merged, newest-first done in the component) ----
@@ -2099,13 +2166,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       title: depositAcked
         ? 'Payment confirmed'
         : depositDeclined
-          ? 'You said this never reached you'
+          ? 'The shop said this never arrived'
           : 'Payment recorded',
       detail: depositAcked
-        ? 'You confirmed the couple’s payment — their date is locked in.'
+        ? 'The shop confirmed the hosts’ payment. Their date is locked in.'
         : depositDeclined
           ? 'They were told, and their own record of paying was kept. If they send it again you’ll be asked once more.'
-          : 'The couple recorded a payment — confirm receipt to lock the date.',
+          : 'The hosts recorded a payment — confirm receipt to lock the date.',
       at:
         completion.deposit_acknowledged_at ??
         completion.deposit_declined_at ??
@@ -2123,7 +2190,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       kind: 'handshake',
       title: isCompleteConfirmed ? 'Delivery confirmed' : 'Marked service complete',
       detail: isCompleteConfirmed
-        ? 'The couple confirmed they received everything.'
+        ? 'The hosts confirmed they received everything.'
         : completionStage === 'auto_confirmed' || completionStage === 'marked_review_open'
           ? SUPPLIER_COMPLETION_WORDS[completionStage]
           : SUPPLIER_COMPLETION_WORDS.waiting,
@@ -2137,7 +2204,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     activityEvents.push({
       id: `pay-${pp.paymentId}`,
       kind: 'payment',
-      title: 'Payment logged by the couple',
+      title: 'Payment logged by the hosts',
       detail: `${fmtPeso(pp.amountPhp)}${pp.installmentLabel ? ` · ${pp.installmentLabel}` : ''} · ${
         awaitsTheSupplier(pp) ? 'awaiting your confirmation' : 'you said it never arrived · Setnayan is checking'
       }`,
@@ -2151,6 +2218,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // scheduler is meaningless at the inquiry stage. One cheap reference read of
   // the category → meeting-type catalog + this org's appointment rows on the
   // event, both under the vendor's own RLS.
+  // A teammate who reads this client without having it (the page let them in above) reads its meetings too: their own
+  // session gets no rows and no error for them, and "No appointments yet" was drawn over a meeting that stood.
+  const meetingsDb = mayAnswer ? supabase : admin;
   let appointmentPresets: AppointmentTypePreset[] = [];
   let appointmentViews: AppointmentView[] = [];
   // 🔎 A refused appointments read is KEPT (19 Nov 2026 review): the days strip says "couldn't load", never an empty day.
@@ -2163,7 +2233,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .select('category, type, label, default_mode, default_duration_min, sort_order')
         .eq('is_active', true)
         .order('sort_order', { ascending: true }),
-      supabase
+      meetingsDb
         .from('event_appointments')
         .select(
           'appointment_id, kind, type, custom_label, location, scheduled_at, duration_min, status, initiated_by, note, thread_id, room_created_at',
@@ -2206,7 +2276,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // is the rows it returned.
   let openMeetingRows: { type: string; custom_label: string | null; scheduled_at: string | null; status: string }[] = [];
   if (!isBooked) {
-    const { data: meetingRows, error } = await supabase
+    const { data: meetingRows, error } = await meetingsDb
       .from('event_appointments')
       .select('appointment_id, type, custom_label, scheduled_at, status')
       .eq('event_id', eventId)
@@ -2346,17 +2416,18 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           "nothing owed for this couple". */}
       {clientFeeBillsRead === FEE_BILLS_UNREADABLE ? (
         <ReadFailedNote mark="client-fee-bills">
-          We couldn&rsquo;t load your booking fees for this couple right now. {MONEY_NOT_OWED}
+          We couldn&rsquo;t load your booking fees for this client right now. {MONEY_NOT_OWED}
         </ReadFailedNote>
       ) : null}
       {clientWaivedRead === FEE_BILLS_UNREADABLE ? (
-        <ReadFailedNote mark="client-fee-waived">We couldn&rsquo;t load your waived fees for this couple just now.</ReadFailedNote>
+        <ReadFailedNote mark="client-fee-waived">We couldn&rsquo;t load your waived fees for this client just now.</ReadFailedNote>
       ) : (
         <WaivedFeeRows charges={clientWaived} />
       )}
     </>
   );
 
+  const notOpenYet = waitsForASeat ? <NotOpenToYouYet /> : null;
   const badgesRow = (
     <div className="mt-2 flex flex-wrap items-center gap-2">
       {runsThisEvent ? (
@@ -2405,9 +2476,28 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // ⏳ WHAT WAITS FOR THE SHOP'S ANSWER, first on Details: the booking ask, then the two answers Today used to own (date
   // change · removal request; C1's ONE mount, A2 A8), read only for a booked client. An answer given here lands back here.
   // It stood under Agreed now and the locks, three phone screens down, while Today and the notice send people here for it.
+  const endings = await endingsP;
+  const endingProps = (e: ShopBookingEnd & { read: BookingEndRead }) => ({
+    read: e.read,
+    reader: { side: 'shop' as const, other: eventName, userId: user.id, mayAnswer: mayBuy, mayAsk: mayAnswer, answers: whoPays },
+    eventId,
+    now: Date.now(),
+  });
+  const endingsRead = (endings ?? []).flatMap((e) => (e.read ? [{ ...e, read: e.read }] : []));
+  const endable = endingsRead.filter((e) => e.read.mayAsk);
+  const endingName = (e: ShopBookingEnd) => ((endings ?? []).length > 1 && e.category ? displayServiceLabel(e.category) : null);
   const waitsOnYou = (
     <div className="mb-4 space-y-4 empty:hidden" data-waits-on-you="">
       {askAnswerBlock}
+      {endings === null || endingsRead.length < endings.length ? (
+        <p role="status" className="text-sn-base text-ink/80">{BOOKING_END_WORDS.unread}</p>
+      ) : null}
+      {endingsRead.map((e) => (
+        <div key={e.lineId} className="space-y-1 empty:hidden">
+          {endingName(e) && (e.read.ask || e.read.refundQuestion) ? <p className="text-sn-md font-semibold text-ink/70">{endingName(e)}</p> : null}
+          <ShopBookingEndPanel {...endingProps(e)} />
+        </div>
+      ))}
       {isBooked ? (
         <ClientDayAnswers
           eventId={eventId}
@@ -2433,6 +2523,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         {metaBits.length > 0 ? (
           <p className="mt-0.5 truncate text-sm text-ink/55">{metaBits.join(' · ')}</p>
         ) : null}
+        {notOpenYet}
         {answerSaid}
         {askAnswerBlock}
         {badgesRow}
@@ -2504,15 +2595,17 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
    */
   const askBlock = isBooked ? (
     <div id="ask-access" className="mt-4 scroll-mt-20 space-y-4">
-      <AskAccess
-        eventId={eventId}
-        askable={askableAreas}
-        pendingAreas={myPendingAsk?.requestedAreas ?? null}
-        waitingOnHosts={myPendingAsk?.hostsAlone}
-        held={myGrants}
-        lastAnswer={myLastAnswer}
-        askerIsCoordinator={theBookedCoordinator}
-      />
+      {mayAnswer ? (
+        <AskAccess
+          eventId={eventId}
+          askable={askableAreas}
+          pendingAreas={myPendingAsk?.requestedAreas ?? null}
+          waitingOnHosts={myPendingAsk?.hostsAlone}
+          held={myGrants}
+          lastAnswer={myLastAnswer}
+          askerIsCoordinator={theBookedCoordinator}
+        />
+      ) : null}
       {asksForMe ? (
         <CoordinatorAnswers
           eventId={eventId}
@@ -2567,7 +2660,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // ⚖ A plan read cut short (bookings, plans or payments refused) is not a booking with nothing paid: the whole
         // view says "couldn't load" — the same rule the Details tiles follow (`plan: !planReadComplete ? 'unread'`).
         ledgerUnreadable: ledgerUnreadable || !planReadComplete,
-        refundedPhp: clientRefunds ? (clientRefunds.measured ? refundedTotalPhp(clientRefunds.rows) : null) : bookingRowUnread ? null : 0,
+        refundsUnread: clientRefunds ? !clientRefunds.measured : Boolean(bookingRowUnread),
         pending: awaitingPayments,
       })
     : null;
@@ -2585,9 +2678,17 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       })
     : null;
 
+  // 👤 Who has this client, and giving it to somebody else: the Clients list shows it on a computer only.
+  const handlingView = tab === 'overview' ? await readClientHandling(createAdminClient(), { shopId: profile.vendor_profile_id, eventId, userId: user.id }) : null;
   const overviewNode = (
     <OverviewTab
+      handling={
+        handlingView ? (
+          <ClientHandling view={handlingView} action={setVendorRoleNames} returnTo={`/vendor-dashboard/clients/${eventId}?tab=details`} nobody="Nobody yet" />
+        ) : null
+      }
       saidDate={saidDate}
+      places={places}
       yourBooking={yourBooking}
       eventId={eventId}
       brief={brief}
@@ -2596,6 +2697,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       returningFlag={returningFlag}
       foundLine={foundLine}
       isBooked={isBooked}
+      mayChange={mayAnswer}
+      worksTheDay={worksTheDay}
       paletteEntries={paletteEntries}
       mealEntries={mealEntries}
       monogramSvg={monogramSvg}
@@ -2615,6 +2718,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       depositAcked={depositAcked}
       depositDeclined={depositDeclined}
       completionStage={completionStage}
+      reportedProblem={reportedProblem}
       hideCompletion={relationshipShellEnabled}
       search={search}
       depositReturnTo={depositReturnTo}
@@ -2703,10 +2807,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const hostNames = (await noCountRead).get(eventId);
   const noCount = hostNames !== undefined;
   const pickedCtx: PickedPageContext = {
+    mayChange: mayAnswer,
     eventId,
     vendorProfileId: profile.vendor_profile_id,
     viewerUserId: user.id,
     threadId,
+    threadMayBeHidden: !threadId && !mayBuy,
     eventName,
     stage: brief.stage,
     isBooked,
@@ -2745,19 +2851,23 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           }),
           dateLine: fmtShortDate(saidDate) || null,
           placeLine:
-            [brief.event.venue_name || null, brief.pax && !noCount ? `${formatCount(brief.pax.invited)} guests` : null].filter(Boolean).join(' · ') || null,
+            [placeNames, brief.pax && !noCount ? `${formatCount(brief.pax.invited)} guests` : null].filter(Boolean).join(' · ') || null,
         }
       : null,
     threadSearch: supplierThreadNoticeSearch(search as Readonly<Record<string, string | string[] | undefined>>),
     // 🧾 Details › Agreed now, as drawn (part G, 20 Nov): Venue · Hosts · Coordinator · Supplier · Stage — every one a
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
+    notOpenYet,
     answerSaid,
     waitsOnYou,
+    bookingEnded: !isBooked && endingsRead.some((e) => bookingHasEnded(e.read)),
+    happened: feeUnlocked ? <ActivityFeed events={activityEvents} /> : null,
     agreedFacts: agreedFacts({
-      venue: brief.event.venue_name || regionLabel(brief.event.region),
+      venue: placeNames ?? regionLabel(brief.event.region),
       hosts: hostRows(brief.hosts)?.map((h) => h.name),
       roster: isBooked ? (brief as { vendor_roster?: unknown }).vendor_roster : undefined,
       coordinatorTrade: COORDINATOR_TRADE_SERVICES,
+      supplierCoordinates: theBookedCoordinator,
       supplier: profile.business_name,
       stage: isBooked ? 'Booked' : lockRequest ? ASKED : isAccepted ? 'Quote accepted' : proposalRowsError || !money ? null : isQuoted ? 'Quoted' : 'Inquiry',
     }),
@@ -2816,17 +2926,19 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         appointments={
           isBooked ? (
             <div className="mt-5 border-t border-ink/10 pt-4" data-schedule-appointments="">
-              <AppointmentsSection
-                role="vendor"
-                eventId={eventId}
-                vendorProfileId={profile.vendor_profile_id}
-                returnPath={`/vendor-dashboard/clients/${eventId}?tab=schedule`}
-                threadId={threadId}
-                currentUserId={user.id}
-                counterpartyName={eventName}
-                presets={appointmentPresets}
-                appointments={appointmentViews}
-              />
+              <ChatReadOnly value={!mayAnswer}>
+                <AppointmentsSection
+                  role="vendor"
+                  eventId={eventId}
+                  vendorProfileId={profile.vendor_profile_id}
+                  returnPath={`/vendor-dashboard/clients/${eventId}?tab=schedule`}
+                  threadId={threadId}
+                  currentUserId={user.id}
+                  counterpartyName={eventName}
+                  presets={appointmentPresets}
+                  appointments={appointmentViews}
+                />
+              </ChatReadOnly>
             </div>
           ) : null
         }
@@ -2836,23 +2948,29 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
   // SCRIPT — the host/MC prep surface (owner-locked 2026-08-01). Gated on the
   // same entitlement the day-of Stage-Script desk uses, so exactly one trade
-  // sees the tab. `eventTiles` narrows to what this vendor was actually booked
+  // sees the tab. `booked` narrows to what this vendor was actually booked
   // for, via the shipped category→tile bridge.
+  const { data: bookedServices, error: bookedServicesError } = isBooked
+    ? await supabase.rpc('get_vendor_booked_service_categories', { p_event_id: eventId })
+    : { data: null, error: null };
+  if (bookedServicesError) logQueryError('vendorClient.bookedServices', bookedServicesError, { eventId }, 'graceful_degrade');
   const scriptAccess = await resolveVendorSpecializationAccessForVendor(
     supabase,
     profile.vendor_profile_id,
     {
       services: (profile as { services?: string[] | null }).services,
-      eventTiles: tilesForVendorCategories(brief.booked_categories),
+      booked: bookedForOf({ categories: brief.booked_categories, serviceCategories: bookedServicesError ? 'unread' : (bookedServices as string[] | null) }),
     },
   );
-  const showScript = holdsSpecialization(scriptAccess, 'stage_script');
+  const showScript = holdsAnySpecialization(scriptAccess, 'stage_script');
 
   const scriptNode = showScript ? (
     <ScriptTab
       eventId={eventId}
       vendorProfileId={profile.vendor_profile_id}
       coupleName={eventName}
+      mayWrite={worksTheDay}
+      keepsLines={worksTheDay && (await shopListRefusal(supabase, user.id, profile.vendor_profile_id, 'lines')) === null}
     />
   ) : null;
 
@@ -2860,7 +2978,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // Song Desk mounts on (`song_desk`, narrowed to what this shop was booked for above) — no new flag. The body is the
   // shipped desk itself (their sets in running order, the hosts' picks by moment, the requests), not a second copy.
   // Booked and fee-unlocked only: the desk's own reads assume a booked act, and the fee still withholds the event.
-  const showSongs = isBooked && feeUnlocked && holdsSpecialization(scriptAccess, 'song_desk');
+  const showSongs = isBooked && feeUnlocked && holdsAnySpecialization(scriptAccess, 'song_desk');
   const songsNode = showSongs ? (
     <Suspense
       fallback={
@@ -2884,6 +3002,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventId={eventId}
         vendorProfileId={profile.vendor_profile_id}
         coupleName={eventName}
+        mayAsk={mayAnswer}
       />
     ) : null;
 
@@ -3034,7 +3153,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </p>
         <p className="flex items-center gap-2 rounded-lg bg-raised px-3 py-2.5 text-sm text-ink/55">
           <Wallet aria-hidden className="h-4 w-4 shrink-0 text-ink/40" /> A payment
-          schedule and couple-logged payments appear here once they book you
+          schedule and client-logged payments appear here once they book you
           {threadId ? '' : ' and you start a conversation'}.
         </p>
       </div>
@@ -3048,7 +3167,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       • Chat     — the conversation, in place (C2 lands the shared thread body).
       • Schedule — the supplier's part of the day + appointments, then the Script fold (`?tab=script`).
       • Quotation · Payment · Files — the shipped money and files sections.
-      • Notes    — the team's private notes, alone · Report — the form to Setnayan, then the history.
+      • Notes    — the team's private notes, alone · Report — the form to Setnayan. What happened so far is on Details, under Agreed now.
   */
   // 🔢 The three numbers (v113): every input already read above — no new request. A refused read says so.
   const sentQuote = [...proposals]
@@ -3159,6 +3278,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
               <VendorCompletionCard
                 eventId={eventId}
                 stage={completionStage}
+                reported={reportedProblem}
                 notice={completedNotice}
               />
             ) : null}
@@ -3187,9 +3307,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     eventDate: saidDay,
     isBooked,
     quoteWaiting: proposalRowsError || !money ? null : isQuoted && !isAccepted && !lockRequest,
-    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}) } : null,
+    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}), ...(nextDueRollup.toAgree ? { toAgree: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
-    handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
+    // Sent by whoever has every client (the send asks it): nobody else is told to.
+    handoverSent: mayBuy && handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
   });
 
   // 💬 THE CHAT STRIP (owner 19 Nov 2026 — the client page is ONE chat that holds everything; `lib/client-chat-strip.ts`).
@@ -3275,7 +3396,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const inquiryFacts = threadId && !isBooked
     ? {
         date: saidDate ?? optionsSaid,
-        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : !noCount && brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
+        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : null, // the count they gave, never the names typed so far
         venue: brief.event.venue_name || regionLabel(brief.event.region),
         budget: money && brief.budget_band ? `${fmtPesoCentavos(brief.budget_band.lo_centavos)} – ${fmtPesoCentavos(brief.budget_band.hi_centavos)}` : null,
         hasQuote: proposalRowsError || !money ? null : Boolean(sentQuote),
@@ -3320,7 +3441,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       quote: quoteNode,
       payments: paymentsTabNode,
       notes: feeUnlocked ? notesNode : feeLockPanel,
-      report: feeUnlocked ? historyNode : feeLockPanel,
+      report: feeUnlocked ? undefined : feeLockPanel,
       // Files are fee-gated as before: while the fee withholds the event, the page draws the one lock panel.
       files: feeUnlocked ? undefined : feeLockPanel,
     },
@@ -3403,6 +3524,16 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         script: showScript ? gated(scriptNode) : null,
         crewHref: isBooked ? hubHref(eventId, 'crew') : null,
         crewDay: dayMonth(saidDate),
+        end: endable.length ? (
+          <div className="space-y-8 p-4">
+            {endable.map((e) => (
+              <div key={e.lineId} className="space-y-2">
+                {endingName(e) ? <p className="text-base font-semibold text-ink">{endingName(e)}</p> : null}
+                <ShopEndAskForm {...endingProps(e)} />
+              </div>
+            ))}
+          </div>
+        ) : null,
         call: bookedCallReachable(bookedCall.booked, bookedCall.phone) ? (
           <BookedCallChoices booked={bookedCall.booked} phone={bookedCall.phone} who={eventName} />
         ) : null,
@@ -3424,12 +3555,17 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 // Details-tab node share one source of truth (reuses vendorMarkServiceComplete —
 // no handshake logic reimplemented).
 // ===========================================================================
+type ReportedProblemForShop = { said: string; words: string; open: boolean } | 'unread' | null;
+
 async function VendorCompletionCard({
   eventId,
   stage,
+  reported = null,
   notice,
 }: {
   eventId: string;
+  /** What the hosts reported about this booking, in their words (they were told the shop reads it). `unread` = refused. */
+  reported?: ReportedProblemForShop;
   /** Where the handshake stands (lib/supplier-completion-card.ts). Null = the booking row could not be read. */
   stage: SupplierCompletionStage | null;
   /**
@@ -3465,7 +3601,7 @@ async function VendorCompletionCard({
           role="status"
           className="mb-3 rounded-lg bg-success-50 px-3 py-2 text-xs text-success-900"
         >
-          Marked complete — the couple has been asked to confirm they received everything.
+          Marked complete — the hosts have been asked to confirm they received everything.
         </p>
       ) : null}
       {notice === 'error' ? (
@@ -3476,7 +3612,7 @@ async function VendorCompletionCard({
       {notice === 'notyours' ? (
         <p role="alert" className="mb-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900">
           We couldn&rsquo;t find your booking on this event, so nothing was marked. If you were
-          booked here, open the conversation and tell the couple.
+          booked here, open the conversation and tell the hosts.
         </p>
       ) : null}
       {notice === 'early' ? (
@@ -3492,17 +3628,31 @@ async function VendorCompletionCard({
         <div className="flex items-center gap-3 text-sm" data-completion-stage="confirmed">
           <CheckCircle2 aria-hidden className="h-5 w-5 shrink-0 text-success-600" strokeWidth={1.75} />
           <span className="text-ink/75">
-            <span className="font-medium text-ink">Service complete.</span> The couple confirmed
+            <span className="font-medium text-ink">Service complete.</span> The hosts confirmed
             they received everything.
           </span>
         </div>
       ) : stage === 'disputed' ? (
-        <div className="flex items-center gap-3 text-sm" data-completion-stage="disputed">
+        <div className="flex items-start gap-3 text-sm" data-completion-stage="disputed">
           <Clock3 aria-hidden className="h-5 w-5 shrink-0 text-warn-600" strokeWidth={1.75} />
-          <span className="text-ink/75">
-            <span className="font-medium text-ink">The couple reported a problem</span> with the
-            delivery. Reach out via your thread to sort it out.
-          </span>
+          <div className="min-w-0 space-y-1.5 text-ink/75">
+            <p>
+              <span className="font-medium text-ink">The hosts reported a problem</span> with the delivery.
+              {reported && reported !== 'unread' ? ` ${reported.said}.` : ''}
+            </p>
+            {reported === 'unread' ? (
+              <p>We couldn&rsquo;t load what they wrote just now. Reload in a moment.</p>
+            ) : reported ? (
+              <blockquote className="whitespace-pre-wrap break-words border-l-2 border-ink/15 pl-3 text-ink" data-report-words="">
+                {reported.words}
+              </blockquote>
+            ) : null}
+            <p>
+              {reported && reported !== 'unread' && !reported.open
+                ? 'Setnayan has answered this report. You can still sort it out with them in your chat.'
+                : 'Sort it out with them in your chat. When they say it’s sorted, this closes.'}
+            </p>
+          </div>
         </div>
       ) : stage === 'auto_confirmed' || stage === 'marked_review_open' ? (
         <div className="flex items-center gap-3 text-sm" data-completion-stage={stage}>
@@ -3532,7 +3682,7 @@ async function VendorCompletionCard({
             <span className="font-medium text-ink">Wrapped up this {eventWord}?</span>{' '}
             {stage === 'review_open'
               ? SUPPLIER_COMPLETION_WORDS.review_open
-              : 'Mark your service complete — the couple confirms they got everything, then their review opens.'}
+              : 'Mark your service complete — the hosts confirm they got everything, then their review opens.'}
           </div>
           <NotThroughForm action={vendorMarkServiceComplete}>
             <input type="hidden" name="event_id" value={eventId} />
@@ -3561,6 +3711,8 @@ async function VendorCompletionCard({
 // ===========================================================================
 function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag | null }) {
   if (!returningFlag) return null;
+  // Their other event may still be to come: nobody has worked it yet.
+  const ahead = returningFlag.prior_event_date !== null && returningFlag.prior_event_date.slice(0, 10) >= manilaTodayIsoFor(Date.now());
   return (
     <ShopCard>
       <div className="flex items-start gap-3 rounded-xl border border-mulberry/20 bg-mulberry/[0.05] px-3 py-2.5">
@@ -3569,12 +3721,12 @@ function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag
         </span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-mulberry">
-            Returning client · you&rsquo;ve worked together before
+            {ahead ? 'Returning client · they booked you for another event too' : 'Returning client · you’ve worked together before'}
           </p>
           <p className="mt-0.5 text-xs text-ink/65">
             {returningFlag.prior_event_display_name ? (
               <>
-                Previously booked you for{' '}
+                {ahead ? 'Also booked you for' : 'Previously booked you for'}{' '}
                 <span className="font-medium text-ink/80">
                   {returningFlag.prior_event_display_name}
                 </span>
@@ -3584,7 +3736,7 @@ function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag
                 .
               </>
             ) : (
-              'This couple has booked you on a previous event.'
+              'This client has booked you on a previous event.'
             )}
           </p>
         </div>
@@ -3597,8 +3749,12 @@ function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag
 // OVERVIEW TAB
 // ===========================================================================
 function OverviewTab(props: {
+  /** "Handled by" and Keep / Give, for whoever may move or answer it (`readClientHandling`). */
+  handling: React.ReactNode;
   /** The event's date as far as it is known (`knownEventDate`). */
   saidDate: string | null;
+  /** 📍 Where the event is, one row per place (`lib/shop-places.ts`). */
+  places: readonly ShopPlace[];
   eventId: string;
   brief: Brief;
   /** 🧾 Details › Your booking — the supplier's own booking money, decided once on the page. null = not booked. */
@@ -3611,6 +3767,10 @@ function OverviewTab(props: {
   /** 🕵️ "Found you on Setnayan · from Search, 3 Nov" — `foundYouLine`, or null when there is no found-record. */
   foundLine: string | null;
   isBooked: boolean;
+  /** This reader may change the client (`mayChangeClient`); others get no form to write a photo challenge and no mood-board door. */
+  mayChange: boolean;
+  /** This reader works this event's day (`dayReach`): the booth's poster and words are theirs to change. */
+  worksTheDay: boolean;
   paletteEntries: { key: string; label: string; colors: string[] }[];
   mealEntries: [string, number][];
   monogramSvg: string | null;
@@ -3656,6 +3816,7 @@ function OverviewTab(props: {
    */
   paymentHistory: PaymentHistory | null;
   completionStage: SupplierCompletionStage | null;
+  reportedProblem: ReportedProblemForShop;
   /** Flag ON: the relationship shell renders the completion card as its own
    *  Details-tab node, so suppress the inline copy here to avoid doubling up.
    *  Flag OFF: false → the card renders inline exactly as before. */
@@ -3673,11 +3834,14 @@ function OverviewTab(props: {
     eventId,
     depositReturnTo,
     brief,
+    places,
     headcountRule,
     headcountNames,
     returningFlag,
     foundLine,
     isBooked,
+    mayChange,
+    worksTheDay,
     paletteEntries,
     mealEntries,
     monogramSvg,
@@ -3697,6 +3861,7 @@ function OverviewTab(props: {
     firstPayment,
     paymentHistory,
     completionStage,
+    reportedProblem,
     hideCompletion,
     search,
     yourBooking,
@@ -3707,6 +3872,7 @@ function OverviewTab(props: {
       {/* Returning-client marker + quick-action bar (Relationship Workspace ·
           Details tab, PR 5). Additive — sits at the top of the Overview. */}
       <ReturningMarker returningFlag={returningFlag} />
+      {props.handling}
       {foundLine ? (
         <p data-found-you="" className="text-[13px] font-semibold text-terracotta-700">
           ★ {foundLine}
@@ -3719,7 +3885,7 @@ function OverviewTab(props: {
           <div className="min-w-0">
             <p className="text-sm font-semibold">Invite them to Setnayan — free</p>
             <p className="mt-0.5 text-sm text-ink/65">
-              This couple lives in your own book. Invite them and their planning syncs here
+              This client lives in your own book. Invite them and their planning syncs here
               automatically.
             </p>
           </div>
@@ -3743,25 +3909,22 @@ function OverviewTab(props: {
               <dt className="text-ink/55">Date</dt>
               <dd className="text-right font-medium">{fmtDate(props.saidDate)}</dd>
             </div>
-            {brief.event.venue_name || brief.event.venue_address ? (
-              <>
-                {brief.event.venue_name ? (
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-ink/55">Venue</dt>
-                    <dd className="text-right font-medium">{brief.event.venue_name}</dd>
-                  </div>
-                ) : null}
-                {brief.event.venue_address ? (
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="text-ink/55">Address</dt>
-                    <dd className="flex flex-col items-end gap-1 text-right font-medium">
-                      {brief.event.venue_address}
-                      {/* 📋 Text is not selectable (owner 27 Nov 2026, R1): the address is copied with a button. */}
-                      <CopyButton value={brief.event.venue_address} label="Copy address" />
-                    </dd>
-                  </div>
-                ) : null}
-              </>
+            {places.length > 0 ? (
+              places.map((p) => (
+                <div key={p.label} className="flex items-start justify-between gap-3">
+                  <dt className="text-ink/55">{p.name ? p.label : `${p.label} address`}</dt>
+                  <dd className="flex min-w-0 flex-col items-end gap-1 text-right font-medium">
+                    {p.name}
+                    {p.address ? (
+                      <>
+                        <span className={p.name ? 'font-normal text-ink/70' : undefined}>{p.address}</span>
+                        {/* 📋 Text is not selectable (owner 27 Nov 2026, R1): the address is copied with a button. */}
+                        <CopyButton value={p.address} label="Copy address" />
+                      </>
+                    ) : null}
+                  </dd>
+                </div>
+              ))
             ) : (
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-ink/55">Area</dt>
@@ -3839,7 +4002,7 @@ function OverviewTab(props: {
               <p className="mt-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900">
                 {brief.dietary.restriction_notes}{' '}
                 {brief.dietary.restriction_notes === 1 ? 'guest has' : 'guests have'} dietary
-                restriction notes — ask the couple for the details that matter to your menu.
+                restriction notes — ask the hosts for the details that matter to your menu.
               </p>
             ) : null}
             {isBooked ? (
@@ -3895,7 +4058,7 @@ function OverviewTab(props: {
             </p>
           </div>
           {paletteEntries.length === 0 ? (
-            <p className="mt-3 text-sm text-ink/55">The couple hasn&rsquo;t set their palettes yet.</p>
+            <p className="mt-3 text-sm text-ink/55">The hosts haven&rsquo;t set their palettes yet.</p>
           ) : (
             <ul className="mt-3 space-y-2">
               {paletteEntries.map((p) => (
@@ -3915,7 +4078,7 @@ function OverviewTab(props: {
               ))}
             </ul>
           )}
-          {isBooked || eventVendorId ? (
+          {isBooked && mayChange ? (
             <Link
               href={`/vendor-dashboard/clients/${eventId}/mood-board`}
               className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-mulberry hover:underline"
@@ -3967,7 +4130,7 @@ function OverviewTab(props: {
           </p>
         ) : (
           <p className="mt-2 text-xs text-ink/45">
-            Once the couple publishes their floor plan, you&rsquo;ll be able to view it here.
+            Once the hosts publish their floor plan, you&rsquo;ll be able to view it here.
           </p>
         )}
       </Card>
@@ -3981,7 +4144,7 @@ function OverviewTab(props: {
           <span>
             <span className="block text-sm font-semibold">Add to their editorial ✨</span>
             <span className="mt-0.5 block text-sm text-ink/65">
-              You&rsquo;re the couple&rsquo;s recommended pick — add up to 3 photos and 3 short clips of
+              You&rsquo;re the hosts&rsquo; recommended pick — add up to 3 photos and 3 short clips of
               your work, credited to you on their front-page story. {storyAddsUntilWords(editorialEligibility.gate)}
             </span>
           </span>
@@ -4005,9 +4168,9 @@ function OverviewTab(props: {
             <span className="block text-sm font-semibold">Add to their editorial ✨</span>
             <span className="mt-0.5 block text-sm text-ink/65">
               {editorialEligibility.isDisputed
-                ? `${brief.event.display_name ?? 'The couple'} reported a problem with the delivery. Once that’s sorted out, you can add a photo or a 5-second clip to their story.`
+                ? `${brief.event.display_name ?? 'The hosts'} reported a problem with the delivery. Once that’s sorted out, you can add a photo or a 5-second clip to their story.`
                 : storyAddsOpensWords(editorialEligibility.gate) ??
-                  `Once ${brief.event.display_name ?? 'the couple'} marks your service complete, you can add a photo or a 5-second clip to their story — credited to you on their front-page editorial.`}
+                  `Once ${brief.event.display_name ?? 'the hosts'} marks your service complete, you can add a photo or a 5-second clip to their story — credited to you on their front-page editorial.`}
             </span>
           </span>
         </ShopCard>
@@ -4080,7 +4243,7 @@ function OverviewTab(props: {
                 <CheckCircle2 aria-hidden className="h-5 w-5 shrink-0 text-success-600" strokeWidth={1.75} />
                 <span className="text-ink/75">
                   <span className="font-medium text-ink">Payment confirmed.</span> You&rsquo;ve confirmed
-                  you received the couple&rsquo;s payment — their date is locked in.
+                  you received the hosts&rsquo; payment — their date is locked in.
                 </span>
               </div>
               {/* ── THE RECEIPT, BIG ENOUGH TO JUDGE (owner, live, 2026-09-20) ──
@@ -4095,7 +4258,7 @@ function OverviewTab(props: {
               {completion?.deposit_proof_url ? (
                 <ProofImage
                   url={completion.deposit_proof_url}
-                  alt="The payment proof this couple sent"
+                  alt="The payment proof this client sent"
                   className="pl-8"
                 />
               ) : null}
@@ -4113,12 +4276,12 @@ function OverviewTab(props: {
             */
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="text-sm text-ink/70">
-                <span className="font-medium text-ink">You said this never reached you.</span> They
+                <span className="font-medium text-ink">The shop said this never arrived.</span> They
                 were told, and their own record of paying was kept.
                 {completion?.deposit_decline_reason ? (
                   <>
                     {' '}
-                    Your words: &ldquo;{completion.deposit_decline_reason}&rdquo;
+                    The shop&rsquo;s words: &ldquo;{completion.deposit_decline_reason}&rdquo;
                   </>
                 ) : null}
               {/* ── THE RECEIPT, BIG ENOUGH TO JUDGE (owner, live, 2026-09-20) ──
@@ -4133,7 +4296,7 @@ function OverviewTab(props: {
                 {completion?.deposit_proof_url ? (
                   <ProofImage
                     url={completion.deposit_proof_url}
-                    alt="What this couple sent as proof"
+                    alt="What this client sent as proof"
                     className="mt-2"
                   />
                 ) : null}
@@ -4153,8 +4316,8 @@ function OverviewTab(props: {
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-ink/70">
-                <span className="font-medium text-ink">A couple recorded a payment.</span> The date is
-                held for you. Confirm you received it to lock it in.
+                <span className="font-medium text-ink">A client recorded a payment.</span> The date is
+                held for you. Confirm that it reached the shop to lock it in.
               {/* ── THE RECEIPT, BIG ENOUGH TO JUDGE (owner, live, 2026-09-20) ──
                   This was the words "View proof" and nothing else, on the one
                   screen where a supplier decides whether a couple's money
@@ -4167,12 +4330,13 @@ function OverviewTab(props: {
                 {completion?.deposit_proof_url ? (
                   <ProofImage
                     url={completion.deposit_proof_url}
-                    alt="The payment proof this couple sent"
+                    alt="The payment proof this client sent"
                     className="mt-2"
                   />
                 ) : null}
               </div>
               <div className="flex flex-col items-stretch gap-2 sm:items-end">
+                <CheckFirst className="text-sm text-ink/70" />
                 <NotThroughForm action={vendorAcknowledgeDeposit}>
                   <input type="hidden" name="event_id" value={eventId} />
                   <input type="hidden" name="vendor_id" value={eventVendorId} />
@@ -4220,6 +4384,7 @@ function OverviewTab(props: {
         <VendorCompletionCard
           eventId={eventId}
           stage={completionStage}
+          reported={reportedProblem}
           notice={typeof search.completed === 'string' ? search.completed : null}
         />
       ) : null}
@@ -4231,7 +4396,7 @@ function OverviewTab(props: {
             <Martini aria-hidden className="h-4 w-4 text-terracotta" /> Cocktail area
           </h2>
           <p className="mt-2 text-sm text-ink/65">
-            The couple opened up their cocktail / waiting area for you to arrange — place and move
+            The hosts opened up their cocktail / waiting area for you to arrange — place and move
             booths (and the room itself, if you&rsquo;re the stylist) right on their blueprint.
           </p>
           <Link
@@ -4247,7 +4412,7 @@ function OverviewTab(props: {
           poster belongs to the vendor's presence at the event, not to the
           cocktail room, so a vendor whose booth sits in the reception must be
           able to dress it — matching vendor_set_booth_poster's wider gate. */}
-      {isBooked ? (
+      {isBooked && worksTheDay ? (
         <BoothPosterCard
           eventId={eventId}
           vendorProfileId={vendorProfileId}
@@ -4259,14 +4424,14 @@ function OverviewTab(props: {
       {/* Booth Studio — the words on the booth, drawn in the couple's palette.
           Same reach as the poster (any BOOKED vendor, the RPC's own gate) and
           dark behind the same flag the 3D renderer reads. */}
-      {isBooked && boothStudioEnabled() ? (
+      {isBooked && worksTheDay && boothStudioEnabled() ? (
         <BoothStudioCard eventId={eventId} initial={boothStudioContent} />
       ) : null}
 
       {/* Papic Games — custom Photo Challenge authoring (booked-only). Self-gates
           on the flag + the vendor's Pro tier; renders nothing when off. */}
       {isBooked ? (
-        <VendorChallengeSection eventId={eventId} vendorProfileId={vendorProfileId} />
+        <VendorChallengeSection eventId={eventId} vendorProfileId={vendorProfileId} mayAsk={mayChange} />
       ) : null}
 
       {/* Your booth in THEIR 3D Plan (booked-only). The "unlock the 3D Plan for
@@ -4479,7 +4644,7 @@ function ScheduleTab(props: {
     changeFloor,
     search,
   } = props;
-  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
+  const changeRefused = floorFlagWords(search.change_order, 'ask') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept');
 
   // PRE-AGREEMENT (an inquiry, a shortlist row, or an outstanding ask). The
   // run-of-show itself is theirs from first contact (owner, 2026-09-20 —
@@ -4505,10 +4670,10 @@ function ScheduleTab(props: {
             </ul>
           </ShopCard>
         ) : (
-          <p className="text-sm text-ink/55">The couple hasn&rsquo;t built their run-of-show yet.</p>
+          <p className="text-sm text-ink/55">The hosts haven&rsquo;t built their run-of-show yet.</p>
         )}
         <p className="text-sm text-ink/55">
-          Proposing a call time, handovers and change requests open once this couple books you.
+          Proposing a call time, handovers and change requests open once this client books you.
         </p>
       </div>
     );
@@ -4551,7 +4716,7 @@ function ScheduleTab(props: {
           </div>
         ) : null}
 
-        {callTime && !callTimeAlreadyRequested ? (
+        {callTime && !callTimeAlreadyRequested && !supplierPart.timesBy ? (
           <div className="mt-3 rounded-xl border border-terracotta/30 bg-terracotta/5 px-3 py-2.5">
             <p className="text-sm">
               <span className="font-semibold">Suggested call time · {fmtTime(callTime.call_time)}</span>{' '}
@@ -4591,7 +4756,7 @@ function ScheduleTab(props: {
 
         {search.suggest === 'sent' ? (
           <p role="status" className="mt-3 rounded-lg bg-success-50 px-3 py-2 text-xs text-success-900">
-            Request sent — the couple (or their coordinator) will review it.
+            Request sent — the hosts (or their coordinator) will review it.
           </p>
         ) : null}
         {search.suggest === 'error' ? (
@@ -4625,13 +4790,13 @@ function ScheduleTab(props: {
             <PackageCheck aria-hidden className="h-4 w-4 text-terracotta" /> Deliver the handover
           </h3>
           <p className="mt-1 text-xs text-ink/55">
-            Send the couple their finished work — an album link, a sample/proof image, or a closing
+            Send the hosts their finished work — an album link, a sample/proof image, or a closing
             note. They confirm receipt, and can mark your booking delivered when they do.
           </p>
 
           {search.handover === 'sent' ? (
             <p role="status" className="mt-3 rounded-lg bg-success-50 px-3 py-2 text-xs text-success-900">
-              Handover sent — the couple will confirm receipt.
+              Handover sent — the hosts will confirm receipt.
             </p>
           ) : null}
           {search.handover && search.handover !== 'sent' ? (
@@ -4769,7 +4934,7 @@ function ScheduleTab(props: {
 
           {search.change_order === 'sent' || search.change_order_resp === 'ok' ? (
             <p className="mb-3 rounded-lg bg-success-50 px-3 py-2 text-xs text-success-700">
-              Done — the couple has been notified.
+              Done — the hosts have been notified.
             </p>
           ) : null}
           {changeRefused || search.change_order === 'error' || search.change_order_resp === 'error' ? (
@@ -4779,7 +4944,7 @@ function ScheduleTab(props: {
           ) : null}
 
           <p className="mb-3 text-sm text-ink/65">
-            Added or dropped something after booking? Log a change order — the couple accepts or
+            Added or dropped something after booking? Log a change order — the hosts accept or
             declines, and an accepted change updates their budget. Setnayan never holds the money.
           </p>
 
@@ -4824,7 +4989,7 @@ function ScheduleTab(props: {
                   />
                 </label>
               </div>
-              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor, 'shop')}</p> : null}
+              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor)}</p> : null}
               <label className="block text-xs font-medium text-ink/70">
                 Due date <span className="text-ink/40">(optional)</span>
                 <input
@@ -4839,12 +5004,12 @@ function ScheduleTab(props: {
                   name="description"
                   rows={2}
                   maxLength={2000}
-                  placeholder="Anything the couple should know"
+                  placeholder="Anything the hosts should know"
                   className="mt-1 w-full rounded-lg border border-ink/15 bg-raised px-3 py-2 text-sm text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
                 />
               </label>
               <SubmitButton className="button-primary" pendingLabel="Sending…">
-                Send to couple
+                Send to the hosts
               </SubmitButton>
             </StayForm>
           </details>
@@ -4852,7 +5017,7 @@ function ScheduleTab(props: {
           {!changeOrdersMeasured ? (
             <p role="alert" className="text-xs text-ink/70">
               <strong className="text-ink">We couldn&rsquo;t load change orders.</strong>{' '}
-              If the couple has raised one, it is not shown here — reload before
+              If the hosts have raised one, it is not shown here — reload before
               treating this as settled.
             </p>
           ) : changeOrders.length === 0 ? (
@@ -4879,7 +5044,7 @@ function ScheduleTab(props: {
                           </span>
                         </p>
                         <p className="text-[11px] text-ink/50">
-                          {isCoupleRaised ? 'Couple proposed' : 'You proposed'} · {fmtCODate(co.created_at)}
+                          {isCoupleRaised ? 'The hosts proposed' : 'You proposed'} · {fmtCODate(co.created_at)}
                           {co.proposed_due_date ? ` · due ${fmtCODate(co.proposed_due_date)}` : ''}
                         </p>
                         {co.description ? <p className="mt-1 text-xs text-ink/60">{co.description}</p> : null}

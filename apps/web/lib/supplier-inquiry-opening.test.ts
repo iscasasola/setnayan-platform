@@ -73,6 +73,19 @@ test('🔒 no profile’s opening names ANOTHER profile’s eventWord', () => {
   }
 });
 
+test('only two people at the centre say "our"; one person plans "a birthday"', () => {
+  const of = (eventWord: string, celebrantShape: string) =>
+    ({ ...GENERIC_PROFILE, terminology: { ...GENERIC_PROFILE.terminology, eventWord, celebrantShape } }) as EventTypeProfile;
+  for (const opts of [{}, { dated: false }, { dated: false, candidateDays: 'May 22, 2027' }, { over: true }]) {
+    assert.match(supplierInquiryBody(WEDDING_PROFILE, opts), /\b[Oo]ur wedding\b/);
+    const one = supplierInquiryBody(of('birthday', 'single'), opts);
+    assert.doesNotMatch(one, /\b(our|we)\b/i, one);
+  }
+  assert.match(supplierInquiryBody(of('birthday', 'single')), /^Hi! I'm planning a birthday and would love/);
+  assert.match(supplierInquiryBody(of('event', 'single')), /^Hi! I'm planning an event and /);
+  assert.match(supplierInquiryBody(of('anniversary', 'couple')), /^Hi! We're planning our anniversary and .* for our date\./);
+});
+
 test('⚖ the SOLEMN arm is drafted, not a noun swapped into the cheerful one', () => {
   /*
     `register: 'solemn'` is documented in the profile as "a TONE build across

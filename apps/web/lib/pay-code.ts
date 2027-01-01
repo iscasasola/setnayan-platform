@@ -40,6 +40,7 @@ export const PAY_CODE_ERRORS = {
   unchecked: PAY_CODE_UNCHECKED,
   empty: 'Type your code first.',
   settled: 'This one is already settled — a code can’t change it now.',
+  on_hold: 'This booking fee is on hold, so there is nothing to pay now.',
   permission: 'The couple has not approved payment handling for your access — ask them to re-invite you with payment permission.',
   sent: 'This one is already sent for checking — a code can’t change it now.',
   maya_open: 'Your Maya payment is already open at this price — finish it there.',

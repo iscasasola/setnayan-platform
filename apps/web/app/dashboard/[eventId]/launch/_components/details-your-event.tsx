@@ -18,7 +18,7 @@ import { PickSheetContext, pickOpensAsSheet } from '../../website/editor/_compon
 import { SP_ROWS_ROW } from '@/lib/maker-stage-room';
 import { FileUpload } from '@/app/_components/file-upload';
 import type { VenueChoice, VenuePinSource, VenueSlotKey } from '@/lib/event-venues';
-import { shopPinLine, venuePinDoor } from '@/lib/venue-pin-door';
+import { bookedPlaceLine, shopPinLine, venuePinDoor } from '@/lib/venue-pin-door';
 import { ManualVenuePin, ShopPinNote } from '../../_components/venue-pin-part';
 import { useStudioActions } from './studio-actions-context';
 import { sceneBackgroundPathPrefix } from '@/lib/scene-media-choices';
@@ -35,7 +35,10 @@ import {
 } from '@/lib/venue-picture-choice';
 import { NAME_STYLE_CHOICES, type NameStyle } from '@/lib/name-style';
 import { nameStyleDraftPatch } from '@/lib/name-style-save';
-import { coupleNameColumns, nameOrderOf } from '@/lib/typed-names';
+import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
+import { splitStoredName } from '@/lib/details-your-event';
+import { peopleNow, placesToSend, sentFromBase, type FromElsewhere, type SentFromBase } from '@/lib/sent-from-base';
+import { coupleNameColumns, nameOrderOf, storedPersonName } from '@/lib/typed-names';
 import type { DateClash } from '@/lib/date-fits-booked';
 import { DateClashNote } from './details-date-clash';
 import { TIME_TBA } from '@/lib/time-tba';
@@ -96,11 +99,23 @@ const NO_SECOND_RENDER = () => {};
  * every Maker pick use). The Maker then draws once with the draft laid on.
  * Resolves null when saved, else the reason in words.
  */
-async function draftFacts(eventId: string, events: Record<string, unknown>): Promise<string | null> {
+async function draftFacts(
+  eventId: string,
+  events: Record<string, unknown>,
+  /** 👥 A fact made of several boxes: what this screen last knew them to be (`lib/sent-from-base.ts`). */
+  from?: SentFromBase,
+  onElsewhere?: (e: FromElsewhere | null) => void,
+): Promise<string | null> {
   const fd = new FormData();
   fd.set('intent', 'save');
   fd.set('patch', JSON.stringify({ events }));
+  if (from) fd.set(MERGE_BASE_FIELD, JSON.stringify({ events: from.base(events) }));
   const r = await makerSave(() => hubDraftAction(eventId, fd), requestMakerRefresh);
+  if (r.ok && from) {
+    const stands = r.elsewhere ? { events: r.elsewhere.merged.events ?? {}, note: r.elsewhere.note } : null;
+    from.landed(events, stands?.events);
+    onElsewhere?.(stands);
+  }
   return r.ok ? null : r.error || 'That did not save. Nothing changed — please try again.';
 }
 
@@ -138,15 +153,29 @@ export function NamesEditor({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   /* 🔀 The order the stored name keeps, read once from what was read (owner 2026-10-21). */
-  const [order] = useState(() => nameOrderOf(storedName, initial[0].first, initial[1].first));
+  const [order, setOrder] = useState(() => nameOrderOf(storedName, initial[0].first, initial[1].first));
+  /* 👥 The other host may rename the other person meanwhile: the save says what it started from, and what stands is shown. */
+  const [from] = useState(() => sentFromBase({ ...coupleNameColumns(initial[0], initial[1], order), ...(storedName ? { display_name: storedName } : {}) }));
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
+  const shown = useRef<readonly [PersonName, PersonName]>([a, b]);
+  shown.current = [a, b];
 
   const save = () => {
     setError(null);
     // The Personalization writer's own composition, in the event's order; an all-blank form leaves the page's names alone.
     const events = coupleNameColumns(a, b, order);
+    if (from.same(events)) return;
     start(async () => {
       try {
-        const refused = await draftFacts(eventId, events);
+        const refused = await draftFacts(eventId, events, from, (e) => {
+          setElsewhere(e?.note ?? null);
+          if (!e) return;
+          const [na, nb] = peopleNow(shown.current, events, e.events, storedPersonName, splitStoredName);
+          setNameA(na);
+          setNameB(nb);
+          onNames?.(na, nb);
+          if (typeof e.events.display_name === 'string') setOrder(nameOrderOf(e.events.display_name, na.first, nb.first));
+        });
         if (refused) setError(refused);
       } catch {
         setError('That did not save. Nothing changed — please try again.');
@@ -188,6 +217,11 @@ export function NamesEditor({
     <section data-details-names="" className="flex flex-col gap-3">
       {row(people[0], a, setA)}
       {row(people[1], b, setB)}
+      {elsewhere ? (
+        <p role="status" className="text-xs text-ink/65">
+          {elsewhere}
+        </p>
+      ) : null}
       <AutoDraft watch={JSON.stringify([a, b])} pending={pending} error={error} onSave={save} />
     </section>
   );
@@ -575,6 +609,8 @@ export type VenueSlot = {
     pinFrom?: VenuePinSource | null;
     /** The booking (`event_vendors.vendor_id`) — the manual card's pin is saved through it. */
     vendorId?: string | null;
+    /** The typed place the guests read while this one has no address (`standingVenueBookings`). */
+    standsInstead?: string | null;
   } | null;
   /** The `events` columns this card's own details draft into (`HUB_DRAFT_VENUE_COLUMNS`). */
   columns: {
@@ -699,6 +735,10 @@ export function VenuesEditor({
   const ownDetails = (s: VenueSlot) => !s.booked || choices[s.slot]?.source === 'own';
   const typedSlots = slots.filter(ownDetails);
   const reception = slots.find((s) => s.slot === 'reception') ?? null;
+  /* 👥 ONE PLACE IS ONE THING: its name, address and pin are saved together, and only the place that was changed here is
+     sent — the other host may be setting the other one. What each place was when it was opened, then as last sent. */
+  const kept = useRef(values);
+  const keptCity = useRef(city ?? '');
   /* 📍 Where each card's pin is set (owner 2026-10-22, `lib/venue-pin-door.ts`): a shop's is the shop's in every mode. */
   const doorOf = (s: VenueSlot) => venuePinDoor(s.booked, ownDetails(s));
   const { saveManualVenuePin } = useStudioActions();
@@ -718,22 +758,27 @@ export function VenuesEditor({
 
   const save = () => {
     setError(null);
-    const events: Record<string, unknown> = {};
-    for (const s of typedSlots) {
-      const v = values[s.slot]!;
-      events[s.columns.name] = v.name.trim() || null;
-      events[s.columns.address] = v.address.trim() || null;
-      /* A shop's card sends no pin of the couple's — the guests' map follows the shop's own. */
-      if (doorOf(s) === 'shop') continue;
-      events[s.columns.lat] = v.pin?.lat ?? null;
-      events[s.columns.lng] = v.pin?.lng ?? null;
-    }
-    if (city !== null && cityValue && (cityPicked || cityValue !== city)) events.std_film_venue_city = cityValue;
+    /* A shop's card sends no pin of the couple's — the guests' map follows the shop's own. */
+    const { events, places: sending } = placesToSend(typedSlots, values, kept.current, (v) => doorOf(v) === 'shop');
+    if (city !== null && cityValue && cityValue !== keptCity.current) events.std_film_venue_city = cityValue;
+    if (Object.keys(events).length === 0) return;
+    const before = { places: Object.fromEntries(Object.keys(sending).map((k) => [k, kept.current[k]!])), city: keptCity.current };
+    kept.current = { ...kept.current, ...sending };
+    if ('std_film_venue_city' in events) keptCity.current = cityValue;
+    // Not saved: still changed here, so the next save sends it again.
+    const putBack = () => {
+      kept.current = { ...kept.current, ...before.places };
+      keptCity.current = before.city;
+    };
     start(async () => {
       try {
         const refused = await draftFacts(eventId, events);
-        if (refused) setError(refused);
+        if (refused) {
+          putBack();
+          setError(refused);
+        }
       } catch {
+        putBack();
         setError('That did not save. Nothing changed — please try again.');
       }
     });
@@ -770,7 +815,7 @@ export function VenuesEditor({
                   <p className="text-sm font-medium text-ink">{s.booked.name}</p>
                   {s.booked.address ? <p className="text-xs text-ink/65">{s.booked.address}</p> : null}
                   <p className="mt-1 text-[11.5px] text-ink/55">
-                    Booked · follows the booking{s.booked.pin && doorOf(s) !== 'shop' ? ' · pinned on the map' : ''}
+                    {bookedPlaceLine(s.booked.standsInstead, s.booked.pin !== null && doorOf(s) !== 'shop', doorOf(s) === 'manual' && !s.booked.address && !s.booked.pin ? s.booked.name : null)}
                   </p>
                   {doorOf(s) === 'shop' ? <ShopPinNote shop={s.booked.name} pinned={s.booked.pin != null} /> : null}
                 </div>
@@ -803,6 +848,7 @@ export function VenuesEditor({
                   initialPin={v.pin}
                   hideHints
                   onChange={(next) => edit(s.slot, next)}
+                  placeName={v.name}
                   pinLocked={doorOf(s) === 'shop' && s.booked ? shopPinLine(s.booked.name, s.booked.pin != null) : null}
                 />
               </>

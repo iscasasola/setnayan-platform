@@ -188,6 +188,7 @@ test('the scan reaches the shipped child editors (canary — an empty scan must 
  */
 const MAKER_ONLY_FIELDS = [
   'vendor_service_id', // the edit sheet of an existing card (commit's UPDATE path)
+  '{CARD_BASE_FIELD}', '{CARD_OPENED_FIELD}', // where an edit started — `lib/card-merge.ts` works the save out from it
   'return_to', //         a refusal lands back on the card
   'schedule_choice', //   Schedule — its own / shares one
   'addons_present', 'addon_label', 'addon_price', // Add-ons

@@ -46,6 +46,7 @@ import type { PortfolioUploadFacts } from '@/lib/portfolio-upload-facts';
 import { REQUIRED_DOC_COUNT } from '@/lib/vendor-verification';
 import { buildTodayV2 } from '@/app/vendor-dashboard/_components/today-v2-assemble';
 import { readTodayAside } from '@/lib/today-aside';
+import { pickedClient } from '@/lib/picked-client.fixture';
 
 /** The lab's Upload door: the real picker and uploader, on a lab shop with an empty portfolio (an upload here asks the
  *  dev server for a presign and is refused — the lab writes nothing). */
@@ -356,19 +357,7 @@ const SUPS: Record<EasySupplier, Sup> = {
 /** 📥 The lab shop's own Setnayan page — what its step-6 code opens (`myPageUrl`, never the root slug). */
 export const LAB_SHOP_QR_URL = myPageUrl('https://www.setnayan.com', 'titanena');
 
-const LAB_CLIENT = {
-  eventId: 'lab-rs',
-  vendorProfileId: 'lab-shop',
-  viewerUserId: 'lab-user',
-  threadId: 'lab-thread',
-  eventName: 'Reyes & Santos wedding',
-  stage: 'booked' as const,
-  isBooked: true,
-  feeUnlocked: true,
-  money: true,
-  eventVendorId: 'lab-ev',
-  eventDate: '2026-11-08',
-};
+const LAB_CLIENT = pickedClient({ eventId: 'lab-rs', vendorProfileId: 'lab-shop', viewerUserId: 'lab-user', threadId: 'lab-thread', eventVendorId: 'lab-ev' });
 
 /** 🗂 The two picked-client page bodies this lane owns, on v113's own sample (Reyes & Santos). */
 function ClientPagesLab({ page }: { page: 'payment' | 'files' }) {
@@ -627,6 +616,7 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
               rail: firstSteps,
               checklist: businessProfileChecklist(null).items.map((it) => ({ ...it, ok: it.key === 'logo' ? !logoNext && Boolean(rail) : Boolean(rail || logoNext) })),
               alertsOn: false,
+              pay: sup.payout,
             })
           : null,
       })
@@ -681,6 +671,7 @@ function sinceOf(c: WhatsNewCard): string {
     case 'quote_draft':
     case 'contract_draft':
     case 'dispute':
+    case 'report':
     case 'mark_complete':
       return c.createdAt;
     case 'lock_request':
@@ -689,6 +680,7 @@ function sinceOf(c: WhatsNewCard): string {
       return c.requestedAt;
     case 'date_change':
     case 'change_order':
+    case 'booking_end':
       return c.askedAt;
     case 'lock':
     case 'later_payment':

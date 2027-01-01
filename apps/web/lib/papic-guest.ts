@@ -576,15 +576,20 @@ export async function fetchGuestQuota(
  * return 0` reads as careful code and states an absence nobody measured.
  * Callers that genuinely cannot show a caveat may still `?? 0`; they are then
  * choosing the zero, in the open, at the call site.
+ *
+ * `shownOnly` leaves out what is hidden. A photo its own guest deleted keeps an empty, hidden row on purpose
+ * (25 Dec 2026), so a page that says how many photos there ARE passes it; "has anyone shot yet?" does not.
  */
 export async function countEventGuestCaptures(
   supabase: SupabaseClient,
   eventId: string,
+  { shownOnly = false }: { shownOnly?: boolean } = {},
 ): Promise<number | null> {
-  const { count, error } = await supabase
+  const all = supabase
     .from('papic_guest_captures')
     .select('id', { count: 'exact', head: true })
     .eq('event_id', eventId);
+  const { count, error } = await (shownOnly ? all.is('hidden_at', null) : all);
   if (error) {
     logQueryError(
       'countEventGuestCaptures',

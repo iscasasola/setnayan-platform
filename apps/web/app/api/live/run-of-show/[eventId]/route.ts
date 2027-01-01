@@ -47,7 +47,7 @@ async function guestLines(eventId: string): Promise<RunOfShowBlock[]> {
   });
   const read = anon
     .from('event_schedule_blocks')
-    .select('block_id, label, start_at, end_at, run_state, actual_start_at, block_type, is_public')
+    .select('block_id, label, start_at, end_at, run_state, actual_start_at, sort_order, parent_block_id, block_type, is_public')
     .eq('event_id', eventId);
   const { data, error } = await onlyWhatGuestsMaySee(read).order('start_at', { ascending: true }).order('sort_order', { ascending: true });
   // A refused read throws: nothing is remembered, and this phone is answered 503 (it keeps what it shows).
@@ -68,6 +68,8 @@ async function guestLines(eventId: string): Promise<RunOfShowBlock[]> {
     location: placeOf.get(b.block_id as string) ?? null,
     run_state: (b.run_state as RunState) ?? 'upcoming',
     actual_start_at: (b.actual_start_at as string | null) ?? null,
+    sort_order: (b.sort_order as number | null) ?? null,
+    parent_block_id: (b.parent_block_id as string | null) ?? null,
     block_type: (b.block_type as string | null) ?? '',
     is_public: (b.is_public as boolean | null) ?? true,
   }));

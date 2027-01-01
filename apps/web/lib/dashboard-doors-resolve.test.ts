@@ -20,7 +20,6 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from './strip-comments';
 import { papicCrewPosterHref, papicCardHref } from './papic-home-href';
 import { COUPLE_RECORD_FIELD_FORWARD, coupleRecordFieldForward } from './record-field-couple-forward';
-import { isDetailsItemKey } from './maker-details-items';
 import { dayPapicView, type HomeService } from './home-first-screen';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -107,21 +106,16 @@ test('every Details-field door drawn OUTSIDE the record has a couple forward (th
   }
 });
 
-test('the papic-answer forward opens the Maker’s Papic answer — the papic_on switch — or the Papic card head in Memories', () => {
+test('the papic-answer forward opens the Papic card in Memories, whose head is the live papic_on switch', () => {
   const day = dayPapicView('off', { key: 'papic', name: 'Papic', status: '' } satisfies HomeService, E);
   assert.equal(day.kind, 'say');
   const door = (day as { door: { href: string } | null }).door!.href;
   const row = /\/details\/field\/([^/?#]+)/.exec(door)?.[1];
   assert.ok(row, `the day-of "Switch on" door is ${door}`);
 
-  const maker = coupleRecordFieldForward(E, row, true)!;
-  assert.ok(eventPageFor(maker), `${maker} is no page`);
-  const item = new URL(maker, 'https://x').searchParams.get('item');
-  assert.ok(isDetailsItemKey(item), `${maker} names no Maker item`);
-  const parts = stripComments(read(join(DASH, 'launch', '_components', 'details-answers-parts.tsx')));
-  assert.match(parts, new RegExp(`editors\\.${item}\\s*=\\s*<AnswerPicker[^>]*column="papic_on"`), `the Maker item ${item} is not the papic_on switch`);
-
-  const home = coupleRecordFieldForward(E, row, false)!;
+  // 🐞 It opened the Maker's Papic item for an event with a Hub; the Maker has had no page for that item since Studio went
+  // (10 Nov 2026), so "Switch on" landed on the Hub's first scene (whole-event walk, 30 Dec 2026). One door for all now.
+  const home = coupleRecordFieldForward(E, row)!;
   assert.ok(eventPageFor(home), `${home} is no page`);
   // Papic's card lives in Memories since THE ONE BUILD (2026-11-08) — the door lands there, and the card carries the head.
   assert.match(home, /\/memories\?papic=open#papic$/, `${home} does not open the Papic card in Memories`);

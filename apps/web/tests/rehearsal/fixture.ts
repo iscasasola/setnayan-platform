@@ -107,6 +107,8 @@ export const WHOLE_EVENT = {
     couple: { email: 'whole-couple@rehearsal.test', fullName: 'Marco Villareal' },
     supplier: { email: 'whole-supplier@rehearsal.test', fullName: 'Paz Ocampo' },
     coordinator: { email: 'whole-coordinator@rehearsal.test', fullName: 'Tina Salonga' },
+    /** Sells a package; nobody on the event has met them. */
+    caterer: { email: 'whole-caterer@rehearsal.test', fullName: 'Nena Robles' },
     /** On the Setnayan team, with the payments desk only: they record the couple's payment for a plan. */
     team: { email: 'whole-team@rehearsal.test', fullName: 'Luz Abad' },
   },
@@ -126,7 +128,13 @@ export const WHOLE_EVENT = {
       id: '5a5a5a5a-0000-4000-8000-0000000000a2', cardId: '5c5c5c5c-0000-4000-8000-0000000000a2',
       name: 'Whole Event Coordination', slug: 'whole-event-coordination', category: 'planner_coordinator', cardTitle: 'On the day coordination', pricePhp: 20000,
     },
+    caterer: {
+      id: '5a5a5a5a-0000-4000-8000-0000000000a3', cardId: '5c5c5c5c-0000-4000-8000-0000000000a3',
+      name: 'Whole Event Kitchen', slug: 'whole-event-kitchen', category: 'catering', cardTitle: 'Dinner service', pricePhp: 40000,
+    },
   },
+  /** The caterer's one package: two lines, no choices to make. */
+  package: { id: '5b5b5b5b-0000-4000-8000-0000000000a3', name: 'Whole dinner package', pricePhp: 60000, lines: ['Plated dinner', 'Dessert table'] },
   /** What a booked coordinator's seat opens (`COORDINATOR_AREAS`), held equal by the seed's own db test. */
   coordinatorAreas: {
     guest_list: 'edit', seat_plan: 'edit', schedule: 'edit', vendors: 'edit', invitations: 'edit', mood_board: 'edit',

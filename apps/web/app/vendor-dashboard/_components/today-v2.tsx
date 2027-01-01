@@ -8,6 +8,8 @@ import {
   DateChangeBody,
   DeleteRequestBody,
   DisputeBody,
+  BookingEndAskBody,
+  ReportBody,
   InquiryBody,
   LaterPaymentBody,
   LockBody,
@@ -143,6 +145,17 @@ function ScreenBody({ card, a, todayIso, onDesk }: { card: WhatsNewCard; a: Toda
           </div>
         </>
       );
+    case 'booking_end':
+      return <BookingEndAskBody card={card} />;
+    case 'report':
+      return (
+        <>
+          <ReportBody card={card} />
+          <div className="mt-3">
+            <TodayAsideButton rowKey={card.id} how="gotIt" label="Got it" onDesk={onDesk} todayIso={todayIso} />
+          </div>
+        </>
+      );
     case 'dispute':
       return <DisputeBody card={card} />;
     default:
@@ -262,6 +275,7 @@ function EventRow({ event, urgency }: { event: TodayEventDay; urgency: TodayUrge
       rowKey={`event-${event.id}`}
       title={w.label}
       line={`${urgency.word} · ${w.line}`}
+      lineWrap="all"
       lead={<RowIcon name="calendar" />}
       urgency={urgency.level}
       attrs={{ 'data-today-event-day': event.id }}

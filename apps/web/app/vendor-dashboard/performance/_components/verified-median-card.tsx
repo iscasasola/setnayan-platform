@@ -36,7 +36,7 @@ export function VerifiedMedianCard({ data }: { data: VendorVerifiedMedian }) {
       <div className="flex items-center justify-between gap-3">
         <InfoTip label="Your price, verified by your bookings" labelAs="h2" labelClassName={SECTION_LABEL} align="start">
           The median of the prices you&apos;ve declared on your locked bookings. This is the &quot;typical price&quot;
-          couples see on your page — it moves only when your real bookings move.
+          clients see on your page — it moves only when your real bookings move.
         </InfoTip>
         <Badge tone="wait">Soon</Badge>
       </div>

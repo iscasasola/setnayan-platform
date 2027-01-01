@@ -90,7 +90,7 @@ test('4 · somebody the fee is not billed to never lands on its pay page: the cl
 test('5 · what that answer says: booked, with whom, who pays, and no door to pay', () => {
   const said = lockAnswerFor(lockAgreeNotice('ok', { feePayer: 'Nena Cruz', bookedWith: 'Ana & Miguel', feeHeld: lockAgreeFeeHeld(LOCK_AGREE_FEE_THEIRS) }), false);
   assert.equal(said?.tone, 'ok');
-  assert.equal(said?.text, 'You’re booked with Ana & Miguel. The couple has been told. Nena Cruz pays the booking fee, not you.');
+  assert.equal(said?.text, 'You’re booked with Ana & Miguel. The hosts have been told. Nena Cruz pays the booking fee, not you.');
   assert.equal(said?.door, undefined);
   // No name to read: the role.
   assert.match(lockAgreeNotice('ok', { feePayer: SHOP_FEE_PAYER, bookedWith: null })?.text ?? '', /^You’re booked\. .* The shop’s owner pays the booking fee, not you\.$/);

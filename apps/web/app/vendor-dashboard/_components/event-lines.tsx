@@ -43,11 +43,11 @@ export function EventLinesBody({ lines }: { lines: EventLines }) {
       <Facts
         cells={[
           { k: 'Event type', v: unread ? null : (lines.type ?? 'Not set yet') },
-          { k: 'Celebrant', v: unread ? null : (lines.celebrant ?? 'Not named yet') },
+          ...(lines.namesNobody && !lines.celebrant && !unread ? [] : [{ k: 'Celebrant', v: unread ? null : (lines.celebrant ?? 'Not named yet') }]),
         ]}
       />
 
-      <Section title="Hosted by" tip="Everyone hosting this event — the couple, every co-host, and the coordinator once one is booked. The one marked “Asked you” first messaged your shop — your main contact.">
+      <Section title="Hosted by" tip="Everyone hosting this event — every host and co-host, and the coordinator once one is booked. The one marked “Asked you” first messaged your shop — your main contact.">
         {lines.hosts === null ? (
           <Unread what="who hosts this" />
         ) : lines.hosts.length === 0 ? (

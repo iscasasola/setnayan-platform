@@ -160,9 +160,9 @@ export const NOISE: readonly Noise[] = [
   },
   {
     id: 'storage-stub',
-    why: 'file storage points at a port nothing listens on (R2_PUBLIC_URL = 127.0.0.1:54330), so no picture loads',
-    console: /127\.0\.0\.1:54330|net::ERR_CONNECTION_REFUSED/,
-    url: /^https?:\/\/127\.0\.0\.1:54330\/|\/_next\/image\?url=(https?%3A%2F%2F127\.0\.0\.1%3A54330|https?%3A%2F%2F(?!localhost|127\.0\.0\.1))/i,
+    why: 'file storage points at a port nothing listens on (R2_PUBLIC_URL = 127.0.0.1:24330), so no picture loads',
+    console: /127\.0\.0\.1:24330|net::ERR_CONNECTION_REFUSED/,
+    url: /^https?:\/\/127\.0\.0\.1:24330\/|\/_next\/image\?url=(https?%3A%2F%2F127\.0\.0\.1%3A24330|https?%3A%2F%2F(?!localhost|127\.0\.0\.1))/i,
   },
   {
     id: 'navigation-cut',

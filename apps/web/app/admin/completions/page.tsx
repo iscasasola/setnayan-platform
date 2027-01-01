@@ -10,6 +10,8 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 import { ReadFailed } from '../_components/read-failed';
 
+import Link from 'next/link';
+import { settledBookingsOf, type OpenReportRow } from '@/lib/booking-report.server';
 import { requireAdmin } from '@/lib/admin/require-admin';
 export const metadata = { title: 'Completions · Admin' };
 
@@ -176,6 +178,22 @@ export default async function AdminCompletionsPage() {
     return ad - bd;
   });
 
+  // Marked complete here while a report about the booking is still open: it is settled on Disputes, and must not be forgotten.
+  const { data: openReports, error: openError } = await admin
+    .from('vendor_disputes')
+    .select('dispute_id, public_id, vendor_profile_id, event_vendor_id, event_id, order:orders!vendor_disputes_order_id_fkey(event_id)')
+    .eq('status', 'open')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (openError) logQueryError('AdminCompletionsPage (open reports)', openError);
+  const open = ((openReports ?? []) as unknown as Array<OpenReportRow & { public_id: string; order: { event_id: string | null } | null }>).map((r) => ({ ...r, event_id: r.event_id ?? r.order?.event_id ?? null }));
+  const settled = await settledBookingsOf(admin, open);
+  const stillOpen = open.filter((r) => settled.get(r.dispute_id) === 'team');
+  const stillOpenLine =
+    stillOpen.length === 1
+      ? 'A report about a booking marked complete here is still open.'
+      : `${stillOpen.length} reports about bookings marked complete here are still open.`;
+
   // `null` when nothing was counted — "0 open disputes" over a refused read is
   // the same lie in a smaller box.
   const disputedCount = evRows ? attention.filter((r) => r.reason === 'disputed').length : null;
@@ -198,6 +216,15 @@ export default async function AdminCompletionsPage() {
       {eventError ? (
         <div className="mb-4">
           <ReadFailed what="the event dates, so any row that is only overdue by date may be missing from this list" />
+        </div>
+      ) : null}
+
+      {stillOpen.length > 0 ? (
+        <div role="status" className="mb-4 rounded-lg bg-[var(--sn-warning-soft)] px-4 py-3 text-sn-md text-[color:var(--sn-warning)]" data-reports-still-open={stillOpen.length}>
+          <p>{stillOpenLine}</p>
+          <Link href="/admin/disputes" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">
+            {stillOpen.length === 1 ? `Settle ${stillOpen[0]!.public_id} on Disputes` : 'Settle them on Disputes'}
+          </Link>
         </div>
       ) : null}
 

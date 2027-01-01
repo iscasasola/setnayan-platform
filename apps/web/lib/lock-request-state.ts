@@ -32,6 +32,8 @@ export type LockRequestState =
   | 'declined'
   /** The couple withdrew — or a rival was confirmed in the same category. */
   | 'cancelled'
+  /** It was booked, and that booking ended (both agreed, Setnayan ended it, or an agreed booking was undone). */
+  | 'ended'
   /** Nobody answered inside the window. */
   | 'expired'
   /** A real booking. */
@@ -40,6 +42,12 @@ export type LockRequestState =
 export type LockRequestRow = {
   status: string | null;
   lock_request_state: string | null;
+  /**
+   * Only for telling an ask taken back from a booking that ended; the state still comes first. Leave them out and both read
+   * 'cancelled'. An ask made after the yes is a new round, so an older yes says nothing about it.
+   */
+  lock_agreed_at?: string | null;
+  lock_requested_at?: string | null;
 };
 
 /**
@@ -64,7 +72,7 @@ export function lockRequestStateOf(row: LockRequestRow, enabled: boolean): LockR
     case 'declined':
       return 'declined';
     case 'cancelled':
-      return 'cancelled';
+      return row.lock_agreed_at && !(row.lock_requested_at && Date.parse(row.lock_requested_at) > Date.parse(row.lock_agreed_at)) ? 'ended' : 'cancelled';
     case 'expired':
       return 'expired';
     case 'agreed':

@@ -44,6 +44,39 @@ const BOOK_TASK_TO_PLAN_GROUPS: Record<string, readonly string[]> = {
   book_bridal_car: ['bridal_car'],
   book_reception_music: ['music_entertainment'],
   order_cake: ['cake'],
+  /* 🎂 THE OTHER EVENTS' OWN TASKS (`lib/checklist-event-type-defs.ts`): the same booking, under that type's key. Only a
+     wedding's keys stood here, so a debut with its caterer booked kept "Book your caterer" open and its plan at 0%.
+     A task asking for TWO things ("venue & caterer", "gown & escort attire") stays with the host's own tick. */
+  debut_venue: ['reception_venue'],
+  debut_catering: ['catering'],
+  debut_photo: ['photography'],
+  debut_hmua: ['hair_makeup'],
+  debut_host: ['host_mc'],
+  debut_lights_sounds: ['lights_sound'],
+  bday_venue: ['reception_venue'],
+  bday_catering: ['catering'],
+  bday_cake: ['cake'],
+  bday_entertainment: ['host_mc', 'music_entertainment'],
+  bday_photo: ['photography'],
+  christ_photo: ['photography'],
+  christ_cake: ['cake'],
+  corp_venue: ['reception_venue'],
+  corp_catering: ['catering'],
+  corp_host: ['host_mc'],
+  corp_photo: ['photography'],
+  tourn_venue: ['reception_venue'],
+  tourn_catering: ['catering'],
+  gr_venue: ['reception_venue'],
+  gr_catering: ['catering'],
+  gr_photo: ['photography'],
+  travel_accommodation: ['accommodation'],
+  celeb_venue: ['reception_venue'],
+  celeb_catering: ['catering'],
+  celeb_photo: ['photography'],
+  celeb_host: ['host_mc'],
+  fun_funeral_home: ['farewell_home'],
+  fun_food: ['catering'],
+  fun_flowers: ['florals_decor'],
 };
 
 /**
@@ -54,6 +87,8 @@ const BOOK_TASK_TO_PLAN_GROUPS: Record<string, readonly string[]> = {
  */
 const BOOK_TASK_CATEGORY_OVERRIDE: Record<string, readonly string[]> = {
   book_reception_music: ['band_dj'],
+  // "Book entertainment (host, clown, magician, or band/DJ)" — a church choir or a quartet is none of them.
+  bday_entertainment: ['host_emcee', 'band_dj'],
 };
 
 /** vendor_category values that count as "booked" for each book_* task. */
@@ -69,6 +104,17 @@ const BOOK_TASK_CATEGORIES: Record<string, ReadonlySet<string>> = Object.fromEnt
     return [taskKey, cats];
   }),
 );
+
+/**
+ * The other events' own tasks that say the same as a wedding's milestone: done when that one is. "Confirm your final
+ * headcount" is the hosts pressing Lock guest list (the wedding's "guest_list").
+ */
+const SAME_MILESTONE: Record<string, readonly string[]> = {
+  set_budget: ['debut_budget', 'bday_budget', 'christ_budget', 'corp_budget', 'tourn_budget', 'gr_budget', 'travel_budget', 'celeb_budget'],
+  draft_guest_list: ['debut_guest_list', 'bday_guest_list', 'christ_guest_list', 'gr_guest_list', 'celeb_guest_list'],
+  guest_list: ['debut_final_headcount', 'bday_final_headcount', 'christ_final_headcount', 'corp_headcount', 'gr_final_headcount', 'celeb_final_headcount'],
+  lock_theme: ['debut_theme', 'bday_theme'],
+};
 
 /**
  * Structural completion signals the reconcile derives from the event's data.
@@ -147,6 +193,9 @@ export function computeSatisfiedChecklistKeys(signals: ChecklistSignals): Set<st
   if (signals.psaReceived) done.add('psa_cenomar');
   if (signals.datesNamed) done.add('shortlist_dates');
   if (signals.dateStatusLocked) done.add('set_date');
+  for (const [milestone, same] of Object.entries(SAME_MILESTONE)) {
+    if (done.has(milestone)) for (const key of same) done.add(key);
+  }
 
   return done;
 }
@@ -167,4 +216,5 @@ export const AUTO_COMPLETABLE_KEYS: ReadonlySet<string> = new Set<string>([
   'psa_cenomar',
   'shortlist_dates',
   'set_date',
+  ...Object.values(SAME_MILESTONE).flat(),
 ]);

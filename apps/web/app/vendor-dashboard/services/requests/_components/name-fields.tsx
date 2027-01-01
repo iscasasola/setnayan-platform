@@ -47,7 +47,7 @@ export function RequestNameForm({
         check={(t) => serviceNameProblem(t)}
         fieldName="proposed_label"
         onKeep={(t) => setLabel(t)}
-        note="2–80 characters. The words a couple would search."
+        note="2–80 characters. The words a client would search."
         data="request-label"
       />
       <TypedRow

@@ -10,6 +10,7 @@
  * Pure — the page reads, this decides the words. The database answers the same question for the supplier's yes
  * (`vendor_card_halls_on`) and for the booking path; this is how the screen says it.
  */
+import { BOOKED_DATE_HELD_LINE } from './booking-ask-words';
 import { blockClosesDay, type DayPart, type RepeatRule } from './not-available';
 
 export type Hall = { poolId: string; name: string; capacity: number; seated: number | null; standing: number | null };
@@ -38,6 +39,8 @@ export function hallGuests(h: Pick<Hall, 'seated' | 'standing'>): string {
 }
 
 /** What each hall holds on the day — its bookings (Setnayan + outside) and whether it is taken. */
+const AGREED_KEY = 'agreed:';
+
 export function hallsOnDay(
   day: string,
   halls: readonly Hall[],
@@ -55,10 +58,18 @@ export function hallsOnDay(
       (b) => (b.source === 'manual' || b.source === 'synced_calendar') && (b.poolId === null || b.poolId === hall.poolId) && blockClosesDay(b, day),
     );
     const closedBy = closure ? (closure.label?.trim() && closure.label.trim() !== 'Unavailable' ? closure.label.trim() : 'Not available') : null;
+    // A closed day refuses every service, so "full from the yes" says nothing about this hall: it is not available.
+    if (closure) used.splice(0, used.length, ...used.filter((b) => !b.eventId.startsWith(AGREED_KEY)));
     const full = used.length >= Math.max(1, hall.capacity);
     const takenBy: TakenBy | null = full ? 'booked' : closure?.held ? 'held' : closure ? 'not available' : null;
     return { hall, used, closedBy, taken: takenBy !== null, takenBy };
   });
+}
+
+/** 🔢 A hall full from the yes on, with no paid booking on it yet, is booked (`lib/agreed-full-days.ts`): no name is given. */
+export function withAgreedHalls(bookings: readonly HallBooking[], full: readonly { poolId: string }[]): HallBooking[] {
+  const extra = full.filter((f) => !bookings.some((b) => b.poolId === f.poolId)).map((f) => ({ poolId: f.poolId, eventId: `${AGREED_KEY}${f.poolId}`, title: BOOKED_DATE_HELD_LINE }));
+  return [...bookings, ...extra];
 }
 
 /** A day the shop holds is not free: it closes its halls as a day off does, in the hold's own words. */

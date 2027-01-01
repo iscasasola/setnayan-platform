@@ -102,11 +102,11 @@ export function PricingBasisEditor({
        switch shows THAT basis's figure. */
     const [field, value, help] =
       basis === 'fixed'
-        ? (['starting_price_php', defaults.starting_price_php, 'Whole pesos — couples see it as “from”.'] as const)
+        ? (['starting_price_php', defaults.starting_price_php, 'Whole pesos — clients see it as “from”.'] as const)
         : basis === 'per_pax'
           ? (['per_pax_price_php', defaults.per_pax_price_php, isCrewMeals ? 'Your per-meal rate.' : 'Your per-head rate.'] as const)
           : basis === 'per_unit'
-            ? (['unit_base_php', defaults.unit_base_php ?? null, 'Covers the initial number. Couples see it as “from”.'] as const)
+            ? (['unit_base_php', defaults.unit_base_php ?? null, 'Covers the initial number. Clients see it as “from”.'] as const)
             : (['hour_base_php', defaults.hour_base_php, 'Covers your minimum hours (set under Price · more).'] as const);
     return (
       <>
@@ -143,7 +143,7 @@ export function PricingBasisEditor({
       return start.trim() !== '' && Number.isFinite(s0) && Number(x) <= s0 ? `Must be more than the ${startLabel}.` : null;
     };
     const maxRow = (name: string) => (
-      <TypedRow key="price_max" name={name} about={{ title: name, words: `Saved for later: couples don’t see it yet and bookings are not held to it. Empty = no limit. Must be more than the ${startLabel}.` }} value={v(defaults.price_max)} empty="No limit" inputMode="numeric" check={maxCheck} fieldName="price_max" onKeep={() => undefined} data="price-max" attrs={{ 'data-maker-price-field': 'price_max' }} />
+      <TypedRow key="price_max" name={name} about={{ title: name, words: `Saved for later: clients don’t see it yet and bookings are not held to it. Empty = no limit. Must be more than the ${startLabel}.` }} value={v(defaults.price_max)} empty="No limit" inputMode="numeric" check={maxCheck} fieldName="price_max" onKeep={() => undefined} data="price-max" attrs={{ 'data-maker-price-field': 'price_max' }} />
     );
     if (basis === 'per_unit') {
       const w = unitWord(custom ? word : null);
@@ -151,7 +151,7 @@ export function PricingBasisEditor({
       return (
         <>
           {custom ? (
-            <TypedRow key="unit_word" name="Charge per" about={{ title: 'Charge per', words: 'What you charge per — chair, table, set. Couples see “per chair”.' }} value={word} maxLength={24} required check={wordCheck} fieldName="unit_word" onType={setWord} onKeep={(t) => { setWord(t.trim()); return undefined; }} data="price-unit-word" attrs={{ 'data-maker-price-field': 'unit_word' }} />
+            <TypedRow key="unit_word" name="Charge per" about={{ title: 'Charge per', words: 'What you charge per — chair, table, set. Clients see “per chair”.' }} value={word} maxLength={24} required check={wordCheck} fieldName="unit_word" onType={setWord} onKeep={(t) => { setWord(t.trim()); return undefined; }} data="price-unit-word" attrs={{ 'data-maker-price-field': 'unit_word' }} />
           ) : null}
           <TypedRow key="initial_units" name={custom ? 'Initial number' : 'Initial units'} about={{ title: custom ? 'Initial number' : 'Initial units', words: `How many ${w === 'unit' ? 'units' : w} the base price covers.` }} value={v(defaults.initial_units)} empty="Add" inputMode="numeric" required check={count} fieldName="initial_units" onType={setStart} onKeep={(t) => { setStart(t); return undefined; }} data="price-initial-units" attrs={{ 'data-maker-price-field': 'initial_units' }} />
           <TypedRow key="extra_unit_php" name={`Each extra ${w}`} about={{ title: `Each extra ${w}`, words: 'Fills in by itself (base price ÷ the initial number). You can change it.' }} value={v(defaults.extra_unit_php)} amount empty="Fills in by itself" fieldName="extra_unit_php" onKeep={() => undefined} data="price-extra-unit" attrs={{ 'data-maker-price-field': 'extra_unit_php' }} />
@@ -187,7 +187,7 @@ export function PricingBasisEditor({
       <div className="space-y-2">
         <input type="hidden" name="pricing_basis" value={basis} />
         {basis === 'fixed' ? (
-          <PField label="From (PHP)" id={`${idPrefix}-price`} help="Whole pesos — couples see it as “from”.">
+          <PField label="From (PHP)" id={`${idPrefix}-price`} help="Whole pesos — clients see it as “from”.">
             <input id={`${idPrefix}-price`} name="starting_price_php" type="number" min={0} step={1} defaultValue={defaults.starting_price_php ?? ''} className="input-field" />
           </PField>
         ) : basis === 'per_pax' ? (
@@ -195,7 +195,7 @@ export function PricingBasisEditor({
             <input id={`${idPrefix}-perpax`} name="per_pax_price_php" type="number" min={0} step={1} defaultValue={defaults.per_pax_price_php ?? ''} className="input-field" />
           </PField>
         ) : basis === 'per_unit' ? (
-          <PField label="Base price (PHP)" id={`${idPrefix}-unitbase`} help="Covers the initial units. Couples see it as “from”.">
+          <PField label="Base price (PHP)" id={`${idPrefix}-unitbase`} help="Covers the initial units. Clients see it as “from”.">
             <input id={`${idPrefix}-unitbase`} name="unit_base_php" type="number" min={1} step={1} defaultValue={defaults.unit_base_php ?? ''} className="input-field" />
           </PField>
         ) : (
@@ -379,7 +379,7 @@ export function IncludedFlags({
             {mealIncluded ? <input type="hidden" name="crew_meal_included" value="on" /> : null}
             <ChosenRow
               name="Crew meal"
-              about={{ title: 'Crew meal', words: 'Client provides = the couple feeds your crew (added to their budget).' }}
+              about={{ title: 'Crew meal', words: 'Client provides = the client feeds your crew (added to their budget).' }}
               value={mealIncluded ? 'included' : 'client'}
               options={[
                 { key: 'client', label: 'Client provides' },
@@ -425,7 +425,7 @@ export function IncludedFlags({
       ) : (
         <label className="flex items-center gap-2 text-sm" style={{ color: 'var(--m-slate)' }}>
           <input type="checkbox" name="crew_meal_included" defaultChecked={defaults.crew_meal_included} className="h-4 w-4 cursor-pointer accent-[var(--m-ink)]" />
-          <span>Crew meal included <span style={{ color: 'var(--m-slate-3)' }}>— off = couple provides it (added to their budget)</span></span>
+          <span>Crew meal included <span style={{ color: 'var(--m-slate-3)' }}>— off = client provides it (added to their budget)</span></span>
         </label>
       )}
       <label className="flex items-center gap-2 text-sm" style={{ color: 'var(--m-slate)' }}>

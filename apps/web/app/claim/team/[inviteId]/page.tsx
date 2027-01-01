@@ -2,14 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Home } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
+import { DisplayNameField } from '@/app/signup/you/_components/display-name-field';
+import { createClient } from '@/lib/supabase/server';
 import { DoorActions, DoorNotice, DoorShell } from '@/app/_components/door/door-shell';
 import { LinkNotActive } from '@/app/_components/door/link-not-active';
 import { StayForm } from '@/app/_components/stay-form';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ActionButton } from '@/components/action-button';
 import { actionButtonClass } from '@/components/action-button-class';
-import { VENDOR_DUTY_LINE } from '@/lib/vendor-duties';
-import { maskedEmail, teamInvitePath, whatTheRoleOpens } from '@/lib/team-invites';
+import { VENDOR_DUTY_FOR_YOU } from '@/lib/vendor-duties';
+import { hasNoName, maskedEmail, teamInvitePath, whatTheRoleOpens } from '@/lib/team-invites';
 import { inviteEndsOn, readTeamInvite } from '@/lib/team-invites.server';
 import { inviteVendorTeamMember } from '@/app/vendor-dashboard/team/actions';
 
@@ -75,6 +77,8 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
   }
 
   const masked = maskedEmail(invite.email);
+  // Somebody without a name would stand on the team, and before the clients, as an email address. A failed read asks nothing.
+  const nameless = mine && user ? await hasNoName(await createClient(), user.id) : false;
   const facts: Array<[string, string]> = [
     ['For', masked],
     ['Shop', invite.shopName],
@@ -91,7 +95,9 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
           ? 'Confirm your email first. Open the email we sent you when you signed up, then come back here.'
           : said === 'failed'
             ? 'Your answer did not go through. Please try again.'
-            : null;
+            : said === 'name'
+              ? 'Type your name first, then press Yes again.'
+              : null;
 
   return (
     <DoorShell eyebrow="Team invite" title={`${invite.shopName} asks you to join their team`} sub="You join only if you say yes.">
@@ -106,7 +112,7 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
           ))}
         </dl>
         <div className="text-sn-lg text-ink/75" data-team-invite-opens="">
-          <p>{VENDOR_DUTY_LINE[invite.duty]}. This role opens:</p>
+          <p>{VENDOR_DUTY_FOR_YOU[invite.duty].line}. This role opens:</p>
           <ul className="mt-1 list-disc pl-5">
             {whatTheRoleOpens(invite.duty).map((what) => (
               <li key={what}>{what}</li>
@@ -124,6 +130,11 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
                   <input type="hidden" name="invite_id" value={invite.id} />
                   <input type="hidden" name="seen_duty" value={invite.duty} />
                   <input type="hidden" name="seen_branch" value={invite.branchId ?? ''} />
+                  {step === 'yes' && nameless ? (
+                    <div className="mb-3" data-team-invite-name="">
+                      <DisplayNameField initial="" />
+                    </div>
+                  ) : null}
                   <SubmitButton className={actionButtonClass(step === 'yes' ? 'brand' : 'neutral', { main: step === 'yes', extra: '!h-11 w-full' })} pendingLabel={step === 'yes' ? 'Joining…' : 'Sending…'}>
                     {step === 'yes' ? 'Yes, join the team' : 'No, thank you'}
                   </SubmitButton>

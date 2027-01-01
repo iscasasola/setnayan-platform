@@ -20,6 +20,7 @@ import {
 } from '@/app/_components/template-rows';
 import { FeeRowMore } from './fee-row-more';
 import { readSuppliersToReview } from '@/lib/admin/suppliers-to-review.server';
+import { HeldFeesSection, type HeldFee } from './held-fees-section';
 import { PaidFeesSection } from './paid-fees-section';
 import { ReviewMinForm } from './review-min-form';
 import { BookingsOpenForm } from './bookings-open-form';
@@ -84,6 +85,9 @@ type ChargeRow = {
   event_id: string;
   event_vendor_id: string | null;
   work_credit_id: string | null;
+  off_check_at: string | null;
+  off_check_answer: string | null;
+  off_check_ask_id: string | null;
 };
 
 const num = (v: number | string | null): number => (v == null ? 0 : Number(v));
@@ -100,7 +104,7 @@ export default async function AdminBookingFeesPage() {
   const { data, error } = await admin
     .from('booking_fee_charges')
     .select(
-      'charge_id, public_id, amount_charged_centavos, proposal_amount_centavos, status, created_at, vendor_profile_id, event_id, event_vendor_id, work_credit_id',
+      'charge_id, public_id, amount_charged_centavos, proposal_amount_centavos, status, created_at, vendor_profile_id, event_id, event_vendor_id, work_credit_id, off_check_at, off_check_answer, off_check_ask_id',
     )
     .eq('status', 'pending')
     .order('created_at', { ascending: true })
@@ -108,7 +112,10 @@ export default async function AdminBookingFeesPage() {
 
   if (error) logQueryError('admin/booking-fees', error);
 
-  const charges = (data ?? []) as ChargeRow[];
+  const everyCharge = (data ?? []) as ChargeRow[];
+  // On hold is not owed: it stands in its own section, out of this list and its total.
+  const onHold = everyCharge.filter((c) => c.off_check_at !== null && c.off_check_answer === null);
+  const charges = everyCharge.filter((c) => !onHold.includes(c));
 
   // 🪤 A FAILED READ IS NOT AN EMPTY LIST. Saying "nobody owes anything" when
   // the query errored is a positive claim about money, and the reader cannot
@@ -126,8 +133,8 @@ export default async function AdminBookingFeesPage() {
   // accusation about money.
   let billingUnread = false;
 
-  if (charges.length > 0) {
-    const vendorIds = [...new Set(charges.map((c) => c.vendor_profile_id))];
+  if (everyCharge.length > 0) {
+    const vendorIds = [...new Set(everyCharge.map((c) => c.vendor_profile_id))];
     const { data: vendors, error: vendorsErr } = await admin
       .from('vendor_profiles')
       .select('vendor_profile_id, business_name')
@@ -139,7 +146,7 @@ export default async function AdminBookingFeesPage() {
 
     // Has the vendor actually sent anything? The fee's order is keyed on the
     // charge, so this is an exact join, not a guess.
-    const keys = charges.map((c) => bookingFeeLockServiceKey(c.charge_id));
+    const keys = everyCharge.map((c) => bookingFeeLockServiceKey(c.charge_id));
     const { data: orders, error: ordersErr } = await admin
       .from('orders')
       .select('order_id, public_id, service_key, requested_total_php, confirmed_total_php')
@@ -240,6 +247,22 @@ export default async function AdminBookingFeesPage() {
   const withProof = charges.filter(
     (c) => paidRefs.get(bookingFeeLockServiceKey(c.charge_id))?.hasProof,
   ).length;
+
+  // One booking, one answer: a fee and its top-up are one row.
+  const held = new Map<string, HeldFee>();
+  for (const c of onHold) {
+    const pay = paidRefs.get(bookingFeeLockServiceKey(c.charge_id));
+    const at = c.off_check_ask_id ?? c.charge_id;
+    const before = held.get(at);
+    held.set(at, {
+      chargeId: before?.chargeId ?? c.charge_id,
+      supplier: vendorNames.get(c.vendor_profile_id) ?? 'A supplier',
+      eventId: c.event_id,
+      centavos: (before?.centavos ?? 0) + owedOf(c),
+      since: c.off_check_at!,
+      paymentHref: before?.paymentHref ?? (pay?.hasProof ? `/admin/payments?filter=all&q=${encodeURIComponent(pay.orderPublicId ?? c.public_id ?? '')}` : null),
+    });
+  }
 
   const owedLabel = `${formatCentavosPhp(owedTotal)} on ${charges.length} ${charges.length === 1 ? 'booking' : 'bookings'}`;
 
@@ -388,6 +411,8 @@ export default async function AdminBookingFeesPage() {
           </TemplateRows>
         ) : null}
       </TemplateSection>
+
+      <HeldFeesSection admin={admin} fees={[...held.values()]} unread={billingUnread} />
 
       <PaidFeesSection admin={admin} />
 

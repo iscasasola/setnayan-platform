@@ -71,7 +71,8 @@ import { GuestAccessControl } from './guest-access-control';
 import { GuestSeatDoors } from './guest-seat-doors';
 import { FormRow } from '@/app/_components/form-row';
 import { accessWordFor, cardAccessView } from '@/lib/guest-access';
-import { THIS_IS_ME_REFUSAL_COPY } from '@/lib/creator-couple-row';
+import { GUEST_CARD_ERROR_COPY } from './guest-card-refusals';
+import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 import type { GuestCardData } from './guest-card-data';
 import { inviteGuestByEmailAction, releaseGuestClaim, updateGuest } from '../[guestId]/actions';
 import { invitationLinkOn } from '@/lib/invitation-link';
@@ -174,37 +175,8 @@ const CARD_RSVP_WORDS: Record<RsvpStatus, string> = RSVP_LIST_WORDS;
    first load (guest card opens fast, 2026-10-28). Re-exported here: every surface still reads them from the card. */
 export { GuestCardAvatar, guestCardEyebrow, guestCardNick, guestCardReply, guestCardTitle } from './guest-card-head';
 
-export const GUEST_CARD_ERROR_COPY: Record<string, string> = {
-  missing_name: 'Please enter both first and last name.',
-  // ✉ "Invited to ▾" (owner 2026-11-02) — a guest is on at least one part of the day.
-  invited_to_none: 'Keep at least one part of the day ticked — to take them off the list, use Delete.',
-  invited_to_failed: 'Which parts they are invited to could not be saved just now — the rest was saved. Please try again.',
-  missing_side: 'Choose which side this guest is on.',
-  missing_group: 'Choose a group category for this guest.',
-  invalid_role: 'Invalid role selection.',
-  invalid_rsvp: 'Invalid RSVP status.',
-  invalid_meal: 'Invalid meal preference.',
-  // "Give this spot to someone else" (guestId/actions.ts giveSpotToSomeoneElse).
-  swap_replied: 'Only a guest who has not replied can give their spot away — this guest already answered.',
-  swap_needs_name: 'Type the name of the person taking the spot.',
-  swap_after_day: 'The day has passed — this spot can no longer be given away.',
-  swap_failed: 'The spot could not be given away just now — nothing was changed. Please try again.',
-  // "Unlink" (lib/seat-unlink.ts).
-  unlink_not_allowed: 'Only the hosts can unlink an account from an invitation.',
-  unlink_nothing_linked: 'No account holds this invitation — there is nothing to unlink.',
-  unlink_holds_access:
-    'That account is a Co-host or helper through this guest. Set their Access back to None first, then unlink. (On the bride, groom or celebrant row a Co-host cannot be removed here — ask Setnayan support.)',
-  unlink_failed: 'The account could not be unlinked just now — nothing was changed. Please try again.',
-  // The card's Table dropdown (updateGuest › syncCardTable).
-  seat_failed: 'The table could not be changed just now — the rest was saved. Please try again.',
-  // 🔒 #17: the seat is locked in the seat plan (the words are `SEAT_LOCKED_WORDS`, lib/seat-list-drop.ts).
-  seat_locked: 'Locked · Unlock to move',
-  // ⋯ › New QR (releaseGuestClaim › newGuestQr).
-  new_qr_failed: 'A new QR could not be made just now — the old one still works. Please try again.',
-  new_qr_rate_limited: 'This QR was already replaced 3 times in the last 24 hours — try again later.',
-  // 🪪 "This is me" (releaseGuestClaim › thisIsMe › claim_my_couple_row).
-  ...THIS_IS_ME_REFUSAL_COPY,
-};
+/** What the card says for a refusal — in its own module, so the action can answer with the same words. */
+export { GUEST_CARD_ERROR_COPY };
 
 /**
  * The three writes the card's own forms post — the SHIPPED server actions, bound to this guest, unless a page hands others in.
@@ -214,8 +186,8 @@ export const GUEST_CARD_ERROR_COPY: Record<string, string> = {
 export type GuestCardActions = {
   /** A QUIET save (the autosave's) RETURNS `{ refused }` for a refusal; every other post redirects, as before. */
   update: (formData: FormData) => void | { refused: string } | Promise<void | { refused: string }>;
-  release: (formData: FormData) => void | Promise<void>;
-  partnerLink: () => void | Promise<void>;
+  release: (formData: FormData) => void | Promise<unknown>;
+  partnerLink: () => void | Promise<unknown>;
 };
 
 export function GuestCardBody({
@@ -662,11 +634,11 @@ export function GuestCardBody({
                       one action, in place — it attaches the creator's membership to
                       this row (claim_my_couple_row re-checks everything). */}
                   {offersThisIsMe ? (
-                    <form action={releaseAction} data-this-is-me="">
+                    <SafeForm action={releaseAction} data-this-is-me="">
                       <input type="hidden" name="this_is_me" value="1" />
                       <input type="hidden" name="return_to" value={returnTo} />
                       <K.Submit pendingLabel="Saving…">This is me</K.Submit>
-                    </form>
+                    </SafeForm>
                   ) : null}
                 </div>
               );
@@ -1219,9 +1191,9 @@ export function GuestCardBody({
                lib/seat-link-approval.ts). Never offered while linked. */
             canManageAccess && !linkedAccount && guest.email ? (
               <div className="space-y-2 border-t border-ink/10 pt-3">
-                <form action={partnerLinkAction} data-partner-sign-in="">
+                <SafeForm action={partnerLinkAction} data-partner-sign-in="">
                   <K.Submit pendingLabel="Sending…">{`Send ${guest.first_name} their sign-in link`}</K.Submit>
-                </form>
+                </SafeForm>
               </div>
             ) : null
           ) : (

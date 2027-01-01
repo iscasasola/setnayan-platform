@@ -56,7 +56,7 @@ test('3 · a failed search is never "no guests" — the action fails closed, the
   const failAt = find.indexOf('if (error) {');
   const emptyAt = find.indexOf('guests: []');
   assert.ok(failAt > 0 && emptyAt > failAt, 'the refusal must be handled before any empty answer');
-  assert.match(find.slice(failAt, emptyAt), /return \{ ok: false, error: findRefusalWords\(/);
+  assert.match(find.slice(failAt, emptyAt), /return \{ ok: false, error: await findRefusalFor\(/);
 
   for (const state of ['idle', 'searching', 'found', 'failed']) assert.match(SHEET, new RegExp(`state: '${state}'`));
   // Failed: the reason + Try again, as an alert; the "nobody" line is drawn only for a search that answered.

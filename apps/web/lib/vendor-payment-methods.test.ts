@@ -16,7 +16,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isVendorProActive } from './vendor-payment-methods';
+import { readFileSync } from 'node:fs';
+import { isVendorProActive, payMethodName } from './vendor-payment-methods';
 
 type Row = { tier_state: string | null; tier_expires_at: string | null };
 
@@ -108,4 +109,14 @@ test('fails closed on a query error or missing rows', async () => {
   assert.equal(await isVendorProActive(err.client, 'u'), false);
   const empty = stubClient([]);
   assert.equal(await isVendorProActive(empty.client, 'u'), false);
+});
+
+test('a way to pay without a label is named by its bank, its site or its kind, never by nothing', () => {
+  assert.equal(payMethodName({ label: ' Main ', provider: 'BDO', method_type: 'bank' }), 'Main');
+  assert.equal(payMethodName({ label: '', provider: 'BDO', method_type: 'bank' }), 'BDO');
+  assert.equal(payMethodName({ label: '  ', provider: null, link_domain: 'pay.example.com', method_type: 'link' }), 'pay.example.com');
+  assert.equal(payMethodName({ label: null, provider: ' ', method_type: 'qr' }), 'QR code');
+  const couple = readFileSync('lib/vendor-payment-methods.server.ts', 'utf8');
+  assert.equal((couple.match(/label: payMethodName\(m\),/g) ?? []).length, 2, 'the pay sheet and the quote');
+  assert.doesNotMatch(couple, /label: m\.label/);
 });

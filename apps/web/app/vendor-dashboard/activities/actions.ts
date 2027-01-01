@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { shopListRefusal } from '@/lib/vendor-role';
 
 /**
  * The emcee's activity catalogue — write actions.
@@ -38,6 +39,8 @@ async function ensureProfile() {
   if (!user) redirect('/login?next=/vendor-dashboard/activities');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  const notYours = await shopListRefusal(supabase, user.id, profile.vendor_profile_id, 'segments');
+  if (notYours) back({ error: notYours });
   return { supabase, profile };
 }
 
@@ -94,7 +97,7 @@ export async function updateActivity(formData: FormData) {
 
   // No vendor filter here on purpose: `vendor_activities_owner_write` is the
   // boundary, so another vendor's id simply matches zero rows.
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_activities')
     .update({
       label: label.slice(0, 80),
@@ -103,8 +106,9 @@ export async function updateActivity(formData: FormData) {
       block_type: String(formData.get('block_type') ?? 'program'),
       updated_at: new Date().toISOString(),
     })
-    .eq('activity_id', activityId);
-  if (error) back({ error: 'Could not update that segment.' });
+    .eq('activity_id', activityId)
+    .select('activity_id');
+  if (error || !data?.length) back({ error: 'Could not update that segment.' });
 
   revalidatePath(BASE);
   back({ saved: true });
@@ -121,11 +125,12 @@ export async function toggleActivityOffered(formData: FormData) {
   const next = String(formData.get('is_offered') ?? '') === 'true';
   if (!activityId) back({ error: 'Missing segment.' });
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('vendor_activities')
     .update({ is_offered: next, updated_at: new Date().toISOString() })
-    .eq('activity_id', activityId);
-  if (error) back({ error: 'Could not change that segment.' });
+    .eq('activity_id', activityId)
+    .select('activity_id');
+  if (error || !data?.length) back({ error: 'Could not change that segment.' });
 
   revalidatePath(BASE);
   back({ saved: true });
@@ -154,14 +159,10 @@ export async function reorderActivity(formData: FormData) {
   // without a temporary and this list is small by nature.
   const a = rows[i]!;
   const b = rows[j]!;
-  await supabase
-    .from('vendor_activities')
-    .update({ display_order: b.display_order })
-    .eq('activity_id', a.activity_id);
-  await supabase
-    .from('vendor_activities')
-    .update({ display_order: a.display_order })
-    .eq('activity_id', b.activity_id);
+  for (const [id, display_order] of [[a.activity_id, b.display_order], [b.activity_id, a.display_order]] as const) {
+    const moved = await supabase.from('vendor_activities').update({ display_order }).eq('activity_id', id).select('activity_id');
+    if (moved.error || !moved.data?.length) back({ error: 'Could not move that segment. Please try again.' });
+  }
 
   revalidatePath(BASE);
   back({ saved: true });

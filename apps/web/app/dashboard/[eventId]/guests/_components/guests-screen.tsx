@@ -285,6 +285,8 @@ export type GuestsScreenProps = {
   replyAsk?: boolean;
   /** `?gshow=requests` — open on the requests. */
   initialAsking?: boolean;
+  /** The hosts locked the list (`guestListIsClosed`): guests can no longer reply, so nobody is nudged for an answer. */
+  listLocked?: boolean;
   /** 🪪 People whose printed word waits on Woman or Man (`needsWomanOrMan`) — the List's "N people need…" row. */
   titlesWaiting?: TitleWaitingPerson[];
   /** The map's root — the couple's names. */
@@ -424,6 +426,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     requestsInPlace = false,
     replyAsk = false,
     initialAsking = false,
+    listLocked = false,
     titlesWaiting = [],
     rootLabel,
     initialQuery = '',
@@ -2273,7 +2276,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
           noReply={needNoReply.map(needRow)}
           asking={requests > 0 ? { count: requests, href: `/dashboard/${eventId}/guests/claims`, onOpen: requestsInPlace ? openAsking : null } : null}
           sendAction={sendDoor}
-          nudgeHref={writesOff ? null : sendRunHref(eventId, needNoReply.map((g) => g.guest_id))}
+          nudgeHref={writesOff || listLocked ? null : sendRunHref(eventId, needNoReply.map((g) => g.guest_id))}
           onSeeAll={pickReply}
           onOpen={openCard}
         />
@@ -2294,6 +2297,13 @@ export function GuestsScreen(props: GuestsScreenProps) {
         <div className={`${styles.lab} ${styles.found}`} data-search-found="" aria-live="polite">
           <Count value={visible.length} id="gs-found" /> found
         </div>
+      ) : null}
+      {/* 🪑 "No seat yet" with nobody in it: said, never a blank page (all seated by "Seat everyone for me" left the list
+          empty with no word, 1 Jan 2027). */}
+      {replyFilter === 'noseat' && !q && !empty && visible.length === 0 ? (
+        <p className={styles.empty} data-everyone-seated="">
+          {shownStats.yes > 0 ? 'Everyone who is coming has a seat.' : 'Nobody has said yes yet.'}
+        </p>
       ) : null}
       {(empty && !q ? [] : sections).map((sec) => {
         const opened = isOpen(sec.key);
@@ -2555,7 +2565,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
             {setup && !editingSeats && !onPlan ? (
               <MenuSettingsButton menu="guests" open={settingsOpen} onOpenChange={openSettings} tour="guests-setup">
                 {props.info ? (
-                  <div className="flex min-h-11 items-center justify-between gap-3" data-guests-info="">
+                  <div className="flex min-h-11 items-center justify-between gap-3 px-4" data-guests-info="">
                     <span className="text-sn-base text-ink">Help with this page</span>
                     {props.info}
                   </div>

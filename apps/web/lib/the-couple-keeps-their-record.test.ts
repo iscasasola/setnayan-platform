@@ -104,7 +104,7 @@ test('re-sending clears the refusal, or the question never comes back', () => {
 test('the supplier’s card reports their answer instead of asking again', () => {
   const page = read(SUPPLIER_CARD);
   assert.match(page, /depositDeclined \? \(/, 'the refused state is not drawn');
-  assert.match(page, /You said this never reached you/, 'the card does not say what they answered');
+  assert.match(page, /The shop said this never arrived/, 'the card does not say what they answered');
   assert.match(
     page,
     /It arrived after all/,

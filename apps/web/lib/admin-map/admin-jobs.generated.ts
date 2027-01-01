@@ -2191,6 +2191,7 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "ownerPath": "/admin/force-majeure",
     "resolvedPath": "/admin/force-majeure",
     "fields": [
+      "booking_end",
       "flag_id",
       "action",
       "resolution_notes"

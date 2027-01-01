@@ -56,8 +56,8 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments } from '@/lib/booked-by-payment';
-import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { BOOKED_BY_PAYMENT_EMBED, isHandAdded, withEmbeddedPayments } from '@/lib/booked-by-payment';
+import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from '@/lib/booked-status';
 import { PUBLIC_R2_BUCKET } from '@/lib/r2-client-ref';
 import { isPubliclyVisible } from '@/lib/vendor-visibility';
 
@@ -665,7 +665,7 @@ export async function loadVenueBookings(
     const { data, error } = await admin
       .from('event_vendors')
       .select(
-        `vendor_id, category, status, vendor_name, updated_at, manual_vendor_id, source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id, ${BOOKED_BY_PAYMENT_EMBED}`,
+        'vendor_id, category, status, vendor_name, updated_at, manual_vendor_id, source_venue_directory_id, marketplace_vendor_id, linked_vendor_profile_id',
       )
       .eq('event_id', eventId)
       .is('archived_at', null)
@@ -676,7 +676,24 @@ export async function loadVenueBookings(
 
     // Pick first, then look up the location of just the (at most two) winners.
     // 💸 A venue the hosts added by hand is booked once a payment is logged (owner 2026-10-20), and no longer when it is taken back.
-    const rows = withEmbeddedPayments(data as unknown as VenueBookingRows);
+    // ⚡ Payments are asked for only where one could decide: a hand-added venue that isn't booked, in a slot nobody is booked for.
+    // The select above stays as it is, so the guest page goes on remembering it under the event's stamp (`event-shared-reads.ts`);
+    // this one is never remembered, because a payment doesn't move the stamp.
+    const stored = data as unknown as VenueBookingRows;
+    const held = pickVenueBookingRows(stored);
+    const open = stored.filter((r) => !isBookedStatus(r.status) && isHandAdded(r) && clean(r.vendor_name) && !(isCeremony(r.category) ? held.ceremony : held.reception));
+    let rows: VenueBookingRow[] = stored;
+    if (open.length > 0) {
+      const paid = await admin
+        .from('event_vendors')
+        .select(`vendor_id, ${BOOKED_BY_PAYMENT_EMBED}`)
+        .eq('event_id', eventId)
+        .in('vendor_id', open.map((r) => r.vendor_id));
+      if (paid.error) console.error('[supabase-error] lib/event-venues.ts · from:event_vendors.select(payments)', paid.error);
+      if (paid.error) onRefused?.();
+      const facts = new Map(((paid.data ?? []) as unknown as VenueBookingRows).map((r) => [r.vendor_id, r]));
+      rows = withEmbeddedPayments(stored.map((r) => ({ ...r, ...(facts.get(r.vendor_id) ?? {}) })));
+    }
     const won = pickVenueBookingRows(rows);
     const winners = [won.ceremony, won.reception].filter((r): r is VenueBookingRow => r != null);
     const ids = (f: (r: VenueBookingRow) => (string | null | undefined)[]) => [

@@ -202,3 +202,30 @@ test('the hosts read which place their guests see while a paid one has no addres
   assert.equal(bookedPlaceLine(null, false, 'Lake House'), 'Guests see “Lake House” without an address. Add it here.');
   assert.equal(bookedPlaceLine(null, true), 'Booked · follows the booking · pinned on the map');
 });
+
+/* ⚡ The guest page opens hundreds of times at once (`guest-page-reads.test.ts`). It remembers the bookings under the event's stamp; a
+   payment doesn't move that stamp, so payments are asked for each time, and only where one could make a venue the place. */
+test('a page asks for payments only where one could decide', async () => {
+  const sent = async (id: string) => {
+    fill();
+    await readShopPlaces(`${id} 0`, unlocked);
+    return reads.filter((t) => t === 'event_vendors').length;
+  };
+  for (const id of ['typed only', 'booked', 'a shop of ours, with its own address', 'Enter your own', 'a shop found on Setnayan is booked by its yes, not by a payment', 'a paid venue beside a confirmed one'])
+    assert.equal(await sent(id), 1, id);
+  for (const id of ['a hand-added venue with a logged payment', 'a payment the supplier says never arrived', 'an archived row, a considered one and another category']) assert.equal(await sent(id), 2, id);
+});
+
+test('the bookings are remembered until they change; the payments never are', async () => {
+  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  const { sharedReadFor } = require('./event-shared-reads') as typeof import('./event-shared-reads');
+  const { BOOKED_BY_PAYMENT_EMBED } = require('./booked-by-payment') as typeof import('./booked-by-payment');
+  const id = '11111111-1111-4111-8111-111111111111';
+  const remembered = (select: string) => sharedReadFor({ method: 'GET', url: `https://x/rest/v1/event_vendors?${new URLSearchParams({ select, event_id: `eq.${id}` })}`, headers: new Headers() }, id, 1) !== null;
+  const page = readFileSync(`${__dirname}/event-venues.ts`, 'utf8');
+  const first = /\.from\('event_vendors'\)\s*\.select\(\s*'([^']+)'/.exec(page);
+  assert.ok(first, 'the first read is a plain list of columns');
+  assert.equal(remembered(first[1]!), true);
+  assert.match(page, /\.select\(`vendor_id, \$\{BOOKED_BY_PAYMENT_EMBED\}`\)/);
+  assert.equal(remembered(`vendor_id, ${BOOKED_BY_PAYMENT_EMBED}`), false, 'a remembered payment would show an old place');
+});

@@ -210,6 +210,10 @@ test('added by hand and paid before a price is typed: counted as paid, never "pa
   assert.ok(m.warnings.some((w) => w.code === 'committed_without_price' && w.vendorId === 'g'), 'the list keeps them, with no agreed total yet');
   assert.ok(!m.warnings.some((w) => w.code === 'overpaid_vendor' || w.code === 'payment_without_commitment'));
   invariantHolds(m, 'paid before a price');
+  // ₱0 typed as the price (a friend's gift) is a price: nothing is owed, and it is not "no agreed total yet".
+  const gift = computeEventMoney(base({ vendors: [vendor({ ...row, total_cost_php: 0 })], payments: pay }));
+  assert.equal(gift.overpaid, 5000);
+  assert.ok(!gift.warnings.some((w) => w.code === 'committed_without_price'));
   // With a price, more than it is still said.
   const over = computeEventMoney(base({ vendors: [vendor({ ...row, total_cost_php: 4000 })], payments: pay }));
   assert.equal(over.overpaid, 1000);

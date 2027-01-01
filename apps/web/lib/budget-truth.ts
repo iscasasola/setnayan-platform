@@ -1294,7 +1294,8 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     // ✍️ A supplier added by hand, paid before any price was typed (walk, 1 Jan 2027: "₱5,000 paid past what was agreed"
     // where nothing was agreed): booked by that payment, with no total yet, as a shop booked without one.
     const noPriceTyped =
-      isCommitted && !v.marketplace_vendor_id && !(v as { package_role?: string | null }).package_role && !isPackageAnchor && vendorLines.length === 0 && vendorPaidC > 0;
+      isCommitted && !v.marketplace_vendor_id && !(v as { package_role?: string | null }).package_role && !isPackageAnchor && vendorLines.length === 0 && vendorPaidC > 0 &&
+      v.total_cost_php == null; // ₱0 typed as the price (a friend's gift) is a price
     const unpriced = noTotal || noPriceTyped;
     if (!isCommitted || unpriced) {
       const estC = vendorLines.reduce((acc, l) => acc + l.amountC, 0);

@@ -228,7 +228,7 @@ export function VendorItemizationCard({
   /* ✍️ PAID, AND NO PRICE TYPED (walk, 1 Jan 2027): a supplier added by hand with ₱5,000 logged and no price read "Budget
      ₱0 · Overpaid by ₱5,000". Nothing was agreed to overpay. Lines and prices go on as before; only the words change. */
   const noPriceTyped =
-    !noAgreedTotal && lineItemsMeasured && vendor.marketplace_vendor_id === null && !vendor.event_vendor_package_id && itemizedTotal === 0 && summary.lineItems.length === 0;
+    !noAgreedTotal && lineItemsMeasured && vendor.marketplace_vendor_id === null && !vendor.event_vendor_package_id && vendor.total_cost_php == null && itemizedTotal === 0 && summary.lineItems.length === 0;
 
   const refusedReadNotice = paymentsMeasured ? null : (
     <div role="status" className="py-2 text-sm text-warn-800">

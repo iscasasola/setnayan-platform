@@ -19,9 +19,9 @@ test('the date sheet is told which booked suppliers have a shop, and counts only
 
 test('paid with no price typed is never "overpaid", and the head says no price is set', () => {
   const card = code(`${D}/_components/vendor-itemization-card.tsx`);
-  assert.match(card, /const noPriceTyped =\s*!noAgreedTotal && lineItemsMeasured && vendor\.marketplace_vendor_id === null && !vendor\.event_vendor_package_id && itemizedTotal === 0/);
+  assert.match(card, /const noPriceTyped =\s*!noAgreedTotal && lineItemsMeasured && vendor\.marketplace_vendor_id === null && !vendor\.event_vendor_package_id && vendor\.total_cost_php == null && itemizedTotal === 0/, 'a price of ₱0 is a price');
   assert.match(card, /balance\.state === 'overpaid' && !noPriceTyped\s*\? 'Overpaid by'/);
-  assert.match(code(`${D}/vendors/[vendorId]/workspace/page.tsx`), /\? 'No price set yet'/);
+  assert.match(code(`${D}/vendors/[vendorId]/workspace/page.tsx`), /ev\.total_cost_php == null && vendorBudgetSummary\.itemizedTotal === 0[\s\S]{0,80}\? 'No price set yet'/);
 });
 
 test('a supplier without a shop has no Message and no door to the page one is on', () => {

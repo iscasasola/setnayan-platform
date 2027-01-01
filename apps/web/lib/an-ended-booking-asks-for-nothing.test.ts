@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { bookingEnded, endedForNow, type EndedFacts } from './booked-by-payment';
-import { renderBudgetIcs, type VendorBudgetSummary } from './budget';
+import { describeSupplierBalance, renderBudgetIcs, type VendorBudgetSummary } from './budget';
 import { computeEventMoney, type VendorMoneyRow } from './budget-truth';
 import { stripComments } from './strip-comments';
 import { fetchUpcomingItems } from './upcoming-items';
@@ -68,4 +68,13 @@ test('the supplier’s own "still to pay" and the assistant’s reminders ask th
   const ai = src('lib/setnayan-ai-snapshot.ts');
   assert.match(ai, /event_vendors\(vendor_name, status, \$\{BOOKING_ENDS_EMBED\}\)/);
   assert.match(ai, /const owedLines = registered && payments \? [^;]*&& !over\(r\)\)/);
+});
+
+test('on the supplier’s own page and in Today’s finished rows nothing is left to pay', () => {
+  const b = { itemizedTotal: 40_000, paidTotal: 10_000, paymentsMeasured: true, lineItemsMeasured: true };
+  assert.deepEqual(describeSupplierBalance({ ...b, ended: true }), { state: 'ended', amountPhp: 0 });
+  assert.deepEqual(describeSupplierBalance({ ...b, ended: false }), { state: 'owing', amountPhp: 30_000 });
+  const src = (p: string) => stripComments(readFileSync(p, 'utf8'));
+  assert.match(src('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx'), /ended: endedForNow\(vendor\)/);
+  assert.match(src('lib/event-today-done.server.ts'), /describeSupplierBalance\(\{ \.\.\.s, ended: endedForNow\(s\.vendor\) \}\)/);
 });

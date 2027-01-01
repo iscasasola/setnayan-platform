@@ -793,6 +793,8 @@ export async function fetchVendorBudgetSummary(
 export type SupplierBalance =
   | { state: 'unknown' }
   | { state: 'untracked' }
+  /** The booking ended: nothing more is asked for, and nobody says it was paid in full. */
+  | { state: 'ended'; amountPhp: 0 }
   | { state: 'no_total' }
   | { state: 'settled'; amountPhp: 0 }
   | { state: 'owing'; amountPhp: number }
@@ -807,9 +809,12 @@ export function describeSupplierBalance(input: {
   notTracked?: boolean;
   /** Booked and no total was agreed: nothing is owed, and nothing can be overpaid. */
   noAgreedTotal?: boolean;
+  /** The booking ended and was not made again (`endedForNow`). */
+  ended?: boolean;
 }): SupplierBalance {
   const { itemizedTotal, paidTotal, paymentsMeasured, lineItemsMeasured } = input;
   if (input.notTracked) return { state: 'untracked' };
+  if (input.ended) return { state: 'ended', amountPhp: 0 };
   if (input.noAgreedTotal) return { state: 'no_total' };
   if (!paymentsMeasured || !lineItemsMeasured) return { state: 'unknown' };
   const delta = itemizedTotal - paidTotal;

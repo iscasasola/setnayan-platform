@@ -50,3 +50,8 @@ test('a clashing date offers "Ask them to move or unlock?" to a host only', () =
     /if \(asked && !\(await mayAnswerQuotes\(supabase, eventId\)\)\) return \{ ok: false, error: await onlyTheyChangeTheDate\(eventId\) \};\s*if \(asked\) return \{ ok: false, error: asked\.reason, clash: asked\.clash \};/,
   );
 });
+
+test('the sheet that is not theirs offers no "Try again"', () => {
+  assert.match(src(`${V}/_actions/fact-sheet.ts`), /can change the date and the place\.`, notTheirs: true \}/);
+  assert.match(src(`${V}/_components/fact-sheets.tsx`), /\{state\.notTheirs \? null : <ActionButton [^>]*label="Try again"/);
+});

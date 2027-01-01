@@ -56,7 +56,7 @@ export async function openFactSheet(
     const [viewer, profile] = await Promise.all([fetchEventViewer(supabase, eventId, user.id), resolveProfileByEvent(eventId)]);
     if (!viewer.isCouple || !surfaceEnabled(profile, 'website')) {
       const words = await eventWordsForEvent(eventId).catch(() => null);
-      return { ok: false, error: `Only ${words?.theOrganizer ?? 'the hosts'} can change the date and the place.` };
+      return { ok: false, error: `Only ${words?.theOrganizer ?? 'the hosts'} can change the date and the place.`, notTheirs: true };
     }
 
     const draft = await readHubDraft(supabase, eventId).catch(() => null);

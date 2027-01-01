@@ -165,7 +165,7 @@ type SaveAnswer = { ok: true } | { ok: false; error: string; clashed?: boolean }
 
 /* ── THE SHEET ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-type Loaded = { kind: 'loading' } | { kind: 'failed'; error: string } | { kind: 'ready'; data: FactSheetData & { ok: true } };
+type Loaded = { kind: 'loading' } | { kind: 'failed'; error: string; notTheirs?: true } | { kind: 'ready'; data: FactSheetData & { ok: true } };
 
 export function FactSheet({
   eventId,
@@ -192,7 +192,7 @@ export function FactSheet({
       setState((s) => (s.kind === 'ready' ? s : { kind: 'loading' }));
       doors
         .open(which, month)
-        .then((r) => setState(r.ok ? { kind: 'ready', data: r } : { kind: 'failed', error: r.error }))
+        .then((r) => setState(r.ok ? { kind: 'ready', data: r } : { kind: 'failed', error: r.error, notTheirs: r.notTheirs }))
         .catch(() => setState({ kind: 'failed', error: 'This could not be opened just now. Nothing was changed — try again.' }));
     },
     [doors, which],
@@ -225,7 +225,7 @@ export function FactSheet({
         ) : state.kind === 'failed' ? (
           <p role="alert" className="flex flex-wrap items-center gap-2 text-[14px] text-ink/75" data-fact-sheet-failed="">
             {state.error}
-            <ActionButton tone="neutral" quiet icon={RotateCcw} label="Try again" onClick={() => load()} />
+            {state.notTheirs ? null : <ActionButton tone="neutral" quiet icon={RotateCcw} label="Try again" onClick={() => load()} />}
           </p>
         ) : state.data.which === 'date' ? (
           <DateBody

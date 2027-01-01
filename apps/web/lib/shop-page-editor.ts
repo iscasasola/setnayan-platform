@@ -14,8 +14,13 @@ export const SHOP_PAGE_OTHER_SHOP = 'This page is from another shop than the one
 export const NEW_CARDS_ARE_MADE_BY = 'The shop’s owner or a Shop Manager makes a new card. Ask them, then you can work on its words and photos.';
 /** The same place when the role could not be read. */
 export const NEW_CARD_ROLE_NOT_READ = 'We couldn’t check your role just now. Reload in a moment to make a new card.';
-/** Said where the page's photos are added, to everybody but the owner. */
-export const PHOTOS_ARE_ADDED_BY = 'The shop’s owner adds and removes the photos on your page. Ask them for a new one.';
+/** Said to somebody who adds and moves photos and deletes none. */
+export const PHOTOS_ARE_DELETED_BY = 'The shop’s owner or a Shop Manager deletes photos. Ask them.';
+/** A list that left out photos, from somebody who deletes none. */
+export const PHOTOS_LEFT_OUT_STAY = 'The photos you left out are still there. A Shop Manager can delete them.';
+/** A list that still held a photo somebody else took away while the page was open. */
+export const photosGoneMeanwhile = (n: number): string =>
+  n === 1 ? 'A photo was deleted meanwhile, so it isn’t on your page any more.' : `${n} photos were deleted meanwhile, so they aren’t on your page any more.`;
 /** Said under one detail, to everybody but the owner — the words the save itself answers with (`lib/active-shop.ts`). */
 export const OWNER_ONLY_DETAIL = 'Only the shop’s owner can change this.';
 /** Said on the Shop face, in place of the pens for the name, the logo and the details. */

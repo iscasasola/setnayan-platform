@@ -19,6 +19,10 @@ let owned: string[] = [];
 let seats: Seat[] = [];
 let roleUnread = false;
 let writes: Write[] = [];
+type Call = { fn: string; args: Record<string, unknown> };
+let calls: Call[] = [];
+/** What `shop_portfolio_commit` answers, call by call. */
+let commits: { data: unknown; error: unknown }[] = [];
 const ROW: Record<string, unknown> = {
   business_name: 'Sample Studio', business_slug: 'sample-studio', tagline: 'Old line', website: 'https://old.example/', services: ['photo_video'],
   public_visibility: 'verified', verification_state: 'verified', tier_state: 'pro', tier_expires_at: '2099-01-01T00:00:00Z', portfolio_r2_keys: [], contact_phone: '+639170000000',
@@ -55,7 +59,7 @@ function client(by: 'session' | 'server') {
     for (const pass of ['is', 'in', 'or', 'order', 'limit', 'neq', 'not', 'gte', 'lte', 'gt', 'lt', 'ilike', 'contains', 'range', 'filter']) q[pass] = () => q;
     return q;
   };
-  return { from, rpc: async () => ({ data: null, error: null }), auth: { getUser: async () => ({ data: { user: { id: ME } } }) } };
+  return { from, rpc: async (fn: string, args: Record<string, unknown>) => (fn === 'shop_portfolio_commit' ? (calls.push({ fn, args }), commits.shift() ?? { data: { status: 'ok' }, error: null }) : { data: null, error: null }), auth: { getUser: async () => ({ data: { user: { id: ME } } }) } };
 }
 
 {
@@ -81,6 +85,8 @@ function as(who: { owns?: string[]; seats?: Seat[]; unread?: boolean }) {
   seats = who.seats ?? [];
   roleUnread = who.unread ?? false;
   writes = [];
+  calls = [];
+  commits = [];
 }
 
 /** Fields nobody's page save may ever write — the shop's own and Setnayan's. */
@@ -187,7 +193,7 @@ test('the website is the owner’s: the line is saved, the link stays, and the a
 });
 
 test('the owner’s own fields stay the owner’s', async () => {
-  for (const field of ['business_name', 'contact_phone', 'portfolio', 'portfolio_select']) {
+  for (const field of ['business_name', 'contact_phone', 'business_owner_name', 'maps_pin']) {
     as({ seats: [seat('marketing')] });
     const r = await A.updateVendorProfileField(null, form({ field, value: 'x' }));
     assert.equal(r.ok, false, field);
@@ -214,6 +220,63 @@ test('the page’s one write refuses a column that isn’t the page’s, whoever
     assert.ok(r.error, column);
     assert.equal(writes.length, 0, column);
   }
+});
+
+const PHOTO = (n: string, at = SHOP) => `r2://${process.env.R2_BUCKET_MEDIA ?? 'setnayan-media'}/vendors/${at}/portfolio/${n}.jpg`;
+const photos = (list: string[], seen: string[]) => form({ field: 'portfolio', portfolio_r2_keys: list, portfolio_seen: seen, portfolio_seen_sent: '1' });
+
+test('the page’s photos: what the page showed goes with the list, and the answer is handed on', async () => {
+  const was = ROW.portfolio_r2_keys;
+  ROW.portfolio_r2_keys = [PHOTO('a'), PHOTO('b')];
+  try {
+    for (const mine of [{ owns: [SHOP] }, { seats: [seat('shop_manager')] }, { seats: [seat('marketing')] }]) {
+      as(mine);
+      commits = [{ data: { status: 'ok', kept: 1, gone: 2, others: 3 }, error: null }];
+      const r = await A.updateVendorProfileField(null, photos([PHOTO('a')], [PHOTO('a'), PHOTO('b')]));
+      assert.ok(r.ok, r.ok ? '' : r.error);
+      assert.deepEqual(r.portfolio, { added: 0, kept: 1, gone: 2, others: 3 });
+      assert.deepEqual(calls[0]!.args, { p_vendor_profile_id: SHOP, p_refs: [PHOTO('a')], p_spend_ref: calls[0]!.args.p_spend_ref, p_seen: [PHOTO('a'), PHOTO('b')] });
+      for (const w of writes) assert.deepEqual(Object.keys(w.row), ['updated_at'], 'the list is written beside its one step');
+    }
+    // A file of another shop never reaches the save.
+    as({ seats: [seat('marketing')] });
+    await A.updateVendorProfileField(null, photos([PHOTO('a'), PHOTO('x', OTHER)], [PHOTO('a')]));
+    assert.deepEqual(calls[0]?.args.p_refs ?? [PHOTO('a')], [PHOTO('a')]);
+    for (const duty of ['helper', 'event_crew', 'account_manager', 'branch_manager'] as const) {
+      as({ seats: [seat(duty)] });
+      assert.equal((await A.updateVendorProfileField(null, photos([], [PHOTO('a')]))).ok, false, duty);
+      assert.equal(calls.length, 0, duty);
+    }
+  } finally {
+    ROW.portfolio_r2_keys = was;
+  }
+});
+
+test('the older save is asked only when the database says that the new one isn’t there', async () => {
+  const again = async (code: string) => {
+    as({ owns: [SHOP] });
+    commits = [{ data: null, error: { code, message: 'x' } }];
+    return A.updateVendorProfileField(null, photos([PHOTO('a')], []));
+  };
+  assert.equal((await again('PGRST202')).ok, true);
+  assert.equal(calls.length, 2);
+  assert.ok(!('p_seen' in calls[1]!.args));
+  for (const code of ['57014', '42501', 'PGRST301', '42883', '']) {
+    assert.equal((await again(code)).ok, false, code);
+    assert.equal(calls.length, 1, `asked again after ${code}`);
+  }
+});
+
+test('Marketing moves photos and deletes none', async () => {
+  const select = (op: string) => form({ field: 'portfolio_select', op, to: 'page', picks: JSON.stringify([{ id: '1', group: 'page', ref: PHOTO('a') }]) });
+  as({ seats: [seat('marketing')] });
+  const no = await A.updateVendorProfileField(null, select('delete'));
+  assert.equal(no.ok, false);
+  assert.match((no as { error: string }).error, /owner or a Shop Manager deletes photos/);
+  assert.equal(calls.length + writes.length, 0);
+  assert.equal((await A.updateVendorProfileField(null, select('move'))).ok, true);
+  as({ seats: [seat('shop_manager')] });
+  assert.equal((await A.updateVendorProfileField(null, select('delete'))).ok, true);
 });
 
 test('a new card: the page says who makes one before the maker is drawn', () => {

@@ -98,7 +98,7 @@ test('5 · an event-album photo cannot be ADDED to the page by a save, nor put o
   const save = src('app/vendor-dashboard/actions.ts');
   const noticed = save.indexOf("const refs = keepOnlyNoticedAlbumRefs(\n        parsePortfolioRefs(formData.getAll('portfolio_r2_keys')");
   assert.ok(noticed > 0, 'the gallery save no longer drops a newly added album photo');
-  assert.ok(noticed < save.indexOf("rpc('shop_portfolio_commit'"), 'the album filter runs after the commit (or not on its input)');
+  assert.ok(noticed < save.indexOf('commitPortfolio(supabase'), 'the album filter runs after the commit (or not on its input)');
   const cards = src('app/vendor-dashboard/services/actions.ts');
   assert.match(cards, /withoutAlbumRefs\(\[raw\.trim\(\)\]\)/, 'a card cover can carry an event-album photo');
   // The cover and the showcase are read as ONE list since 2026-11-13 (`parseCardPhotos`); the album filter runs on both.

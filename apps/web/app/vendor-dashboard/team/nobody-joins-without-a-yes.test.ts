@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { VENDOR_CAPABILITY_WORDS, VENDOR_DUTIES, dutyMay, type VendorCapability } from '@/lib/vendor-duties';
 import { inPlaceAnswer, supplierScreen } from '@/lib/save-in-place';
-import { INVITE_SENT_WORDS, SEND_FAILED, SEND_REFUSALS, maskedEmail, shopInvites, whatTheRoleOpens, type TeamInviteRow } from '@/lib/team-invites';
+import { INVITE_SENT_WORDS, inviteAnsweredWords, SEND_FAILED, SEND_REFUSALS, maskedEmail, shopInvites, whatTheRoleOpens, type TeamInviteRow } from '@/lib/team-invites';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
@@ -74,8 +74,23 @@ test('the masked email, and what each role opens, from the one matrix', () => {
   for (const duty of VENDOR_DUTIES) {
     const words = whatTheRoleOpens(duty);
     assert.ok(words.length > 0);
-    for (const c of Object.keys(VENDOR_CAPABILITY_WORDS) as VendorCapability[]) assert.equal(words.includes(VENDOR_CAPABILITY_WORDS[c]), dutyMay(duty, c), `${duty} · ${c}`);
+    // Marketing has no page that shows a schedule, so the invite doesn't name one.
+    for (const c of Object.keys(VENDOR_CAPABILITY_WORDS) as VendorCapability[]) assert.equal(words.includes(VENDOR_CAPABILITY_WORDS[c]), dutyMay(duty, c) && !(duty === 'marketing' && c === 'schedule'), `${duty} · ${c}`);
+    assert.equal(words.includes('the chats, to read'), duty === 'helper');
   }
+});
+
+test('the shop hears the answer in the app: the owner and who sent it, after it is saved, never the person themself', () => {
+  assert.equal(inviteAnsweredWords({ joined: true, name: 'Sample Person', email: 'a@b.co', role: 'Helper' }).title, 'Sample joined your shop as Helper.');
+  assert.equal(inviteAnsweredWords({ joined: false, name: ' ', email: 'a@b.co', role: 'Helper' }).title, 'a@b.co said no to joining your shop.');
+  const answer = fn(ACTIONS, 'answerTeamInvite');
+  assert.ok(answer.indexOf("rpc('vendor_team_invite_answer'") < answer.indexOf('after(() => tellTheShopTheirAnswer('), 'told before it was saved');
+  assert.match(answer, /answer === 'joined' \|\| answer === 'declined'\) after\(/);
+  const tell = fn(SERVER, 'tellTheShopTheirAnswer');
+  assert.match(tell, /to\.delete\(answeredBy\);/);
+  assert.match(tell, /inAppOnly: true, silent: true/);
+  assert.match(tell, /is\('deactivated_at', null\)/, 'a sender who left the team is told');
+  assert.doesNotMatch(tell, /sendEmail\(/);
 });
 
 test('the page names the four facts, and draws the buttons for the invited account alone', () => {

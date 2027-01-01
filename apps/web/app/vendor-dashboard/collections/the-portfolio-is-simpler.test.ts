@@ -49,7 +49,7 @@ test('2 · Row 1 is the albums in the Sort’s order; an uncounted album wears n
 test('3 · ONE round — sliders, named Sort — opens Show then Sort; ＋ only when nothing matches', () => {
   const row = VIEW.slice(VIEW.indexOf('<ThumbRow'));
   assert.equal((row.match(/\bmenu: \[/g) ?? []).length, 1, 'the thumb row has more than one dropdown — owner: “just one: show and sort”');
-  assert.match(row, /PORTFOLIO_SHOW_CHOICES\.map\([\s\S]*group: 'Show'[\s\S]*PORTFOLIO_SORT_CHOICES\.map\([\s\S]*group: 'Sort'/, 'the one dropdown is not Show, then Sort');
+  assert.match(row, /PORTFOLIO_SHOW_CHOICES\.map\([\s\S]*group: 'Show'[\s\S]*PORTFOLIO_SORT_CHOICES(?:\.filter\([^)]*\) => [^)]*\))?\.map\([\s\S]*group: 'Sort'/, 'the one dropdown is not Show, then Sort');
   assert.match(row, /label: 'Sort',/, 'the round’s name is not “Sort”');
   assert.match(row, /<SlidersHorizontal\b/, 'the round is not the sliders icon (owner: “B · Sliders”)');
   assert.doesNotMatch(row, /buttonText:/, 'the round carries a word — owner: “no word just icon”');

@@ -870,12 +870,15 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }, loo
                   When your business is verified and your Setnayan page is published, a QR shows here — display or print
                   it at the event so guests can scan and review you.
                 </p>
-                <Link
-                  href={`${routes.vendorDashboard.profile()}#docs`}
-                  className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-sn-accent hover:underline"
-                >
-                  Get verified <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-                </Link>
+                {/* The shop's owner sends its papers; to anybody else this would be a door to a page that can't help them. */}
+                {profile.user_id === input.userId ? (
+                  <Link
+                    href={`${routes.vendorDashboard.profile()}#docs`}
+                    className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-sn-accent hover:underline"
+                  >
+                    Get verified <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+                  </Link>
+                ) : null}
               </div>
             </div>
           )}

@@ -16,7 +16,7 @@ import {
   PORTFOLIO_SHOW_CHOICES,
   PORTFOLIO_SHOW_DEFAULT,
   PORTFOLIO_SORT_CHOICES,
-  PORTFOLIO_SORT_DEFAULT,
+  portfolioSortHome,
   portfolioSortIsOn,
   type AlbumStats,
   type PortfolioShow as ShowFilter,
@@ -78,6 +78,7 @@ export function PortfolioView({
   albumStats = ALBUM_STATS_UNREAD,
   placesUnread = false,
   select = null,
+  counted = true,
 }: {
   vendorId: string;
   input: CollectionsInput;
@@ -113,6 +114,8 @@ export function PortfolioView({
   placesUnread?: boolean;
   /** ✋ Long-press select's facts (`collections-data.ts` → `lib/portfolio-select.ts`); null = no select here. */
   select?: PortfolioSelectFacts | null;
+  /** Does this person read the shop's view counts? Without them the albums stand newest first and "Most viewed" isn't offered. */
+  counted?: boolean;
 }) {
   // One pick for Show ▶ (the ⚙'s "Show plays" dropdown): a collection's key, or a group album's "<group>:<key>".
   // 💬 The page hands its chats in; a lab may provide them around the view instead (never both).
@@ -120,7 +123,7 @@ export function PortfolioView({
   const [picked, setPicked] = useState<string | null>(null);
   const [showing, setShowing] = useState(false);
   const [show, setShow] = useState<ShowFilter>(PORTFOLIO_SHOW_DEFAULT);
-  const [sort, setSort] = useState<PortfolioSort>(PORTFOLIO_SORT_DEFAULT);
+  const [sort, setSort] = useState<PortfolioSort>(portfolioSortHome(counted));
   const [words, setWords] = useState('');
   const [nothing, setNothing] = useState(false);
   // ✋ ⚙ › Select photos — each press rises "All albums" in select mode.
@@ -139,7 +142,7 @@ export function PortfolioView({
   const typed = setWords;
   // ＋ and Enter on words that match nothing: the device's own picker, in place (the shipped uploader's door).
   const openPicker = () => pickerRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click();
-  const on = portfolioSortIsOn(show, sort);
+  const on = portfolioSortIsOn(show, sort, portfolioSortHome(counted));
   const gear = (
     // 🔦 The tour's "Who sees what" stop: who sees each collection and what Show ▶ plays live in this ⚙.
     <span className="inline-flex" data-tour="collections-gear">
@@ -231,7 +234,7 @@ export function PortfolioView({
               {
                 menu: [
                   ...PORTFOLIO_SHOW_CHOICES.map((c) => ({ key: `show:${c.key}`, label: c.label, group: 'Show', trail: c.key === show ? { text: '✓', tone: 'ok' as const, label: 'shown now' } : undefined })),
-                  ...PORTFOLIO_SORT_CHOICES.map((c) => ({ key: `sort:${c.key}`, label: c.label, group: 'Sort', trail: c.key === sort ? { text: '✓', tone: 'ok' as const, label: 'sorted this way' } : undefined })),
+                  ...PORTFOLIO_SORT_CHOICES.filter((c) => counted || c.key !== 'most').map((c) => ({ key: `sort:${c.key}`, label: c.label, group: 'Sort', trail: c.key === sort ? { text: '✓', tone: 'ok' as const, label: 'sorted this way' } : undefined })),
                 ],
                 label: 'Sort',
                 value: null,

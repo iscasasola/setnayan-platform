@@ -13,7 +13,7 @@ import { formatLongDate } from '@/lib/format-date';
 import { manilaDayKey } from '@/lib/manila-clock';
 import { fetchVendorRoleNames } from '@/lib/vendor-team';
 import { isVendorDuty, roleOptionLabel, type VendorDuty } from '@/lib/vendor-duties';
-import { SEND_FAILED, SEND_REFUSALS, TAKE_BACK_FAILED, TAKE_BACK_REFUSALS, teamInvitePath, type TeamInviteRow } from '@/lib/team-invites';
+import { SEND_FAILED, SEND_REFUSALS, TAKE_BACK_FAILED, TAKE_BACK_REFUSALS, inviteAnsweredWords, teamInvitePath, type TeamInviteRow } from '@/lib/team-invites';
 
 /** The day it ends, on Manila's calendar. */
 export const inviteEndsOn = (at: string): string => formatLongDate(manilaDayKey(at));
@@ -91,6 +91,35 @@ async function tellTheInvited(inviteId: string): Promise<void> {
     });
   } catch (e) {
     console.error('[team-invite] telling the invited person failed:', e);
+  }
+}
+
+/**
+ * After the invited person's answer is saved: a notice in the app to the shop's owner and to whoever sent the invite, if
+ * that seat is still on the team. Never to the person who answered, no email, no phone notice. It can't stop the answer.
+ */
+export async function tellTheShopTheirAnswer(invite: TeamInvite, answeredBy: string, joined: boolean): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const [shop, sent, person] = await Promise.all([
+      admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', invite.shopId).maybeSingle(),
+      admin.from('vendor_team_invites').select('invited_by').eq('invite_id', invite.id).maybeSingle(),
+      admin.from('users').select('display_name').eq('user_id', answeredBy).maybeSingle(),
+    ]);
+    for (const r of [shop, sent, person]) if (r.error) logQueryError('tellTheShopTheirAnswer', r.error, { shop: invite.shopId }, 'graceful_degrade');
+    const owner = (shop.data as { user_id: string | null } | null)?.user_id ?? null;
+    const sender = (sent.data as { invited_by: string | null } | null)?.invited_by ?? null;
+    const to = new Set(owner ? [owner] : []);
+    if (sender && sender !== owner) {
+      const seat = await admin.from('vendor_team_members').select('user_id').eq('vendor_profile_id', invite.shopId).eq('user_id', sender).is('deactivated_at', null).maybeSingle();
+      if (seat.error) logQueryError('tellTheShopTheirAnswer: sender', seat.error, { shop: invite.shopId }, 'graceful_degrade');
+      else if (seat.data) to.add(sender);
+    }
+    to.delete(answeredBy);
+    const words = inviteAnsweredWords({ joined, name: (person.data as { display_name: string | null } | null)?.display_name ?? null, email: invite.email, role: invite.roleLabel });
+    for (const userId of to) await emitNotification({ userId, type: 'shop_team_invite', ...words, relatedUrl: '/vendor-dashboard/team', inAppOnly: true, silent: true });
+  } catch (e) {
+    console.error('[team-invite] telling the shop failed:', e);
   }
 }
 

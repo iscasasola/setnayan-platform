@@ -9,6 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  runOfShowIsOver,
   deriveRunOfShow,
   hasRunShowSignal,
   pickTriggerNowNext,
@@ -175,4 +176,16 @@ test('drift · with no timezone it reports NOTHING rather than a wrong number', 
     },
   ];
   assert.equal(deriveRunOfShow(blocks, new Date('2026-12-18T06:05:00Z')).driftMinutes, null);
+});
+
+test('a program is over half a day after its last planned time, on the venue’s clock; a late night and unread times are not', () => {
+  const blocks = [
+    { start_at: '2026-12-18T14:00:00+00:00', end_at: null },
+    { start_at: '2026-12-18T22:00:00+00:00', end_at: '2026-12-18T23:00:00+00:00' },
+  ];
+  // 23:00 in Manila is 15:00 UTC; twelve hours later is 03:00 UTC on the 19th.
+  assert.equal(runOfShowIsOver(blocks, Date.parse('2026-12-19T02:59:00Z'), 'Asia/Manila'), false);
+  assert.equal(runOfShowIsOver(blocks, Date.parse('2026-12-19T03:01:00Z'), 'Asia/Manila'), true);
+  assert.equal(runOfShowIsOver([], Date.parse('2027-12-19T03:01:00Z'), 'Asia/Manila'), false);
+  assert.equal(runOfShowIsOver([{ start_at: 'x', end_at: null }], Date.parse('2027-12-19T03:01:00Z'), 'Asia/Manila'), false);
 });

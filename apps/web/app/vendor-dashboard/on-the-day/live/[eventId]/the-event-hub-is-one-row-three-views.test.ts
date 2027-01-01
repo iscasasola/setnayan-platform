@@ -43,7 +43,7 @@ test('2 · The Day keeps every shipped part of the console', () => {
   for (const part of [
     '<FloorClock blocks={blocks} />',
     '<RunOfShowHeader eventId={eventId} initial={blocks}',
-    '<DayRunOfShow eventId={eventId} blocks={blocks} />',
+    '<DayRunOfShow eventId={eventId} blocks={blocks} ',
     '<MarchRead',
     "has('pax_headcount')",
     'linkModules.map',

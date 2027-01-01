@@ -7,7 +7,7 @@ import { openTimeAsk } from '@/lib/chat-pin-facts.server';
 import { readClientsGivenToMe } from '@/lib/clients-given-to-me.server';
 import { currentHandlerOf, readHandledByForShop } from '@/lib/handled-by.server';
 import { withSomebodyElse } from '@/lib/shop-notice-people';
-import { bookingsWithNoCallTime, crewDayRows, givenTodayRows, type GivenBooking, type GivenTodayRow } from '@/lib/given-clients-today';
+import { bookingsWithNoCallTime, crewDayRows, givenTodayRows, shopDayRows, type GivenBooking, type GivenTodayRow } from '@/lib/given-clients-today';
 import { callTimeIsSet } from '@/lib/supplier-own-times';
 import { manilaToday } from '@/lib/std-views';
 import { shortDay, UPCOMING_READ_CAP } from '@/lib/supplier-today';
@@ -99,6 +99,14 @@ export async function readCrewDays(supabase: SupabaseClient, vendorProfileId: st
   const today = manilaToday();
   const ahead = givenAhead(room.events, given, today);
   return { rows: crewDayRows(ahead, today, shortDay), clients: given.size, complete: room.complete };
+}
+
+/** The shop's event days, for a Helper: they read every client, and change nothing. A day leaves the list when it is over. */
+export async function readShopDays(supabase: SupabaseClient, vendorProfileId: string): Promise<GivenClientsToday> {
+  const room = await fetchVendorRoomEventsDetailed(supabase, vendorProfileId).catch(() => ({ events: [], complete: false }));
+  const all = new Set(room.events.map((e) => e.eventId));
+  const today = manilaToday();
+  return { rows: shopDayRows(givenAhead(room.events, all, today), today, shortDay), clients: all.size, complete: room.complete };
 }
 
 /**

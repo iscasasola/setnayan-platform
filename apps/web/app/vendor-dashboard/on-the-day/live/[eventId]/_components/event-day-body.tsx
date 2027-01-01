@@ -41,7 +41,8 @@ import {
   Lock,
 } from 'lucide-react';
 import type { DayOfModuleId } from '@/lib/vendor-dayof-modules';
-import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { runOfShowIsOver, type RunOfShowBlock } from '@/lib/run-of-show';
+import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import type { EventHubView } from '@/lib/event-hub-views';
 import { formatCount } from '@/lib/format-number';
 import { SupplierSavedStrip } from '@/app/_components/offline-ready/supplier-saved-strip';
@@ -252,7 +253,7 @@ export function EventDayBody({
             {/* ── THE GENERIC KIT — every supplier, every tier, unchanged ─────────── */}
             <section id={genericDomId} className={`scroll-mt-4 ${setTwo.dayTools}`}>
               {showRunOfShow && !programUnread ? (
-                <DayRunOfShow eventId={eventId} blocks={blocks} />
+                <DayRunOfShow eventId={eventId} blocks={blocks} over={runOfShowIsOver(blocks, Date.now(), DEFAULT_EVENT_TZ)} />
               ) : (
                 <PartSec>Your tools</PartSec>
               )}

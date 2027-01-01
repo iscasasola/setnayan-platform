@@ -63,10 +63,25 @@ export function maskedEmail(email: string): string {
   return `${email.slice(0, 1)}•••${email.slice(at)}`;
 }
 
-/** What the role opens, in words, from the one matrix every gate reads. */
+/**
+ * What the role opens, in words, from the one matrix every gate reads. Marketing may read the schedule and has no page
+ * that shows one, so it isn't named; a Helper reads the chats too.
+ */
 export function whatTheRoleOpens(duty: VendorDuty): string[] {
   const may = VENDOR_DUTY_MAY[duty];
-  return (Object.keys(VENDOR_CAPABILITY_WORDS) as VendorCapability[]).filter((c) => may.has(c)).map((c) => VENDOR_CAPABILITY_WORDS[c]);
+  const words = (Object.keys(VENDOR_CAPABILITY_WORDS) as VendorCapability[])
+    .filter((c) => may.has(c) && !(duty === 'marketing' && c === 'schedule'))
+    .map((c) => VENDOR_CAPABILITY_WORDS[c]);
+  return duty === 'helper' ? [...words, 'the chats, to read'] : words;
+}
+
+/** What the shop reads when the invited person answered. */
+export function inviteAnsweredWords(input: { joined: boolean; name: string | null; email: string; role: string }): { title: string; body: string } {
+  // Their first name, else the address the shop itself typed.
+  const who = input.name?.trim().split(/\s+/)[0] || input.email;
+  return input.joined
+    ? { title: `${who} joined your shop as ${input.role}.`, body: 'Open Team to see what they can do.' }
+    : { title: `${who} said no to joining your shop.`, body: `You asked them to join as ${input.role}.` };
 }
 
 export type TeamInviteRow = {

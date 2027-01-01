@@ -10,7 +10,7 @@ import { ProfileChecklistEditor } from '../../shop/_components/profile-checklist
 import { VenueMatchCard } from '../../shop/_components/venue-match-card';
 import { VenueTypeCard } from '../../shop/_components/venue-type-card';
 import { asksVenueType } from '@/lib/vendor-venue-type';
-import { OWNERS_SEAT, type ShopPageSeat } from '@/lib/shop-page-editor';
+import { CORRECTIONS_ARE_ASKED_BY, DETAILS_ARE_THE_OWNERS, MATCHES_ARE_THE_OWNERS, OWNER_ONLY_DETAIL, OWNERS_SEAT, PAY_IS_SET_BY, SWITCHES_ARE_THE_OWNERS, type ShopPageSeat } from '@/lib/shop-page-editor';
 import { PublicLineCard } from '../../shop/_components/public-line-card';
 import { SuggestedCoverageCard } from '../../shop/_components/suggested-coverage-card';
 import { VisibilityCard } from '../../shop/_components/visibility-card';
@@ -20,6 +20,7 @@ import { CouldNotLoad } from '../../shop/_components/could-not-load';
 import { ShopSegments } from '../../shop/_components/shop-segments';
 import { detailsFigures } from '@/lib/shop-section-figures';
 import { DatesRow } from '../../customers/_components/dates-row';
+import { formatLongDate } from '@/lib/format-date';
 import { formatCount } from '@/lib/format-number';
 import { SupplierThumbRow } from '../../_components/supplier-thumb-row';
 import { OpenFoldButton } from '../../_components/open-fold-button';
@@ -117,10 +118,16 @@ export function DetailsScreen({
         <ShopSegments on="details" figures={detailsFigures({ verified: d.isVerified, docsIn: d.verifyMeasured ? d.docsIn : null, docsTotal: d.docsTotal, done: count ? count.done : null, of: count ? count.of : null, steps: live !== null })} gearBody={gearBody} />
         <div>
           <p className="text-[15px] text-ink" data-details-line="" aria-live="polite">
-            <b className="font-semibold">{head}</b>
-            {rest}
+            {seat.manages ? (
+              <>
+                <b className="font-semibold">{head}</b>
+                {rest}
+              </>
+            ) : (
+              (seat.why ?? DETAILS_ARE_THE_OWNERS)
+            )}
           </p>
-          {count ? (
+          {count && seat.manages ? (
             <div
               className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-ink/10"
               role="meter"
@@ -166,6 +173,15 @@ export function DetailsScreen({
                 end={<span className="shrink-0 text-sm text-ink/60">{onSetnayanSinceLine(d.onSetnayanSince) ?? 'Couldn’t be read just now'}</span>}
               />
               {/* The exact start date (optional) — moved from My Shop's Profile tile with its own Save. */}
+              {!seat.owned ? (
+                <DatesRow
+                  data="details-start-date"
+                  wrap
+                  title="Business start date"
+                  line={OWNER_ONLY_DETAIL}
+                  end={<span className="shrink-0 text-sm text-ink/60">{d.businessStartDate ? formatLongDate(d.businessStartDate) : 'Not set'}</span>}
+                />
+              ) : (
               <NotThroughForm action={updateBusinessStartDate} savedWords="Saved" className="pt-1">
                 <label htmlFor="in_business_since_date" className="block text-sm font-medium text-ink">
                   Business start date <span className="font-normal text-ink/55">(optional)</span>
@@ -187,6 +203,7 @@ export function DetailsScreen({
                   </button>
                 </div>
               </NotThroughForm>
+              )}
             </div>
           </Fold>
 
@@ -207,6 +224,8 @@ export function DetailsScreen({
                 asks={asks}
                 ownerOnly={!seat.owned}
               />
+              {seat.owned ? (
+                <>
               {/* W1-B26: asked of a venue only, never a cake shop (`asksVenueType`). */}
               {asksVenueType(d.profileFields.services, d.venueType) ? <VenueTypeCard initialVenueType={d.venueType} /> : null}
               <VenueMatchCard
@@ -219,6 +238,10 @@ export function DetailsScreen({
                   suggestions={d.pendingCoverageSuggestion.suggestions}
                 />
               ) : null}
+                </>
+              ) : (
+                <p className="text-sm text-ink/70">{MATCHES_ARE_THE_OWNERS}</p>
+              )}
             </div>
           </Fold>
 
@@ -265,7 +288,9 @@ export function DetailsScreen({
               ) : (
                 <p className="text-sm text-ink/70">{seat.why}</p>
               )}
-              {d.visibilityMeasured ? (
+              {!seat.owned ? (
+                <p className="text-sm text-ink/70">{SWITCHES_ARE_THE_OWNERS}</p>
+              ) : d.visibilityMeasured ? (
                 <VisibilityCard
                   initialSameDayAvailable={d.sameDayAvailable}
                   initialSocialFeatureOptOut={d.socialFeatureOptOut}
@@ -291,7 +316,7 @@ export function DetailsScreen({
 
           {/* 🔎 Deep Search, explained (owner 2026-10-29, v13 note 2) — before the papers, as drawn. Not in the App
               Store / Play Store shell, which refuses it (`d.deepSearch` is null there). */}
-          {d.deepSearch ? (
+          {d.deepSearch && seat.manages ? (
             <Fold
               anchor="deep-search"
               lead={<RowIcon icon={Globe} />}
@@ -320,19 +345,22 @@ export function DetailsScreen({
             data="details-pay"
             title="How clients pay you"
             line={
-              !d.pay.measured
+              !seat.manages
+                ? 'Set by the owner or a Shop Manager'
+                : !d.pay.measured
                 ? 'Could not be read just now'
                 : d.pay.methods.length
                   ? d.pay.methods.map((m) => m.label || m.provider || m.method_type).join(' · ')
                   : 'Add GCash or a bank'
             }
-            aside={badge('pay')}
+            aside={seat.manages ? badge('pay') : null}
           >
-            <div className="pb-4">{payBody}</div>
+            <div className="pb-4">{seat.manages ? payBody : <p className="text-sm text-ink/70">{PAY_IS_SET_BY}</p>}</div>
           </Fold>
 
           <Fold anchor="fix" data="details-fix" title="Something wrong?" line="Ask us to correct it" lead={<RowIcon icon={MessageSquareWarning} />}>
             <div className="pb-4">
+              {seat.owned ? (
               <RequestCorrectionCard
                 currentSlug={d.slug}
                 isVerified={d.isVerified}
@@ -340,12 +368,15 @@ export function DetailsScreen({
                 setUpBySetnayan={d.setUpBySetnayan}
                 openRequests={d.openCorrections}
               />
+              ) : (
+                <p className="text-sm text-ink/70">{CORRECTIONS_ARE_ASKED_BY}</p>
+              )}
             </div>
           </Fold>
         </div>
       </section>
 
-      {p.firstLeft ? (
+      {p.firstLeft && seat.owned ? (
         <SupplierThumbRow name="details" label="Your details">
           <OpenFoldButton anchor={p.firstLeft} label="Add what is left" />
         </SupplierThumbRow>

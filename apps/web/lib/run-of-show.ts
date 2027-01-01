@@ -93,6 +93,18 @@ export function plannedInstant(iso: string, tz: string): number | null {
   return wallClockToInstant(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), tz);
 }
 
+/** How long after its last planned part a program still counts as running: a night that runs late isn't "over". */
+const OVER_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/** Is this program over, whatever was pressed on the day? The last planned time is the venue's clock. Unreadable times: not over. */
+export function runOfShowIsOver(blocks: ReadonlyArray<Pick<RunOfShowBlock, 'start_at' | 'end_at'>>, nowMs: number, eventTz: string): boolean {
+  const ends = blocks.flatMap((b) => [b.start_at, b.end_at]).map((iso) => (iso ? plannedInstant(iso, eventTz) : null)).filter((t): t is number => t !== null);
+  return ends.length > 0 && nowMs > Math.max(...ends) + OVER_AFTER_MS;
+}
+
+/** Said in place of Now and Up next once the day is over. */
+export const RUN_OF_SHOW_OVER = 'This event is over.';
+
 export function deriveRunOfShow(
   blocks: ReadonlyArray<RunOfShowBlock>,
   now: Date = new Date(),

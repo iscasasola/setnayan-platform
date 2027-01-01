@@ -1,4 +1,5 @@
 import { Building2 } from 'lucide-react';
+import { BRANCHES_ARE_CHANGED_BY, DISTANCES_ARE_THE_OWNERS } from '@/lib/shop-page-editor';
 import { formatCount } from '@/lib/format-number';
 
 import { isStoreShellRequest } from '@/lib/request-platform';
@@ -33,6 +34,7 @@ export async function BranchPanel({
   shopVerified,
   vendorProfileId,
   branchRequestPapers,
+  seat = { owned: true, manages: true },
 }: {
   city: string | null;
   branchLocations: number;
@@ -55,6 +57,8 @@ export async function BranchPanel({
   vendorProfileId: string;
   /** The open branch request's papers for the one upload place; undefined when unread. */
   branchRequestPapers: InlineDocsPayload | null | undefined;
+  /** Who is looking: the distances are the owner's, the branches the owner's and a Shop Manager's. Absent = the owner. */
+  seat?: { owned: boolean; manages: boolean };
 }) {
   // 📐 BRANCHES PER PLAN (owner 2026-11-04, "branches 0,0,3,10"): Pro includes 3, Ultra 6 (trimmed the same day), fee-free; only Ultra buys
   // more. Counted from the shop's own live included branches — a shop over a lowered allowance keeps them (0 left).
@@ -113,6 +117,7 @@ export async function BranchPanel({
            (2026-10-29, v13): the map, the pin, the two rings and the −/＋
            steppers are ONE client part (`ServiceRadiusFields`) so the rings
            move as the distances do; the shipped sentence below is its ⓘ. */}
+      {seat.owned ? (
       <ServiceRadiusFields
         initialInnerKm={innerRadiusKm}
         initialOuterKm={outerRadiusKm}
@@ -124,12 +129,20 @@ export async function BranchPanel({
         measured={tierMeasured}
         reachNote={reachNote}
       />
+      ) : (
+        <p className="text-sm text-ink/70" data-reach-read="">
+          {outerRadiusKm != null && tierMeasured ? `You travel up to ${formatCount(outerRadiusKm)} km from ${from}. ` : ''}
+          {DISTANCES_ARE_THE_OWNERS}
+        </p>
+      )}
 
       {/* TRY-FIRST (2026-09-30): the manager mounts for every plan on the web.
           The Enterprise requirement is asked through vendorPaywallApplies —
           off, nothing is asked beyond the branch's own fee; on, the ◆ note
           shows and the Add step (branches/actions.ts) asks for the plan. */}
-      {storeShell ? null : (
+      {!seat.manages ? (
+        <p className="text-sm text-ink/70">{BRANCHES_ARE_CHANGED_BY}</p>
+      ) : storeShell ? null : (
         <>
           {branchPaywall ? (
             <p className="flex flex-wrap items-center gap-1.5 text-xs" style={{ color: 'var(--m-slate)' }}>

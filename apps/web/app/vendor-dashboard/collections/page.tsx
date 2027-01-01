@@ -111,6 +111,7 @@ export default async function YourCollectionsPage({
         chats={{ targets: chatsAnswer.status === 'ok' ? chatsAnswer.targets : null, share: offerServiceInterest }}
         uploadFacts={seat.page ? { vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs } : null}
         photosBy={seat.why}
+        counted={seat.manages}
         gallery={
           !seat.page ? (
             <p className="text-sn-base text-ink/70">{seat.why}</p>

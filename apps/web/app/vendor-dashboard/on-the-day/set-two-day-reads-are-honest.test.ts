@@ -67,7 +67,7 @@ test('rule 1 · the couple’s program read carries a measured flag — failed i
   assert.match(body.slice(note, note + 160), /the hosts&rsquo; program right now\./);
   const clockGuard = body.indexOf('{programUnread ? null : (');
   assert.ok(clockGuard > -1 && clockGuard < body.indexOf('<FloorClock blocks={blocks} />'), 'the floor clock is drawn over an unread program');
-  assert.match(body, /\{showRunOfShow && !programUnread \? \(\s*<DayRunOfShow eventId=\{eventId\} blocks=\{blocks\} \/>/, 'the Now / Up next card is drawn over an unread program');
+  assert.match(body, /\{showRunOfShow && !programUnread \? \(\s*<DayRunOfShow eventId=\{eventId\} blocks=\{blocks\} over=\{runOfShowIsOver\(blocks, /, 'the Now / Up next card is drawn over an unread program');
   assert.match(readWeb('app/vendor-dashboard/_components/set-two/read-failed.tsx'), /end=\{<TryAgain \/>\}/, 'the note lost its Try again');
 });
 

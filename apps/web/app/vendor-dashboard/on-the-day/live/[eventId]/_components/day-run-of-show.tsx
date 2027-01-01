@@ -1,7 +1,7 @@
 'use client';
 
 import { RunOfShowHeader, type RunOfShowDraw } from '@/app/_components/run-of-show-header';
-import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { RUN_OF_SHOW_OVER, type RunOfShowBlock } from '@/lib/run-of-show';
 import { PartCard, PartSec, setTwo } from '@/app/vendor-dashboard/_components/set-two/parts';
 
 /**
@@ -16,12 +16,12 @@ import { PartCard, PartSec, setTwo } from '@/app/vendor-dashboard/_components/se
  * Mounted only when the couple's program WAS read (`programUnread` is decided by the page first) — an unread program
  * is the page's warn note, never this card over an empty list.
  */
-export function DayRunOfShow({ eventId, blocks }: { eventId: string; blocks: RunOfShowBlock[] }) {
-  return <RunOfShowHeader eventId={eventId} initial={blocks} draw={(run) => <Drawn run={run} />} />;
+export function DayRunOfShow({ eventId, blocks, over = false }: { eventId: string; blocks: RunOfShowBlock[]; over?: boolean }) {
+  return <RunOfShowHeader eventId={eventId} initial={blocks} over={over} draw={(run) => <Drawn run={run} />} />;
 }
 
 function Drawn({ run }: { run: RunOfShowDraw }) {
-  const live = run.ahead ? null : (
+  const live = run.ahead || run.over ? null : (
     <span
       className={`${setTwo.live} ${run.live ? '' : setTwo.liveOff}`}
       title={run.live ? 'Updating in real time' : 'Reconnecting…'}
@@ -37,8 +37,8 @@ function Drawn({ run }: { run: RunOfShowDraw }) {
       {run.empty ? null : (
         <PartCard>
           <section aria-label="Run of show" data-day-run-of-show="">
-            {run.allDone ? (
-              <p className={setTwo.cardLine}>The day-of timeline has wrapped — every moment is done.</p>
+            {run.over || run.allDone ? (
+              <p className={setTwo.cardLine}>{run.over ? RUN_OF_SHOW_OVER : 'The day-of timeline has wrapped — every moment is done.'}</p>
             ) : (
               <div className={setTwo.now2}>
                 <div>

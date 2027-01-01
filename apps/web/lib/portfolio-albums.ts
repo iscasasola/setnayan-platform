@@ -40,9 +40,12 @@ export const PORTFOLIO_SORT_CHOICES: ReadonlyArray<{ key: PortfolioSort; label: 
 ];
 
 /** The dot on the Sort round: anything that is not the default. */
-export function portfolioSortIsOn(show: PortfolioShow, sort: PortfolioSort): boolean {
-  return show !== PORTFOLIO_SHOW_DEFAULT || sort !== PORTFOLIO_SORT_DEFAULT;
+export function portfolioSortIsOn(show: PortfolioShow, sort: PortfolioSort, home: PortfolioSort = PORTFOLIO_SORT_DEFAULT): boolean {
+  return show !== PORTFOLIO_SHOW_DEFAULT || sort !== home;
 }
+
+/** How the albums start: most viewed for the people who read the shop's numbers, newest for everybody else. */
+export const portfolioSortHome = (counted: boolean): PortfolioSort => (counted ? PORTFOLIO_SORT_DEFAULT : 'newest');
 
 /** What the page read for Row 1. Each part fails on its own into `null` = not read (never 0, never "never"). */
 export type AlbumStats = {

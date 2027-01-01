@@ -272,6 +272,10 @@ export function HelpersView({
                     <Badge tone="wait" data="helpers-waiting-for-plan">
                       Added · waiting for plan
                     </Badge>
+                  ) : m.deactivated_at ? (
+                    <Badge tone="quiet" data="helpers-switched-off">
+                      Switched off
+                    </Badge>
                   ) : null
                 }
               />

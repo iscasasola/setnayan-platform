@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { bookingsWithNoCallTime, crewDayRows, givenTodayRows } from './given-clients-today';
+import { bookingsWithNoCallTime, crewDayRows, shopDayRows, givenTodayRows } from './given-clients-today';
 import { eventHubViewHref } from './event-hub-views';
 import { hubHref } from './hub-events';
 import { withSomebodyElse } from './shop-notice-people';
@@ -142,4 +142,13 @@ test('a role without clients and without event days is not shown the shop’s da
   assert.match(hub, /if \(daysClosed && runsMeasured && runEvents\.length === 0\) redirect\(CLIENTS_CLOSED_HREF\);/);
   assert.match(read('app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx'), /if \(!runs\.events\.some\(\(e\) => e\.eventId === eventId\)\) redirect\(CLIENTS_CLOSED_HREF\);/);
   assert.match(read('app/vendor-dashboard/on-the-day/live/[eventId]/papic/page.tsx'), /shopDaysAreClosed\([^)]*\)\) redirect\(back\);/);
+});
+
+test('a Helper reads the shop’s days: today’s opens the Hub, a later one its client, and none waits on them', () => {
+  const out = shopDayRows([{ eventId: 'a', eventName: 'Sample Event', date: '2028-03-01' }, { eventId: 'b', eventName: 'Second Event', date: '2028-04-15' }], '2028-03-01', () => 'Sat 15 Apr');
+  assert.deepEqual(out.map((r) => [r.label, r.line, r.target, r.waits]), [
+    ['Sample Event is today', 'open the Hub', { to: 'given', href: eventHubViewHref('a', 'day') }, false],
+    ['Second Event', 'Sat 15 Apr', { to: 'card', eventId: 'b', tab: 'schedule' }, false],
+  ]);
+  assert.match(read('app/vendor-dashboard/page.tsx'), /standing\?\.duty === 'helper' && profile\s*\?\s*await readShopDays/);
 });

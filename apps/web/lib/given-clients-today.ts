@@ -86,6 +86,15 @@ const dayRow = (b: GivenBooking): GivenTodayRow => ({
   target: { to: 'given', href: eventHubViewHref(b.eventId, 'day') },
 });
 
+/** A Helper's Today: the shop's event days, today's a door to the Hub and each later one to that client. Nothing to do on any. */
+export function shopDayRows(ahead: readonly GivenBooking[], today: string, dayWords: (isoDay: string) => string | null): GivenTodayRow[] {
+  return ahead.map((b) =>
+    b.date === today
+      ? { ...dayRow(b), waits: false }
+      : { key: `day-${b.eventId}`, label: b.eventName, line: dayWords(b.date) ?? '', icon: 'run', waits: false, target: { to: 'card', eventId: b.eventId, tab: 'schedule' } },
+  );
+}
+
 /** Event Crew's Today: the days they were given, today's first, each a door to that event's Hub. */
 export function crewDayRows(ahead: readonly GivenBooking[], today: string, dayWords: (isoDay: string) => string | null): GivenTodayRow[] {
   return ahead.map((b) =>

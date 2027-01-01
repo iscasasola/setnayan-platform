@@ -81,14 +81,15 @@ export async function updateVisibilityPreferences(
   const sameDayAvailable = formData.get('same_day_available') === 'on';
   const socialFeatureOptOut = formData.get('social_feature_opt_out') === 'on';
 
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from('vendor_profiles')
     .update({
       same_day_available: sameDayAvailable,
       social_feature_opt_out: socialFeatureOptOut,
       updated_at: new Date().toISOString(),
     })
-    .eq('vendor_profile_id', vendorProfileId);
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('vendor_profile_id');
 
   if (error) {
     // Pre-migration (42703 undefined_column / 42P01 undefined_table) — the code
@@ -97,8 +98,10 @@ export async function updateVisibilityPreferences(
     if (error.code === '42703' || error.code === '42P01') {
       return { ok: false, error: 'These settings aren’t switched on yet — try again shortly.' };
     }
-    return { ok: false, error: shopSaveRefused('shop/visibility-actions.ts', error, 'Only shop admins can change where your shop shows up.') };
+    return { ok: false, error: shopSaveRefused('shop/visibility-actions.ts', error, 'Only the shop’s owner can change where your shop shows up.') };
   }
+  // No row came back: this login isn't the one the shop's row opens for.
+  if (!saved?.length) return { ok: false, error: 'Only the shop’s owner can change where your shop shows up.' };
 
   revalidateShopPage(vendorProfileId);
   revalidatePath('/vendor-dashboard/shop');

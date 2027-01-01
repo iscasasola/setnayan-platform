@@ -112,7 +112,7 @@ export function FilesPage(props: FilesPageProps) {
       {isBooked ? (
         <p className="text-xs text-ink/70">
           Deliver albums and proofs from the Schedule page&rsquo;s handover panel — the hosts
-          confirms receipt there.
+          confirm receipt there.
         </p>
       ) : null}
     </div>

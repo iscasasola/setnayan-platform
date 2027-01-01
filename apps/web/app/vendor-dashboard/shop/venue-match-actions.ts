@@ -74,13 +74,14 @@ export async function updateVenueMatching(
   const ceremonyTypes =
     parseCompatibility(formData.getAll('compatible_ceremony_types'), ALLOWED_CEREMONY_TYPES) ?? [];
 
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from('vendor_profiles')
     .update({
       compatible_venue_settings: venueSettings,
       compatible_ceremony_types: ceremonyTypes,
     })
-    .eq('vendor_profile_id', vendorProfileId);
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('vendor_profile_id');
 
   if (error) {
     // Pre-migration (42703 undefined_column / 42P01 undefined_table) — the code
@@ -105,8 +106,10 @@ export async function updateVenueMatching(
     if (error.code === '23514') {
       return { ok: false, error: 'One of those choices isn’t available — reload and try again.' };
     }
-    return { ok: false, error: shopSaveRefused('shop/venue-match-actions.ts', error, 'Only shop admins can change what weddings you take.') };
+    return { ok: false, error: shopSaveRefused('shop/venue-match-actions.ts', error, 'Only the shop’s owner can change what weddings you take.') };
   }
+  // No row came back: this login isn't the one the shop's row opens for.
+  if (!saved?.length) return { ok: false, error: 'Only the shop’s owner can change what weddings you take.' };
 
   // Both the shop editor and the public profile that renders the badges.
   revalidateShopPage(vendorProfileId);

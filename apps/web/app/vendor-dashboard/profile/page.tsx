@@ -59,8 +59,8 @@ export default async function YourDetailsPage({
       d={d}
       seat={seat}
       live={live}
-      payBody={<PaymentOptionsSurface searchParams={searchParams} embedded preloaded={d.pay} />}
-      branchBody={<BranchPanel {...d.branch} />}
+      payBody={seat.manages ? <PaymentOptionsSurface searchParams={searchParams} embedded preloaded={d.pay} /> : null}
+      branchBody={<BranchPanel {...d.branch} seat={seat} />}
       gearBody={shopGearBodyAlways(await searchParams)}
     />
   );

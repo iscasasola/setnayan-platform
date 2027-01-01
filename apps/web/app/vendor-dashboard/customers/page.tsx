@@ -1273,7 +1273,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
           initial={initialDoor}
           gear={
             <CustomersSettings
-              body={search.gear === '1' ? <CustomersSettingsBody seg="events" search={search} daysTools={monthPart.folds} /> : null}
+              body={search.gear === '1' ? <CustomersSettingsBody seg="events" search={search} daysTools={monthPart.folds} money={money} /> : null}
             />
           }
           columns={{ rest: 'Pick a client from the list to see them here.' }}

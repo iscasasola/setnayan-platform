@@ -118,7 +118,8 @@ import { cancelledQuoteIdsInLists } from '@/lib/cancelled-quote-lists.server';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
-import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { runOfShowIsOver, type RunOfShowBlock } from '@/lib/run-of-show';
+import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import {
   CardTabs,
   PipelineStrip,
@@ -4701,6 +4702,7 @@ function ScheduleTab(props: {
               eventId={eventId}
               initial={runOfShowBlocks}
               canAdvance={canAdvance}
+              over={runOfShowIsOver(runOfShowBlocks, Date.now(), DEFAULT_EVENT_TZ)}
               compact
               // RW-87: before the event's day the Now box says when it starts, never "Not started yet".
               startsOnWords={

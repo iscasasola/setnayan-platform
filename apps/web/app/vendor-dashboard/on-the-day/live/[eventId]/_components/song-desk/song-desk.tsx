@@ -166,13 +166,17 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName, look = fa
           pending request. */}
       {look ? <LookSets title="Your sets" icon={Music} sets={sets} /> : <SetsPanel eventId={eventId} sets={sets} repertoire={repertoire} />}
 
-      <ConsoleRule />
-      <ActionButton
-        href="/vendor-dashboard/repertoire"
-        tone="neutral"
-        icon={<ArrowRight aria-hidden strokeWidth={1.9} />}
-        label="Edit your repertoire"
-      />
+      {look ? null : (
+        <>
+          <ConsoleRule />
+          <ActionButton
+            href="/vendor-dashboard/repertoire"
+            tone="neutral"
+            icon={<ArrowRight aria-hidden strokeWidth={1.9} />}
+            label="Edit your repertoire"
+          />
+        </>
+      )}
     </div>
   );
 }

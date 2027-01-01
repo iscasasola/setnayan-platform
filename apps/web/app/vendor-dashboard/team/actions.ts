@@ -51,7 +51,7 @@ import { MAIN_BRANCH_KEY, keyOfBranchId } from '@/lib/branch-copy';
 import { manilaTodayISO } from '@/lib/event-board';
 import { ACTIVE_SHOP_COOKIE } from '@/lib/active-shop';
 import { cleanPersonName, hasNoName, yesWaitsForAName, teamInvitePath } from '@/lib/team-invites';
-import { isInviteId, readTeamInvite, sendTeamInvite, takeBackTeamInvite } from '@/lib/team-invites.server';
+import { isInviteId, readTeamInvite, sendTeamInvite, takeBackTeamInvite, tellTheShopTheirAnswer } from '@/lib/team-invites.server';
 
 const ROLE_SET: ReadonlySet<string> = new Set(VENDOR_TEAM_ROLES);
 
@@ -355,6 +355,7 @@ async function answerTeamInvite(formData: FormData, yes: boolean): Promise<never
       maxAge: 60 * 60 * 24 * 365,
     });
   }
+  if (answer === 'joined' || answer === 'declined') after(() => tellTheShopTheirAnswer(invite, user.id, answer === 'joined'));
   return said(answer === 'count_again' || !answer ? 'failed' : answer);
 }
 

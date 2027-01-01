@@ -108,7 +108,7 @@ test('4a · Deep Search is never priced — the card says what the plan includes
   assert.match(src(DATA), /loadDeepSearchOffer\(supabase, createAdminClient\(\)/, 'the card is not offered by the page’s resolver');
   // The store shell refuses Deep Search — Your details draws no card there and reads nothing for it.
   assert.match(src(DATA), /if \(storeShell \|\| !withDeepSearch\) return null;/, 'the store shell is offered Deep Search');
-  assert.match(src(SCREEN), /\{d\.deepSearch \? \(/, 'the card is drawn without an offer');
+  assert.match(src(SCREEN), /\{d\.deepSearch && seat\.manages \? \(/, 'the card is drawn without an offer');
   // The card names the five findings from the one list.
   assert.match(src(CARD), /DEEP_SEARCH_FINDINGS\.map\(/);
   assert.deepEqual(DEEP_SEARCH_FINDINGS.map((f) => f.title), ['Business summary', 'Services we found', 'Prices we found', 'Where you show up', 'Things to double-check']);

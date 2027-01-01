@@ -75,13 +75,14 @@ export async function updateServiceRadius(
   });
   if (!parsed.ok) return parsed;
 
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from('vendor_profiles')
     .update({
       inner_radius_km: parsed.innerRadiusKm,
       outer_radius_km: parsed.outerRadiusKm,
     })
-    .eq('vendor_profile_id', vendorProfileId);
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('vendor_profile_id');
 
   if (error) {
     // Pre-migration (42703) — the code is live, the column is not. Say so in
@@ -96,8 +97,10 @@ export async function updateServiceRadius(
         error: 'Your free-travel distance can’t be further than the furthest you’ll travel.',
       };
     }
-    return { ok: false, error: shopSaveRefused('shop/radius-actions.ts', error, 'Only shop admins can change your travel distances.') };
+    return { ok: false, error: shopSaveRefused('shop/radius-actions.ts', error, 'Only the shop’s owner can change your travel distances.') };
   }
+  // No row came back: this login isn't the one the shop's row opens for.
+  if (!saved?.length) return { ok: false, error: 'Only the shop’s owner can change your travel distances.' };
 
   revalidateShopPage(vendorProfileId);
   revalidatePath('/vendor-dashboard/shop');

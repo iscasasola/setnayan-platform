@@ -11,6 +11,7 @@ import {
   showKeepsWay,
   sortAlbums,
   sortIsUnread,
+  portfolioSortHome,
   PLACES_UNREAD_LINE,
   type AlbumStats,
 } from './portfolio-albums';
@@ -147,4 +148,11 @@ test('R2 · "Opened by you" unread is said too; Newest needs no counter', () => 
 test('R3 · unread places are SAID while searching — the words exist for the screen to draw', () => {
   assert.match(PLACES_UNREAD_LINE, /Couldn’t load places/);
   assert.match(PLACES_UNREAD_LINE, /names only/);
+});
+
+test('somebody who doesn’t read the shop’s numbers starts on the newest albums, and that is no filter', () => {
+  assert.equal(portfolioSortHome(true), 'most');
+  assert.equal(portfolioSortHome(false), 'newest');
+  assert.equal(portfolioSortIsOn('all', 'newest', portfolioSortHome(false)), false);
+  assert.equal(portfolioSortIsOn('all', 'newest'), true);
 });

@@ -7,6 +7,7 @@ import {
   deriveRunOfShow,
   driftLabel,
   type RunOfShowBlock,
+  RUN_OF_SHOW_OVER,
 } from '@/lib/run-of-show';
 
 /**
@@ -19,6 +20,8 @@ export type RunOfShowDraw = {
   current: RunOfShowBlock | null;
   next: RunOfShowBlock | null;
   allDone: boolean;
+  /** The day is long past, whatever was pressed on it (`over`). */
+  over: boolean;
   notStarted: boolean;
   /** The realtime channel is keeping up ("Live · watching") — false = "Syncing". */
   live: boolean;
@@ -80,6 +83,7 @@ export function RunOfShowHeader({
   forGuests = false,
   draw,
   startsOnWords = null,
+  over = false,
 }: {
   /**
    * 🗓 RW-87 (walk 13 Nov 2026): the day's words ("Fri, Dec 18") while the event is still AHEAD — handed in by the page,
@@ -87,6 +91,8 @@ export function RunOfShowHeader({
    * "Not started yet" 179 days early. Null (the default, and on the day itself) = as shipped.
    */
   startsOnWords?: string | null;
+  /** The page knows the day is over (`runOfShowIsOver`): then it says so, and there is no Now, Up next or advance press. */
+  over?: boolean;
   eventId: string;
   initial: RunOfShowBlock[];
   canAdvance?: boolean;
@@ -334,6 +340,7 @@ export function RunOfShowHeader({
           current: current ?? null,
           next: next ?? null,
           allDone,
+          over,
           notStarted,
           live,
           ahead,
@@ -369,10 +376,10 @@ export function RunOfShowHeader({
         aria-label="Run of show"
         className="relative flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl bg-white/70 px-4 pb-3.5 pt-3 shadow-[0_1px_2px_rgba(40,34,24,0.05),0_18px_40px_-26px_rgba(30,26,18,0.4)] sm:px-6"
       >
-        {allDone ? (
+        {over || allDone ? (
           <p className="flex items-center gap-2 text-sm text-ink/70">
             <CheckCircle2 aria-hidden className="h-4 w-4 text-success-600" />
-            Every moment is done.
+            {over ? RUN_OF_SHOW_OVER : 'Every moment is done.'}
           </p>
         ) : (
           <>
@@ -429,7 +436,7 @@ export function RunOfShowHeader({
                   {pressLabel}
                   <ChevronRight aria-hidden className="h-4 w-4" />
                 </button>
-              ) : ahead ? null : (
+              ) : ahead || over ? null : (
                 <span
                   className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink/45"
                   title={live ? 'Updating in real time' : 'Reconnecting…'}
@@ -467,7 +474,7 @@ export function RunOfShowHeader({
             Run of show
           </h2>
         </div>
-        {ahead ? null : (
+        {ahead || over ? null : (
           <span
             className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.15em] text-ink/45"
             title={live ? 'Updating in real time' : 'Reconnecting…'}
@@ -482,10 +489,10 @@ export function RunOfShowHeader({
         )}
       </header>
 
-      {allDone ? (
+      {over || allDone ? (
         <div className="mt-3 flex items-center gap-2 text-sm text-ink/70">
           <CheckCircle2 aria-hidden className="h-4 w-4 text-success-600" />
-          The day-of timeline has wrapped — every moment is done.
+          {over ? RUN_OF_SHOW_OVER : 'The day-of timeline has wrapped — every moment is done.'}
         </div>
       ) : (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -538,7 +545,7 @@ export function RunOfShowHeader({
       {/* Advance control. Shown wider than it is permitted (see the docblock),
           so a refusal must be visible — never a loader that finishes and a
           timeline that did not move. */}
-      {canAdvance && !allDone ? (
+      {canAdvance && !allDone && !over ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {current ? (
             <button

@@ -81,6 +81,7 @@ export async function CustomersSettingsBody({
   seg,
   search,
   daysTools = null,
+  money = true,
 }: {
   seg: CustomersSegment;
   search: { m?: string; gnotice?: string; gmsg?: string; gerror?: string };
@@ -90,6 +91,8 @@ export async function CustomersSettingsBody({
    * How many a day, inside Teams and days. Null on a ⚙ opened anywhere that has no month.
    */
   daysTools?: ReactNode;
+  /** Does this person's role read the clients' money? Without it the Money row isn't drawn. */
+  money?: boolean;
 }) {
   const supabase = await createClient();
   const {
@@ -130,7 +133,7 @@ export async function CustomersSettingsBody({
       ) : null}
 
       <div data-customers-settings-section="clients">
-        {CLIENTS_GEAR_ROWS.map((r) => (
+        {CLIENTS_GEAR_ROWS.filter((r) => money || r.key !== 'money').map((r) => (
           <DatesRow
             key={r.key}
             data={`customers-gear-${r.key}`}

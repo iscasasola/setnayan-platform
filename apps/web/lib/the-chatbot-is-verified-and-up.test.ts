@@ -12,7 +12,8 @@ import { canUse, LOCKS } from './locks';
  * neither is sold on its own. A chatbot window a shop bought still runs to its end.
  */
 const NOW = Date.parse('2026-11-21T00:00:00Z');
-const FUTURE = '2027-01-01T00:00:00Z';
+// Some of these readers ask the real clock, so "not ended yet" must be a day that does not arrive.
+const FUTURE = '2099-01-01T00:00:00Z';
 const PAST = '2026-11-01T00:00:00Z';
 const shop = (tier: string, verification: string | null, expires: string | null = FUTURE) => ({
   tier_state: tier,

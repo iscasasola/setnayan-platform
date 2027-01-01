@@ -118,8 +118,8 @@ test('⭐ a REFUSED write is reported as failure, never as silent success', asyn
   assert.equal(result.ok, false, 'a refused flip MUST NOT report ok:true');
   assert.match(
     result.ok === false ? result.error : '',
-    /self-grant blocked/,
-    'the underlying refusal must reach the vendor, not be replaced by silence',
+    /^Your papers didn’t go through just now\./,
+    'the refusal is said in plain words, not replaced by silence (the reason is logged)',
   );
 });
 
@@ -200,7 +200,7 @@ test('a read error surfaces, and no write is attempted', async () => {
   const { client, calls } = stub({ state: null, readError: 'connection reset' });
   const result = await markVendorPendingReview(client, args);
   assert.equal(result.ok, false);
-  assert.match(result.ok === false ? result.error : '', /connection reset/);
+  assert.match(result.ok === false ? result.error : '', /^We couldn’t check your shop just now, so nothing was sent\./);
   assert.equal(calls.updates.length, 0);
 });
 

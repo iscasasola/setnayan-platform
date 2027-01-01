@@ -32,7 +32,7 @@ import { sentBackOf, type DocUpload } from '@/lib/vendor-verification';
 import type { IntakeReport, IntakeSlot } from '@/lib/paper-intake';
 import type { ModelPaperRead, ReadableSlotKey } from '@/lib/verification-paper-read';
 import { branchRequest } from '../../branches/actions';
-import { BRANCH_PAPER_SLOTS, BRANCH_PAPER_TITLE, branchPaperFolder } from '@/lib/vendor-branch-papers';
+import { BRANCH_PAPER_SLOTS, BRANCH_PAPER_TITLE, branchPaperFolder, mainShopTinLine } from '@/lib/vendor-branch-papers';
 import { notThrough } from '@/lib/not-through';
 
 /**
@@ -578,6 +578,7 @@ export function PaperUploadPlace({
           const removable = !locked && st.isIn && Boolean(s?.r2_key) && (Boolean(branch) || payload.applicationId !== null);
           // 🔎 What the reader thought this copy was, when it was refused (owner 2 Dec 2026).
           const saw = st.kind === 'refused' ? sawLine(lastSaid[row.slot]?.saw) : null;
+          const mainTin = branch && row.slot === 'bir_2303' && st.kind === 'in' ? mainShopTinLine(payload.docMap, 'shop') : null;
           const tip =
             st.kind === 'refused' && lastSaid[row.slot]?.outcome === 'unreadable'
               ? st.attempts === 1
@@ -646,6 +647,11 @@ export function PaperUploadPlace({
                       </div>
                     ))}
                   </dl>
+                  {mainTin ? (
+                    <p className="text-sn-sm" style={{ color: 'var(--m-ink)' }} data-branch-tin="">
+                      {mainTin}
+                    </p>
+                  ) : null}
                   {!removable ? null : (
                     <p className="text-xs" style={{ color: MUTE }}>
                       Something wrong? Upload a clearer copy, or slide this paper left to remove it.

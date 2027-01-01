@@ -41,7 +41,7 @@ import { SUPPLIER_CHATS_HREF } from './customers/anchors';
 import { AppRailShell } from '@/app/_components/frontdoor/app-rail-shell';
 import { VendorRailContext } from './_components/vendor-rail-context';
 import { businessProfileChecklist, fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { basicSetupHoldOf } from '@/lib/basic-setup-gate';
+import { shopSetupHold } from '@/lib/basic-setup-gate';
 import { BasicSetupHold } from './_components/basic-setup-hold';
 import { setupFieldData } from '@/lib/setup-before-event';
 import { AppPreload } from '@/app/_components/app-preload';
@@ -319,13 +319,13 @@ export default async function VendorDashboardLayout({
   // or admin whose `businessProfileChecklist` is not complete is held on the setup — `BasicSetupHold` draws "Finish
   // your basic setup first" on every page but the open ones (`lib/basic-setup-gate.ts`). A helper, an unread row,
   // and a complete shop are never held.
-  const setupHold = basicSetupHoldOf({
+  const setupHold = shopSetupHold({
     // Measured = the shop row in full AND the probe that carries `verification_state` (Today's own "verified" — it
     // draws the six steps only while that is not 'verified', so the hold uses the same word).
     measured: !!vendorProfile && !vendorProfile.legacy_read && tierProbe.dealFacts !== null,
     canManage: canManageVendor(vendorRole),
-    verified:
-      tierProbe.dealFacts?.verification_state === 'verified' || vendorProfile?.public_visibility === 'verified',
+    verificationState: tierProbe.dealFacts?.verification_state,
+    publicVisibility: vendorProfile?.public_visibility,
     checklist: vendorProfile ? businessProfileChecklist(vendorProfile) : null,
   });
 

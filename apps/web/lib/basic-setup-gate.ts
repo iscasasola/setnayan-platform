@@ -97,6 +97,27 @@ export type BasicSetupHold = {
 };
 
 /**
+ * THE ONE READING OF THE HOLD, for the layout, Today and the notice a let-in supplier gets. "Approved" here is the
+ * shop's own row as it stands: a shop past its renewal day was approved once and is never held out of its clients'
+ * events again, so this is no badge and does not ask the badge's question.
+ */
+export function shopSetupHold(input: {
+  measured: boolean;
+  canManage: boolean;
+  verificationState: string | null | undefined;
+  publicVisibility: string | null | undefined;
+  checklist: { items: ReadonlyArray<BusinessProfileItem>; complete: boolean } | null;
+}): BasicSetupHold | null {
+  const row = { verification_state: input.verificationState, public_visibility: input.publicVisibility };
+  return basicSetupHoldOf({
+    measured: input.measured,
+    canManage: input.canManage,
+    verified: row.verification_state === 'verified' || row.public_visibility === 'verified',
+    checklist: input.checklist,
+  });
+}
+
+/**
  * Is this shop held on its basic setup? Null = not held (complete, a helper, or not measured). `checklist` is the
  * shipped `businessProfileChecklist(profile)` — the layout computes it from the row it already read; this file stays
  * free of server imports so the client hold can ask `pageIsHeld`.

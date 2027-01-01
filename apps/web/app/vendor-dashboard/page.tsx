@@ -27,7 +27,7 @@ import { CardBadgeCongratsMount } from './_components/card-badge-congrats-mount'
 import { readCardBadgeCongrats } from '@/lib/card-badges.server';
 import { parseCardBadgeCongratsParam } from '@/lib/card-badges';
 import { ClaimWaitLines } from './_components/claim-wait-lines';
-import { basicSetupHoldOf, clientEventWaits, setupLeftInWords } from '@/lib/basic-setup-gate';
+import { shopSetupHold, clientEventWaits, setupLeftInWords } from '@/lib/basic-setup-gate';
 import { readClaimWaits } from '@/lib/claim-access-wait.server';
 import { PapersRenewalLine } from './_components/papers-renewal-line';
 import { UnheldDaysOnToday } from './_components/unheld-day-lines';
@@ -408,11 +408,12 @@ export default async function VendorOverviewPage({
   const firstCategory = (profile.services ?? [])[0] as string | undefined;
   const checklist = businessProfileChecklist(profile);
   // 🚪 A client let them in, and their event still waits for the basics: Today names it with what is left — by the
-  // layout's own rule (`basicSetupHoldOf`), never a second one.
-  const setupHold = basicSetupHoldOf({
+  // layout's own rule (`shopSetupHold`) and for the person's real role, never a second one.
+  const setupHold = shopSetupHold({
     measured: !profile.legacy_read && shopRow !== null,
-    canManage: true,
-    verified: shopRow?.verified === true || profile.public_visibility === 'verified',
+    canManage: canManageVendor(vendorRole),
+    verificationState: shopRow?.verified ? 'verified' : null,
+    publicVisibility: profile.public_visibility,
     checklist,
   });
 

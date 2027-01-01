@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { ClaimLetIn, ClaimWait, ClaimWaitsRead } from '@/lib/claim-access-wait';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
-import { basicSetupHoldOf, type BasicSetupHold } from '@/lib/basic-setup-gate';
+import { shopSetupHold, type BasicSetupHold } from '@/lib/basic-setup-gate';
 import { businessProfileChecklist, type VendorProfileRow } from '@/lib/vendor-profile';
 
 /**
@@ -77,10 +77,11 @@ export async function readSetupHoldOfShop(shopId: string): Promise<BasicSetupHol
   if (error) logQueryError('claim-access-wait.setup', error);
   if (error || !data) return null;
   const shop = data as unknown as VendorProfileRow & { verification_state?: string | null };
-  return basicSetupHoldOf({
+  return shopSetupHold({
     measured: true,
     canManage: true,
-    verified: shop.verification_state === 'verified' || shop.public_visibility === 'verified',
+    verificationState: shop.verification_state,
+    publicVisibility: shop.public_visibility,
     checklist: businessProfileChecklist(shop),
   });
 }

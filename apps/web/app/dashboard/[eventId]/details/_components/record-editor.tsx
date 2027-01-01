@@ -120,7 +120,7 @@ export async function RecordEditor({ editor, ctx }: { editor: RecordEditorKey; c
       const priceLabel = ctx.storeShell ? null : proPriceLabelFrom((await formatV2Sku('COUPLE_WEBSITE_PRO').catch(() => null))?.price_php, formatPhp);
       const lockPanel = (featureName: string) =>
         ctx.storeShell ? null : (
-          <ProLockPanel featureName={featureName} unlockHref={`/dashboard/${eventId}/studio/website-pro`} priceLabel={priceLabel} />
+          <ProLockPanel featureName={featureName} unlockHref={`/dashboard/${eventId}/studio/website-pro`} priceLabel={priceLabel} weddingOnlyParts={resolveWeddingOnlyParts(ctx.profile)} />
         );
       return (
         <ColorsPanel

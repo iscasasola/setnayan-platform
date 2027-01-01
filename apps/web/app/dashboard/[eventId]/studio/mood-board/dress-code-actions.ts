@@ -48,7 +48,7 @@ const LIST_LENGTH_MAX = 8;
 const PALETTE_LENGTH_MAX = 6;
 const SWATCH_NAME_MAX = 32;
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
-const NOT_SAVED = 'Not saved — this account can’t change the dress code. Ask the couple to save it.';
+const NOT_SAVED = 'Not saved — this account can’t change the dress code. Ask the hosts to save it.';
 
 export type DressCodeConfig = {
   title: string;

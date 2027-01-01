@@ -64,6 +64,7 @@ test('an explicit Role pick wins; an unoffered hint falls back to Guest; an unof
   assert.equal(pick.ok && pick.value.role, 'bridesmaid');
   const hint = readKeepLine('Shey ninang', '', offered);
   assert.equal(hint.ok && hint.value.role, 'guest', 'the capture bar falls back to Guest — so does this');
+  assert.equal(hint.ok && `${hint.value.first_name} ${hint.value.last_name}`, 'Shey ninang', 'a word that sets nothing here stays in the name');
   assert.equal(readKeepLine('Shey', 'bride', ['guest', 'bride'] as never[]).ok, false, 'a second Bride could be picked');
   assert.equal(readKeepLine('   ', '', offered).ok, false);
 });

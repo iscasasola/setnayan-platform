@@ -144,7 +144,7 @@ test('W6 · "today" is Manila’s day where the day after the wedding is decided
   for (const [file, pin] of [
     ['app/[slug]/_lib/back-cover.server.ts', /todayISO: manilaTodayISO\(\),/],
     ['app/dashboard/[eventId]/story/page.tsx', /todayISO: manilaTodayISO\(\),/],
-    ['app/dashboard/[eventId]/guests/[guestId]/actions.ts', /if \(day && manilaTodayISO\(\) > day\) back\('swap_after_day'\);/],
+    ['app/dashboard/[eventId]/guests/[guestId]/actions.ts', /if \(day && manilaTodayISO\(\) > day\) return seatRefused\('swap_after_day'\);/],
   ] as const) {
     const src = read(file);
     assert.match(src, pin, `${file} reads the server's UTC day again`);

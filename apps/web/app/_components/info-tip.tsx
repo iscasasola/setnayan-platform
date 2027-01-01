@@ -49,7 +49,7 @@ export type InfoTipProps = {
   label: string;
   /**
    * The same label with its own emphasis (a bold name, a coloured stance — the notification's place line, owner
-   * 2026-11-13). Printed INSTEAD of `label`'s text; `label` stays required and still names the `(i)`. Never empty.
+   * 2026-11-13). Printed INSTEAD of `label`'s text; `label` stays required; the `(i)` is named by the printed words. Never empty.
    */
   labelNode?: ReactNode;
   /** What the popover says. Short — a sentence or two, never a manual. */
@@ -82,6 +82,10 @@ export function InfoTip({
   const btnRef = useRef<HTMLButtonElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);
   const tipId = useId();
+  // 🔊 With a `labelNode` the (i) is read aloud as "About" plus the words on the screen: a hand-copied `label` cannot carry
+  // a name or a number that is only known when the page is drawn ("About Your set, because …").
+  const btnId = `${tipId}b`;
+  const ownLabelId = `${tipId}l`;
   // One open at a time (lib/one-open.ts): a tap-PINNED tip is an open popover —
   // pinning it closes any other open dropdown/menu/fold, and one opening closes
   // it. A mouse hover-peek is not an "open" and never closes anything.
@@ -145,13 +149,15 @@ export function InfoTip({
       onPointerEnter={(e) => dispatch({ type: 'pointerenter', pointerType: e.pointerType })}
       onPointerLeave={(e) => dispatch({ type: 'pointerleave', pointerType: e.pointerType })}
     >
-      <Label id={labelId} className={labelClassName}>
+      <Label id={labelId ?? (labelNode ? ownLabelId : undefined)} className={labelClassName}>
         {labelNode ?? label}
       </Label>
       <button
         ref={btnRef}
         type="button"
-        aria-label={ariaLabel ?? `About ${label}`}
+        id={labelNode && !ariaLabel ? btnId : undefined}
+        aria-label={ariaLabel ?? (labelNode ? 'About' : `About ${label}`)}
+        aria-labelledby={labelNode && !ariaLabel ? `${btnId} ${labelId ?? ownLabelId}` : undefined}
         aria-expanded={state.open}
         aria-describedby={tipId}
         onClick={() => dispatch({ type: 'click' })}

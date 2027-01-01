@@ -76,16 +76,19 @@ export function paidFloor(input: { paidQuoteCentavos: number | null; confirmedPa
   return Math.max(0, Math.round(input.paidQuoteCentavos));
 }
 
+/** Why there is a lowest total. The hosts may have paid only a first part of it, so it is never "what was paid for". */
+export const AGREED_AND_PAID = 'the price you agreed, because a payment is already confirmed';
+
 /** The words the card shows when a change would go under the floor — or null when it may go. */
 export function floorRefusal(newTotalCentavos: number, floorCentavos: number | null): string | null {
   if (floorCentavos == null || newTotalCentavos >= floorCentavos) return null;
-  return `Can't go below ${formatCentavos(floorCentavos)} — what they paid for. Add something to swap.`;
+  return `Can't go below ${formatCentavos(floorCentavos)}, ${AGREED_AND_PAID}. Add something to swap.`;
 }
 
 /** The same refusal, said to the couple when they take a line out of a booked package: the swap is made in the chat. */
 export function floorRefusalForHosts(newTotalCentavos: number, floorCentavos: number | null): string | null {
   if (floorCentavos == null || newTotalCentavos >= floorCentavos) return null;
-  return `Can't go below ${formatCentavos(floorCentavos)} — what you paid for. To swap this for something else, ask the supplier in your chat.`;
+  return `Can't go below ${formatCentavos(floorCentavos)}, ${AGREED_AND_PAID}. To swap this for something else, ask the supplier in your chat.`;
 }
 
 /** "+₱800" / "−₱1,200" / "±₱0" against the accepted version. */
@@ -530,7 +533,7 @@ export function negotiateRefusalWords(message: string | null | undefined): strin
   if (m.includes('QUOTE_MOVED')) return 'The quote changed since — look at the new one.';
   if (m.includes('DEAL_LOCKED')) return 'This booking is confirmed — changes go through a change order.';
   if (m.includes('BELOW_WHAT_WAS_PAID')) return 'That is less than what was paid — the difference would be owed back.';
-  if (m.includes('BELOW_PAID_FLOOR') || m.includes('QUOTE_BELOW_PAID_FLOOR')) return "Can't go below what was paid for.";
+  if (m.includes('BELOW_PAID_FLOOR') || m.includes('QUOTE_BELOW_PAID_FLOOR')) return `Can't go below ${AGREED_AND_PAID}.`;
   if (m.includes('PAID_ROW_CHANGED')) return 'A paid payment never changes.';
   if (m.includes('PLAN_DOES_NOT_PAY_IN_FULL')) return 'The plan must pay the whole quote.';
   if (m.includes('NO_SUCH_LINE')) return 'That line is no longer on the quote.';

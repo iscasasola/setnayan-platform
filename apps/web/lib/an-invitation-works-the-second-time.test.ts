@@ -7,24 +7,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { acceptEventInvitation } from './accept-host-invite';
 
 const INVITE = { moderator_id: 'invite' };
-/** `rpc` answers as given; `event_moderators` seats one row when `seats` is true, and every filter asked for is kept. */
-function admin(answer: { data?: unknown; error?: { code: string; message: string } }, seats = true) {
+/** `rpc` answers as given; any other write is kept in `asked`. */
+function admin(answer: { data?: unknown; error?: { code: string; message: string } }) {
   const asked: string[] = [];
-  const q = {
-    update: () => q,
-    eq: (k: string) => (asked.push(k), q),
-    is: (k: string) => (asked.push(k), q),
-    select: async () => ({ data: seats ? [{}] : [], error: null }),
-  };
   const client = {
     rpc: async () => ({ data: answer.data ?? null, error: answer.error ?? null }),
-    from: () => (asked.push('wrote'), q),
+    from: (t: string) => asked.push(t),
   };
   return { asked, client: client as unknown as SupabaseClient };
 }
 
 test('the database’s answer is the answer', async () => {
-  for (const data of ['accepted', 'already', 'withdrawn', 'spent', 'expired', 'wrong_account'] as const) {
+  for (const data of ['accepted', 'already', 'withdrawn', 'spent', 'expired', 'wrong_account', 'someone_else'] as const) {
     const a = admin({ data });
     assert.equal(await acceptEventInvitation(a.client, INVITE, 't', 'u'), data);
     assert.deepEqual(a.asked, [], 'and nothing else is written');
@@ -32,14 +26,12 @@ test('the database’s answer is the answer', async () => {
   assert.equal(await acceptEventInvitation(admin({ data: 'something new' }).client, INVITE, 't', 'u'), 'refused');
 });
 
-test('a refused call opens nothing; only a function that is not there yet falls back to the unused link', async () => {
-  const refused = admin({ error: { code: '42501', message: 'no' } });
-  assert.equal(await acceptEventInvitation(refused.client, INVITE, 't', 'u'), 'refused');
-  assert.deepEqual(refused.asked, []);
-  const early = admin({ error: { code: 'PGRST202', message: 'not found' } });
-  assert.equal(await acceptEventInvitation(early.client, INVITE, 't', 'u'), 'accepted');
-  assert.deepEqual(early.asked, ['wrote', 'moderator_id', 'invitation_token', 'accepted_at', 'removed_at']);
-  assert.equal(await acceptEventInvitation(admin({ error: { code: 'PGRST202', message: 'x' } }, false).client, INVITE, 't', 'u'), 'refused');
+test('a call that is refused or not there opens nothing, and nothing else is written', async () => {
+  for (const code of ['42501', 'PGRST202', '42883']) {
+    const a = admin({ error: { code, message: 'no' } });
+    assert.equal(await acceptEventInvitation(a.client, INVITE, 't', 'u'), 'refused');
+    assert.deepEqual(a.asked, [], code);
+  }
 });
 
 test('a declined, used or withdrawn link says so in plain words', () => {

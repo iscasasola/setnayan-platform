@@ -49,6 +49,7 @@ import { DeniedState } from '@/app/_components/states/denied-state';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { resolveAreaLevel } from '@/lib/delegate-areas';
+import { readPricedByTheHead } from '@/lib/priced-by-the-head.server';
 import { remindLandingVendor } from '@/lib/remind-the-hosts';
 import { Spotlight } from '@/app/_components/spotlight';
 import { HOST_PAGE_TOURS, HOST_PAGE_TOURS_AFTER } from '@/lib/host-page-tours';
@@ -377,7 +378,10 @@ export default async function BudgetPage({ params, searchParams }: Props) {
   const list = buildBudgetList(moneyRead ?? unreadEventMoney());
 
   // 📅 A booking's agreed plan keeps its days beside the ledger (`withPlanDues`). A refused plan read is a refused list.
-  const plans = money ? await readBookedPlans(supabase, eventId, (list.suppliers ?? []).map((r) => r.vendorId)) : null;
+  const [plans, byTheHead] = await Promise.all([
+    money ? readBookedPlans(supabase, eventId, (list.suppliers ?? []).map((r) => r.vendorId)) : null,
+    readPricedByTheHead(supabase, eventId),
+  ]);
   const due: DueNextView =
     money && plans
       ? {
@@ -471,6 +475,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
       // A shop on Setnayan is reached through its conversation. Anyone else has
       // no thread to open, so Chat lands on Messages.
       chat: onSetnayan ? { kind: 'thread' } : { kind: 'link', href: `/dashboard/${eventId}/messages` },
+      pricedForGuests: byTheHead?.get(row.vendorId) ?? null,
     };
   }
 
@@ -510,6 +515,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
         eventId={eventId}
         canEdit={budgetAccess.mayEdit}
         remind={remind}
+        suppliersClosed={budgetAccess.suppliersClosed}
         summary={{
           targetPhp: stripMoney.targetPhp,
           agreedPhp: summaryFigures.agreedPhp,

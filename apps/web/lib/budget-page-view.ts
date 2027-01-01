@@ -13,6 +13,7 @@
 import { shopInitials } from '@/lib/shop-initials';
 import { OTHER_BUCKET, bucketLabel } from './budget-buckets';
 import type { EventMoney, MoneyLine } from './budget-truth';
+import { formatPhp } from './php';
 import { paymentsStillOwed } from './payments-still-owed';
 import { daysUntilDue, paymentDueState } from './setnayan-ai-triggers';
 import { plainStepLabel, stepOpenPhp, type PlanProgress } from './vendor-service-payment-schedules';
@@ -110,6 +111,9 @@ export type BudgetMeter = {
   /** Width of the red tail, anchored to the right edge. 0 when within target. */
   overPct: number;
 };
+
+/** A figure for such a seat: what the hosts typed or bought themselves stands; a bare ₱0 is not a fact, so it is not said. */
+export const figureWithoutSuppliers = (php: number | null): number | null => (php !== null && php > 0 ? php : null);
 
 export function budgetMeter(args: {
   targetPhp: number | null;
@@ -568,6 +572,11 @@ export function withPlanDues(
     overduePhp: due.overduePhp + sum('overdue'),
     dueSoonPhp: due.dueSoonPhp + sum('due_soon'),
   };
+}
+
+/** Due next with no row. Money that is still owed without a day is said: "nothing is due" alone would read as all paid. */
+export function nothingDueWords(owedPhp: number | null): string {
+  return owedPhp !== null && owedPhp > 0 ? `No payment dates yet. ${formatPhp(owedPhp)} still to pay.` : 'Nothing is due.';
 }
 
 /** "5 days late" · "today" · "in 2 days" — spells out the resolver's day count; no threshold of its own. */

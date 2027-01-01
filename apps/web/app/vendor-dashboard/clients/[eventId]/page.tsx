@@ -4644,7 +4644,7 @@ function ScheduleTab(props: {
     changeFloor,
     search,
   } = props;
-  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
+  const changeRefused = floorFlagWords(search.change_order, 'ask') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept');
 
   // PRE-AGREEMENT (an inquiry, a shortlist row, or an outstanding ask). The
   // run-of-show itself is theirs from first contact (owner, 2026-09-20 —
@@ -4989,7 +4989,7 @@ function ScheduleTab(props: {
                   />
                 </label>
               </div>
-              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor, 'shop')}</p> : null}
+              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor)}</p> : null}
               <label className="block text-xs font-medium text-ink/70">
                 Due date <span className="text-ink/40">(optional)</span>
                 <input

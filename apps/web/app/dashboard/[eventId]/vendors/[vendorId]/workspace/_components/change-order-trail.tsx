@@ -130,7 +130,7 @@ export function ChangeOrderTrail({
   }, [readOnly, noShop]);
 
   // Said while it is typed, and nothing is sent: the database would refuse the same press.
-  const tooLow = kind === 'removal' ? removalRefusal(Math.round(Number(amount) * 100), floor, 'hosts') : null;
+  const tooLow = kind === 'removal' ? removalRefusal(Math.round(Number(amount) * 100), floor) : null;
 
   function handleRaise(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -266,7 +266,7 @@ export function ChangeOrderTrail({
               </p>
             ) : kind === 'removal' && floor ? (
               <p id="co_floor" className={`pb-2 text-sn-md ${tooLow ? 'font-medium text-[rgb(var(--color-danger))]' : 'text-ink/70'}`}>
-                {tooLow ?? lowestTotalLine(floor, 'hosts')}
+                {tooLow ?? lowestTotalLine(floor)}
               </p>
             ) : null}
             <EqualRow>

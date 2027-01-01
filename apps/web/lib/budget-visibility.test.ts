@@ -33,7 +33,7 @@ const LIVE_PLANNER: ModeratorPermissions = {
 test('the couple always read and set their own money', () => {
   assert.deepEqual(
     budgetVisibilityFor({ isCoupleMember: true, delegatePermissions: LIVE_PLANNER }),
-    { mayRead: true, mayEdit: true, refusedDelegate: false },
+    { mayRead: true, mayEdit: true, refusedDelegate: false, suppliersClosed: false },
   );
 });
 

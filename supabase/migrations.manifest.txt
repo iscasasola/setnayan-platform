@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2276
+# versions: 2278
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2270,6 +2270,7 @@
 20271417500473	20271417500473_the_portfolio_is_changed_by_the_people_who_work_on_it.sql
 20271417500474	20271417500474_a_correction_request_keeps_who_asked.sql
 20271417500477	20271417500477_done_starts_the_part_it_names.sql
+20271417500479	20271417500479_a_helper_joins_by_the_hosts_link.sql
 20271417500480	20271417500480_a_shops_planning_steps_are_its_own.sql
 20271417500481	20271417500481_the_payment_list_answers_the_team.sql
 20271417500482	20271417500482_a_paid_booking_ends_by_two_people.sql
@@ -2282,6 +2283,7 @@
 20271417500489	20271417500489_only_a_host_cancels_a_booking.sql
 20271417500490	20271417500490_one_sheet_asks_for_one_change.sql
 20271417500491	20271417500491_the_stories_follow_who_the_photos_are_shared_with.sql
+20271417500493	20271417500493_a_tick_taken_off_by_hand_stays_off.sql
 20271417500495	20271417500495_the_team_role_decides_what_a_chat_returns.sql
 20271417500498	20271417500498_a_first_payment_can_be_taken_back.sql
 20271417500499	20271417500499_who_has_the_client_opens_the_mood_board.sql

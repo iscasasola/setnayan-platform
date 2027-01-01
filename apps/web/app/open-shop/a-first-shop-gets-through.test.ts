@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { stripComments } from '@/lib/strip-comments';
+import { TOUR_ATTR, inertBehind } from '@/lib/popup-behind';
+
+/**
+ * A SHOP THAT OPENS FOR THE FIRST TIME GETS THROUGH ITS SET-UP (walk of 1 Jan 2027, 360 px): the tour's buttons answer over
+ * a page that opens as a sheet, a map never lies over the bar with Continue, and a page closed over an open row keeps what
+ * was typed.
+ */
+const src = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
+
+class El {
+  children: El[] = [];
+  parentElement: El | null = null;
+  attrs = new Map<string, string>();
+  constructor(readonly tagName: string) {}
+  add(...c: El[]) { for (const x of c) { x.parentElement = this; this.children.push(x); } return this; }
+  hasAttribute(n: string) { return this.attrs.has(n); }
+  getAttribute(n: string) { return this.attrs.get(n) ?? null; }
+  setAttribute(n: string, v: string) { this.attrs.set(n, v); }
+  removeAttribute(n: string) { this.attrs.delete(n); }
+}
+
+test('the guided tour still answers when the page it opened is a sheet', () => {
+  const body = new El('BODY');
+  const page = new El('DIV');
+  const tour = new El('DIV');
+  tour.setAttribute(TOUR_ATTR, '');
+  const sheet = new El('DIV');
+  body.add(page, tour, sheet);
+  const undo = inertBehind(sheet, undefined, true);
+  assert.equal(page.hasAttribute('inert'), true);
+  assert.equal(tour.hasAttribute('inert'), false, 'Next and Skip are dead');
+  assert.equal(tour.hasAttribute('aria-hidden'), false);
+  undo();
+  assert.match(src('app/_components/spotlight-tour.tsx'), new RegExp(`<div ${TOUR_ATTR}=""`), 'the tour no longer carries the mark');
+});
+
+test('a map keeps its own layers to itself', () => {
+  for (const [file, box] of [
+    ['app/open-shop/_components/city-pin.tsx', /relative isolate overflow-hidden rounded-xl border/],
+    ['app/vendor-dashboard/shop/_components/editable-row.tsx', /isolate h-\[220px\] w-full overflow-hidden/],
+  ] as const) assert.match(src(file), box, file);
+});
+
+test('a page closed over an open row saves the row', () => {
+  const row = src('app/vendor-dashboard/shop/_components/editable-row.tsx');
+  const gone = row.slice(row.indexOf('useLayoutEffect(() => {'));
+  assert.match(gone, /^useLayoutEffect\(\(\) => \{[\s\S]*?return \(\) => \{\s*if \(!typed\.current \|\| dropped\.current \|\| !form\.current\) return;/);
+  assert.match(gone, /updateVendorProfileField\(null, new FormData\(form\.current\)\)/);
+});
+
+test('the red line goes once its box is answered', () => {
+  assert.match(src('app/open-shop/_components/open-shop-wizard.tsx'), /getAttribute\('aria-invalid'\) === 'true'\) setBanner\(null\)/);
+});

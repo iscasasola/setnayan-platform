@@ -239,7 +239,7 @@ export function assembleSetup(input: SetupInput): SetupView {
       // The prototype's line: the name and the page address it became.
       line:
         [input.shopName?.trim() || null, input.slug ? `setnayan.com/${input.slug}` : null].filter(Boolean).join(' · ') ||
-        'What couples call you',
+        'What clients call you',
       done: allIn(input.checklist, NAME_KEYS),
       badge: null,
     },
@@ -407,7 +407,7 @@ export function todaySetupRows(i: {
       done: missing.length === 0,
       optional: false,
     },
-    { key: 'setup-logo', label: 'Add your logo', line: logo?.ok ? 'Done' : 'Couples see it on your page', href: SETUP_ROW_HREF.logo, icon: 'image', done: Boolean(logo?.ok), optional: false },
+    { key: 'setup-logo', label: 'Add your logo', line: logo?.ok ? 'Done' : 'Clients see it on your page', href: SETUP_ROW_HREF.logo, icon: 'image', done: Boolean(logo?.ok), optional: false },
     {
       key: 'setup-card',
       label: 'Make your first service card',

@@ -101,7 +101,7 @@ import {
   type ChecklistItemRow,
 } from './checklist';
 import { checklistTaskAnchor } from './checklist-anchor';
-import { MANILA_TZ, manilaTime } from './manila-clock';
+import { MANILA_TZ, manilaDayKey, manilaDaysUntil, manilaTime } from './manila-clock';
 import { foldsIntoDoneTask, twinTaskKey, type PlanningTwinSignal } from './planning-twins';
 import {
   resolveAppointmentLabel,
@@ -313,12 +313,11 @@ type PreparationItemRow = {
 // Helpers
 // ----------------------------------------------------------------------------
 
+/** Whole days from today to a row's day, on Manila's calendar (`manilaDaysUntil`): on the server's (UTC) the whole plan
+ *  stood a day behind until 8 AM. `target` is a calendar day built at local noon, read back from its own parts. */
 function daysBetween(target: Date, now: Date): number {
-  const a = new Date(target);
-  a.setHours(0, 0, 0, 0);
-  const b = new Date(now);
-  b.setHours(0, 0, 0, 0);
-  return Math.round((a.getTime() - b.getTime()) / 86_400_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return manilaDaysUntil(`${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}`, now) ?? 0;
 }
 
 function toPhp(amount: string | number | null | undefined): number {
@@ -586,7 +585,7 @@ async function fetchAppointmentItems(
       id: `appointment:${row.appointment_id}`,
       source: 'meeting' as const,
       date,
-      daysFromNow: daysBetween(date, now),
+      daysFromNow: manilaDaysUntil(manilaDayKey(date), now) ?? 0,
       title,
       // 🕰 A meeting is a real instant: its hour is Manila's (`manilaTime`), not the server's UTC.
       subtitle: `${manilaTime(date)} · ${kindLabel}${where}`,

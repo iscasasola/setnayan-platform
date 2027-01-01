@@ -158,6 +158,22 @@ export const WEBSITE_PRO_ITEMS = [
 export type WebsiteProItem = (typeof WEBSITE_PRO_ITEMS)[number];
 
 /**
+ * 🎂 THE LIST AS THIS EVENT TYPE MEETS IT (owner 2026-12-29 walkthrough: a debut's unlock named a "Save-the-Date video" and
+ * "Photos in your Love Story" — two parts a debut's page never has, `resolveWeddingOnlyParts`). An item for a part the
+ * type does not have comes off; the count, which every caller reads from the list, follows. Unread parts (null) or a
+ * wedding: the whole list, as before.
+ */
+export function websiteProItemsFor(
+  parts?: Partial<Record<'save_the_date_film' | 'love_story', boolean>> | null,
+): readonly WebsiteProItem[] {
+  return WEBSITE_PRO_ITEMS.filter(
+    (item) =>
+      !(item === 'Save-the-Date video' && parts?.save_the_date_film === false) &&
+      !(item === LOVE_STORY_ITEM && parts?.love_story === false),
+  );
+}
+
+/**
  * ⛔ THE ITEMS THE UMBRELLA MAY NOT BE SOLD ON — none, since 2026-10-22.
  *
  * Its one member was "Editorial editing": `EDITORIAL_PRO` joined

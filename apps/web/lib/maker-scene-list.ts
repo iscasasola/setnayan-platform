@@ -27,6 +27,7 @@
  *
  * Pure: no React, no DB, no cookies — the unit suite runs it directly.
  */
+import type { GiftsMode } from '@/lib/event-type-profile';
 import { HUB_SETUP_LOCKED_SCENES, lockedLine } from '@/lib/hub-setup-locks';
 import { entourageWord } from '@/lib/entourage-word';
 import { resolveSiteBodyPlan } from './site-body-plan';
@@ -439,6 +440,8 @@ export type MakerStageInput = {
   countdownPast?: boolean;
   /** 🗂 "Accept gifts? — No" (`events.gifts_on = false`, Your info): no E-Gifts tile. */
   giftsOff?: boolean;
+  /** 🕊 The type's gifts word, for the What-guests-see table's gifts row (`buildGuestsSeeTable`). */
+  giftsMode?: GiftsMode;
   /** 🔓 The event's type draws "Finish your Event Hub" (`hubSetupApplies`) — its empty parts read "Locked — finish ___". */
   setupLocks?: boolean;
   /**

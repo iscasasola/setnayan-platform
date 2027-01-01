@@ -116,7 +116,7 @@ export const USER_1_TOPICS: HelpTopic[] = [
         // guest-card-body.tsx label="…" list ("Note for them", "Private note"); the-fable-card-and-rows.test.ts "no email anywhere a couple can see"
         slug: 'what-is-on-a-guest-card',
         title: 'What is on a guest’s card?',
-        body: 'Their name (title, first, middle, last, suffix and how it is shown), mobile, side, group, role, extra seats, reply, what they are invited to, meal and dietary needs, table, a note they can see, a private note only you see, and Passed Away for someone you remember.',
+        body: 'Their name (title, first, middle, last, suffix and how it is shown), mobile, side, group, role, extra seats, reply, what they are invited to, meal and dietary needs, table, a note they can see, a private note only the hosts see, and Passed Away for someone you remember.',
       },
       {
         // guest-card-body.tsx label="Invited to" ("INVITED TO ▾ — THE EVENT'S CHAPTERS")

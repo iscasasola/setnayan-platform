@@ -311,7 +311,10 @@ export function GuestCardBody({
     outfit,
     proxy = null,
     notCounted = null,
+    noteUnread = false,
   } = data;
+  /* 🔒 Only a host's card carries the private note (`lib/guest-private-note.server.ts`): absent = the box is not drawn. */
+  const noteIsTheirs = guest.notes !== undefined;
   /* 🧍‍♀️➡️🧍 THE PROXY, BOTH WAYS (owner 2026-10-27). `representedBy` — this ROLE HOLDER sends someone in their place;
      `standingInFor` — THIS guest is that someone, and wears the role they stand in for (read-only here). */
   const representedBy = proxy?.representedBy ?? null;
@@ -963,7 +966,11 @@ export function GuestCardBody({
               </p>
             ) : null}
 
-            {inviteChapters === undefined || (inviteChapters && inviteChapters.chapters.length === 0) ? (
+            {(inviteChapters === undefined || inviteChapters?.chapters.length === 0) && !hasSides ? (
+              /* The five words are a wedding's ("Ceremony", "Rehearsal dinner"): a birthday with no chapter on its invitation has
+                 nothing to ask. What is stored is carried, so a save never clears it. */
+              initialInvited.map((b) => <input key={b} type="hidden" name={`invited_${b}`} value="on" />)
+            ) : inviteChapters === undefined || (inviteChapters && inviteChapters.chapters.length === 0) ? (
               /* Smart defaults by role · locked 2026-05-23 PM — changing the
                  Role snaps these to that role's usual set. An event with no chapter on its invitation (and the Maker's
                  cards, which read none) keeps the five fixed chips. */
@@ -1126,7 +1133,7 @@ export function GuestCardBody({
               💌 The note FOR them (owner 2026-10-20, DECISION_LOG "A NOTE FOR ONE GUEST"): shown on their own Me, under Your
               role — to them and nobody else (`lib/guest-host-note.ts`). Beside it the couple's own, said plainly which one the
               guest reads. */}
-          <K.Fold summary="Notes" handle="Note for them · Private note" value={notesSummary} emptyValue="None">
+          <K.Fold summary="Notes" handle={noteIsTheirs || noteUnread ? 'Note for them · Private note' : 'Note for them'} value={notesSummary} emptyValue="None">
             <K.Field
               id="host_note_for_guest"
               long
@@ -1135,13 +1142,19 @@ export function GuestCardBody({
               defaultValue={guest.host_note_for_guest ?? ''}
               about={`${callName} sees this on their invitation, under their role. No other guest does.`}
             />
-            <K.Field
-              id="notes"
-              long
-              label="Private note · only you"
-              defaultValue={guest.notes ?? ''}
-              about={`Only you and your co-hosts see this. ${callName} never sees it.`}
-            />
+            {noteIsTheirs ? (
+              <K.Field
+                id="notes"
+                long
+                label="Private note · only you"
+                defaultValue={guest.notes ?? ''}
+                about={`Only you and your co-hosts see this. ${callName} never sees it.`}
+              />
+            ) : noteUnread ? (
+              <p className="py-3 text-sm text-ink/70" data-card-note-unread="">
+                We couldn’t load your private note just now. Reload in a moment. Nothing was lost.
+              </p>
+            ) : null}
             {/* Said out loud (behind the row's ⓘ), because until 2026-08-06 it was the opposite of true. */}
           </K.Fold>
           </>
@@ -1385,7 +1398,7 @@ function AwayCarriers({
       {guest.photo_consent ? <input type="hidden" name="photo_consent" value="on" /> : null}
       {guest.face_recognition_excluded ? <input type="hidden" name="face_recognition_excluded" value="on" /> : null}
       <input type="hidden" name="host_note_for_guest" value={guest.host_note_for_guest ?? ''} />
-      <input type="hidden" name="notes" value={guest.notes ?? ''} />
+      {guest.notes !== undefined ? <input type="hidden" name="notes" value={guest.notes ?? ''} /> : null}
     </div>
   );
 }

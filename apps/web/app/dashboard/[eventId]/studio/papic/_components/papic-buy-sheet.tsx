@@ -75,7 +75,7 @@ export function PapicBuySheet({
         else
           setRefusal(
             r.reason === 'not_couple'
-              ? 'Only the couple can add credits.'
+              ? 'Only the hosts can add credits.'
               : r.reason === 'over'
                 ? ERROR_COPY.event_over!
                 : 'Credits are not on sale right now.',

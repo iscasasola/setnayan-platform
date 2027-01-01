@@ -125,8 +125,8 @@ export default async function BudgetPage({ params, searchParams }: Props) {
         <PageMasthead id="budget-overview" className="scroll-mt-24" title="Budget" />
         <DeniedState
           title="The budget isn't shared with you"
-          scopedTo="the couple and anyone they give budget access to"
-          askPerson="the couple"
+          scopedTo="the hosts and anyone they give budget access to"
+          askPerson="the hosts"
         />
       </section>
     );

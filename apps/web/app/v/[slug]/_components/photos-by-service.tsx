@@ -120,7 +120,7 @@ export function PhotosByServiceSheet({
 
         {ownerView && onlyYou > 0 ? (
           <p className="mx-4 mt-1 rounded-2xl bg-[var(--m-orange-4)] px-3 py-2.5 text-[13.5px] text-ink" data-photos-by-service-note="">
-            <b>Only you see the dark-marked ones.</b> Couples see the {formatCount(view.photos)} that are already on your page.
+            <b>Only you see the dark-marked ones.</b> Clients see the {formatCount(view.photos)} that are already on your page.
           </p>
         ) : null}
         {mine?.status === 'unread' ? (

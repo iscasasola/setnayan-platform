@@ -83,7 +83,7 @@ const MOVIE_NIGHT_CREATED = '2026-08-01T09:16:22.501940+00:00';
 const MOVIE_NIGHT_ROWS = rowsFromTemplate(EVENT_TYPE_CHECKLIST_DEFS.date!.template);
 
 test('Movie Night: an event created FOR TODAY has nothing overdue', () => {
-  const now = new Date(2026, 7, 1, 17, 40, 0); // 2026-08-01, local, minutes later
+  const now = new Date('2026-08-01T17:40:00+08:00'); // 2026-08-01 in Manila, minutes later
   const runway = checklistRunwayFor(MOVIE_NIGHT_ROWS, MOVIE_NIGHT_DATE, MOVIE_NIGHT_CREATED);
 
   assert.deepEqual(runway, { runwayDays: 0, templateSpanDays: 7 });

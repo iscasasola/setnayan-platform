@@ -5,6 +5,7 @@ import {
   logQueryError,
 } from '@/lib/supabase/error-detect';
 import { isNetworkReadFailure, readFailureDetail, type UnreadReadFailure } from '@/lib/read-retry';
+import { dutyMay, dutyOfRank, isVendorDuty } from '@/lib/vendor-duties';
 
 export type NotificationType =
   // Account auto-surface (#7b, gap G6) — the RA 10173 "you were added" notice.
@@ -1157,6 +1158,34 @@ export type NotificationRow = {
   event_id?: string | null;
 };
 
+const PESO_FIGURE = /(?:₱|\bPHP)\s?-?\d[\d,]*(?:\.\d+)?/gi;
+
+/** A shop's notice with every amount in it said as "an amount". */
+export function noticeWithoutAmounts<T extends Pick<NotificationRow, 'title' | 'body' | 'related_url'>>(n: T): T {
+  if (!n.related_url?.startsWith('/vendor-dashboard')) return n;
+  const words = (s: string | null) => s?.replace(PESO_FIGURE, 'an amount') ?? s;
+  return { ...n, title: words(n.title) as T['title'], body: words(n.body) as T['body'] };
+}
+
+/**
+ * A shop's notice keeps the words it was sent with, and a role can change after it. Somebody whose every seat is closed to
+ * a client's quotes and payments (`client_money`) reads it without the amounts; one seat that opens them, or a shop of
+ * their own, keeps them. Asked only when a listed notice has an amount. Seats that could not be read count as closed.
+ */
+async function withoutClosedAmounts(supabase: SupabaseClient, userId: string, items: NotificationRow[]): Promise<NotificationRow[]> {
+  if (!items.some((n) => noticeWithoutAmounts(n).body !== n.body || noticeWithoutAmounts(n).title !== n.title)) return items;
+  const [seats, shops] = await Promise.all([
+    supabase.from('vendor_team_members').select('role,duty').eq('user_id', userId).is('deactivated_at', null),
+    supabase.from('vendor_profiles').select('vendor_profile_id').eq('user_id', userId).limit(1),
+  ]);
+  if (seats.error) logQueryError('readOwnNotifications (seats)', seats.error, { user_id: userId }, 'graceful_degrade');
+  if (shops.error) logQueryError('readOwnNotifications (shops)', shops.error, { user_id: userId }, 'graceful_degrade');
+  const opens = ((seats.data ?? []) as { role: string; duty: string | null }[]).some(
+    (s) => s.role === 'owner' || dutyMay(isVendorDuty(s.duty) ? s.duty : s.duty ? 'helper' : dutyOfRank(s.role), 'client_money'),
+  );
+  return opens || (shops.data ?? []).length > 0 ? items : items.map(noticeWithoutAmounts);
+}
+
 /**
  * Your own notifications, or `unread: true` when they could not be read (A6-15). A missing relation (code before SQL by
  * one push cycle) is a failed read like any other: it is said as "couldn't load", never drawn as "Nothing yet." — an
@@ -1186,7 +1215,7 @@ export async function readOwnNotifications(
     );
     return { items: [], unread: true };
   }
-  return { items: (data ?? []) as NotificationRow[], unread: false };
+  return { items: await withoutClosedAmounts(supabase, userId, (data ?? []) as NotificationRow[]), unread: false };
 }
 
 /**

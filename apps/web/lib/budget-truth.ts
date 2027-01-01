@@ -77,7 +77,7 @@ import { countedOnMainLine, mainLinesOf, type CountedPayment } from './package-m
 import { paidToVendorCentavos, paymentCounts, paidOnBookingCentavos } from './paid-to-vendor';
 import { givenBackPhp, keptCentavos, type BeforeRefund } from './refunds-taken-off';
 import { refundsTakenOff } from './refunds-taken-off-read';
-import { BOOKING_ENDS_EMBED, withBookedByPayment } from './booked-by-payment';
+import { BOOKING_ENDS_EMBED, bookingEnded, withBookedByPayment, type BookedByPaymentRow } from './booked-by-payment';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -419,6 +419,9 @@ export type VendorMoneyRow = Pick<
   event_vendor_package_id?: string | null;
   marketplace_vendor_id?: string | null;
   manual_vendor_id?: string | null;
+  /** What ended a booking (`BOOKING_ENDS_EMBED`). */
+  booking_ends?: BookedByPaymentRow['booking_ends'];
+  date_answers?: BookedByPaymentRow['date_answers'];
   /** 🤝 Registered after the event (`readRegisteredAfter`). */
   registered_after?: boolean;
 };
@@ -1327,7 +1330,8 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
         paidC += vendorPaidC;
         b.committedC += vendorPaidC;
         b.paidC += vendorPaidC;
-        if (!noTotal) warnings.push({
+        // A booking that ended says so where it stands; "not yet" would be wrong.
+        if (!noTotal && !bookingEnded(v)) warnings.push({
           code: 'payment_without_commitment',
           message:
             `You've paid ${v.vendor_name} but they aren't marked as booked yet — ` +

@@ -7,7 +7,7 @@ import { refundsTakenOff } from './refunds-taken-off-read';
 import { countedOnMainLine, mainLinesOf, type CountedPayment, type PackageLineFacts } from './package-money';
 import { readLinePayments } from './package-line-payments';
 import { VENDOR_CATEGORY_LABEL, type EventVendorRow } from './vendors';
-import { BOOKING_ENDS_EMBED, withBookedByPayment, type PaymentFact } from './booked-by-payment';
+import { BOOKING_ENDS_EMBED, endedForNow, withBookedByPayment, type PaymentFact } from './booked-by-payment';
 import { isBookedStatus } from './booked-status';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import {
@@ -762,7 +762,7 @@ export async function fetchVendorBudgetSummary(
     payments: myPayments,
     ...paid,
     ...bookingFigures(vendor, pricing, myLineItems, paid.paidTotal),
-    ...(notTracked ? { remaining: 0 } : {}), // registered after the event: it owes nothing
+    ...(notTracked || endedForNow(vendor) ? { remaining: 0 } : {}), // registered after the event, or ended: it owes nothing
     notTracked,
     paymentsMeasured,
     lineItemsMeasured,
@@ -793,6 +793,8 @@ export async function fetchVendorBudgetSummary(
 export type SupplierBalance =
   | { state: 'unknown' }
   | { state: 'untracked' }
+  /** The booking ended: nothing more is asked for, and nobody says it was paid in full. */
+  | { state: 'ended'; amountPhp: 0 }
   | { state: 'no_total' }
   | { state: 'settled'; amountPhp: 0 }
   | { state: 'owing'; amountPhp: number }
@@ -807,9 +809,12 @@ export function describeSupplierBalance(input: {
   notTracked?: boolean;
   /** Booked and no total was agreed: nothing is owed, and nothing can be overpaid. */
   noAgreedTotal?: boolean;
+  /** The booking ended and was not made again (`endedForNow`). */
+  ended?: boolean;
 }): SupplierBalance {
   const { itemizedTotal, paidTotal, paymentsMeasured, lineItemsMeasured } = input;
   if (input.notTracked) return { state: 'untracked' };
+  if (input.ended) return { state: 'ended', amountPhp: 0 };
   if (input.noAgreedTotal) return { state: 'no_total' };
   if (!paymentsMeasured || !lineItemsMeasured) return { state: 'unknown' };
   const delta = itemizedTotal - paidTotal;
@@ -912,7 +917,7 @@ export async function fetchBudgetSnapshot(
       payments: myPayments,
       ...paid,
       ...bookingFigures(vendor, pricing, myLineItems, paid.paidTotal),
-      ...(registered.has(vendor.vendor_id) ? { remaining: 0 } : {}),
+      ...(registered.has(vendor.vendor_id) || endedForNow(vendor) ? { remaining: 0 } : {}),
       notTracked: registered.has(vendor.vendor_id),
       // Honest BY CONSTRUCTION, not by flag: this loader THROWS on any of the
       // three read errors above rather than degrading to `?? []`, so a summary
@@ -999,7 +1004,7 @@ export function renderBudgetIcs(args: {
   const events: string[] = [];
 
   for (const summary of vendors) {
-    if (summary.notTracked || summary.noAgreedTotal) continue; // nothing is owed on it
+    if (summary.notTracked || summary.noAgreedTotal || endedForNow(summary.vendor)) continue; // nothing is owed on it
     for (const li of summary.lineItems) {
       if (!li.due_date) continue;
       // Credits (change-order removals store a signed-negative amount_php) are

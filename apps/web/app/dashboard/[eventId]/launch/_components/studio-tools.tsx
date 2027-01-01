@@ -14,7 +14,7 @@ import { useStudioActions } from './studio-actions-context';
 import { cleanGiftRegistryUrl, GIFT_REGISTRY_URL_ERROR, GIFT_REGISTRY_URL_MAX } from '@/lib/gift-registry';
 import { egiftEnabledFields, egiftMethodFields, egiftMethodNeedsSaving, registryFields } from '@/lib/studio-egifts-saves';
 import { plainRefusal } from '../../guests/_components/plain-refusal';
-import type { ManagerMethod } from '../../pabuya/_components/pabuya-manager';
+import type { StudioMethod } from '../../pabuya/_components/pabuya-manager';
 import { HUB_LIVE_WORDS } from '../../website/_components/hub-draft-field';
 import { tellTheForm } from '@/lib/tell-the-form';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
@@ -124,7 +124,7 @@ export const STUDIO_GIFT_KINDS = ['gcash', 'maya', 'bank', 'paypal'] as const sa
 
 type GiftRow = { id: string | null; on: boolean; handle: string; accountName: string; qrRef: string; qrUrl: string | null };
 
-function rowsFrom(methods: readonly ManagerMethod[]): Record<(typeof STUDIO_GIFT_KINDS)[number], GiftRow> {
+function rowsFrom(methods: readonly StudioMethod[]): Record<(typeof STUDIO_GIFT_KINDS)[number], GiftRow> {
   const out = {} as Record<(typeof STUDIO_GIFT_KINDS)[number], GiftRow>;
   for (const k of STUDIO_GIFT_KINDS) {
     /* The first of its kind — the one guests see first (the manager keeps any others). */
@@ -177,7 +177,7 @@ export function StudioEgifts({
   openWishes,
 }: {
   eventId: string;
-  methods: readonly ManagerMethod[];
+  methods: readonly StudioMethod[];
   /** Said in place of the ways' switches and fields when this seat reads them only; null = they are drawn. */
   readOnlyWhy: string | null;
   /** The registry link's field is the hosts' (`events` takes it from nobody else). */

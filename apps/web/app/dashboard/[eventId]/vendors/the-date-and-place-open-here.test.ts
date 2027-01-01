@@ -73,7 +73,7 @@ test('answer 8 — Help me choose offers only days every PRICED pick can take, r
 
 test('answer 10 — an open date change shows on the line and in the sheet, with Withdraw', () => {
   assert.match(page, /readOpenDateChange\(supabase, eventId\)/);
-  assert.match(page, /changeAsked=\{openDateChange\.ok && openDateChange\.view != null\}/);
+  assert.match(page, /changeAsked=\{viewer\.isCouple && openDateChange\.ok && openDateChange\.view != null\}/);
   assert.match(factLine, /data-fact-change-asked/);
   assert.match(sheets, /data-date-change-asked/);
   assert.match(sheets, /fd\.set\('action', 'withdraw'\)/);

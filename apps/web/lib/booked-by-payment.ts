@@ -83,6 +83,10 @@ export function bookingEnded(row: Pick<BookedByPaymentRow, 'booking_ends' | 'dat
   return (row.booking_ends ?? []).some((e) => ENDED_STATES.includes(e.state ?? '')) || (row.date_answers ?? []).some((a) => RELEASED_ANSWERS.includes(a.answer ?? ''));
 }
 
+export type EndedFacts = Pick<BookedByPaymentRow, 'booking_ends' | 'date_answers'> & { status?: string | null };
+/** A booking that ended and was not booked again since: its dates stay on record, and none of them is asked for. */
+export const endedForNow = (row: EndedFacts): boolean => !isBookedStatus(row.status) && bookingEnded(row);
+
 /** Is this supplier booked — by its status, or (hand-added) by a recorded payment? */
 export function isBookedSupplier(row: BookedByPaymentRow, paid: ReadonlySet<string>): boolean {
   if (isBookedStatus(row.status)) return true;

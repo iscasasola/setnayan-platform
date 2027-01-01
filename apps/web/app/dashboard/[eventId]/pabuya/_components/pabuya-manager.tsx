@@ -47,6 +47,9 @@ export type ManagerMethod = {
   stampLine: string | null;
 };
 
+/** A way to give as the Maker's own editor reads it: it says nothing about who changed it. */
+export type StudioMethod = Omit<ManagerMethod, 'stampLine'>;
+
 type DraftState = {
   kind: EgiftMethodKind;
   label: string;
@@ -337,7 +340,7 @@ export function PabuyaManager({
                 </div>
 
                 {m.stampLine ? (
-                  <p className="mt-2 text-[12px] text-ink/70" data-egift-stamp="">
+                  <p className="mt-2 text-sn-sm text-ink/70" data-egift-stamp="">
                     {m.stampLine}
                   </p>
                 ) : null}

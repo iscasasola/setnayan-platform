@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9190
+# facts: 9207
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     705
 #   col       6416
-#   policy    1566
+#   policy    1582
 #   view      9
-#   func      490
+#   func      491
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8254,6 +8254,9 @@ policy	public.supplier_own_times|supplier_own_times_shop_insert	mode=PERMISSIVE 
 policy	public.supplier_own_times|supplier_own_times_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids))) check=NULL
 policy	public.supplier_own_times|supplier_own_times_shop_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND may_change_client(vendor_profile_id, event_id)) check=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (updated_by = ( SELECT auth.uid() AS uid)) AND may_change_client(vendor_profile_id, event_id))
 policy	public.supplier_page_photo_notices|supplier_page_photo_notices_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.supplier_photo_originals|shop_reader_delete	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
+policy	public.supplier_photo_originals|shop_reader_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read)))
+policy	public.supplier_photo_originals|shop_reader_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
 policy	public.supplier_photo_originals|supplier_photo_originals_owner_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.supplier_scan_claims|off_read_supplier_scan_claims	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT helper_off_event_ids('guest_list'::text) AS helper_off_event_ids))) check=NULL
 policy	public.supplier_scan_claims|so_read_supplier_scan_claims	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((NOT (event_id IN ( SELECT seat_closed_event_ids('guest_list'::text) AS seat_closed_event_ids))) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
@@ -8305,6 +8308,9 @@ policy	public.users|admin_full_access_users	mode=PERMISSIVE cmd=ALL roles=authen
 policy	public.users|user_owns_row	mode=PERMISSIVE cmd=ALL roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=(user_id = ( SELECT auth.uid() AS uid))
 policy	public.vendor_2307_filings|vendor_2307_filings_self_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = vendor_2307_filings.vendor_profile_id) AND (vp.user_id = ( SELECT auth.uid() AS uid))))) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_2307_filings|vendor_2307_filings_team_admin	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
+policy	public.vendor_activities|shop_reader_delete	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
+policy	public.vendor_activities|shop_reader_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read)))
+policy	public.vendor_activities|shop_reader_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
 policy	public.vendor_activities|vendor_activities_owner_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.vendor_activities|vendor_activities_signed_in_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=true check=NULL
 policy	public.vendor_activity_stats|admins manage vendor activity stats	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
@@ -8434,6 +8440,8 @@ policy	public.vendor_follows|vendor_follows_follower_insert	mode=PERMISSIVE cmd=
 policy	public.vendor_follows|vendor_follows_follower_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(follower_user_id = ( SELECT auth.uid() AS uid)) check=NULL
 policy	public.vendor_follows|vendor_follows_vendor_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_form_service_links|vendor_form_service_links_owner_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=((form_id IN ( SELECT f.form_id FROM vendor_forms f WHERE (f.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)))) OR ( SELECT is_admin() AS is_admin)) check=((form_id IN ( SELECT f.form_id FROM vendor_forms f WHERE (f.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)))) OR ( SELECT is_admin() AS is_admin))
+policy	public.vendor_forms|shop_reader_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read)))
+policy	public.vendor_forms|shop_reader_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
 policy	public.vendor_forms|vendor_forms_owner_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.vendor_forms|vendor_forms_sent_couple_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(form_id IN ( SELECT s.form_id FROM event_form_sends s WHERE (s.event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)))) check=NULL
 policy	public.vendor_gown_fabrics|vendor_gown_fabrics_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
@@ -8467,6 +8475,9 @@ policy	public.vendor_inquiry_split_cuts|vendor_inquiry_split_cuts_member_read	mo
 policy	public.vendor_invites|vendor_invites_admin_write_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.vendor_invites|vendor_invites_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_id IN ( SELECT event_vendors.vendor_id FROM event_vendors WHERE (event_vendors.event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)))) check=NULL
 policy	public.vendor_invites|vendor_invites_couple_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=(vendor_id IN ( SELECT event_vendors.vendor_id FROM event_vendors WHERE (event_vendors.event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)))) check=(vendor_id IN ( SELECT event_vendors.vendor_id FROM event_vendors WHERE (event_vendors.event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))))
+policy	public.vendor_lines|shop_reader_delete	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(true) AS shops_i_only_read))) check=NULL
+policy	public.vendor_lines|shop_reader_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(true) AS shops_i_only_read)))
+policy	public.vendor_lines|shop_reader_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(true) AS shops_i_only_read))) check=NULL
 policy	public.vendor_lines|vendor_lines_owner_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.vendor_lock_proposals|lh_ro_del_vendor_lock_proposals	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('vendors'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) check=NULL
 policy	public.vendor_lock_proposals|lh_ro_ins_vendor_lock_proposals	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('vendors'::text) l(event_id, level) WHERE (l.level = 'edit'::text))))
@@ -8571,6 +8582,8 @@ policy	public.vendor_push_tokens|admins read push tokens	mode=PERMISSIVE cmd=SEL
 policy	public.vendor_push_tokens|vendors manage own push tokens	mode=PERMISSIVE cmd=ALL roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
 policy	public.vendor_qr_media_flags|vendor_qr_media_flags_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_qr_media_flags|vendor_qr_media_flags_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
+policy	public.vendor_questions|shop_reader_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read)))
+policy	public.vendor_questions|shop_reader_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
 policy	public.vendor_questions|vendor_questions_owner_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.vendor_questions|vendor_questions_signed_in_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=true check=NULL
 policy	public.vendor_recommendation_feedback|vendor_recommendation_feedback_owner_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=(vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE (vp.user_id = ( SELECT auth.uid() AS uid))))
@@ -8656,6 +8669,9 @@ policy	public.vendor_services|vendor_services_marketing_read	mode=PERMISSIVE cmd
 policy	public.vendor_services|vendor_services_marketing_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_duty_ids('marketing'::text) AS current_vendor_duty_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_duty_ids('marketing'::text) AS current_vendor_duty_ids))
 policy	public.vendor_services|vendor_services_public_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((is_active = true) AND (vendor_profile_id IN ( SELECT vp.vendor_profile_id FROM vendor_profiles vp WHERE ((vp.public_visibility = 'verified'::vendor_public_visibility) AND (vp.verification_state = 'verified'::vendor_verification_state))))) check=NULL
 policy	public.vendor_shoe_makers|vendor_shoe_makers_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
+policy	public.vendor_songs|shop_reader_delete	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
+policy	public.vendor_songs|shop_reader_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read)))
+policy	public.vendor_songs|shop_reader_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (vendor_profile_id IN ( SELECT shops_i_only_read(false) AS shops_i_only_read))) check=NULL
 policy	public.vendor_songs|vendor_songs_owner_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.vendor_songs|vendor_songs_public_select	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=true check=NULL
 policy	public.vendor_spotlight_awards|vendor_spotlight_awards_admin_write	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
@@ -9096,6 +9112,7 @@ func	public.shop_papic_wallet_balance(p_vendor_profile_id uuid)	secdef=no exec=a
 func	public.shop_portfolio_commit(p_vendor_profile_id uuid, p_refs text[], p_spend_ref text)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.shop_portfolio_forget_views(p_vendor_profile_id uuid, p_refs text[])	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.shop_portfolio_ref_credits(p_ref text)	secdef=no exec=authenticated search_path=public, pg_temp
+func	public.shops_i_only_read(p_day_writes boolean)	secdef=yes exec=authenticated search_path=public
 func	public.story_dial_bucket_counts(p_event_id uuid, p_window_start timestamp with time zone, p_window_end timestamp with time zone, p_bucket_minutes integer)	secdef=no exec=authenticated search_path=public
 func	public.supersede_prior_vendor_proposals(p_event_id uuid, p_vendor_profile_id uuid, p_keep_proposal_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.supplier_ask_where(p_vendor_id uuid, p_block_ids uuid[], p_note text)	secdef=yes exec=authenticated search_path=public, pg_temp

@@ -6,5 +6,6 @@
 - The seat plan on the day: a couple who added tables but never saved the room itself had no room record, so their booked suppliers and their guests were told the seat plan was not published. The first table now makes the record, as the couple's own screen already draws the room, and events that lacked one get it. It publishes nothing early.
 - "Not yet ready for a review" showed a raw status code; it now says it in words.
 - The walk covers a delivery report from both sides and its settling, the supplier's seat plan, cocktail area and Story page, the Nikah page, and eight pages it had never opened.
+- The test database runs on UTC, as live and GitHub do. On a Mac in Pacific time it read the zone backwards, and a rule that counts days failed for part of each day.
 
 SPEC IMPACT: None

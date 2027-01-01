@@ -2,7 +2,7 @@
  * paper-intake-shared.ts — what the supplier's screen and the server intake share, kept free of `node:crypto` so a
  * client component can import it: the tries number, and THE ONE ANSWER TO "WHERE DOES THIS PAPER STAND?".
  */
-import type { IntakeOutcome, IntakeReport } from '@/lib/paper-intake';
+import type { IntakeOutcome, IntakeReport, IntakeSlot } from '@/lib/paper-intake';
 import { formatCount } from '@/lib/format-number';
 import { manilaDayOf } from '@/lib/papers-due';
 import { isRecognisedRead } from '@/lib/paper-recognised';

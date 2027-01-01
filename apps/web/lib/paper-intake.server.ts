@@ -12,6 +12,7 @@ import { transcribe } from '@/lib/verification-paper-read.server';
 import { parseModelPaperJson } from '@/lib/verification-paper-read';
 import { BRANCH_PAPER_SLOTS } from '@/lib/vendor-branch-papers';
 import {
+  openSealedSlot,
   INTAKE_MESSAGE,
   PAPER_PAGES_PER_DAY,
   PAPER_REFUSED_AUDIT_ACTION,

@@ -15,9 +15,9 @@
  *
  * PURE. No I/O beyond the fonts the Node test runner can read.
  */
-import { brandUtilityPage, diePathFor, drawText, measure, wrap, type PrintDoc, type PrintFontKey, type PrintOp } from '@/lib/print-layout';
+import { brandUtilityPage, diePathFor, drawText, measure, wrap, type PrintDoc, type PrintOp } from '@/lib/print-layout';
 import { fitName } from '@/lib/print-name-fit';
-import { PRINT_PIECES, PT_PER_MM, printableText, type PrintPieceKey } from '@/lib/print-pieces';
+import { PRINT_PIECES, PT_PER_MM, printableText, type PrintFontKey, type PrintPieceKey } from '@/lib/print-pieces';
 import { formatCount } from '@/lib/format-number';
 
 export const REPORT_INK = '#1a1a1a';

@@ -490,6 +490,22 @@ export const ROLE_LABELS: Record<GuestRole, string> = {
   wakil: "Wakil (Groom's Proxy)",
 };
 
+/** Does this copy of the app know the role? The database learns a new one first. */
+export function isKnownRole(role: string): role is GuestRole {
+  return Object.prototype.hasOwnProperty.call(ROLE_LABELS, role);
+}
+
+/**
+ * The usual word for a role. 🧩 A role this copy of the app does not know yet (the database learned it first) is still a
+ * word, "Debut rose", never an empty pill and never a crash.
+ */
+export function usualRoleWord(role: GuestRole): string {
+  const known = (ROLE_LABELS as Record<string, string | undefined>)[role];
+  if (known !== undefined) return known;
+  const plain = String(role ?? '').replace(/_/g, ' ').trim();
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
 /**
  * THE WORD A HOST OR GUEST READS FOR A ROLE ON THIS EVENT.
  *
@@ -503,7 +519,7 @@ export const ROLE_LABELS: Record<GuestRole, string> = {
  * `role-names-reach-every-screen.test.ts` holds the sweep.
  */
 export function guestRoleLabel(role: GuestRole, names?: RoleNames | null): string {
-  return roleNameOne(role, names) ?? ROLE_LABELS[role];
+  return roleNameOne(role, names) ?? usualRoleWord(role);
 }
 
 /**
@@ -513,7 +529,8 @@ export function guestRoleLabel(role: GuestRole, names?: RoleNames | null): strin
  */
 export function guestRolePickLabel(role: GuestRole, names?: RoleNames | null): string {
   const mine = roleNameOne(role, names);
-  return mine && mine !== ROLE_LABELS[role] ? `${mine} (${ROLE_LABELS[role]})` : ROLE_LABELS[role];
+  const usual = usualRoleWord(role);
+  return mine && mine !== usual ? `${mine} (${usual})` : usual;
 }
 
 // --- Singleton-role messaging (one source for every guest write path) -------

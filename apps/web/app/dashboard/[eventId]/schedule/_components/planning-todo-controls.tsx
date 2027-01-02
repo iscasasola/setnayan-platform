@@ -212,7 +212,7 @@ export function TaskDateButton({
         <div className="space-y-3.5">
           <SheetField
             label="When?"
-            aside={<span className="font-normal text-ink/45">&nbsp;· {dateSet ? 'you moved this task' : 'the plan’s date'}</span>}
+            aside={<span className="font-normal text-ink/45">&nbsp;· {dateSet ? 'you moved this task' : dateIso ? 'the plan’s date' : 'no date yet'}</span>}
           >
             <input
               type="date"

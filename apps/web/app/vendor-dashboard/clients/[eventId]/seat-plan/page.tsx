@@ -2,9 +2,9 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { partReadOutcome } from '@/lib/vendor-part-read';
+import { partReadOutcome, SEATS_NOT_SHARED } from '@/lib/vendor-part-read';
 import { readTheirEventName } from '@/app/vendor-dashboard/_components/set-two/their-event-line';
-import { SeatPlanBody, SeatPlanReadFailed, type Plan } from './seat-plan-body';
+import { SeatPlanBody, SeatPlanNotShared, SeatPlanReadFailed, type Plan } from './seat-plan-body';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
 import { EventLockedPage } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
@@ -48,9 +48,11 @@ export default async function VendorSeatPlanPage({ params }: Props) {
     supabase.rpc('get_vendor_seat_plan', { p_event_id: eventId }),
     readTheirEventName(supabase, eventId),
   ]);
-  // A gate (not_booked / category_not_floor / not_published) is an answer — the Brief, as always. A read that did not
+  // Seats the hosts haven't shared yet are said in place: this page is the shop's, and the seats will show here. Any
+  // other gate (not_booked / category_not_floor) is an answer — the Brief, as always. A read that did not
   // answer is SAID in place (supplier pages set two, Honest state · new) — never a silent bounce to the brief.
   const outcome = partReadOutcome(error, data);
+  if (error?.message === SEATS_NOT_SHARED) return <SeatPlanNotShared eventId={eventId} eventName={eventName} />;
   if (outcome === 'failed') {
     logQueryError('VendorSeatPlan.plan', error!, { eventId }, 'graceful_degrade');
     return <SeatPlanReadFailed eventId={eventId} eventName={eventName} />;

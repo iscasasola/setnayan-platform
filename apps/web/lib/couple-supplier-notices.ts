@@ -367,7 +367,8 @@ export function coupleSupplierNotice(type: NotificationType): CoupleSupplierNoti
  * `user_id`, so the tray decides by KIND, read from this one registry: a kind written `to: 'couple'` is the host's, and
  * the shop's tray (`/vendor-dashboard/notifications`) never lists it. "9 of your inquiries haven't been answered" is
  * about the inquiries the account sent as a host; it landed in the SetnaProd supplier tray because that read had no
- * filter at all.
+ * filter at all. One exception, in the read: a notice that opens a shop screen stays (the shop's own booking fee bill is
+ * an `order_quoted`, like a host's order).
  */
 export const COUPLE_ONLY_NOTICE_TYPES: readonly NotificationType[] = (
   Object.entries(COUPLE_SUPPLIER_NOTICES) as Array<[NotificationType, CoupleSupplierNotice]>

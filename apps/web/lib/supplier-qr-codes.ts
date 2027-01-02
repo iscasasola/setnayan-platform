@@ -131,7 +131,7 @@ export function supplierQrHref(mode: SupplierQrMode): string {
  */
 export const MY_QR_WORDS: Readonly<Record<PromoteQrMode, { name: string; sub?: string; line: string; sheetLine: string; file: string; data: string }>> = {
   page: { name: 'Your page', line: 'They scan and open your Setnayan page', sheetLine: 'They scan and open your Setnayan page — your services, photos and reviews.', file: 'setnayan-my-page-qr.svg', data: 'my-page' },
-  reviews: { name: 'Reviews', line: 'They scan and read your reviews', sheetLine: 'They scan and open your Setnayan page at its reviews.', file: 'setnayan-reviews-qr.svg', data: 'reviews' },
+  reviews: { name: 'Reviews', line: 'They scan, sign in and review you', sheetLine: 'They scan and sign in. A client whose booking is done writes you a review; anyone else sees your reviews.', file: 'setnayan-reviews-qr.svg', data: 'reviews' },
   shortlist: { name: 'Shortlist', sub: 'free', line: 'They scan, sign up free, and you join their shortlist', sheetLine: 'They scan, sign up free, and you join their shortlist.', file: 'setnayan-shortlist-qr.svg', data: 'shortlist' },
   dates: { name: 'Check a date', sub: 'free', line: 'They scan and see which days you can still be booked', sheetLine: 'They scan and see which days you can still be booked — never who booked or who is asking.', file: 'setnayan-check-a-date-qr.svg', data: 'check-a-date' },
 };

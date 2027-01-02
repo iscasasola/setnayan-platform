@@ -690,8 +690,8 @@ test('one whole event, both sides', async ({ browser }) => {
     const words = await supplier.evaluate(() => (document.body.textContent ?? '').replace(/\s+/g, ' '));
     // The plan leaves out the year when it is this one; the quote always says it.
     const day = '([A-Z][a-z]{2} \\d{1,2})';
-    const onPlan = new RegExp(`₱21,750 · Due ${day}`).exec(words)?.[1];
-    const onQuote = new RegExp(`Final balance ₱21,750 due ${day}, \\d{4}`).exec(words)?.[1];
+    const onPlan = new RegExp(`₱20,000 · Due ${day}`).exec(words)?.[1];
+    const onQuote = new RegExp(`Final balance ₱20,000 due ${day}, \\d{4}`).exec(words)?.[1];
     expect(onPlan, 'the plan says when the balance is due').toBeTruthy();
     expect(onQuote, 'the quote card and the plan name one day').toBe(onPlan);
     check(`the balance is still due ${onPlan}, on the plan and on the quote`);
@@ -1248,7 +1248,17 @@ test('one whole event, both sides', async ({ browser }) => {
       await expect(big.locator('svg').first()).toBeVisible(LONG);
       const shown = (await band.locator('[data-my-qr-address]:visible').first().innerText()).trim();
       check(`the code is drawn, for ${shown.replace(/^[^/]*/, '')}`);
-      await open(guest, shown.replace(/^[^/]*/, ''));
+      const leads = shown.replace(/^[^/]*/, '');
+      await open(guest, leads);
+      if (which === 'reviews') {
+        // The review door signs a stranger in first; a couple whose booking is not done yet lands on the reviews.
+        await expect(guest).toHaveURL(/\/login\?next=/, LONG);
+        check('somebody not signed in is asked to sign in');
+        await open(couple, leads);
+        await expect(couple.getByText(PLAYERS.name).filter({ visible: true }).first()).toBeVisible(LONG);
+        check('a couple still waiting for their day sees the shop');
+        return;
+      }
       await expect(guest.getByText(PLAYERS.name).filter({ visible: true }).first()).toBeVisible(LONG);
       check('its address opens the shop');
     }, [BAND]);

@@ -9,5 +9,6 @@
   "Create your event first". The date is named by the code's own event type, never always "Wedding date".
 - Contracts list and the booked code form: an unread contracts list is said, never "No contracts yet".
 - Repertoire: a song that could not be saved says so, never "Add a song title" over a typed title.
+- The Reviews code says what it does: they scan, sign in, and a client whose booking is done writes a review.
 
 SPEC IMPACT: None

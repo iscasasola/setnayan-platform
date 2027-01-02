@@ -392,7 +392,7 @@ test('4 · a guest’s page: a mark only for a block that has a look, and the on
   assert.doesNotMatch(BODY, /blockMark\('details'\)|makerMark\('f:details'\)|<PublicEventDetails/);
   /* 🔁 RE-AIMED 2026-10-12 ("What guests see", pass 2): each mount now asks `entourageShownOn(pageStage)` — the same
      stage rule (`stageShowsEntourage`), or the couple's own choice for that stage when they made one. */
-  assert.match(BODY, /<>\{entourageShownOn\(pageStage\) \? blockMark\('entourage'\) : null\}\{parentsBlock\(\)\}\{entourageShownOn\(pageStage\) \? <EntourageSection groups=\{entourage\} id="site-entourage"/);
+  assert.match(BODY, /<>\{entourageShownOn\(pageStage\) \? blockMark\('entourage'\) : null\}\{parentsBlock\(true\)\}\{entourageShownOn\(pageStage\) \? <EntourageSection groups=\{entourage\} id="site-entourage"/);
   /* 🪑 YOUR SEAT — the mark rides WITH the real block (one const), so it is right before the block's root in both of
      its slots (Welcome's group, or inside Me — never both), and absent when there is no table to draw. */
   assert.match(BODY, /const seatBlock = seatMap \? \(\s*<>\s*\{blockMark\('find_your_seat'\)\}\s*<YourSeatBlock\s/);

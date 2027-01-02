@@ -107,7 +107,7 @@ test('1 · the entourage is on the Invitation, the Day and Post Event — never 
   assert.equal(gated.length, mounts.length, 'every entourage mount asks the stage');
   assert.ok(mounts.length >= 2, 'anti-vacuity: the page mounts the entourage');
   // 👪 The parents above it ask the same.
-  assert.match(BODY, /const parentsBlock = \(\) => \(parentNames && entourageShownOn\(pageStage\) \?/);
+  assert.match(BODY, /const parentsBlock = \(gapAbove = false\) => \(parentNames && entourageShownOn\(pageStage\) \?/);
   assert.match(BODY, /const entourageShownOn = \(stage: LifecyclePhase\): boolean =>\s*partOnStage\(widgets, 'entourage', lifecyclePhase, phasesEnabled, stageShowsEntourage\(stage\)\);/);
 });
 

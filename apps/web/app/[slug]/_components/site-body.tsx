@@ -1363,7 +1363,7 @@ export async function SiteBody({
   const meLooks = { role: partLook('my_role'), wear: partLook('my_wear'), arrive: partLook('my_arrive'), guests: partLook('my_guests') };
   const entourageStyle = fixedStyle('entourage');
   /** 👪 Above the entourage in both trees, drawn only where the entourage is shown. */
-  const parentsBlock = () => (parentNames && entourageShownOn(pageStage) ? <ParentNamesSection parents={parentNames} /> : null);
+  const parentsBlock = (gapAbove = false) => (parentNames && entourageShownOn(pageStage) ? <ParentNamesSection parents={parentNames} gapAbove={gapAbove} /> : null);
   const liveHubStyle = fixedStyle('live_hub');
   /** A live hub arranged by the couple (not style A): player and wall drawn together. */
   const liveHubArranged = liveHubStyle === 'theatre' || liveHubStyle === 'wall-first';
@@ -2839,7 +2839,7 @@ export async function SiteBody({
             {/* 📏 A4-B05 (c), approved drawing § 01: 24 px between the block above (the venue) and "The entourage" eyebrow —
                 it sat flush. On the section itself (`gapAbove`; `group()` drops its own wrapper when the tabs are off), so
                 nothing is drawn when the entourage is empty; the guest tree's own wrapper already pads it, so this tree only. */}
-            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{parentsBlock()}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} heading={entourageWord(clientWords.solemn).the} gapAbove /> : null}</>)}
+            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{parentsBlock(true)}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} heading={entourageWord(clientWords.solemn).the} gapAbove /> : null}</>)}
             {stagesPages ? scenesByPage(stagesAround.after, 'mt-8') : detailsAround.after.length > 0 ? group(scenesTab, <div className="sn-hub-cards mt-8 space-y-4">{sceneNodes(detailsAround.after)}</div>) : null}
 
             {makerDayStandIns('last')}

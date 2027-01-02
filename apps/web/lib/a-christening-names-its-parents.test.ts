@@ -48,7 +48,7 @@ test('read only for the event’s own people, and drawn above the entourage in b
   assert.match(page, /parentNames:\s*ownerCapability \|\| viewerHoldsASeat \|\| session\?\.event_id === event\.event_id\s*\? await loadParentNames\(/);
   assert.equal(page.match(/loadParentNames\(/g)!.length, 1, 'no read before the page knows who is looking');
   const body = src('app/[slug]/_components/site-body.tsx');
-  assert.equal(body.match(/\{parentsBlock\(\)\}(?:\{entourageShownOn\(pageStage\) \? )?<EntourageSection/g)!.length, 3);
+  assert.equal(body.match(/\{parentsBlock\((?:true)?\)\}(?:\{entourageShownOn\(pageStage\) \? )?<EntourageSection/g)!.length, 3);
   assert.match(body, /partsOff\.has\('entourage'\)\) \[entourage, parentNames\] = \[\[\], null\]/, 'one on/off for both');
   assert.match(src('app/[slug]/_lib/loaders.ts'), /return parentNamesOffered\(roles\) \? parentNamesOf\(/, 'an event that changed type draws nothing');
 });

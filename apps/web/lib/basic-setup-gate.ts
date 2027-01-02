@@ -25,7 +25,7 @@
  * NEVER A DEAD END — what stays open while held:
  *   · Today (`/vendor-dashboard`, exact) — the six setup steps are there, in place;
  *   · Your details (`/profile`) and documents (`/verify`) — where the basic setup is done;
- *   · a client's own event (`/clients/<event>`, owner 2 Jan 2027), never the list of clients;
+ *   · a client's own event (`/clients/<event>` and its day page `/on-the-day/live/<event>`, owner 2 Jan 2027), never the list of clients;
  *   · Events you run (`/events`) — a coordinator or co-host must still run the event before her shop is complete
  *     (the event itself, `/dashboard/<id>`, is outside this tree and never held);
  *   · chat — Messages (`/messages/…`) and Customers' People list (its default segment; Money and Dates are held);
@@ -141,9 +141,13 @@ export function basicSetupHoldOf(input: {
   return { missing: left.map((i) => i.key), missingLabels: left.map((i) => i.label) };
 }
 
-/** A client's event page (`/vendor-dashboard/clients/<event>` and everything under it) — never the list itself. */
+/**
+ * A client's event page (`/vendor-dashboard/clients/<event>` and everything under it) and that event's page for the day
+ * (`/on-the-day/live/<event>`), never the lists themselves. Only the setup hold asks this: who is on the event, the days
+ * it opens, the plan and the team's roles are asked by the pages.
+ */
 export function isClientEventPage(pathname: string): boolean {
-  return /^\/vendor-dashboard\/clients\/[^/]+/.test(pathname);
+  return /^\/vendor-dashboard\/(?:clients|on-the-day\/live)\/[^/]+/.test(pathname);
 }
 
 /** Does this shop's hold keep a client's event shut? The one question the page, the notice and Today ask. */

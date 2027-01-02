@@ -64,6 +64,8 @@ test('2 · ONE condition: whether a client’s event waits — the page, the not
   const page = '/vendor-dashboard/clients/E1';
   assert.equal(isClientEventPage(page), true);
   assert.equal(isClientEventPage('/vendor-dashboard/clients'), false);
+  assert.equal(isClientEventPage('/vendor-dashboard/on-the-day/live/E1'), true);
+  assert.equal(isClientEventPage('/vendor-dashboard/on-the-day'), false);
   assert.equal(pageIsHeld(page, HOLD), false, 'an invited supplier opens the event before the basic setup (owner 2 Jan 2027)');
   assert.equal(clientEventWaits(HOLD), false);
   assert.equal(pageIsHeld('/vendor-dashboard/clients', HOLD), true, 'the list is not part of the condition');
@@ -112,4 +114,15 @@ test('back from the mail in another browser: the door says what was typed is not
   const door = src('app/open-shop/_components/claim-door.tsx');
   // Only when nothing was kept here; the same browser brings its answers back and says nothing.
   assert.match(door, /if \(!raw && startOnAccount && signedIn\) setKeptElsewhere\(true\);/);
+});
+
+test('only the setup hold is lifted: the day page still asks who is on the event, and sends anybody else away', () => {
+  const day = src('app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx');
+  const gone = day.indexOf('if (!booking) redirect(notYet);');
+  const clock = day.indexOf("clockPartOpen(eventClockOf(clockRow), 'supplier_today')) redirect(notYet);");
+  const fee = day.indexOf('resolveEventFeeGate(profile.vendor_profile_id, eventId)');
+  assert.ok(gone > 0 && clock > gone && fee > clock, 'the booking, the day and the fee are no longer asked first');
+  assert.doesNotMatch(day, /basic-setup-gate|CLIENT_EVENT_WAITS/);
+  // Where it sends them is a page that waits for the setup, as before.
+  assert.equal(pageIsHeld('/vendor-dashboard/on-the-day', HOLD), true);
 });

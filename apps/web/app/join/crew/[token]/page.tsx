@@ -130,6 +130,7 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
   // A refused read keeps the scanner: it is only a hint here — the scanner's own door is the boundary and says
   // its own refusal — while hiding it would take a coordinator crew's one tool away on a blip.
   const coordinator = coordinates ?? true;
+  const ev = eventRes.data as { display_name: string | null; event_date: string | null; event_date_precision: string | null; venue_name: string | null } | null;
   const blocks = blocksRes.error ? null : markPartsBefore((blocksRes.data ?? []) as RunOfShowBlock[], knownEventDay(ev?.event_date, ev?.event_date_precision)).sort(byProgramOrder);
   /* 🗓 ASK TO SKIP (owner 2026-11-05, "yes they can request"): which parts a LOCKED supplier is on — the sheet says the
      lock's line there and offers no ask (the database refuses the ask the same way) — and which parts already wait on
@@ -148,7 +149,6 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
     }
     skipAsked = ((asksRes.data ?? []) as { block_id: string | null }[]).flatMap((a) => (a.block_id ? [a.block_id] : []));
   }
-  const ev = eventRes.data as { display_name: string | null; event_date: string | null; event_date_precision: string | null; venue_name: string | null } | null;
   const ends = new Date(pass.ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   return (
     <CrewEventHub

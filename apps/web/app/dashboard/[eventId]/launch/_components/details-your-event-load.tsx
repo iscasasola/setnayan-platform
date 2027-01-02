@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withoutWhoSaidNo } from '@/lib/said-no.server';
-import { yourEventDateDisplay, yourEventDateLabel } from '@/lib/details-your-event';
+import { parentNamesOffered, yourEventDateDisplay, yourEventDateLabel } from '@/lib/details-your-event';
 import { VENUE_ROLE_LABEL, setsTwoPlaces, standingVenueBookings, type VenueSlotKey } from '@/lib/event-venues';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { siteMediaServeRef } from '@/lib/site-media-ref';
@@ -17,6 +17,7 @@ import { marchAsDrafted } from '@/lib/march-as-drafted';
 import { readYourEventFacts } from './details-your-event-facts';
 import { loadEntourageSectionOrder, loadEventNameStyle } from '@/app/[slug]/_lib/loaders';
 import { nameStyleOfPrintDetails } from '@/lib/name-style';
+import { storedParentNamesOf } from '@/lib/parent-names';
 import { coord } from '@/lib/event-venues';
 import { readLiveCeremony } from '@/lib/ceremony-time.server';
 import { ceremonyTimeBox } from '@/lib/ceremony-time';
@@ -182,6 +183,8 @@ export async function loadYourEvent({
           hint: `Guests read it on your ${words.eventWord} page, on every print and on every pass.`,
         },
     nameStyle: shownNameStyle,
+    /* 👪 Read with the event's own row: unread, the whole group is not drawn, so no empty box can save over the names. */
+    parentNames: parentNamesOffered(kind) ? { saved: storedParentNamesOf(row.print_details) } : null,
     names:
       namesWritable && people
         ? { people, initial: [a, b], storedName: row.display_name, wholeForm: null }

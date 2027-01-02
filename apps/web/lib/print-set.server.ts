@@ -12,6 +12,8 @@ import { entourageProxyNames } from '@/lib/guest-proxy.server';
 import { originalForPrint } from '@/lib/old-photo-copies.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { parentNamesOffered } from '@/lib/details-your-event';
+import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { eventHubPartActive } from '@/lib/couple-website-pro';
 import { knownEventDay } from '@/lib/event-date-words';
 import { asViewed } from '@/lib/view-as-free.server';
@@ -759,7 +761,9 @@ async function readPrintSetInputs(admin: SupabaseClient, eventId: string, event:
     // The menu's order of sources: the couple's own typed menu, else their booked caterer's lines.
     menuHasDishes(stored.menu) ? Promise.resolve([] as MenuMoment[]) : readCatererMenu(admin, eventId),
   ]);
-  return { stored, blocks, entourage, venues, ownerSlug, giftLines, hosts, catererMenu };
+  // 👪 Only on a type that has them to type: an event that changed its type keeps the names and prints none.
+  const parentNames = stored.parentNames?.names.length && parentNamesOffered(await resolveRoleSetForEvent(eventId)) ? stored.parentNames : null;
+  return { stored, blocks, entourage, venues, ownerSlug, giftLines, hosts, catererMenu, parentNames };
 }
 
 /**
@@ -864,7 +868,7 @@ export async function loadPrintSet(
   const look = planMark ? { ...worn.look, brand: printBrandForMark(planMark, printBrandOf(worn.look)) } : worn.look;
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://setnayan-platform-web.vercel.app';
 
-  const [{ stored, blocks: liveBlocks, entourage, venues, ownerSlug, giftLines, hosts, catererMenu }, stillRaw, printMark] = await Promise.all([
+  const [{ stored, blocks: liveBlocks, entourage, venues, ownerSlug, giftLines, hosts, catererMenu, parentNames }, stillRaw, printMark] = await Promise.all([
     inputsRead,
     /* The Hub's own picture, when the print wears it; else the theme's still as it always was. */
     worn.picture
@@ -942,6 +946,8 @@ export async function loadPrintSet(
     // remembered to check a flag.
     details: {
       parents: inc.parents ? parentsFromEntourage(entourage.groups, entourage.passedAway) : [],
+      // Typed on the event itself, so no switch: a name is there to be printed, and an emptied one prints nothing.
+      parentNames,
       openingLine: inc.openingLine ? stored.openingLine : null,
       rsvpContact: inc.rsvp ? rsvpLine(stored.rsvp, hosts) : null,
       giftLines: inc.giftDetails ? giftLines : [],

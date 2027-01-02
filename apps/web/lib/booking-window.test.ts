@@ -96,6 +96,6 @@ test('every reader honours it: Check a date, its side card, Find, the bench, the
   // A write the row policy turns into zero rows must not read "saved" (ship review of #8058).
   const save = read('app/vendor-dashboard/calendar/actions.ts');
   const body = save.slice(save.indexOf('async function saveBookingWindow('), save.indexOf("backToCalendar(formData, 'booking_window_saved')"));
-  assert.match(body, /\.select\('vendor_profile_id'\)/);
-  assert.match(body, /saved\.length === 0\) backToCalendar\(formData, 'save_failed'\)/);
+  assert.match(body, /const \{ saved, error \} = await saveBookingRules\(/);
+  assert.match(body, /if \(!saved\) backToCalendar\(formData, lost\(error\)\)/, 'no row written is never "saved"');
 });

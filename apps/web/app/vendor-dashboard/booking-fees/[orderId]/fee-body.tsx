@@ -57,6 +57,7 @@ export function BookingFeeBody({
   foundLine,
   carryLine = null,
   lastDayLine = null,
+  givenBackLine = null,
   paidByCredit = false,
   topUp,
   pointer,
@@ -82,6 +83,8 @@ export function BookingFeeBody({
   carryLine?: string | null;
   /** 🤝 A booking registered after the event: the last day to pay (`afterEventLastDay`). */
   lastDayLine?: string | null;
+  /** ↩ `givenBackOnTheBill`: the fee was given back, or this is the new bill after that. */
+  givenBackLine?: string | null;
   /** ♻ A late credit paid the whole open bill (`billPaidByCredit`): it reads paid, not cancelled. */
   paidByCredit?: boolean;
   /** The booking ended and Setnayan checks that it is off: nothing to pay now (owner 30 Dec 2026). */
@@ -202,6 +205,11 @@ export function BookingFeeBody({
             {lastDayLine ? (
               <p data-fee-last-day="" className="mt-1.5">
                 {lastDayLine}
+              </p>
+            ) : null}
+            {givenBackLine ? (
+              <p data-fee-given-back="" className="mt-1.5">
+                {givenBackLine}
               </p>
             ) : null}
             {carryLine ? (

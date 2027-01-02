@@ -74,6 +74,14 @@ export async function fetchVendorContracts(
   supabase: SupabaseClient,
   vendorProfileId: string,
 ): Promise<VendorContractRow[]> {
+  return (await readVendorContracts(supabase, vendorProfileId)) ?? [];
+}
+
+/** The same list, or null when it could not be read — for a screen that says "no contracts yet". */
+export async function readVendorContracts(
+  supabase: SupabaseClient,
+  vendorProfileId: string,
+): Promise<VendorContractRow[] | null> {
   const { data, error } = await supabase
     .from('vendor_contracts')
     .select('*')
@@ -81,7 +89,7 @@ export async function fetchVendorContracts(
     .order('created_at', { ascending: false });
   if (error) {
     console.error('[contracts] fetchVendorContracts:', error.message);
-    return [];
+    return null;
   }
   return (data ?? []) as VendorContractRow[];
 }

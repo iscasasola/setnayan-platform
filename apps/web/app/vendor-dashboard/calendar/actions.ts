@@ -112,12 +112,37 @@ async function requireVendor() {
   return { supabase, profile, user };
 }
 
-/** What only the shop's owner writes (its schedules, how many a day, how far away, the waiting list's settings). Said
- *  before the write: the row rules turn another person's update into no rows at all, which reads like a save. */
-async function requireShopOwner(formData: FormData) {
-  const shop = await requireVendor();
-  if (shop.profile.user_id !== shop.user.id) backToCalendar(formData, 'owner_only');
-  return shop;
+/** The shop's numbers and schedules, a Shop Manager's as they are the owner's. `lost` names a save that wrote no row:
+ *  said as the owner's until the database opens it to a Shop Manager (`set_shop_booking_rules`), else as not gone through. */
+async function requireShopDays(formData: FormData) {
+  const shop = await requireShopManager(formData);
+  const owns = shop.profile.user_id === shop.user.id;
+  const lost = (error: { code?: string } | null) => (!owns && (!error || error.code === '42501') ? 'owner_only' : 'save_failed');
+  return { ...shop, lost };
+}
+
+type BookingRules = Partial<{ booking_min_days: number | null; booking_max_months: number | null; waitlist_enabled: boolean; max_waitlist_acceptances: number }>;
+
+/** Four settings on the shop's own row, through the one function that writes them; true = the row was written. */
+async function saveBookingRules(supabase: SupabaseClient, vendorProfileId: string, changes: BookingRules): Promise<{ saved: boolean; error: { code?: string } | null }> {
+  const { data, error } = await supabase.rpc('set_shop_booking_rules', { p_vendor_profile_id: vendorProfileId, p_changes: changes });
+  if (!error) return { saved: data === true, error: null };
+  if (error.code !== 'PGRST202' && error.code !== '42883') {
+    console.error('[calendar] booking rules save failed:', error.message);
+    return { saved: false, error };
+  }
+  // The database doesn't have the function yet: the owner's own row, as before. A setting that is absent is not sent.
+  const own = await supabase
+    .from('vendor_profiles')
+    .update({
+      booking_min_days: changes.booking_min_days,
+      booking_max_months: changes.booking_max_months,
+      waitlist_enabled: changes.waitlist_enabled,
+      max_waitlist_acceptances: changes.max_waitlist_acceptances,
+    })
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('vendor_profile_id');
+  return { saved: !own.error && Boolean(own.data?.length), error: own.error };
 }
 
 /** What the owner and a Shop Manager do: the days not available, a day's hold, who on the waiting list is picked or
@@ -510,7 +535,7 @@ export async function notifyWaitlistSlot(formData: FormData): Promise<void> {
  * ("the cap binds anyone who lowers it") applied at both layers identically.
  */
 export async function updateWaitlistSettings(formData: FormData): Promise<void> {
-  const { supabase, profile } = await requireShopOwner(formData);
+  const { supabase, profile, lost } = await requireShopDays(formData);
   const { data: current } = await supabase
     .from('vendor_profiles')
     .select('tier_state, max_waitlist_acceptances')
@@ -548,12 +573,8 @@ export async function updateWaitlistSettings(formData: FormData): Promise<void> 
   const cap =
     tierCap === 0 ? 0 : untouchedGrandfather ? stored : Math.min(posted, tierCap);
 
-  const { data: saved, error } = await supabase
-    .from('vendor_profiles')
-    .update({ waitlist_enabled: enabled, max_waitlist_acceptances: cap })
-    .eq('vendor_profile_id', profile.vendor_profile_id)
-    .select('vendor_profile_id');
-  if (error || !saved?.length) backToCalendar(formData, 'save_failed');
+  const { saved, error } = await saveBookingRules(supabase, profile.vendor_profile_id, { waitlist_enabled: enabled, max_waitlist_acceptances: cap });
+  if (!saved) backToCalendar(formData, lost(error));
   revalidateShopPage(profile.vendor_profile_id);
   revalidateScheduleSurfaces();
   backToCalendar(formData, tierCap === 0 ? 'waitlist_not_in_plan' : 'waitlist_settings_saved');
@@ -773,7 +794,7 @@ export async function setCalendarDayState(formData: FormData): Promise<void> {
  */
 export async function updatePoolCapacity(formData: FormData): Promise<void> {
   if (str(formData, 'op') === 'booking_window') return saveBookingWindow(formData);
-  const { supabase, profile } = await requireShopOwner(formData);
+  const { supabase, profile, lost } = await requireShopDays(formData);
   const poolId = str(formData, 'pool_id');
   const raw = Number(str(formData, 'capacity'));
   if (!poolId || !Number.isInteger(raw) || raw < 1) {
@@ -788,7 +809,7 @@ export async function updatePoolCapacity(formData: FormData): Promise<void> {
     .eq('pool_id', poolId)
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .select('pool_id');
-  if (error || !saved?.length) backToCalendar(formData, 'save_failed');
+  if (error || !saved?.length) backToCalendar(formData, lost(error));
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidateScheduleSurfaces();
@@ -802,16 +823,11 @@ export async function updatePoolCapacity(formData: FormData): Promise<void> {
  * stored empty. The shop's own session writes its own row (vendor_profiles_owner), as the waiting-list settings do.
  */
 async function saveBookingWindow(formData: FormData): Promise<void> {
-  const { supabase, profile } = await requireShopOwner(formData);
+  const { supabase, profile, lost } = await requireShopDays(formData);
   const picked = bookingWindowFromForm(str(formData, 'booking_min_days'), str(formData, 'booking_max_months'));
   if (!picked) backToCalendar(formData, 'bad_booking_window');
-  // `.select()` so a write the row policy turns into ZERO rows reads as not saved — never as "saved" (ship review of #8058).
-  const { data: saved, error } = await supabase
-    .from('vendor_profiles')
-    .update({ booking_min_days: picked.booking_min_days, booking_max_months: picked.booking_max_months })
-    .eq('vendor_profile_id', profile.vendor_profile_id)
-    .select('vendor_profile_id');
-  if (error || !saved || saved.length === 0) backToCalendar(formData, 'save_failed');
+  const { saved, error } = await saveBookingRules(supabase, profile.vendor_profile_id, { booking_min_days: picked.booking_min_days, booking_max_months: picked.booking_max_months });
+  if (!saved) backToCalendar(formData, lost(error));
   revalidateShopPage(profile.vendor_profile_id);
   revalidateScheduleSurfaces();
   backToCalendar(formData, 'booking_window_saved');
@@ -823,7 +839,7 @@ async function saveBookingWindow(formData: FormData): Promise<void> {
  * categories deactivate (history kept — bookings/blocks reference them).
  */
 export async function reassignCategoryPool(formData: FormData): Promise<void> {
-  const { supabase, profile } = await requireShopOwner(formData);
+  const { supabase, profile, lost } = await requireShopDays(formData);
   const categoryKey = str(formData, 'category_key');
   const target = str(formData, 'target_pool'); // pool_id | 'new'
   if (!categoryKey || !target) backToCalendar(formData, 'save_failed');
@@ -846,7 +862,7 @@ export async function reassignCategoryPool(formData: FormData): Promise<void> {
       })
       .select('pool_id')
       .single();
-    if (createErr || !created) backToCalendar(formData, 'save_failed');
+    if (createErr || !created) backToCalendar(formData, lost(createErr));
     targetPoolId = (created as { pool_id: string }).pool_id;
   } else {
     const { data: pool } = await supabase
@@ -872,7 +888,7 @@ export async function reassignCategoryPool(formData: FormData): Promise<void> {
       },
       { onConflict: 'vendor_profile_id,category_key' },
     );
-  if (error) backToCalendar(formData, 'save_failed');
+  if (error) backToCalendar(formData, lost(error));
 
   // Deactivate (never delete — booking history) pools with no categories left.
   if (fromPool) {
@@ -909,7 +925,7 @@ export async function reassignCategoryPool(formData: FormData): Promise<void> {
  * service here MOVES it off any prior calendar (PK is vendor_service_id).
  */
 export async function createCalendar(formData: FormData): Promise<void> {
-  const { supabase, profile } = await requireShopOwner(formData);
+  const { supabase, profile, lost } = await requireShopDays(formData);
   const name = str(formData, 'calendar_name');
   if (!name) backToCalendar(formData, 'bad_name');
   const raw = Number(str(formData, 'capacity'));
@@ -944,7 +960,7 @@ export async function createCalendar(formData: FormData): Promise<void> {
     })
     .select('pool_id')
     .single();
-  if (error || !created) backToCalendar(formData, 'save_failed');
+  if (error || !created) backToCalendar(formData, lost(error));
   const poolId = (created as { pool_id: string }).pool_id;
 
   if (services.length > 0) {
@@ -974,7 +990,7 @@ export async function createCalendar(formData: FormData): Promise<void> {
  * bookable, never silently un-gated). Checking a service moves it here.
  */
 export async function editCalendar(formData: FormData): Promise<void> {
-  const { supabase, profile } = await requireShopOwner(formData);
+  const { supabase, profile, lost } = await requireShopDays(formData);
   const poolId = str(formData, 'pool_id');
   const name = str(formData, 'calendar_name');
   if (!poolId) backToCalendar(formData, 'bad_pool');
@@ -1009,7 +1025,7 @@ export async function editCalendar(formData: FormData): Promise<void> {
     .eq('pool_id', poolId)
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .select('pool_id');
-  if (upErr || !saved?.length) backToCalendar(formData, 'save_failed');
+  if (upErr || !saved?.length) backToCalendar(formData, lost(upErr));
 
   // The hall sheet says nothing about services — a hall's cards are said on each card ("Uses"), so its save must
   // never read as "no services on this schedule" and empty the membership.

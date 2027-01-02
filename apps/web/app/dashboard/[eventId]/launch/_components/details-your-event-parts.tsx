@@ -27,6 +27,7 @@ import {
   NameStylePicker,
   OneNameEditor,
   ParentCards,
+  ParentNamesEditor,
   PeopleBody,
   PeopleControls,
   PeoplePieces,
@@ -34,6 +35,7 @@ import {
 } from './details-lazy';
 import { PrintPieceBody, type PrintsInput } from './maker-prints';
 import { DEFAULT_NAME_STYLE, type NameStyle } from '@/lib/name-style';
+import type { ParentNames } from '@/lib/parent-names';
 import { GuestsViewDoor } from './guests-view-door';
 
 /**
@@ -72,6 +74,8 @@ export type YourEventInput = {
   oneName?: { initial: string; hint: string } | null;
   /** 🔤 The event's Name style (`print_details.name_style`, owner 2026-09-30) — absent = Full. */
   nameStyle?: NameStyle;
+  /** 👪 The parents' names of a christening (`lib/parent-names.ts`); null = this type has none to type. */
+  parentNames?: { saved: ParentNames | null } | null;
   date: {
     confirmedVendorCount: number;
     dateDisplay: string | null;
@@ -278,7 +282,7 @@ export function yourEventFactEditors({
   input,
 }: {
   eventId: string;
-  input: Pick<YourEventInput, 'names' | 'oneName' | 'nameStyle' | 'date' | 'venues'>;
+  input: Pick<YourEventInput, 'names' | 'oneName' | 'nameStyle' | 'parentNames' | 'date' | 'venues'>;
 }): { names: ReactNode; date: ReactNode; venues: ReactNode } {
   const namesEditor = input.oneName ? (
     <OneNameEditor eventId={eventId} initial={input.oneName.initial} />
@@ -292,6 +296,7 @@ export function yourEventFactEditors({
     names: namesEditor ? (
       <div className="flex flex-col gap-3">
         {namesEditor}
+        {input.parentNames ? <ParentNamesEditor eventId={eventId} saved={input.parentNames.saved} /> : null}
         <NameStylePicker eventId={eventId} saved={input.nameStyle ?? DEFAULT_NAME_STYLE} />
       </div>
     ) : null,

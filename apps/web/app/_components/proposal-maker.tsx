@@ -1,5 +1,6 @@
 'use client';
 
+import { QUOTE_PAY_DETAILS_LATER } from '@/lib/vendor-payment-methods';
 import {
   previewGiftForTotal,
   giftQuoteCopy,
@@ -2936,6 +2937,7 @@ export function ProposalMaker({
               Only the methods you tick show on this quote&rsquo;s &ldquo;how to pay.&rdquo; Untick all to fall
               back to every approved method.
             </p>
+            <p className="text-sn-sm text-ink/70">{QUOTE_PAY_DETAILS_LATER.shop}</p>
           </>
         )}
       </div>

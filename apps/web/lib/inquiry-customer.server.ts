@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { eventDateOptionWords } from '@/lib/event-chat-title';
+import { knownEventDate } from '@/lib/event-date-words';
 import { regionLabel } from '@/lib/region-source';
 import { readInChunks } from '@/lib/read-all-pages';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -47,6 +48,7 @@ export function inquiryCityLabel(region: string | null | undefined): string | nu
 export type InquiryCustomerFacts = {
   /** The event title, which carries the couple's names ("Cale & Ice"). */
   displayName: string | null;
+  /** As far as it is known (`knownEventDate`): "2027-02-14", or "2027-02" while the hosts picked only the month. */
   eventDate: string | null;
   eventType: string | null;
   /** City/area label — resolved here so callers never re-derive it. */
@@ -91,7 +93,7 @@ export async function fetchInquiryCustomerFacts(
     const { rows: data, error } = await readInChunks(ids, (part) =>
       admin
         .from('events')
-        .select('event_id, display_name, event_date, event_type, region, date_candidates, date_window_start, date_window_end, date_mode, date_months')
+        .select('event_id, display_name, event_date, event_date_precision, event_type, region, date_candidates, date_window_start, date_window_end, date_mode, date_months')
         .in('event_id', part),
     );
     if (error) logQueryError('fetchInquiryCustomerFacts', error, { ids: ids.length }, 'graceful_degrade');
@@ -99,6 +101,7 @@ export async function fetchInquiryCustomerFacts(
       event_id: string;
       display_name: string | null;
       event_date: string | null;
+      event_date_precision: string | null;
       event_type: string | null;
       region: string | null;
       date_candidates?: unknown;
@@ -110,7 +113,7 @@ export async function fetchInquiryCustomerFacts(
     for (const row of rows) {
       out.set(row.event_id, {
         displayName: row.display_name,
-        eventDate: row.event_date,
+        eventDate: knownEventDate(row.event_date, row.event_date_precision),
         eventType: row.event_type,
         city: regionLabel(row.region),
         dateOptions: row.event_date

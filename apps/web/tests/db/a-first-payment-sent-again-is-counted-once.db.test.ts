@@ -276,9 +276,13 @@ test('only a full admin rules, and no session writes the history', async () => {
 
 // ── the Setnayan fee ──
 type Fee = { charges: Array<{ status: string; fee: number; due: string | null }>; orders: number };
-/** Days in the past, so the two payments and the ruling fall on different Manila days. */
-const back = (p: string, days: number) =>
-  db.query(`UPDATE public.event_vendor_payments SET created_at = date_trunc('day', NOW()) - make_interval(days => $2) WHERE payment_id = $1`, [p, days]);
+/** Days in the past, so the two payments and the ruling fall on different Manila days. Its bill was dated from that day. */
+const back = async (p: string, days: number) => {
+  await db.query(`UPDATE public.event_vendor_payments SET created_at = date_trunc('day', NOW()) - make_interval(days => $2) WHERE payment_id = $1`, [p, days]);
+  await db.query(
+    `UPDATE public.booking_fee_charges c SET expires_at = public.booking_fee_due_at(p.vendor_id)
+       FROM public.event_vendor_payments p WHERE p.payment_id = $1 AND c.event_vendor_id = p.vendor_id AND c.status = 'pending'`, [p]);
+};
 async function feeOf(b: Booking): Promise<Fee> {
   const c = await db.query<{ charge_id: string; status: string; fee: string; due: Date | null }>(
     `SELECT charge_id, status, computed_fee_centavos::text AS fee, expires_at AS due FROM public.booking_fee_charges WHERE event_vendor_id = $1 ORDER BY created_at`,
@@ -327,13 +331,26 @@ async function feeStory(feeAt: 'yes' | 'ruling', paid: boolean, later: boolean):
   return steps;
 }
 
-test('THE FEE DOES NOT MOVE · same fee, amount, status and due day as before this change', async () => {
+const dayless = (f: Fee) => ({ ...f, charges: f.charges.map(({ due: _due, ...c }) => c) });
+/** Whole Manila days from today to each step's due day; null = no date, undefined = no bill yet. */
+const days = async (fees: Fee[]) => {
+  const today = (await one<{ d: string }>(`SELECT (NOW() AT TIME ZONE 'Asia/Manila')::date::text AS d`)).d;
+  return fees.map((f) => (f.charges[0] ? (f.charges[0].due === null ? null : Math.round((Date.parse(f.charges[0].due) - Date.parse(`${today}T04:00:00Z`)) / 86_400_000)) : undefined));
+};
+/** The due day of a payment `back(…, 10)` logged, from today in Manila. */
+const tenDaysAgo = async () =>
+  (await one<{ d: number }>(`SELECT ((date_trunc('day', NOW()) - INTERVAL '10 days') AT TIME ZONE 'Asia/Manila')::date + 7 - (NOW() AT TIME ZONE 'Asia/Manila')::date AS d`)).d;
+test('THE FEE DOES NOT MOVE · same fee, amount, status and bills as before; its day follows the money that arrived', async () => {
   for (const feeAt of ['yes', 'ruling'] as const) {
     for (const paid of feeAt === 'yes' ? [false, true] : [false]) {
       for (const later of [true, false]) {
         const now = await feeStory(feeAt, paid, later);
         const was = await withOldBodies(() => feeStory(feeAt, paid, later));
-        assert.deepEqual(now, was, `fee moved: ${feeAt}/${paid ? 'paid' : 'unpaid'}/${later ? 'sent again' : 'alone'}`);
+        assert.deepEqual(now.map(dayless), was.map(dayless), `fee moved: ${feeAt}/${paid ? 'paid' : 'unpaid'}/${later ? 'sent again' : 'alone'}`);
+        // Sent again: the later payment's own day (logged 10 days ago). Alone: none while refused, 7 days from the ruling.
+        const day = later ? await tenDaysAgo() : 7;
+        const story = feeAt === 'ruling' ? [undefined, undefined, day, day] : paid ? Array(4).fill(later ? day : null) : [later ? day : null, day, day, day];
+        assert.deepEqual(await days(now), story, `day: ${feeAt}/${paid}/${later}`);
         const last = now[3]!;
         assert.equal(last.charges.length, 1, 'one fee, never two');
         assert.ok(last.charges[0]!.fee > 0, 'a real fee, or this proves nothing');
@@ -343,7 +360,7 @@ test('THE FEE DOES NOT MOVE · same fee, amount, status and due day as before th
   }
 });
 
-test('THE FEE · a ruling that waits for the supplier ends on the same fee and the same due day', async () => {
+test('THE FEE · a ruling that waits for the supplier ends on the same fee; its day is the later payment’s', async () => {
   const story = async (feeAtYes: boolean, waits: boolean) => {
     const mint = async (b: Booking) => {
       const r = await one<{ r: { charge_id: string } }>(`SELECT public.booking_fee_open_lock_charge($1) AS r`, [b.id]);
@@ -362,14 +379,16 @@ test('THE FEE · a ruling that waits for the supplier ends on the same fee and t
     return feeOf(b);
   };
   for (const feeAtYes of [true, false]) {
-    assert.deepEqual(await story(feeAtYes, true), await withOldBodies(() => story(feeAtYes, false)));
+    const now = await story(feeAtYes, true);
+    assert.deepEqual(dayless(now), dayless(await withOldBodies(() => story(feeAtYes, false))));
+    assert.deepEqual(await days([now]), [7]);
   }
 });
 
-test('…and without its due-day half the day WOULD have moved', async () => {
+test('…and the ruling itself does not move the day: the first payment, ruled not received, counts for nothing', async () => {
   const now = await feeStory('yes', false, true);
-  const half = await withOldBodies(() => feeStory('yes', false, true), 'booking_fee_due_at');
-  assert.notEqual(half[1]!.charges[0]!.due, now[1]!.charges[0]!.due);
+  const day = await tenDaysAgo();
+  assert.deepEqual(await days(now), [day, day, day, day]);
 });
 
 test('THE PROOF BITES · the old body counts the money twice', async () => {

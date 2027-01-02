@@ -90,6 +90,8 @@ export type RosterFacts = {
   roleNames?: RoleNames | null;
   /** A sideless event (birthday…): no Side view, no side words. */
   hasSides: boolean;
+  /** The event is over: the heading of those never invited says so (`guestStatusWords`). */
+  finished?: boolean;
   /** The guest's custom groups' labels, alphabetical. */
   groupsOf: (guestId: string) => readonly string[];
   /** The table they are placed at, as printed. */
@@ -675,7 +677,7 @@ export function rosterSections(
     // ⚖ The ONE view that reads the +1's OWN answer: a heading here is a reply, and a +1 who has not answered is
     // not "Attending" because their guest is. Beside their guest when they share the heading; named with them always.
     for (const s of RSVP_SECTIONS) {
-      push(s.status, s.label, { kind: 'icon', icon: s.icon }, rest.filter((g) => rsvpBucketOf(g) === s.status));
+      push(s.status, s.status === 'to_invite' ? guestStatusOption('toinvite', facts.finished) : s.label, { kind: 'icon', icon: s.icon }, rest.filter((g) => rsvpBucketOf(g) === s.status));
     }
   }
   return out;

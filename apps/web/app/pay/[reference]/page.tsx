@@ -1,5 +1,5 @@
 import { feeOnHoldWords } from '@/lib/payment-so-far';
-import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { payTitle, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
 import Link from 'next/link';
 import { CopyButton } from '@/app/_components/copy-button';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -118,7 +118,7 @@ export default async function PayPage({ params, searchParams }: Props) {
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6">
         <section className="text-center" role="alert" data-pay-unchecked="">
           <p className="sn-eye">Couldn&rsquo;t check</p>
-          <h1 className="mt-2 text-xl font-semibold text-ink">{payable.title}</h1>
+          <h1 className="mt-2 text-xl font-semibold text-ink">{payTitle(payable, false)}</h1>
           <p className="mt-3 text-sm text-ink/65">We couldn&rsquo;t check this payment just now, so please don&rsquo;t send anything yet.</p>
           <div className="mt-4 flex justify-center">
             <ActionButton tone="brand" main icon={<RotateCw aria-hidden strokeWidth={1.9} />} label="Try again" href={payPath(payable.reference)} />
@@ -362,7 +362,7 @@ export default async function PayPage({ params, searchParams }: Props) {
       </span>
     </div>
 
-    <h1 className="text-2xl font-semibold leading-tight text-ink">{payable.title}</h1>
+    <h1 className="text-2xl font-semibold leading-tight text-ink">{payTitle(payable, waiting)}</h1>
     {payable.who && <p className="mt-1 text-sm text-ink/70">{payable.who}</p>}
 
     <p className="mt-4 text-[40px] font-bold leading-none tracking-tight tabular-nums text-ink">
@@ -444,7 +444,7 @@ export default async function PayPage({ params, searchParams }: Props) {
             </div>
           ) : null}
           <p className="text-xs font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">{payable.status === 'settled' ? 'Paid' : 'Closed'}</p>
-          <h1 className="mt-2 text-xl font-semibold text-ink">{payable.title}</h1>
+          <h1 className="mt-2 text-xl font-semibold text-ink">{payTitle(payable, false)}</h1>
           <p className="mt-3 text-sm text-ink/70">
             {payable.status === 'settled'
               ? "This one is settled — there's nothing left to send. Thank you."
@@ -544,7 +544,7 @@ export default async function PayPage({ params, searchParams }: Props) {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6" data-pay-free-owner="">
         <section className="text-center">
-          <h1 className="text-xl font-semibold text-ink">{payable.title}</h1>
+          <h1 className="text-xl font-semibold text-ink">{payTitle(payable, false)}</h1>
           <p className="mt-3 text-sm text-ink/70">There is nothing to pay on this one. {payable.isShopBill ? 'Whoever started it' : 'The shop’s owner'} sends it for confirmation.</p>
           <p className="mt-4">
             <Link href={payable.back?.href ?? payable.home} className="text-sm text-link underline">
@@ -558,7 +558,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   if (freeRoute && payable.code) {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6" data-pay-free-page="">
-        <PayFreeConfirm reference={payable.reference} title={payable.title} who={payable.who ?? null} code={payable.code} error={payCodeErrorFor(search.code_error)} />
+        <PayFreeConfirm reference={payable.reference} title={payTitle(payable, false)} who={payable.who ?? null} code={payable.code} error={payCodeErrorFor(search.code_error)} />
       </main>
     );
   }
@@ -774,7 +774,7 @@ export default async function PayPage({ params, searchParams }: Props) {
         <MayaPayStage
           reference={payable.reference}
           amountPhp={payable.amountPhp}
-          title={payable.title}
+          title={payTitle(payable, false)}
           who={payable.who ?? null}
           billedToName={billedToName}
           billedToEmail={payable.paysForShop ? null : (user.email ?? null)}

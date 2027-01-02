@@ -1,5 +1,6 @@
 'use client';
 import { byProgramOrder } from '@/lib/run-of-show';
+import type { RunOfShowDraw } from '@/app/_components/run-of-show-header';
 import { ScheduleUnread } from './schedule-unread';
 
 import { formatWallClock } from '@/lib/schedule-datetime-local';
@@ -44,6 +45,8 @@ type Props = {
   blocks: Block[];
   /** 🛑 The schedule read was refused — said, never "Nothing else queued for today". */
   failed?: boolean;
+  /** ▶ The day as it is run, once a part was started (`DayOfModeGrid`): then the parts after it, in program order. */
+  started?: RunOfShowDraw | null;
 };
 
 // A stored block time is the VENUE'S WALL CLOCK, not an instant. This card is
@@ -52,7 +55,7 @@ type Props = {
 // rendered the same value correctly on the server. See lib/schedule-datetime-local.ts.
 const formatClock = (iso: string): string => formatWallClock(iso);
 
-export function LiveScheduleCard({ eventId, blocks, failed = false }: Props) {
+export function LiveScheduleCard({ eventId, blocks, failed = false, started = null }: Props) {
   // Re-render every 60s so the relative-time countdowns stay fresh.
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -61,7 +64,9 @@ export function LiveScheduleCard({ eventId, blocks, failed = false }: Props) {
   }, []);
 
   // the venue's clock — start_at is its wall clock
-  const { timed: upcoming, tba } = useMemo(() => upNext(blocks, venueNowMs()), [blocks]);
+  const byClock = useMemo(() => upNext(blocks, venueNowMs()), [blocks]);
+  const upcoming: Block[] = started ? started.later.slice(0, 3) : byClock.timed;
+  const tba = byClock.tba;
 
   return (
     // 📐 DESIGN TEMPLATE (14 Nov 2026, rules 2 · 6 · 13 · 14): no box — grey capitals, the › to the full schedule on the
@@ -103,9 +108,12 @@ export function LiveScheduleCard({ eventId, blocks, failed = false }: Props) {
                     {b.location ? ` · ${b.location}` : null}
                   </p>
                 </div>
-                <span className="shrink-0 text-[13px] font-semibold tabular-nums text-ink">
-                  {formatRelativeMs(startMs - venueNowMs())}
-                </span>
+                {/* A day that runs late: the planned time is past, so "5 min ago" would say it had begun. */}
+                {started && startMs <= venueNowMs() ? null : (
+                  <span className="shrink-0 text-[13px] font-semibold tabular-nums text-ink">
+                    {formatRelativeMs(startMs - venueNowMs())}
+                  </span>
+                )}
               </li>
             );
           })}

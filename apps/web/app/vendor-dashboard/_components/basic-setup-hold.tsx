@@ -49,7 +49,7 @@ export function BasicSetupHold({
       <h1 id="basic-setup-hold-title" className="font-serif text-[24px] italic leading-tight text-ink">
         <InfoTip label={title} align="start">
           Clients see your shop once its basics are in — your logo, name, address, contact, the year you started and
-          what you do. Your messages, your settings and any event you run stay open meanwhile.
+          what you do. Your messages, your settings, your clients&rsquo; events and any event you run stay open meanwhile.
         </InfoTip>
       </h1>
       <p className="mt-1 text-[15px] text-ink/70" data-basic-setup-left="">

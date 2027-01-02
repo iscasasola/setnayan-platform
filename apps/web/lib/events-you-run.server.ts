@@ -40,7 +40,7 @@ export const readEventsYouRun = cache(
       .from('event_moderators')
       .select(
         `event_id, role_subtype, permissions_json, accepted_at, removed_at,
-         events:event_id ( event_id, display_name, event_type, event_date, event_end_date, event_date_precision, venue_name, date_candidates, date_window_start, created_at )`,
+         events:event_id ( event_id, display_name, event_type, event_date, event_end_date, event_date_precision, venue_name, date_candidates, date_window_start, date_mode, date_months, created_at )`,
       )
       .eq('user_id', userId)
       .in('role_subtype', [...RUN_SEAT_ROLES])

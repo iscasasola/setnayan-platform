@@ -112,7 +112,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
     // Event meta — used for the invitation template + page header.
     admin
       .from('events')
-      .select('display_name, event_date, ceremony_type, secondary_ceremony_type, venue_name')
+      .select('event_type, display_name, event_date, ceremony_type, secondary_ceremony_type, venue_name')
       .eq('event_id', eventId)
       .maybeSingle(),
     // 👥 Sponsors are GUESTS with a sponsor role (owner, brief Add 41 · A2-I14) — the guest list's own rows, the
@@ -132,6 +132,11 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
     ceremony_type: null,
     venue_name: null,
   };
+
+  // Principal sponsors stand at a wedding: any other event's people are on its guest list. A row that was not read sends
+  // nobody away.
+  const eventType = (eventRow as { event_type?: string | null } | null)?.event_type;
+  if (eventType && eventType !== 'wedding') redirect(`/dashboard/${eventId}/guests`);
 
   // The Sponsors surface is the Catholic-Filipino ninong/ninang + cord/veil/
   // coin/candle machinery — none of which exists in a Nikah. A pure Muslim

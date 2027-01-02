@@ -80,7 +80,7 @@ test('Event details and Your event say "Not settled · in …"', () => {
 });
 
 test('Papic names the months it waits for', () => {
-  assert.equal(papicWaitsForTheDayWords(row), `Switches on when you pick the day · you’re considering ${SAID}`);
+  assert.equal(papicWaitsForTheDayWords(row, 'Guests’ cameras open on your event day'), `Guests’ cameras open on your event day · you’re considering ${SAID}`);
 });
 
 test("a supplier's What-is-agreed card says the months, never \"No date set yet\"", () => {

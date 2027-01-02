@@ -37,7 +37,7 @@ test('RW-24 · a refused quote says why on a pending inquiry, and the built quot
   assert.equal(sendStillOpen(null, 'Q1'), false, 'the first quote went');
   assert.equal(sendStillOpen('Q1', 'Q2'), false, 'the new version went, or another took its place');
   assert.match(maker, /if \(!sendStillOpen\(kept\?\.replaces, revision\?\.of\.publicId\)\) return false;/);
-  assert.match(maker, /offerId: appliedOfferId, replaces: revision\?\.of\.publicId \?\? null \}/);
+  assert.match(maker, /offerId: appliedOfferId, cardOfferId, replaces: revision\?\.of\.publicId \?\? null \}/);
 });
 
 test('RW-26 · the couple’s booking button reads the live switch before the press', () => {

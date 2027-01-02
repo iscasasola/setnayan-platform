@@ -44,3 +44,10 @@ test('the card says Today on the day, and the chat’s words fit every event', (
   assert.match(card, /today \? 'Today' : 'Event day soon'/);
   for (const f of ['app/_components/vendor-event-day-prep-cta.tsx', 'lib/payment-history.ts']) assert.doesNotMatch(src(f), /this couple|[Tt]he couple has/);
 });
+
+test('the page reads whose part it is for the shop it opened for, and hands it on', () => {
+  const page = src('app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx');
+  assert.match(page, /readOwnParts\(createAdminClient\(\), eventId, profile\.vendor_profile_id\)/);
+  assert.match(page, /ownParts=\{ownParts\}/);
+  assert.ok(page.indexOf('if (!booking) redirect(notYet);') < page.indexOf('readOwnParts('), 'the booking is asked first');
+});

@@ -1,4 +1,5 @@
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
+import { openDateWords } from '@/lib/event-date-options';
 import { RECEPTION_IN_PROGRAM } from '@/lib/ceremony-time-label';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
@@ -241,10 +242,10 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   // Defensive maybeSingle — a missing event row falls through to nulls,
   // which the agenda treats as "no wedding date yet".
   const [eventRes, blocks, suggestionsRes, chapterReadFirst, taskRead, peopleRead, marchRead, asksRes, contactRead, changeRequests] = await Promise.all([
-    eventRowOnce(supabase, eventId, 'event_id, event_date, event_date_precision, event_end_date, ceremony_type, secondary_ceremony_type, event_type, created_at, display_name, date_candidates, date_window_start, cleared_at, timezone, venue_latitude, venue_longitude, launch_mode, manual_phase, std_invitation_launch_date', () =>
+    eventRowOnce(supabase, eventId, 'event_id, event_date, event_date_precision, event_end_date, ceremony_type, secondary_ceremony_type, event_type, created_at, display_name, date_candidates, date_window_start, date_window_end, date_mode, date_months, event_days, cleared_at, timezone, venue_latitude, venue_longitude, launch_mode, manual_phase, std_invitation_launch_date', () =>
       supabase
       .from('events')
-      .select('event_id, event_date, event_date_precision, event_end_date, ceremony_type, secondary_ceremony_type, event_type, created_at, display_name, date_candidates, date_window_start, cleared_at, timezone, venue_latitude, venue_longitude, launch_mode, manual_phase, std_invitation_launch_date')
+      .select('event_id, event_date, event_date_precision, event_end_date, ceremony_type, secondary_ceremony_type, event_type, created_at, display_name, date_candidates, date_window_start, date_window_end, date_mode, date_months, event_days, cleared_at, timezone, venue_latitude, venue_longitude, launch_mode, manual_phase, std_invitation_launch_date')
       .eq('event_id', eventId)
       .maybeSingle()),
     /* 🛑 A REFUSED READ OF THE DAY IS SAID, NEVER DRAWN AS AN EMPTY DAY. Inside the Maker (Studio › Schedule) the
@@ -317,6 +318,10 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
         display_name: string | null;
         date_candidates?: string[] | null;
         date_window_start?: string | null;
+        date_window_end?: string | null;
+        date_mode?: string | null;
+        date_months?: string[] | null;
+        event_days?: number | null;
         cleared_at?: string | null;
         timezone?: string | null;
         venue_latitude?: number | null;
@@ -427,6 +432,8 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
       event_date: eventDate,
       date_candidates: eventRow?.date_candidates ?? null,
       date_window_start: eventRow?.date_window_start ?? null,
+      date_mode: eventRow?.date_mode ?? null,
+      date_months: eventRow?.date_months ?? null,
       created_at: eventRow?.created_at ?? null,
     },
     profile,
@@ -618,6 +625,17 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   // 📅 The day the hosts chose. The moments still stand on the stored date; the words and the count do not.
   const knownDay = knownEventDay(eventDate, eventRow?.event_date_precision);
   const dateWords = eventDateWords(eventDate, eventRow?.event_date_precision);
+  // No day yet, but days or months the hosts are considering: said in the date sheet's own words, not "No date yet".
+  const openDays = eventDate
+    ? null
+    : openDateWords({
+        mode: eventRow?.date_mode,
+        candidates: eventRow?.date_candidates,
+        windowStart: eventRow?.date_window_start,
+        windowEnd: eventRow?.date_window_end,
+        days: eventRow?.event_days,
+        months: eventRow?.date_months,
+      });
   const daysLeft = knownDay ? daysToGoCount(knownDay, eventRow?.timezone, Date.now()) : null;
   const dateLabel = knownDay
     ? new Date(`${knownDay}T00:00:00Z`).toLocaleDateString('en-GB', {
@@ -1163,7 +1181,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
           month: 'long',
           year: 'numeric',
         }).replace(',', '')
-      : dateWords || 'No date yet',
+      : dateWords || openDays || 'No date yet',
     isEventDay ? 'today' : daysLeft !== null && daysLeft > 0 ? `${formatCount(daysLeft)} day${daysLeft === 1 ? '' : 's'} to go` : null,
   ]
     .filter(Boolean)

@@ -19,6 +19,7 @@
  *
  * 🔒 lib/event-today.test.ts · app/dashboard/[eventId]/event-today-is-focus-shaped.test.ts
  */
+import type { DelegateArea } from '@/lib/delegate-areas';
 import { formatCount } from '@/lib/format-number';
 import { formatPhpCompact, formatPhpRounded } from '@/lib/php';
 import { planningTodoHref } from '@/lib/checklist-anchor';
@@ -157,6 +158,44 @@ const RED_OVERDUE: TodayUrgency = { level: 'red', word: 'Overdue' };
 const RED_TODAY: TodayUrgency = { level: 'red', word: 'Today' };
 const AMBER_SOON: TodayUrgency = { level: 'amber', word: 'Soon' };
 
+/** The button of a plan task, by where its place is (`checklistItemHref`). A place without a name of its own: "Open it". */
+export function taskPlaceLabel(href: string): string {
+  const at = href.replace(/^\/dashboard\/[^/?#]+/, '');
+  if (/^\/vendors\?.*\btab=budget/.test(at)) return 'Open My list';
+  if (/^\/vendors/.test(at)) return 'Find suppliers';
+  if (/^\/guests/.test(at)) return 'Open Guests';
+  if (/^\/budget/.test(at)) return 'Open Budget';
+  if (/^\/schedule/.test(at)) return 'Open the day';
+  if (/^\/studio\/mood-board/.test(at)) return 'Open Mood Board';
+  if (/^\/paperwork/.test(at)) return 'Open Paperwork';
+  return 'Open it';
+}
+
+/** The part of the event a task's place belongs to, by the word the hosts share it by; null = a page of the hosts' own. */
+export function taskPlaceArea(href: string): DelegateArea | null {
+  const at = href.replace(/^\/dashboard\/[^/?#]+/, '');
+  if (/^\/guests\?.*\bgview=seats/.test(at)) return 'seat_plan';
+  if (/^\/(guests|sponsors)/.test(at)) return 'guest_list';
+  if (/^\/vendors/.test(at)) return 'vendors';
+  if (/^\/budget/.test(at)) return 'budget';
+  if (/^\/schedule/.test(at)) return 'schedule';
+  if (/^\/studio\/mood-board/.test(at)) return 'mood_board';
+  return null;
+}
+
+/**
+ * 🔒 The plan's tasks for THIS person: a place the hosts keep closed to them has no button (the row then opens the plan,
+ * as before). `open` = the parts open to a helper, null = a host. A part nobody could read is not in the list.
+ */
+export function checklistForViewer<T extends { next: ReadonlyArray<{ place?: string | null }> }>(checklist: T, open: readonly DelegateArea[] | null): T {
+  if (open === null) return checklist;
+  const may = (href: string) => {
+    const area = taskPlaceArea(href);
+    return area !== null && open.includes(area);
+  };
+  return { ...checklist, next: checklist.next.map((t) => (t.place && !may(t.place) ? { ...t, place: null } : t)) };
+}
+
 /** A plan task's level, from its own due date: past → red Overdue · today → red Today · this week → amber Soon. */
 export function taskUrgency(daysUntilDue: number | null): TodayUrgency | null {
   if (daysUntilDue === null || !Number.isFinite(daysUntilDue)) return null;
@@ -277,6 +316,7 @@ export function buildEventToday(i: {
         page: 'Schedule',
         putOff: true,
         task: { id: t.id, tick: t.tick ?? null },
+        ...(t.place ? { door: { label: taskPlaceLabel(t.place), href: t.place } } : t.note ? { say: t.note } : {}),
       });
     }
     // "N more" is the plan's own "this week" figure less the ones already on screen — never a number of its own.

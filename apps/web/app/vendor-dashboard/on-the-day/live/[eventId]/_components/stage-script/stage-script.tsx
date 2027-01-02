@@ -11,7 +11,9 @@ import {
 } from '@/lib/stage-script';
 import type { SpecializationSurfaceProps } from '../specialization-registry';
 import { lentScheduleState, nextAdvanceAction, remainingBlockCount } from '@/lib/floor-command';
-import { deriveRunOfShow } from '@/lib/run-of-show';
+import { deriveRunOfShow, markPartsBefore } from '@/lib/run-of-show';
+import { readEventFirstDay } from '@/lib/event-first-day';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { DEFAULT_EVENT_TZ, onlyTimedBlocks } from '@/lib/schedule';
 import { fetchMyAreaGrants } from '@/lib/my-area-grants.server';
 import { ScheduleUpdater } from '../floor-command/schedule-updater';
@@ -67,7 +69,7 @@ export async function StageScript({
   coupleName,
 }: SpecializationSurfaceProps) {
   const supabase = await createClient();
-  const [blocksRes, scriptsRes] = await Promise.all([
+  const [blocksRes, scriptsRes, eventDay] = await Promise.all([
     // ⏰ A Time-TBA chapter cannot be run on the day — left out, never a 12:00 AM cue (onlyTimedBlocks).
     onlyTimedBlocks(supabase.from('event_schedule_blocks').select(BLOCK_COLUMNS).eq('event_id', eventId))
       .order('start_at', { ascending: true })
@@ -84,6 +86,7 @@ export async function StageScript({
       .select('block_id, body')
       .eq('event_id', eventId)
       .eq('vendor_profile_id', vendorProfileId),
+    readEventFirstDay(createAdminClient(), eventId),
   ]);
   const { data, error } = blocksRes;
 
@@ -112,13 +115,13 @@ export async function StageScript({
   //   • `is_public` — required to be strictly TRUE. Anything else (null, absent,
   //     a future tri-state) reads as PRIVATE, so the failure direction of an
   //     unexpected value is "don't read this aloud", never the reverse.
-  const blocks: StageScriptBlock[] = (
+  const blocks: StageScriptBlock[] = markPartsBefore((
     (data ?? []) as unknown as Record<string, unknown>[]
   ).map((r) => ({
     ...(r as unknown as StageScriptBlock),
     run_state: (r.run_state as StageScriptBlock['run_state'] | null) ?? 'upcoming',
     is_public: r.is_public === true,
-  }));
+  })), eventDay);
   const model = buildStageScript({ blocks });
 
   if (model.phase === 'empty') {

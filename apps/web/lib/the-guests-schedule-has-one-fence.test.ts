@@ -474,10 +474,12 @@ test('B4 · the guests’ schedule is unchanged — the same request, condition 
   // The chain below is what `fetchPublicScheduleBlocks` sent BEFORE the fence
   // was lifted out of it (run against origin/main's lib/schedule.ts on
   // 2026-10-08 — same test, same result). Moving the rule must not move a filter.
+  // The event's own first day may be asked after it (`markPartsBefore`); the schedule's own request stays the same.
+  const scheduleAsked = () => chains.filter((c) => c[0] === 'from:event_schedule_blocks').at(-1);
   seed();
   const released = await schedule.fetchPublicScheduleBlocks(memoryClient() as never, EVENT, true);
   assert.deepEqual(labels(released), ['Ceremony']);
-  assert.deepEqual(chains.at(-1), [
+  assert.deepEqual(scheduleAsked(), [
     'from:event_schedule_blocks',
     `select:["${PUBLIC_COLUMNS}"]`,
     `eq:["event_id","${EVENT}"]`,
@@ -492,7 +494,7 @@ test('B4 · the guests’ schedule is unchanged — the same request, condition 
   seed();
   const control = await schedule.fetchPublicScheduleBlocks(memoryClient() as never, EVENT);
   assert.deepEqual(labels(control), ['Ceremony', 'Coordinator prep']);
-  assert.deepEqual(chains.at(-1), [
+  assert.deepEqual(scheduleAsked(), [
     'from:event_schedule_blocks',
     `select:["${PUBLIC_COLUMNS}"]`,
     `eq:["event_id","${EVENT}"]`,

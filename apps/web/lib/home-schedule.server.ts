@@ -4,6 +4,8 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { CHAPTER_FIELDS, TASK_COLUMNS, type TaskRow } from '@/lib/schedule-chapters';
 import { BOOKED_BY_PAYMENT_EMBED } from '@/lib/booked-by-payment';
 import { scheduleSuppliersFrom, type ScheduleSupplierRow } from '@/lib/schedule-suppliers';
+import { readEventFirstDay } from '@/lib/event-first-day';
+import { markPartsBefore } from '@/lib/run-of-show';
 import { homeScheduleFrom, latestTimesSet, type HomeScheduleBlock, type HomeScheduleFacts, type OwnTimesRow } from '@/lib/home-schedule';
 
 /**
@@ -42,7 +44,7 @@ export async function readHomeSchedule(
   opts: { show: boolean; tz: string | null; nowMs?: number; undated?: boolean; dayOpen?: boolean },
 ): Promise<HomeScheduleFacts | 'unread' | null> {
   if (!opts.show) return null;
-  const [blocksRes, tasksRes, requestsRes, vendorsRes, ownRes] = await Promise.all([
+  const [blocksRes, tasksRes, requestsRes, vendorsRes, ownRes, eventDay] = await Promise.all([
     supabase
       .from('event_schedule_blocks')
       .select(HOME_SCHEDULE_FIELDS)
@@ -70,6 +72,7 @@ export async function readHomeSchedule(
       .select('vendor_profile_id, call_clock, arrive_clock, done_clock, updated_at')
       .eq('event_id', eventId)
       .order('updated_at', { ascending: false }),
+    opts.dayOpen ? readEventFirstDay(supabase, eventId) : null,
   ]);
   const refused = blocksRes.error ?? tasksRes.error ?? requestsRes.error ?? vendorsRes.error ?? ownRes.error;
   if (refused || !blocksRes.data || !tasksRes.data || !vendorsRes.data || requestsRes.count === null) {
@@ -82,7 +85,7 @@ export async function readHomeSchedule(
     .filter((s) => s.standing === 'Booked')
     .map((s) => s.vendor_id);
   return homeScheduleFrom({
-    blocks: blocksRes.data as unknown as HomeScheduleBlock[],
+    blocks: markPartsBefore(blocksRes.data as unknown as HomeScheduleBlock[], eventDay),
     tasks: tasksRes.data as unknown as TaskRow[],
     openRequests: requestsRes.count ?? 0,
     bookedVendorIds: booked,

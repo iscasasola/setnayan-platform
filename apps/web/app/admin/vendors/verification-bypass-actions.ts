@@ -37,6 +37,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { endOfHold } from '@/lib/papers-hold.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { founderVouchExpiry } from '@/lib/verification-bypass';
 import { grantVerificationPlanReward } from '@/lib/verification-plan-reward.server';
@@ -129,6 +130,7 @@ export async function grantVerificationBypass(formData: FormData): Promise<void>
       public_visibility: 'verified',
       last_verified_at: grantedAt.toISOString(),
       next_renewal_due_at: expiresAt,
+      ...(await endOfHold(vendorId)),
       updated_at: grantedAt.toISOString(),
     })
     .eq('vendor_profile_id', vendorId);

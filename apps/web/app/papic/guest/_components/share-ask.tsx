@@ -15,6 +15,7 @@
  * shots taken from then on only (the server does both — `papic_set_guest_share_choice`).
  */
 
+import { openingASentence, possessiveName } from '@/lib/person-in-event-name';
 import { useId, useState, type ReactNode } from 'react';
 import { Globe, Lock } from 'lucide-react';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
@@ -70,7 +71,7 @@ export function FeaturingControls({
       next
         ? 'Saved. Shots you take from now on can be featured.'
         : r.takenDown > 0
-          ? `Saved. Your new shots stay private, and your shots on ${hosts}’s page came down.`
+          ? `Saved. Your new shots stay private, and your shots on ${possessiveName(hosts)} page came down.`
           : 'Saved. Your new shots stay private.',
     );
   };
@@ -88,7 +89,7 @@ export function FeaturingControls({
             <b id={labelId}>Featuring your shots</b>
             <small data-on={share ? '' : undefined}>
               {share ? <Globe aria-hidden strokeWidth={2.2} /> : <Lock aria-hidden strokeWidth={2.2} />}
-              {share ? `${hosts} can feature them` : 'Private'}
+              {share ? `${openingASentence(hosts)} can feature them` : 'Private'}
             </small>
           </span>
           <button

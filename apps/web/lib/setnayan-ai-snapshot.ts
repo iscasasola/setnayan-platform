@@ -53,6 +53,7 @@ import { PLAN_PAYMENT_COLUMNS } from '@/lib/plan-payments';
 import { readRegisteredAfter } from './registered-after';
 import { keptPhp, reopenedByRefund } from './refunds-taken-off';
 import { refundsTakenOff } from './refunds-taken-off-read';
+import { knownEventDay } from './event-date-words';
 import { blockClosesDay, manilaDayOf, NOT_AVAILABLE_COLUMNS, notAvailableFieldsOf, type DayPart, type RepeatRule } from '@/lib/not-available';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -424,6 +425,15 @@ function emptySnapshot(eventType: string): PlanningSnapshot {
 // ---- DB wrapper -------------------------------------------------------------
 
 /**
+ * 📅 The day a supplier's free or taken day is asked about: a day that is known and has not come yet. On the event day and
+ * after it nobody is told to "book them soon".
+ */
+export function dayToStillBookFor(eventDate: string | null, precision: string | null | undefined, now: Date): string | null {
+  const day = knownEventDay(eventDate, precision);
+  return day && day > manilaDayOf(now.toISOString()) ? day : null;
+}
+
+/**
  * GRD-03 price rises + GRD-09 availability changes for the vendors a couple
  * shortlisted/booked. Shared by the notify snapshot (buildPlanningSnapshot) AND
  * the in-app Overview watch rail (event-dashboard) so both show the same
@@ -436,6 +446,7 @@ export async function loadVendorChangeSignals(
   admin: SupabaseClient,
   watchedVendors: ReadonlyArray<{ id: string | null; name: string | null }>,
   eventDate: string | null,
+  precision: string | null | undefined,
   now: Date = new Date(),
 ): Promise<{ priceChanges: SnapshotPriceChange[]; availability: SnapshotAvailabilityChange[] }> {
   const watched = watchedVendors.filter(
@@ -451,6 +462,7 @@ export async function loadVendorChangeSignals(
   const sinceIso = new Date(
     now.getTime() - PRICE_AVAILABILITY_WINDOW_DAYS * 86_400_000,
   ).toISOString();
+  const bookableDay = dayToStillBookFor(eventDate, precision, now);
   const dateLabel = eventDate
     ? new Date(`${eventDate.slice(0, 10)}T00:00:00`).toLocaleDateString('en-PH', {
         month: 'short',
@@ -496,14 +508,14 @@ export async function loadVendorChangeSignals(
     ...availabilityChangesFromBlocks(
       (blockRows ?? []).map(toBlockRow),
       nameById,
-      eventDate,
+      bookableDay,
       dateLabel,
       'newly booked',
     ),
     ...availabilityChangesFromBlocks(
       (freedRows ?? []).map(toBlockRow),
       nameById,
-      eventDate,
+      bookableDay,
       dateLabel,
       'available again',
     ),
@@ -556,7 +568,7 @@ export async function buildPlanningSnapshot(
       // reads it (from `events_host`, which grants service_role explicitly) and
       // returns it as `EventMoney.targetPhp`. Two reads of one target is how
       // two books start.
-      .select('event_date')
+      .select('event_date, event_date_precision')
       .eq('event_id', eventId)
       .maybeSingle(),
     admin
@@ -697,6 +709,7 @@ export async function buildPlanningSnapshot(
       name: (v as { vendor_name?: string | null }).vendor_name ?? null,
     })),
     eventDate,
+    (eventRow as { event_date_precision?: string | null } | null)?.event_date_precision,
   );
   snap.priceChanges = signals.priceChanges;
   snap.availability = signals.availability;

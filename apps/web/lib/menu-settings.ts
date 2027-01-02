@@ -77,7 +77,7 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
     door: 'cover-gear',
     sheet: 'Event settings',
     // 👥 + People with access, the sheet's last section (owner 2026-10-30, *"that shoud be inside home settings"*).
-    line: 'Names, date, venues, parents and who has access.',
+    line: 'Names, date, venues and who has access.',
     live: true,
     tip: 'The event’s own facts. Each menu — Guests, Suppliers, Memories — keeps its own settings under its own ⚙.',
   },

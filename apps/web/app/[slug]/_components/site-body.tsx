@@ -2465,7 +2465,7 @@ export async function SiteBody({
                   kitSlot={kitCover}
                   card={coverCard ?? undefined}
                   /* 🔗 The link down names only what this viewer's page holds (`hubLinkWords`). */
-                  linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || storySceneShown })}
+                  linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || (storySceneShown && openBrowseContent.our_love_story) })}
                   twoPeople={clientWords.twoPeople}
                   eventDate={event.event_date}
                   datePrecision={event.event_date_precision}
@@ -3835,7 +3835,7 @@ export async function SiteBody({
               kitSlot={kitCover}
               card={coverCard ?? undefined}
               /* 🔗 The link down names only what this viewer's page holds (`hubLinkWords`). */
-              linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || storySceneShown })}
+              linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || (storySceneShown && openBrowseContent.our_love_story) })}
               twoPeople={clientWords.twoPeople}
               eventDate={event.event_date}
               datePrecision={event.event_date_precision}

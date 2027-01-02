@@ -5,6 +5,7 @@ import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { settlePapersHold } from '@/lib/papers-hold.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
@@ -1070,6 +1071,8 @@ export async function submitInlineForReview(
     return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · submit papers', updErr) };
   }
   await Promise.all(unread.gone.map((k) => deletePaperFile(k, auth.vendorProfileId)));
+  // 🕰 A renewal sent in time keeps the badge until the team answers; near its day, that starts now.
+  await settlePapersHold(auth.vendorProfileId, now);
 
   // Audit + admin fan-out — never blocks the submit that landed. Written with the server's access, because the log
   // takes no line from a shop's own session; the shop and the person are the ones `requireVendorId` proved.

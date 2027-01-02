@@ -78,3 +78,16 @@ test('one row per account, and only the service reads it', async () => {
   assert.equal(idx.length, 2);
   assert.match(idx[1]!, /UNIQUE INDEX identity_clusters_user_id_uidx .*\(user_id\)/);
 });
+
+test('nothing in the database is built on it but its two indexes and its own row type', async () => {
+  const on = (await db.query<{ what: string }>(
+    `SELECT DISTINCT pg_describe_object(d.classid, d.objid, 0) AS what FROM pg_depend d
+      WHERE d.refclassid = 'pg_class'::regclass AND d.refobjid = 'public.identity_clusters'::regclass
+         OR d.refclassid = 'pg_type'::regclass AND d.refobjid IN (SELECT reltype FROM pg_class WHERE oid = 'public.identity_clusters'::regclass)
+      ORDER BY 1`,
+  )).rows.map((r) => r.what);
+  assert.deepEqual(on, [
+    'index identity_clusters_cluster_id_idx', 'index identity_clusters_user_id_uidx',
+    'rule _RETURN on materialized view identity_clusters', 'type identity_clusters', 'type identity_clusters[]',
+  ]);
+});

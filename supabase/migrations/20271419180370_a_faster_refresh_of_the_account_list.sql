@@ -56,7 +56,7 @@ CREATE UNIQUE INDEX identity_clusters_user_id_uidx ON public.identity_clusters (
 CREATE INDEX identity_clusters_cluster_id_idx ON public.identity_clusters (cluster_id);
 
 COMMENT ON MATERIALIZED VIEW public.identity_clusters IS
-  'RA 10173 legitimate-interest fraud prevention; counsel (Claire) review pending; service-role only. Per-user cluster_id = MIN(user_id) of its connected component in the shared-strong-signal graph (device/address/payment). Singletons = own user_id. Each component is walked from its smallest accounts.';
+  'RA 10173 legitimate-interest fraud prevention; counsel (Claire) review pending; service-role only. Per-user cluster_id = MIN(user_id) of its connected component in the shared-strong-signal graph (device/address/payment). Singletons = own user_id.';
 
 REVOKE ALL ON public.identity_clusters FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.identity_clusters TO service_role;

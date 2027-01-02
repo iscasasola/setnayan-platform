@@ -9,7 +9,7 @@ import Image from 'next/image';
 import { Lock, CalendarDays, Store } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { listHostEvents } from '@/lib/vendor-couple-invite';
+import { readHostEvents } from '@/lib/vendor-couple-invite';
 import {
   VENDOR_CATEGORY_LABEL,
   type VendorCategory,
@@ -239,7 +239,7 @@ export default async function VendorLockPage({ params, searchParams }: Props) {
             }
           />
           {agreedDate ? (
-            <TemplateRow title="Wedding date" right={<span className="text-[15px] font-semibold text-ink">{formatEventDate(agreedDate, 'en-PH')}</span>} />
+            <TemplateRow title={eventTypeLabel ? `${eventTypeLabel} date` : 'Event date'} right={<span className="text-[15px] font-semibold text-ink">{formatEventDate(agreedDate, 'en-PH')}</span>} />
           ) : null}
         </TemplateRows>
       </TemplateSection>
@@ -394,7 +394,19 @@ async function ClaimForm({
   agreedDate: string | null;
   eventTypeKey: string;
 }) {
-  const hostEvents = await listHostEvents(adminClient, userId);
+  const hostEvents = await readHostEvents(adminClient, userId);
+
+  // 🪪 A refused read of their events is not "no event yet" — never send a host who has one off to make another.
+  if (hostEvents === null) {
+    return (
+      <div className="text-center" role="alert" data-lock-events-unread="">
+        <p className={TEMPLATE_SUBLINE}>Couldn’t load your events just now. Nothing has changed.</p>
+        <span className="mt-4 flex [&_.ab]:w-full">
+          <ActionButton tone="brand" main href={nextPath} icon={<Lock aria-hidden />} label="Try again" />
+        </span>
+      </div>
+    );
+  }
 
   if (hostEvents.length === 0) {
     return (

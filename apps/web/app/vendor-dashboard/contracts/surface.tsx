@@ -7,7 +7,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { readInChunks } from '@/lib/read-all-pages';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { fetchVendorContracts } from '@/lib/contracts';
+import { ReadFailedNote } from '../_components/set-two/read-failed';
+import { readVendorContracts } from '@/lib/contracts';
 import { ContractCard, ContractsEmptyState } from '@/app/_components/contracts/contract-card';
 
 export const metadata = { title: 'Contracts · Supplier' };
@@ -21,7 +22,9 @@ export default async function VendorContractsPage() {
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
 
-  const contracts = await fetchVendorContracts(supabase, profile.vendor_profile_id);
+  // null = refused: said below, never "No contracts yet".
+  const read = await readVendorContracts(supabase, profile.vendor_profile_id);
+  const contracts = read ?? [];
 
   // Pull joined event display names for the list.
   const eventIds = Array.from(new Set(contracts.map((c) => c.event_id)));
@@ -74,7 +77,9 @@ export default async function VendorContractsPage() {
         />
       </header>
 
-      {contracts.length === 0 ? (
+      {read === null ? (
+        <ReadFailedNote mark="contracts">We couldn&rsquo;t load your contracts right now.</ReadFailedNote>
+      ) : contracts.length === 0 ? (
         <ContractsEmptyState
           message="No contracts yet. Upload one when a client is ready to commit."
         />

@@ -19,7 +19,7 @@ import {
   shownCoupleName,
   type ReviewAxis,
 } from '@/lib/reviews';
-import { VENDOR_CATEGORY_LABEL } from '@/lib/vendors';
+import { VENDOR_CATEGORY_LABEL, VENDOR_STATUS_LABEL, type VendorStatus } from '@/lib/vendors';
 import {
   detectSelfReviewSignal,
   SELF_REVIEW_SIGNAL_LABEL,
@@ -583,7 +583,7 @@ function NotEligibleState({
       <p className="max-w-prose text-base text-ink/65">
         You can review <span className="font-medium text-ink">{vendorName}</span> once they
         mark the service complete. Their current status is{' '}
-        <span className="font-mono text-xs uppercase tracking-[0.15em]">{status}</span>. Once
+        <span className="font-medium text-ink">{VENDOR_STATUS_LABEL[status as VendorStatus] ?? status}</span>. Once
         they do, you&rsquo;ll be asked to confirm you received everything.
       </p>
     </section>

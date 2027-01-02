@@ -211,7 +211,7 @@ export type HomeChecklistFacts = {
   /** The open tasks the plan ranks first (`rankUrgentChecklistItems`), soonest first — at most four (Home's To do shows
    *  three; the fourth fills in when Now holds one). `tick` = the row Planning Stage's own tick writes (`PlanningTick`);
    *  absent/null = a row with no table row to tick (the To do line opens it instead). */
-  next: Array<{ id: string; title: string; dueDate: string | null; daysUntilDue: number | null; tick?: { kind: 'task' | 'manual'; id: string } | null }>;
+  next: Array<{ id: string; title: string; dueDate: string | null; daysUntilDue: number | null; tick?: { kind: 'task' | 'manual'; id: string } | null; /** Where the task gets done (`checklistItemHref`), or the one line on what to do. */ place?: string | null; note?: string | null }>;
   /** Open tasks due within the next seven days (overdue ones included). */
   dueThisWeek: number;
 };

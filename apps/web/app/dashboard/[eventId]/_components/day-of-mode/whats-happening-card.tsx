@@ -6,7 +6,8 @@ import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, MapPin, Clock } from 'lucide-react';
 import { formatRelativeMs } from '@/lib/day-of-mode';
-import { pickTriggerNowNext, type RunState } from '@/lib/run-of-show';
+import type { RunOfShowDraw } from '@/app/_components/run-of-show-header';
+import { EVERY_MOMENT_DONE } from './banner';
 import { venueNowMs } from '@/lib/schedule';
 import { isTimeTba } from '@/lib/schedule-chapters';
 
@@ -16,57 +17,22 @@ type Block = {
   start_at: string;
   end_at: string | null;
   location: string | null;
-  /** Day-of run-of-show pointer (migration 20270321980372). Optional — the
-   *  couple-dashboard grid doesn't pass it and keeps pure wall-clock math. */
-  run_state?: RunState | null;
-  actual_start_at?: string | null;
   /** ⏰ A Time-TBA chapter (migration 20271300482585) — never "now", never "next": its 00:00 is only its day. */
   time_tba?: boolean | null;
 };
 
 type Props = {
   blocks: Block[];
-  /**
-   * NEXT_PUBLIC_GUEST_NOW_TRIGGER (resolved server-side): when true AND the
-   * host/coordinator has started the run of show, "happening now" follows the
-   * run_state pointer instead of the wall clock (owner directive 2026-07-23).
-   * The wall clock stays the fallback while every block is still 'upcoming'.
-   */
-  runStateTrigger?: boolean;
+  /** ▶ The day as it is run, once a part was started (`DayOfModeGrid`): then this card says what Schedule says. */
+  started?: RunOfShowDraw | null;
   /** 🛑 The schedule read was refused (Home's day-of grid) — said, never "wrapped" or "empty". */
   failed?: boolean;
 };
 
 type State =
-  | { kind: 'active'; block: Block; nextBlockStart: number | null; hostSet?: boolean }
-  | { kind: 'between'; nextBlock: Block; hostSet?: boolean }
-  | { kind: 'wrapped' }
+  | { kind: 'active'; block: Block; nextBlockStart: number | null }
+  | { kind: 'between'; nextBlock: Block }
   | { kind: 'empty' };
-
-/**
- * Run-state-driven derivation. Returns null when the trigger is off or the
- * show hasn't started (all blocks 'upcoming' / no run_state selected) — the
- * caller falls back to deriveState's wall-clock inference. A live block the
- * viewer can't see (is_public=false → not in `blocks`) degrades to 'between'
- * with the next visible upcoming block, or 'wrapped' — never a crash or a
- * teaser of the hidden label.
- */
-export function deriveTriggerState(blocks: Block[], trigger: boolean): State | null {
-  if (!trigger) return null;
-  const picked = pickTriggerNowNext(blocks.filter((b) => !isTimeTba(b)));
-  if (!picked) return null;
-  const { current, next } = picked;
-  if (current) {
-    return {
-      kind: 'active',
-      block: current,
-      nextBlockStart: next ? new Date(next.start_at).getTime() : null,
-      hostSet: true,
-    };
-  }
-  if (next) return { kind: 'between', nextBlock: next, hostSet: true };
-  return { kind: 'wrapped' };
-}
 
 export function deriveState(blocks: Block[], now: number): State {
   // ⏰ A Time-TBA chapter is never ranked by time, so never "now" and never "next" (its 00:00 is a placeholder day).
@@ -100,7 +66,7 @@ export function deriveState(blocks: Block[], now: number): State {
 // rendered the same value correctly on the server. See lib/schedule-datetime-local.ts.
 const formatClock = (iso: string): string => formatWallClock(iso);
 
-export function WhatsHappeningCard({ blocks, runStateTrigger = false, failed = false }: Props) {
+export function WhatsHappeningCard({ blocks, failed = false, started = null }: Props) {
   // tick re-renders every 60s so the countdown stays current.
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -109,10 +75,8 @@ export function WhatsHappeningCard({ blocks, runStateTrigger = false, failed = f
   }, []);
 
   const state = useMemo(
-    () =>
-      deriveTriggerState(blocks, runStateTrigger) ??
-      deriveState(blocks, venueNowMs()),
-    [blocks, runStateTrigger],
+    () => deriveState(blocks, venueNowMs()),
+    [blocks],
   );
 
   return (
@@ -130,6 +94,8 @@ export function WhatsHappeningCard({ blocks, runStateTrigger = false, failed = f
 
       {failed ? (
         <ScheduleUnread />
+      ) : started ? (
+        <AsItIsRun run={started} />
       ) : state.kind === 'active' ? (
         <>
           <h3 className="text-2xl font-extrabold tracking-tight text-ink">{state.block.label}</h3>
@@ -137,15 +103,9 @@ export function WhatsHappeningCard({ blocks, runStateTrigger = false, failed = f
             <p className="inline-flex items-center gap-1.5">
               <Clock aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
               Started at{' '}
-              {formatClock(
-                (state.hostSet ? state.block.actual_start_at : null) ??
-                  state.block.start_at,
-              )}
+              {formatClock(state.block.start_at)}
               {state.block.end_at ? ` · ends ${formatClock(state.block.end_at)}` : null}
             </p>
-            {state.hostSet ? (
-              <p className="text-[13px] font-semibold text-ink">Live · set by your hosts</p>
-            ) : null}
             {state.block.location ? (
               <p className="inline-flex items-center gap-1.5">
                 <MapPin aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -166,14 +126,7 @@ export function WhatsHappeningCard({ blocks, runStateTrigger = false, failed = f
           <p className="text-sm text-ink/75">
             Starts{' '}
             <span className="font-semibold text-ink">
-              {/* Host-set "between moments" can run past the planned start —
-                  "5 min ago" would read broken, so soften to "any moment". */}
-              {state.hostSet &&
-              new Date(state.nextBlock.start_at).getTime() - venueNowMs() <= 0
-                ? 'any moment now'
-                : formatRelativeMs(
-                    new Date(state.nextBlock.start_at).getTime() - venueNowMs(),
-                  )}
+              {formatRelativeMs(new Date(state.nextBlock.start_at).getTime() - venueNowMs())}
             </span>
             {' · '}
             {formatClock(state.nextBlock.start_at)}
@@ -185,15 +138,39 @@ export function WhatsHappeningCard({ blocks, runStateTrigger = false, failed = f
             </p>
           ) : null}
         </>
-      ) : state.kind === 'wrapped' ? (
-        <p className="text-sm text-ink/75">
-          The program has wrapped — thank you for celebrating with us.
-        </p>
       ) : (
         <p className="text-sm text-ink/75">
           No active schedule block. Add one in Schedule to see live updates here.
         </p>
       )}
     </article>
+  );
+}
+
+/** ▶ The part that was started, when, and how late — or that the day is between two parts, or over. */
+function AsItIsRun({ run }: { run: RunOfShowDraw }) {
+  const { current, next } = run;
+  if (run.allDone) return <p className="text-sm text-ink/75">{EVERY_MOMENT_DONE}</p>;
+  const place = (current ?? next)?.location;
+  return (
+    <>
+      <h3 className="text-2xl font-extrabold tracking-tight text-ink">{current ? current.label : 'Between moments'}</h3>
+      <div className="space-y-1 text-sm text-ink/75">
+        {current ? (
+          <p className="inline-flex items-center gap-1.5">
+            <Clock aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
+            {[run.time(current.start_at), current.actual_start_at ? `started ${run.instant(current.actual_start_at)}` : null].filter(Boolean).join(' · ')}
+          </p>
+        ) : null}
+        {current && run.drift ? <p className="text-sn-md font-semibold text-ink">{run.drift}</p> : null}
+        {current && place ? (
+          <p className="inline-flex items-center gap-1.5">
+            <MapPin aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
+            {place}
+          </p>
+        ) : null}
+        <p className="pt-1 text-sn-md font-semibold text-ink">{next ? `Up next: ${next.label} · ${run.time(next.start_at)}` : 'Nothing after this'}</p>
+      </div>
+    </>
   );
 }

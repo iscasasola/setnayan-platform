@@ -62,5 +62,6 @@ test('⓹ a read that did not finish is said (503), never a file that imports "f
   assert.match(shop, /if\s*\(!blocksRead\.complete \|\| !booked\.complete\)\s*\{\s*return new NextResponse\([^)]*status:\s*503/s);
   const one = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/clients/[eventId]/calendar.ics/route.ts'), 'utf8'));
   assert.match(one, /const\s*\{\s*data,\s*error\s*\}\s*=\s*await supabase\s*\.from\('event_schedule_blocks'\)/);
-  assert.match(one, /if\s*\(error\)\s*\{\s*return new NextResponse\([^)]*status:\s*503/s);
+  assert.match(one, /if\s*\(error\)\s*\{\s*return fileNotMade\([^)]*,\s*503\)/s);
+  assert.match(one, /function fileNotMade\([^)]*\)[^{]*\{\s*return new NextResponse\(words, \{ status,/);
 });

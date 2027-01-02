@@ -7,6 +7,8 @@ import { getCurrentUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientOfThisShop } from '@/lib/vendor-role';
+import { ClientNotOpen } from '../../_components/not-your-client';
 import { fetchMyAreaGrants } from '@/lib/my-area-grants.server';
 import { askIsBookedCoordinator } from '@/lib/coordinator-trade';
 import { readTheirEvent } from '@/lib/their-event.server';
@@ -45,6 +47,9 @@ export default async function TheirEventPartPage({ params }: { params: Promise<{
   const clientHref = `/vendor-dashboard/clients/${eventId}`;
   const part = (PART_BODY_PARTS as readonly string[]).includes(rawPart) ? (rawPart as TheirEventPart) : null;
   if (!part) redirect(clientHref);
+  // 🔑 Asked of the shop they stand in, before anything of the shop's is read.
+  const door = await clientOfThisShop(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (door !== 'open') return <ClientNotOpen door={door} eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
 
   // 🧭 The database's own "am I the booked coordinator?" (list OR booked card, owner 30 Nov 2026), beside the brief.
   const services = (profile as { services?: string[] | null }).services ?? null;

@@ -101,7 +101,7 @@ import {
   type ChecklistItemRow,
 } from './checklist';
 import { checklistTaskAnchor } from './checklist-anchor';
-import { MANILA_TZ, manilaTime } from './manila-clock';
+import { MANILA_TZ, manilaDayKey, manilaDaysUntil, manilaTime } from './manila-clock';
 import { foldsIntoDoneTask, twinTaskKey, type PlanningTwinSignal } from './planning-twins';
 import {
   resolveAppointmentLabel,
@@ -313,12 +313,11 @@ type PreparationItemRow = {
 // Helpers
 // ----------------------------------------------------------------------------
 
+/** Whole days from today to a row's day, on Manila's calendar (`manilaDaysUntil`): on the server's (UTC) the whole plan
+ *  stood a day behind until 8 AM. `target` is a calendar day built at local noon, read back from its own parts. */
 function daysBetween(target: Date, now: Date): number {
-  const a = new Date(target);
-  a.setHours(0, 0, 0, 0);
-  const b = new Date(now);
-  b.setHours(0, 0, 0, 0);
-  return Math.round((a.getTime() - b.getTime()) / 86_400_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return manilaDaysUntil(`${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}`, now) ?? 0;
 }
 
 function toPhp(amount: string | number | null | undefined): number {
@@ -586,7 +585,7 @@ async function fetchAppointmentItems(
       id: `appointment:${row.appointment_id}`,
       source: 'meeting' as const,
       date,
-      daysFromNow: daysBetween(date, now),
+      daysFromNow: manilaDaysUntil(manilaDayKey(date), now) ?? 0,
       title,
       // 🕰 A meeting is a real instant: its hour is Manila's (`manilaTime`), not the server's UTC.
       subtitle: `${manilaTime(date)} · ${kindLabel}${where}`,
@@ -851,8 +850,9 @@ async function fetchTaskItems(
   event: PlanningTaskEvent,
   profile: PlanningProfile | null | undefined,
   now: Date,
+  fresh: boolean | undefined,
 ): Promise<PreparationItem[] | null> {
-  const raw = await readChecklistItems(supabase, eventId).catch(() => null);
+  const raw = await readChecklistItems(supabase, eventId, { fresh }).catch(() => null);
   if (raw === null) return null;
   return taskItemsFrom(raw, { eventId, event, profile, now });
 }
@@ -1061,6 +1061,8 @@ export type FetchPreparationInput = {
    * COUNTS (Home, the events board). Safe because a fold never changes the To do filter (`lib/planning-twins.ts`).
    */
   only?: 'todo';
+  /** The tasks were just ticked in this render: read them again (`readChecklistItems`). */
+  fresh?: boolean;
 };
 
 /**
@@ -1136,7 +1138,7 @@ export async function fetchPreparationAgenda(
 
   const [tasks, manual, payments, paperwork, appointments] = await Promise.all([
     // Source 6 — the old Checklist's tasks (owner 2026-11-01). Honest: null = refused.
-    fetchTaskItems(supabase, eventId, taskEvent, input.profile, now),
+    fetchTaskItems(supabase, eventId, taskEvent, input.profile, now, input.fresh),
     // Source 5 — hybrid manual + vendor-added rows. Honest: null = refused.
     fetchManualItems(supabase, eventId, now),
     todoOnly ? Promise.resolve([] as PreparationItem[]) : fetchPaymentItems(supabase, eventId, now),

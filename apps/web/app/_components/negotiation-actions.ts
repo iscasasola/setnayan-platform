@@ -415,7 +415,7 @@ async function respondChangeRequestFromChat(formData: FormData): Promise<void> {
         });
   if (error) {
     console.error('[negotiation] change respond failed:', error.message);
-    const why = floorFlagWords(floorFlagOf(error.message), 'accept', ctx.role === 'vendor' ? 'shop' : 'hosts');
+    const why = floorFlagWords(floorFlagOf(error.message), 'accept');
     if (back) redirect(`${back}${back.includes('?') ? '&' : '?'}error=1${why ? `&msg=${encodeURIComponent(why)}` : ''}`);
     redirect(dest);
   }

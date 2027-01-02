@@ -8,6 +8,7 @@ import { eventClockOf } from '@/lib/event-clock.server';
 import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
 import { openToStrangers } from '@/lib/event-visibility';
 import { rememberedLiveRead } from '@/lib/live-day-cache';
+import { withTheRunningPart, type GuestLine } from '@/lib/guests-running-part';
 import { onlyWhatGuestsMaySee } from '@/lib/schedule';
 import { guestsMaySeeSeatsFor } from '@/lib/guests-may-see-seats';
 import { PULSE_GUEST_WINDOW_MS, PULSE_SHARED_SECONDS, type PulseAnswer } from '@/lib/event-pulse';
@@ -94,10 +95,12 @@ async function readPulse(slug: string): Promise<EventPulse | null> {
   // ⏱ THE ONE CLOCK (lib/event-clock.ts) — the stage and the day-of phase from the same inputs, the last day included.
   const one = eventClockOf(event);
   const clock = { day: one.day, stage: one.stage };
+  // 🕰 The stamp moves when what guests read as running does (`withTheRunningPart`).
+  const lines = rowsOf<Record<string, unknown>[]>('schedule', blocks);
   const { v, g } = pulseFromRows({
     event,
     clock,
-    blocks: rowsOf<Record<string, unknown>[]>('schedule', blocks),
+    blocks: lines === 'absent' ? lines : await withTheRunningPart(admin, eventId, lines as (GuestLine & Record<string, unknown>)[]),
     seats: rowsOf<Record<string, unknown>[]>('seat assignments', seats),
     tables: rowsOf<Record<string, unknown>[]>('tables', tables),
     floor: seatsShown,

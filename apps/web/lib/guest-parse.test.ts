@@ -7,6 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { parsePersonName } from './person-name-parse';
 import { parseGuestInput, type ParsedGuestDraft } from './guest-parse';
 import { WEDDING_ROLE_SET, resolveRoleSet } from './role-sets';
 
@@ -330,4 +331,24 @@ test('side+plus+group with no name → keywords consumed, name empty', () => {
     groups: ['Family'],
     roleHint: null,
   });
+});
+
+test('on an event without godparents the word stays in the name: "Ninong Ben Cruz" on a birthday', () => {
+  const offeredRoles = resolveRoleSet('generic').offeredRoles;
+  const read = (line: string) => parseGuestInput(line, { offeredRoles });
+  const name = (d: ReturnType<typeof read>) => [d.prefix, d.firstName, d.middleName, d.lastName, d.suffix].filter(Boolean).join(' ');
+  for (const line of ['Ninong Ben Cruz', 'Ninang Rosa', 'Ben Cruz ninong', 'Sponsor Ana Reyes']) {
+    assert.equal(name(read(line)), line);
+    assert.equal(read(line).roleHint, null, line);
+  }
+  const d = read('Ninong Ben Cruz +2 #Barkada vip');
+  assert.deepEqual([name(d), d.plusOnes, d.groups, d.roleHint], ['Ninong Ben Cruz', 2, ['Barkada'], 'vip'], 'the other words still work');
+  // A wedding is as it was.
+  const w = parseGuestInput('Ninong Ben Cruz', { offeredRoles: resolveRoleSet('wedding').offeredRoles });
+  assert.deepEqual([name(w), w.roleHint], ['Ben Cruz', 'principal_sponsor_ninong']);
+});
+
+test('the other ways in never read a role from a name: a file, the forms and a guest’s own typed name', () => {
+  const p = parsePersonName('Ninong Ben Cruz');
+  assert.equal(`${p.firstName} ${p.lastName}`, 'Ninong Ben Cruz');
 });

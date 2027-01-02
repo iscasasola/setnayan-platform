@@ -5,7 +5,7 @@ import { NotThroughLine } from '@/app/vendor-dashboard/_components/not-through-l
 import { PictureFrameControl } from '@/app/_components/picture-frame-control';
 import { routes } from '@/lib/routes';
 import { DEFAULT_LOGO_FRAME, logoFrameStyle, SHOP_LOGO_UPLOAD, shopLogoLimitsWords, type LogoFrame } from '@/lib/open-shop-logo';
-import { useActionState, useEffect, useRef, useState } from 'react';
+import { useActionState, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, MapPin, Pencil, Plus, Send, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import 'leaflet/dist/leaflet.css';
@@ -234,6 +234,29 @@ export function EditableRow({
     selfCollapse.current = false;
     wasOpen.current = isOpen;
   }, [isOpen]);
+
+  // THE PAGE OR SHEET CLOSED OVER AN OPEN ROW (its ✕, the phone's Back): that is a close too, so what was typed is saved.
+  // A layout cleanup, because the form must still be there to be read.
+  useLayoutEffect(() => {
+    const typed = dirty;
+    const dropped = cancelled;
+    const held = fairOpen;
+    const form = formRef;
+    return () => {
+      if (!typed.current || dropped.current || !form.current) return;
+      typed.current = false;
+      if (held.current) {
+        toast.error(`${item.label} was not saved.`);
+        return;
+      }
+      updateVendorProfileField(null, new FormData(form.current)).then(
+        (r) => (r.ok ? toast.success(`${item.label} saved.`) : toast.error(r.error)),
+        () => toast.error(NOT_THROUGH),
+      );
+    };
+    // Only when the row goes away.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cancel = () => {
     cancelled.current = true;
@@ -1200,7 +1223,7 @@ function HqAddressControl({ data, onDirty }: { data: ProfileFieldData; onDirty: 
       ) : null}
       <div
         ref={mapDivRef}
-        className="h-[220px] w-full overflow-hidden rounded-lg border"
+        className="isolate h-[220px] w-full overflow-hidden rounded-lg border"
         style={{ borderColor: 'var(--m-line)' }}
         role="application"
         aria-label="Map — click or drag the pin to your exact address"

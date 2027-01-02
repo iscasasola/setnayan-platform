@@ -26,7 +26,7 @@ import { venueTimezone } from '@/lib/event-clock.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { countdownTargetMs } from '@/lib/countdown-target';
-import { resolveProfile } from '@/lib/event-type-profile';
+import { profileSetup, resolveProfile } from '@/lib/event-type-profile';
 import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
 import { ENTOURAGE_ROLES } from '@/lib/entourage';
 import { readHubDraft } from '@/lib/hub-draft-store';
@@ -125,6 +125,7 @@ export async function readHomeHubCard(supabase: SupabaseClient, eventId: string)
       countdownPast: countdownMs !== null && countdownMs <= Date.now(),
       hasEntourage: entourage === null ? true : entourage > 0,
       giftsOff: (drafted as { gifts_on?: boolean | null }).gifts_on === false,
+      giftsMode: profileSetup(profile).giftsMode,
     });
   }
 

@@ -118,6 +118,9 @@ type Node = {
   removeAttribute(name: string): void;
 };
 
+/** The guided tour's own layer on <body> (`app/_components/spotlight-tour.tsx`). */
+export const TOUR_ATTR = 'data-sn-spot';
+
 /** Never worth marking: they draw nothing and take no input. */
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'TEMPLATE', 'NOSCRIPT']);
 
@@ -142,6 +145,8 @@ export function inertBehind<N extends Node>(
       // A question that is not asked yet (`ConfirmDialog` stands closed on <body>): made inert here, it could not be answered
       // when this pop-up asks it. Closed it draws nothing and takes no press.
       if (sib.tagName === 'DIALOG' && !sib.hasAttribute('open')) continue;
+      // The guided tour lies over every pop-up it opens: made inert here, its Next and Skip would be dead (SpotlightTour).
+      if (sib.hasAttribute(TOUR_ATTR)) continue;
       if (keep?.(sib as N)) continue;
       const aria = hide && 'getAttribute' in sib ? (sib as unknown as Element).getAttribute('aria-hidden') : null;
       sib.setAttribute('inert', '');

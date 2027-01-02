@@ -24,7 +24,8 @@ import { homeScheduleFrom, latestTimesSet, type HomeScheduleBlock, type HomeSche
 
 /** The block fields the widget reads — the chapters reader's list plus the suppliers tagged on each. */
 // `responsible_vendor_ids` is in CHAPTER_FIELDS itself now (the moment sheet's Suppliers and crew row reads it).
-export const HOME_SCHEDULE_FIELDS = `${CHAPTER_FIELDS}`;
+// …and what was started, for the day itself (`homeScheduleFrom` › dayOpen).
+export const HOME_SCHEDULE_FIELDS = `${CHAPTER_FIELDS}, run_state, actual_start_at`;
 
 /** The venue's calendar day now ("2026-12-12") — the day a wall clock is compared on. */
 export function venueToday(nowMs: number, tz: string): string {
@@ -38,7 +39,7 @@ export function venueToday(nowMs: number, tz: string): string {
 export async function readHomeSchedule(
   supabase: SupabaseClient,
   eventId: string,
-  opts: { show: boolean; tz: string | null; nowMs?: number; undated?: boolean },
+  opts: { show: boolean; tz: string | null; nowMs?: number; undated?: boolean; dayOpen?: boolean },
 ): Promise<HomeScheduleFacts | 'unread' | null> {
   if (!opts.show) return null;
   const [blocksRes, tasksRes, requestsRes, vendorsRes, ownRes] = await Promise.all([
@@ -89,6 +90,7 @@ export async function readHomeSchedule(
     tz,
     today: venueToday(nowMs, tz),
     undated: opts.undated,
+    dayOpen: opts.dayOpen,
     timesSet: latestTimesSet(
       (ownRes.data ?? []) as OwnTimesRow[],
       (vendorsRes.data ?? []) as unknown as { vendor_name: string | null; marketplace_vendor_id: string | null }[],

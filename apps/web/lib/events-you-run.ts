@@ -89,6 +89,8 @@ export type CoordinatorSeatEvent = {
   /** For the overdue count's anchor + runway (`checklistOverdueCount`) — the same columns the events board reads. */
   date_candidates?: string[] | null;
   date_window_start?: string | null;
+  date_mode?: string | null;
+  date_months?: string[] | null;
   created_at?: string | null;
 };
 
@@ -129,7 +131,7 @@ export type EventYouRun = {
    */
   needs: string;
   /** The event's date fields, for the overdue count (`checklistOverdueCount`). */
-  anchor: { event_type: string | null; event_date: string | null; date_candidates: string[] | null; date_window_start: string | null; created_at: string | null };
+  anchor: { event_type: string | null; event_date: string | null; date_candidates: string[] | null; date_window_start: string | null; date_mode?: string | null; date_months?: string[] | null; created_at: string | null };
   /** Where Open goes — the couple's own event dashboard, through its shipped check. */
   href: string;
   /**
@@ -272,6 +274,8 @@ export function eventYouRunOf(row: CoordinatorSeatRow, todayIso: string): EventY
       event_date: ev.event_date,
       date_candidates: ev.date_candidates ?? null,
       date_window_start: ev.date_window_start ?? null,
+      date_mode: ev.date_mode ?? null,
+      date_months: ev.date_months ?? null,
       created_at: ev.created_at ?? null,
     },
     href: `/dashboard/${ev.event_id}`,

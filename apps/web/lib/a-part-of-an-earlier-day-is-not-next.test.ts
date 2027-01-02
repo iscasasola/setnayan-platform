@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownPartsAhead } from './day-program-tiles';
 import { readFileSync } from 'node:fs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dayNowNext } from './day-moment';
@@ -95,6 +96,16 @@ test('a guest’s line says nothing of the event’s day before it comes, and a 
   assert.ok(before.every((b) => b.before_event_day === undefined));
   const refused = await withTheRunningPart(events(DAY, true), 'e1', rows, at('2026-12-12T09:00').getTime());
   assert.ok(refused.every((b) => b.before_event_day === undefined));
+});
+
+test('a shop’s own part, and the part the change sheet opens on, are the day’s own', () => {
+  const rows = markPartsBefore(program(), DAY);
+  const own = rows.map((b) => b.block_id);
+  const onDay = ownPartsAhead(rows, own, at('2026-12-12T09:00'));
+  assert.ok(onDay.length > 0 && onDay.every((b) => b.start_at >= DAY));
+  assert.equal(ownPartsAhead(rows, own, at('2026-12-11T10:00')).length, rows.length - 1, 'before the day, a rehearsal is ahead too');
+  const sheet = readFileSync(new URL('../app/vendor-dashboard/on-the-day/live/[eventId]/_components/floor-command/change-the-schedule.tsx', import.meta.url), 'utf8');
+  assert.match(sheet, /run_state === 'live'\) \?\? movable\.find\(\(p\) => !dayWentPast\(p\)\) \?\? movable\[0\]/);
 });
 
 test('every read that names "next" marks its rows', () => {

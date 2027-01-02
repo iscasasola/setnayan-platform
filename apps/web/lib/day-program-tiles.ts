@@ -1,4 +1,4 @@
-import { byProgramOrder, type RunOfShowBlock } from './run-of-show';
+import { byProgramOrder, dayWentPast, type RunOfShowBlock } from './run-of-show';
 import { formatWallClock } from './schedule-datetime-local';
 
 type Part = { label: string; start_at: string };
@@ -21,7 +21,7 @@ export function tilesAsItRuns<T extends Tile>(tiles: readonly T[], run: Paramete
 }
 
 /** The shop's own moments that are running or still to come, in the program's order. */
-export function ownPartsAhead(blocks: readonly RunOfShowBlock[], own: readonly string[] | null): RunOfShowBlock[] {
+export function ownPartsAhead(blocks: readonly RunOfShowBlock[], own: readonly string[] | null, now: Date = new Date()): RunOfShowBlock[] {
   if (!own?.length) return [];
-  return blocks.filter((b) => own.includes(b.block_id) && (b.run_state === 'live' || b.run_state === 'upcoming')).sort(byProgramOrder);
+  return blocks.filter((b) => own.includes(b.block_id) && (b.run_state === 'live' || b.run_state === 'upcoming') && !dayWentPast(b, now)).sort(byProgramOrder);
 }

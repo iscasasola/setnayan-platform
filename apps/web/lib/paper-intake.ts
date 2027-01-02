@@ -162,6 +162,8 @@ export type IntakeSlot = {
   pin_proposal?: { lat: number; lng: number; address: string; city: string | null } | null;
   /** 🔁 A renewal asks for this paper again: the day the one on file ended (`lib/papers-renewal.ts`). */
   renewal?: { ended_on: string | null };
+  /** The reader was away and the shop said which paper this is: nobody read it, a person checks it. Never a read. */
+  not_read?: boolean;
   sig?: string;
 };
 
@@ -501,7 +503,8 @@ export function mergeIntake(
       continue;
     }
     const cur = slotNow(slot);
-    // 🔁 A renewal's ask for this paper ("Ended 31 Dec 2026") stands until a new one is filed, an unclear copy included.
+    // 🔁 A renewal's ask for this paper ("Ended 31 Dec 2026") stays with its place, an unclear copy and a filed one
+    // included: taken out again, or sent back, the row asks for the same paper with the same words.
     const askedAgain = renewalAsk(base[slot]);
 
     // 🪪 THE OWNER'S ID — only a National ID, a Driver's License or a Passport (owner 2 Dec 2026). Any other ID is
@@ -552,6 +555,11 @@ export function mergeIntake(
     }
 
     if (!isCleanRead(p.model)) {
+      if (cur.not_read && cur.r2_key) {
+        // The copy kept for a person stays with them: an unclear one never knocks it out, and is not a try.
+        say({ outcome: 'unknown', slot, message: `This copy isn’t clear enough, so we kept the ${PAPER_WORD[slot]} you sent before for a person to check.` });
+        continue;
+      }
       if (hasCleanFile(cur)) {
         // A clean copy is already filed: an unclear one never knocks it out, and is not a try.
         say({ outcome: 'unknown', slot, message: `Your ${PAPER_WORD[slot]} is already in — this copy was not clearer, so we kept the one you sent before.` });
@@ -584,6 +592,7 @@ export function mergeIntake(
         manual: true,
         evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}), ...(p.sentAt ? { sent_at: p.sentAt } : {}) },
         read: toPaperRead(slot, p.model, ctx.nowIso),
+        ...(askedAgain ? { renewal: askedAgain } : {}),
       } satisfies IntakeSlot;
       touched.add(slot);
       keep.add(p.r2Key);
@@ -616,6 +625,7 @@ export function mergeIntake(
       attempts: cur.attempts,
       evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}), ...(p.sentAt ? { sent_at: p.sentAt } : {}) },
       read: { ...toPaperRead(slot, p.model, ctx.nowIso), qrText: p.qrTexts[0] ?? null, qrUnreadable: p.qrTexts.length === 0 },
+      ...(askedAgain ? { renewal: askedAgain } : {}),
     } satisfies IntakeSlot;
     touched.add(slot);
     keep.add(p.r2Key);
@@ -776,6 +786,44 @@ export function dropWaiting(current: unknown, ref: string | null): { next: Recor
   // A PDF whose other page was read is filed under that paper: the file stays.
   const filed = new Set(ALL_PAPER_SLOTS.map((k) => asSlot(base[k])?.r2_key).filter(Boolean));
   return { next: base, gone: waiting.filter((w) => !left.includes(w)).map((w) => w.r2_key).filter((k) => !filed.has(k)) };
+}
+
+/**
+ * 📥 SENT WITHOUT BEING READ (owner 2 Jan 2027: "Paper reader down: shops may still send papers; they reach the team's
+ * queue marked 'not read automatically', a person checks each"). The shop says which paper a WAITING file is, and it is
+ * filed there for a person. Only a file that waits can be (the reader was away when it came), only where no paper is in,
+ * and it holds no read: every automatic check says so, and nothing approves by it.
+ */
+export function fileUnread(
+  current: unknown,
+  args: { ref: string; slot: ReadableSlotKey; nowIso: string; key: Uint8Array | string },
+): { ok: true; next: Record<string, unknown> } | { ok: false; error: string } {
+  const before = waitingPapers(asRow(current)[WAITING_KEY]).find((w) => w.r2_key === args.ref);
+  if (!before) return { ok: false, error: 'That file isn’t waiting any more. Look again.' };
+  const reading = Date.parse(args.nowIso) - Date.parse(before.reading_at ?? '');
+  if (reading >= 0 && reading < CLAIM_MS) return { ok: false, error: 'We’re reading that file now. Look again in a minute.' };
+  const filed = asSlot(asRow(current)[args.slot]);
+  const askedAgain = renewalAsk(filed);
+  if (filed?.r2_key) return { ok: false, error: `Your ${PAPER_WORD[args.slot]} is already in. Remove it first to send this one.` };
+  const { next } = dropWaiting(current, args.ref);
+  next[args.slot] = sealSlot(
+    args.slot,
+    {
+      r2_key: args.ref,
+      uploaded_at: args.nowIso,
+      page: null,
+      attempts: filed?.attempts ?? 0,
+      not_read: true,
+      ...(askedAgain ? { renewal: askedAgain } : {}),
+      evidence: { model: null, qrTexts: [], read_at: args.nowIso, sent_at: before.kept_at, ...(before.sha256 ? { sha256: before.sha256 } : {}) },
+    },
+    args.key,
+  );
+  return { ok: true, next };
+}
+
+function asRow(v: unknown): Record<string, unknown> {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
 /**

@@ -76,6 +76,15 @@ function eventCell(i: DetailsNumbersInput): DetailsNumber {
   return { ...base, value, sub };
 }
 
+const BALANCE_UNREAD = 'couldn’t load';
+
+/** What the Balance cell still has to collect ("₱32,500"); null when it is all paid or has no amount; 'unread' as the cell says. */
+export function balanceStillOpen(cells: readonly DetailsNumber[]): string | 'unread' | null {
+  const b = cells.find((c) => c.key === 'balance');
+  if (b?.sub === BALANCE_UNREAD) return 'unread';
+  return b && b.value !== '—' && b.sub !== 'all paid' ? b.value : null;
+}
+
 export function detailsNumbers(i: DetailsNumbersInput): DetailsNumber[] {
   if (!i.isBooked) {
     const quote: DetailsNumber =
@@ -103,10 +112,10 @@ export function detailsNumbers(i: DetailsNumbersInput): DetailsNumber[] {
   }
   if (i.ledger === null) {
     paid = { key: 'paid', label: 'Paid', value: '—', sub: 'couldn’t load', page: 'payments' };
-    balance = { key: 'balance', label: 'Balance', value: '—', sub: 'couldn’t load', page: 'payments' };
+    balance = { key: 'balance', label: 'Balance', value: '—', sub: BALANCE_UNREAD, page: 'payments' };
   } else if (i.plan === 'unread') {
     paid = { key: 'paid', label: 'Paid', value: '—', sub: 'couldn’t load', page: 'payments' };
-    balance = { key: 'balance', label: 'Balance', value: '—', sub: 'couldn’t load', page: 'payments' };
+    balance = { key: 'balance', label: 'Balance', value: '—', sub: BALANCE_UNREAD, page: 'payments' };
   } else if (i.plan) {
     // 💳 The plan's own figures (owner screenshot 17 Nov: "Paid — · Balance — · on Payment" on a booked ₱26,750 plan).
     const { rollup, cleared } = i.plan;

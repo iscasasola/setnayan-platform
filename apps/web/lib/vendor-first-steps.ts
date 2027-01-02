@@ -43,7 +43,7 @@ import { VERIFY_WINDOW_WORDS } from '@/lib/verify-queue';
 import { SERVICE_MAKER_HREF } from './service-picker-anchor';
 import { formatCount } from '@/lib/format-number';
 import { INSPIRATION_LIBRARY_HREF, INSPIRATION_LIBRARY_ROW } from './inspiration-library-entry';
-import { toGoWord, type OfferProgress } from './supplier-setup';
+import { toGoWord, type OfferProgress, type UnfinishedCard } from './supplier-setup';
 
 export type FirstStepKey =
   | 'shop_details'
@@ -109,6 +109,8 @@ export type FirstStepsInput = {
   hasLogo?: boolean;
   /** How many service cards the shop has authored (any state). */
   serviceCount: number;
+  /** The card to finish while none of the shop's cards is on its page and none is complete (`cardToFinish`). */
+  unfinishedCard?: UnfinishedCard | null;
   /** Latest verification application status; 'none' when never started. */
   docsStatus: VerificationAppStatus;
   /** This login isn't the shop's owner: the owner sends the papers, so the row asks nothing of them. */
@@ -166,6 +168,8 @@ export type FirstStepsRail = {
   offer: OfferProgress | null;
   /** How many service cards the shop has authored (any state) — Today's "Make your first service card" row (1 Dec 2026). */
   serviceCount: number;
+  /** The card to finish while none is on the page and none is complete: Today's card row is not done until then. */
+  unfinishedCard?: UnfinishedCard | null;
   /** The required papers that are in, of how many: Today's papers row. */
   papers?: { in: number; of: number };
 };
@@ -249,7 +253,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
             : null,
       blockedBy: null,
       // ≥ 3 cards per service once the cards were read (Good · Better · Best); the first card, when they were not.
-      done: serviceCount > 0 && (input.offer ? input.offer.toGo === 0 : true),
+      done: serviceCount > 0 && !input.unfinishedCard && (input.offer ? input.offer.toGo === 0 : true),
       waiting: false,
     },
     ...(input.inspiration
@@ -379,6 +383,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
     complete: verified,
     offer: input.offer ?? null,
     serviceCount,
+    unfinishedCard: input.unfinishedCard ?? null,
     papers: { in: docsIn, of: docsTotal },
     papersAreTheOwners: input.papersAreTheOwners === true,
   };

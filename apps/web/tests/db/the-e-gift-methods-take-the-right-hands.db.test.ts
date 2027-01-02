@@ -1,9 +1,8 @@
 /**
- * WHO CHANGES THE WAYS TO GIVE (26 Dec 2026, migration 20271408397215).
+ * WHO CHANGES THE WAYS TO GIVE (2 Jan 2027, migration 20271417500496; first 20271408397215).
  *
- * The e-gift methods hold the accounts guests send money to. The hosts change them, and a working coordinator whose
- * Budget & payments is open. A limited helper, a supplier's seat and a coordinator who is switched off read them and
- * change none. Every case below is the direct write, as that person's own session. The words above the methods
+ * The e-gift methods are added, changed and removed by the hosts. Every other seat reads them and changes none: a
+ * coordinator with Budget & payments open or not, a helper, a supplier's seat. Every case below is the direct write, as that person's own session. The words above the methods
  * (`events.pabuya_message`) are the hosts' alone.
  */
 import { test, before, after } from 'node:test';
@@ -43,7 +42,8 @@ const back = ' RETURNING event_id';
 /** who · the seat · its parts · the membership beside it · their shop on the event */
 type Seat = readonly [who: string, role: string, permissions: unknown, member?: string, shop?: readonly [service: string, status: string]];
 const PLANNER = 'wedding_planner_external';
-const OPEN: readonly Seat[] = [
+/** Coordinators who work with Budget open: they read, as everybody does, and the gift records stay theirs to correct. */
+const COORDINATORS: readonly Seat[] = [
   ['coordinator', PLANNER, { areas: COORDINATOR_AREAS }],
   ['coordinator, Budget on View', PLANNER, { areas: { ...COORDINATOR_AREAS, budget: 'view' } }],
   ['booked coordinator', PLANNER, { areas: COORDINATOR_AREAS }, 'coordinator', ['planner_coordinator', 'contracted']],
@@ -78,10 +78,11 @@ before(async () => {
   other = (await make('Their own'))!;
   const member = (e: string, who: string, type: string) =>
     db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, $3::public.member_type)`, [e, uid[who], type]);
-  for (const who of ['host', 'guest', 'stranger']) await user(who);
+  for (const who of ['host', 'guest', 'stranger', 'admin']) await user(who);
+  await db.query(`UPDATE public.users SET account_type = 'admin' WHERE user_id = $1`, [uid.admin]);
   await member(event, 'host', 'couple');
   await member(event, 'guest', 'guest');
-  for (const [who, role, permissions, type = 'coordinator', shop] of [...OPEN, ...SHUT]) {
+  for (const [who, role, permissions, type = 'coordinator', shop] of [...COORDINATORS, ...SHUT]) {
     await user(who);
     await member(event, who, type);
     if (shop) {
@@ -105,15 +106,17 @@ after(async () => {
   await db.exec('ROLLBACK').catch(() => {});
 });
 
+/** Who read none before either: a supplier's seat reads no gifts (20271403505218). */
+const READS_NONE = new Set(['coordinator switched off', 'supplier booked']);
 const WRITES = [['add', ADD + back], ['account number', ACCOUNT + back], ['remove', REMOVE + back]] as const;
 
-test('the hosts and a working coordinator with Budget add, change and remove a way to give', async () => {
-  for (const who of ['host', ...OPEN.map((s) => s[0])]) for (const [name, sql] of WRITES) assert.equal(await rows(who, sql), 1, `${who} · ${name}`);
+test('the hosts add, change and remove a way to give, and so does an admin', async () => {
+  for (const who of ['host', 'admin']) for (const [name, sql] of WRITES) assert.equal(await rows(who, sql), 1, `${who} · ${name}`);
 });
 
 test('every other seat changes none', async () => {
   const through: string[] = [];
-  for (const who of [...SHUT.map((s) => s[0]), 'guest', 'stranger'])
+  for (const who of [...COORDINATORS, ...SHUT].map((s) => s[0]).concat('guest', 'stranger'))
     for (const [name, sql] of WRITES) if ((await rows(who, sql)) !== 0) through.push(`${who} · ${name}`);
   for (const [name, sql] of WRITES) if ((await rows('nobody', sql, 'anon')) !== 0) through.push(`signed out · ${name}`);
   assert.deepEqual(through, []);
@@ -133,11 +136,37 @@ test('a row is not carried across, and a write without RETURNING moves nothing',
 });
 
 test('reading them is as before, and a person’s own event stays theirs to change', async () => {
-  for (const who of ['host', 'coordinator', 'coordinator without Budget', 'helper', 'helper with Budget']) assert.equal(await rows(who, READ), 1, who);
+  for (const who of ['host', 'admin', ...COORDINATORS.map((s) => s[0]), 'coordinator without Budget', 'coordinator switched off', 'helper', 'helper with Budget', 'supplier booked']) assert.equal(await rows(who, READ), READS_NONE.has(who) ? 0 : 1, who);
   assert.equal(await rows('coordinator without Budget', `UPDATE public.event_egift_methods SET handle = '0999' WHERE event_id = $2 AND $1::uuid IS NOT NULL RETURNING event_id`), 1);
+});
+
+test('a coordinator who hosts their own event changes the ways to give there, and only there', async () => {
+  const who = 'coordinator';
+  await db.exec('SAVEPOINT own');
+  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple')`, [other, uid[who]]);
+  assert.equal(await rows(who, `UPDATE public.event_egift_methods SET handle = '0999' WHERE event_id = $2 AND $1::uuid IS NOT NULL RETURNING event_id`), 1);
+  assert.equal(await rows(who, ACCOUNT + back), 0);
+  await db.exec('ROLLBACK TO SAVEPOINT own');
+});
+
+test('a host who also holds a coordinator’s seat on the same event is still a host', async () => {
+  const who = 'coordinator';
+  await db.exec('SAVEPOINT own');
+  await db.query(`UPDATE public.event_members SET member_type = 'couple' WHERE event_id = $1 AND user_id = $2`, [event, uid[who]]);
+  for (const [name, sql] of WRITES) assert.equal(await rows(who, sql), 1, name);
+  await db.exec('ROLLBACK TO SAVEPOINT own');
+});
+
+test('a coordinator with Budget still corrects a gift record', async () => {
+  await db.exec('SAVEPOINT gift');
+  await db.query(`INSERT INTO public.event_gift_records (event_id, method_kind, amount_php, giver_name) VALUES ($1, 'gcash', 100, 'Ana')`, [event]);
+  const fix = `UPDATE public.event_gift_records SET amount_php = 7 WHERE event_id = $1 RETURNING event_id`;
+  for (const who of ['host', 'admin', ...COORDINATORS.map((s) => s[0])]) assert.equal(await rows(who, fix), 1, who);
+  for (const who of SHUT.map((s) => s[0])) assert.equal(await rows(who, fix), 0, who);
+  await db.exec('ROLLBACK TO SAVEPOINT gift');
 });
 
 test('the words above the methods are the hosts’ alone', async () => {
   assert.equal(await rows('host', WORDS + back), 1);
-  for (const who of [...OPEN, ...SHUT].map((s) => s[0])) assert.equal(await rows(who, WORDS + back), 0, who);
+  for (const who of [...COORDINATORS, ...SHUT].map((s) => s[0])) assert.equal(await rows(who, WORDS + back), 0, who);
 });

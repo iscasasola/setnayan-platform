@@ -17,7 +17,7 @@
  * Pure: the Guests word bar (`search-add-card.tsx` › `AddWordChips`) draws what this returns.
  * 🔒 lib/guest-word-chips.test.ts
  */
-import { GROUP_CATEGORY_LABELS, guestRoleLabel, type GuestGroupCategory, type GuestGroupTeamSide, type GuestRole, type GuestSide } from './guests';
+import { EIGHTEENS, GROUP_CATEGORY_LABELS, guestRoleLabel, type GuestGroupCategory, type GuestGroupTeamSide, type GuestRole, type GuestSide } from './guests';
 import type { ParsedGuestDraft } from './guest-parse';
 import { roleWordFor, sponsorRoleOf } from './guest-parse';
 import { listedOwnGroups } from './groups-for-side';
@@ -89,7 +89,8 @@ export function roleChipWord(role: GuestRole, offeredRoles: readonly GuestRole[]
   // The couple's word first (the one reader, `guestRoleLabel`), then the usual label's "(…)" part, then the label.
   const yours = guestRoleLabel(role, names);
   const usual = guestRoleLabel(role);
-  const candidates = [yours, ...[...usual.matchAll(/\(([^)]*)\)/g)].map((m) => m[1] ?? ''), usual.replace(/\(.*?\)/g, ''), role];
+  // "+Rose": a typed word starts with a letter, so "+18Roses" would never be read back.
+  const candidates = [yours === usual ? (EIGHTEENS[role]?.one ?? yours) : yours, ...[...usual.matchAll(/\(([^)]*)\)/g)].map((m) => m[1] ?? ''), usual.replace(/\(.*?\)/g, ''), role];
   for (const c of candidates) {
     if (!c) continue;
     const word = oneWord(c);

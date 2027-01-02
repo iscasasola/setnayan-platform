@@ -45,6 +45,7 @@ import { thankYouVideoHref } from '@/lib/memories-keepsakes';
 import { addOnOfferedForEvent } from '@/lib/add-on-event-scope';
 import { isStoreShellHiddenAddon } from '@/lib/store-shell';
 import { isChineseWedding } from '@/lib/chinese-wedding';
+import { ReceiptsDoorway } from './_components/receipts-doorway';
 import { loadAfterSummary, type AfterSummary } from '@/lib/after-summary';
 import { homeCoverWords } from '@/lib/home-cover-words';
 import { readForTags } from '@/lib/event-for-tag.server';
@@ -660,6 +661,8 @@ export default async function EventHomePage({
       {/* Self-hiding: renders nothing unless someone is waiting on an answer (owner ruling 2026-07-27 — the host
           decides what to share). */}
       <AccessRequestsDoorway eventId={eventId} read={accessAsks} />
+      {/* ✓ "Did you get everything from …?": a supplier marked the service complete and waits for the hosts' yes. */}
+      <ReceiptsDoorway eventId={eventId} read={todayRaw.receipts} />
       {/* 🖼⏱ Suppliers' photos to approve, and the last 24 h of Mood Board changes by others with their Undo (owner
           2026-10-30, "THE OWNERS HAVE 24 HOURS TO UNDO"). One read; self-hiding; the database decides who sees which. */}
       <MoodBoardAsksDoorway eventId={eventId} read={moodAsks} />

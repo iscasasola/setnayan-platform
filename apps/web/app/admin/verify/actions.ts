@@ -6,6 +6,7 @@ import { after } from 'next/server';
 import { headers } from 'next/headers';
 import { verifyBackHref } from '@/lib/admin/verify-back';
 import { createClient } from '@/lib/supabase/server';
+import { endOfHold } from '@/lib/papers-hold.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
@@ -206,6 +207,7 @@ async function transitionVendorVisibility(opts: {
     updatePayload.verification_state = toState;
     updatePayload.last_verified_at = now;
     updatePayload.next_renewal_due_at = renewalDue.toISOString();
+    Object.assign(updatePayload, await endOfHold(opts.vendorProfileId));
   }
 
   const { error: updErr } = await admin

@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9226
+# facts: 9228
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     705
-#   col       6417
+#   col       6418
 #   policy    1597
 #   view      9
-#   func      494
+#   func      495
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -6451,6 +6451,7 @@ col	public.vendor_profiles.registration_number_needs_review	anon=- authenticated
 col	public.vendor_profiles.registration_number_normalized	anon=- authenticated=IU
 col	public.vendor_profiles.registration_number_raw	anon=- authenticated=IU
 col	public.vendor_profiles.registration_number_submitted_at	anon=- authenticated=IU
+col	public.vendor_profiles.renewal_held_due_at	anon=- authenticated=IU
 col	public.vendor_profiles.same_day_available	anon=- authenticated=SIU
 col	public.vendor_profiles.screen_name	anon=- authenticated=SIU
 col	public.vendor_profiles.screen_name_id	anon=- authenticated=SIU
@@ -7512,7 +7513,7 @@ policy	public.event_form_sends|event_form_sends_vendor_insert	mode=PERMISSIVE cm
 policy	public.event_form_sends|event_form_sends_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (EXISTS ( SELECT 1 FROM chat_threads t WHERE ((t.event_id = event_form_sends.event_id) AND (t.vendor_profile_id = event_form_sends.vendor_profile_id)))))
 policy	public.event_gift_records|event_gift_records_follow_budget	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT money_hidden_event_ids() AS money_hidden_event_ids))) check=NULL
 policy	public.event_gift_records|event_gift_records_host_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=((event_id IN ( SELECT event_moderators.event_id FROM event_moderators WHERE ((event_moderators.user_id = ( SELECT auth.uid() AS uid)) AND (event_moderators.accepted_at IS NOT NULL) AND (event_moderators.removed_at IS NULL)))) OR (event_id IN ( SELECT event_members.event_id FROM event_members WHERE ((event_members.user_id = ( SELECT auth.uid() AS uid)) AND (event_members.member_type = 'couple'::member_type)))) OR ( SELECT is_admin() AS is_admin)) check=((event_id IN ( SELECT event_moderators.event_id FROM event_moderators WHERE ((event_moderators.user_id = ( SELECT auth.uid() AS uid)) AND (event_moderators.accepted_at IS NOT NULL) AND (event_moderators.removed_at IS NULL)))) OR (event_id IN ( SELECT event_members.event_id FROM event_members WHERE ((event_members.user_id = ( SELECT auth.uid() AS uid)) AND (event_members.member_type = 'couple'::member_type)))) OR ( SELECT is_admin() AS is_admin))
-policy	public.event_gift_records|event_gift_records_open_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (event_id IN ( SELECT egift_methods_closed_event_ids() AS egift_methods_closed_event_ids))) check=NULL
+policy	public.event_gift_records|event_gift_records_open_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (event_id IN ( SELECT gift_records_closed_event_ids() AS gift_records_closed_event_ids))) check=NULL
 policy	public.event_gift_records|lh_ro_upd_event_gift_records	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
 policy	public.event_gift_records|off_read_event_gift_records	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT helper_off_event_ids('budget'::text) AS helper_off_event_ids))) check=NULL
 policy	public.event_gift_records|pt_read_event_gift_records	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids(NULL::text) AS seat_closed_event_ids))) check=NULL
@@ -8972,6 +8973,7 @@ func	public.gift_moment_claim(p_source text, p_ref uuid)	secdef=yes exec=authent
 func	public.gift_moments_for_event(p_event_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.gift_moments_for_shop(p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.gift_points_for_price(p_price numeric)	secdef=no exec=anon,authenticated search_path=public
+func	public.gift_records_closed_event_ids()	secdef=yes exec=authenticated search_path=public
 func	public.godchildren_with_birthday_soon(p_today date, p_within integer)	secdef=no exec=anon,authenticated search_path=UNPINNED
 func	public.guest_pool_gallery(p_guest_id uuid, p_before timestamp with time zone, p_limit integer)	secdef=yes exec=anon,authenticated search_path=public
 func	public.helper_may_change(p_event_id uuid, p_area text)	secdef=yes exec=authenticated search_path=public

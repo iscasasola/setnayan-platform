@@ -673,6 +673,7 @@ async function readEventTools({
     label: m.label,
     blurb: m.blurb,
     enabled: m.enabled,
+    ownTrade: m.ownTrade,
     counselGated: m.counselGated,
   }));
 
@@ -1136,7 +1137,7 @@ const BOOKED_PAGE_ICON: Record<string, typeof Users> = {
 };
 
 /** Section 4 wrapper — the shot list only makes sense with an event. */
-function ShotListSection({
+async function ShotListSection({
   eventId,
   eventName,
   look,
@@ -1163,12 +1164,16 @@ function ShotListSection({
       </div>
     );
   }
+  // What a new list starts from follows the event's kind; a refused read starts the plain one, never a wedding's.
+  const { data: kindRow, error: kindError } = await createAdminClient().from('events').select('event_type').eq('event_id', eventId).maybeSingle();
+  if (kindError) logQueryError('VendorOnTheDay.shotListKind', kindError, { eventId }, 'graceful_degrade');
+  const eventType = (kindRow as { event_type?: string | null } | null)?.event_type ?? null;
   // Saved to the DB; localStorage is only its offline cache.
   return (
     <div>
       <h2 className="sn-sec">Shot list · the hosts can follow along</h2>
       <div className="mt-3">
-        <ShotList eventId={eventId} eventName={eventName ?? 'this event'} look={look} />
+        <ShotList eventId={eventId} eventName={eventName ?? 'this event'} eventType={eventType} look={look} />
       </div>
     </div>
   );

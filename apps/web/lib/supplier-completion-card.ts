@@ -79,10 +79,10 @@ export function supplierCompletionStage(
 
 /** The words under "Marked complete." / beside the button — one sentence per stage. */
 export const SUPPLIER_COMPLETION_WORDS = {
-  waiting: `Waiting on the couple to confirm they received everything. If they don’t answer within ${M_CONFIRM_DAYS} days, their review opens anyway.`,
-  auto_confirmed: `The couple didn’t answer within ${M_CONFIRM_DAYS} days, so it counts as received and their review is open.`,
-  marked_review_open: 'The couple hasn’t confirmed yet, but their review is already open.',
-  review_open: 'The couple’s review is already open. Mark your service complete to close this booking on your side.',
+  waiting: `Waiting for the hosts to confirm they received everything. If they don’t answer within ${M_CONFIRM_DAYS} days, their review opens anyway.`,
+  auto_confirmed: `The hosts didn’t answer within ${M_CONFIRM_DAYS} days, so it counts as received and their review is open.`,
+  marked_review_open: 'The hosts haven’t confirmed yet, but their review is already open.',
+  review_open: 'The hosts’ review is already open. Mark your service complete to close this booking on your side.',
   before_day: 'You can mark it complete from the event day.',
 } as const;
 

@@ -7,6 +7,8 @@ import {
   GENERIC_ROLE_SET,
   SIMPLE_ROLE_SET,
   BIRTHDAY_ROLE_SET,
+  CHRISTENING_ROLE_SET,
+  DEBUT_ROLE_SET,
   HANGOUT_ROLE_SET,
   resolveRoleSet,
 } from './role-sets';
@@ -14,7 +16,7 @@ import { roleTier, ROLE_TIER_LABELS } from './seating';
 import { SINGLETON_GUEST_ROLES } from './guests';
 
 // --- resolveRoleSet routing ------------------------------------------------
-test('resolveRoleSet routes wedding → wedding, muslim → muslim, simple → simple, birthday → birthday, hangout → hangout, everything else → generic', () => {
+test('resolveRoleSet routes wedding → wedding, muslim → muslim, simple → simple, birthday → birthday, hangout → hangout, debut → debut, christening → christening, everything else → generic', () => {
   assert.equal(resolveRoleSet('wedding'), WEDDING_ROLE_SET);
   assert.equal(resolveRoleSet('wedding_muslim'), MUSLIM_ROLE_SET);
   assert.equal(resolveRoleSet('generic'), GENERIC_ROLE_SET);
@@ -24,7 +26,10 @@ test('resolveRoleSet routes wedding → wedding, muslim → muslim, simple → s
   // G1 (migration 20271258536791): birthday and hangout/date have their own sets now.
   assert.equal(resolveRoleSet('birthday'), BIRTHDAY_ROLE_SET);
   assert.equal(resolveRoleSet('hangout'), HANGOUT_ROLE_SET);
-  assert.equal(resolveRoleSet('debut'), GENERIC_ROLE_SET); // no row yet → generic
+  // Migration 20271417500494: a debut and a christening too.
+  assert.equal(resolveRoleSet('debut'), DEBUT_ROLE_SET);
+  assert.equal(resolveRoleSet('christening'), CHRISTENING_ROLE_SET);
+  assert.equal(resolveRoleSet('graduation'), GENERIC_ROLE_SET); // no row yet → generic
 });
 
 // --- MUSLIM_ROLE_SET: Nikah cast, no Catholic sponsors ---------------------

@@ -34,6 +34,7 @@
 import { formatCount } from './format-number';
 import { capsOf, defaultKeep, keptFits, planHoldsWords, type PlanCard } from './service-plan-hold';
 import { limitOf } from './plan-sheet';
+import { CHECKING_PAPERS } from './papers-hold';
 import { badgeDeadline, deadlineLabel, hasVerifiedBadge, type BadgeFacts } from './verified-badge';
 import { canBuyExtraSeats, tierRank, type VendorTier } from './vendor-tier-caps';
 import { planWord } from './vendor-plan-change-words';
@@ -72,6 +73,8 @@ export type DowngradeFacts = {
   storage?: StorageBreakdownRead;
   /** The badge facts; null = unread. */
   badge: BadgeFacts | null;
+  /** Its renewal papers wait on Setnayan (`lib/papers-hold.ts`): the date on the row is a moved one, never printed. */
+  papersChecking?: boolean;
 };
 
 export type FitState =
@@ -213,9 +216,9 @@ export function downgradeFit(
     rows.push({
       key: 'badge',
       title: 'Verified badge',
-      line: due && d.kind !== 'none' ? `Stays on ${name} — until ${deadlineLabel(due)}, your papers’ renewal day.` : `Stays on ${name}.`,
+      line: facts.papersChecking ? `Stays on ${name}. ${CHECKING_PAPERS}.` : due && d.kind !== 'none' ? `Stays on ${name} — until ${deadlineLabel(due)}, your papers’ renewal day.` : `Stays on ${name}.`,
       state: 'keeps',
-      fix: d.kind === 'reminder' ? { label: 'Send renewed papers', href: FIX_HREF.badge } : null,
+      fix: d.kind === 'reminder' && !facts.papersChecking ? { label: 'Send renewed papers', href: FIX_HREF.badge } : null,
     });
   }
 

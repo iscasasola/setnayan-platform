@@ -38,6 +38,7 @@
  * "{link}" or "$&" is printed as typed and never expands into anything.
  */
 
+import { personInEventName } from '@/lib/person-in-event-name';
 import type { NameStyle } from '@/lib/name-style';
 import { isPlaceholderNameWord, withoutPlaceholderWord } from '@/lib/seat-placeholder-words';
 
@@ -157,7 +158,8 @@ export function inviteEventPhrase(facts: InviteEventFacts, voice: InviteVoice = 
   }
   if (!hosts) return `${voice === 'guest' ? 'the' : 'our'} ${word}`;
   if (hasWord || word === 'event') return hosts;
-  return `${possessive(hosts)} ${word}`;
+  // "Mika Santos turns 7" is a title, not a name: the phrase is the person’s ("Mika Santos’ birthday").
+  return `${possessive(personInEventName(hosts) ?? hosts)} ${word}`;
 }
 
 /**
@@ -316,7 +318,7 @@ export function buildGuestInviteMessage(ctx: GuestInviteContext): string | null 
     event: inviteEventPhrase(ctx, voice),
     date: formatInviteDate(ctx.eventDate, ctx.datePrecision, ctx.now),
     link,
-    hosts: voice === 'hosts' ? (ctx.hostsName ?? '').trim() : '',
+    hosts: voice === 'hosts' ? (personInEventName(ctx.hostsName) ?? ctx.hostsName ?? '').trim() : '',
   });
   return out.includes(link) ? out : `${out}\n\n${link}`;
 }

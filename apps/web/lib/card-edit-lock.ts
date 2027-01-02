@@ -3,6 +3,7 @@
  * component) draws. No I/O and no server import, so the maker's bundle never pulls the database read
  * (`lib/service-open-bookings.ts`, which re-exports all of this and holds the reads and the server gate).
  */
+import { partDateWords } from '@/lib/format-date';
 
 export type OpenBooking = { eventName: string; eventDate: string | null };
 
@@ -15,7 +16,7 @@ export type CardBookings = { picked: number; open: OpenBooking[] };
  */
 export function dayMonthYear(iso: string | null): string {
   const m = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
-  if (!m) return '';
+  if (!m) return (iso && partDateWords(iso, 'short')) || ''; // only the month is known: "Feb 2027"
   return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',

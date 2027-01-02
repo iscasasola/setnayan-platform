@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 
 import {
   DEFAULT_SHOTS,
+  PLAIN_SHOTS,
+  startingShots,
   SHOT_LABEL_MAX,
   decideInitialShots,
   normalizeShotLabel,
@@ -82,4 +84,11 @@ test('a corrupt device cache degrades to null or a filtered list, never throws',
 test('sortShotRows is stable on position ties', () => {
   const sorted = sortShotRows([row('b', 0), row('a', 0), row('c', -1)]);
   assert.deepEqual(sorted.map((r) => r.label), ['c', 'a', 'b']);
+});
+
+test('a list starts from the event’s own kind: the wedding’s at a wedding, a plain one anywhere else', () => {
+  assert.equal(startingShots('wedding'), DEFAULT_SHOTS);
+  for (const kind of ['christening', 'debut', 'celebration_of_life', null, undefined]) assert.equal(startingShots(kind), PLAIN_SHOTS);
+  assert.doesNotMatch(PLAIN_SHOTS.join(' '), /bride|groom|kiss|vows|couple|bouquet|sponsor|first dance|cake/i);
+  for (const s of PLAIN_SHOTS) assert.equal(normalizeShotLabel(s), s);
 });

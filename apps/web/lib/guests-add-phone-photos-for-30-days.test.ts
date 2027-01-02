@@ -239,7 +239,7 @@ test('G6 · put away → no door; after the 30 days → no door, and the words s
   }
   const gate = /async function phoneUploadGate[\s\S]*?\n}/.exec(read('lib/papic-upload/guest-lane.server.ts'))?.[0] ?? '';
   assert.match(gate, /adds\.state === 'put_away' \? \{ status: 'event_put_away' \} : \{ error: 'uploads_closed' \}/);
-  assert.match(read('app/papic/guest/_components/add-from-phone-sheet.tsx'), /config\?\.closedWords \?\? `\$\{hosts\} aren’t taking photos from phones for this event\.`/);
+  assert.match(read('app/papic/guest/_components/add-from-phone-sheet.tsx'), /config\?\.closedWords \?\? `\$\{openingASentence\(hosts\)\} aren’t taking photos from phones for this event\.`/);
 });
 
 test('S1 · a supplier: the album import on "What you shot" is not shut by the day — only the shutter is', () => {

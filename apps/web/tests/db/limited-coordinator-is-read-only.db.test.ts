@@ -103,6 +103,8 @@ type Spec = {
   where?: (c: Ctx) => [string, unknown[]];
   /** The host has no permissive arm here (a coordinator-only feature). */
   hostCannot?: true;
+  /** The hosts alone change it (a co-host with Full access is one): a planner nobody asked about is refused with the rest (20271417500496). */
+  hostsOnly?: true;
   /** Seed again for the INSERT (a junction row is unique per job+clip). */
   freshClip?: true;
   /** The row carries an amount: a seat reads it, and so changes it, with Budget open to it. */
@@ -116,7 +118,7 @@ const SPECS: Spec[] = [
     ins: (c, who, n) => [`INSERT INTO public.coordinator_feature_recommendations (event_id, recommended_by_user_id, addon_key) VALUES ($1, $2, $3)`, [c.ev, who, `addon_${n}`]] },
   { t: 'event_category_decisions', cmds: ['INSERT', 'UPDATE', 'DELETE'],
     ins: (c, _w, n) => [`INSERT INTO public.event_category_decisions (event_id, decision, tile) VALUES ($1, 'deferred', $2)`, [c.ev, `tile_${n}`]] },
-  { t: 'event_egift_methods', cmds: ['INSERT', 'UPDATE', 'DELETE'], money: true,
+  { t: 'event_egift_methods', cmds: ['INSERT', 'UPDATE', 'DELETE'], money: true, hostsOnly: true,
     ins: (c, _w, n) => [`INSERT INTO public.event_egift_methods (event_id, method_kind, label) VALUES ($1, 'other', $2)`, [c.ev, `Way ${n}`]] },
   { t: 'event_gift_records', cmds: ['INSERT', 'UPDATE', 'DELETE'], money: true,
     ins: (c, _w, n) => [`INSERT INTO public.event_gift_records (event_id, amount_php, giver_name) VALUES ($1, 500, $2)`, [c.ev, `Tita ${n}`]] },
@@ -217,11 +219,11 @@ async function attempt(spec: Spec, actor: Actor): Promise<Outcome> {
 }
 
 for (const spec of SPECS) {
-  test(`${spec.t}: Limited coordinator and limited helper refused; host, Full access and an unasked planner write`, async () => {
+  test(spec.hostsOnly ? `${spec.t}: the hosts write, every other seat is refused` : `${spec.t}: Limited coordinator and limited helper refused; host, Full access and an unasked planner write`, async () => {
     for (const actor of ACTORS) {
       if (actor === 'host' && spec.hostCannot) continue;
       const o = await attempt(spec, actor);
-      const refused = REFUSED.has(actor);
+      const refused = spec.hostsOnly ? actor !== 'host' && actor !== 'full' : REFUSED.has(actor);
       // A command `authenticated` holds no privilege for is closed to PostgREST for everyone — written by the server
       // alone, behind its own gate. Nothing to prove per person there; the refusal still stands for the day a grant lands.
       if (spec.cmds.includes('INSERT') && o.insert !== 'no-grant') assert.equal(o.insert, refused ? 'refused' : 'ok', `${spec.t} INSERT · ${actor}`);

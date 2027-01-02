@@ -108,6 +108,7 @@ export function VendorEventDayPrepCta({
   };
 
   const busy = phase === 'loading' || pending;
+  const today = eventDate !== null && daysUntilDate(eventDate, now) === 0;
 
   return (
     <aside
@@ -130,14 +131,14 @@ export function VendorEventDayPrepCta({
         </span>
         <div className="space-y-1">
           <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-terracotta">
-            Event day soon · {eventDisplayName}
+            {today ? 'Today' : 'Event day soon'} · {eventDisplayName}
           </p>
           <p className="text-sm text-ink/70">
             {phase === 'done'
               ? 'Schedule and recent messages saved for offline use.'
               : phase === 'error'
                 ? (errorMsg ?? 'Pre-load failed. Try again — nothing was changed.')
-                : 'Save the schedule and your last 50 messages with this couple to this device.'}
+                : 'Save the schedule and your last 50 messages with this client to this device.'}
           </p>
         </div>
       </div>

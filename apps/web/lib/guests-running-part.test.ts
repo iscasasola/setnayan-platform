@@ -12,7 +12,8 @@ import { deriveRunOfShow } from './run-of-show';
 type Row = Record<string, unknown>;
 const EVENT = 'e1';
 // A wall clock in a UTC column: dinner at 6:00 PM today, whatever day this runs on.
-const today = new Date().toISOString().slice(0, 10);
+// Manila's day: on the server's own day these lines were yesterday's from midnight to 8 AM in Manila.
+const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
 const AT = (hm: string) => `${today}T${hm}:00+00:00`;
 /** 6:00 PM in Manila, as the instant it is. */
 const SIX = new Date(Date.parse(`${today}T18:00:00+08:00`)).toISOString();

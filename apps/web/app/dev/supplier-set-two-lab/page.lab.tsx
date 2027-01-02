@@ -324,13 +324,13 @@ const STATES: Record<string, { label: string; draw: () => ReactNode }> = {
   'production-sheet': {
     label: 'Production sheet',
     draw: () => (
-      <ProductionSheetBody eventId={EV} eventName={NAME} metrics={METRICS} rules={RULES} rulesMeasured crewMeals={CREW} crewTotal={18} ruleFlag={undefined} />
+      <ProductionSheetBody eventId={EV} eventName={NAME} metrics={METRICS} locked={null} rules={RULES} rulesMeasured crewMeals={CREW} crewTotal={18} ruleFlag={undefined} />
     ),
   },
   'production-sheet-rules-unread': {
     label: 'Production sheet · rules could not be read',
     draw: () => (
-      <ProductionSheetBody eventId={EV} eventName={NAME} metrics={METRICS} rules={[]} rulesMeasured={false} crewMeals={null} crewTotal={0} ruleFlag={undefined} />
+      <ProductionSheetBody eventId={EV} eventName={NAME} metrics={METRICS} locked={null} rules={[]} rulesMeasured={false} crewMeals={null} crewTotal={0} ruleFlag={undefined} />
     ),
   },
   'production-sheet-failed': {

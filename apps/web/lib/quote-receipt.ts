@@ -17,7 +17,7 @@
  *
  * PURE: no I/O, no clock. 🔒 lib/quote-receipt.test.ts
  */
-import { crewChargeCentavos, crewCreditCentavos, transportChargeCentavos, type CrewMealMode, type TransportMode } from './package-line-pricing';
+import { cardCrewAndTravel, crewChargeCentavos, crewCreditCentavos, transportChargeCentavos, type CrewMealMode, type TransportMode } from './package-line-pricing';
 import { quoteMoney, type QuoteMoney } from './quote-money';
 import { formatCentavos, type ProposalLineItem } from './vendor-proposals';
 import { lineStructureOf } from './quote-line-structure';
@@ -51,8 +51,9 @@ export type ReceiptLine = {
   src: ProposalLineItem | null;
 };
 
-export type ReceiptCrew = { mode: CrewMealMode; size: number; perHeadPhp: number };
-export type ReceiptTransport = { mode: TransportMode; flatPhp: number };
+/** `mode: null` = not chosen: the card says nothing of it, or two picked cards disagree. The quote then says nothing either. */
+export type ReceiptCrew = { mode: CrewMealMode | null; size: number; perHeadPhp: number };
+export type ReceiptTransport = { mode: TransportMode | null; flatPhp: number };
 
 export type ReceiptDraft = {
   lines: ReceiptLine[];
@@ -103,15 +104,39 @@ function qtyDetail(l: ReceiptLine): string | null {
 }
 const QTY_DETAIL = /^₱[\d,]+(?:\.\d{1,2})? × (\d{1,4})$/;
 
+type CardForReceipt = { id: string; name: string; fromCentavos: number | null; ways?: ReturnType<typeof cardCrewAndTravel> };
+
+/**
+ * 🍽🚚 Crew meal and Transport as the picked cards say them. A card that says nothing, or two cards that say different
+ * things, leave the row unchosen for the supplier: nothing opens as "Included" that no card promised.
+ */
+export function waysOfCards(cards: readonly Pick<CardForReceipt, 'ways'>[]): Pick<ReceiptDraft, 'crew' | 'transport'> {
+  const first = cards[0]?.ways;
+  const same = (pick: (w: CardForReceipt['ways']) => unknown) => cards.every((c) => JSON.stringify(pick(c.ways) ?? null) === JSON.stringify(pick(first) ?? null));
+  const crew = same((w) => w?.crew) ? first?.crew : null;
+  const transport = same((w) => w?.transport) ? first?.transport : null;
+  return {
+    crew: { mode: crew?.mode ?? null, size: crew?.mode === 'charge' ? (crew.size ?? 0) : 0, perHeadPhp: 0 },
+    transport: { mode: transport?.mode ?? null, flatPhp: transport?.flatPhp ?? 0 },
+  };
+}
+
+/** The picked cards changed: what the supplier set by hand stays, what still reads as the cards opened it follows them. */
+export function followCards(d: ReceiptDraft, before: readonly CardForReceipt[], after: readonly CardForReceipt[]): ReceiptDraft {
+  const was = waysOfCards(before);
+  const now = waysOfCards(after);
+  const untouched = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  return { ...d, crew: untouched(d.crew, was.crew) ? now.crew : d.crew, transport: untouched(d.transport, was.transport) ? now.transport : d.transport };
+}
+
 /**
  * A new quote's draft: one line per picked card at its own "from" price. A card with none opens with its amount NOT
  * SET (`receiptLineUnpriced`) — it reads "Amount not set", never ₱0, and the receipt asks for a price before it sends.
  */
-export function receiptFromCards(cards: readonly { id: string; name: string; fromCentavos: number | null }[]): ReceiptDraft {
+export function receiptFromCards(cards: readonly CardForReceipt[]): ReceiptDraft {
   return {
     lines: cards.map((c) => ({ key: receiptKey(), label: c.name.trim(), pricePhp: Math.max(0, c.fromCentavos ?? 0) / 100, qty: 1, free: false, cardId: c.id, src: null })),
-    crew: { mode: 'included', size: 0, perHeadPhp: 0 },
-    transport: { mode: 'included', flatPhp: 0 },
+    ...waysOfCards(cards),
     discountPhp: 0,
     discountWhy: '',
     discountSrc: null,
@@ -247,7 +272,7 @@ export function receiptRefusal(d: ReceiptDraft, m: ReceiptMoney): string | null 
   if (real.length === 0) return 'Add at least one line.';
   if (real.some((l) => !l.label.trim())) return 'Name every line.';
   if (real.some(receiptLineUnpriced)) return 'Price every line, or switch it to Free.';
-  if (d.crew.mode !== 'included' && !(d.crew.size > 0 && d.crew.perHeadPhp > 0)) return 'Crew meal: type how many crew and how much per head.';
+  if (d.crew.mode && d.crew.mode !== 'included' && !(d.crew.size > 0 && d.crew.perHeadPhp > 0)) return 'Crew meal: type how many crew and how much per head.';
   if (d.transport.mode === 'flat' && !(d.transport.flatPhp > 0)) return 'Transport: type the fee.';
   if (toCentavos(d.discountPhp) > m.afterOffer) return 'The discount is more than the quote.';
   if (!(m.net > 0)) return 'The total is ₱0 — price a line.';

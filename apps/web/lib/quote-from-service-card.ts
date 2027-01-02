@@ -54,6 +54,7 @@
 import { bracketsFor, flatPriceFor } from '@/lib/price-brackets';
 import { computeAddedPaxSurcharge } from '@/lib/added-pax-surcharge';
 import type { InstallmentDraft, AutoBalanceMeta } from '@/lib/proposal-payment-schedule';
+import { cardCrewAndTravel, type QuoteSeedCrew, type QuoteSeedTransport } from '@/lib/package-line-pricing';
 import { pickBestDiscount, type BestDiscount } from '@/lib/vendor-service-public';
 import type {
   VendorServiceDiscount,
@@ -84,19 +85,6 @@ export type QuoteSeedLine = {
    * surcharges, its inclusions and its ticked add-ons all carry it; a typed line has none.
    */
   cardId?: string | null;
-};
-
-export type QuoteSeedCrew = {
-  mode: 'included' | 'charge' | 'offset';
-  /** `crew_size` when the card states one; null keeps the builder's value. */
-  size: number | null;
-  /** NOT on the card — always null. The builder keeps its own figure. */
-  perHeadPhp: null;
-};
-
-export type QuoteSeedTransport = {
-  mode: 'included' | 'flat' | 'distance';
-  flatPhp: number;
 };
 
 /** The card's discount, as applied to the quote — with the reason the supplier reads. */
@@ -362,20 +350,9 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
     }
 
     // 6 · crew and travel: the card's flags open the controls in the right state
-    if (!crew) {
-      crew = card.crew_meal_included
-        ? { mode: 'included', size: card.crew_size ?? null, perHeadPhp: null }
-        : card.crew_meal_required
-          ? { mode: 'charge', size: card.crew_size ?? null, perHeadPhp: null }
-          : null;
-    }
-    if (!transport) {
-      transport = card.transport_included
-        ? { mode: 'included', flatPhp: 0 }
-        : num(card.transport_flat_fee_php) > 0
-          ? { mode: 'flat', flatPhp: num(card.transport_flat_fee_php) }
-          : { mode: 'distance', flatPhp: 0 };
-    }
+    const own = cardCrewAndTravel(card);
+    crew ??= own.crew;
+    transport ??= own.transport;
 
     // 7 · the discount this couple qualifies for, applied with its reason
     if (!discount) {

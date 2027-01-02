@@ -6,6 +6,7 @@
  *
  * Pure: no I/O, no clock of its own (today is handed in, Manila's, as the send path counts it).
  */
+import type { cardCrewAndTravel } from '@/lib/package-line-pricing';
 import { formatCount } from './format-number';
 import { formatPhp } from './php';
 import { flatPriceFor, twoPricesLine, type PriceBracket } from './price-brackets';
@@ -38,6 +39,8 @@ export type MakeQuoteCardOption = {
   brackets?: readonly PriceBracket[];
   /** 👥 Sold by the head: its rate, its least number, and whose heads (a crew meal is never counted by the guests). */
   each?: { pricePhp: number; min: number; of: 'guest' | 'meal' };
+  /** 🍽🚚 What the card says of the crew's meal and the travel (`cardCrewAndTravel`): an itemised quote opens with it. */
+  ways?: ReturnType<typeof cardCrewAndTravel>;
   /** Said under the card once it is picked: two prices fit the count, or the count is not known. */
   priceNote?: string;
 };

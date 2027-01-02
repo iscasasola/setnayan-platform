@@ -19,7 +19,10 @@ test('a delivered booking with money still to come is not "All wrapped up"', () 
   assert.deepEqual([open.title, open.body], ['Delivered and reviewed', 'Ana confirmed delivery and left a review. ₱32,500 is still to be received.']);
   assert.match(supplierNextMove({ ...done, hasReview: false, balance: '₱1' }, 'Ana').body, /₱1 is still to be received\.$/);
   const cell = (value: string, sub: string) => [{ key: 'balance' as const, label: 'Balance', value, sub, page: 'payments' as const }];
-  assert.deepEqual([balanceStillOpen(cell('₱5', 'to collect')), balanceStillOpen(cell('₱0', 'all paid')), balanceStillOpen(cell('—', 'couldn’t load'))], ['₱5', null, null]);
+  assert.deepEqual([balanceStillOpen(cell('₱5', 'to collect')), balanceStillOpen(cell('₱0', 'all paid')), balanceStillOpen(cell('—', 'couldn’t load'))], ['₱5', null, 'unread']);
+  const unread = supplierNextMove({ ...done, balance: 'unread' }, 'Ana');
+  assert.equal(unread.title, 'Delivered and reviewed', 'a balance that was not read never says that all is done');
+  assert.match(unread.body, /couldn’t load what is still to be received\.$/);
 });
 
 test('"Hand over to the hosts" opens Details at the card that marks it complete', () => {

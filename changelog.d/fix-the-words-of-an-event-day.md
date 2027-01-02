@@ -1,4 +1,4 @@
-## 2027-01-02 · fix(shop): small words around an event day
+## 2027-01-02 · fix(suppliers): the words and the rows of an event day
 
 - When the hosts have picked only the month, the shop's list of chats says "Feb 2027", as the open chat does. It said "Feb 1".
 - The same for the small date tag on a chat, and for the list of chats to share a card with.
@@ -10,5 +10,9 @@
 - A Helper reads who sees the guests' dietary answers, instead of "try again".
 - The review page names an event once ("Ana's Christening") and speaks to every kind of host.
 - An unfinished first card says "Needs a cover photo and inclusions", which fits its row.
+- The hosts' Today carries "Did you get everything from …?" from the moment a supplier marks the service complete until they answer, on the event day and after it.
+- "Book them soon" is no longer sent on the event day, after it, or while only the month is known.
+- A photographer's new shot list starts from the wedding's own shots only at a wedding. Any other event starts from a plain list: arrivals, family groupings, the main part of the program.
+- Lists that were saved before stay as they are.
 
 SPEC IMPACT: None.

@@ -43,8 +43,8 @@ export type SupplierNextMoveFacts = {
   isAccepted: boolean;
   /** A proposal is out (any status but draft). */
   isQuoted: boolean;
-  /** What is still to be received, as it is printed ("₱32,500"). Absent when it is nothing, or wasn't read. */
-  balance?: string | null;
+  /** What is still to be received, as the Balance tile prints it ("₱32,500"); null = nothing; 'unread' = it wasn't read. */
+  balance?: string | 'unread' | null;
 };
 
 export type SupplierNextMove = {
@@ -76,7 +76,12 @@ export function supplierNextMove(
     };
   }
   if (facts.isDelivered) {
-    const open = facts.balance ? ` ${facts.balance} is still to be received.` : '';
+    const open =
+      facts.balance === 'unread'
+        ? ' We couldn’t load what is still to be received.'
+        : facts.balance
+          ? ` ${facts.balance} is still to be received.`
+          : '';
     return facts.hasReview
       ? { title: open ? 'Delivered and reviewed' : 'All wrapped up', body: `${eventName} confirmed delivery and left a review.${open}` }
       : {

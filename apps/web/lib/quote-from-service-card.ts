@@ -50,11 +50,12 @@
  * caller reads it and the screen says so. Nothing here pretends to.
  */
 
+import { knownEventDay, lastPossibleEventDay } from './event-date-words';
 import { bracketsFor, flatPriceFor } from '@/lib/price-brackets';
 import { computeAddedPaxSurcharge } from '@/lib/added-pax-surcharge';
 import type { InstallmentDraft, AutoBalanceMeta } from '@/lib/proposal-payment-schedule';
 import { cardCrewAndTravel, waysFollowTheCards, waysTheCardsAgreeOn, type QuoteWays } from '@/lib/package-line-pricing';
-import { pickBestDiscount, type BestDiscount } from '@/lib/vendor-service-public';
+import { needsTheEventDay, pickBestDiscount, type BestDiscount } from '@/lib/vendor-service-public';
 import type {
   VendorServiceDiscount,
   VendorServiceInclusion,
@@ -105,10 +106,14 @@ export type QuoteSeedSchedule = {
 };
 
 export type QuoteSeedWarning =
-  /** The event is nearer than the card's `recommended_lead_time_months`. */
-  | { kind: 'lead_time'; recommendedMonths: number; monthsAway: number }
+  /** The event is nearer than the card's `recommended_lead_time_months`; with no exact day, even the last day it can be. */
+  | { kind: 'lead_time'; recommendedMonths: number; monthsAway: number; dayPicked: boolean }
   /** Inside the card's last-minute window: the surcharge line was added. */
   | { kind: 'last_minute'; pct: number; endMonths: number }
+  /** 📅 The card has a last-minute charge, and the hosts have not picked the exact day: no line was added. */
+  | { kind: 'last_minute_waits' }
+  /** 📅 A better discount of the card depends on the event day, and the hosts have not picked the exact one. */
+  | { kind: 'day_not_picked' }
   /** 👥 More than one of the card's brackets fits the guest count: the first in its list was taken, and the shop is told. */
   | { kind: 'two_prices'; cardId: string; pax: number; pricesPhp: number[] };
 
@@ -192,8 +197,9 @@ export type QuoteFromCardsInput = {
   /** The count the builder is pricing against (the live count by default). */
   pax: number;
   hours: number;
-  /** `events.event_date` (YYYY-MM-DD) or null — decides the early-booking rung and the windows. */
+  /** `events.event_date` (YYYY-MM-DD) or null, with how much of it the hosts chose: a month is stored as its first day. */
   eventDate: string | null;
+  eventDatePrecision: string | null;
   /** The render's one clock — injected, never `Date.now()` in here. */
   now: Date;
 };
@@ -301,7 +307,12 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
   const said: ReturnType<typeof cardCrewAndTravel>[] = [];
   let discount: QuoteSeedDiscount | null = null;
   let schedule: QuoteSeedSchedule | null = null;
-  const monthsAway = monthsUntil(input.eventDate, input.now);
+  // 📅 TWO READINGS OF ONE DATE, both here (owner 2 Jan 2027, "Wait for the exact day"). What changes the PRICE, a discount
+  // or the last-minute charge, asks the exact day. The lead-time warning asks the LAST day it can still be: it speaks only
+  // when even that one is too near, never from a month's stand-in first day.
+  const day = knownEventDay(input.eventDate, input.eventDatePrecision);
+  const monthsAway = monthsUntil(day, input.now);
+  const monthsAtMost = monthsUntil(lastPossibleEventDay(input.eventDate, input.eventDatePrecision), input.now);
 
   for (const c of input.cards) {
     const card = c.card;
@@ -324,14 +335,12 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
       lines.push({ ...base, label: `Added guests · ${pax - card.base_pax} over ${card.base_pax}`, basis: 'flat', flatPhp: surcharge });
     }
 
-    // 3 · last-minute surcharge, only inside the card's own window
-    if (
-      monthsAway != null &&
-      card.last_minute_end_months != null &&
-      card.last_minute_surcharge_pct != null &&
-      num(card.last_minute_surcharge_pct) > 0 &&
-      monthsAway <= num(card.last_minute_end_months)
-    ) {
+    // 3 · last-minute surcharge, only inside the card's own window, and only for a day the hosts picked
+    const hasLastMinuteCharge = card.last_minute_end_months != null && num(card.last_minute_surcharge_pct) > 0;
+    if (hasLastMinuteCharge && monthsAway == null && !warnings.some((w) => w.kind === 'last_minute_waits')) {
+      warnings.push({ kind: 'last_minute_waits' });
+    }
+    if (hasLastMinuteCharge && monthsAway != null && monthsAway <= num(card.last_minute_end_months)) {
       const pct = num(card.last_minute_surcharge_pct);
       const anchor = discountAnchorPhp(card, c.brackets, pax) ?? 0;
       lines.push({ ...base, label: `Last-minute surcharge · ${pct}%`, basis: 'flat', flatPhp: Math.round((anchor * pct) / 100) });
@@ -354,15 +363,16 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
 
     // 7 · the discount this couple qualifies for, applied with its reason
     if (!discount) {
-      const best = pickBestDiscount(c.discounts, discountAnchorPhp(card, c.brackets, pax), {
-        eventDate: input.eventDate,
-        now: input.now,
-      });
-      // 'up-to' means no event date — the card ADVERTISES a ladder nobody has
-      // qualified for; applying it would promise a rung the date may not earn.
-      // 🏷 A season offer (Build 6 Lane D) is for events inside its window — with no event date it is not applied either.
-      if (best && best.savingsPhp > 0 && best.leadTier !== 'up-to' && !(best.eventWindow && !input.eventDate)) {
+      const anchor = discountAnchorPhp(card, c.brackets, pax);
+      // With no exact day, a rung or a season is ADVERTISED only: applying it would promise what the day may not earn.
+      // The best of the others still applies, and the shop is told that one waits.
+      const best = pickBestDiscount(day ? c.discounts : c.discounts.filter((d) => !needsTheEventDay(d)), anchor, { eventDate: day, now: input.now });
+      if (best && best.savingsPhp > 0) {
         discount = { php: best.savingsPhp, reason: best.label, type: best.type, offerId: best.offerId ?? null };
+      }
+      const waiting = day ? null : pickBestDiscount(c.discounts.filter(needsTheEventDay), anchor, { now: input.now });
+      if (waiting && waiting.savingsPhp > (best?.savingsPhp ?? 0) && !warnings.some((w) => w.kind === 'day_not_picked')) {
+        warnings.push({ kind: 'day_not_picked' });
       }
     }
 
@@ -370,8 +380,8 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
     if (!schedule) schedule = scheduleFromCard(c.schedule);
 
     // 9 · lead time — a warning, never a block
-    if (monthsAway != null && card.recommended_lead_time_months != null && monthsAway < num(card.recommended_lead_time_months)) {
-      warnings.push({ kind: 'lead_time', recommendedMonths: num(card.recommended_lead_time_months), monthsAway });
+    if (monthsAtMost != null && card.recommended_lead_time_months != null && monthsAtMost < num(card.recommended_lead_time_months)) {
+      warnings.push({ kind: 'lead_time', recommendedMonths: num(card.recommended_lead_time_months), monthsAway: monthsAtMost, dayPicked: day != null });
     }
   }
 

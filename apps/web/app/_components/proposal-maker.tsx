@@ -77,7 +77,7 @@ import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Package, Plus, Tag } from 
 import { InfoTip } from '@/app/_components/info-tip';
 import { useOneOpen } from '@/lib/one-open';
 import { LockedFeature } from '@/app/_components/lock/locked-feature';
-import { appliedOfferNow, offerLineItem, offersForQuote, partsWords, reachWords, type QuoteOfferFit } from '@/lib/quote-offer-door';
+import { appliedOfferNow, offerLineItem, offersForQuote, offersWaitingForTheDay, partsWords, reachWords, type QuoteOfferFit } from '@/lib/quote-offer-door';
 import {
   FIRST_OPEN,
   billedPax,
@@ -707,7 +707,7 @@ export function ProposalMaker({
 
   // Everything numeric flows through the shared resolver. Rebuilds only when a
   // pricing input changes.
-  const { subtotal, afterOffer, discountOff, gross, credit, netPayable, lineItems, offerFits, appliedOffer, offerReach } = useMemo(() => {
+  const { subtotal, afterOffer, discountOff, gross, credit, netPayable, lineItems, offerFits, offersWaiting, appliedOffer, offerReach } = useMemo(() => {
     const crewRow: PackageLinePricingRow = {
       crew_meal_mode: crew.mode,
       crew_size: crew.size > 0 ? Math.round(crew.size) : 0,
@@ -738,6 +738,7 @@ export function ProposalMaker({
           }
         : null;
     const fits = offerInput ? offersForQuote(offerInput) : [];
+    const waiting = offerInput ? offersWaitingForTheDay(offerInput).filter((o) => o.id !== appliedOfferId) : [];
     // A revision's offer stays with its quote: re-priced while it fits, at its stored amount once it no longer does.
     const kept: QuoteOfferFit | null =
       keptOffer && appliedOfferId === keptOffer.id
@@ -833,6 +834,7 @@ export function ProposalMaker({
       netPayable: money.net,
       lineItems: li,
       offerFits: fits,
+      offersWaiting: waiting,
       appliedOffer: applied ? { ...applied, offPhp: money.offer / 100 } : null,
       offerReach: reach,
     };
@@ -1386,6 +1388,8 @@ export function ProposalMaker({
       }
       const lines = seed.lines.map((l) => ({ ...l, minPax: 0, key: nextKey() }));
       setItems((prev) => (draft ? [...prev, ...lines] : lines));
+      // What the card's date rules did, or wait for, is said here too: a line never comes in silently.
+      setCardWarnings((prev) => [...prev, ...seed.warnings.filter((w) => w.kind === 'two_prices' || !prev.some((p) => p.kind === w.kind))]);
       if (!draft) openWays(openingWays(seed.ways, Boolean(coupleCrewProvider), seed.crewSize));
       setDoorNote(`${seed.title || 'Your new card'} is on the quote · every line stays editable`);
     });
@@ -1911,8 +1915,12 @@ export function ProposalMaker({
                 .filter((w) => w.kind !== 'two_prices')
                 .map((w) =>
                   w.kind === 'lead_time'
-                    ? `Their date is ${Math.floor(w.monthsAway)} months out — your card recommends ${w.recommendedMonths}.`
-                    : `Inside your last-minute window — a ${w.pct}% surcharge line was added.`,
+                    ? `Their date is ${w.dayPicked ? '' : 'at most '}${Math.floor(w.monthsAway)} months out — your card recommends ${w.recommendedMonths}.`
+                    : w.kind === 'day_not_picked'
+                      ? 'Your discount for some event dates counts once they pick the exact day.'
+                      : w.kind === 'last_minute_waits'
+                      ? 'Your last-minute charge isn’t added yet: the hosts haven’t picked the exact day.'
+                      : `Inside your last-minute window — a ${w.pct}% surcharge line was added.`,
                 )
                 .join(' ')}
             </p>
@@ -2530,11 +2538,16 @@ export function ProposalMaker({
                   className="min-h-11 w-full"
                 />
               </div>
-            ) : (
+            ) : offersWaiting.length > 0 ? null : (
               <p className="text-xs text-ink/55" data-quote-offer-door="none">
                 {cardOfferId ? 'Your offer is already in the card discount.' : 'No running offer of yours fits this quote.'}
               </p>
             )}
+            {offersWaiting.map((o) => (
+              <p key={o.id} className="text-xs text-ink/55" data-quote-offer-waits="">
+                {o.name.trim() || 'Your offer'} · counts once they pick the exact day.
+              </p>
+            ))}
           </div>
         </QuoteSection>
       ) : null}

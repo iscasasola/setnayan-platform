@@ -300,6 +300,9 @@ const PROPOSAL_NOTICE: Record<string, string> = {
   // 🧾 OWN-01: a "first N couples" offer is used up once N other couples have it on their quote.
   proposal_offer_taken:
     'An offer on this quote was for the first clients only, and they already have it. Take the offer off, then send — nothing was sent.',
+  // 📅 An early-bird or season offer counts once the hosts have picked the exact day (owner 2 Jan 2027).
+  proposal_offer_day:
+    'An offer on this quote depends on the event day, and it does not fit the day they have now. Take the offer off, or ask them for the exact day — nothing was sent.',
   // 🧪 The demo rule (lib/demo-scope.ts) — the same sentences the rule itself uses, plus "nothing was sent".
   proposal_demo_shop: `${DEMO_SHOP_CANNOT_BE_BOOKED} Quotes from a demo shop go only to demo events — nothing was sent.`,
   proposal_demo_event: `${DEMO_EVENT_BOOKS_DEMO_SHOPS_ONLY} Nothing was sent.`,

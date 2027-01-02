@@ -240,11 +240,11 @@ test('8 · the camera’s pieces are where the approved prototype draws them (20
   assert.match(src, /<UploadLine note=\{justSaved \? 'Saved on phone' : null\}/);
   // Grid and Featuring your shots live in settings; the grid is remembered on the device.
   assert.match(src, /<CameraSettingsSheet\b[\s\S]{0,200}grid=\{grid\}\s*onGrid=\{toggleGrid\}/);
-  assert.match(src, /feature=\{seat \? null : \{ hosts: eventName, share: sharePublicly,/);
+  assert.match(src, /feature=\{seat \? null : \{ hosts: hostsName, share: sharePublicly,/);
   assert.match(src, /localStorage\.setItem\(PAPIC_GRID_STORAGE_KEY/, 'the grid is not remembered on the device');
   const sheet = read('app/papic/guest/_components/camera-settings-sheet.tsx');
   assert.match(sheet, /<FeaturingControls\s+hosts=\{feature\.hosts\}/);
-  assert.match(read('app/papic/guest/_components/share-ask.tsx'), /\{share \? `\$\{hosts\} can feature them` : 'Private'\}/);
+  assert.match(read('app/papic/guest/_components/share-ask.tsx'), /\{share \? `\$\{openingASentence\(hosts\)\} can feature them` : 'Private'\}/);
 });
 
 test('9 · My shots opens IN PLACE — a sheet over the camera, never a new page', async () => {

@@ -28,9 +28,9 @@ const taskRow = (over: Record<string, unknown>) => {
 
 test('1 · a task on Today opens its place, or says what to do', () => {
   assert.deepEqual(taskRow({ place: checklistItemHref('E1', 'debut_budget') }).door, { label: 'Open Budget', href: '/dashboard/E1/budget' });
-  const court = taskRow({ note: checklistItemNote('debut_court') });
+  const court = taskRow({ note: checklistItemNote('debut_confirm_treasures') });
   assert.equal(court.door, undefined);
-  assert.match(court.say ?? '', /^Write your 18 of each/);
+  assert.match(court.say ?? '', /^Check each Treasure/);
   // A step the hosts wrote themselves has neither, and keeps the plan's own address.
   const own = taskRow({});
   assert.equal(own.door, undefined);

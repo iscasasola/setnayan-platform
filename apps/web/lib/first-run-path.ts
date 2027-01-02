@@ -42,9 +42,10 @@ export function firstRunStepNumber(place: FirstRunPlace): number {
   return 3 + Math.max(0, Math.min(2, place.index));
 }
 
-/** "Step 3 of 9" — each number through `formatCount`, the one way a count is printed. */
-export function firstRunStepWords(step: number, total: number): string {
-  return `Step ${formatCount(step)} of ${formatCount(total)}`;
+/** "Step 3 of 9" — each number through `formatCount`, the one way a count is printed. `total` null = the type isn't picked
+ *  yet, so the run's length isn't known: "Step 2" alone, never a 9 that turns into 5 on the next screen. */
+export function firstRunStepWords(step: number, total: number | null): string {
+  return total === null ? `Step ${formatCount(step)}` : `Step ${formatCount(step)} of ${formatCount(total)}`;
 }
 
 /** The wedding screen's step, or null for a screen that is not one of the run's three questions. */

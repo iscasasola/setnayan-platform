@@ -1543,6 +1543,7 @@ export async function EventDashboard({
       adminClient,
       eventVendors.map((v) => ({ id: v.marketplace_vendor_id, name: v.vendor_name })),
       event.event_date,
+      event.event_date_precision,
       now,
     ).catch(() => ({ priceChanges: [], availability: [] }));
     // The couple's money, from THE resolver — see the `budget:` slot below.

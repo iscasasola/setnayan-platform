@@ -37,6 +37,25 @@ export const DEFAULT_SHOTS: readonly string[] = [
   'Send-off',
 ];
 
+/** The list a shop starts from at any other event: nothing of a wedding in it, and nothing a quiet day wouldn't have. */
+export const PLAIN_SHOTS: readonly string[] = [
+  'The venue before guests arrive',
+  'Details (flowers, tables, invitation)',
+  'Arrivals',
+  'Family groupings',
+  'The main part of the program',
+  'Speeches',
+  'Guests at their tables',
+  'The whole group',
+  'Candid guest moments',
+  'The last moments',
+];
+
+/** The list a shop starts from: the wedding's own at a wedding, the plain one anywhere else or when the kind wasn't read. */
+export function startingShots(eventType: string | null | undefined): readonly string[] {
+  return eventType === 'wedding' ? DEFAULT_SHOTS : PLAIN_SHOTS;
+}
+
 /** One shot as the console holds it. `id` is the DB `item_id` once saved. */
 export type Shot = { id: string; label: string; done: boolean };
 

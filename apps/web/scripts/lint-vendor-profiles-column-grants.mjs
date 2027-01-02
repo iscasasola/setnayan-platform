@@ -73,6 +73,9 @@ const DENIED_IDENTITY_COLUMNS = new Set([
   // 20271320303985 (DECISION_LOG 2026-11-07 "FINDABLE UNTIL ITS FIRST INQUIRY"): WHICH ADMIN lifted a shop's find
   // lock is an internal audit fact (also in admin_audit_log), read by the service role only — never by the shop.
   'find_lock_lifted_by',
+  // 20271417500497: the renewal day as it was, kept while papers sent in time wait for Setnayan's answer. The server
+  // alone reads and writes it (`lib/papers-hold.server.ts`); the shop is told in words. Never granted, so nothing to revoke.
+  'renewal_held_due_at',
 ]);
 
 /**

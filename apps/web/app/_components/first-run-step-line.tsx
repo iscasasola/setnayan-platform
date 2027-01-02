@@ -1,4 +1,4 @@
-import { firstRunStepWords } from '@/lib/first-run-path';
+import { firstRunStepWords, WEDDING_RUN_TOTAL } from '@/lib/first-run-path';
 
 /**
  * 🧭 "STEP N OF 9" ABOVE A RUN CARD'S TITLE (guided first login, drawing `guided_first_login_2026-12-07` § The run:
@@ -9,8 +9,10 @@ import { firstRunStepWords } from '@/lib/first-run-path';
  * eyebrow words and the 4 px mulberry bar on the line colour. The numbers come from `lib/first-run-path.ts`, never
  * typed at a call site. Draws nothing for a step outside the run.
  */
-export function FirstRunStepLine({ step, total, className }: { step: number; total: number; className?: string }) {
-  if (!(step >= 1 && total >= step)) return null;
+export function FirstRunStepLine({ step, total, className }: { step: number; total: number | null; className?: string }) {
+  // The type isn't picked yet: the words say the step alone, and the bar is measured on the longest run, so it only moves on.
+  const outOf = total ?? WEDDING_RUN_TOTAL;
+  if (!(step >= 1 && outOf >= step)) return null;
   const words = firstRunStepWords(step, total);
   return (
     <div className={className} data-first-run-step={step} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -31,7 +33,7 @@ export function FirstRunStepLine({ step, total, className }: { step: number; tot
             width: '100%',
             background: 'var(--m-mulberry)',
             transformOrigin: '0 50%',
-            transform: `scaleX(${step / total})`,
+            transform: `scaleX(${step / outOf})`,
           }}
         />
       </span>

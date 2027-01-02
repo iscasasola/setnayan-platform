@@ -93,7 +93,7 @@ export function VerifySection({
   const submitted = verify.status === 'pending_review' || verify.status === 'in_review';
   const nothingToSend = verify.status === 'approved' && !verify.renewalOpen;
   // 🗓 Until then the page says when the new papers can come, and by when.
-  const opensOn = renewalOpensOn(verify.renewal?.dueAt);
+  const opensOn = verify.renewal?.held ? null : renewalOpensOn(verify.renewal?.dueAt);
   const newOnesFrom = opensOn ? `Your papers are in. Send your new ones here from ${formatLongDate(opensOn)} to ${deadlineLabel(verify.renewal!.dueAt!)}.` : null;
   // 📄 Papers renewal (approved design §3 · §6): the shop's state on top of the one upload place.
   const renewalCard = isVerified ? renewalPageCard(verify.renewal, submitted, new Date()) : null;

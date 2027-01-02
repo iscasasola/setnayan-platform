@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { vouchHasLapsed } from '@/lib/verification-bypass';
 import { stampLapsedPapers } from '@/lib/papers-lapse.server';
+import { readHeldShops, settleAllPapersHolds } from '@/lib/papers-hold.server';
 import {
   BADGE_REMINDER_DAYS,
   badgeLapsedCopy,
@@ -118,6 +119,13 @@ export async function runVerifiedBadgeDeadlineSweep(
   now: Date = new Date(),
 ): Promise<{ reminded: number; lapsed: number; vouchesSettled: number; papersLapsed: number }> {
   const admin = createAdminClient();
+  // 🕰 FIRST: papers sent in time wait for our answer (`lib/papers-hold.server.ts`). If that could not be settled,
+  // nobody is reminded or lapsed on a day that may be wrong, and the pass says it failed (the ledger keeps it; the
+  // next pass runs it all again).
+  if (!(await settleAllPapersHolds(now))) {
+    await settleLapsedVouches(admin, now);
+    throw new Error('the papers that wait for an answer could not be settled — nobody was lapsed; see [papers-hold] in the logs');
+  }
   const horizon = new Date(now.getTime() + BADGE_REMINDER_DAYS * DAY_MS).toISOString();
 
   // Every verified shop whose badge deadline is inside the window or past it.
@@ -133,12 +141,15 @@ export async function runVerifiedBadgeDeadlineSweep(
     console.error('[verified-badge-sweep] candidate read failed:', error.message);
     return { reminded: 0, lapsed: 0, vouchesSettled: 0, papersLapsed: await stampLapsedPapers(admin, now) };
   }
-  const profiles = (rows ?? []) as Array<{
+  const found = (rows ?? []) as Array<{
     vendor_profile_id: string;
     user_id: string | null;
     verification_state: string | null;
     next_renewal_due_at: string | null;
   }>;
+  // A held shop's date is a moved one and its papers are in: nothing is asked of it. Not read → nobody is told today.
+  const held = await readHeldShops(found.map((p) => p.vendor_profile_id));
+  const profiles = held === null ? [] : found.filter((p) => !held.has(p.vendor_profile_id));
 
   let reminded = 0;
   let lapsed = 0;

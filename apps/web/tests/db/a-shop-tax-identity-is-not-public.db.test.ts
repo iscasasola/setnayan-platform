@@ -101,6 +101,9 @@ const DENIED_LATER_CONTACT = ['contact_email', 'contact_phone'] as const;
  */
 const NEVER_GRANTED_FIND_LOCK = ['find_lock_lifted_by'] as const;
 
+/** The kept renewal day (20271417500497): read and written by the server only, so it was never granted. */
+const NEVER_GRANTED_KEPT_RENEWAL_DAY = ['renewal_held_due_at'] as const;
+
 /**
  * Columns a signed-in stranger MUST keep. Not decoration: this is the half
  * that keeps the marketplace working, and a missed GRANT does not blank one
@@ -341,7 +344,7 @@ test('EVERY non-denied column is still readable by `authenticated` — one at a 
       WHERE table_schema='public' AND table_name='vendor_profiles'
         AND NOT (column_name = ANY($1::text[]))
       ORDER BY column_name`,
-    [[...DENIED_TO_AUTHENTICATED, ...DENIED_LATER_CONTACT, ...NEVER_GRANTED_FIND_LOCK]],
+    [[...DENIED_TO_AUTHENTICATED, ...DENIED_LATER_CONTACT, ...NEVER_GRANTED_FIND_LOCK, ...NEVER_GRANTED_KEPT_RENEWAL_DAY]],
   );
   await reset();
   assert.ok(cols.rows.length > 50, `only ${cols.rows.length} non-denied columns — this is not vendor_profiles`);

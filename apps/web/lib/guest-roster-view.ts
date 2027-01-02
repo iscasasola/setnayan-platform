@@ -27,11 +27,13 @@
 
 import {
   countsTowardEvent,
+  EIGHTEENS,
   GROUP_CATEGORY_LABELS,
   guestDisplayName,
   guestStatusOption,
   SIDE_LABELS,
   SIDE_ORDER,
+  type GuestRole,
   type GuestRow,
   type RsvpStatus,
 } from '@/lib/guests';
@@ -458,6 +460,8 @@ export type RosterSection<G> = {
    * counted, never selected; a jump to the row that counts them.
    */
   jumps?: G[];
+  /** 🌹 A debut's Roses · Candles · Treasures (Role view): everyone holding the role, an extra role included. */
+  ofEighteen?: number;
 };
 
 /**
@@ -479,8 +483,23 @@ const ROLE_ICON: Partial<Record<RosterRoleBucket, SectionIcon>> = {
   secondary_sponsors: 'home',
   bearers_flower_girl: 'party',
   officiants: 'people',
+  debut_escorts: 'people',
+  debut_roses: 'party',
+  debut_candles: 'party',
+  debut_treasures: 'party',
+  godparents: 'home',
   guest: 'party',
 };
+
+/**
+ * 🌹 "12 of 18" — how many hold one of the debut's eighteens, whoever's heading they stand under (one guest may be a Rose
+ * and a Candle). Past eighteen nothing is said of it: the nineteenth is as welcome.
+ */
+function eighteensOf(grp: RosterRoleBucket, guests: readonly GuestRow[]): { ofEighteen?: number } {
+  const role = (Object.keys(EIGHTEENS) as GuestRole[]).find((r) => roleGroupOf(r) === grp);
+  if (!role) return {};
+  return { ofEighteen: guests.filter((g) => g.role === role || (g.extra_roles ?? []).includes(role)).length };
+}
 
 const RSVP_SECTIONS: readonly { status: RsvpStatus | 'to_invite'; label: string; icon: SectionIcon }[] = [
   // 🗣 The list's one set of words (seat plan 2a, item 7 — `GUEST_STATUS_WORDS`): the headings say what the headline says.
@@ -615,8 +634,8 @@ export function rosterSections(
     });
   }
 
-  const push = (key: string, label: string, mark: SectionMark, list: GuestRow[]) => {
-    if (list.length) out.push({ key: `${view}:${key}`, label, mark, guests: beside(list) });
+  const push = (key: string, label: string, mark: SectionMark, list: GuestRow[], more: Partial<RosterSection<GuestRow>> = {}) => {
+    if (list.length) out.push({ key: `${view}:${key}`, label, mark, guests: beside(list), ...more });
   };
 
   if (view === 'role') {
@@ -624,7 +643,7 @@ export function rosterSections(
     const byHost = (a: GuestRow, b: GuestRow) =>
       (rank.get(at(a).guest_id) ?? 0) - (rank.get(at(b).guest_id) ?? 0) || (rank.get(a.guest_id) ?? 0) - (rank.get(b.guest_id) ?? 0);
     for (const grp of ROLE_ORDER) {
-      push(grp, roleLabel(grp, facts.roleNames), { kind: 'icon', icon: ROLE_ICON[grp] ?? 'party' }, rest.filter((g) => isPlace(place(g), 'role', grp)));
+      push(grp, roleLabel(grp, facts.roleNames), { kind: 'icon', icon: ROLE_ICON[grp] ?? 'party' }, rest.filter((g) => isPlace(place(g), 'role', grp)), eighteensOf(grp, guests));
       // 👥 "Guests of [Role]" — right after the role: the +1s its holders bring who have no role of their own (counted),
       // then those who do (jump rows, counted in their own role). Shown only when it counts someone.
       const counted = rest.filter((g) => isPlace(place(g), 'guests_of', grp)).sort(byHost);

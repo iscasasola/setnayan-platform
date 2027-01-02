@@ -7,12 +7,15 @@
  * never "no permit on file".
  * 🔒 lib/shop-permit-line.test.ts
  */
+import { CHECKING_PAPERS } from './papers-hold';
 import { badgeDeadline, deadlineLabel, type BadgeFacts } from './verified-badge';
 import { inDaysWords } from '@/lib/format-number';
 
 export type PermitLine = { line: string; badge: { tone: 'ok' | 'wait' | 'quiet'; word: string } | null };
 
-export function shopPermitLine(facts: BadgeFacts | null, now: Date = new Date()): PermitLine {
+/** `held`: its papers were sent in time and wait on us (`lib/papers-hold.ts`); the date on the row is a moved one, never printed. */
+export function shopPermitLine(facts: BadgeFacts | null, now: Date = new Date(), held = false): PermitLine {
+  if (held) return { line: CHECKING_PAPERS, badge: { tone: 'wait', word: 'With Setnayan' } };
   if (facts === null) return { line: 'Couldn’t read your permit date just now', badge: null };
   const due = facts.next_renewal_due_at ?? null;
   const d = badgeDeadline(facts, now);

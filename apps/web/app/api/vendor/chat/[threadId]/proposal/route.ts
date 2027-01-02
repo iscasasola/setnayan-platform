@@ -32,6 +32,7 @@ const STATUS_BY_CODE: Record<SendProposalError, number> = {
   demo_scope: 422,
   // 🧾 a "first N couples" offer on the quote is already used up (OWN-01) — nothing was sent.
   offer_taken: 409,
+  offer_day: 409,
   failed: 500,
 };
 

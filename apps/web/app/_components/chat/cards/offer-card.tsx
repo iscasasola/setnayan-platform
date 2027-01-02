@@ -268,7 +268,7 @@ export function DroppedOfferCard({
             {offerTakesWords(preview.version.fit, reachedLabels)}
           </p>
         ) : null}
-        {waitsForTheDay ? <p className="text-[14px] text-ink/70" data-offer-card-waits="">{OFFER_WAITS_FOR_THE_DAY}</p> : null}
+        {waitsForTheDay ? <p className="text-sn-base text-ink/70" data-offer-card-waits="">{OFFER_WAITS_FOR_THE_DAY}</p> : null}
         {st.k === 'open' && d.goodUntil ? <p className="text-[13px] text-ink/60">{goodUntilWords(d.goodUntil, today)}</p> : null}
 
         {st.k === 'applied' ? (

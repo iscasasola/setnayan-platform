@@ -943,6 +943,8 @@ const ENTRY_CALLERS: Record<string, { folds: string[]; readsNoPrice: string[] }>
 const NOT_A_PRICE_SHOWN: Record<string, string> = {
   'app/dashboard/[eventId]/_components/vendor-itemization-card.tsx':
     'asks whether a price is stored at all, to say "No price set yet" (₱0 is a price) — the amounts it draws come from the budget’s own total',
+  'lib/supplier-card-before-booking.ts':
+    'an ESTIMATE, before any booking: the hosts’ own figure for a supplier who isn’t booked, drawn as “estimate” and never as a total. Nothing is agreed yet, so no agreed change exists; a booked or ended supplier leaves this function first',
   'lib/agreed-price.server.ts': 'asks whether a booking has a price at all, to say if it stands — no amount leaves it',
   'lib/booking-cancel-refusal.ts':
     'asks whether money moved before a booking is taken back; the money read brings the headline along and nothing here looks at it',

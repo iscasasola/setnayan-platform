@@ -87,7 +87,7 @@ import {
   guestInitials,
   guestRoleLabel,
   RSVP_LIST_WORDS,
-  GUEST_STATUS_WORDS,
+  guestStatusWords,
   guestStatusOption,
   RSVP_ROW_WORDS,
   SIDE_LABELS,
@@ -285,6 +285,8 @@ export type GuestsScreenProps = {
   replyAsk?: boolean;
   /** `?gshow=requests` — open on the requests. */
   initialAsking?: boolean;
+  /** The hosts locked the list (`guestListIsClosed`): guests can no longer reply, so nobody is nudged for an answer. */
+  listLocked?: boolean;
   /** 🪪 People whose printed word waits on Woman or Man (`needsWomanOrMan`) — the List's "N people need…" row. */
   titlesWaiting?: TitleWaitingPerson[];
   /** The map's root — the couple's names. */
@@ -341,6 +343,8 @@ export type GuestsScreenProps = {
   viewOnly?: boolean;
   /** ✉ May the viewer send invitations (`maySendInvitations`)? No: the counts stay, the doors to the send run go. */
   sendsInvites?: boolean;
+  /** The celebration is over: the list is a record, and nobody is asked to invite or nudge (walk, 2 Jan 2027). */
+  finished?: boolean;
   /**
    * ⇅ R4 slice 1 · the ONE Show · Group by · Sort the address asked for (`?gshow=` · `?ggroup=` · `?gsort=`, parsed by
    * `parseGuestsFilter`) — shared by the carousel's count doors, the List, the Map, and the Show of Seats and March.
@@ -424,6 +428,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     requestsInPlace = false,
     replyAsk = false,
     initialAsking = false,
+    listLocked = false,
     titlesWaiting = [],
     rootLabel,
     initialQuery = '',
@@ -437,7 +442,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
     tablesMeasured = true,
     roleSetKey = null,
     viewOnly = false,
-    sendsInvites = true,
+    sendsInvites: maySend = true,
+    finished = false,
     filter: filterAsked = NO_GUESTS_FILTER,
   } = live;
   /* 🗂 R4 · THE VIEW IS A CLIENT SWITCH (owner 2026-10-29, *"as smooth as possible with fastest load and fewest
@@ -531,6 +537,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const makerView = isGuestsMakerView(gview);
   // 🔒 Nothing that writes is offered while this is the phone's old copy OR the viewer may only look.
   const writesOff = copy !== null || viewOnly;
+  const sendsInvites = maySend && !finished;
   // ⚙ Guests settings — opened by the ⚙ in place; a link (`?settings=1&row=…`) opens it with the page. Closing drops
   // the link's words from the address without a navigation, so Back does not reopen it and nothing redraws.
   const [settingsOpen, setSettingsOpen] = useState(settingsAsked);
@@ -626,6 +633,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     () => ({
       roleNames,
       hasSides,
+      finished,
       groupsOf: (id) => groupsByGuest[id] ?? [],
       tableOf: (id) => tableByGuest[id] ?? null,
       songsOf: (id) => songsByGuest[id] ?? [],
@@ -636,7 +644,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       },
       guestById: (id) => rosterById.get(id),
     }),
-    [roleNames, hasSides, groupsByGuest, tableByGuest, songsByGuest, companions, rosterById, standIns, standingIn],
+    [roleNames, hasSides, finished, groupsByGuest, tableByGuest, songsByGuest, companions, rosterById, standIns, standingIn],
   );
 
   // ── The query: typed into an UNCONTROLLED box, read 250 ms after the last key.
@@ -1365,7 +1373,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     ] as const
   )
     .filter((h) => h.value > 0)
-    .map((h) => ({ ...h, word: GUEST_STATUS_WORDS[h.f] }));
+    .map((h) => ({ ...h, word: guestStatusWords(finished)[h.f] }));
   /** 🔢 What each Show option leaves, said beside it (item 7) — the headline's counts (`rosterStats` of the picked part)
       and "No seat yet" by its own filter rule, so the option and the headline can never disagree. */
   const partRoster = invitedKey && invitedModel ? roster.filter((g) => invitedKeyMatches(g, invitedKey, invitedModel)) : roster;
@@ -1439,7 +1447,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       </Link>
     ) : null;
   const sendAction: ReactNode =
-    sendDoor ? (
+    finished ? null : sendDoor ? (
       sendInNeedsYou ? null : sendDoor
     ) : stats.toInvite > 0 ? (
       /* 👁 A look-only helper is offered no send — but still told how many are left to invite. */
@@ -1738,6 +1746,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       onFilter={pickFilter}
       hasSides={hasSides}
       seats={tables.length > 0}
+      finished={finished}
       showCounts={showCounts}
       plus={
         plusTally.named + plusTally.unnamed > 0
@@ -1776,6 +1785,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     filter,
     onFilter: setFilter,
     hasSides,
+    finished,
     mark: 'data-thumb-arrange',
     word: true,
     label: 'Show, group or add',
@@ -2269,11 +2279,11 @@ export function GuestsScreen(props: GuestsScreenProps) {
       {empty && !q ? <Handed>{empty}</Handed> : null}
       {needsYouOn ? (
         <GuestsNeedsYou
-          toInvite={needToInvite.map(needRow)}
-          noReply={needNoReply.map(needRow)}
+          toInvite={finished ? [] : needToInvite.map(needRow)}
+          noReply={finished ? [] : needNoReply.map(needRow)}
           asking={requests > 0 ? { count: requests, href: `/dashboard/${eventId}/guests/claims`, onOpen: requestsInPlace ? openAsking : null } : null}
           sendAction={sendDoor}
-          nudgeHref={writesOff ? null : sendRunHref(eventId, needNoReply.map((g) => g.guest_id))}
+          nudgeHref={writesOff || listLocked ? null : sendRunHref(eventId, needNoReply.map((g) => g.guest_id))}
           onSeeAll={pickReply}
           onOpen={openCard}
         />
@@ -2294,6 +2304,13 @@ export function GuestsScreen(props: GuestsScreenProps) {
         <div className={`${styles.lab} ${styles.found}`} data-search-found="" aria-live="polite">
           <Count value={visible.length} id="gs-found" /> found
         </div>
+      ) : null}
+      {/* 🪑 "No seat yet" with nobody in it: said, never a blank page (all seated by "Seat everyone for me" left the list
+          empty with no word, 1 Jan 2027). */}
+      {replyFilter === 'noseat' && !q && !empty && visible.length === 0 ? (
+        <p className={styles.empty} data-everyone-seated="">
+          {shownStats.yes > 0 ? 'Everyone who is coming has a seat.' : 'Nobody has said yes yet.'}
+        </p>
       ) : null}
       {(empty && !q ? [] : sections).map((sec) => {
         const opened = isOpen(sec.key);
@@ -2383,6 +2400,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
                     <GuestRowLine
                       key={g.guest_id}
                       g={g}
+                      finished={finished}
                       plusWords={pw}
                       hostLink={hostLink}
                       onJump={(id) => jumpTo([{ id }])}
@@ -2555,7 +2573,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
             {setup && !editingSeats && !onPlan ? (
               <MenuSettingsButton menu="guests" open={settingsOpen} onOpenChange={openSettings} tour="guests-setup">
                 {props.info ? (
-                  <div className="flex min-h-11 items-center justify-between gap-3" data-guests-info="">
+                  <div className="flex min-h-11 items-center justify-between gap-3 px-4" data-guests-info="">
                     <span className="text-sn-base text-ink">Help with this page</span>
                     {props.info}
                   </div>

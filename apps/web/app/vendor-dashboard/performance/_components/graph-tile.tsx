@@ -90,7 +90,9 @@ export function GraphCard({ g, control, figure }: { g: GraphSpec; control: React
   const door = g.state === 'ok' && g.rec ? { label: g.rec.ctaLabel, href: g.rec.ctaHref } : g.door;
   return (
     <>
-      <Reanimate className="ag-card">
+      {/* `still`: with reduced motion a card shows its final picture at once (owner-approved 6 Nov 2026) — it never waits,
+          see-through, to be noticed in view. */}
+      <Reanimate className="ag-card" still>
         <div className="ag-card-in" data-graph={g.k} data-graph-state={g.state}>
           <button
             type="button"

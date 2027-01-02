@@ -330,6 +330,10 @@ export type PortfolioSelectFacts = {
   refByUrl: Readonly<Record<string, string>>;
   filed: Readonly<Record<string, { eventId: string; name: string }>> | null;
   targets: readonly MoveTarget[];
+  /** The shop the page was drawn for; the save compares it. */
+  shopId?: string;
+  /** False for somebody who adds and moves photos and deletes none. Absent = the owner's view. */
+  mayDelete?: boolean;
   lab?: boolean;
 };
 

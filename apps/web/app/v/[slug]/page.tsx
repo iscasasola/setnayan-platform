@@ -2893,7 +2893,7 @@ export async function renderVendorBySlug({
       {favoritesCount >= FAVORITES_MIN_DISPLAY ? (
         <p
           className="inline-flex w-fit items-center gap-1.5 rounded-full border border-ink/15 bg-cream px-2.5 py-0.5 text-[11px] text-ink/70"
-          title={`Saved by ${formatCount(favoritesCount)} couples on Setnayan.`}
+          title={`Saved by ${formatCount(favoritesCount)} people on Setnayan.`}
         >
           <Heart aria-hidden className="h-3.5 w-3.5 fill-mulberry/70 text-mulberry" strokeWidth={1.75} />
           <span className="font-medium text-ink">{formatCount(favoritesCount)}</span>

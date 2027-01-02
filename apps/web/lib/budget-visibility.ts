@@ -60,10 +60,15 @@ export type BudgetVisibility = {
    * case that earns the Denied state. A plain read failure is not this.
    */
   refusedDelegate: boolean;
+  /**
+   * True only when we KNOW this reader's seat has Suppliers closed: every read of a supplier comes back empty for them, so
+   * a ₱0 or a "nobody" is not a fact. They read `SUPPLIERS_NOT_SHARED` instead. A read that failed is never this.
+   */
+  suppliersClosed: boolean;
 };
 
 /** The couple see and set their own money, always. */
-const COUPLE: BudgetVisibility = { mayRead: true, mayEdit: true, refusedDelegate: false };
+const COUPLE: BudgetVisibility = { mayRead: true, mayEdit: true, refusedDelegate: false, suppliersClosed: false };
 
 /**
  * The pure verdict. Both inputs carry a third state on purpose:
@@ -86,12 +91,13 @@ export function budgetVisibilityFor(input: {
   // the surface exactly as it is today. Only an ANSWERED delegate row refuses.
   if (delegatePermissions === undefined || delegatePermissions === null) return COUPLE;
   const level: AreaLevel = resolveAreaLevel(delegatePermissions, 'budget');
-  if (level === null) return { mayRead: false, mayEdit: false, refusedDelegate: true };
+  const suppliersClosed = resolveAreaLevel(delegatePermissions, 'vendors') === null;
+  if (level === null) return { mayRead: false, mayEdit: false, refusedDelegate: true, suppliersClosed };
   // 🔒 'view' NEVER becomes 'edit'. The locked D1 rule — "budget never exceeds
   // view in V1" — is stated in both the SQL function's own comment and
   // `resolveAreaLevel`'s docblock. A delegate holding checkout reads the
   // target; nobody but the couple moves it.
-  return { mayRead: true, mayEdit: false, refusedDelegate: false };
+  return { mayRead: true, mayEdit: false, refusedDelegate: false, suppliersClosed };
 }
 
 /**

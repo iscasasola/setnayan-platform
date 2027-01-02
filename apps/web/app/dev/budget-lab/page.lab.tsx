@@ -106,6 +106,7 @@ export default async function BudgetLabPage({
       door: onSetnayan ? 'amount_to_pay' : 'log',
       amountToPayHref: depositStepHref(E, row.vendorId),
       chat: onSetnayan ? { kind: 'thread' } : { kind: 'link', href: `/dashboard/${E}/messages` },
+      pricedForGuests: null,
     };
   }
 
@@ -131,7 +132,7 @@ export default async function BudgetLabPage({
         supplierExtras: Object.fromEntries(
           (buildBudgetList(film).suppliers ?? []).map((row) => [
             row.vendorId,
-            { payments: [], door: 'log' as const, amountToPayHref: depositStepHref(E, row.vendorId), chat: { kind: 'link' as const, href: `/dashboard/${E}/messages` } },
+            { payments: [], door: 'log' as const, amountToPayHref: depositStepHref(E, row.vendorId), chat: { kind: 'link' as const, href: `/dashboard/${E}/messages` }, pricedForGuests: null },
           ]),
         ),
         categories: costCategoryOptions('wedding'),
@@ -198,7 +199,7 @@ export default async function BudgetLabPage({
 /** Due next, as the page builds it (`pickDueNext` over the lab's ledger). */
 function labDue(money: EventMoney): DueNextView {
   return {
-    rows: pickDueNext(money.lines),
+    rows: pickDueNext(money),
     overduePhp: money.due.overduePhp,
     dueSoonPhp: money.due.dueSoonPhp,
     windowDays: TRIGGER_THRESHOLDS.paymentDueWindowDays,

@@ -2,7 +2,9 @@
 
 import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { resolveShopPageEditor, writeShopPage } from '@/lib/shop-page-edit.server';
-import { DRAWN_FOR_SHOP } from '@/lib/shop-page-editor';
+import { fileCorrectionRequest } from '@/lib/correction-request.server';
+import { commitPortfolio } from '@/lib/shop-portfolio-commit.server';
+import { CORRECTIONS_ARE_ASKED_BY, DRAWN_FOR_SHOP, SHOP_PAGE_NOT_YOURS } from '@/lib/shop-page-editor';
 import { parseVenueSize } from '@/lib/venue-size';
 import { shopPath } from '@/lib/shop-address';
 import { DEFAULT_LOGO_FRAME, formCarriesLogoFrame, logoFrameColumns, logoNeedsQrScan, readLogoFrameFromForm } from '@/lib/open-shop-logo';
@@ -345,7 +347,7 @@ function parseServices(
  * same parse helpers apply.
  */
 /** What a portfolio save added. No charge since 2026-11-23 (owner: the portfolio cap is dropped — storage only). */
-export type PortfolioSaved = { added: number };
+export type PortfolioSaved = { added: number; /** Left out by somebody who takes no photos away: still there. */ kept: number; /** Taken away by somebody else meanwhile: not put back. */ gone: number; /** Added by somebody else meanwhile. */ others: number };
 export type FieldSaveResult =
   | {
       ok: true;
@@ -403,8 +405,8 @@ const GALLERY_MEDIA_FIELDS = new Set(['portfolio', 'gallery_videos', 'portfolio_
 /** Fields that are not identity at all — the verified-lock never applies (the Portfolio's own section order). */
 const NOT_IDENTITY_FIELDS = new Set(['portfolio_order']);
 
-/** The Portfolio's own order and video links: saved by whoever edits the shop's page, not by its owner alone. */
-const PAGE_PROFILE_FIELDS = new Set(['portfolio_order', 'gallery_videos']);
+/** The Portfolio — its photos, its order and its video links: saved by whoever edits the shop's page, not by its owner alone. */
+const PAGE_PROFILE_FIELDS = new Set(['portfolio', 'portfolio_select', 'portfolio_order', 'gallery_videos']);
 
 const badSinceYear = () => `Enter a year from ${SINCE_FLOOR} to ${new Date().getFullYear()}.`;
 
@@ -655,6 +657,8 @@ export async function updateVendorProfileField(
             vendor_profile_id?: string;
           }
         | null;
+      // Without the row there is no list to keep: an unread page is never written.
+      if (!tr?.vendor_profile_id) return { ok: false, error: PORTFOLIO_SAVE_FAILED };
       // SEC-1: same pinning as the full-profile save. Same fail-closed reasoning —
       // `vendor_profile_id` is the PK of this user's own row, so a missing id pins nothing.
       // ⏳ An event-album photo reaches the page ONLY through the guests' 7-day notice (owner 2026-10-03) — a save
@@ -670,26 +674,25 @@ export async function updateVendorProfileField(
       if (toScan.length > 0 && (await vendorQrGuardRejects(toScan))) {
         return { ok: false, error: VENDOR_QR_MEDIA_ERROR };
       }
-      // 📸 ONE STEP, NO CHARGE: `shop_portfolio_commit` writes `portfolio_r2_keys` (owner-only, under the shop row's
+      // 📸 ONE STEP, NO CHARGE: `shop_portfolio_commit` writes `portfolio_r2_keys` (under the shop row's
       // lock). Since 2026-11-23 there is no free room and no wallet charge — the portfolio cap is dropped and storage is
       // the only limit (owner: *"Yes, drop it"*); `/api/upload` checked the storage before the bytes moved.
-      const commit = await supabase.rpc('shop_portfolio_commit', {
-        p_vendor_profile_id: shopId,
-        p_refs: refs,
-        p_spend_ref: `portfolio:${randomUUID()}`,
-      });
-      const answer = (commit.data ?? null) as { status?: string } | null;
-      if (commit.error || !answer?.status) {
-        console.error('[supabase-error] app/vendor-dashboard/actions.ts · rpc:shop_portfolio_commit', commit.error);
+      // 👀 What the page showed goes with it (`lib/shop-portfolio-commit.server.ts`).
+      const seen = formData.get('portfolio_seen_sent') === '1' ? formData.getAll('portfolio_seen').map(String).filter(Boolean) : null;
+      const answer = await commitPortfolio(supabase, shopId, refs, `portfolio:${randomUUID()}`, seen);
+      if (!answer.status) {
+        console.error('[supabase-error] app/vendor-dashboard/actions.ts · rpc:shop_portfolio_commit', answer.error);
         return { ok: false, error: PORTFOLIO_SAVE_FAILED };
       }
       if (answer.status === 'not_owner') {
-        return { ok: false, error: 'Only the shop owner can change the portfolio.' };
+        return { ok: false, error: SHOP_PAGE_NOT_YOURS };
       }
       if (answer.status !== 'ok' && answer.status !== 'duplicate') {
         return { ok: false, error: PORTFOLIO_SAVE_FAILED };
       }
-      portfolioSaved = { added: toScan.length };
+      // One this page already showed isn't new: somebody took it away meanwhile (`gone`).
+      const shown = new Set(seen ?? []);
+      portfolioSaved = { added: toScan.filter((r) => !shown.has(r)).length, kept: answer.kept, gone: answer.gone, others: answer.others };
       // The commit already wrote the column; the shared update below only stamps `updated_at`.
       patch = {};
       // Repost-watch: hash the gallery post-write (cron-free, self-swallowing).
@@ -707,10 +710,10 @@ export async function updateVendorProfileField(
     }
     case 'portfolio_select': {
       // ✋ MOVE TO GROUP · DELETE ON MANY PORTFOLIO PHOTOS (owner 3 Dec 2026; DECISION_LOG "OWNER — PORTFOLIO DELETE /
-      // MOVE RULE"). Owner-only like the gallery save above (the active-shop gate ran first). The picked list is a wish:
+      // MOVE RULE"). The gate ran first; Delete is the owner's and a Shop Manager's. The picked list is a wish:
       // `runPortfolioSelect` reads what THIS shop holds, keeps every photo filed into a client's event files, and
       // writes through the gallery's and the card maker's own paths.
-      const r = await runPortfolioSelect(supabase, shopId, formData);
+      const r = await runPortfolioSelect(supabase, shopId, formData, { mayDelete: pageEditor?.ok === true && pageEditor.manages });
       if (!r.ok) return { ok: false, error: r.error };
       pickedAnswer = r.picked;
       // The writes are done; the shared update below only stamps `updated_at`.
@@ -866,10 +869,12 @@ export async function requestProfileCorrection(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in again.' };
   // 🔀 THE SHOP IS THE ACTIVE ONE (lib/active-shop.ts) — never "the shop whose owner I am": an account that
-  // switched shops in the avatar sheet must save to the shop on screen. Owner-only, as the write policy is.
-  const shopAuth = await resolveOwnedActiveShop(supabase, user.id);
-  if (!shopAuth.ok) return { ok: false, error: shopAuth.error };
-  const shopId = shopAuth.vendorProfileId;
+  // switched shops in the avatar sheet must save to the shop on screen. The owner and a Shop Manager ask; Marketing,
+  // who edits the page, does not.
+  const by = await resolveShopPageEditor(supabase, user.id);
+  if (!by.ok) return { ok: false, error: by.error === SHOP_PAGE_NOT_YOURS ? CORRECTIONS_ARE_ASKED_BY : by.error };
+  if (!by.manages) return { ok: false, error: CORRECTIONS_ARE_ASKED_BY };
+  const shopId = by.vendorProfileId;
 
   const fieldKey = formData.get('field_key');
   if (!isLockedIdentityFieldKey(fieldKey)) {
@@ -905,13 +910,14 @@ export async function requestProfileCorrection(
   }
 
   // Own profile + a display snapshot of the current value for the admin queue.
-  const { data: profRow, error: profErr } = await supabase
+  // The owner's own view opens for the owner alone; for a Shop Manager the server reads the gate's shop.
+  const { data: profRow, error: profErr } = await (by.owned ? supabase : createAdminClient())
     // `vendor_profiles_self` (migration 20271217955839), never the table: the
     // projection below names `business_owner_name`, which is off
     // `authenticated`'s column allowlist, and PostgREST refuses the WHOLE query
     // over one denied column — so on the table every correction request would
     // fail with "Vendor profile not found".
-    .from('vendor_profiles_self')
+    .from(by.owned ? 'vendor_profiles_self' : 'vendor_profiles')
     // ⚠ EVERY KEY IN `LOCKED_IDENTITY_FIELD_KEYS` MUST BE IN THIS SELECT. The
     // snapshot below reads `prof[fieldKey]`, so a key that is missing here
     // silently records `current_value = null` — the admin then reviews "change
@@ -946,14 +952,13 @@ export async function requestProfileCorrection(
     if (hold.state === 'held') filedNote = note ? `${ITS_MY_BUSINESS_NOTE}\n\n${note}` : ITS_MY_BUSINESS_NOTE;
   }
 
-  const { error } = await supabase.from('vendor_correction_requests').insert({
-    vendor_profile_id: prof.vendor_profile_id,
-    field_key: fieldKey,
-    current_value: currentValue,
-    requested_value: requestedValue ? requestedValue.slice(0, 2000) : null,
+  const filed = await fileCorrectionRequest(supabase, by, {
+    fieldKey,
+    currentValue,
+    requestedValue: requestedValue ? requestedValue.slice(0, 2000) : null,
     note: filedNote ? filedNote.slice(0, 1000) : null,
   });
-  if (error) {
+  if (!filed) {
     // Pre-migration table-missing lands here too — friendly, non-technical.
     return {
       ok: false,

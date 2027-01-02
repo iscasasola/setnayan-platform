@@ -20,7 +20,8 @@
  */
 import { ownTimesNoticeWords } from './supplier-own-times';
 import { TIME_TBA, chaptersFromBlocks, clockWords, findTaskClashes, wallDay, type Chapter, type MomentLike, type TaskRow } from '@/lib/schedule-chapters';
-import { plannedInstant } from '@/lib/run-of-show';
+import { deriveRunOfShow, partsAhead, plannedInstant, type RunOfShowBlock, type RunState } from '@/lib/run-of-show';
+import { blocksWithAClock } from '@/lib/supplier-schedule';
 
 /** One stored block, as the widget reads it — chapters and their moments in ONE read (`HOME_SCHEDULE_FIELDS`). */
 export type HomeScheduleBlock = {
@@ -32,6 +33,10 @@ export type HomeScheduleBlock = {
   location: string | null;
   spot: string | null;
   responsible_vendor_ids?: string[] | null;
+  time_tba?: boolean | null;
+  run_state?: RunState | null;
+  actual_start_at?: string | null;
+  sort_order?: number | null;
 } & Record<string, unknown>;
 
 /**
@@ -95,6 +100,15 @@ function placeOf(b: { location: string | null; spot: string | null }): string | 
   return b.location ?? b.spot ?? null;
 }
 
+/** The day as it is run: null until a part was started, then the running part and the parts after it. */
+function startedDay(blocks: readonly HomeScheduleBlock[]): { current: RunOfShowBlock | null; ahead: RunOfShowBlock[] } | null {
+  const parts = blocksWithAClock(blocks)
+    .filter((b): b is HomeScheduleBlock & { start_at: string } => b.start_at !== null)
+    .map((b): RunOfShowBlock => ({ ...b, run_state: b.run_state ?? 'upcoming', actual_start_at: b.actual_start_at ?? null, block_type: undefined }));
+  const day = deriveRunOfShow(parts);
+  return parts.length === 0 || day.notStarted ? null : { current: day.current, ahead: partsAhead(parts) };
+}
+
 /**
  * The event's blocks + what waits on the hosts → the widget's facts. `today` is the venue's day ("2026-12-12"): a line
  * on it says only its clock; any other day says "Sat, Nov 7 · 2:00 PM".
@@ -113,6 +127,11 @@ export function homeScheduleFrom(i: {
    * ("Prep · Thu, May 13" for a couple who picked June 19). Undated, a line says its clock only, never a day.
    */
   undated?: boolean;
+  /**
+   * ▶ The Day is open (`eventClockOf(event).theDayOpen`, the Schedule page's own gate). Then, once a part was started,
+   * now and next are the ones Schedule names (`deriveRunOfShow`) — never what the clock says should be on.
+   */
+  dayOpen?: boolean;
   /** 🕕 The supplier who last set their own times (`latestTimesSet`) — passed through to the card. */
   timesSet?: HomeScheduleFacts['timesSet'];
 }): HomeScheduleFacts {
@@ -127,6 +146,7 @@ export function homeScheduleFrom(i: {
     return wallDay(iso) === i.today ? clock : [dayWords(iso), clock].filter(Boolean).join(' · ');
   };
 
+  const run = i.dayOpen ? startedDay(i.blocks) : null;
   const now: HomeScheduleLine[] = [];
   const upcoming: Array<{ at: number; line: HomeScheduleLine }> = [];
   for (const c of chapters) {
@@ -166,9 +186,19 @@ export function homeScheduleFrom(i: {
   }
   upcoming.sort((a, b) => a.at - b.at);
   const firstAt = upcoming[0]?.at;
-  const next = upcoming.filter((u) => u.at === firstAt).map((u) => u.line);
+  let next = upcoming.filter((u) => u.at === firstAt).map((u) => u.line);
   const thenAt = upcoming.find((u) => u.at !== firstAt)?.at;
-  const then = thenAt === undefined ? [] : upcoming.filter((u) => u.at === thenAt).map((u) => u.line);
+  let then = thenAt === undefined ? [] : upcoming.filter((u) => u.at === thenAt).map((u) => u.line);
+  if (run) {
+    const line = (b: RunOfShowBlock): HomeScheduleLine => {
+      const own = i.blocks.find((x) => x.block_id === b.block_id)!;
+      return { chapterId: b.parent_block_id ?? b.block_id, k: b.label, v: [when(b.start_at), placeOf(own)].filter(Boolean).join(' · '), clock: clockWords(b.start_at) };
+    };
+    // No "until": the part's planned end says nothing once it runs by hand.
+    now.splice(0, now.length, ...(run.current ? [line(run.current)] : []));
+    next = run.ahead.slice(0, 1).map(line);
+    then = run.ahead.slice(1, 2).map(line);
+  }
 
   // ⚠ Clashes — every task placed on its moment and that moment's chapter (`findTaskClashes`, flagged never blocked).
   const byId = new Map(i.blocks.map((b) => [b.block_id, b]));

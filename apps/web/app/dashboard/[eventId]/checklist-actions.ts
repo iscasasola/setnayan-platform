@@ -17,11 +17,13 @@ import {
 import { checklistDefForEventType, GENERIC_EVENT_CHECKLIST_DEF } from '@/lib/checklist-event-type-defs';
 import { resolveProfile } from '@/lib/event-type-profile';
 import { specialtyRecommendations } from '@/lib/onboarding/specialty-recommendations';
-import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments } from '@/lib/booked-by-payment';
+import { boardIsTheCouples } from '@/lib/mood-board-palette-set';
 import {
   computeSatisfiedChecklistKeys,
   scheduleHasOwnBlocks,
   AUTO_COMPLETABLE_KEYS,
+  bookedCategoriesOf,
   type ChecklistSignals,
 } from '@/lib/checklist-autocomplete';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests';
@@ -75,11 +77,11 @@ export async function ensureChecklistSeeded(eventId: string): Promise<number> {
   // Which template keys + statuses does this event already have? (RLS read.)
   const { data: existingRows, error: existingErr } = await supabase
     .from('event_checklist_items')
-    .select('template_key, status')
+    .select('template_key, status, unticked_at')
     .eq('event_id', eventId);
   if (existingErr) console.error('[supabase-error] app/dashboard/[eventId]/checklist-actions.ts · from:event_checklist_items.select', existingErr);
   // Graceful skip if the table isn't here yet — the card simply won't render
-  // rather than crashing home.
+  // rather than crashing home. The same while `unticked_at` isn't here yet: nothing is ticked, the list stays as it is.
   if (existingErr) return 0;
 
   // Ceremony type drives the deterministic tailoring. A read error just means
@@ -152,14 +154,14 @@ export async function ensureChecklistSeeded(eventId: string): Promise<number> {
     ? buildSeedRows(eventId, [...filteredTemplate, ...filteredSuggestions], null) // per-type + captured-signal suggestions
     : buildChecklistSeed(eventId, ceremonyType, secondaryCeremonyType); // wedding / unset path
 
-  const rows = (existingRows ?? []) as { template_key: string | null; status: string }[];
+  const rows = (existingRows ?? []) as { template_key: string | null; status: string; unticked_at: string | null }[];
   const existingKeys = new Set(
     rows.map((r) => r.template_key).filter((k): k is string => k != null),
   );
-  // Tasks still open AND auto-completable — the only reason to run the reconcile.
+  // Tasks still open AND auto-completable — the only reason to run the reconcile. A tick the hosts took off stays off.
   const candidateAutoKeys = new Set(
     rows
-      .filter((r) => r.status === 'pending' && r.template_key != null)
+      .filter((r) => r.status === 'pending' && r.unticked_at === null && r.template_key != null)
       .map((r) => r.template_key as string)
       .filter((k) => AUTO_COMPLETABLE_KEYS.has(k)),
   );
@@ -236,11 +238,11 @@ async function reconcileChecklistCompletion(
       admin
         .from('events')
         .select(
-          'estimated_budget_centavos, estimated_pax, palette_finalized_at, monogram_custom_svg, monogram_uploaded_svg, date_status, guest_count_locked_at, event_date, date_candidates, date_months, date_window_start',
+          'estimated_budget_centavos, estimated_pax, role_palette, moodboard_theme_name, venue_name, venue_address, std_film_venue_name, monogram_custom_svg, monogram_uploaded_svg, date_status, guest_count_locked_at, event_date, date_candidates, date_months, date_window_start',
         )
         .eq('event_id', eventId)
         .maybeSingle(),
-      admin.from('event_vendors').select('category, status').eq('event_id', eventId),
+      admin.from('event_vendors').select(`vendor_id, category, category_key, status, marketplace_vendor_id, manual_vendor_id, ${BOOKED_BY_PAYMENT_EMBED}`).eq('event_id', eventId),
       // Not the hosts' own names: sign-up writes those, so they are no guest list yet.
       admin.from('guests').select('event_id', { count: 'exact', head: true }).eq('event_id', eventId).is('deleted_at', null).not('role', 'in', HOSTS_OWN_ROLES_FILTER).neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null),
       admin
@@ -257,7 +259,11 @@ async function reconcileChecklistCompletion(
     const ev = (evRes.data ?? {}) as {
       estimated_budget_centavos?: number | null;
       estimated_pax?: number | null;
-      palette_finalized_at?: string | null;
+      role_palette?: unknown;
+      moodboard_theme_name?: string | null;
+      venue_name?: string | null;
+      venue_address?: string | null;
+      std_film_venue_name?: string | null;
       monogram_custom_svg?: string | null;
       monogram_uploaded_svg?: string | null;
       date_status?: string | null;
@@ -267,10 +273,9 @@ async function reconcileChecklistCompletion(
       date_months?: string[] | null;
       date_window_start?: string | null;
     };
-    const vendors = (vendorsRes.data ?? []) as { category: string; status: string | null }[];
-    const confirmed = new Set<string>(CONFIRMED_VENDOR_STATUSES as readonly string[]);
-    const confirmedCategories = new Set<string>(
-      vendors.filter((v) => v.status != null && confirmed.has(v.status)).map((v) => v.category),
+    // One added by hand and paid is booked, as My list says it: worked out here, never stored (`lib/booked-by-payment.ts`).
+    const confirmedCategories = bookedCategoriesOf(
+      withEmbeddedPayments((vendorsRes.data ?? []) as unknown as Array<{ category: string; category_key: string | null } & Parameters<typeof withEmbeddedPayments>[0][number]>),
     );
     const paperwork = (paperworkRes.data ?? []) as {
       document_type: string;
@@ -288,7 +293,8 @@ async function reconcileChecklistCompletion(
       guestListFinal: ev.guest_count_locked_at != null,
       seatingStarted: (tableRes.count ?? 0) > 0,
       scheduleStarted: scheduleHasOwnBlocks(((scheduleRes.data ?? []) as { created_at: string }[]).map((b) => b.created_at)),
-      paletteFinalized: ev.palette_finalized_at != null,
+      ownLookSaved: boardIsTheCouples(ev.role_palette) || Boolean(ev.moodboard_theme_name?.trim()),
+      placeWritten: [ev.venue_name, ev.venue_address, ev.std_film_venue_name].some((w) => Boolean(w?.trim())),
       monogramSet: !!ev.monogram_custom_svg || !!ev.monogram_uploaded_svg,
       marriageLicenseReceived: isReceived((t) => t === 'marriage_license'),
       psaReceived: isReceived((t) => t.startsWith('psa') || t.startsWith('cenomar')),
@@ -303,12 +309,14 @@ async function reconcileChecklistCompletion(
     );
     if (satisfied.length === 0) return 0;
 
-    // Flip only still-pending matching rows; the DB trigger stamps completed_at.
+    // Flip only still-pending matching rows nobody took a tick off, in ONE update: the DB trigger gives them one and the
+    // same completed_at, which is how Today knows a catch-up from a task done just now (`doneOneByOne`).
     const { data: updated, error } = await admin
       .from('event_checklist_items')
       .update({ status: 'done' })
       .eq('event_id', eventId)
       .eq('status', 'pending')
+      .is('unticked_at', null)
       .in('template_key', satisfied)
       .select('item_id');
     if (error) console.error('[supabase-error] app/dashboard/[eventId]/checklist-actions.ts · from:event_checklist_items.update', error);

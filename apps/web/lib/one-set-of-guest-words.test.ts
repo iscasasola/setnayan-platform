@@ -13,9 +13,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GUEST_STATUS_WORDS, guestStatusOption } from './guests';
-import { GUESTS_SHOW } from './guests-filter';
-import { replyFilterMatches, rosterStats } from './guest-roster-view';
+import { GUEST_STATUS_WORDS, guestStatusOption, guestStatusWords, type GuestRow } from './guests';
+import { GUESTS_SHOW, NO_GUESTS_FILTER, guestsFilterOptions } from './guests-filter';
+import { replyFilterMatches, rosterSections, rosterStats } from './guest-roster-view';
 import { stripComments } from './strip-comments';
 
 const WEB = join(__dirname, '..');
@@ -40,6 +40,27 @@ test('1 · the words: coming · can’t come · to invite · no reply — never 
   assert.doesNotMatch(SCREEN, /RSVP_ROW_WORDS\.(attending|declined|pending)\b/, 'the Guests screen says a reply in the older words');
 });
 
+test('1b · after the day the one word that changes changes everywhere: headline, Show, heading, pill', () => {
+  assert.deepEqual(guestStatusWords(), GUEST_STATUS_WORDS);
+  assert.deepEqual(guestStatusWords(true), { ...GUEST_STATUS_WORDS, toinvite: 'not invited' });
+  for (const finished of [false, true]) {
+    for (const view of ['list', 'map'] as const) {
+      for (const o of guestsFilterOptions(view, NO_GUESTS_FILTER, { hasSides: true, seats: true, finished })) {
+        const key = o.key.replace(/^show:/, '');
+        if (o.group !== 'Show' || key === 'all' || key === 'noseat') continue;
+        assert.equal(o.label, guestStatusOption(key as keyof typeof GUEST_STATUS_WORDS, finished), `${view} · ${key}`);
+      }
+    }
+    const never = { guest_id: 'g1', event_id: 'e1', first_name: 'Ana', last_name: 'Cruz', role: 'guest', rsvp_status: 'pending', invitation_sent_at: null } as unknown as GuestRow;
+    const heads = rosterSections([never], 'rsvp', { hasSides: false, finished, groupsOf: () => [], tableOf: () => null }).map((x) => x.label);
+    assert.deepEqual(heads, [guestStatusOption('toinvite', finished)]);
+  }
+  // No screen spells it: the row's pill, the headline and the two filters pass the event's own state on.
+  const ROW = read(`${G}guest-row-line.tsx`);
+  assert.match(ROW, /finished \? \{ \.\.\.PILL\.toinvite, word: guestStatusOption\('toinvite', true\) \}/);
+  for (const src of [ROW, SCREEN]) assert.doesNotMatch(src, /['"`]not invited['"`]/i);
+});
+
 test('2 · ONE reader: the headline, the Show options and the part picker count with rosterStats', () => {
   // The headline's statuses — the counts are the summary's own `rosterStats`, the words GUEST_STATUS_WORDS.
   assert.match(SCREEN, /const stats = rosterStats\(roster\);/);
@@ -48,7 +69,7 @@ test('2 · ONE reader: the headline, the Show options and the part picker count 
     assert.match(head, new RegExp(`\\{ f: '${f}', value: ${v.replace('.', '\\.')}, id: '`), `the headline's ${f} is not rosterStats'`);
   }
   assert.match(head, /\.filter\(\(h\) => h\.value > 0\)/, 'a count of none is drawn');
-  assert.match(head, /word: GUEST_STATUS_WORDS\[h\.f\]/, 'the headline says other words');
+  assert.match(head, /word: guestStatusWords\(finished\)\[h\.f\]/, 'the headline says other words');
   // The Show options say the SAME numbers.
   const show = SCREEN.slice(SCREEN.indexOf('const showCounts'), SCREEN.indexOf('const partChoices'));
   for (const [k, v] of [['all', 'shownStats.total'], ['attending', 'shownStats.yes'], ['declined', 'shownStats.no'], ['none', 'shownStats.none'], ['toinvite', 'shownToInvite']] as const) {

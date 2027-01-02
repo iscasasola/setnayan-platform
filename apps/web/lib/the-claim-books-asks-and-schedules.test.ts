@@ -146,8 +146,8 @@ test('B2 · the card offers exactly Approve and Decline, each its own answer', (
 });
 
 test('B3 · the card says what Approve gives', () => {
-  assert.equal(claimAskLine({ coordinator: true, categoryLabel: 'Coordinator' }), 'Approve to give them the same access as you.');
-  assert.match(claimAskLine({ coordinator: false, categoryLabel: 'Photographer' }), /booked photographer/);
+  assert.equal(claimAskLine({ coordinator: true }), 'Approve books them and gives them the same access as you.');
+  assert.equal(claimAskLine({ coordinator: false }), 'Approve books them: they see what a booked supplier sees.');
   assert.equal(claimAsksDoorwayTitle([{ name: 'The Wedding Planner' }]), 'The Wedding Planner joined from your link');
   assert.equal(claimAsksDoorwayTitle([]), null);
 });

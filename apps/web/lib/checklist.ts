@@ -30,7 +30,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { earliestKnownEventDate, type EventDateFields } from '@/lib/event-dates';
 import { isMissingRelationError, logQueryError } from '@/lib/supabase/error-detect';
-import { DEFAULT_EVENT_TZ } from './schedule';
+import { manilaDayKey } from './manila-clock';
 import { routes } from './routes';
 import { budgetPageHref, schedulePageHref } from './pillar-parts';
 import { guestsViewHref } from './guests-views';
@@ -220,7 +220,7 @@ export const CHECKLIST_TEMPLATE: ReadonlyArray<ChecklistTemplateItem> = [
   { key: 'draft_guest_list', title: 'Draft a rough guest list (start lean — it always grows)', category: 'guests', dueOffsetDays: 510 },
   { key: 'pick_party', title: 'Choose your wedding party (maid of honour, best man, entourage)', category: 'foundations', dueOffsetDays: 500 },
   { key: 'guest_estimate', title: 'Confirm your guest count — set during setup, adjust here if needed', category: 'guests', dueOffsetDays: 495 },
-  { key: 'set_budget', title: 'Review your budget — Setnayan estimated one from your recommended services', category: 'foundations', dueOffsetDays: 490 },
+  { key: 'set_budget', title: 'Set your budget', category: 'foundations', dueOffsetDays: 490 },
   // Reception venue first — it sets the date window, the capacity ceiling, and the
   // budget anchor. Ceremony venue follows once the reception shortlist exists.
   { key: 'shortlist_reception_venue', title: 'Research & shortlist reception venues (hall, hotel, or garden)', category: 'vendors', dueOffsetDays: 480 },
@@ -501,7 +501,7 @@ export function daysUntilEvent(
   if (!eventDate) return null;
   const eventMs = dateToLocalEpoch(eventDate);
   if (!Number.isFinite(eventMs)) return null;
-  return Math.round((eventMs - startOfDay(now)) / DAY_MS);
+  return Math.round((eventMs - venueCalendarDayEpoch(now)) / DAY_MS);
 }
 
 // ── The deadline anchor ──────────────────────────────────────────────────────
@@ -534,7 +534,7 @@ export type ChecklistAnchorEvent = EventDateFields & {
 /**
  * The day this event's checklist deadlines count back from:
  *
- *     locked `event_date`  →  else earliest `date_candidates`  →  else `date_window_start`
+ *     locked `event_date`  →  else earliest `date_candidates`  →  else `date_window_start`  →  else the first month picked
  *     BUT weddings anchor on `event_date` ONLY.
  *
  * A NULL `event_type` counts as wedding-like, matching every other
@@ -659,14 +659,7 @@ function calendarDayEpoch(value: string): number {
  */
 function venueCalendarDayEpoch(instant: Date): number {
   try {
-    // en-CA gives YYYY-MM-DD, which `dateToLocalEpoch` already parses.
-    const ymd = new Intl.DateTimeFormat('en-CA', {
-      timeZone: DEFAULT_EVENT_TZ,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(instant);
-    return dateToLocalEpoch(ymd);
+    return dateToLocalEpoch(manilaDayKey(instant));
   } catch {
     // Intl unavailable or the zone unreadable — the reader's day is a worse
     // answer than the venue's, but far better than NaN.
@@ -763,7 +756,7 @@ export function toChecklistView(
   const dueDate = dueDateForItem(eventDate, row.due_offset_days, runway);
   const daysUntilDue =
     dueDate != null
-      ? Math.round((dateToLocalEpoch(dueDate) - startOfDay(now)) / DAY_MS)
+      ? Math.round((dateToLocalEpoch(dueDate) - venueCalendarDayEpoch(now)) / DAY_MS)
       : null;
   return {
     ...row,
@@ -852,12 +845,15 @@ const FIELDS =
 export async function readChecklistItems(
   supabase: SupabaseClient,
   eventId: string,
+  /** `fresh`: asked again in the same render, after a write. A signal keeps React from giving back the first answer. */
+  opts: { fresh?: boolean } = {},
 ): Promise<ChecklistItemRow[] | null> {
-  const { data, error } = await supabase
+  const read = supabase
     .from('event_checklist_items')
     .select(FIELDS)
     .eq('event_id', eventId)
     .order('sort_order', { ascending: true });
+  const { data, error } = await (opts.fresh ? read.abortSignal(new AbortController().signal) : read);
 
   if (error) {
     logQueryError(
@@ -876,6 +872,8 @@ export async function readChecklistItems(
  * event dashboard: *"done rows stay greyed until midnight"*). Read here, beside the one reader, so the table keeps ONE
  * place it is read from (`the-plan-is-one-list.test.ts`). `completed_at` is stamped by the tick's trigger. `null` =
  * the read failed (said by the caller), `[]` = nothing was ticked.
+ *
+ * 🤫 Several tasks the app ticked in one go are left out (`doneOneByOne`): it only noticed them, they were done before.
  */
 export async function readChecklistDoneSince(
   supabase: SupabaseClient,
@@ -884,7 +882,7 @@ export async function readChecklistDoneSince(
 ): Promise<Array<{ item_id: string; title: string | null }> | null> {
   const { data, error } = await supabase
     .from('event_checklist_items')
-    .select('item_id, title')
+    .select('item_id, title, completed_at')
     .eq('event_id', eventId)
     .eq('status', 'done')
     .gte('completed_at', sinceIso)
@@ -893,7 +891,17 @@ export async function readChecklistDoneSince(
     logQueryError('readChecklistDoneSince', error, { event_id: eventId }, 'graceful_degrade');
     return null;
   }
-  return (data ?? []) as Array<{ item_id: string; title: string | null }>;
+  return doneOneByOne((data ?? []) as Array<{ item_id: string; title: string | null; completed_at: string }>).map(({ item_id, title }) => ({ item_id, title }));
+}
+
+/**
+ * The tasks done one by one. The app ticks what it noticed in a single update, so those rows share one `completed_at`
+ * to the microsecond; a person's press never does. Compared as the database wrote it: a Date rounds to milliseconds.
+ */
+export function doneOneByOne<T extends { completed_at: string }>(rows: readonly T[]): T[] {
+  const at = new Map<string, number>();
+  for (const r of rows) at.set(r.completed_at, (at.get(r.completed_at) ?? 0) + 1);
+  return rows.filter((r) => at.get(r.completed_at) === 1);
 }
 
 export type ChecklistSeedRow = Pick<

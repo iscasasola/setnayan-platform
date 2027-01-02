@@ -103,6 +103,10 @@ export function facesWords(faces: readonly ListFace[]): string {
  * its moments' and its tasks'); `pickingOf` is a booked supplier whose usual chapters include this one but who has not
  * picked a chapter yet (slice 2's "needs a chapter") — drawn dashed. `nowIso` is the venue's wall clock on the day
  * (null = not the day), in the same UTC-written form the blocks are stored in.
+ *
+ * ▶ `started` — once a part was started by hand, the run of show names the part that runs (`deriveRunOfShow`, as the strip
+ * above the list): `part` is that part, null between two. Absent or null = nothing started, the clock decides. The row
+ * and the strip never name two different parts.
  */
 export function dayList(input: {
   chapters: readonly ListChapter[];
@@ -111,8 +115,11 @@ export function dayList(input: {
   vendorsOf: (chapterId: string) => readonly string[];
   pickingOf?: (chapterId: string) => readonly string[];
   nowIso?: string | null;
+  started?: { part: { block_id: string; parent_block_id: string | null } | null } | null;
 }): DayListRow[] {
   const now = ms(input.nowIso ?? null);
+  const started = input.nowIso ? (input.started ?? null) : null;
+  const onId = started?.part ? (started.part.parent_block_id ?? started.part.block_id) : null;
   const timed = [...input.chapters].sort((a, b) => ms(a.start_at) - ms(b.start_at));
   const out: DayListRow[] = [];
   let prev: ListChapter | null = null;
@@ -129,14 +136,14 @@ export function dayList(input: {
       if (Number.isFinite(free) && free > 0) {
         const there = c.location?.trim() || null;
         const travel = there && there !== (prev.location?.trim() || null) ? ` · travel to ${there}` : '';
-        out.push({ kind: 'gap', id: `gap:${prev.block_id}:${c.block_id}`, now: Number.isFinite(now) && now >= prevEnd && now < start, length: lengthWords(free), words: `free${travel}` });
+        out.push({ kind: 'gap', id: `gap:${prev.block_id}:${c.block_id}`, now: !started && Number.isFinite(now) && now >= prevEnd && now < start, length: lengthWords(free), words: `free${travel}` });
       }
     }
-    const running = Number.isFinite(now) && !c.time_tba && now >= start && now < runsUntil;
+    const running = started ? onId === c.block_id : Number.isFinite(now) && !c.time_tba && now >= start && now < runsUntil;
     const kids = input.moments
       .filter((m) => m.parent_block_id === c.block_id)
       .sort((a, b) => ms(a.start_at) - ms(b.start_at));
-    const nowMoment = running ? [...kids].reverse().find((m) => ms(m.start_at) <= now && (!m.end_at || ms(m.end_at) > now)) ?? null : null;
+    const nowMoment = started ? (kids.find((m) => m.block_id === started.part?.block_id) ?? null) : running ? [...kids].reverse().find((m) => ms(m.start_at) <= now && (!m.end_at || ms(m.end_at) > now)) ?? null : null;
     const on = [...new Set(input.vendorsOf(c.block_id))];
     const picking = [...new Set(input.pickingOf?.(c.block_id) ?? [])].filter((id) => !on.includes(id));
     const faces: ListFace[] = [

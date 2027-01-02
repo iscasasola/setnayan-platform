@@ -1,5 +1,6 @@
 'use client';
 
+import type { RunOfShowDraw } from '@/app/_components/run-of-show-header';
 import { useEffect, useMemo, useState } from 'react';
 import { Notice } from '@/app/_components/notices/notices';
 import { formatRelativeMs } from '@/lib/day-of-mode';
@@ -22,8 +23,11 @@ type Props = {
   blocks: Block[];
   /** 🛑 The schedule read was refused — said, never "everything looks wrapped". */
   failed?: boolean;
+  started?: RunOfShowDraw | null;
 };
 
+/** The Schedule strip's own words, when every part has run. */
+export const EVERY_MOMENT_DONE = 'Every moment is done.';
 
 type Position = {
   current: Block | null;
@@ -67,13 +71,21 @@ export function dayOfBannerLine({
   position,
   now,
   failed = false,
+  started = null,
 }: {
+  /** The day as it is run, once a part was started (`DayOfModeGrid`): its words win over the clock's. */
+  started?: Pick<RunOfShowDraw, 'current' | 'next' | 'allDone' | 'drift'> | null;
   blocks: Block[];
   position: Position;
   now: number;
   failed?: boolean;
 }): string | null {
   if (failed) return DAY_OF_SCHEDULE_UNREAD;
+  if (started) {
+    if (started.allDone) return EVERY_MOMENT_DONE;
+    const after = started.next ? `Up next: ${started.next.label}` : null;
+    return [started.current ? `Right now: ${started.current.label}` : 'Between moments', started.current ? started.drift : null, after].filter(Boolean).join(' · ');
+  }
   if (position.current) {
     if (position.next) {
       const ms = new Date(position.next.start_at).getTime() - now;
@@ -88,7 +100,7 @@ export function dayOfBannerLine({
   return blocks.some((b) => !isTimeTba(b)) ? 'No schedule blocks queued — everything looks wrapped.' : null;
 }
 
-export function DayOfModeBanner({ eventId, blocks, failed = false }: Props) {
+export function DayOfModeBanner({ eventId, blocks, failed = false, started = null }: Props) {
   const [tick, setTick] = useState(0);
 
   // Tick every 30s so the countdown stays fresh.
@@ -109,7 +121,7 @@ export function DayOfModeBanner({ eventId, blocks, failed = false }: Props) {
   // day — announcing hair and make-up as "next" during the ceremony itself.
   const now = venueNowMs();
 
-  const subdued = dayOfBannerLine({ blocks, position, now, failed });
+  const subdued = dayOfBannerLine({ blocks, position, now, failed, started });
 
   // 🔔 Inventory #16 — a LIVE notice (one notice system, owner approved 14 Nov 2026): "Hide" works until the next day
   // (the Manila day is in its key). Where things stand is the line itself; a refused schedule read is said, never hidden.

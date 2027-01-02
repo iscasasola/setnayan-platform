@@ -80,6 +80,7 @@ import {
   ADD_OWN_STEPS,
   ADD_OWN_SUB,
   ADD_OWN_TITLE,
+  ADD_OWN_WHAT_ERROR,
   addOwnAskAt,
   addOwnAskedLine,
   addOwnContactError,
@@ -99,6 +100,7 @@ import {
 import { contactShortlistVendor } from '../vendors/_actions/contact-shortlist-vendor';
 import { AddressPinField } from './address-pin-field';
 import { SupplierConnectPanel } from './supplier-connect-panel';
+import { SupplierShareButton } from './supplier-share-button';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
@@ -180,7 +182,9 @@ export function AddYourOwnWalk({
   const sent = useSentId();
   const [name, setName] = useState(initialName);
   // The PICKED ROW (`addOwnKey`), not the enum: Food Truck and Mocktail share `misc`.
-  const [pick, setPick] = useState<string>(openedTile ?? openedCategory);
+  const [pick, setPick] = useState<string>(categoryGuessed ? '' : (openedTile ?? openedCategory));
+  /** Opened from no category and none picked yet: nothing is chosen for the hosts. */
+  const unpicked = categoryGuessed && pick === '';
   const picked = categories.find((c) => addOwnKey(c) === pick) ?? null;
   const category = picked ? picked.category : openedCategory;
   const tile = picked ? (picked.tile ?? null) : openedTile;
@@ -248,9 +252,9 @@ export function AddYourOwnWalk({
   const leak = useMemo(
     () =>
       typed.length > 0
-        ? (quotedShops.find((q) => q.category === category && nameMatchesShop(typed, q.name)) ?? null)
+        ? (quotedShops.find((q) => (unpicked || q.category === category) && nameMatchesShop(typed, q.name)) ?? null)
         : null,
-    [quotedShops, category, typed],
+    [quotedShops, category, typed, unpicked],
   );
 
   // Once the record exists, every way out (✕, the backdrop, Esc) is "Done": the
@@ -264,6 +268,10 @@ export function AddYourOwnWalk({
     if (step === 1 && typed.length === 0) {
       setErr(ADD_OWN_NAME_ERROR);
       if (rowsRef.current) nudgeFormRows(rowsRef.current);
+      return;
+    }
+    if (step === 2 && unpicked) {
+      setErr(ADD_OWN_WHAT_ERROR);
       return;
     }
     if (step === 1) setDismissed(notThem);
@@ -280,8 +288,7 @@ export function AddYourOwnWalk({
     if (pending) return;
     setErr(null);
     // Nobody chose this category: the shop is filed under what it does.
-    const guessed = categoryGuessed && pick === (openedTile ?? openedCategory);
-    const at = addOwnAskAt(shop, { category, tile, label }, guessed ? categories : null);
+    const at = addOwnAskAt(shop, { category, tile, label }, unpicked ? categories : null);
     start(async () => {
       const done = () =>
         onDone({ kind: 'asked', name: shop.business_name, category: at.category, tile: at.tile, said: addOwnAskedLine(shop.business_name), whole: true });
@@ -512,7 +519,7 @@ export function AddYourOwnWalk({
               </p>
             ) : matches && typed.length >= ADD_OWN_SEARCH_MIN && !leak ? (
               <p className="mt-2 text-[12.5px] text-ink/70" data-add-own-nobody="">
-                {addOwnNobodyLine(typed, label)}
+                {addOwnNobodyLine(typed, unpicked ? null : label)}
               </p>
             ) : null}
           </div>
@@ -523,11 +530,14 @@ export function AddYourOwnWalk({
             <PickMenu
               label="What they do"
               value={pick}
-              buttonText={label}
+              buttonText={unpicked ? 'Choose' : label}
               dataAttr="data-add-own-what"
               stickyGroups
               options={categories.map((c) => ({ key: addOwnKey(c), label: c.label, group: c.group }))}
-              onPick={(key) => setPick(key)}
+              onPick={(key) => {
+                setPick(key);
+                setErr(null);
+              }}
               className="w-full border border-ink/15"
             />
             <p className="text-[12.5px] text-ink/70">Only the categories on your event.</p>
@@ -592,10 +602,12 @@ export function AddYourOwnWalk({
               vendorId={created.eventVendorId}
               vendorName={typed}
               initial={created.invite}
+              sendInFoot
             />
             <p className="text-[12.5px] text-ink/70" data-add-own-note="">
               {note.lead}
-              <b className="font-semibold text-ink">{note.strong}</b>.
+              <b className="font-semibold text-ink">{note.strong}</b>
+              {note.tail}
             </p>
           </div>
         ) : null}
@@ -608,7 +620,7 @@ export function AddYourOwnWalk({
       </div>
 
       {/* The foot — the one next thing, pinned under the step. */}
-      <div className="sticky bottom-0 flex items-center gap-2 border-t border-ink/10 bg-cream px-5 py-3">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-ink/10 bg-cream px-5 py-3">
         {step === 1 ? (
           hasMatches ? (
             <ActionButton tone="neutral" icon={ArrowRight} label="Not them?" onClick={() => next(true)} disabled={pending} className="flex-1" />
@@ -637,7 +649,11 @@ export function AddYourOwnWalk({
           </>
         ) : null}
         {step === 4 ? (
-          <ActionButton tone="brand" main icon={Check} label="Done" onClick={finish} className="flex-1" />
+          <>
+            {/* The link is why they are here: Send stands in the foot, where it is seen without a scroll. */}
+            {created?.invite ? <SupplierShareButton eventId={eventId} vendorId={created.eventVendorId} vendorName={typed} prepareOnMount main /> : null}
+            <ActionButton tone={created?.invite ? 'neutral' : 'brand'} main={!created?.invite} icon={Check} label="Done" onClick={finish} className={created?.invite ? undefined : 'flex-1'} />
+          </>
         ) : null}
       </div>
       </div>

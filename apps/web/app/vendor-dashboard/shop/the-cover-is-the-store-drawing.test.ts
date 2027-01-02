@@ -37,7 +37,7 @@ test('1 · the page edited in place, in the drawn order', () => {
 
 test('2 · Change cover is the shipped CoverPhotoMenu; the logo the picker, then LogoPhotoMenu', () => {
   assert.match(FACE, /data-shop-change-cover=""/);
-  assert.match(FACE, /<CoverPhotoMenu coverUrl=\{d\.coverUrl\} facts=\{seat\.owned \? d\.uploadFacts : null\}/);
+  assert.match(FACE, /<CoverPhotoMenu coverUrl=\{d\.coverUrl\} facts=\{seat\.page \? d\.uploadFacts : null\}/);
   assert.match(FACE, /<PhotoPickLabel[\s\S]{0,120}data="shop-logo"/);
   assert.match(FACE, /<LogoPhotoMenu logoUrl=\{d\.logoUrl\} logoItem=\{logoItem\} logoFields=\{d\.fields\} isVerified=\{d\.isVerified\} \/>/);
 });

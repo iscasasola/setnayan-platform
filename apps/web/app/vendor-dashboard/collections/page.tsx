@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readShopPageSeat } from '@/lib/shop-page-edit.server';
-import { PHOTOS_ARE_ADDED_BY } from '@/lib/shop-page-editor';
 import { GalleryMedia } from '../shop/_components/gallery-media';
 import { loadCollectionsData } from './collections-data';
 import { PortfolioView } from './_components/portfolio-view';
@@ -112,13 +111,13 @@ export default async function YourCollectionsPage({
         albumStats={d.albumStats}
         placesUnread={d.placesUnread}
         // ✋ Long-press select: each photo's stored ref, the photos filed into a client's files, the groups to move to.
-        select={seat.owned ? d.select : null}
+        select={seat.page && d.select ? { ...d.select, shopId: d.vendorId, mayDelete: seat.manages } : null}
         chats={{ targets: chatsAnswer.status === 'ok' ? chatsAnswer.targets : null, share: offerServiceInterest }}
-        uploadFacts={seat.owned ? { vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs } : null}
-        photosBy={seat.owned ? null : PHOTOS_ARE_ADDED_BY}
+        uploadFacts={seat.page ? { vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs } : null}
+        photosBy={seat.why}
         gallery={
-          !seat.owned ? (
-            <p className="text-sn-base text-ink/70">{PHOTOS_ARE_ADDED_BY}</p>
+          !seat.page ? (
+            <p className="text-sn-base text-ink/70">{seat.why}</p>
           ) : (
           <GalleryMedia
             vendorProfileId={d.vendorId}
@@ -128,9 +127,10 @@ export default async function YourCollectionsPage({
             portfolioMax={Infinity}
             galleryVideoLinks={d.galleryVideoLinks}
             videosHere={false}
-            igConfigured={d.igConfigured}
+            // Instagram is connected by the owner (`instagram-actions.ts`).
+            igConfigured={seat.owned && d.igConfigured}
             igConnection={d.igConnection}
-            igUnavailable={d.igUnavailable}
+            igUnavailable={seat.owned && d.igUnavailable}
             igMedia={d.igMedia}
             igFlash={igFlash}
           />

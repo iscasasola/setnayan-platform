@@ -106,7 +106,7 @@ test('2 · On my page’s Upload opens the device picker IN PLACE — never a pa
   );
   assert.doesNotMatch(page.slice(page.indexOf('data-portfolio-empty="page"')), /href="/, 'the empty On my page’s door goes to a page');
   const src = stripComments(readFileSync(join(process.cwd(), 'app/vendor-dashboard/collections/page.tsx'), 'utf8'));
-  assert.match(src, /uploadFacts=\{seat\.owned \? \{\s*vendorProfileId: d\.vendorId,[^}]*\} : null\}\s*photosBy=\{seat\.owned \? null : PHOTOS_ARE_ADDED_BY\}/, 'the page does not hand the Upload door the uploader’s facts');
+  assert.match(src, /uploadFacts=\{seat\.page \? \{\s*vendorProfileId: d\.vendorId,[^}]*\} : null\}\s*photosBy=\{seat\.why\}/, 'the page does not hand the Upload door the uploader’s facts');
 });
 
 test('3 · a refused read says so — and never wears an Example', async () => {

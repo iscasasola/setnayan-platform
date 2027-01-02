@@ -47,5 +47,5 @@ export function askGiftLine(basis: AgreeGiftBasis | null): string {
       : `${AGREE_GIFT_NEEDED} You have no ${none} left to give.`;
   }
   const from = verdict.lines.every((l) => l.source === 'stock') ? ', from your stock' : '';
-  return `Your yes also gives the couple ${items}${from}.`;
+  return `Your yes also gives the client ${items}${from}.`;
 }

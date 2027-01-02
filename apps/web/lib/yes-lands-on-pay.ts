@@ -36,6 +36,6 @@ export function payLaterHref(raw: unknown, referenceCode?: string | null): strin
 /** The words on the pay page reached from the yes (drawing C, word for word). */
 export const YES_LANDS_WORDS = {
   took: 'You took the booking.',
-  stands: 'It stands for the couple whatever happens. One thing left: the booking fee.',
+  stands: 'It stands for the client whatever happens. One thing left: the booking fee.',
   payLater: 'Pay later',
 } as const;

@@ -171,7 +171,8 @@ for (const [word, end] of endings) {
 
 test('only the step that sets a payment aside writes the word the new booking is told by', async () => {
   const writers = (await set<{ f: string }>(`SELECT proname AS f FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND prosrc LIKE '%set_aside''%' ORDER BY 1`)).map((x) => x.f);
-  assert.deepEqual(writers, ['refused_payments_sent_again', 'set_aside_first_payment_not_received']);
+  // The first two only read it: which answers are this booking's.
+  assert.deepEqual(writers, ['booking_fee_due_at', 'refused_payments_sent_again', 'set_aside_first_payment_not_received']);
 });
 
 for (const ask of [true, false]) {

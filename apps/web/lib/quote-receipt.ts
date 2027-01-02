@@ -17,11 +17,11 @@
  *
  * PURE: no I/O, no clock. 🔒 lib/quote-receipt.test.ts
  */
-import { cardCrewAndTravel, crewChargeCentavos, crewCreditCentavos, transportChargeCentavos, type CrewMealMode, type TransportMode } from './package-line-pricing';
+import { cardCrewAndTravel, crewChargeCentavos, crewCreditCentavos, transportChargeCentavos, wayLacksItsNumber, waysFollowTheCards, waysTheCardsAgreeOn, type CrewMealMode, type TransportMode } from './package-line-pricing';
 import { quoteMoney, type QuoteMoney } from './quote-money';
 import { formatCentavos, type ProposalLineItem } from './vendor-proposals';
 import { lineStructureOf } from './quote-line-structure';
-import { QUOTED_AFTER_SITE_CHECK, quoteLinePriceWords } from './quote-line-price-words';
+import { QUOTED_AFTER_SITE_CHECK, QUOTE_LINE_INCLUDED, quoteLinePriceWords } from './quote-line-price-words';
 import { DEFAULT_QUOTE_PLAN, type AutoBalanceMeta, type InstallmentDraft } from './proposal-payment-schedule';
 import { NEGOTIATE_PLAN_PRESETS, negotiatePresetDraft } from './chat-cards';
 
@@ -111,25 +111,12 @@ type CardForReceipt = { id: string; name: string; fromCentavos: number | null; w
  * things, leave the row unchosen for the supplier: nothing opens as "Included" that no card promised.
  */
 export function waysOfCards(cards: readonly Pick<CardForReceipt, 'ways'>[]): Pick<ReceiptDraft, 'crew' | 'transport'> {
-  // Each card as it opens the two rows by itself, so an included meal is the same "Included" whatever the crew.
-  const opened = cards.map(({ ways }) => ({
-    crew: { mode: ways?.crew?.mode ?? null, size: ways?.crew?.mode === 'charge' ? (ways.crew.size ?? 0) : 0, perHeadPhp: 0 },
-    transport: { mode: ways?.transport?.mode ?? null, flatPhp: ways?.transport?.flatPhp ?? 0 },
-  }));
-  const first = opened[0];
-  const same = (k: 'crew' | 'transport') => opened.every((w) => JSON.stringify(w[k]) === JSON.stringify(first?.[k]));
-  return {
-    crew: first && same('crew') ? first.crew : { mode: null, size: 0, perHeadPhp: 0 },
-    transport: first && same('transport') ? first.transport : { mode: null, flatPhp: 0 },
-  };
+  return waysTheCardsAgreeOn(cards.map((c) => c.ways));
 }
 
 /** The picked cards changed: what the supplier set by hand stays, what still reads as the cards opened it follows them. */
 export function followCards(d: ReceiptDraft, before: readonly CardForReceipt[], after: readonly CardForReceipt[]): ReceiptDraft {
-  const was = waysOfCards(before);
-  const now = waysOfCards(after);
-  const untouched = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  return { ...d, crew: untouched(d.crew, was.crew) ? now.crew : d.crew, transport: untouched(d.transport, was.transport) ? now.transport : d.transport };
+  return { ...d, ...waysFollowTheCards({ crew: d.crew, transport: d.transport }, waysOfCards(before), waysOfCards(after)) };
 }
 
 /**
@@ -158,14 +145,19 @@ const waySums = ({ crew, transport }: Ways) => {
   };
 };
 
-/** The lines the crew meal and transport rows write on a quote: a charge or a fee, or the site check. Anything else writes none. */
+/**
+ * The lines the crew meal and transport rows write on a quote: a charge or a fee, "Included" (no amount), or the site
+ * check. A row not chosen writes none.
+ */
 export function wayLineItems(w: Ways): ProposalLineItem[] {
   const { charge, trans } = waySums(w);
   const li: ProposalLineItem[] = [];
+  if (w.crew.mode === 'included') li.push({ label: RECEIPT_WORDS.crewMeal, detail: QUOTE_LINE_INCLUDED, amount_centavos: null });
   if (w.crew.mode === 'charge' && charge > 0) {
     li.push({ label: RECEIPT_WORDS.crewMeal, detail: `${Math.round(w.crew.size)} crew × ${formatCentavos(toCentavos(w.crew.perHeadPhp))}/head`, amount_centavos: charge });
   }
-  if (w.transport.mode === 'flat' && trans > 0) li.push({ label: RECEIPT_WORDS.transport, detail: RECEIPT_WORDS.transportFlat, amount_centavos: trans });
+  if (w.transport.mode === 'included') li.push({ label: RECEIPT_WORDS.transport, detail: QUOTE_LINE_INCLUDED, amount_centavos: null });
+  else if (w.transport.mode === 'flat' && trans > 0) li.push({ label: RECEIPT_WORDS.transport, detail: RECEIPT_WORDS.transportFlat, amount_centavos: trans });
   else if (w.transport.mode === 'distance') li.push({ label: RECEIPT_WORDS.transport, detail: QUOTED_AFTER_SITE_CHECK, amount_centavos: null });
   return li;
 }
@@ -173,18 +165,21 @@ export function wayLineItems(w: Ways): ProposalLineItem[] {
 const CREW_DETAIL = /^([\d,]+) crew × ₱([\d,.]+)\/head$/;
 
 /**
- * A stored charge read back into the row that wrote it: the row, or null when the line stays a line. Only when the row
+ * A stored charge, or an "Included", read back into the row that wrote it: the row, or null when the line stays a line. Only when the row
  * would write that very line again, word for word and to the centavo, and the row is not taken yet (`open`).
  */
 export function wayOfStoredLine(line: ProposalLineItem, open: Ways): Partial<Ways> | null {
   const unsaid: Ways = { crew: { mode: null, size: 0, perHeadPhp: 0 }, transport: { mode: null, flatPhp: 0 } };
-  const m = line.label === RECEIPT_WORDS.crewMeal && !open.crew.mode ? CREW_DETAIL.exec(String(line.detail ?? '')) : null;
   const typed = (v: string) => Number(v.replace(/,/g, ''));
-  const row: Partial<Ways> | null = m
-    ? { crew: { mode: 'charge', size: typed(m[1]!), perHeadPhp: typed(m[2]!) } }
-    : line.label === RECEIPT_WORDS.transport && !open.transport.mode
-      ? { transport: { mode: 'flat', flatPhp: (amountOf(line) ?? 0) / 100 } }
-      : null;
+  const included = amountOf(line) == null;
+  let row: Partial<Ways> | null = null;
+  if (line.label === RECEIPT_WORDS.crewMeal && !open.crew.mode) {
+    const m = CREW_DETAIL.exec(String(line.detail ?? ''));
+    if (included) row = { crew: { mode: 'included', size: 0, perHeadPhp: 0 } };
+    else if (m) row = { crew: { mode: 'charge', size: typed(m[1]!), perHeadPhp: typed(m[2]!) } };
+  } else if (line.label === RECEIPT_WORDS.transport && !open.transport.mode) {
+    row = { transport: included ? { mode: 'included', flatPhp: 0 } : { mode: 'flat', flatPhp: amountOf(line)! / 100 } };
+  }
   const [again] = row ? wayLineItems({ ...unsaid, ...row }) : [];
   if (!again) return null;
   const was = line as Record<string, unknown>;
@@ -194,8 +189,8 @@ export function wayOfStoredLine(line: ProposalLineItem, open: Ways): Partial<Way
 
 /**
  * A sent quote's stored lines, opened as a receipt. The two rows open with what THAT quote said: a charge in its row
- * (`wayOfStoredLine`), "Quoted after site check" in that mode, and nothing said as not chosen — "Included" and "not said" are
- * both stored as no line, so neither may be promised by the next version. Negative lines fold into the ONE Discount; an offer's lines and a stored credit are KEPT.
+ * (`wayOfStoredLine`), "Quoted after site check" in that mode, "Included" where it has that line, and nothing said as not
+ * chosen — quotes sent before "Included" had a line said nothing of it either. Negative lines fold into the ONE Discount; an offer's lines and a stored credit are KEPT.
  */
 export function receiptFromStored(raw: unknown): ReceiptDraft {
   const items: ProposalLineItem[] = Array.isArray(raw) ? (raw as ProposalLineItem[]) : [];
@@ -317,8 +312,8 @@ export function receiptRefusal(d: ReceiptDraft, m: ReceiptMoney): string | null 
   if (real.length === 0) return 'Add at least one line.';
   if (real.some((l) => !l.label.trim())) return 'Name every line.';
   if (real.some(receiptLineUnpriced)) return 'Price every line, or switch it to Free.';
-  if (d.crew.mode && d.crew.mode !== 'included' && !(d.crew.size > 0 && d.crew.perHeadPhp > 0)) return 'Crew meal: type how many crew and how much per head.';
-  if (d.transport.mode === 'flat' && !(d.transport.flatPhp > 0)) return 'Transport: type the fee.';
+  const unsaid = wayLacksItsNumber(d);
+  if (unsaid) return unsaid;
   if (toCentavos(d.discountPhp) > m.afterOffer) return 'The discount is more than the quote.';
   if (!(m.net > 0)) return 'The total is ₱0 — price a line.';
   return null;

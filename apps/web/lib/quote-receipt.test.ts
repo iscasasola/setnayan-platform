@@ -36,15 +36,14 @@ const sum = (items: readonly ProposalLineItem[]) => items.reduce((s, l) => s + (
 test('1 · the receipt writes the quote maker’s own stored words', () => {
   const maker = readFileSync(join(HERE, '..', 'app/_components/proposal-maker.tsx'), 'utf8');
   for (const [what, words] of [
-    ['crew charge', `label: '${RECEIPT_WORDS.crewMeal}',`],
     ['crew credit', `label: '${RECEIPT_WORDS.crewCredit}',`],
     ['crew credit caption', `detail: '${RECEIPT_WORDS.crewCreditDetail}',`],
-    ['transport', `label: '${RECEIPT_WORDS.transport}', detail: '${RECEIPT_WORDS.transportFlat}'`],
     ['discount', `label: '${RECEIPT_WORDS.discount}', detail: discountReason`],
     ['a free line', `if (l.free) return '${RECEIPT_WORDS.free}';`],
   ] as const) {
     assert.ok(maker.includes(words), `the quote maker no longer writes the ${what} as the receipt does: ${words}`);
   }
+  assert.match(maker, /li\.push\(\.\.\.wayLineItems\(\{ crew, transport \}\)\);/, 'a charge and a fee are written by the one shared function');
   // …and prices them through the SAME resolvers, never its own arithmetic.
   const lib = readFileSync(join(HERE, 'quote-receipt.ts'), 'utf8');
   for (const fn of ['crewChargeCentavos(', 'crewCreditCentavos(', 'transportChargeCentavos(', 'quoteMoney(']) {

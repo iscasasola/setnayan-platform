@@ -94,10 +94,12 @@ export async function PapicCameraSettings({
     eventType: (ev.event_type as string | null) ?? null,
   });
   const windowState = win.startDate ? captureWindowState(win.startDate, win.endIso) : null;
+  // 📷 The head's one control (Off · On — event day · On — everyone, now) — what its position means, for the ⓘ.
+  const head = await readPapicHead(eventId, papicIsOn((ev as { papic_on?: unknown }).papic_on));
   // The window's line under the counter (the approved controller: "● Open now · until 12 hours after your day").
   const windowWords = (() => {
     const on = formatPapicDayInWords(win.startDate);
-    if (!on) return papicWaitsForTheDayWords(ev as Record<string, unknown>);
+    if (!on) return papicWaitsForTheDayWords(ev as Record<string, unknown>, head.dates ? papicGuestCamerasLine(head, head.dates, Date.now()) : CAMERAS_UNREAD);
     if (windowState === 'closed') return 'Closed · your day has passed';
     const from = win.startDate ? papicDayWords(`${win.startDate}T00:00:00+08:00`) : on;
     /* 👥 WHOSE CAMERAS (walkthrough 4, 1 Dec 2026): this is the seat window — the couple's and their suppliers' cameras.
@@ -119,8 +121,6 @@ export async function PapicCameraSettings({
   const total = credits?.total ?? null;
   const left = credits?.left ?? null;
   const used = total !== null && left !== null ? Math.max(0, total - left) : null;
-  // 📷 The head's one control (Off · On — event day · On — everyone, now) — what its position means, for the ⓘ.
-  const head = await readPapicHead(eventId, papicIsOn((ev as { papic_on?: unknown }).papic_on));
 
   return (
     <div className="flex flex-col gap-6 [&_.font-mono]:font-sans" data-papic-camera-settings="">

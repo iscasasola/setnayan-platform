@@ -22,7 +22,7 @@ import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { fetchVendorThreadsDetailed } from '@/lib/chat';
 import { shortenGeneratedBody } from '@/lib/conversation-list';
-import { fetchReviewsForVendorWithCouple } from '@/lib/reviews';
+import { fetchReviewsForVendorWithCouple, shownCoupleName } from '@/lib/reviews';
 import { fetchVendorContracts } from '@/lib/contracts';
 import { fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
 // 🔒 EVERY DOOR ONTO A CUSTOMER CARD NAMES ITS SECTION. A bare
@@ -784,6 +784,8 @@ export async function fetchVendorOverviewData(
       // null date and `needsCompletionMark` would read `eventDate: null` and
       // refuse EVERY row, so the card could never appear at all.
       ...completionAwaiting.rows.map((b) => b.event_id),
+      // The client who wrote a review that waits for an answer.
+      ...reviews.filter((r) => reviewNeedsReply(r)).map((r) => r.event_id).filter((id): id is string => Boolean(id)),
     ]),
   ];
   const [eventMeta, noCount] = await Promise.all([fetchEventMeta(admin, eventIds), eventsWithNoCountGiven(admin, inquiryEventIds)]);
@@ -988,7 +990,8 @@ export async function fetchVendorOverviewData(
       kind: 'review',
       id: `rev-${r.review_id}`,
       reviewId: r.review_id,
-      coupleName: r.couple_display_name ?? 'A verified couple',
+      // The shop's session can't read the event; its name is the one this desk already holds, shown as they chose.
+      coupleName: r.couple_display_name ?? shownCoupleName(r.event_id ? eventMeta.get(r.event_id)?.displayName : null, r.reviewer_display) ?? 'A verified client',
       quote: r.body?.trim() ? r.body.trim() : null,
       rating: typeof r.rating_overall === 'number' ? r.rating_overall : null,
       createdAt: r.created_at,

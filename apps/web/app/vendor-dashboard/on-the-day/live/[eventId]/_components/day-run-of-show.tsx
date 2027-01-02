@@ -2,6 +2,7 @@
 
 import { RunOfShowHeader, type RunOfShowDraw } from '@/app/_components/run-of-show-header';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { useDayProgram } from './day-program';
 import { PartCard, PartSec, setTwo } from '@/app/vendor-dashboard/_components/set-two/parts';
 
 /**
@@ -17,7 +18,8 @@ import { PartCard, PartSec, setTwo } from '@/app/vendor-dashboard/_components/se
  * is the page's warn note, never this card over an empty list.
  */
 export function DayRunOfShow({ eventId, blocks }: { eventId: string; blocks: RunOfShowBlock[] }) {
-  return <RunOfShowHeader eventId={eventId} initial={blocks} draw={(run) => <Drawn run={run} />} />;
+  const run = useDayProgram();
+  return run ? <Drawn run={run} /> : <RunOfShowHeader eventId={eventId} initial={blocks} draw={(own) => <Drawn run={own} />} />;
 }
 
 function Drawn({ run }: { run: RunOfShowDraw }) {

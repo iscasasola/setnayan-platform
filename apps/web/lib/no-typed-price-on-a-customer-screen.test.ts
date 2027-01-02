@@ -82,11 +82,6 @@ const EXEMPT: ReadonlyArray<{ file: string; figure: string; reason: string }> = 
     reason: 'the admin console tour (“refunds > ₱100K need a second admin”) — a rule threshold, not a price',
   },
   {
-    file: 'lib/checklist-event-type-defs.ts',
-    figure: '18 credits',
-    reason: 'academic units (a thesis defence’s “18 credits”) — a school term, not Papic credits',
-  },
-  {
     file: 'lib/onboarding/specialty-option-labels.ts',
     figure: '18 credits',
     reason: 'academic units in an event-type option label — a school term, not Papic credits',

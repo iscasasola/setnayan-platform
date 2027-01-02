@@ -10,6 +10,8 @@
  * Draws only: every word and count is handed in by the page, which read them.
  */
 import { createPortal } from 'react-dom';
+import { tilesAsItRuns } from '@/lib/day-program-tiles';
+import { useDayProgram } from './day-program';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, MessageSquare } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -78,7 +80,9 @@ export function EventHubBar({
  * that opens the schedule is the tile itself, pressable. When the couple's program could not be read the page hands in
  * the Coming tile alone (the note says the rest), drawn full width.
  */
-export function EventHubCounts({ tiles }: { tiles: readonly { key: string; value: string; word: string; href?: string; hot?: boolean }[] }) {
+export function EventHubCounts({ tiles: given }: { tiles: readonly { key: string; value: string; word: string; href?: string; hot?: boolean }[] }) {
+  // What runs now and next is the program's own answer at this moment, never the one the page was opened with.
+  const tiles = tilesAsItRuns(given, useDayProgram());
   return (
     <div className={`${setTwo.tiles} ${tiles.length === 1 ? setTwo.tilesOne : ''}`} data-event-hub-counts="">
       {tiles.map((t) => {

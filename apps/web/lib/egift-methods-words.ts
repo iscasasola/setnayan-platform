@@ -1,8 +1,4 @@
-/** Said to a seat whose Budget & payments the hosts turned off, on the page and by the actions alike. */
-export const EGIFT_METHODS_NEED_BUDGET =
-  'You can see the e-gift methods but not change them. The hosts can open Budget & payments for you.';
-
-/** Said to any other seat the database does not take a change from (`egift_methods_closed_event_ids`). */
+/** Said on the page and by the actions alike, to every seat the database does not take a change from (`egift_methods_closed_event_ids`). */
 export const EGIFT_METHODS_READ_ONLY = 'You can see the e-gift methods but not change them. The hosts can.';
 
 /** What a helper's write to the wish list is answered with (`helper_seat_event_ids`). */

@@ -840,7 +840,10 @@ export function taskItemsFrom(
       daysFromNow: date && !earlyStep && !Number.isNaN(date.getTime()) ? daysBetween(date, opts.now) : null,
       earlyStep,
       // A budget step seeded before 2 Jan 2027 told of an estimate; it is open only while no budget is set.
-      title: r.title.replace(/^(?:Set|Review) your budget — Setnayan estimated one .*/, 'Set your budget'),
+      // A debut's court step named "18 credits", which no debut has (2 Jan 2027).
+      title: r.title
+        .replace(/^(?:Set|Review) your budget — Setnayan estimated one .*/, 'Set your budget')
+        .replace(/^(Pick your court — 18 roses, 18 candles, 18 treasures), 18 credits$/, '$1 and your escort'),
       // A task saved from Articles leads back to the post it came from (Stage 5b, "tap there to come back").
       subtitle: r.source_href ? 'From Articles' : category,
       sourceLabel: category,

@@ -1,3 +1,5 @@
+import { storyExampleFor } from '@/lib/kwento-invite';
+import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
 import { papicOwnerTag } from '@/lib/papic-upload/owner-tag.server';
 import { readPoolSoftStopPct } from '@/lib/papic-event-pool';
 import { guestReusesAccountFace } from '@/lib/account-face-profile';
@@ -359,6 +361,7 @@ export default async function PapicGuestPage({
     { data: liveEnrollment, error: liveEnrollmentError },
     canKwento,
     { data: styleRow },
+    storyWords,
     shareChoice,
   ] = await Promise.all([
       admin
@@ -396,6 +399,8 @@ export default async function PapicGuestPage({
         .select('papic_style')
         .eq('event_id', session.event_id)
         .maybeSingle(),
+      // 💌 The story box's example fits the event's type (a party has no first dance).
+      eventWordsFor((ev as { event_type?: string | null } | null)?.event_type),
       // 🔒 "Can the hosts feature your shots?" — the switch on the terms card (owner 13 Dec 2026); none saved = private.
       readGuestShareChoice(admin, session.guest_id),
     ]);
@@ -518,6 +523,7 @@ export default async function PapicGuestPage({
       })}
       faceTaggingWish={faceTaggingWish}
       canKwento={canKwento}
+      storyExample={storyExampleFor(storyWords)}
       capApplies={quota.capApplies}
       poolLow={quota.poolLow}
       poolEmpty={quota.poolEmpty}

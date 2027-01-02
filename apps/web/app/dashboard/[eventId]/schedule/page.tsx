@@ -782,6 +782,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
             asks: asksRes && !asksRes.error ? ((asksRes.data ?? []) as unknown as HostAsk[]) : null,
             wholeMarch: wholeMarchLabel(eventRow?.event_type),
             picking,
+            over: clock.nowMs >= clock.closesMs,
             eventDay: knownDay,
             lastDay:
               knownDay && eventRow?.event_end_date && eventRow.event_end_date.slice(0, 10) > knownDay

@@ -155,7 +155,7 @@ export function SchedulePeople({
       {plain.length > 0 ? (
         <section>
           <h3 className={HEAD}>Suppliers</h3>
-          <ul>{plain.map((s) => row(s.id, s.name, served.get(s.id)?.join(' · ') ?? 'No chapter yet', 'sup'))}</ul>
+          <ul>{plain.map((s) => row(s.id, s.name, served.get(s.id)?.join(' · ') ?? (ch.over ? 'No chapter' : 'No chapter yet'), 'sup'))}</ul>
         </section>
       ) : null}
       {onEvery.length > 0 || hostIds.size > 0 ? (

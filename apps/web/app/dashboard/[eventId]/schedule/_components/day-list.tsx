@@ -61,6 +61,7 @@ export function DayList({
   unset = [],
   onSetTime,
   suppliersUnread = false,
+  over = false,
 }: {
   /** 🖥 The chapter the desktop's middle shows — its row is marked there. */
   shownId?: string | null;
@@ -78,6 +79,8 @@ export function DayList({
   onAdd?: () => void;
   /** This person may not read the suppliers, or they could not be read: no row counts them, so none says "none yet". */
   suppliersUnread?: boolean;
+  /** 🏁 The Day has closed: a chapter nobody was on says nothing, never "No supplier yet". */
+  over?: boolean;
 }) {
   const board = useBoard();
   const drag = canEdit && board && onMove ? onMove : null;
@@ -93,10 +96,10 @@ export function DayList({
           <li key={r.id} className="border-b border-ink/10 last:border-b-0">
             {canEdit ? (
               <SwipeToDelete label={`Delete ${r.chapter.label}`} onDelete={(close) => { close(); onDelete(r.id); }} radiusClass="rounded-none" surfaceClass="bg-page">
-                <ChapterRow r={r} onOpen={onOpen} onMove={drag} shown={r.id === shownId} quiet={suppliersUnread} />
+                <ChapterRow r={r} onOpen={onOpen} onMove={drag} shown={r.id === shownId} quiet={suppliersUnread || (over && r.faces.length === 0)} />
               </SwipeToDelete>
             ) : (
-              <ChapterRow r={r} onOpen={onOpen} shown={r.id === shownId} quiet={suppliersUnread} />
+              <ChapterRow r={r} onOpen={onOpen} shown={r.id === shownId} quiet={suppliersUnread || (over && r.faces.length === 0)} />
             )}
           </li>
         ),
@@ -111,10 +114,10 @@ export function DayList({
               <li key={u.id} className="border-b border-ink/10">
                 {canEdit ? (
                   <SwipeToDelete label={`Delete ${u.label}`} onDelete={(close) => { close(); onDelete(u.id); }} radiusClass="rounded-none" surfaceClass="bg-page">
-                    <UnsetRow u={u} onOpen={onOpen} onSetTime={onSetTime} shown={u.id === shownId} quiet={suppliersUnread} />
+                    <UnsetRow u={u} onOpen={onOpen} onSetTime={onSetTime} shown={u.id === shownId} quiet={suppliersUnread || (over && u.suppliers === 0)} />
                   </SwipeToDelete>
                 ) : (
-                  <UnsetRow u={u} onOpen={onOpen} shown={u.id === shownId} quiet={suppliersUnread} />
+                  <UnsetRow u={u} onOpen={onOpen} shown={u.id === shownId} quiet={suppliersUnread || (over && u.suppliers === 0)} />
                 )}
               </li>
             ))}

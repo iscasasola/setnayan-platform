@@ -1098,6 +1098,7 @@ export function ScheduleDay({
                     onAdd={canEdit ? () => ch.add() : undefined}
                     shownId={ch.shownId}
                     suppliersUnread={ch.suppliersUnread}
+                    over={ch.over}
                     unset={dateKey === rails[rails.length - 1]?.dateKey ? unsetRows : []}
                     onSetTime={canEdit && lens.kind === 'all' ? (id, hhmm) => ch.setTime(id, hhmm) : undefined}
                   />
@@ -1490,6 +1491,7 @@ export function ScheduleDay({
               onDelete={(id) => ch.askDelete(id)}
               onAdd={canEdit ? () => ch.add() : undefined}
               shownId={ch.shownId}
+              over={ch.over}
               unset={tbaChapters.map((m) => ({ id: m.block_id, label: m.label, location: m.location, suppliers: 0, moments: ch.moments.filter((x) => x.parent_block_id === m.block_id).length }))}
               onSetTime={canEdit && lens.kind === 'all' ? (id, hhmm) => ch.setTime(id, hhmm) : undefined}
             />

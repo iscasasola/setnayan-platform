@@ -74,6 +74,8 @@ export type ChaptersApi = {
    */
   /** The suppliers were not read for this person: nothing counts them. */
   suppliersUnread: boolean;
+  /** 🏁 The Day has closed: the schedule is a record, and nothing on it asks for a supplier. */
+  over: boolean;
   needsChapter: readonly { id: string; name: string; chapterId: string | null; chapterLabel: string | null }[];
   addToChapter: (vendorId: string, chapterId: string) => void;
   /** 📱 "N need you ›" on a phone: the Needs you list in a sheet (a desktop shows it in the people column). */

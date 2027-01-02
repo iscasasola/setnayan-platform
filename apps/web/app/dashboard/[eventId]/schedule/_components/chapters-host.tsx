@@ -169,6 +169,8 @@ export type ChaptersInput =
       asks?: HostAsk[] | null;
       /** 📋 Booked suppliers with no chapter yet, by the chapters their trade usually serves (slice 8, dashed faces). */
       picking?: Record<string, string[]>;
+      /** 🏁 The Day has closed (`eventClockNow`): nothing here asks for a supplier any more. */
+      over?: boolean;
       /** 📣 Release (plan §3, §3b) — opened straight from the people column and ⚙; null = this person cannot release. */
       release?: ReleaseState | null;
     }
@@ -370,21 +372,23 @@ export function ChaptersHost({
     for (const c of liveChapters) for (const v of chapterSuppliers(c, moments, tasks, who.suppliers)) if (!v.everyChapter) on.add(v.id);
     return on;
   }, [liveChapters, moments, tasks, who]);
+  const over = input.measured && input.over === true;
   const needsChapter = useMemo(() => {
     const picking = input.measured ? (input.picking ?? {}) : {};
     // 📭 No chapter at all (frame 8): there is nothing to put a supplier on — they read "No chapter yet", never "Needs you".
-    if (liveChapters.length === 0) return [];
+    // 🏁 After the day nobody is asked for any more: the list stays as it was.
+    if (liveChapters.length === 0 || over) return [];
     return who.suppliers
       .filter((v) => !v.everyChapter && !served.has(v.id))
       .map((v) => {
         const usual = liveChapters.find((c) => (picking[c.block_id] ?? []).includes(v.id)) ?? null;
         return { id: v.id, name: v.name, chapterId: usual?.block_id ?? null, chapterLabel: usual?.label ?? null };
       });
-  }, [who, served, liveChapters, input]);
+  }, [who, served, liveChapters, input, over]);
   const pickingNow = useMemo(() => {
-    const picking = input.measured ? (input.picking ?? {}) : {};
+    const picking = input.measured && !over ? (input.picking ?? {}) : {};
     return Object.fromEntries(Object.entries(picking).map(([k, ids]) => [k, ids.filter((id) => !served.has(id))]));
-  }, [input, served]);
+  }, [input, served, over]);
   const withVendor = (chapterId: string, vendorId: string, on: boolean) =>
     setChapters((cs) =>
       cs.map((c) =>
@@ -467,6 +471,7 @@ export function ChaptersHost({
             tasks,
             suppliers: who.suppliers,
             suppliersUnread: who.suppliersUnread === true,
+            over,
             picking: pickingNow,
             dayFilter: dayFilter && chapters.some((c) => c.block_id === dayFilter && c.block_id !== pendingDelete?.block_id) ? dayFilter : null,
             // Picking a chapter shows it alone and opens it (a desktop's middle; a phone keeps the narrowed list).

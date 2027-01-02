@@ -83,6 +83,22 @@ test('1b · once a part was started, the row names that part, not the one the cl
   assert.match(code('_components/day-rail.tsx'), /const run = isEventDay \? deriveRunOfShow\(/);
 });
 
+test('1d · after the day a chapter nobody was on says nothing, and no supplier "needs a chapter"', async () => {
+  const React = (await import('react')).default;
+  (globalThis as { React?: unknown }).React = React;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { DayList } = await import('./_components/day-list');
+  const rows = dayList({ chapters: CH, moments: MO, names, vendorsOf: (id) => (id === CH[0]!.block_id ? ['v1'] : []) });
+  const unset = [{ id: 'u', label: 'After party', location: null, suppliers: 0, moments: 0 }];
+  const draw = (over: boolean) => renderToStaticMarkup(React.createElement(DayList, { rows, unset, canEdit: true, onOpen: () => {}, onDelete: () => {}, over }));
+  assert.match(draw(false), /No supplier yet/, 'premise: before and on the day it says so');
+  assert.doesNotMatch(draw(true), /No supplier yet/);
+  assert.match(draw(true), /1 supplier/, 'who was there stays as the record');
+  assert.match(code('page.tsx'), /over: clock\.nowMs >= clock\.closesMs/);
+  assert.match(code('_components/chapters-host.tsx'), /liveChapters\.length === 0 \|\| over\) return \[\]/);
+  assert.match(code('_components/chapters-host.tsx'), /input\.measured && !over \? \(input\.picking/);
+});
+
 test('1c · who may not read the suppliers is not told a chapter has none', async () => {
   const React = (await import('react')).default;
   (globalThis as { React?: unknown }).React = React;

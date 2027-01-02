@@ -180,7 +180,7 @@ function AddRow({
   return (
     <div className="mt-3" data-hub-tool-add="">
       <FormRows width="wide" key={round}>
-        {when ? <WhenRow ask={when} value={at} onKeep={setAt} data={`hub-tool-add-${when.kind}`} /> : null}
+        {when ? <WhenRow ask={when} value={at} onKeep={setAt} onType={setAt} data={`hub-tool-add-${when.kind}`} /> : null}
         <TypedRow
           name={name}
           value={label}
@@ -671,9 +671,9 @@ function MoveButtons({ row, first, last, onMove }: { row: HubToolEntry; first: b
 /** "When" on an add box or an edited row: a time (the live timeline) or a day (the dated Plan). */
 type WhenAsk = { kind: 'time' | 'day'; name: string };
 
-function WhenRow({ ask, value, onKeep, data }: { ask: WhenAsk; value: string; onKeep: (v: string) => void; data: string }) {
+function WhenRow({ ask, value, onKeep, onType, data }: { ask: WhenAsk; value: string; onKeep: (v: string) => void; onType?: (v: string) => void; data: string }) {
   return ask.kind === 'time' ? (
-    <TimeRow name={ask.name} value={value} empty="Pick a time" onKeep={(t) => onKeep(t)} data={data} />
+    <TimeRow name={ask.name} value={value} empty="Pick a time" onKeep={(t) => onKeep(t)} onType={onType} data={data} />
   ) : (
     <DateRow name={ask.name} value={value || null} empty="Pick a date" onKeep={(d) => onKeep(d)} data={data} />
   );

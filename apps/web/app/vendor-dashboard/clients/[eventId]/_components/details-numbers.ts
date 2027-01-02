@@ -76,6 +76,12 @@ function eventCell(i: DetailsNumbersInput): DetailsNumber {
   return { ...base, value, sub };
 }
 
+/** What the Balance cell still has to collect ("₱32,500"); null when it is all paid, has no amount or wasn't read. */
+export function balanceStillOpen(cells: readonly DetailsNumber[]): string | null {
+  const b = cells.find((c) => c.key === 'balance');
+  return b && b.value !== '—' && b.sub !== 'all paid' ? b.value : null;
+}
+
 export function detailsNumbers(i: DetailsNumbersInput): DetailsNumber[] {
   if (!i.isBooked) {
     const quote: DetailsNumber =

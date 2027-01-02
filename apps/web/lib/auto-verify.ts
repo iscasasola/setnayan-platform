@@ -60,6 +60,8 @@ export type PaperEvidence = {
    * Typed values are never evidence: a manual slot always goes to a person.
    */
   manual?: boolean;
+  /** Sent while the reader was away: nobody read it, a person does. */
+  notRead?: boolean;
   /** The Manila day the shop sent it — asked of the Mayor's Permit only (`permitEndedOn`). Unset = today. */
   sentOn?: string | null;
 };
@@ -358,7 +360,7 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
     if (p.manual) { readProblems.push(`the ${name} was typed in by the supplier after three unreadable tries`); continue; }
     if (p.fileProblem) { readProblems.push(`the ${name}: ${p.fileProblem}`); continue; }
     const m = p.model;
-    if (!m) { readProblems.push(`the ${name} could not be read`); continue; }
+    if (!m) { readProblems.push(p.notRead ? `the ${name} was not read automatically` : `the ${name} could not be read`); continue; }
     if (!FITS[slot].has(m.registry)) { readProblems.push(`the paper in the ${name} box is not a ${name}`); continue; }
     if (m.couldNotRead.length > 0) { readProblems.push(`a line on the ${name} could not be made out (${m.couldNotRead.join(', ')})`); continue; }
     if (namesOn(m).length === 0) { readProblems.push(`no name was read on the ${name}`); continue; }
@@ -569,6 +571,7 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
     if (!p) fail = 'No owner’s ID was sent.';
     else if (p.manual) fail = 'The owner’s ID was typed in after three unreadable tries — a person checks it.';
     else if (p.fileProblem) fail = `The owner’s ID: ${p.fileProblem}.`;
+    else if (!m && p.notRead) fail = 'The owner’s ID was not read automatically — a person checks it.';
     else if (!m || m.registry !== 'id') fail = 'The owner’s ID could not be read as an ID.';
     else {
       const held = notRecognisedBecause(m);

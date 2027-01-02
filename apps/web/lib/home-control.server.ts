@@ -188,6 +188,8 @@ export async function readHomeChecklist(
       event_date: string | null;
       date_candidates?: string[] | null;
       date_window_start?: string | null;
+      date_mode?: string | null;
+      date_months?: string[] | null;
       created_at: string | null;
     };
   },
@@ -235,7 +237,7 @@ export async function readHomeChecklist(
         : item?.source === 'manual' && item.itemId
           ? { kind: 'manual' as const, id: item.itemId }
           : null;
-    return { ...n, tick };
+    return { ...n, tick, place: item?.href ?? null, note: item?.href ? null : (item?.note ?? null) };
   });
   return { done: p.done, total: p.total, open: p.open, next, dueThisWeek: p.dueThisWeek };
 }

@@ -1121,8 +1121,8 @@ async function controlRoom({ params, searchParams }: Props) {
             />
             {/* On a phone the channel's tag and the bar stand over the lower part, so the words stay above them. */}
             <div className="absolute inset-0 flex flex-col items-center justify-center px-6 pb-[5.5rem] pt-8 text-center sm:pb-9">
-              <Tv aria-hidden className="h-6 w-6 text-cream/55 sm:h-8 sm:w-8" strokeWidth={1.5} />
-              <p className="mt-1 text-sm font-medium text-cream sm:mt-2">{programCaption}</p>
+              <Tv aria-hidden className="h-8 w-8 text-cream/55 max-sm:hidden" strokeWidth={1.5} />
+              <p className="text-sm font-medium text-cream sm:mt-2">{programCaption}</p>
               <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-cream/50 sm:tracking-[0.2em]">
                 {streamingOn
                   ? programSlot

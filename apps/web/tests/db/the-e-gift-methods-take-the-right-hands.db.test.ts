@@ -106,8 +106,8 @@ after(async () => {
   await db.exec('ROLLBACK').catch(() => {});
 });
 
-/** Who read none before either. */
-const READS_NONE = new Set(['coordinator switched off']);
+/** Who read none before either: a supplier's seat reads no gifts (20271403505218). */
+const READS_NONE = new Set(['coordinator switched off', 'supplier booked']);
 const WRITES = [['add', ADD + back], ['account number', ACCOUNT + back], ['remove', REMOVE + back]] as const;
 
 test('the hosts add, change and remove a way to give, and so does an admin', async () => {

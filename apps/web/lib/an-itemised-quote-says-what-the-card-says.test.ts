@@ -28,7 +28,7 @@ test('the full quotation reads a card by the same rule', () => {
   for (const says of SAYS) {
     const c = { card: { vendor_service_id: 'c', pricing_basis: 'fixed', starting_price_php: 10000, ...says }, label: 'Buffet', brackets: [], inclusions: [], addons: [], chosenAddonIds: [], discounts: [], schedule: [] };
     const seed = quoteFromServiceCards({ cards: [c], pax: 50, eventDate: null, now: new Date('2027-01-02') } as unknown as QuoteFromCardsInput);
-    assert.deepEqual({ crew: seed.crew, transport: seed.transport }, cardCrewAndTravel(says));
+    assert.deepEqual(seed.ways, open(says));
   }
 });
 
@@ -48,7 +48,7 @@ test('an unchosen row puts nothing in the quote and does not hold it back; a cha
   assert.deepEqual(receiptMoney(free).lineItems.map((l) => l.label), ['c']);
   assert.equal(receiptRefusal(free, receiptMoney(free)), null);
   const charged = receiptFromCards([card('c', SAYS[1]!)]);
-  assert.match(receiptRefusal(charged, receiptMoney(charged))!, /Crew meal: type how many crew/);
+  assert.match(receiptRefusal(charged, receiptMoney(charged))!, /Crew meal: type how much per head\./, 'the card says how many crew');
   const priced = { ...charged, crew: { ...charged.crew, perHeadPhp: 300 } };
   assert.equal(receiptMoney(priced).net, 1_000_000 + 250_000 + 180_000);
 });

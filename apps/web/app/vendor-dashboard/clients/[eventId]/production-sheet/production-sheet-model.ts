@@ -46,9 +46,9 @@ export const BLOCK_LABELS: Record<string, string> = {
 };
 
 export const BASIS_LABELS: Record<string, string> = {
-  confirmed: 'Confirmed',
-  expected: 'Expected (+maybe)',
-  ceiling: 'Ceiling (+pending)',
+  confirmed: 'said yes',
+  expected: 'said yes + maybe',
+  ceiling: 'said yes + maybe + no answer yet',
 };
 
 /**
@@ -69,7 +69,7 @@ export function ruleCount(rule: PortionRule, m: Metrics): { count: number; basis
     const count = rule.applies_to_meals.reduce((sum, p) => sum + (m.meal_counts[p] ?? 0), 0);
     return {
       count,
-      basisNote: `${rule.applies_to_meals.map((p) => MEAL_LABELS[p] ?? p).join(' + ')} · confirmed`,
+      basisNote: `${rule.applies_to_meals.map((p) => MEAL_LABELS[p] ?? p).join(' + ')} · said yes`,
     };
   }
   return {

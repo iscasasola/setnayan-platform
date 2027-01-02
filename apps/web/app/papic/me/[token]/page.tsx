@@ -217,7 +217,7 @@ export default async function PapicMyCameraPage({ params }: Props) {
         chapters: ChapterContext;
         /** The event's name and the columns `guestCaptureGate` reads — the camera page's own gate (walkthrough 4). */
         eventName: string;
-        gate: { earlyAllowed: boolean | null; eventDate: string | null; eventDatePrecision: string | null; eventEndDate: string | null; windowStart: string | null; windowEnd: string | null };
+        gate: { earlyAllowed: boolean | null; eventDate: string | null; eventDatePrecision: string | null; eventEndDate: string | null; dateMode: string | null; dateMonths: string[] | null; windowStart: string | null; windowEnd: string | null };
         /** What the after-the-day gate reads (`afterTheDayAdds`, owner 20 Dec 2026) + the couple's own adding switch. */
         adds: { eventEndDate: string | null; archived: boolean | null; uploadsOpen: boolean };
       }
@@ -266,6 +266,8 @@ export default async function PapicMyCameraPage({ params }: Props) {
           eventDate: (ev?.event_date as string | null) ?? null,
           eventDatePrecision: (ev?.event_date_precision as string | null) ?? null,
           eventEndDate: (ev?.event_end_date as string | null) ?? null,
+          dateMode: (ev?.date_mode as string | null) ?? null,
+          dateMonths: (ev?.date_months as string[] | null) ?? null,
           windowStart: (ev?.papic_window_start as string | null) ?? null,
           windowEnd: (ev?.papic_window_end as string | null) ?? null,
         },

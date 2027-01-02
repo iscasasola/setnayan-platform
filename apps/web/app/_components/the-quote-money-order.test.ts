@@ -57,8 +57,8 @@ test('👥 pax follows their guest list: no guests stepper, ONE "Bill at least",
 
 test('📅 Send is the ONE submit and exists only once Valid until is set; early, it nudges the row', () => {
   assert.equal((maker.match(/<SubmitButton\b/g) ?? []).length, 1);
-  // 👥 A per-guest quote that bills nobody waits FIRST (walk 24 Nov 2026), then the Valid until gate as before.
-  assert.match(maker, /\{guestCountMissing \? \([\s\S]{0,900}?\) : sendGate\(validUntil\)\.ready \? \(\s*<SubmitButton/, 'Send is live without Valid until');
+  // 👥 A per-guest quote that bills nobody waits FIRST (walk 24 Nov 2026), then a charge without its number, then the Valid until gate.
+  assert.match(maker, /\{guestCountMissing \? \([\s\S]{0,900}?\) : wayUnsaid \? \([\s\S]{0,800}?\) : sendGate\(validUntil\)\.ready \? \(\s*<SubmitButton/, 'Send is live without Valid until');
   assert.match(maker, /onClick=\{nudgeValidUntil\}/);
   assert.match(maker, /data-quote-valid-required=/);
 });

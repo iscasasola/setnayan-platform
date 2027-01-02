@@ -1517,7 +1517,7 @@ export function GenericOnboarding(props: Props) {
                   name={selfName}
                   inputClassName="w-full rounded-[var(--m-r-md)] border border-ink/10 px-4 py-3 text-lg outline-none"
                   changeHref={
-                    nextPath ? `/dashboard/create-event?next=${encodeURIComponent(nextPath)}` : '/dashboard/create-event'
+                    nextPath ? `/dashboard/create-event?next=${encodeURIComponent(nextPath)}#who-for` : '/dashboard/create-event#who-for'
                   }
                   onChange={() => markChangingWho(eventType)}
                   note={momentAge != null ? `Turning ${momentAge}` : null}
@@ -1537,6 +1537,7 @@ export function GenericOnboarding(props: Props) {
                     : `Their first name is enough. It keeps each ${noun} on its own plan, so you can have one for each person.`}
               </p>
               <input
+                aria-label={businessHonoree ? 'Which business is this for?' : 'Who are we celebrating?'}
                 // Focus the field only when it was OPENED on purpose or was
                 // always the question — never when it merely happens to render.
                 autoFocus={!momentForSelf}

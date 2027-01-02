@@ -363,7 +363,7 @@ export async function shopListRefusal(supabase: SupabaseClient, userId: string, 
 }
 
 /** One client of one shop, asked of the database for the person signed in. */
-async function clientOpenAnswer(supabase: SupabaseClient, vendorProfileId: string, eventId: string): Promise<'yes' | 'no' | 'unread'> {
+export async function clientOpenAnswer(supabase: SupabaseClient, vendorProfileId: string, eventId: string): Promise<'yes' | 'no' | 'unread'> {
   const { data, error } = await supabase.rpc('client_is_open_to_me', {
     p_vendor_profile_id: vendorProfileId,
     p_event_id: eventId,

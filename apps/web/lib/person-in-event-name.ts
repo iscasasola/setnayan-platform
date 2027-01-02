@@ -38,3 +38,13 @@ export function isEventTitle(name: string | null | undefined): boolean {
   const n = (name ?? '').trim();
   return TURNS.test(n) || HAS_OCCASION.test(n);
 }
+
+/** "Mika’s" · "the hosts’" — a name that ends in s takes the mark alone, the house style. */
+export function possessiveName(name: string): string {
+  return /s$/i.test(name) ? `${name}’` : `${name}’s`;
+}
+
+/** "the hosts" opens a sentence as "The hosts"; a name already has its capital. */
+export function openingASentence(name: string): string {
+  return name.replace(/^the /, 'The ');
+}

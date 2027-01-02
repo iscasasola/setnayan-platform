@@ -260,7 +260,8 @@ function PreparationRow({
 
   const text = (
     <div className="min-w-0 flex-1">
-      <p className={`truncate text-sm font-medium ${done ? 'text-ink/70 line-through' : 'text-ink'}`}>{item.title}</p>
+      {/* The step in full: a cut "Book your parish & confirm th…" hid what to do (walk, 2 Jan 2027). */}
+      <p className={`text-sm font-medium [overflow-wrap:anywhere] ${done ? 'text-ink/70 line-through' : 'text-ink'}`}>{item.title}</p>
       {/* 📝 A task done outside the app says what to do here, in full — no extra screen (owner 9 Dec 2026). */}
       {item.note && !item.href ? (
         <p className="text-xs text-ink/70" data-plan-task-note="">{item.note}</p>

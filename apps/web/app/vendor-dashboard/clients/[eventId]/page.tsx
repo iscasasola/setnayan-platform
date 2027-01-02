@@ -237,7 +237,7 @@ import {
 import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-flag';
 import { pipelineCurrentLabel, supplierNextMove } from '@/lib/supplier-next-move';
 import { ClientDayAnswers } from '../../_components/client-day-answers';
-import { detailsNumbers } from './_components/details-numbers';
+import { balanceStillOpen, detailsNumbers } from './_components/details-numbers';
 import { OPEN_MEETING_STATUSES, openMeetingsWindow } from '../../customers/clients-tiles';
 import { readShopPerGuest } from '@/lib/claimed-per-guest-shop.server';
 import { DetailsNumbersRow } from './_components/details-numbers-row';
@@ -265,6 +265,7 @@ import { pickedClientCloseHref } from '@/lib/picked-client-close';
 import { PickedClientSettings } from './_components/picked-client-settings';
 import {
   CHANGE_ORDERS_ID,
+  COMPLETE_ID,
   SCRIPT_FOLD_ID,
   pickedAnchorOf,
   pickedMenuFor,
@@ -3214,6 +3215,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       isBooked,
       isAccepted: isAccepted,
       isQuoted,
+      balance: balanceStillOpen(numbersCells),
     },
     eventName,
   );
@@ -3276,12 +3278,14 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
             {/* The other booked suppliers — the brief carries them from booking on; absent before. */}
             {isBooked ? <SuppliersList rows={supplierRows((brief as { vendor_roster?: unknown }).vendor_roster)} /> : null}
             {isBooked && feeUnlocked ? (
-              <VendorCompletionCard
-                eventId={eventId}
-                stage={completionStage}
-                reported={reportedProblem}
-                notice={completedNotice}
-              />
+              <div id={COMPLETE_ID} className="scroll-mt-20">
+                <VendorCompletionCard
+                  eventId={eventId}
+                  stage={completionStage}
+                  reported={reportedProblem}
+                  notice={completedNotice}
+                />
+              </div>
             ) : null}
           </div>
   );
@@ -3597,7 +3601,8 @@ async function VendorCompletionCard({
   const eventWord = eventTypeWord(typeRead);
   return (
     <Card>
-      {notice === '1' ? (
+      {/* Just marked, and nobody has answered: the line below says both. */}
+      {notice === '1' && stage !== 'waiting' ? (
         <p
           role="status"
           className="mb-3 rounded-lg bg-success-50 px-3 py-2 text-xs text-success-900"
@@ -4946,7 +4951,7 @@ function ScheduleTab(props: {
 
           <p className="mb-3 text-sm text-ink/65">
             Added or dropped something after booking? Log a change order — the hosts accept or
-            declines, and an accepted change updates their budget. Setnayan never holds the money.
+            decline it, and an accepted change updates their budget. Setnayan never holds the money.
           </p>
 
           <details id={CHANGE_ORDERS_ID} open={wantsChangeForm(search.tab)} className="mb-4 sn-row p-3">

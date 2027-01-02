@@ -304,8 +304,8 @@ export function ScheduleOneLine({
         </div>
 
         {/* 📖 A new event's day opens with what to do with its four chapters (prototype frame 1) — under the one line,
-            only while they are still the defaults, unfilled, and only for someone who may change them. */}
-        {settled && view === 'event-day' && chapters?.canEdit && defaultChaptersUnfilled(chapters.chapters) ? (
+            only while they are still the defaults, unfilled, only for someone who may change them, and never after the day. */}
+        {settled && view === 'event-day' && chapters?.canEdit && !chapters.over && defaultChaptersUnfilled(chapters.chapters) ? (
           <p data-default-chapters-tell="" className={`mt-2 border-b border-ink/10 pb-2 text-[15px] text-ink${phoneChapter ? ' max-lg:hidden' : ''}`}>
             {DEFAULT_CHAPTERS_TELL} <Tip>{DEFAULT_CHAPTERS_TIP}</Tip>
           </p>

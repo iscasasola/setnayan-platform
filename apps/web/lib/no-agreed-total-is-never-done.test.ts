@@ -88,7 +88,8 @@ const card = readFileSync('app/dashboard/[eventId]/_components/vendor-itemizatio
 // SABOTAGE: drop the noAgreedTotal arm, or the check in addLineItem → RED.
 test('no extra is offered without an agreed total, and the saved ones keep their Delete', () => {
   assert.match(card, /\) : noAgreedTotal \? null : \(\s*[\s\S]{0,400}<details/);
-  assert.match(card, /noAgreedTotal=\{noAgreedTotal\}/);
+  // The booking's own answer, as the action asks it. A supplier who isn't booked yet reads an estimate and may still hold a line.
+  assert.match(card, /noAgreedTotal=\{summary\.noAgreedTotal \?\? false\}/);
   assert.match(card, /\{hasManual \? \([\s\S]*?action=\{deleteLineItem\}/);
 });
 

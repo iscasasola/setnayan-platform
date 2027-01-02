@@ -33,6 +33,7 @@ import {
   RSVP_ROW_WORDS,
   SIDE_LABELS,
   guestRoleLabel,
+  usualRoleWord,
   type GuestRow,
   type RsvpStatus,
 } from '@/lib/guests';
@@ -183,7 +184,7 @@ function roleWords(g: GuestSearchRow, names?: RoleNames | null): string[] {
   const roles = [g.role, ...(g.extra_roles ?? [])];
   const out: string[] = [];
   for (const r of roles) {
-    out.push(ROLE_LABELS[r], guestRoleLabel(r, names), r.replace(/_/g, ' '), ...(ROLE_ALIASES[r] ?? []));
+    out.push(usualRoleWord(r), guestRoleLabel(r, names), r.replace(/_/g, ' '), ...(ROLE_ALIASES[r] ?? []));
   }
   const grp = importanceGroupOf(roles);
   if (grp !== 'guest') out.push(ROLE_GROUP_LABELS[grp], roleGroupLabel(grp, names));

@@ -1227,6 +1227,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       initialSelect={!guestsViewOnly && search.select === 'to-invite'}
       viewOnly={guestsViewOnly}
       sendsInvites={sendsInvites}
+      finished={finished}
       // ⚙ GUESTS SETTINGS — the couple's (the panel's own rule): drawn with the page and streamed, so the ⚙ opens it
       // in place. The page's own guest read is handed in (one read of the list, not two).
       setup={

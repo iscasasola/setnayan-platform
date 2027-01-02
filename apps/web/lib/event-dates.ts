@@ -53,12 +53,16 @@ export type EventDateFields = {
   date_candidates?: string[] | null;
   /** First day of a rough target window, when only a window is known. */
   date_window_start?: string | null;
+  /** 🗓 "Some months": `date_mode` is 'months' and `date_months` holds the first day of each month still possible. */
+  date_mode?: string | null;
+  date_months?: string[] | null;
 };
 
 /**
  * The earliest day this event is known to be pointed at:
  *
  *     locked `event_date`  →  else earliest `date_candidates`  →  else `date_window_start`
+ *     →  else the first of the months picked (only while the mode is 'months')
  *
  * Deliberately PRECISION-AGNOSTIC. It answers "how far out are we?" as soon as
  * there is any target at all, even a rough window — which is what planning
@@ -79,5 +83,6 @@ export type EventDateFields = {
  */
 export function earliestKnownEventDate(event: EventDateFields): string | null {
   const earliestCandidate = (event.date_candidates ?? []).filter(Boolean).sort()[0] ?? null;
-  return event.event_date ?? earliestCandidate ?? event.date_window_start ?? null;
+  const firstMonth = event.date_mode === 'months' ? ((event.date_months ?? []).filter(Boolean).sort()[0] ?? null) : null;
+  return event.event_date ?? earliestCandidate ?? event.date_window_start ?? firstMonth;
 }

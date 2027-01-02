@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { knownEventDay } from '@/lib/event-date-words';
 import { offerFromRow, VENDOR_OFFER_SELECT, type VendorOfferRow } from '@/lib/offers';
 import { offerNeedsTheDay, theDayAllows } from '@/lib/quote-offer-door';
@@ -26,7 +27,10 @@ export async function offerDayRefusal(
   const named = offersNamed(input.lineItems);
   if (named.length === 0) return null;
   const { data: rows, error } = await supabase.from('vendor_offers').select(VENDOR_OFFER_SELECT).eq('vendor_profile_id', input.vendorProfileId).in('public_id', named);
-  if (error) return COULD_NOT_CHECK;
+  if (error) {
+    logQueryError('offerDayRefusal.offers', error, { event_id: input.eventId }, 'graceful_degrade');
+    return COULD_NOT_CHECK;
+  }
   const asked = ((rows ?? []) as unknown as VendorOfferRow[]).map(offerFromRow).filter(offerNeedsTheDay);
   if (asked.length === 0) return null;
 
@@ -42,7 +46,9 @@ export async function offerDayRefusal(
       .maybeSingle(),
     admin().from('events').select('event_date, event_date_precision').eq('event_id', input.eventId).maybeSingle(),
   ]);
-  if (last.error || event.error || !event.data) return COULD_NOT_CHECK;
+  const unread = last.error ?? event.error;
+  if (unread) logQueryError('offerDayRefusal.day', unread, { event_id: input.eventId }, 'graceful_degrade');
+  if (unread || !event.data) return COULD_NOT_CHECK;
   const kept = offersNamed((last.data as { line_items?: unknown } | null)?.line_items);
   const e = event.data as { event_date: string | null; event_date_precision: string | null };
   const day = knownEventDay(e.event_date, e.event_date_precision);

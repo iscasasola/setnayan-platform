@@ -25,6 +25,7 @@
  * NEVER A DEAD END — what stays open while held:
  *   · Today (`/vendor-dashboard`, exact) — the six setup steps are there, in place;
  *   · Your details (`/profile`) and documents (`/verify`) — where the basic setup is done;
+ *   · a client's own event (`/clients/<event>`, owner 2 Jan 2027), never the list of clients;
  *   · Events you run (`/events`) — a coordinator or co-host must still run the event before her shop is complete
  *     (the event itself, `/dashboard/<id>`, is outside this tree and never held);
  *   · chat — Messages (`/messages/…`) and Customers' People list (its default segment; Money and Dates are held);
@@ -63,11 +64,11 @@ export const OPEN_WHILE_SETTING_UP: readonly string[] = [
 export const OPEN_EXACT_WHILE_SETTING_UP: readonly string[] = ['/vendor-dashboard/shop'];
 
 /**
- * 🚪 DOES A CLIENT'S EVENT WAIT FOR THE BASICS? `/vendor-dashboard/clients/<event>` is held with the rest (owner,
- * 2026-10-29). THIS IS THE ONE CONDITION: the hold, the "let you in" notice and Today's line all ask `clientEventWaits`.
- * `false` opens a client's event before the basics are in, and the words follow by themselves.
+ * 🚪 DOES A CLIENT'S EVENT WAIT FOR THE BASICS? No (owner, 2 Jan 2027): a supplier the hosts invited opens that event
+ * before the basic setup is done. Everything else of the shop waits as before. THIS IS THE ONE CONDITION: the hold, the
+ * "let you in" notice and Today's line all ask `clientEventWaits`, so the words follow it by themselves.
  */
-export const CLIENT_EVENT_WAITS_FOR_SETUP: boolean = true;
+export const CLIENT_EVENT_WAITS_FOR_SETUP: boolean = false;
 
 /** Checklist keys that never hold a page — they gate going live only (the logo, owner 2026-11-06). */
 export const NOT_A_HOLD: ReadonlySet<string> = new Set(['logo']);

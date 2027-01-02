@@ -64,7 +64,8 @@ test('2 · ONE condition: whether a client’s event waits — the page, the not
   const page = '/vendor-dashboard/clients/E1';
   assert.equal(isClientEventPage(page), true);
   assert.equal(isClientEventPage('/vendor-dashboard/clients'), false);
-  assert.equal(pageIsHeld(page, HOLD), clientEventWaits(HOLD));
+  assert.equal(pageIsHeld(page, HOLD), false, 'an invited supplier opens the event before the basic setup (owner 2 Jan 2027)');
+  assert.equal(clientEventWaits(HOLD), false);
   assert.equal(pageIsHeld('/vendor-dashboard/clients', HOLD), true, 'the list is not part of the condition');
   assert.equal(clientEventWaits(HOLD, true), true);
   assert.equal(clientEventWaits(HOLD, false), false);

@@ -54,7 +54,9 @@ test('1 · an incomplete shop is held on the shop pages — services, the shop t
     '/vendor-dashboard/earnings',
     '/vendor-dashboard/calendar',
     '/vendor-dashboard/on-the-day',
-    '/vendor-dashboard/clients/e-1',
+    '/vendor-dashboard/clients',
+    '/vendor-dashboard/services/new',
+    '/vendor-dashboard/shop/badges',
   ]) {
     assert.equal(pageIsHeld(p, NO_ADDRESS), true, `${p} is not held`);
   }
@@ -97,6 +99,8 @@ test('1 · 🔑 the exceptions stay open — the setup itself, the events she ru
     '/vendor-dashboard/profile', // Your details
     '/vendor-dashboard/verify', // documents
     '/vendor-dashboard/events', // Events you run
+    '/vendor-dashboard/clients/e-1', // a client's own event (owner 2 Jan 2027)
+    '/vendor-dashboard/clients/e-1/seat-plan',
     '/vendor-dashboard/messages',
     '/vendor-dashboard/messages/t-1',
     '/vendor-dashboard/notifications',

@@ -31,7 +31,7 @@
  * +08:00 offset used by the shared window helpers is exact.
  */
 import { knownEventDay } from '@/lib/event-date-words';
-import { PAPIC_TZ_OFFSET, manilaCaptureCloseIso, manilaDate, papicCaptureFloor, laterClose, papicLastDay } from '@/lib/papic-window';
+import { PAPIC_TZ_OFFSET, manilaCaptureCloseIso, manilaDate, papicCaptureFloor, laterClose, papicLastDay, papicMonthsSpan } from '@/lib/papic-window';
 
 export type GuestCaptureState =
   /** Shoot away. */
@@ -60,6 +60,13 @@ export type GuestCaptureGate = {
  * @param windowStart   the event's Papic window start ISO, when one is stored.
  * @param windowEnd     the event's Papic window end ISO, when one is stored.
  *
+ * 📅 MONTHS PICKED ARE NOT "NO DATE" (2 Jan 2027). Hosts who chose "some months" have `event_date` null and their months
+ * in `date_months` (`papicMonthsSpan`). The paragraph below, written in August 2026 for an event of which NOTHING is known,
+ * let their guests' cameras stand open; the owner had said on 28 Aug 2026: "closed until 6 months out", and on 13 Dec
+ * 2026: "Papic can only run 6 months before the target event date". They now read as a month kept in `event_date` with
+ * precision `month` always did, one rule for both: shut on "event day" until the day is picked; on "everyone, now" open
+ * from six months before the first month; closed after the last day it can still be.
+ *
  * ⚠ FAILS OPEN ON MISSING DATA, deliberately. An event with no date cannot have
  * an "event day", and refusing there would brick the camera for a guest standing
  * at a real party over a value the couple never filled in. The pass check
@@ -74,6 +81,9 @@ export function guestCaptureGate(opts: {
   eventDatePrecision: string | null | undefined;
   /** `events.event_end_date` — the last day of a celebration over several days. */
   eventEndDate: string | null | undefined;
+  /** `events.date_mode` + `events.date_months` — the months the hosts consider, while no date is kept. */
+  dateMode?: string | null;
+  dateMonths?: readonly string[] | null;
   windowStart?: string | null;
   windowEnd?: string | null;
   nowMs?: number;
@@ -81,13 +91,14 @@ export function guestCaptureGate(opts: {
   const nowMs = opts.nowMs ?? Date.now();
   const eventDay = manilaDate(knownEventDay(opts.eventDate, opts.eventDatePrecision));
   // 📅 What CLOSES is counted from the last day: the end date, or the last day a month or a year can still be.
-  const lastDay = papicLastDay(opts);
+  const months = papicMonthsSpan(opts);
+  const lastDay = papicLastDay(opts) ?? months?.last ?? null;
 
   if (opts.earlyAllowed === true) {
     // 📅 THE SIX-MONTH FLOOR (owner 13 Dec 2026: *"Papic can only run 6 months before the target event date"*). "Now"
     // means now only from the floor on: before it, the cameras stay shut and the host is pointed to Add photos in
     // Memories. The ONE floor is `papicCaptureFloor`; no date → no floor (fail open, as below).
-    const floor = papicCaptureFloor(opts.eventDate);
+    const floor = papicCaptureFloor(opts.eventDate ?? months?.first);
     if (floor && nowMs < floor.startMs) return { state: 'not_open_yet', eventDay, opensDay: floor.day };
     // 📷 "ON — EVERYONE, NOW" MEANS NOW (owner 2026-11-22, live fix: the Hub camera did not open while the card said
     // "Guests' cameras are open now"). The host pressed the button, so a STORED window START is not a reason to refuse:
@@ -132,4 +143,4 @@ export function guestCaptureGate(opts: {
 
 /** The columns every caller of {@link guestCaptureGate} must select. */
 export const GUEST_CAPTURE_GATE_COLUMNS =
-  'event_date, event_date_precision, event_end_date, papic_guest_capture_early, papic_window_start, papic_window_end' as const;
+  'event_date, event_date_precision, event_end_date, papic_guest_capture_early, papic_window_start, papic_window_end, date_mode, date_months' as const;

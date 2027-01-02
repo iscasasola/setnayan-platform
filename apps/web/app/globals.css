@@ -3565,7 +3565,7 @@ html[data-sn-fab] [data-bottom-dock] > nav[aria-label='Primary navigation'] {
 .perf-bar-grow-y { transform: scaleY(0); transform-origin: bottom center; }
 /* Play state — `.perf-play` is added by <Reanimate> the moment the section
    enters the viewport (and re-added after a toggle remount). */
-.perf-reanim.perf-play { animation: perf-fade-rise var(--sn-m-move) var(--sn-m-settle) both; }
+.perf-reanim.perf-play { opacity: 1; animation: perf-fade-rise var(--sn-m-move) var(--sn-m-settle) both; }
 .perf-play .perf-bar-grow { animation: perf-bar-grow 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .perf-play .perf-bar-grow-y { animation: perf-bar-grow-y 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
 

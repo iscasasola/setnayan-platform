@@ -30,6 +30,7 @@ const MEAL_LABELS: Record<string, string> = {
   vegan: 'Vegan',
   kids: 'Kids',
   no_preference: 'No pref.',
+  unspecified: 'Not specified yet',
 };
 
 /** ⏱ A schedule time is the venue wall clock — read its digits, never re-zone. */

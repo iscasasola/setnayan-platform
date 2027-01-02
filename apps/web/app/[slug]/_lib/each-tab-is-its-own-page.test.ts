@@ -229,7 +229,7 @@ test('4 · the day’s Live leads with Directions until the programme begins —
   assert.equal(directionsLead({ firstStartAt: start, venueNowMs: Date.parse('2026-12-12T14:00:00Z') }), false);
   assert.equal(directionsLead({ firstStartAt: null, venueNowMs: 0 }), true, 'no programme → nothing to wait for');
   const BODY = stripComments(read('_components', 'site-body.tsx'));
-  assert.match(BODY, /directionsLead\(\{ firstStartAt: scheduleBlocks\[0\]\?\.start_at \?\? null, venueNowMs: venueNowMs\(eventTzForDay\) \}\)/, 'Directions compare against the venue clock');
+  assert.match(BODY, /directionsLead\(\{ firstStartAt: dayBlocks\[0\]\?\.start_at \?\? null, venueNowMs: venueNowMs\(eventTzForDay\) \}\)/, 'Directions compare against the venue clock');
   // 🗺 …to ONE place — where things are happening now (owner 2026-10-01, `lib/day-venue-now.ts`).
   // (On the day template the Live row carries the Get directions press, so the section drops its own button.)
   assert.match(BODY, /directionsOnTop \? group\('live', <DayDirections venues=\{dayVenues\}(?: button=\{!dayTemplate\})? \/>/);

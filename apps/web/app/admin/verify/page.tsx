@@ -1751,7 +1751,8 @@ function SlotRead({
   value: DocUpload;
 }) {
   if (!isReadableSlotKey(slotKey)) return null;
-  const r2Key = slotR2Key(value, slotKey);
+  // `value` is this paper's own entry; the finder takes the whole map, as the reader does.
+  const r2Key = slotR2Key({ [slotKey]: value }, slotKey);
   if (!r2Key) return null;
   const read = parsePaperRead(value);
   const pair = VERIFICATION_PAIRS.find((p) => p.slotKey === slotKey);

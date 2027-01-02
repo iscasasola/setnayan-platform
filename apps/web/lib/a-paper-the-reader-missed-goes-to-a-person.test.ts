@@ -6,6 +6,7 @@ import { WAITING_KEY, paperNotRead, paperState, waitingPapers } from './paper-in
 import { decideAutoVerify, type PaperEvidence } from './auto-verify';
 import { countCompleteRequiredSlots } from './vendor-verification';
 import { renewalReadyToSend } from './papers-renewal';
+import { slotR2Key } from './verification-paper-read';
 
 /** 📥 While the reader is away a shop says which paper a kept file is: it is filed, and a person checks it. */
 const NOW = '2027-01-02T03:00:00.000Z';
@@ -53,6 +54,9 @@ test('nothing approves by it: every unread paper fails the reading check by name
 test('the team reads the mark, a branch waits for the reader, and no new action carries it', () => {
   const admin = readFileSync('app/admin/verify/page.tsx', 'utf8');
   assert.match(admin, /NOT_READ_AUTOMATICALLY\}: \{unread\.join/);
+  // The paper's own line finds its file: the finder takes the map, and the line holds one entry.
+  assert.match(admin, /slotR2Key\(\{ \[slotKey\]: value \}, slotKey\)/);
+  assert.equal(slotR2Key({ mayors_permit: { r2_key: 'r2://b/a.jpg' } }, 'mayors_permit'), 'r2://b/a.jpg');
   assert.match(readFileSync('lib/paper-intake.server.ts', 'utf8'), /!isReadableSlotKey\(slot\) \|\| store\.kind === 'branch'/);
   assert.match(readFileSync('app/vendor-dashboard/shop/inline-docs-actions.ts', 'utf8'), /unreadAs,\n/);
   assert.doesNotMatch(readFileSync('app/vendor-dashboard/branches/actions.ts', 'utf8'), /unreadAs/);

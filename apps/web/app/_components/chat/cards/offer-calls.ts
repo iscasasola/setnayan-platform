@@ -8,6 +8,7 @@
  *
  * A refused read returns `{ ok: false }` and the card says "Couldn't load" — never an empty list dressed as "none".
  */
+import { knownEventDay } from '@/lib/event-date-words';
 import { createClient } from '@/lib/supabase/client';
 import { offerFromRow, VENDOR_OFFER_SELECT, type Offer, type VendorOfferRow } from '@/lib/offers';
 import { orderQuoteVersions, QUOTE_VERSION_SELECT, type QuoteVersion, type QuoteVersionRow } from '@/lib/quote-versions';
@@ -55,7 +56,7 @@ export async function loadMyOffers(threadId: string): Promise<{ ok: true; shop: 
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
-    supabase.from('events').select('display_name, event_date').eq('event_id', eventId).maybeSingle(),
+    supabase.from('events').select('display_name, event_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
     mayChangeThisClient(supabase, eventId, shop),
   ]);
   if (offersRes.error) return refused('drop · offers', offersRes.error);
@@ -63,8 +64,7 @@ export async function loadMyOffers(threadId: string): Promise<{ ok: true; shop: 
   if (eventRes.error) console.warn('[offer-card] drop · event:', eventRes.error.code || eventRes.error.message);
   const offers = ((offersRes.data ?? []) as unknown as (VendorOfferRow & { id: number })[]).map((r) => ({ rowId: Number(r.id), offer: offerFromRow(r) }));
   const q = quoteRes.data as { line_items: unknown; total_centavos: number; payment_schedule: unknown; service_card_ids: unknown } | null;
-  const ev = eventRes.data as { display_name?: string | null; event_date?: string | null } | null;
-  const day = ev?.event_date ?? null;
+  const ev = eventRes.data as { display_name?: string | null; event_date?: string | null; event_date_precision?: string | null } | null;
   return {
     ok: true,
     shop,
@@ -79,7 +79,7 @@ export async function loadMyOffers(threadId: string): Promise<{ ok: true; shop: 
             schedule: q.payment_schedule,
           }
         : null,
-      eventDate: day && /^\d{4}-\d{2}-\d{2}/.test(day) ? day.slice(0, 10) : null,
+      eventDate: knownEventDay(ev?.event_date, ev?.event_date_precision),
       couple: (ev?.display_name ?? '').trim(),
     },
   };
@@ -155,7 +155,7 @@ export async function loadDroppedOffer(messageId: string): Promise<{ ok: true; d
       .eq('event_id', m.event_id)
       .eq('vendor_profile_id', m.vendor_profile_id)
       .neq('status', 'draft'),
-    supabase.from('events').select('event_date').eq('event_id', m.event_id).maybeSingle(),
+    supabase.from('events').select('event_date, event_date_precision').eq('event_id', m.event_id).maybeSingle(),
   ]);
   if (offerRes.error) return refused('offer · offer', offerRes.error);
   if (versionsRes.error) return refused('offer · versions', versionsRes.error);
@@ -172,7 +172,7 @@ export async function loadDroppedOffer(messageId: string): Promise<{ ok: true; d
   const live = [...rows]
     .filter((r) => ['sent', 'viewed', 'accepted'].includes(r.status))
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
-  const ev = (eventRes.data as { event_date?: string | null } | null)?.event_date ?? null;
+  const ev = eventRes.data as { event_date?: string | null; event_date_precision?: string | null } | null;
   return {
     ok: true,
     drop: {
@@ -190,7 +190,7 @@ export async function loadDroppedOffer(messageId: string): Promise<{ ok: true; d
             schedule: live.payment_schedule,
           }
         : null,
-      eventDate: ev && /^\d{4}-\d{2}-\d{2}/.test(ev) ? ev.slice(0, 10) : null,
+      eventDate: knownEventDay(ev?.event_date, ev?.event_date_precision),
       versions,
     },
   };

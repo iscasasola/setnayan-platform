@@ -18,7 +18,7 @@
  * Money is whole CENTAVOS except where `offersForQuote` speaks pesos. No I/O. 🔒 lib/offer-drop.test.ts
  */
 import { firstPaymentWords, hasFirstPayment, hasGift, hasPrice, offerStatus, priceWords, type Offer } from './offers';
-import { offerLineItem, offersForQuote, type QuoteOfferFit } from './quote-offer-door';
+import { OFFER_WAITS_FOR_THE_DAY, offerLineItem, offerNeedsTheDay, offersForQuote, type QuoteOfferFit } from './quote-offer-door';
 import { resolveSchedule, isResolvedSchedule, type InstallmentDraft, type ResolvedSchedule } from './proposal-payment-schedule';
 import { seedScheduleFromStored } from './quote-revision-seed';
 import { formatCentavos } from './vendor-proposals';
@@ -207,7 +207,7 @@ export function offerVersion(input: {
   today: string;
   eventDate: string | null;
   now: Date;
-}): { ok: true; version: OfferVersion } | { ok: false; reason: string; notBetter?: true } {
+}): { ok: true; version: OfferVersion } | { ok: false; reason: string; notBetter?: true; waitsForTheDay?: true } {
   if (input.lines.some((l) => l.offer_id === input.offer.id)) return { ok: false, reason: applyRefusalWords('ALREADY_APPLIED') };
   const reached = reachedLines(input.lines, input.offer, input.quoteCardIds);
   const cardIds = [...new Set(reached.map((l) => lineCardId(l, input.quoteCardIds)).filter((c): c is string => !!c))];
@@ -219,6 +219,7 @@ export function offerVersion(input: {
     eventDate: input.eventDate,
     now: input.now,
   })[0];
+  if (!fit && reached.length > 0 && !input.eventDate && offerNeedsTheDay(input.offer)) return { ok: false, reason: OFFER_WAITS_FOR_THE_DAY, waitsForTheDay: true };
   if (!fit) return { ok: false, reason: applyRefusalWords('NO_FIT') };
   // 🔒 BETTER ONLY (owner 13 Nov: "We only show offer cards that are better than the current offer"). Offers never
   // stack: the quote carries at most one offer line. A new one must save MORE pesos on THIS quote (centavos, never
@@ -289,6 +290,8 @@ export type DropPick = {
   newTotalCentavos: number | null;
   /** Current total less the new one (null = no live quote). */
   savesMoreCentavos: number | null;
+  /** 📅 It only waits for the exact event day — said instead of "saves no more". */
+  waitsForTheDay?: true;
 };
 
 /**
@@ -321,7 +324,7 @@ export function dropPicks(input: {
       });
       return v.ok
         ? { offerId: o.id, pickable: true, newTotalCentavos: v.version.totalCentavos, savesMoreCentavos: v.version.savesMoreCentavos }
-        : { offerId: o.id, pickable: false, newTotalCentavos: null, savesMoreCentavos: null };
+        : { offerId: o.id, pickable: false, newTotalCentavos: null, savesMoreCentavos: null, ...(v.waitsForTheDay ? { waitsForTheDay: true as const } : {}) };
     });
 }
 

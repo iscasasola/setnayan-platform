@@ -68,7 +68,7 @@ import {
   type SavedQuoteDraft,
 } from '@/lib/saved-quote';
 import { twoPricesLine } from '@/lib/price-brackets';
-import { applyCardSeedToDraft, openingWays, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
+import { applyCardSeedToDraft, fromTheEventDay, openingWays, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
 import type { QuoteEventBrief } from '@/lib/quote-event-brief';
 import { wayLineItems } from '@/lib/quote-receipt';
 import type { QuoteRevisionSeed } from '@/lib/quote-revision-seed';
@@ -78,7 +78,7 @@ import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Package, Plus, Tag } from 
 import { InfoTip } from '@/app/_components/info-tip';
 import { useOneOpen } from '@/lib/one-open';
 import { LockedFeature } from '@/app/_components/lock/locked-feature';
-import { appliedOfferNow, offerLineItem, offersForQuote, partsWords, reachWords, type QuoteOfferFit } from '@/lib/quote-offer-door';
+import { appliedOfferNow, offerLineItem, offersForQuote, offersWaitingForTheDay, partsWords, reachWords, type QuoteOfferFit } from '@/lib/quote-offer-door';
 import {
   FIRST_OPEN,
   billedPax,
@@ -708,7 +708,7 @@ export function ProposalMaker({
 
   // Everything numeric flows through the shared resolver. Rebuilds only when a
   // pricing input changes.
-  const { subtotal, afterOffer, discountOff, gross, credit, netPayable, lineItems, offerFits, appliedOffer, offerReach } = useMemo(() => {
+  const { subtotal, afterOffer, discountOff, gross, credit, netPayable, lineItems, offerFits, offersWaiting, appliedOffer, offerReach } = useMemo(() => {
     const crewRow: PackageLinePricingRow = {
       crew_meal_mode: crew.mode,
       crew_size: crew.size > 0 ? Math.round(crew.size) : 0,
@@ -739,6 +739,7 @@ export function ProposalMaker({
           }
         : null;
     const fits = offerInput ? offersForQuote(offerInput) : [];
+    const waiting = offerInput ? offersWaitingForTheDay(offerInput).filter((o) => o.id !== keptOffer?.id || o.id !== appliedOfferId) : [];
     // A revision's offer stays with its quote: re-priced while it fits, at its stored amount once it no longer does.
     const kept: QuoteOfferFit | null =
       keptOffer && appliedOfferId === keptOffer.id
@@ -834,6 +835,7 @@ export function ProposalMaker({
       netPayable: money.net,
       lineItems: li,
       offerFits: fits,
+      offersWaiting: waiting,
       appliedOffer: applied ? { ...applied, offPhp: money.offer / 100 } : null,
       offerReach: reach,
     };
@@ -1300,7 +1302,7 @@ export function ProposalMaker({
     try {
       window.sessionStorage.setItem(
         quoteDraftKey(threadId),
-        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId }),
+        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, cardOfferId }),
       );
     } catch {
       /* a private window keeps nothing — the card still comes back into the quote, on a fresh draft */
@@ -1317,7 +1319,7 @@ export function ProposalMaker({
     try {
       window.sessionStorage.setItem(
         quoteSentKey(threadId),
-        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, replaces: revision?.of.publicId ?? null }),
+        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, cardOfferId, replaces: revision?.of.publicId ?? null }),
       );
     } catch {
       /* a private window keeps nothing — the notice still says why */
@@ -1326,7 +1328,7 @@ export function ProposalMaker({
 
   /** The quote kept at the last Send, put back when that send did not go. True when one was put back. */
   function restoreQuoteAfterRefusal(): boolean {
-    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; replaces?: string | null } | null = null;
+    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; cardOfferId?: string | null; replaces?: string | null } | null = null;
     try {
       const notice = new URLSearchParams(window.location.search).get('notice');
       const raw = window.sessionStorage.getItem(quoteSentKey(threadId));
@@ -1347,16 +1349,23 @@ export function ProposalMaker({
     if (typeof kept?.minPax === 'number' && kept.minPax > 0) setMinPax(kept.minPax);
     if (typeof kept?.hours === 'number' && kept.hours > 0) setHours(kept.hours);
     if (kept?.offerId) setAppliedOfferId(kept.offerId);
+    // The offer inside the discount keeps its name, so the next Send asks about it again too.
+    if (kept?.cardOfferId) setCardOfferId(kept.cardOfferId);
     const picked = (kept?.picked ?? []).filter((id) => cards.some((c) => c.id === id));
     setPickedCards(Object.fromEntries(picked.map((id) => [id, true])));
     setFrom('blank');
-    setDoorNote('Your quote is as you left it — it was not sent.');
+    setDoorNote(
+      `Your quote is as you left it — it was not sent.${
+        // The day may have been opened again since the card filled these in.
+        !eventDate && fromTheEventDay(draft) ? ' Their exact day isn’t picked now, so check the last-minute charge and the discount.' : ''
+      }`,
+    );
     return true;
   }
 
   /** Back from the Card Maker with `?quote_card=` — the kept draft, then the new card's lines added to it. */
   function returnWithNewCard(cardId: string) {
-    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null } | null = null;
+    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; cardOfferId?: string | null } | null = null;
     try {
       kept = JSON.parse(window.sessionStorage.getItem(quoteDraftKey(threadId)) ?? 'null');
       window.sessionStorage.removeItem(quoteDraftKey(threadId));
@@ -1376,6 +1385,8 @@ export function ProposalMaker({
     setMinPax(kMin);
     setHours(kHours);
     if (kept?.offerId) setAppliedOfferId(kept.offerId);
+    // The offer inside the discount keeps its name, so the next Send asks about it again too.
+    if (kept?.cardOfferId) setCardOfferId(kept.cardOfferId);
     const picked = [...(kept?.picked ?? []), cardId].filter((id) => cards.some((c) => c.id === id));
     setPickedCards(Object.fromEntries(picked.map((id) => [id, true])));
     setFrom('blank');
@@ -1387,6 +1398,8 @@ export function ProposalMaker({
       }
       const lines = seed.lines.map((l) => ({ ...l, minPax: 0, key: nextKey() }));
       setItems((prev) => (draft ? [...prev, ...lines] : lines));
+      // What the card's date rules did, or wait for, is said here too: a line never comes in silently.
+      setCardWarnings((prev) => [...prev, ...seed.warnings.filter((w) => w.kind === 'two_prices' || !prev.some((p) => p.kind === w.kind))]);
       if (!draft) openWays(openingWays(seed.ways, Boolean(coupleCrewProvider), seed.crewSize));
       setDoorNote(`${seed.title || 'Your new card'} is on the quote · every line stays editable`);
     });
@@ -1912,8 +1925,12 @@ export function ProposalMaker({
                 .filter((w) => w.kind !== 'two_prices')
                 .map((w) =>
                   w.kind === 'lead_time'
-                    ? `Their date is ${Math.floor(w.monthsAway)} months out — your card recommends ${w.recommendedMonths}.`
-                    : `Inside your last-minute window — a ${w.pct}% surcharge line was added.`,
+                    ? `Their date is ${w.dayPicked ? '' : 'at most '}${Math.floor(w.monthsAway)} months out — your card recommends ${w.recommendedMonths}.`
+                    : w.kind === 'day_not_picked'
+                      ? 'Your discount for some event dates counts once they pick the exact day.'
+                      : w.kind === 'last_minute_waits'
+                      ? 'Your last-minute charge isn’t added yet: the hosts haven’t picked the exact day.'
+                      : `Inside your last-minute window — a ${w.pct}% surcharge line was added.`,
                 )
                 .join(' ')}
             </p>
@@ -2531,11 +2548,16 @@ export function ProposalMaker({
                   className="min-h-11 w-full"
                 />
               </div>
-            ) : (
+            ) : offersWaiting.length > 0 ? null : (
               <p className="text-xs text-ink/55" data-quote-offer-door="none">
                 {cardOfferId ? 'Your offer is already in the card discount.' : 'No running offer of yours fits this quote.'}
               </p>
             )}
+            {offersWaiting.map((o) => (
+              <p key={o.id} className="text-xs text-ink/55" data-quote-offer-waits="">
+                {o.name.trim() || 'Your offer'} · counts once they pick the exact day.
+              </p>
+            ))}
           </div>
         </QuoteSection>
       ) : null}

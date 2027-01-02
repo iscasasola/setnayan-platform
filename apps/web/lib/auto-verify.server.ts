@@ -12,7 +12,7 @@ import {
   type PaperEvidence,
 } from '@/lib/auto-verify';
 import { openSealedSlot, type IntakeSlot } from '@/lib/paper-intake';
-import { permitOnFile } from '@/lib/paper-intake-shared';
+import { paperNotRead, permitOnFile } from '@/lib/paper-intake-shared';
 import { paperSealKey, todayManila } from '@/lib/paper-intake.server';
 import { liveCheckRegistryPage } from '@/lib/qr-live-check.server';
 import type { LivePageResult } from '@/lib/qr-live-check';
@@ -166,6 +166,7 @@ export async function runAutoVerifyOnSubmit(args: {
             qrTexts: (s?.evidence?.qrTexts ?? []).map(expandQrText),
             fileProblem: s ? null : row.doc_uploads?.[k] ? 'its read could not be confirmed' : null,
             manual: s?.manual === true,
+            notRead: paperNotRead(s),
             ...(k === 'mayors_permit' ? { sentOn: permitOnFile(s, row.submitted_at).sentOn } : {}),
           };
         });

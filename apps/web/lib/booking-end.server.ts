@@ -370,7 +370,7 @@ async function afterEnding(a: Ask, freed: boolean): Promise<void> {
  * Setnayan answered that a booking is not off, so its unpaid fee is due again: one notice in the app to whoever may see fee
  * amounts (the owner and the Shop Managers), with the day. Its link is the bill's own, so the daily "fee due" email is not sent on top.
  */
-export async function tellShopFeeIsDueAgain(admin: Client, chargeId: string): Promise<void> {
+export async function tellShopFeeIsDueAgain(admin: Client, chargeId: string, afterRefund = false): Promise<void> {
   try {
     const [charge, order] = await Promise.all([
       admin.from('booking_fee_charges').select('vendor_profile_id, event_id, amount_charged_centavos, expires_at').eq('charge_id', chargeId).maybeSingle(),
@@ -391,8 +391,10 @@ export async function tellShopFeeIsDueAgain(admin: Client, chargeId: string): Pr
       await emitNotification({
         userId,
         type: 'order_quoted',
-        title: `Your booking fee of ${amount} is due again`,
-        body: `Setnayan checked${who ? ` the booking of ${who}` : ' the booking'}: it isn’t off. Pay the fee by ${manilaDay(c.expires_at)}.`,
+        title: afterRefund ? `You have a new bill of ${amount} for your booking fee` : `Your booking fee of ${amount} is due again`,
+        body: afterRefund
+          ? `Setnayan gave your earlier payment back${who ? ` for ${who}` : ''}. Pay this bill by ${manilaDay(c.expires_at)}.`
+          : `Setnayan checked${who ? ` the booking of ${who}` : ' the booking'}: it isn’t off. Pay the fee by ${manilaDay(c.expires_at)}.`,
         relatedUrl: o ? vendorBookingFeePayPath(o.order_id) : VENDOR_BOOKING_FEES_PATH,
         inAppOnly: true,
       });

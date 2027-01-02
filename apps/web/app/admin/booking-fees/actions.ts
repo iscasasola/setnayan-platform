@@ -8,6 +8,8 @@ import { adminCanRefusal } from '@/lib/admin/can.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { carryCentavos, carryConfirmed, notOffConfirmed, readBookingOffPlan, type BookingOffPlan } from '@/lib/booking-fee-carry';
+import { answerSaid, type FeeChoice } from '@/lib/booking-fee-given-back';
+import { answerGivenBackFee } from '@/lib/booking-fee-given-back.server';
 import { tellShopFeeIsDueAgain } from '@/lib/booking-end.server';
 
 export type ReviewMinState = { ok: boolean; message: string | null };
@@ -159,14 +161,22 @@ export type CarryFeeState = { ok: boolean; message: string; ask?: BookingOffPlan
  * A fee that was never paid is on hold until this answer (owner 30 Dec 2026). "Off" closes it. "Not off" makes the same
  * amount due again, 7 days from the answer, and tells the shop once in the app; the booking itself is not touched.
  *
+ * A fee that was refunded while its booking goes on takes the other two answers: forgiven, or billed again (owner 2 Jan 2027).
+ *
  * `look` changes nothing: it answers what confirming would do, for the admin to read before they press.
  */
-export async function confirmBookingIsOff(chargeId: string, look = false, answer: 'off' | 'not_off' | 'not_off_new_bill' = 'off'): Promise<CarryFeeState> {
+export async function confirmBookingIsOff(chargeId: string, look = false, answer: 'off' | 'not_off' | 'not_off_new_bill' | FeeChoice = 'off'): Promise<CarryFeeState> {
   const { userId: adminUserId } = await requireAdminAction();
   const refused = await adminCanRefusal('payments', 'escalated');
   if (refused) return { ok: false, message: refused };
   if (!/^[0-9a-f-]{36}$/i.test(chargeId)) return carryConfirmed(undefined, null);
   const admin = createAdminClient();
+  if (answer === 'forgiven' || answer === 'billed_again') {
+    // A refunded fee whose booking goes on: who pressed and both answers are logged by the database, once per change.
+    const done = await answerGivenBackFee(admin, chargeId, answer, adminUserId);
+    revalidatePath('/admin/booking-fees');
+    return done ? answerSaid(done.result, done.dueAt) : { ok: false, message: 'That didn’t go through. Nothing was changed. Please try again.' };
+  }
   if (answer !== 'off') return bookingIsNotOff(admin, chargeId, answer === 'not_off_new_bill', adminUserId);
   if (look) {
     const { data, error } = await admin.rpc('booking_fee_booking_off_preview', { p_charge_id: chargeId });

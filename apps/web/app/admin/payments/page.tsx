@@ -56,6 +56,7 @@ import PaymentOptionsPage from '../payment-options/page';
 import SubscriptionsPage from '../subscriptions/page';
 import { mountView, type SearchParamsRecord } from '@/app/admin/_components/merged-view';
 import { isMayaPayment } from '@/lib/maya-checkout';
+import { feeRefundAsks } from '@/lib/booking-fee-given-back.server';
 import { readMayaReversalLive } from '@/lib/maya-reversal.server';
 import { sameAddress } from '@/lib/same-address';
 
@@ -327,6 +328,12 @@ async function AdminPaymentsPage({ searchParams }: Props) {
       ? await readMayaReversalLive(opened.reference_number)
       : null;
 
+  // A booking fee whose booking goes on asks what happens to it when all of it is given back.
+  const feeRefund =
+    opened?.order && (opened.order.status === 'paid' || opened.order.status === 'fulfilled')
+      ? await feeRefundAsks(admin, { order_id: opened.order_id, service_key: opened.order.service_key }, 0)
+      : undefined;
+
   const here: DeskAddress = { filter, platform: platformFilter, q: qDisplay };
 
   return (
@@ -364,6 +371,7 @@ async function AdminPaymentsPage({ searchParams }: Props) {
           channelSettings={channelSettings}
           query={qDisplay}
           mayaReversal={mayaReversal}
+          feeRefund={feeRefund}
         />
       ) : (
         <>

@@ -26,6 +26,7 @@ import {
   type ModeratorPermissions,
   type RoleSubtype,
 } from '@/lib/event-moderators';
+import { isHelperRole } from '@/lib/new-helper-permissions';
 import { isCoordinatorConsentGateEnabled } from '@/lib/coordinator-consent-gate';
 import { stampCoordinatorConsentRevoked } from '@/lib/coordinator-consent-revoke';
 import { seatIsFullCohost } from '@/lib/guest-access';
@@ -152,7 +153,9 @@ export async function inviteHost(formData: FormData) {
       role === 'wedding_planner_external';
     const permissions: ModeratorPermissions = isCoordinatorDelegate
       ? { ...PERMISSION_TEMPLATES[role], areas: { ...COORDINATOR_AREAS } }
-      : PERMISSION_TEMPLATES[role];
+      : isHelperRole(role)
+        ? withArea(PERMISSION_TEMPLATES[role], 'budget', null) // a new helper starts with Budget closed
+        : PERMISSION_TEMPLATES[role];
 
     // RA 10173 consent gate (corpus spec § 3a) — a coordinator invite shares
     // guest PII, so require the couple's data-privacy consent when the flag is

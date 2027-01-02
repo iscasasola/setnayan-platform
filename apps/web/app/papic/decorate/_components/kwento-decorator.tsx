@@ -17,6 +17,7 @@
  * regardless of pixel size.
  */
 
+import { personInEventName } from '@/lib/person-in-event-name';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, Share, ImagePlus, MessageSquareText, Plus, RectangleHorizontal, RotateCw, Smile, Type, Undo2, X } from 'lucide-react';
@@ -484,7 +485,7 @@ export function KwentoDecorator({
         </Link>
         <h1 data-rise-hide="" className="text-xl font-semibold tracking-tight">Decorate a photo</h1>
         <p className="mt-1 text-sm text-ink/60">
-          Add stickers, text, and a filter, then save it to {eventName}&rsquo;s Memories.
+          Add stickers, text, and a filter, then save it to {personInEventName(eventName) ?? eventName}&rsquo;s Memories.
         </p>
 
         {!photoUrl && shut ? (

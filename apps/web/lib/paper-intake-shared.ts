@@ -68,6 +68,14 @@ export const PERSON_CHECKS_PAPER = 'A person at Setnayan is checking this paper'
 // W1-B35 (18 Nov 2026): ONE line for a kept paper, before it is sent — owner's own words.
 export const PERSON_WILL_CHECK_PAPER = 'Kept for a person to check. Send your papers when ready.';
 
+/** 📥 A paper the shop sent while our reader was away: filed, and read by nobody yet. The team's word for it. */
+export const NOT_READ_AUTOMATICALLY = 'Not read automatically';
+
+export function paperNotRead(raw: unknown): boolean {
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { r2_key?: unknown; not_read?: unknown; manual?: unknown }) : null;
+  return typeof s?.r2_key === 'string' && s.not_read === true && s.manual !== true;
+}
+
 /** W1-B34: how the intake starts its word on a paper it KEPT but did not recognise — drawn under the row as the why. */
 export const NOT_RECOGNISED_PREFIX = 'Not recognised — ';
 

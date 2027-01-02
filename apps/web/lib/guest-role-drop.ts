@@ -18,7 +18,7 @@
  * offers — the check `addSingleGuest` uses (`resolveRoleSetForEvent(…).offeredRoles`).
  */
 import type { GuestRole, GuestRow } from './guests';
-import { guestRoleLabel } from './guests';
+import { guestRoleLabel, youAreOfTheCourt } from './guests';
 import { isHonoreeRole, mostImportantRole } from './role-groups';
 import type { RoleNames } from './role-names';
 import { plusOneHasNoName } from './extra-seats';
@@ -108,8 +108,9 @@ export function planRoleDrop(g: GuestRow, sectionKey: string, facts: RoleDropFac
     if (here.kind === 'guests_of' && here.bucket === target.bucket) return { kind: 'stay' };
     // 👥 The owner's rule: only a guest whose role is Guest and who holds no other role.
     if (g.role !== 'guest' || extras.length > 0) {
-      const word = guestRoleLabel(mostImportantRole([g.role, ...extras]), facts.roleNames);
-      return { kind: 'refuse', words: `${name} is ${aOrAn(word)} — only a guest with no role of their own joins ${label}.` };
+      const held = mostImportantRole([g.role, ...extras]);
+      const word = youAreOfTheCourt(held, facts.roleNames) ?? aOrAn(guestRoleLabel(held, facts.roleNames));
+      return { kind: 'refuse', words: `${name} is ${word} — only a guest with no role of their own joins ${label}.` };
     }
     if ((g.plus_one_count ?? 0) > 0 || facts.roster.some((x) => x.plus_one_of_guest_id === g.guest_id && x.guest_id !== g.guest_id)) {
       return { kind: 'refuse', words: `${name} brings their own +1 — a +1 can’t bring anyone.` };
@@ -135,7 +136,8 @@ export function planRoleDrop(g: GuestRow, sectionKey: string, facts: RoleDropFac
   // A role they ALSO hold that ranks above the new one keeps them where they are — say so, never a drop that does nothing.
   const outranks = extras.filter((x) => !roles.includes(x)).find((x) => roleBucket({ role: roles[0]!, extra_roles: [x] }) !== target.bucket);
   if (outranks) {
-    return { kind: 'refuse', words: `${name} is also ${aOrAn(guestRoleLabel(outranks, facts.roleNames))}, which comes first — change that on their card.` };
+    const word = youAreOfTheCourt(outranks, facts.roleNames) ?? aOrAn(guestRoleLabel(outranks, facts.roleNames));
+    return { kind: 'refuse', words: `${name} is also ${word}, which comes first — change that on their card.` };
   }
   // A +1 with no role of their own sits under "Guests of [their guest's role]" — Guests is where they already are.
   if (target.bucket === 'guest' && hostBucket && hostBucket !== 'guest') {

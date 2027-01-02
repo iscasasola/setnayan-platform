@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2282
+# versions: 2287
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2286,8 +2286,13 @@
 20271417500491	20271417500491_the_stories_follow_who_the_photos_are_shared_with.sql
 20271417500492	20271417500492_a_guests_note_is_read_by_the_server.sql
 20271417500493	20271417500493_a_tick_taken_off_by_hand_stays_off.sql
+20271417500494	20271417500494_guest_role_add_debut_and_christening.sql
 20271417500495	20271417500495_the_team_role_decides_what_a_chat_returns.sql
+20271417500496	20271417500496_only_the_hosts_change_the_ways_to_give.sql
+20271417500497	20271417500497_papers_sent_in_time_wait_for_our_answer.sql
 20271417500498	20271417500498_a_first_payment_can_be_taken_back.sql
 20271417500499	20271417500499_who_has_the_client_opens_the_mood_board.sql
 20271418196719	20271418196719_a_table_gives_its_event_a_room_record.sql
 20271418528021	20271418528021_the_seat_plan_counts_a_guest_with_no_meal_yet.sql
+20271419151453	20271419151453_the_fee_waits_for_a_payment_that_came.sql
+20271419180370	20271419180370_a_faster_refresh_of_the_account_list.sql

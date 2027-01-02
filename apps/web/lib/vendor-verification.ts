@@ -807,7 +807,9 @@ export function seedDraftAfterSendBack(rejectedUploads: DocUploadMap | null | un
   for (const [key, value] of Object.entries(uploads)) {
     const mark = REQUIRED_DOC_SLOT_KEYS.has(key) ? sentBackOf(value) : null;
     if (mark) {
-      seed[key] = { sent_back: mark } as DocUpload;
+      // A renewal's ask ("Ended …") stays too: the paper before it still doesn't answer.
+      const ask = (value as { renewal?: { ended_on?: string | null } }).renewal;
+      seed[key] = { sent_back: mark, ...(ask && 'ended_on' in ask ? { renewal: { ended_on: ask.ended_on ?? null } } : {}) } as DocUpload;
       continue;
     }
     // A paper `read` block belongs to the file it read; it stays with the file, as before.

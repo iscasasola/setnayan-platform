@@ -109,7 +109,7 @@ test('and the page draws none of them for a reader', () => {
   const page = read(`${C}/page.tsx`);
   assert.match(page, /\{mayAnswer \? \(\s*<AskAccess/);
   assert.match(page, /<ChatReadOnly value=\{!mayAnswer\}>\s*<AppointmentsSection/);
-  assert.match(page, /!callTimeAlreadyRequested && !supplierPart\.timesBy \?/);
+  assert.match(page, /!callTimeAlreadyRequested && !supplierPart\.timesBy && callTimeStillAhead\(callTime\.call_time\) \?/);
   assert.match(page, /mayAsk=\{mayChange\}/);
   assert.match(page, /mayChange: mayAnswer,/);
   assert.match(page, /isBooked && worksTheDay \? \(\s*<BoothPosterCard/);

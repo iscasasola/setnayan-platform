@@ -5,6 +5,7 @@ import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { settlePapersHold } from '@/lib/papers-hold.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
@@ -567,7 +568,10 @@ async function paperIntakeIntent(
       refs = [];
     }
     const waiting = formData.get('waiting') === '1';
-    if (refs.length === 0 && !waiting) return { ok: false, error: 'Choose a paper to upload.' };
+    // 📥 "It's my Business Permit": a waiting file is filed unread, for a person (`fileUnread`).
+    const unreadRef = String(formData.get('waiting_ref') ?? '').trim();
+    const unreadAs = unreadRef ? { ref: unreadRef, slot: String(formData.get('slot_key') ?? '').trim() } : undefined;
+    if (refs.length === 0 && !waiting && !unreadAs) return { ok: false, error: 'Choose a paper to upload.' };
     if (refs.length > MAX_FILES_PER_INTAKE) return { ok: false, error: 'Upload up to four papers at a time.' };
     const res = await intakePapers({
       admin,
@@ -575,6 +579,7 @@ async function paperIntakeIntent(
       vendorProfileId: auth.vendorProfileId,
       r2Refs: refs,
       waiting,
+      unreadAs,
     });
     if (!res.ok) return { ok: false, error: res.error };
     return { ...(await countsFor(admin, draft.applicationId)), ok: true, reports: res.reports };
@@ -1066,6 +1071,8 @@ export async function submitInlineForReview(
     return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · submit papers', updErr) };
   }
   await Promise.all(unread.gone.map((k) => deletePaperFile(k, auth.vendorProfileId)));
+  // 🕰 A renewal sent in time keeps the badge until the team answers; near its day, that starts now.
+  await settlePapersHold(auth.vendorProfileId, now);
 
   // Audit + admin fan-out — never blocks the submit that landed. Written with the server's access, because the log
   // takes no line from a shop's own session; the shop and the person are the ones `requireVendorId` proved.

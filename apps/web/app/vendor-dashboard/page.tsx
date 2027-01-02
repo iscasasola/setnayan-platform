@@ -528,7 +528,7 @@ export default async function VendorOverviewPage({
     newAsks: data.newAsks ?? 0,
     health: todayHealthRows({ fair: fair?.items ?? null, couplePhotosWaiting: couplePhotos, noCover: v2r?.noCover ?? null }),
     healthUnread: [...(fair ? fair.unread : ['your shop names']), ...(couplePhotos === null ? ['the photos clients shared'] : []), ...(v2r && !v2r.coversUnread ? [] : ['your card photos'])],
-    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn, pay: payoutReadiness }) : null,
+    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn, pay: payoutReadiness, hold: setupHold }) : null,
   });
 
   return (

@@ -10,7 +10,8 @@ import { moodboardLibraryAccessForProfile } from '@/lib/moodboard-library-access
 import { getInspirationParts } from '@/lib/inspiration-parts-db';
 
 import { businessProfileChecklist, profileGaps, type VendorProfileRow } from '@/lib/vendor-profile';
-import { cardsToCount, offerProgress, type SetupCard } from '@/lib/supplier-setup';
+import { cardsToCount, cardToFinish, offerProgress, type SetupCard, type UnfinishedCard } from '@/lib/supplier-setup';
+import { coverIsSet, inclusionsAreSet, priceIsSet, unmetPublishRequirements } from '@/lib/service-publish-gate';
 import { tierCaps } from '@/lib/vendor-tier-caps';
 import { VENDOR_CATEGORIES } from '@/lib/vendors';
 
@@ -113,6 +114,7 @@ export async function fetchVendorFirstStepsState(
     profileTotal: details.length,
     hasLogo: !gaps.logoMissing,
     serviceCount: serviceRead.count,
+    unfinishedCard: serviceRead.toFinish,
     // 🔢 Each real service once — never the coarse profile category beside its own leaf (owner 2026-10-29).
     offer: serviceRead.cards
       ? offerProgress(
@@ -177,28 +179,53 @@ async function countOwnLibraryPhotos(userId: string | null): Promise<number | un
  * `is_active`: the step asks "have you built one yet", and a vendor who built a
  * card and left it unlisted HAS done the step. Filtering here would reset their
  * progress for using a feature exactly as intended.
+ *
+ * `toFinish`: a card that still lacks what the publish gate asks is not built yet, so with nothing else the step stays
+ * open and names what is left. What's included is read only when no card is live (a new shop's few cards).
  */
 async function readVendorServiceCards(
   supabase: SupabaseClient,
   vendorProfileId: string,
-): Promise<{ count: number; cards: SetupCard[] | null }> {
+): Promise<{ count: number; cards: SetupCard[] | null; toFinish: UnfinishedCard | null }> {
   // 🔢 The cards themselves (not a head count) — "What you offer" counts them PER SERVICE (Good · Better · Best,
   // owner 2026-10-28). Still one read. Every card counts, listed or not, as before.
   const { data, error } = await supabase
     .from('vendor_services')
-    .select('vendor_service_id, category, title, starting_price_php')
+    .select('vendor_service_id, category, title, starting_price_php, is_active, primary_photo_r2_key')
     .eq('vendor_profile_id', vendorProfileId)
     .limit(500);
   // A refused read is NOT MEASURED, never zero: the step reads "not done" (the safe side, see the header) and the
   // fold says it could not load — `cards: null`, never an empty list that would read as "no cards".
   if (error || !data) {
     if (error) console.error('[supabase-error] lib/vendor-first-steps.server.ts · from:vendor_services.select', error);
-    return { count: 0, cards: null };
+    return { count: 0, cards: null, toFinish: null };
   }
-  const cards = (data as Array<{ vendor_service_id: string; category: string; title: string | null; starting_price_php: number | null }>).map(
+  const rows = data as Array<{ vendor_service_id: string; category: string; title: string | null; starting_price_php: number | null; is_active: boolean | null; primary_photo_r2_key: string | null }>;
+  const cards = rows.map(
     (r) => ({ id: r.vendor_service_id, service: r.category, title: r.title, pricePhp: r.starting_price_php }),
   );
-  return { count: cards.length, cards };
+  if (rows.length === 0 || rows.some((r) => r.is_active)) return { count: cards.length, cards, toFinish: null };
+  const inc = await supabase
+    .from('vendor_service_inclusions')
+    .select('vendor_service_id, label')
+    .in('vendor_service_id', rows.map((r) => r.vendor_service_id))
+    .limit(2000);
+  if (inc.error) console.error('[supabase-error] lib/vendor-first-steps.server.ts · from:vendor_service_inclusions.select', inc.error);
+  const lines = inc.data as Array<{ vendor_service_id: string; label: string | null }> | null;
+  const toFinish = cardToFinish(
+    rows.map((r) => ({
+      id: r.vendor_service_id,
+      live: false,
+      unmet: lines
+        ? unmetPublishRequirements({
+            hasCover: coverIsSet(r.primary_photo_r2_key),
+            hasPrice: priceIsSet(r.starting_price_php),
+            hasInclusions: inclusionsAreSet(lines.filter((l) => l.vendor_service_id === r.vendor_service_id).map((l) => l.label)),
+          })
+        : null,
+    })),
+  );
+  return { count: cards.length, cards, toFinish };
 }
 
 /**

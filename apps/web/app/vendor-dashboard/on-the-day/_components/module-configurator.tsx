@@ -1,9 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { formatCount } from '@/lib/format-number';
 import { notThrough } from '@/lib/not-through';
 import { Check } from 'lucide-react';
 import { Explain } from '@/app/_components/explain';
+import { Fold } from '@/app/_components/fold';
 import { FormRow, FormRows } from '@/app/_components/form-row';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { saveDayOfModules } from '../actions';
@@ -13,6 +15,8 @@ export type ConfiguratorModule = {
   label: string;
   blurb: string;
   enabled: boolean;
+  /** False: a tool of other services, kept in the fold under the shop's own. */
+  ownTrade?: boolean;
   /** Behind the DPO/NPC consent ruling — shown but not switchable yet. */
   counselGated?: boolean;
   /** Optional derived-state badge (e.g. the Papic tier: "Papic Ltd · 70 pts"). */
@@ -41,6 +45,8 @@ export function ModuleConfigurator({
   const [state, setState] = useState<Record<string, boolean>>(
     () => Object.fromEntries(modules.map((m) => [m.id, m.enabled])),
   );
+  // Decided once: a tool pressed in the fold stays where it was pressed. One already on when the page opens stands above.
+  const [folded] = useState(() => new Set(modules.filter((m) => m.ownTrade === false && !m.enabled).map((m) => m.id)));
   const [pending, setPending] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +93,32 @@ export function ModuleConfigurator({
     void send();
   }
 
+  const row = (m: ConfiguratorModule) => {
+    const on = state[m.id] ?? false;
+    const gated = Boolean(m.counselGated);
+    return (
+      <FormRow
+        key={m.id}
+        name={m.label}
+        about={{ words: m.blurb }}
+        line={gated ? 'Needs setup' : (m.readout ?? null)}
+        attrs={{ 'data-hub-tool': m.id }}
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on && !gated}
+          aria-label={m.label}
+          onClick={() => toggle(m.id, gated)}
+          disabled={gated || closed !== null}
+          className={SWITCH_BUTTON}
+        >
+          <SwitchTrack on={on && !gated} />
+        </button>
+      </FormRow>
+    );
+  };
+
   return (
     <div data-hub-tools="">
       <div className="flex items-center justify-between gap-2 pt-4">
@@ -113,33 +145,12 @@ export function ModuleConfigurator({
           {error}
         </p>
       ) : null}
-      <FormRows data="hub-tools">
-        {modules.map((m) => {
-          const on = state[m.id] ?? false;
-          const gated = Boolean(m.counselGated);
-          return (
-            <FormRow
-              key={m.id}
-              name={m.label}
-              about={{ words: m.blurb }}
-              line={gated ? 'Needs setup' : (m.readout ?? null)}
-              attrs={{ 'data-hub-tool': m.id }}
-            >
-              <button
-                type="button"
-                role="switch"
-                aria-checked={on && !gated}
-                aria-label={m.label}
-                onClick={() => toggle(m.id, gated)}
-                disabled={gated || closed !== null}
-                className={SWITCH_BUTTON}
-              >
-                <SwitchTrack on={on && !gated} />
-              </button>
-            </FormRow>
-          );
-        })}
-      </FormRows>
+      <FormRows data="hub-tools">{modules.filter((m) => !folded.has(m.id)).map(row)}</FormRows>
+      {folded.size > 0 ? (
+        <Fold title="Tools other services use" summary={formatCount(folded.size)} data="hub-tools-other">
+          <FormRows data="hub-tools-other">{modules.filter((m) => folded.has(m.id)).map(row)}</FormRows>
+        </Fold>
+      ) : null}
     </div>
   );
 }

@@ -634,9 +634,15 @@ export const GUEST_STATUS_WORDS = {
   maybe: RSVP_LIST_WORDS.maybe.toLowerCase(),
 } as const;
 
+/** 🌙 Once the event is over nobody is left to invite: the same guests, said as it stands. Everything else keeps its word. */
+export const GUEST_STATUS_WORDS_AFTER = { ...GUEST_STATUS_WORDS, toinvite: 'not invited' } as const;
+
+/** The words in force: the headline, the Show options, a group's heading and the row's pill all ask here. */
+export const guestStatusWords = (finished = false) => (finished ? GUEST_STATUS_WORDS_AFTER : GUEST_STATUS_WORDS);
+
 /** A status word as a Show option reads it — "Coming", "Can’t come", "To invite", "No reply". */
-export const guestStatusOption = (key: keyof typeof GUEST_STATUS_WORDS): string => {
-  const w = GUEST_STATUS_WORDS[key];
+export const guestStatusOption = (key: keyof typeof GUEST_STATUS_WORDS, finished = false): string => {
+  const w = guestStatusWords(finished)[key];
   return w.charAt(0).toUpperCase() + w.slice(1);
 };
 

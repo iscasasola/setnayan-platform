@@ -220,7 +220,7 @@ export const CHECKLIST_TEMPLATE: ReadonlyArray<ChecklistTemplateItem> = [
   { key: 'draft_guest_list', title: 'Draft a rough guest list (start lean — it always grows)', category: 'guests', dueOffsetDays: 510 },
   { key: 'pick_party', title: 'Choose your wedding party (maid of honour, best man, entourage)', category: 'foundations', dueOffsetDays: 500 },
   { key: 'guest_estimate', title: 'Confirm your guest count — set during setup, adjust here if needed', category: 'guests', dueOffsetDays: 495 },
-  { key: 'set_budget', title: 'Review your budget — Setnayan estimated one from your recommended services', category: 'foundations', dueOffsetDays: 490 },
+  { key: 'set_budget', title: 'Set your budget', category: 'foundations', dueOffsetDays: 490 },
   // Reception venue first — it sets the date window, the capacity ceiling, and the
   // budget anchor. Ceremony venue follows once the reception shortlist exists.
   { key: 'shortlist_reception_venue', title: 'Research & shortlist reception venues (hall, hotel, or garden)', category: 'vendors', dueOffsetDays: 480 },
@@ -534,7 +534,7 @@ export type ChecklistAnchorEvent = EventDateFields & {
 /**
  * The day this event's checklist deadlines count back from:
  *
- *     locked `event_date`  →  else earliest `date_candidates`  →  else `date_window_start`
+ *     locked `event_date`  →  else earliest `date_candidates`  →  else `date_window_start`  →  else the first month picked
  *     BUT weddings anchor on `event_date` ONLY.
  *
  * A NULL `event_type` counts as wedding-like, matching every other

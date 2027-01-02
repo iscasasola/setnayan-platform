@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createMoneyWriterClient } from '@/lib/supabase/admin';
 import { fetchPayableByReference } from '@/lib/payable-by-reference';
+import { payTitle } from '@/lib/vendor-booking-fees';
 import { readFeeBillInHand } from '@/lib/shop-fee-pay.server';
 import { FEE_PAYMENT_UNREAD } from '@/lib/shop-fee-pay';
 import { feeOnHoldWords } from '@/lib/payment-so-far';
@@ -109,7 +110,7 @@ export async function startMayaCheckout(formData: FormData): Promise<never> {
   const created = await createMayaCheckout(config, {
     amountPhp: payable.amountPhp,
     reference: payable.reference,
-    description: payable.title,
+    description: payTitle(payable, false),
     origin: siteOrigin(),
   });
   if (!created.ok) return busy(`create checkout: ${created.reason}`);

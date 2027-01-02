@@ -104,7 +104,7 @@ test('track record, Today, finalize and the QR landing never turn a failure into
   // Five tabs (owner 1 Dec 2026): the failed Today says "Couldn’t read your list" inside the one frame, with Try again.
   assert.match(today, /<ErrorState\s+title="Couldn’t read your list"/);
   assert.match(today, /label="Try again" href="\/vendor-dashboard"/);
-  assert.match(src('app/vendor/claim/[token]/finalize/page.tsx'), /if \(!countError && \(count \?\? 0\) === 0\)/);
+  assert.match(src('app/vendor/claim/[token]/finalize/page.tsx'), /if \(!countError && \(count \?\? 0\) === 0 && !pageIsHeld\(newCard, setupHold\)\)/);
   const invite = src('app/vendor-invite/[slug]/page.tsx');
   assert.match(invite, /if \(vendorError\) \{/);
   assert.match(invite, /hostEvents === null \?/);

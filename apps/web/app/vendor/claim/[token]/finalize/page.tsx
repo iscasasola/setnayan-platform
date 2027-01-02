@@ -9,6 +9,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchClaimLandingByToken } from '@/lib/vendor-invites';
 import { applyClaimAutoLink } from '@/lib/vendor-claim-link.server';
 import { seatClaimedCoupleAsCustomer } from '@/lib/claimed-couple-is-a-customer.server';
+import { readSetupHoldOfShop } from '@/lib/claim-access-wait.server';
+import { pageIsHeld } from '@/lib/basic-setup-gate';
 import { ensureBusinessAlaga } from '@/lib/business-alaga-ensure';
 import { VENDOR_CATEGORIES } from '@/lib/vendors';
 import { DoorShell } from '@/app/_components/door/door-shell';
@@ -271,8 +273,12 @@ export default async function FinalizeClaimPage({ params, searchParams }: Props 
   //        connecting to a new couple — they already have a catalog).
   //      • The invite carries a service_category that maps to a real vendor
   //        category route (else the /new/[category] page 404s).
+  //      • The door did not ask about the first card already (`?card=`): somebody who pressed Skip is not asked again.
+  //      • The card page is open to this shop: while its basic setup is not done it is not, and the first screen after
+  //        "Open my shop" is never a closed page. Today is, with the steps that are left.
   // ------------------------------------------------------------------
-  if (data.invite.source !== 'admin') {
+  const setupHold = await readSetupHoldOfShop(vendorProfileId);
+  if (data.invite.source !== 'admin' && !cardCarry) {
     const category = data.invite.service_category;
     if (category && VENDOR_CATEGORY_SET.has(category)) {
       const { count, error: countError } = await admin
@@ -281,10 +287,9 @@ export default async function FinalizeClaimPage({ params, searchParams }: Props 
         .eq('vendor_profile_id', vendorProfileId);
       // 🪪 A refused count is not "no cards" (final check A5-G1-13): the shop lands where it normally does instead.
       if (countError) logQueryError('claimFinalize.serviceCount', countError, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
-      if (!countError && (count ?? 0) === 0) {
-        redirect(
-          `/vendor-dashboard/services/new/${encodeURIComponent(category)}?claim=${encodeURIComponent(token)}`,
-        );
+      const newCard = `/vendor-dashboard/services/new/${encodeURIComponent(category)}`;
+      if (!countError && (count ?? 0) === 0 && !pageIsHeld(newCard, setupHold)) {
+        redirect(`${newCard}?claim=${encodeURIComponent(token)}`);
       }
     }
   }
@@ -299,11 +304,12 @@ export default async function FinalizeClaimPage({ params, searchParams }: Props 
   // 🚪 …and Today reads `?claimed=1` for its welcome (supplier onboarding, owner 19 Nov) — or, Edit picked on the
   // door's first card, the shipped Card Maker on that card.
   // Edit picked but the card could not be found (`?edit=unread`, ship review 21 Nov): the welcome SAYS it.
+  const makerPath = editCard && editCard !== FIRST_CARD_EDIT_UNREAD ? firstCardLanding({ choice: 'edit', cardId: editCard, category: null }) : null;
   redirect(
     editCard === FIRST_CARD_EDIT_UNREAD
       ? welcomeEditUnreadPath(WELCOME_CLAIMED_PATH)
-      : editCard
-        ? firstCardLanding({ choice: 'edit', cardId: editCard, category: null })
+      : makerPath && !pageIsHeld(makerPath.split('?')[0]!, setupHold)
+        ? makerPath
         : claimedWelcomePath(cardCarry),
   );
 }

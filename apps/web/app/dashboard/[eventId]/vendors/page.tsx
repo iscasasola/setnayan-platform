@@ -128,6 +128,7 @@ import {
 } from '@/lib/wedding-plan-groups';
 import { getCanonicalBuckets, servicesInFolder } from '@/lib/vendor-counts';
 import { readInviteStatusByVendorId } from '@/lib/supplier-invite-status.server';
+import { readWaitingRecordIds } from '@/lib/claim-access-asks.server';
 import type { WeddingFolder } from '@/lib/taxonomy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PlanBudgetAccordion, type VendorReviewStatus } from './_components/plan-budget-accordion';
@@ -157,6 +158,7 @@ import { isBookedStatus, isBookedView } from '@/lib/booked-status';
 import {
   buildShortlistFolders,
   COVER_TILE_PREFIX,
+  homeTileForRow,
   LOCKED_VENDOR_STATUSES,
   planGroupForCover,
   type ShortlistVendor,
@@ -198,6 +200,8 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { ViewerBooksProvider } from './_components/viewer-books';
 import { WorkedOurEvent } from './_components/worked-our-event';
 import { readHostCredits } from '@/lib/work-credits.server';
+import { theDayClosed } from '@/lib/event-clock';
+import { eventClockOf } from '@/lib/event-clock.server';
 import { HelpTheHostsChoose } from './_components/help-the-hosts-choose';
 import { BOOKED_SCHEDULE_PART, YOUR_TEAM_BUDGET_PART, budgetPageHref, schedulePageHref } from '@/lib/pillar-parts';
 import { openDashboardEventRow } from '@/lib/event-row-once';
@@ -393,7 +397,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       // read path; same columns, same row shape, guests get zero rows.
       .from('events_host')
       .select(
-        'event_date, event_date_precision, event_end_date, event_days, estimated_budget_centavos, budget_band, mood_board_updated_at, venue_latitude, venue_longitude, ceremony_venue_latitude, ceremony_venue_longitude, event_type, ceremony_type, secondary_ceremony_type, venue_setting, region, estimated_pax, mood_feel_key, date_mode, date_candidates, date_window_start, date_window_end, date_months, planning_mode, setnayan_ai_active, style_preferences',
+        'event_date, event_date_precision, event_end_date, event_days, estimated_budget_centavos, budget_band, mood_board_updated_at, venue_latitude, venue_longitude, ceremony_venue_latitude, ceremony_venue_longitude, event_type, ceremony_type, secondary_ceremony_type, venue_setting, region, estimated_pax, mood_feel_key, date_mode, date_candidates, date_window_start, date_window_end, date_months, planning_mode, setnayan_ai_active, style_preferences, timezone',
       )
       // `event_id`, NOT `id`. The view carries BOTH: `id` is the hidden
       // bigserial (internal joins only) and `event_id` is the uuid every route
@@ -569,6 +573,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   const inviteStatusRead = isExploreReplanEnabled()
     ? startRead(readInviteStatusByVendorId(supabase, vendors.map((v) => v.vendor_id), Date.now()))
     : null;
+  // Who waits for the hosts' yes (only they can give it) — from the asks, beside the read above.
+  const waitingRecordsRead = viewer.isCouple && inviteStatusRead ? startRead(readWaitingRecordIds(supabase, eventId)) : null;
   // ⚡ The one-per-event groups need nothing but the session — started with the rest (speed pass 2026-11-14; it was
   // awaited alone, mid-page). It never throws; awaited where it was.
   const onePerEventStarted = startRead(readOnePerEventGroups(supabase));
@@ -2300,6 +2306,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         inquiryStatus: ext?.inquiry_status ?? card?.v.inquiryStatus ?? null,
         threadId: ext?.thread_id ?? card?.v.threadId ?? null,
         pricePhp: where?.pricePhp ?? card?.v.totalCostPhp ?? null,
+        noPrice: viewer.isCouple && (where?.pricePhp ?? card?.v.totalCostPhp ?? null) === null,
         depositStep: packageParts === null && (depositStep === 'due' || depositStep === 'refused') ? 'unknown' : depositStep,
         partOf: packageParts?.get(row.vendor_id) ?? null,
         reviewStatus: reviewStatusByVendorId.get(row.vendor_id) ?? null,
@@ -2558,6 +2565,12 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     // no existing build pick · not decided above.
     // `proposeBuildFromQuotes` re-derives the SAME four conditions server-side
     // before it writes — this list only decides what the row SAYS.
+    /** What My list calls each supplier's service, and who has a shop here (only a shop sends a quote). */
+    const listNameOf = new Map(vendorRows.map((v) => {
+      const tile = homeTileForRow(v);
+      return [v.vendor_id, tile ? taxonomy.tileLabel[tile] : undefined] as const;
+    }));
+    const listShopOf = new Set(vendorRows.filter((v) => v.marketplace_vendor_id != null).map((v) => v.vendor_id));
     const quoteFillable: FillableCategory[] = !isExploreReplanEnabled()
       ? []
       : buildChildren
@@ -2570,6 +2583,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
                 vendorId: p.vendor_id,
                 name: p.marketplace_business_name ?? p.vendor_name ?? 'Supplier',
                 pricePhp: p.rolled_cost_php ?? p.total_cost_php ?? null,
+                service: listNameOf.get(p.vendor_id) ?? c.label,
+                typed: !listShopOf.has(p.vendor_id),
               })),
           }))
           .filter(
@@ -2770,12 +2785,18 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             teamRowList.flatMap((r) => (r.action?.kind === 'pay' ? [[r.vendorId, r.action.href] as const] : [])),
           )
         : {},
+      noPriceVendorIds: new Set(teamRowList.filter((r) => r.noPrice).map((r) => r.vendorId)),
       partOfByVendorId: Object.fromEntries([...(packageParts ?? [])].map(([id, part]) => [id, partOfPackageLabel(part)])),
       // …and every booking with money still owed, from the one money reader (only a host pays).
       owedVendorIds: viewer.isCouple ? owedVendorIdsOf(toPay.money) : undefined,
       ownPaidOwedPhp: viewer.isCouple
         ? new Map(vendors.filter((v) => v.own_paid).map((v) => [v.vendor_id, owedPhpOf(toPay.money, v.vendor_id)] as const))
         : undefined,
+      // 🗓 After the day a booking still unpaid says what is owed, for those who see the money (the hosts here).
+      owedAfterTheDayPhp:
+        viewer.isCouple && ev && theDayClosed(eventClockOf(ev))
+          ? new Map(vendors.map((v) => [v.vendor_id, owedPhpOf(toPay.money, v.vendor_id)] as const))
+          : undefined,
       // 🚪 Suppliers with no shop here whom the hosts left: what was paid, as far as this person's own read goes.
       leftPaidPhp: new Map(vendors.filter((v) => v.hosts_left).map((v) => [v.vendor_id, paidPhpOf(toPay.money, v.vendor_id)] as const)),
       // 🤝 Registered after the event: "Worked your event", and the review is what is next.
@@ -2787,6 +2808,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       takenOnLabel: planPrecision === 'day' ? takenOnWords(planDate) : null,
       // A self-added supplier's claim link: sent · opened · declined · ran out · joined (owner 2026-10-10).
       inviteStatusByVendorId: inviteStatusRead ? await inviteStatusRead : undefined,
+      waitingRecordIds: waitingRecordsRead ? await waitingRecordsRead : undefined,
       ownCardVendorIds: new Set(Object.keys(photoMaps.serviceCardByVendorId ?? {})),
       askedPackages: await askedPackagesRead,
     });
@@ -2882,6 +2904,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             <MyList
               eventId={eventId}
               view={listView}
+              nobodyListed={(await findGridRead)?.noneListed === true && findTile === null}
               compareAtFirst={sp.compare ?? null}
               strip={{
                 filled: shellTally.filled,

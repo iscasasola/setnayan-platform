@@ -152,9 +152,10 @@ export function startEventTodayReads(
   const eventType = str('event_type');
 
   // ONE phase read (lib/day-of-mode.ts bounds; never restated here).
-  const phase = event.event_date
-    ? eventClockOf(event).menu
-    : 'plan';
+  const clock = event.event_date ? eventClockOf(event) : null;
+  const phase = clock?.menu ?? 'plan';
+  /** ▶ The Day is open — the gate the Schedule page draws its run of show by (`isEventDay`). */
+  const theDayOpen = clock?.theDayOpen ?? false;
   const isNikahEvent = isMuslimWedding({ ceremony_type: str('ceremony_type'), secondary_ceremony_type: str('secondary_ceremony_type') });
 
   // Guests — MEASURED: a refused read reports `measured: false`, and the numbers print "—", never "0 coming"
@@ -188,7 +189,7 @@ export function startEventTodayReads(
   // 🕌 Nikah imam designation (Muslim track) — the Nikah essentials' one reader. Only runs for muslim events.
   const nikahImamRead = isNikahEvent
     ? readNikahImam(supabase, eventId, userId)
-    : Promise.resolve({ nikahImamBooked: false, nikahImamNote: null as string | null });
+    : Promise.resolve({ nikahImamBooked: false, nikahImamNote: null as string | null, nikahImamUnread: false });
 
   // ── May this viewer see Papic's numbers? (couple + coordinator; fails closed — an unread membership hides them.)
   // The render's ONE membership read (lib/event-membership-once.ts), narrowed to couple / coordinator. The viewer's
@@ -341,6 +342,7 @@ export function startEventTodayReads(
           tz: str('timezone'),
           // 📅 F-W2-01: no event date → the schedule's days are placeholders; say the clock only.
           undated: !knownEventDay(str('event_date'), str('event_date_precision')),
+          dayOpen: theDayOpen,
         }),
       )
       .catch((): 'unread' => 'unread'),
@@ -448,7 +450,7 @@ export function startEventTodayReads(
       eventId, event, phase, isNikahEvent, todayIso: early.todayIso,
     };
   })();
-  return { ...reads, phase, isNikahEvent, all };
+  return { ...reads, phase, theDayOpen, isNikahEvent, all };
 }
 export type EventTodayReads = ReturnType<typeof startEventTodayReads>;
 export type EventTodayRaw = Awaited<EventTodayReads['all']>;
@@ -463,7 +465,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   const { eventId, event, phase, storeShell } = raw;
   const str = (k: string): string | null => (event[k] as string | null | undefined) ?? null;
   const { now: moneyNow, guard: guardMoney } = raw.money;
-  const { nikahImamBooked } = raw.nikah;
+  const { nikahImamBooked, nikahImamUnread } = raw.nikah;
   const { access: accessAsks, mood: moodAsks, dateChange, isNikahEvent } = raw;
   const { guide: homeGuide, hub: homeHub, suppliers: homeSuppliers, checklist: homeChecklist, moved: homeMoved, paid: homePaid } = raw;
   const homeSchedule = raw.closed.schedule ? null : raw.schedule;
@@ -585,10 +587,10 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     // 🎨 The row's line, meter and doors (owner 2026-10-14). Buy more is the couple's (the purchase is couple-only).
     papicDoors: canViewPapicCounts ? { glance: papicNow, line: papicNow.line, buy: papicNow.buy && viewerMemberType === 'couple' } : null,
     ai: !saiShown ? null : aiStatus(aiActiveNow, comebackHoursLeft),
-    // 🕌 One line of the Nikah essentials. A refused guest read is "—", never "0 of 4".
+    // 🕌 One line of the Nikah essentials. A refused guest or supplier read is "—", never "0 of 4".
     nikah: isNikahEvent
       ? nikahStatus(
-          guestsMeasured
+          guestsMeasured && !nikahImamUnread
             ? nikahTrackedDone({ guests, mahrDescription: str('mahr_description'), imamBooked: nikahImamBooked })
             : null,
         )

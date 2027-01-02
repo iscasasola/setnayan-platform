@@ -9,7 +9,6 @@ import { PhotoViewer } from '@/app/_components/gallery/photo-viewer';
 import type { BusinessProfileItem } from '@/lib/vendor-profile';
 import type { PortfolioUploadFacts } from '@/lib/portfolio-upload-facts';
 import { PhotoPickLabel, PortfolioUploadBody } from '../../_components/portfolio-upload';
-import { PHOTOS_ARE_ADDED_BY } from '@/lib/shop-page-editor';
 import { ProfileChecklistEditor } from './profile-checklist-editor';
 import type { ProfileFieldData } from './editable-row';
 
@@ -103,7 +102,6 @@ export function CoverPhotoMenu({ coverUrl, facts, chooseHref }: { coverUrl: stri
           </Link>
         </li>
       </ul>
-      {facts ? null : <p className="pt-2 text-sn-md text-ink/70">{PHOTOS_ARE_ADDED_BY}</p>}
       <p className="pt-2 text-[12.5px] text-ink/70">Your cover goes live when you Apply on Your page.</p>
     </div>
   );

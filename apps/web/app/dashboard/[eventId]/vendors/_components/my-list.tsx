@@ -22,7 +22,7 @@
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, Clock, Columns2, List, Lock, Send, Star, Store } from 'lucide-react';
+import { ChevronRight, Clock, Columns2, List, Lock, Send, Star, Store, UserPlus } from 'lucide-react';
 import { useClosedReason, useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { ActionButton } from '@/components/action-button';
 import { Fold } from '@/app/_components/fold';
@@ -34,6 +34,7 @@ import { PeekToast } from '@/app/_components/toast/peek-toast';
 import { countNoun, formatCount } from '@/lib/format-number';
 import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
+import { ADD_OWN_EVENT, addYourselfWords } from '@/lib/find-grid';
 import { categoryCanCompare, type CompareFacts } from '@/lib/category-compare';
 import { CategoryCompare } from './category-compare';
 import {
@@ -92,6 +93,7 @@ export function MyList({
   compareDateLabel = null,
   compareAtFirst = null,
   unread = null,
+  nobodyListed = false,
 }: {
   eventId: string;
   view: MyListView;
@@ -104,6 +106,8 @@ export function MyList({
   endSlot?: ReactNode;
   /** Sets ▾ (S11 · S12, `SetsControl`) — the page mounts it where the saved sets are read; absent = no button. */
   setsSlot?: ReactNode;
+  /** Find measured that no shop is listed for this event at all: adding one's own is then the main way on. */
+  nobodyListed?: boolean;
   /** S8 · what Compare in a category reads per supplier (`lib/category-compare.ts`), read by the page. */
   compareFacts?: Readonly<Record<string, CompareFacts>>;
   /** "Jun 12" — Compare's date row; null when there is no committed day. */
@@ -132,7 +136,7 @@ export function MyList({
   const router = useRouter();
   const [record, setRecord] = useState<{ prefill: SelfAddedSupplierPrefill; label: string } | null>(null);
   const [opening, startOpening] = useTransition();
-  const opensRecord = (r: ListRow) => r.ownPaid === true || (r.marketplaceVendorId == null && r.state !== 'booked' && r.state !== 'to_pay');
+  const opensRecord = (r: ListRow) => !r.waitsForYou && (r.ownPaid === true || (r.marketplaceVendorId == null && r.state !== 'booked' && r.state !== 'to_pay'));
   const openRecord = (r: ListRow, label: string) => {
     if (opening) return;
     startOpening(async () => {
@@ -262,8 +266,27 @@ export function MyList({
           readPermitted
           Icon={List}
           title={LIST_WORDS.empty}
-          blurb={LIST_WORDS.emptyLine}
-          action={<ActionButton tone="brand" main icon={Store} label={LIST_WORDS.goFind} onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.find)} />}
+          blurb={nobodyListed ? LIST_WORDS.emptyNobodyListed : LIST_WORDS.emptyLine}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              {nobodyListed && !closed ? null : (
+                <ActionButton tone="brand" main icon={Store} label={LIST_WORDS.goFind} onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.find)} />
+              )}
+              {closed ? null : (
+                <ActionButton
+                  tone={nobodyListed ? 'brand' : 'neutral'}
+                  main={nobodyListed}
+                  icon={UserPlus}
+                  label={addYourselfWords('')}
+                  data-list-add-yourself=""
+                  onClick={() => {
+                    goToBuildTab(SUPPLIERS_MODE_TAB.find);
+                    window.dispatchEvent(new CustomEvent(ADD_OWN_EVENT));
+                  }}
+                />
+              )}
+            </div>
+          }
         />
       </div>
     );

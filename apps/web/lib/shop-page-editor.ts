@@ -3,6 +3,8 @@
  * server (`lib/shop-page-edit.server.ts`); a screen only says what that answer was.
  */
 
+import { formatCount } from '@/lib/format-number';
+
 /** The form field that says which shop the page was drawn for. It is compared, never written to. */
 export const DRAWN_FOR_SHOP = 'drawn_for_shop';
 
@@ -14,12 +16,19 @@ export const SHOP_PAGE_OTHER_SHOP = 'This page is from another shop than the one
 export const NEW_CARDS_ARE_MADE_BY = 'The shop’s owner or a Shop Manager makes a new card. Ask them, then you can work on its words and photos.';
 /** The same place when the role could not be read. */
 export const NEW_CARD_ROLE_NOT_READ = 'We couldn’t check your role just now. Reload in a moment to make a new card.';
-/** Said where the page's photos are added, to everybody but the owner. */
-export const PHOTOS_ARE_ADDED_BY = 'The shop’s owner adds and removes the photos on your page. Ask them for a new one.';
-/** Said under one detail, to everybody but the owner — the words the save itself answers with (`lib/active-shop.ts`). */
+/** Said to somebody who adds and moves photos and deletes none. */
+export const PHOTOS_ARE_DELETED_BY = 'The shop’s owner or a Shop Manager deletes photos. Ask them.';
+/** A list that left out photos, from somebody who deletes none. */
+export const PHOTOS_LEFT_OUT_STAY = 'The photos you left out are still there. A Shop Manager can delete them.';
+/** A list that still held a photo somebody else took away while the page was open. */
+export const photosGoneMeanwhile = (n: number): string =>
+  n === 1 ? 'A photo was deleted meanwhile, so it isn’t on your page any more.' : `${formatCount(n)} photos were deleted meanwhile, so they aren’t on your page any more.`;
 /** Under a host's review, and under a guest's, for whoever doesn't answer it. */
 export const REVIEWS_ARE_ANSWERED_BY = 'Only the shop’s owner can answer this review.';
 export const GUEST_REVIEWS_ARE_ANSWERED_BY = 'The shop’s owner or a Shop Manager answers this review.';
+/** Said where a locked detail is asked about, to somebody who doesn't ask for the shop. */
+export const CORRECTIONS_ARE_ASKED_BY = 'The shop’s owner or a Shop Manager asks us to correct a detail.';
+/** Said under one detail, to everybody but the owner — the words the save itself answers with (`lib/active-shop.ts`). */
 export const OWNER_ONLY_DETAIL = 'Only the shop’s owner can change this.';
 /** Said on the Shop face, in place of the pens for the name, the logo and the details. */
 export const DETAILS_ARE_THE_OWNERS = 'Only the shop’s owner can change the name, the logo and the details.';

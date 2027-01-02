@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from './strip-comments';
-import { BASIC_SETUP_HOME, OPEN_WHILE_SETTING_UP, basicSetupHoldOf, basicSetupLine, pageIsHeld } from './basic-setup-gate';
+import { BASIC_SETUP_HOME, OPEN_WHILE_SETTING_UP, basicSetupHoldOf, basicSetupLine, pageIsHeld, shopSetupHold } from './basic-setup-gate';
 import { businessProfileChecklist, type VendorProfileRow } from './vendor-profile';
 
 const WEB = join(import.meta.dirname, '..');
@@ -147,13 +147,21 @@ test('2 · who is held: an unverified shop’s owner/admin — never a helper, a
 
 test('3 · ONE place decides: the layout, from the row it already read, around the page body only', () => {
   const layout = src('app/vendor-dashboard/layout.tsx');
-  assert.match(layout, /const setupHold = basicSetupHoldOf\(\{/);
+  assert.match(layout, /const setupHold = shopSetupHold\(\{/);
   assert.match(layout, /measured: !!vendorProfile && !vendorProfile\.legacy_read && tierProbe\.dealFacts !== null,/);
   assert.match(layout, /canManage: canManageVendor\(vendorRole\),/);
   assert.match(layout, /checklist: vendorProfile \? businessProfileChecklist\(vendorProfile\) : null,/);
-  assert.match(layout, /tierProbe\.dealFacts\?\.verification_state === 'verified'/);
+  assert.match(layout, /verificationState: tierProbe\.dealFacts\?\.verification_state,/);
+  // Today and the let-in supplier's notice ask the same function, Today for the person's real role.
+  assert.match(src('app/vendor-dashboard/page.tsx'), /const setupHold = shopSetupHold\(\{[\s\S]{0,120}canManage: canManageVendor\(vendorRole\),/);
+  assert.match(src('lib/claim-access-wait.server.ts'), /return shopSetupHold\(\{/);
+  const asked = { measured: true, canManage: true, checklist: businessProfileChecklist(null) };
+  assert.ok(shopSetupHold({ ...asked, verificationState: null, publicVisibility: 'hidden' }));
+  assert.equal(shopSetupHold({ ...asked, canManage: false, verificationState: null, publicVisibility: null }), null, 'a teammate who may not change the details is told to add them');
+  assert.equal(shopSetupHold({ ...asked, verificationState: 'verified', publicVisibility: null }), null);
+  assert.equal(shopSetupHold({ ...asked, verificationState: null, publicVisibility: 'verified' }), null);
   assert.equal([...layout.matchAll(/<BasicSetupHold\b/g)].length, 1);
-  assert.match(layout, /<BasicSetupHold hold=\{setupHold\}>\{children\}<\/BasicSetupHold>/, 'the hold must wrap the page body only');
+  assert.match(layout, /<BasicSetupHold hold=\{setupHold\} fields=\{[^}]*\}>\{children\}<\/BasicSetupHold>/, 'the hold must wrap the page body only');
   // The top bar (sign-out under the avatar) and the bottom bar are outside it.
   const holdAt = layout.indexOf('<BasicSetupHold');
   assert.ok(layout.indexOf('<AccountSwitcher') < holdAt, 'the avatar (sign-out) moved inside the hold');

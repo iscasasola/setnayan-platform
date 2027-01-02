@@ -138,6 +138,7 @@ const ADMIN: WaitingBranchRequest[] = [
     city: 'Cebu City',
     address: ADDRESS,
     submittedAt: '2026-12-08T03:00:00Z',
+    permitLine: null,
     shopName: 'Liwanag Lights and Sound',
     paperKeys: { bir_2303: FILED.bir_2303.r2_key, mayors_permit: FILED.mayors_permit.r2_key },
     tinLine: mainShopTinLine({ bir_2303: { evidence: { model: { registrationNumber: '210-334-871-000', tin: null, unsure: [], couldNotRead: [] } } } }, 'team'),

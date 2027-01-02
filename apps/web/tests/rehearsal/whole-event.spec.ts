@@ -1891,6 +1891,204 @@ test('one whole event, both sides', async ({ browser }) => {
     }
   });
 
+  // ── L17 · SOMETHING IS MISSING ──────────────────────────────────────────
+  const MISSING = 'L17 · Something is missing';
+  const PLANNER = E.shops.coordinator;
+  const lacking = `The final guest count sheet never came. ${run}`;
+  const theirSide = `We sent the sheet by email the night before. ${run}`;
+  const ruling = `The sheet was sent on time and is in the files. ${run}`;
+  const plannerBooking = () => lookUp(`SELECT vendor_id FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${PLANNER.id}' AND archived_at IS NULL AND status IN ('contracted','deposit_paid','delivered','complete') LIMIT 1`).trim();
+  await walk.step(MISSING, 'Before the supplier is done, the couple reads where the booking stands', () => couple, async (check) => {
+    check(moveTo('morning_after')); // a month after, a review opens by itself
+    await open(couple, `${event}/vendors/${plannerBooking()}/review`);
+    const page = couple.locator('main:visible, [role="main"]:visible').first();
+    await expect(page).toContainText('Not yet ready for a review', LONG);
+    await expect(page, 'no raw status code').not.toContainText(/deposit_paid/i);
+    check((await page.innerText()).replace(/\s+/g, ' ').slice(0, 260));
+  });
+  await walk.step(MISSING, 'The coordinator marks the service complete', () => coordinator, async (check) => {
+    await open(coordinator, `${client}?tab=details`);
+    await button(coordinator, 'Mark service complete').click();
+    await expect(coordinator.locator('[data-completion-stage="waiting"]:visible').first()).toBeVisible(LONG);
+    check('it waits for the couple');
+  });
+  await walk.step(MISSING, 'The couple says something is missing', () => couple, async (check) => {
+    await open(couple, `${event}/vendors/${plannerBooking()}/review`);
+    await button(couple, 'Something’s missing').click();
+    const sheet = couple.getByRole('dialog').filter({ has: couple.locator('input[name="what"]') }).first();
+    await sheet.getByText('Something is missing or not right').click();
+    await sheet.locator('[data-form-row-pill]').first().click();
+    await sheet.locator('textarea:visible').first().fill(lacking);
+    await sheet.getByRole('button', { name: 'Send report' }).click();
+    await expect(couple.locator('[data-report-stands="open"]:visible').first()).toBeVisible(LONG);
+    check('the report is with the supplier and Setnayan, and the review waits');
+  }, [MISSING]);
+  await walk.step(MISSING, 'The supplier reads it and writes their side', () => coordinator, async (check) => {
+    await open(coordinator, '/vendor-dashboard/disputes');
+    const row = coordinator.locator('#disputes-list [data-fold="dispute"]:visible').first();
+    await expect(row).toContainText('Under review', LONG);
+    await row.locator('[data-fold-head]').click();
+    await expect(row).toContainText(lacking);
+    check('what the couple wrote is there');
+    const box = row.locator('[data-form-row="dispute-contest"]').first();
+    await box.locator('[data-form-row-pill]').click();
+    await box.locator('textarea:visible').first().fill(theirSide);
+    await box.locator('textarea:visible').first().blur();
+    await row.getByRole('button', { name: 'Submit my response' }).click();
+    await expect.poll(() => lookUp(`SELECT coalesce(max(vendor_contest), '-') FROM public.vendor_disputes WHERE vendor_profile_id = '${PLANNER.id}' AND event_id = '${E.eventId}'`).trim(), LONG).toBe(theirSide);
+    await again(coordinator);
+    await row.locator('[data-fold-head]').click();
+    await expect(row).toContainText(theirSide, LONG);
+    await expect(row.getByRole('button', { name: 'Update my response' })).toBeVisible();
+    check('their side is kept after a reload, and can still be changed');
+  }, [MISSING]);
+  await walk.step(MISSING, 'Setnayan’s team reads both sides and settles it', () => team, async (check) => {
+    const report = lookUp(`SELECT dispute_id FROM public.vendor_disputes WHERE vendor_profile_id = '${PLANNER.id}' AND event_id = '${E.eventId}' AND status = 'open'`).trim();
+    await open(team, '/admin/disputes');
+    await expect(team.getByText(lacking).filter({ visible: true }).first()).toBeVisible(LONG);
+    await team.locator('summary:visible', { hasText: 'Supplier\'s response' }).first().click();
+    await expect(team.getByText(theirSide).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('both sides are on the desk');
+    const how = team.locator(`details:has(input[name="dispute_id"][value="${report}"]):visible`).first();
+    await how.locator('summary').click();
+    await how.getByRole('button', { name: /Resolution outcome|Choose outcome/ }).first().click();
+    await team.locator('[data-pick-option="resolved_for_vendor"]:visible').first().click();
+    await how.locator('textarea[name="resolution_notes"]').fill(ruling);
+    await how.getByRole('button', { name: 'Apply resolution' }).click();
+    await team.getByRole('dialog').filter({ hasText: 'Apply this resolution?' }).getByRole('button', { name: 'Apply resolution' }).click();
+    await expect.poll(() => lookUp(`SELECT status FROM public.vendor_disputes WHERE dispute_id = '${report}'`).trim(), LONG).toBe('resolved_for_vendor');
+    check('settled');
+  }, [MISSING]);
+  await walk.step(MISSING, 'The supplier and the couple both hear the answer', () => coordinator, async (check) => {
+    await open(coordinator, '/vendor-dashboard/notifications');
+    const told = coordinator.getByText(new RegExp(`Resolved in your favor\\. ${ruling.replace(/[.]/g, '\\.')}`)).filter({ visible: true }).first();
+    await expect(told).toBeVisible(LONG);
+    check('the supplier is told, with the note');
+    await open(coordinator, '/vendor-dashboard/disputes');
+    await expect(coordinator.locator('#disputes-list:visible').first()).toContainText('Resolved · in your favor', LONG);
+    check('their Disputes page says the same');
+    await open(couple, `/dashboard/notifications`);
+    await expect(couple.getByText(new RegExp(ruling.replace(/[.]/g, '\\.'))).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the couple reads the same note');
+  }, [MISSING]);
+  await walk.step(MISSING, 'The couple says it is sorted, and may review', () => couple, async (check) => {
+    await open(couple, `${event}/vendors/${plannerBooking()}/review`);
+    await expect(couple.locator('[data-report-stands="settled"]:visible').first()).toBeVisible(LONG);
+    await button(couple, /^It.s sorted\. I got everything$/).click();
+    await expect(button(couple, 'Submit review')).toBeVisible(LONG);
+    check('the review opens');
+  }, [MISSING]);
+
+  // ── L18 · THE SUPPLIER'S ROOM ───────────────────────────────────────────
+  const ROOM = 'L18 · The supplier’s room';
+  await walk.step(ROOM, 'The coordinator opens the seat plan', () => coordinator, async (check) => {
+    check(moveTo('month_after'));
+    await open(coordinator, `${client}/seat-plan`);
+    await expect(coordinator.locator('[data-their-event-line]:visible').first()).toContainText(E.eventName, LONG);
+    const page = coordinator.locator('main:visible, [role="main"]:visible').first();
+    await expect(page).toContainText('You can look, not move');
+    await expect(page).toContainText('Table 1');
+    const hall = (await coordinator.locator('[data-seat-plan-hall]:visible').first().boundingBox())!;
+    const drawnTables = coordinator.locator('[data-seat-plan-hall]:visible [data-plan-table]');
+    await expect(drawnTables).toHaveCount(2);
+    for (const table of await drawnTables.all()) {
+      const t = (await table.boundingBox())!;
+      expect(t.x >= hall.x && t.x + t.width <= hall.x + hall.width + 1, 'each table is drawn inside the hall').toBe(true);
+    }
+    await expect(page, 'guest names stay private').not.toContainText(E.guest.lastName);
+    check((await page.innerText()).replace(/\s+/g, ' ').slice(0, 300));
+  });
+  await walk.step(ROOM, 'The coordinator places a booth and a sign in the cocktail area', () => coordinator, async (check) => {
+    expect(lookUp(`WITH turned AS (UPDATE public.event_floor_plan SET cocktail_enabled = true WHERE event_id = '${E.eventId}' RETURNING 1) SELECT count(*) FROM turned`).trim(), 'the couple’s plan has a cocktail area').toBe('1');
+    await open(coordinator, `${client}/cocktail`);
+    await expect(coordinator.locator('[data-their-event-line]:visible').first()).toContainText(E.eventName, LONG);
+    await button(coordinator, /^Add booth/).click();
+    await coordinator.locator('[data-pick-option="dessert_station"]:visible').first().click();
+    const booth = coordinator.locator('[data-cocktail-editor]:visible [role="button"][aria-label$="open its sheet"]');
+    await expect(booth).toHaveCount(1, LONG);
+    await booth.first().focus();
+    await coordinator.keyboard.press('Enter');
+    const sheet = coordinator.getByRole('dialog').filter({ hasText: 'serve?' }).first();
+    await sheet.locator('textarea').fill('Halo-halo and leche flan');
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.poll(() => lookUp(`SELECT coalesce(max(offerings), '-') FROM public.event_floor_booths WHERE event_id = '${E.eventId}' AND zone = 'cocktail'`).trim(), LONG).toBe('Halo-halo and leche flan');
+    await button(coordinator, 'Add sign').click();
+    await expect(booth).toHaveCount(2, LONG);
+    await again(coordinator);
+    await expect(booth).toHaveCount(2, LONG);
+    check('the booth, what it serves and the sign are kept after a reload');
+  }, [BOOK]);
+  await walk.step(ROOM, 'The supplier opens the Story page for their photos', () => supplier, async (check) => {
+    await open(supplier, `${client}/editorial-media`);
+    await expect(supplier.locator('[data-their-event-line]:visible').first()).toContainText(E.eventName, LONG);
+    const page = supplier.locator('main:visible, [role="main"]:visible').first();
+    await expect(page).not.toContainText(/couldn.t (read|load)|something went wrong/i);
+    check((await page.innerText()).replace(/\s+/g, ' ').slice(0, 400));
+  });
+
+  // ── L19 · A NIKAH ───────────────────────────────────────────────────────
+  const NIKAH = 'L19 · A nikah';
+  await walk.step(NIKAH, 'A Muslim wedding keeps its mahr and seating', () => couple, async (check) => {
+    const rite = lookUp(`SELECT coalesce(ceremony_type, '-') FROM public.events WHERE event_id = '${E.eventId}'`).trim();
+    const become = (to: string) => lookUp(`WITH turned AS (UPDATE public.events SET ceremony_type = ${to === '-' ? 'NULL' : `'${to}'`}, ceremony_sub_type = ${to === 'muslim' ? `coalesce(ceremony_sub_type, 'nikah')` : `nullif(ceremony_sub_type, 'nikah')`} WHERE event_id = '${E.eventId}' RETURNING 1) SELECT count(*) FROM turned`);
+    become('muslim');
+    try {
+      await open(couple, `${event}/nikah`);
+      const card = couple.locator('section[aria-labelledby="nikah-essentials-heading"]:visible').first();
+      const set = async () => Number(/(\d) of 4 set/.exec(await card.innerText())?.[1]);
+      await expect(card).toContainText('of 4 set', LONG);
+      const before = await set();
+      await card.locator('#mahr_description').fill('A gold ring and 10,000 pesos');
+      await card.locator('#gender_separation').selectOption('sections');
+      await card.getByRole('button', { name: 'Save Nikah details' }).click();
+      await expect.poll(set, LONG).toBe(before + 1);
+      check(`the mahr counts: ${before} of 4, then ${before + 1} of 4`);
+      await again(couple);
+      await expect(card.locator('#mahr_description')).toHaveValue('A gold ring and 10,000 pesos', LONG);
+      await expect(card.locator('#gender_separation')).toHaveValue('sections');
+      check('both are kept after a reload');
+    } finally {
+      become(rite);
+    }
+  });
+
+  // ── L20 · PAGES NOBODY HAD OPENED ───────────────────────────────────────
+  const UNOPENED = 'L20 · Pages nobody had opened';
+  const reading = async (page: Page, path: string, check: (words: string) => void) => {
+    await open(page, path);
+    const main = page.locator('main:visible, [role="main"]:visible').first();
+    await expect(main, path).toBeVisible(LONG);
+    await expect.poll(async () => (await main.innerText()).trim().length, LONG).toBeGreaterThan(20);
+    expect(new URL(page.url()).pathname, 'it opens, and does not send them elsewhere').toBe(path);
+    await expect(main, path).not.toContainText(/couldn.t (read|load)|could not be (read|loaded)|something went wrong/i);
+    // The first graph of the supplier's Business page was blank, in its place but see-through: it must be drawn with
+    // reduced motion (this walk's own setting) and with motion on, as most people have it.
+    const graph = page.locator('[data-snap-track]:visible > [data-snap-slide]').first();
+    if (await graph.count()) {
+      const drawn = () => graph.evaluate((el) => {
+        const card = el.querySelector('.perf-reanim') ?? el;
+        const box = el.getBoundingClientRect();
+        return `${getComputedStyle(card).opacity} (${card.className}; at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}; ${document.visibilityState})`;
+      });
+      await expect.poll(drawn, 'the first graph is drawn with reduced motion').toMatch(/^1 /);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      try {
+        await open(page, path);
+        await expect.poll(drawn, 'the first graph is drawn with motion on').toMatch(/^1 /);
+        check(`the first graph is drawn: ${await drawn()}`);
+      } finally {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+      }
+    }
+    check(`${path.split('/').pop()}: ${(await main.innerText()).replace(/\s+/g, ' ').slice(0, 260)}`);
+  };
+  for (const page of ['shop/business', 'spaces', 'creators', 'theft-watch']) {
+    await walk.step(UNOPENED, `The supplier opens ${page}`, () => supplier, (check) => reading(supplier, `/vendor-dashboard/${page}`, check));
+  }
+  for (const page of ['recap', 'crew', 'crew/poster', 'moderation']) {
+    await walk.step(UNOPENED, `The couple opens Papic ${page}`, () => couple, (check) => reading(couple, `${event}/studio/papic/${page}`, check));
+  }
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

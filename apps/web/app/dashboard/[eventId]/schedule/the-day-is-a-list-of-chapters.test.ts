@@ -64,6 +64,25 @@ test('1 · rows sized by content, the line between them, dashed faces and "Happe
   assert.equal(lengthWords(90), '1h 30m');
 });
 
+test('1b · once a part was started, the row names that part, not the one the clock is at', () => {
+  const list = (started: Parameters<typeof dayList>[0]['started'], nowIso: string | null = at('18:40')) =>
+    dayList({ chapters: CH, moments: MO, names, vendorsOf: () => [], nowIso, started });
+  const on = (rows: ReturnType<typeof dayList>) => rows.filter((r) => r.now).map((r) => r.id);
+  const moments = (rows: ReturnType<typeof dayList>) => rows.flatMap((r) => (r.kind === 'chapter' ? r.moments.filter((m) => m.now).map((m) => m.id) : []));
+  assert.deepEqual([on(list(null)), moments(list(null))], [['rec'], ['m2']]);
+  // The ceremony started late and still runs.
+  const late = list({ part: { block_id: 'cer', parent_block_id: null } });
+  assert.deepEqual([on(late), moments(late)], [['cer'], []]);
+  // A moment that runs marks its chapter's row and itself.
+  const inside = list({ part: { block_id: 'm1', parent_block_id: 'rec' } });
+  assert.deepEqual([on(inside), moments(inside)], [['rec'], ['m1']]);
+  // Between two parts, or after the last: no row is on, whatever the clock says.
+  assert.deepEqual(on(list({ part: null })), []);
+  // Not the day: nothing is on.
+  assert.deepEqual(on(list({ part: { block_id: 'cer', parent_block_id: null } }, null)), []);
+  assert.match(code('_components/day-rail.tsx'), /const run = isEventDay \? deriveRunOfShow\(/);
+});
+
 test('2 · with chapters the rail draws the list — no hour grid, no 👁, no monospace', () => {
   const rail = code('_components/day-rail.tsx');
   assert.match(rail, /if \(ch\) \{[\s\S]{0,3400}<DayList\s+rows=\{list\}/, 'the chapters day is still the hour grid');

@@ -61,7 +61,7 @@ test('3 · 🚨 both portfolio writers go through their one-step function — ne
   const a = src('app/vendor-dashboard/actions.ts');
   const portfolioCase = a.slice(a.indexOf("case 'portfolio':"), a.indexOf("case 'gallery_videos':"));
   assert.ok(portfolioCase.length > 100, 'the portfolio case of updateVendorProfileField moved — re-point this guard');
-  assert.match(portfolioCase, /\.rpc\('shop_portfolio_commit'/, 'the gallery save no longer goes through the commit');
+  assert.match(portfolioCase, /commitPortfolio\(supabase, shopId, refs, /, 'the gallery save no longer goes through the commit');
   assert.doesNotMatch(portfolioCase, /patch = \{ portfolio_r2_keys/, 'the gallery save writes the column past the commit');
   const c = src('app/vendor-dashboard/collections/actions.ts');
   assert.match(c, /\.rpc\('file_supplier_page_notice'/, '"Put on my page" no longer files a notice');

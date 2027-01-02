@@ -13,6 +13,7 @@ import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effect
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
 import { routes } from '@/lib/routes';
+import { tellShopReportSettled } from '@/lib/shop-notice.server';
 /**
  * /admin/disputes resolution actions (cross-actor audit 2026-06-07).
  *
@@ -40,6 +41,13 @@ type Resolution = (typeof RESOLUTIONS)[number];
 const RESOLUTION_LABEL: Record<Resolution, string> = {
   resolved_for_vendor: 'Resolved in the supplier’s favor',
   resolved_for_couple: 'Resolved in the couple’s favor',
+  withdrawn: 'Withdrawn',
+};
+
+/** The same three outcomes, as the shop's own Disputes page says them. */
+const SHOP_READS: Record<Resolution, string> = {
+  resolved_for_vendor: 'Resolved in your favor',
+  resolved_for_couple: 'Resolved for the hosts',
   withdrawn: 'Withdrawn',
 };
 
@@ -119,7 +127,7 @@ export async function resolveDispute(formData: FormData) {
     })
     .eq('dispute_id', disputeId)
     .eq('status', 'open')
-    .select('dispute_id, public_id, opened_by_user_id')
+    .select('dispute_id, public_id, opened_by_user_id, event_id, event_vendor_id, vendor_profile_id')
     .maybeSingle();
   if (error) refuseSettlement({ message: error.message });
   if (!updated) {
@@ -155,12 +163,12 @@ export async function resolveDispute(formData: FormData) {
     console.error('[admin/disputes] audit insert failed (non-fatal):', e);
   }
 
-  // Notify the opener. vendor_disputes can be opened by either party; the
-  // opener is the one waiting on the outcome. Reuse `order_quoted` — the
+  // Notify the opener, who is waiting on the outcome. Reuse `order_quoted` — the
   // established "an admin update needs your attention" type (same reuse as
-  // force-majeure resolveFlag). relatedUrl is left null because the route
-  // differs by actor and vendor_disputes has no single canonical surface;
-  // the notification body carries the full outcome.
+  // force-majeure resolveFlag). A report that names its booking opens that
+  // booking's report; one from before bookings were named has no page to open.
+  const reportEventId = (updated.event_id as string | null) ?? null;
+  const reportBookingId = (updated.event_vendor_id as string | null) ?? null;
   if (updated?.opened_by_user_id) {
     try {
       await emitNotification({
@@ -170,11 +178,27 @@ export async function resolveDispute(formData: FormData) {
         body:
           `${RESOLUTION_LABEL[resolution]}.` +
           (notes ? ` Note from the Setnayan team: ${notes}` : ''),
-        relatedUrl: null,
+        relatedUrl: reportEventId && reportBookingId ? routes.dashboard.vendors.review(reportEventId, reportBookingId) : null,
       });
     } catch (e) {
       // Fail-soft — the resolution already committed.
       console.error('[admin/disputes] opener notification failed:', e);
+    }
+  }
+
+  // 🤝 The shop it is about hears the same outcome and the same note (walk, 2 Jan 2027): it can count against its rating,
+  // and the shop was told of the report but never of the answer. A report with no event named has no client to open.
+  if (reportEventId && updated.vendor_profile_id) {
+    try {
+      await tellShopReportSettled({
+        vendorProfileId: updated.vendor_profile_id as string,
+        eventId: reportEventId,
+        outcome: SHOP_READS[resolution],
+        note: notes,
+        except: updated.opened_by_user_id as string | null,
+      });
+    } catch (e) {
+      console.error('[admin/disputes] supplier notification failed:', e);
     }
   }
 

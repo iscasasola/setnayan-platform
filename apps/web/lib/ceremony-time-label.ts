@@ -58,3 +58,11 @@ export function receptionRowLabel(eventType: string | null | undefined, schedule
   const type = eventType ?? 'wedding';
   return RECEPTION_IN_PROGRAM.includes(type) || scheduleHasReception ? 'Reception' : null;
 }
+
+/**
+ * The mood board's room part — "Reception" where the type's program has one (a wedding, a christening's
+ * handaan), "Venue" everywhere else: a debut, a birthday or a wake has no reception. Follows `RECEPTION_IN_PROGRAM`.
+ */
+export function moodBoardRoomWord(eventType: string | null | undefined): 'Reception' | 'Venue' {
+  return RECEPTION_IN_PROGRAM.includes(eventType ?? 'wedding') ? 'Reception' : 'Venue';
+}

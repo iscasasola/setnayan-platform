@@ -17,6 +17,7 @@ import { SERVICE_PICKER_HREF, hallsFromParam } from '@/lib/service-picker-anchor
 import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
 import { loadKindDetails, loadMakerContext } from '@/lib/service-card-maker.server';
 import { quoteReturnPath } from '@/lib/quote-card-return';
+import { ownTradeFirst } from '@/lib/service-picker-order';
 import { getServicePickerSpecialties, getServicePickerTree } from '@/lib/service-picker-tree.server';
 import { shopPageLock } from '@/app/vendor-dashboard/_components/shop-page-lock';
 
@@ -103,7 +104,7 @@ export default async function NewServiceCardPage({
         retry={`${SERVICE_MAKER_HREF}?tell=1`}
         initial={{ open: tell === '1', at: { group: group || undefined, tile: tile || undefined }, error: tell_error || null }}
       >
-        <NewServiceMaker vendorProfileId={profile.vendor_profile_id} shopName={profile.business_name ?? ''} ctx={ctx} details={details} error={typeof error === 'string' && error.length > 0 ? error : null} quoteReturn={quoteReturn} picker={{ tree, specialties }} hallsPicked={hallsPicked} />
+        <NewServiceMaker vendorProfileId={profile.vendor_profile_id} shopName={profile.business_name ?? ''} ctx={ctx} details={details} error={typeof error === 'string' && error.length > 0 ? error : null} quoteReturn={quoteReturn} picker={{ tree: ownTradeFirst(tree, profile.services ?? []), specialties }} hallsPicked={hallsPicked} />
       </TellUsHost>
     </div>
   );

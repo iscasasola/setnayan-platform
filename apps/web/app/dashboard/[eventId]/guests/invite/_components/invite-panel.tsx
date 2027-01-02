@@ -1,4 +1,6 @@
 import { knownEventDay } from '@/lib/event-date-words';
+import { lockMovesNoPrice } from '@/lib/priced-by-the-head';
+import { readPricedByTheHead } from '@/lib/priced-by-the-head.server';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -56,7 +58,7 @@ export async function InvitePanel({
     return <p className="mt-6 text-center text-sm text-ink/70">Only the hosts can change the guest setup.</p>;
   }
 
-  const [eventRes, draft, guests, finalize, oneLink, livePax] = await Promise.all([
+  const [eventRes, draft, guests, finalize, oneLink, livePax, byTheHead] = await Promise.all([
     supabase
       .from('events')
       .select('rsvp_ask_config, guest_list_edit_deadline, adaptive_pricing_mode, event_date, event_date_precision')
@@ -67,6 +69,7 @@ export async function InvitePanel({
     readFinalizeState(supabase, eventId),
     readOneLink(supabase, eventId),
     resolveLivePax(supabase, eventId).catch(() => null),
+    readPricedByTheHead(supabase, eventId),
   ]);
   if (eventRes.error || !eventRes.data || draft === undefined) {
     if (eventRes.error) logQueryError('GuestSetup (events)', eventRes.error, { event_id: eventId }, 'graceful_degrade');
@@ -105,7 +108,7 @@ export async function InvitePanel({
           fallback: resolveReplyBy({ deadline: null, eventDate: knownEventDay(row.event_date, row.event_date_precision) })?.date ?? null,
         }}
         oneLink={oneLink}
-        headcount={{ locked: finalize.locked, attending, heads: finalize.locked ? finalize.finalPax : priceablePax(livePax) }}
+        headcount={{ locked: finalize.locked, attending, heads: finalize.locked ? finalize.finalPax : priceablePax(livePax), planned: finalize.estimatedPax, movesNoPrice: lockMovesNoPrice(byTheHead, priceablePax(livePax)) }}
         requests={requests}
       />
     </div>

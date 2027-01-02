@@ -135,7 +135,8 @@ export type NotificationType =
   //   schedule_suggestion   → couple: vendor/coordinator suggested a timeline edit
   //   pax_surcharge_changed → couple: the guest count moved and the supplier asks for the difference
   //   vendor_joined         → couple: an invited vendor claimed their profile
-  //   vendor_invite_declined → couple: the supplier they added declined their claim link (in-app only)
+  //   vendor_invite_declined → couple: the supplier they added declined their claim link, or a helper or coordinator they
+  //                            invited said no (in-app only)
   //   editorial_decision    → vendor/couple: editorial/sponsored decision landed
   //   showcase_featured     → couple: their event was featured in the showcase
   //   guest_claim_rejected  → guest: couple rejected their invite-claim request

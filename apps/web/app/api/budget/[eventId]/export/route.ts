@@ -105,7 +105,7 @@ export async function GET(req: Request, { params }: Params) {
   });
 
   const eventName = event.display_name?.trim() || 'Your event';
-  const input = { eventName, money, ledger, generatedAt: new Date() };
+  const input = { eventName, money, ledger, generatedAt: new Date(), suppliersClosed: access.suppliersClosed };
 
   const fileSlug =
     eventName

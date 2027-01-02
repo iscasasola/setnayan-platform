@@ -35,11 +35,13 @@ import {
   makeQuoteOfferStart,
   makeQuoteRefusal,
   cardsForGuests,
+  headNoteStands,
   type MakeQuoteCardOption,
   openingQuoteNote,
   QUOTE_NOTE_MAX,
+  headRate,
 } from '@/lib/make-a-quote';
-import { fitReceiptToTarget, receiptFromCards, receiptKey, receiptMoney, receiptPlanChoices, receiptRefusal, type ReceiptDraft } from '@/lib/quote-receipt';
+import { fitReceiptToTarget, followCards, receiptFromCards, receiptKey, receiptMoney, receiptPlanChoices, receiptRefusal, type ReceiptDraft } from '@/lib/quote-receipt';
 import type { AvailabilityStyle } from '@/lib/availability-styles';
 import { loadCardAvailability, loadCardsForMakeQuote } from './card-calls';
 import { CouldNotLoad, EditorShell, EmptyLine, Loading, Problem, type EditorFrame, type Read } from './card-bits';
@@ -260,14 +262,16 @@ function MakeQuoteForm({
   });
   /** A card picked or dropped while itemised adds or removes ITS line — the rest of the receipt is left alone. */
   const toggleCard = (c: MakeQuoteCardOption, on: boolean) => {
+    const after = on ? chosen.filter((x) => x.id !== c.id) : [...chosen, c];
     setPicked((p) => (on ? p.filter((x) => x !== c.id) : [...p, c.id]));
-    setDraft((d) =>
-      d == null
+    setDraft((was) => {
+      const d = was && followCards(was, chosen, after);
+      return d == null
         ? d
         : on
           ? { ...d, lines: d.lines.filter((l) => l.cardId !== c.id) }
-          : { ...d, lines: [...d.lines, { key: receiptKey(), label: c.name.trim(), pricePhp: Math.max(0, c.fromCentavos ?? 0) / 100, qty: 1, free: false, cardId: c.id, src: null }] },
-    );
+          : { ...d, lines: [...d.lines, { key: receiptKey(), label: c.name.trim(), pricePhp: Math.max(0, c.fromCentavos ?? 0) / 100, qty: 1, free: false, cardId: c.id, src: null }] };
+    });
   };
 
   return (
@@ -302,9 +306,9 @@ function MakeQuoteForm({
                   {on ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : null}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                {c.fromCentavos != null ? <span className="font-mono text-[12px] text-ink/55">{formatCentavosPhp(c.fromCentavos)}</span> : null}
+                {c.fromCentavos != null || c.each ? <span className="font-mono text-sn-sm text-ink/55">{c.fromCentavos != null ? formatCentavosPhp(c.fromCentavos) : headRate(c)}</span> : null}
               </button>
-              {on && c.priceNote ? (
+              {on && c.priceNote && headNoteStands(c, { offerCentavos: offerC, startCentavos: makeQuoteOfferStart(chosen), lines: draft?.lines ?? null }) ? (
                 <p className="px-3 pt-1 text-sn-base text-ink/70" data-make-quote-price-note="">
                   {c.priceNote}
                 </p>

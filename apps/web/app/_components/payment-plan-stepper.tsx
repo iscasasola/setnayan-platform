@@ -154,7 +154,7 @@ export function PaymentPlanStepper({
                   <p className="truncate text-xs font-medium text-ink">{s.estimated && s.state === 'due' ? plainStepLabel(s.label) : s.label}</p>
                   <p className={['text-[11px]', meta.labelClass].join(' ')}>
                     {/* "Due Nov 15, 2026" — the state IS the word, so it is said once (CHAT-10: it read "Due · due"). */}
-                    {s.to_agree_since ? TO_AGREE : s.state === 'due' && s.estimated ? ['Estimated', due].filter(Boolean).join(' · ') : s.state === 'due' ? (due ? `Due ${due}` : meta.label) : `${meta.label}${due ? ` · due ${due}` : ''}`}
+                    {s.to_agree_since ? TO_AGREE : s.state === 'due' && s.estimated ? 'Estimated' : s.state === 'due' ? (due ? `Due ${due}` : meta.label) : `${meta.label}${due ? ` · due ${due}` : ''}`}
                   </p>
                   {stayedSeqs.includes(s.seq) ? (
                     <p className="text-sn-xs text-ink/70" data-plan-date-stayed="">

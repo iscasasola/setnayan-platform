@@ -8,6 +8,7 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import { readWaitingRecordIds } from '@/lib/claim-access-asks.server';
 import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
 import { isBookedStatus } from '@/lib/booked-status';
 import type { BookingEndOutcome } from '@/lib/booking-end';
@@ -4025,6 +4026,8 @@ export type ManualVendorInviteResult =
        * of a red "Their link is not ready yet".
        */
       joined?: true;
+      /** Their ask waits for this person's answer: only then is there something to review. */
+      waits?: true;
     };
 
 export async function createManualVendorInvite(input: {
@@ -4083,7 +4086,11 @@ export async function createManualVendorInvite(input: {
     // link waits for the couple's Approve and is never replaced). Ask which, so a joined supplier is not called an error.
     const latest = await fetchActiveAutoShareInvite(supabase, input.vendorId).catch(() => null);
     if (latest?.status === 'claimed') {
-      return { ok: false, joined: true, error: `${typeof row.vendor_name === 'string' && row.vendor_name.trim() ? row.vendor_name.trim() : 'Your supplier'} joined from your link. Approve them to let them into your event.` };
+      // …and whether it waits for THIS person, from the asks: a helper has nothing to review.
+      const waits = (await readWaitingRecordIds(supabase, input.eventId))?.has(input.vendorId) === true;
+      const name = typeof row.vendor_name === 'string' && row.vendor_name.trim() ? row.vendor_name.trim() : 'Your supplier';
+      if (waits) return { ok: false, joined: true, waits: true, error: `${name} joined from your link. Approve them to let them into your event.` };
+      return { ok: false, joined: true, error: `${name} joined from your link.` };
     }
     return { ok: false, error: 'Could not create the invite link. Try again.' };
   }
@@ -5492,7 +5499,7 @@ export async function raiseChangeOrder(
     revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');
     return words ? { status: 'error', message: words } : { status: 'ok' };
   }
-  if (insertErr) return notSaved('raiseChangeOrder', insertErr, floorFlagWords(floorFlagOf(insertErr.message), 'ask', 'hosts') ?? NOT_SENT);
+  if (insertErr) return notSaved('raiseChangeOrder', insertErr, floorFlagWords(floorFlagOf(insertErr.message), 'ask') ?? NOT_SENT);
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
@@ -5574,7 +5581,7 @@ export async function respondChangeOrder(
           p_reason: nullIfBlank(formData.get('reason')),
         });
   if (error) {
-    const under = floorFlagWords(floorFlagOf(error.message), 'accept', 'hosts');
+    const under = floorFlagWords(floorFlagOf(error.message), 'accept');
     return notSaved('respondChangeOrder', error, under ?? 'Your answer was not saved, so the change still waits for you. Please try again.');
   }
   const env = (data ?? {}) as { status?: string };

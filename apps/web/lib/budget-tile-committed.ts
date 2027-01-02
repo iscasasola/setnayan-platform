@@ -38,3 +38,8 @@ export function budgetTileCommitted(i: {
 
 /** The tile's line under the figure when the amounts are hidden. */
 export const COMMITTED_HIDDEN_LINE = 'hidden — needs Budget & payments access';
+
+/** 🔒 The Budget for a seat whose Suppliers are closed (`BudgetVisibility.suppliersClosed`). */
+export const SUPPLIERS_NOT_SHARED = 'The suppliers aren’t shared with you, so their amounts aren’t here.';
+/** One figure of the same kind, where a ₱0 would be a claim and a "—" would read as nothing owed. */
+export const NOT_SHARED = 'Not shared';

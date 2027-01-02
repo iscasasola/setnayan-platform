@@ -370,7 +370,7 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
         </PickedLogoFiles.Provider>
       </FaceSheetFrame>
       <FaceSheetFrame open={sheet === 'cover'} onClose={() => closeSheet('cover')} title={SHEET_TITLE.cover} data="cover">
-        <CoverPhotoMenu coverUrl={d.coverUrl} facts={seat.owned ? d.uploadFacts : null} chooseHref={`${YOUR_PAGE_HREF}#cover`} />
+        <CoverPhotoMenu coverUrl={d.coverUrl} facts={seat.page ? d.uploadFacts : null} chooseHref={`${YOUR_PAGE_HREF}#cover`} />
       </FaceSheetFrame>
       {(['name', 'details'] as const).map((k) => (
         <FaceSheetFrame key={k} open={sheet === k} onClose={() => closeSheet(k)} title={SHEET_TITLE[k]} data={k}>

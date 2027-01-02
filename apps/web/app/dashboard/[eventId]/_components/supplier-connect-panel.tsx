@@ -60,6 +60,7 @@ export function SupplierConnectPanel({
   vendorName,
   initial,
   layout = 'panel',
+  sendInFoot = false,
 }: {
   eventId: string;
   vendorId: string;
@@ -73,6 +74,8 @@ export function SupplierConnectPanel({
    * 'panel' (default) — the panel as it always was (the walk's last step, the card's Connect).
    */
   layout?: 'panel' | 'top';
+  /** The sheet around it holds Send invite in its own foot (the walk's last step) — the panel does not draw it twice. */
+  sendInFoot?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [invite, setInvite] = useState<SupplierInviteView>(initial ?? null);
@@ -180,7 +183,7 @@ export function SupplierConnectPanel({
               label={copied ? 'Copied' : 'Copy link'}
               onClick={copy}
             />
-            <SupplierShareButton eventId={eventId} vendorId={vendorId} vendorName={vendorName} prepareOnMount />
+            {sendInFoot ? null : <SupplierShareButton eventId={eventId} vendorId={vendorId} vendorName={vendorName} prepareOnMount />}
           </div>
           {saved === 'failed' ? (
             <p role="alert" className="mt-1.5 text-center text-xs text-danger-800">

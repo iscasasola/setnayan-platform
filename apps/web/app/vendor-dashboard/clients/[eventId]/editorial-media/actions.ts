@@ -19,6 +19,7 @@ import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { dayReach } from '@/lib/vendor-role';
 import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
@@ -98,11 +99,16 @@ export async function submitVendorEditorialMedia(
   if (adds !== 'open') return { ok: false, error: storyAddsRefusal(adds, gate) };
 
   // 2. Cap — at most 3 photos + 3 clips per vendor per event (existing + new).
-  const { data: existing } = await admin
+  const { data: existing, error: existingError } = await admin
     .from('editorial_vendor_media')
     .select('media_type')
     .eq('event_id', eventId)
     .eq('vendor_profile_id', profile.vendor_profile_id);
+  // A refused count is not "none added yet": the cap would be skipped.
+  if (existingError) {
+    logQueryError('submitVendorEditorialMedia.count', existingError, { event_id: eventId }, 'graceful_degrade');
+    return { ok: false, error: 'Couldn’t check what you already added. Nothing was sent. Try again in a moment.' };
+  }
   const counts = { photo: 0, clip: 0 };
   for (const r of (existing ?? []) as Array<{ media_type: 'photo' | 'clip' }>) {
     if (r.media_type === 'photo' || r.media_type === 'clip') counts[r.media_type] += 1;

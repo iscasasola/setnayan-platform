@@ -220,6 +220,10 @@ const BADGE_SITE_BILL: ReadonlyMap<string, { count: number; why: string }> = new
     { count: 1, why: "The supplier's OWN plan-hold read (which services their plan holds; held ones return when verified + upgraded) — a gate on their own Services list, never a couple-facing badge." },
   ],
   [
+    'lib/basic-setup-gate.ts',
+    { count: 2, why: "shopSetupHold (2 Jan 2027) — whether the shop's OWN team is still held on its basic setup; the layout, Today and the supplier's own notice ask it. Nothing is drawn from it, and a shop past its renewal day must not be held out of its clients' events again." },
+  ],
+  [
     'lib/vendor-first-steps.server.ts',
     { count: 1, why: "A vendor's OWN onboarding-checklist gate (is this vendor verified, to show their own next step) — not a couple-facing badge." },
   ],

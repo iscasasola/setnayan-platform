@@ -117,6 +117,8 @@ async function windowRefusal(session: GuestSession, admin: Admin, shotAtMs: numb
       eventDate: gateRow.event_date,
       eventDatePrecision: gateRow.event_date_precision,
       eventEndDate: gateRow.event_end_date,
+      dateMode: gateRow.date_mode,
+      dateMonths: gateRow.date_months,
       windowStart: gateRow.papic_window_start,
       windowEnd: gateRow.papic_window_end,
       nowMs: shotAtMs,

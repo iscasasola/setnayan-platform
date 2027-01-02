@@ -89,6 +89,8 @@ export const EVENT_ROW_ONCE_EXTRA_COLUMNS = [
   'papic_guest_capture_early',
   'papic_window_start',
   'papic_window_end',
+  'date_mode',
+  'date_months',
   // The live photo wall.
   'live_photo_wall_visibility',
   'live_mode_override',

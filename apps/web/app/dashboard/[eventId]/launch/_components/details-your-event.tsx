@@ -14,6 +14,7 @@ import { CityPick, nearestCity } from './details-city-pick';
 import { GovernedFields } from '../../details/_components/governed-fields';
 import { FindDateCandidates, FindDatePicked, useDateState } from './details-date-finder';
 import { ActionButton } from '@/components/action-button';
+import { ChosenRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { PickMenu, type PickOption } from '../../website/editor/_components/pick-menu';
 import { PickSheetContext, pickOpensAsSheet } from '../../website/editor/_components/pick-menu-place';
 import { SP_ROWS_ROW } from '@/lib/maker-stage-room';
@@ -351,53 +352,57 @@ export function OneNameEditor({ eventId, initial }: { eventId: string; initial: 
  */
 export function ParentNamesEditor({ eventId, saved }: { eventId: string; saved: ParentNames | null }) {
   const [as, setAs] = useState<ParentNamesAs>(saved?.as ?? 'parents');
-  const [names, setNames] = useState<string[]>(() => [...(saved?.names ?? []), '', ''].slice(0, Math.max(2, saved?.names.length ?? 0)));
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const save = () => {
-    setError(null);
-    start(async () => {
-      try {
-        const refused = await draftFacts(eventId, { print_details: { [PARENT_NAMES_KEY]: parentNamesFrom({ as, names }) } });
-        if (refused) setError(refused);
-      } catch {
-        setError('That did not save. Nothing changed — please try again.');
-      }
-    });
+  const [names, setNames] = useState<string[]>(() => Array.from({ length: Math.max(2, saved?.names.length ?? 0) }, (_, i) => saved?.names[i] ?? ''));
+  const keep = async (nextAs: ParentNamesAs, nextNames: string[]) => {
+    setAs(nextAs);
+    setNames(nextNames);
+    const refused = await draftFacts(eventId, { print_details: { [PARENT_NAMES_KEY]: parentNamesFrom({ as: nextAs, names: nextNames }) } });
+    return refused ? ({ ok: false, error: refused } as const) : undefined;
   };
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
   const one = as === 'guardians' ? 'Guardian' : 'Parent';
   return (
-    <section data-parent-names={as} className="flex flex-col gap-3 border-t border-ink/10 pt-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-[13px] font-semibold text-ink">On the invitation</span>
-        <PickMenu
-          label="Parents or guardians"
-          value={as}
-          options={[
-            { key: 'parents', label: 'Parents' },
-            { key: 'guardians', label: 'Guardians' },
-          ]}
-          onPick={(key) => setAs(key === 'guardians' ? 'guardians' : 'parents')}
-          dataAttr="data-parent-names-pick"
-        />
-      </div>
+    <FormRows data="parent-names" attrs={{ 'data-parent-names': as }}>
+      <ChosenRow
+        name="On the invitation"
+        value={as}
+        buttonText={as === 'guardians' ? 'Guardians' : 'Parents'}
+        dataAttr="data-parent-names-as"
+        options={[
+          { key: 'parents', label: 'Parents' },
+          { key: 'guardians', label: 'Guardians' },
+        ]}
+        onPick={async (key) => {
+          const before = as;
+          setPickProblem(null);
+          const r = await keep(key === 'guardians' ? 'guardians' : 'parents', names).catch(() => ({ ok: false, error: 'That did not save. Nothing changed — please try again.' }) as const);
+          if (!r) return;
+          setAs(before);
+          setPickProblem(r.error);
+        }}
+      />
+      {pickProblem ? (
+        <p role="alert" className="text-sn-sm text-danger-800">
+          {pickProblem}
+        </p>
+      ) : null}
       {names.map((name, i) => (
-        <input
+        <TypedRow
           key={i}
+          data={`parent-name-${i + 1}`}
+          name={`${one} ${i + 1}`}
           value={name}
-          onChange={(e) => setNames(names.map((n, j) => (j === i ? e.target.value : n)))}
+          empty="Add a name"
+          placeholder="Full name (optional)"
           maxLength={PARENT_NAME_MAX_LENGTH}
           autoCapitalize="words"
-          placeholder={`${one}’s full name (optional)`}
-          aria-label={`${one} ${i + 1}, full name`}
-          className="min-h-11 rounded-md border border-ink/15 bg-raised px-3 text-[16px] text-ink"
+          onKeep={(next) => keep(as, names.map((n, j) => (j === i ? next : n)))}
         />
       ))}
       {names.length < PARENT_NAMES_MAX ? (
-        <ActionButton type="button" tone="neutral" icon={Plus} label="Add a name" onClick={() => setNames([...names, ''])} className="self-start" />
+        <ActionButton type="button" tone="neutral" icon={Plus} label="Add another name" onClick={() => setNames([...names, ''])} className="self-start" />
       ) : null}
-      <AutoDraft watch={JSON.stringify([as, names])} pending={pending} error={error} onSave={save} />
-    </section>
+    </FormRows>
   );
 }
 

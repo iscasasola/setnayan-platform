@@ -5,7 +5,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import { parentNamesFrom, parentNamesHeading, parentNamesOf } from './parent-names';
-import { parentNamesOffered } from './details-your-event';
+import { eventNamesParents, parentNamesOffered } from './details-your-event';
+import { HOME_PARENTS_LINE, SETTINGS_ENTRY } from './menu-settings';
 import { parsePrintDetails, serializePrintDetails } from './print-pieces';
 import { printDetailsKeysChanged, sanitizeHubDraftPatch } from './hub-draft';
 import { ROLE_SETS } from './role-sets';
@@ -81,4 +82,12 @@ test('a read that failed draws no empty box over the names', () => {
   const facts = src('app/dashboard/[eventId]/launch/_components/details-your-event-facts.ts');
   assert.match(facts, /venue_longitude, print_details'/, 'read with the event’s own row');
   assert.match(facts, /if \(rowRes\.error \|\| !rowRes\.data\) \{[\s\S]{0,160}return null;/);
+});
+
+test('the line under "Event settings" names the parents where the event has them, and only there', () => {
+  const names = (k: string) => eventNamesParents({ offeredRoles: ROLE_SETS[k]!.offeredRoles });
+  assert.deepEqual(['wedding', 'christening', 'birthday', 'debut', 'generic'].map(names), [true, true, false, false, false]);
+  assert.match(HOME_PARENTS_LINE, /parents/);
+  assert.doesNotMatch(SETTINGS_ENTRY.home.line, /parents/);
+  assert.match(src('app/dashboard/[eventId]/_components/home-settings-gear.tsx'), /helper \? HOME_HELPER_SHEET : parents \? \{ line: HOME_PARENTS_LINE/, 'a helper still reads the helper line');
 });

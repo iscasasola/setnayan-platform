@@ -190,6 +190,10 @@ html.dark .pc-shots {
 .pc-tagchip > i { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; border-radius: var(--m-r-full); background: var(--pc-cream); color: var(--pc-ink); font-size: 13px; font-weight: 700; font-style: normal; white-space: nowrap; box-shadow: 0 6px 18px -6px rgb(var(--color-cam-ink) / 0.6); }
 .pc-tagchip svg { width: 16px; height: 16px; }
 .pc-tagchip[data-on] { opacity: 1; pointer-events: auto; transform: none; transition: transform var(--sn-m-move) var(--sn-m-spring), opacity var(--sn-m-quick) var(--sn-m-settle); }
+/* the smallest phones (320): a shorter chip, so PHOTO beside it stays whole */
+@media (max-width: 340px) {
+  .pc-tagchip > i { gap: 4px; padding: 0 8px; font-size: 12px; }
+}
 
 .pc-hint { text-align: center; font-size: 12px; color: rgb(var(--color-cam-cream) / 0.65); margin: 2px 0 0; min-height: 17px; transition: opacity var(--sn-m-move) var(--sn-m-settle); }
 

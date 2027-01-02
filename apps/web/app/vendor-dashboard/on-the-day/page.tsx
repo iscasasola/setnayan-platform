@@ -673,6 +673,7 @@ async function readEventTools({
     label: m.label,
     blurb: m.blurb,
     enabled: m.enabled,
+    ownTrade: m.ownTrade,
     counselGated: m.counselGated,
   }));
 

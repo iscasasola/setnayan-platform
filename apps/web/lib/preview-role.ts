@@ -61,6 +61,8 @@ const ROLE_SAYS_WHO: Partial<Record<GuestRole, PreviewWho>> = {
   wali: 'm',
   imam: 'm',
   wakil: 'm',
+  ninong: 'm',
+  ninang: 'f',
 };
 
 /** Family roles a person is called by in plain words — "Father of the Bride", never "Bride's Parents · man". */
@@ -81,6 +83,11 @@ const GROUP_ORDER: readonly (RoleGroup | 'guest')[] = [
   'bearers_flower_girl',
   'muslim_principals',
   'officiants',
+  'debut_escorts',
+  'debut_roses',
+  'debut_candles',
+  'debut_treasures',
+  'godparents',
   'other_roles',
   'guest',
 ];

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { HUB_SCENE_WORDS_CLASS } from '@/lib/scene-words-class';
 import type { EventWords } from '../_lib/event-words';
 import type { EventRow } from '../_lib/types';
-import { guestRoleLabel, type GuestAttire, type GuestRole } from '@/lib/guests';
+import { guestRoleLabel, youAreOfTheCourt, type GuestAttire, type GuestRole } from '@/lib/guests';
 import type { RoleNames } from '@/lib/role-names';
 import { PALETTE_LIMITS, paletteKeyForRole, sanitizeRolePalette, type PaletteKey } from '@/lib/mood-board';
 import { RoleFigure } from '@/app/_components/role-figure';
@@ -637,7 +637,7 @@ export function DressCodeWidget({
             {/* The entourage's own label first ("Ninang"); the couple are not
                 in the entourage list, so a bride or groom reads the guest
                 list's label ("Groom") instead of "in the entourage". */}
-            You are {mine?.roleLabel ?? (guestRole ? (roleLabel(guestRole, roleNames) ?? guestRoleLabel(guestRole, roleNames)) : null) ?? 'in the entourage'}
+            You are {mine?.roleLabel ?? (guestRole ? (roleLabel(guestRole, roleNames) ?? youAreOfTheCourt(guestRole, roleNames) ?? guestRoleLabel(guestRole, roleNames)) : null) ?? 'in the entourage'}
           </p>
           {/* 🚶 WHERE YOU WALK (owner 2026-09-29) — under the same "You are" line,
               so a walker whose role has no outfit line still reads it. */}

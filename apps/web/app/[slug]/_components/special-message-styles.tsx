@@ -1,3 +1,4 @@
+import { personInEventName } from '@/lib/person-in-event-name';
 import { splitFirstSentence } from '@/lib/scene-style-text';
 
 /**
@@ -15,7 +16,7 @@ import { splitFirstSentence } from '@/lib/scene-style-text';
 export function SpecialMessageLetter({ text, signedBy }: { text: string; signedBy?: string | null }) {
   const msg = text.trim();
   if (!msg) return null;
-  const sign = (signedBy ?? '').trim();
+  const sign = (personInEventName(signedBy) ?? signedBy ?? '').trim();
   return (
     <section className="space-y-3" data-scene-style="letter">
       <p className="pahina-eyebrow">

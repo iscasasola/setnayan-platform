@@ -51,11 +51,12 @@ export function GuestsFilterPanel({
   fold = null,
   look = null,
   seats = false,
+  finished = false,
   showCounts,
   onClose,
 }: GuestsFilterSheetProps & { onClose: () => void }) {
   const applied = guestsFilterApplied(filter, { plus: Boolean(plus?.value), asking: Boolean(asking?.on) });
-  const opts = guestsFilterOptions('list', filter, { hasSides, seats });
+  const opts = guestsFilterOptions('list', filter, { hasSides, seats, finished });
   const of = (group: string): PickOption[] => opts.filter((o) => o.group === group).map((o) => ({ key: o.key, label: o.label }));
   const on = (group: string) => opts.find((o) => o.group === group && o.on)?.key ?? null;
   // 🔢 Each Show option says how many it leaves — the headline's own counts (item 7), in the same words.

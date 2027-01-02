@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import {
   deriveRunOfShow,
   driftLabel,
+  partsAhead,
   type RunOfShowBlock,
 } from '@/lib/run-of-show';
 
@@ -29,6 +30,10 @@ export type RunOfShowDraw = {
   empty: boolean;
   /** A moment's wall-clock time, as the couple wrote it (`fmtTime`). */
   time: (iso: string | null) => string;
+  /** A real instant — when a part was started — on the venue's clock (`fmtInstant`). */
+  instant: (iso: string) => string;
+  /** Everything still to come, in program order; its first is `next`. */
+  later: RunOfShowBlock[];
 };
 import { advanceScheduleBlock, fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { applyGuestBlockChange, type BlockChange } from '@/lib/run-of-show-live';
@@ -354,6 +359,8 @@ export function RunOfShowHeader({
           driftMinutes: driftMinutes ?? null,
           empty: blocks.length === 0,
           time: fmtTime,
+          instant: fmtInstant,
+          later: partsAhead(blocks),
         })}
       </>
     );

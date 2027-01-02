@@ -335,6 +335,11 @@ export const DASHBOARD_ROW_CARRIES = [
   'date_candidates',
   // The To do list's deadline anchor, after the candidates (`checklistAnchorDateFor` — Home's To do tile, 2026-11-01).
   'date_window_start',
+  // The day the hosts still consider, in Schedule's words ("in Aug 2027").
+  'date_window_end',
+  'date_mode',
+  'date_months',
+  'event_days',
   // What this event needs (the menu's Level 1).
   'guest_list_on',
   'suppliers_on',

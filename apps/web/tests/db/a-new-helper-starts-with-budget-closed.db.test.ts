@@ -19,7 +19,7 @@ before(async () => {
     uid[who] = (await one<string>(`INSERT INTO auth.users (email, email_confirmed_at) VALUES ($1, now()) RETURNING id AS v`, [`${who}@newhelper.test`]))!;
     await db.query(`INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1, $2, 'viewer', now(), $3::jsonb)`, [event, uid[who], JSON.stringify(permissions)]);
   }
-  await db.query(`INSERT INTO public.event_costs (event_id, label, amount_php) VALUES ($1, 'Flowers', 100)`, [event]);
+  await db.query(`INSERT INTO public.event_costs (event_id, plan_group_id, label, amount_php) VALUES ($1, 'florals', 'Flowers', 100)`, [event]);
 });
 after(async () => {
   await db.exec('ROLLBACK').catch(() => {});

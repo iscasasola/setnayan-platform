@@ -126,3 +126,13 @@ test('only the setup hold is lifted: the day page still asks who is on the event
   // Where it sends them is a page that waits for the setup, as before.
   assert.equal(pageIsHeld('/vendor-dashboard/on-the-day', HOLD), true);
 });
+
+test('the first screen after "Open my shop" is never a closed page', () => {
+  // The guided card page waits for the setup, so finalize asks the same rule before it sends anybody there.
+  assert.equal(pageIsHeld('/vendor-dashboard/services/new/florist', HOLD), true);
+  assert.equal(pageIsHeld('/vendor-dashboard', HOLD), false);
+  const end = src('app/vendor/claim/[token]/finalize/page.tsx');
+  assert.match(end, /const setupHold = await readSetupHoldOfShop\(vendorProfileId\);\s*if \(data\.invite\.source !== 'admin' && !cardCarry\)/);
+  assert.match(end, /\(count \?\? 0\) === 0 && !pageIsHeld\(newCard, setupHold\)\)/);
+  assert.match(end, /makerPath && !pageIsHeld\(makerPath\.split\('\?'\)\[0\]!, setupHold\)\s*\? makerPath\s*: claimedWelcomePath\(cardCarry\)/);
+});

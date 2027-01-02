@@ -60,7 +60,11 @@ test('the other readers: the file, the seat plan, the supplier, the invitation, 
   assert.deepEqual(roleGroupChats([NEW, 'vip']).map((g) => g.key), ['other_roles']);
 });
 
-test('a save of the card keeps an extra role it could not show', () => {
+test('a save of the card keeps the roles it does not know, and gives nobody a new one', () => {
   const src = stripComments(readFileSync(join(import.meta.dirname, '..', 'app/dashboard/[eventId]/guests/[guestId]/actions.ts'), 'utf8'));
   assert.match(src, /for \(const r of \(prevGuest\?\.extra_roles as string\[\] \| null\) \?\? \[\]\) if \(!isKnownRole\(r\)\) extra_roles\.push\(r as GuestRole\);/);
+  // The main role: refused unless the row holds that very word already, before anything is written.
+  const held = src.indexOf("if (keepsUnknownRole && prevGuest?.role !== role) return refuse('invalid_role');");
+  const firstWrite = src.indexOf('.update(', src.indexOf('const keepsUnknownRole = !isKnownRole(role);'));
+  assert.ok(held > 0 && firstWrite > held);
 });

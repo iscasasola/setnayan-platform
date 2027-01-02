@@ -561,7 +561,9 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
     return refuse('missing_group');
   }
   const roleSet = await resolveRoleSetForEvent(eventId);
-  if (!roleSet.offeredRoles.includes(role)) {
+  // 🧩 A role this copy of the app does not know yet may only be KEPT — held against the row below, once it is read.
+  const keepsUnknownRole = !isKnownRole(role);
+  if (!keepsUnknownRole && !roleSet.offeredRoles.includes(role)) {
     return refuse('invalid_role');
   }
   if (!RSVP_VALUES.includes(rsvp_status)) {
@@ -635,6 +637,7 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
       faceblock_enabled: boolean; photo_consent: boolean; face_recognition_excluded: boolean; passed_away: boolean; name_prefix: string | null;
     }>();
 
+  if (keepsUnknownRole && prevGuest?.role !== role) return refuse('invalid_role');
   // 🧩 An extra role this copy of the app does not know yet was never on the card, so this save keeps it.
   for (const r of (prevGuest?.extra_roles as string[] | null) ?? []) if (!isKnownRole(r)) extra_roles.push(r as GuestRole);
 

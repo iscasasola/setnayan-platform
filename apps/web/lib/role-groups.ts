@@ -199,7 +199,7 @@ export function sectionHeadingInTheirWords(label: string, names?: RoleNames | nu
 }
 
 export function roleGroupOf(role: GuestRole): RoleGroup | 'guest' {
-  // A role this copy of the app does not know yet stands with the guests, never in a group that is not there.
+  // A role this copy of the app does not know yet is one of the "Other roles", never in a group that is not there.
   return (ROLE_TO_GROUP as Record<string, RoleGroup | 'guest' | undefined>)[role] ?? 'other_roles';
 }
 

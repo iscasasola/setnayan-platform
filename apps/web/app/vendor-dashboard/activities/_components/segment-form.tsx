@@ -12,11 +12,13 @@ import { ChosenRow, TypedRow } from '@/app/_components/form-row';
 import { StayForm } from '@/app/_components/stay-form';
 import { SCHEDULE_BLOCK_LABEL, SCHEDULE_BLOCK_TYPES } from '@/lib/schedule';
 import type { VendorActivity } from '@/lib/vendor-activities';
+import { useAddLanded } from '../../_components/tool-add-sheet';
 import { addActivity, updateActivity } from '../actions';
 
 export const SEGMENT_DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90] as const;
 
 export function SegmentForm({ activity, submit }: { activity?: VendorActivity; submit: ReactNode }) {
+  const landed = useAddLanded();
   const [label, setLabel] = useState(activity?.label ?? '');
   const [minutes, setMinutes] = useState(String(activity?.duration_minutes ?? 15));
   const [block, setBlock] = useState(activity?.block_type ?? 'program');
@@ -71,7 +73,7 @@ export function SegmentForm({ activity, submit }: { activity?: VendorActivity; s
       {submit}
     </StayForm>
   ) : (
-    <StayForm door="supActivities.addActivity" action={addActivity} className="flex flex-col gap-2">
+    <StayForm door="supActivities.addActivity" action={addActivity} onSaved={landed} className="flex flex-col gap-2">
       {fields}
       {submit}
     </StayForm>

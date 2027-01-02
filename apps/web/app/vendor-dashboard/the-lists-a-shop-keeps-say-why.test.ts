@@ -45,3 +45,10 @@ test('only a booked emcee’s segments are offered — the questions card’s ow
   assert.match(s, /findBookedHost\(supabase, eventId, 'EmceePicks'\)/);
   assert.doesNotMatch(s, /from\('event_vendors'\)/);
 });
+
+test('an added segment closes its sheet, and the next one starts empty', () => {
+  assert.match(src('vendor-dashboard/activities/_components/segment-form.tsx'), /door="supActivities\.addActivity" action=\{addActivity\} onSaved=\{landed\}/);
+  const sheet = src('vendor-dashboard/_components/tool-add-sheet.tsx');
+  assert.match(sheet, /const land = \(\) => \{ setOpen\(false\); setLanded\(\(n\) => n \+ 1\); \}/);
+  assert.match(sheet, /<AddLanded\.Provider key=\{landed\} value=\{land\}>/);
+});

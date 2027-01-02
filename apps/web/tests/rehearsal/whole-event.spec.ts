@@ -1257,8 +1257,9 @@ test('one whole event, both sides', async ({ browser }) => {
       await typeRow(band, 'Segment name', name);
       await button(band, 'Add segment').click();
       await expect(band.locator('[data-fold="activity"]')).toHaveCount(n + 1, LONG);
+      await expect(band.getByRole('heading', { name: 'Add a segment' })).toBeHidden(LONG);
     }
-    check('two segments on the menu');
+    check('two segments on the menu, and the sheet closes each time');
     const second = band.locator('[data-fold="activity"]').nth(1);
     await expect(second).toContainText('Garter game', LONG);
     await second.getByRole('button').first().click();

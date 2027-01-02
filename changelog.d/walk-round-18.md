@@ -6,6 +6,7 @@
   showed as "From ..." before.
 - Saved lines: "You already have a line on that segment" shows only for a real duplicate, never for any refused save.
 - Recommendations and creator offers never show the database's own words.
+- Adding a segment closes its sheet. It stayed open over the list, still filled in, and a second press added it twice.
 - Moving a segment over a refused read says so. "Future weddings" on My lines is "future events".
 - The whole-event walk covers segments, a line tied to one, a question and its answer, the couple's picks on the
   timeline, and a team invite that is turned down.

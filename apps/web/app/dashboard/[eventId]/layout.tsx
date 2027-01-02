@@ -241,6 +241,8 @@ export default async function EventLayout({ children, panel, params }: Props) {
   // 🔁 A schema-cache BLIP is retried, and one that outlasts the window throws
   // `SchemaBlipError` (the browser shows "Reconnecting…") — it must never reach
   // the `notFound()` below as "you are not a member". lib/read-retry.ts.
+  // 🔢 A seat the guest list isn't shared with reads no list, so the menu draws no count beside Guests (never their own row as "1").
+  let guestListOpenP: Promise<boolean> = Promise.resolve(true);
   // 👥 ONE READ PER RENDER (`lib/event-membership-once.ts`): the page's own viewer check and the
   // entitlement client ask this same question, and are handed this same answer — retried inside.
   const { data: membership, error: membershipError, status: membershipStatus } =
@@ -275,8 +277,6 @@ export default async function EventLayout({ children, panel, params }: Props) {
   // codes for attendance in the reception"). The desk's OWN rule — the guest list shared, inside the window
   // (`isDelegateWithoutArea` over `applyDelegateAccessWindow`) — asked of the same seat, started now, read at the line.
   let coordinatorCheckInP: Promise<boolean> = Promise.resolve(false);
-  // 🔢 A seat the guest list isn't shared with reads no list, so the menu draws no count beside Guests (never their own row as "1").
-  let guestListOpenP: Promise<boolean> = Promise.resolve(true);
   // 👀 Who's here (owner 2026-10-29): the role word this person wears on the dashboard's presence — a couple row is
   // the Host; a seat is Coordinator · Co-host · Helper (`teamRoleWord`). Read off the SAME rows that admit them.
   let teamRole: TeamRole = 'Host';

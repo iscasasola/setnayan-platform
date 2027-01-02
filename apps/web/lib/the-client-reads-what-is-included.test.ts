@@ -7,10 +7,14 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import React from 'react';
 import { QuoteCardLines } from '@/app/_components/quote-card-lines';
-import { receiptFromStored, receiptMoney, wayLineItems, type ReceiptDraft } from './quote-receipt';
+import { receiptFromStored, receiptMoney, receiptRefusal, wayLineItems, type ReceiptDraft } from './quote-receipt';
 import { seedQuoteRevision } from './quote-revision-seed';
 import { quoteChanges } from './quote-versions';
-import { quoteLineDetailWords, quoteLinePriceWords } from './quote-line-price-words';
+import { acceptedQuoteTerms } from './accepted-quote-terms';
+import { counterableLines } from './chat-cards';
+import { quoteLinesOf } from './chat-deal';
+import { splitProposalToCosting } from './quote-detection';
+import { saysOnlyHow, quoteLineDetailWords, quoteLinePriceWords } from './quote-line-price-words';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -49,4 +53,28 @@ test('a later quote that drops an "Included" shows it among what changed', () =>
   assert.deepEqual(changed([buffet, transport], [buffet, { ...transport, detail: 'Quoted after site check' }]), [
     { kind: 'changed', label: 'Transportation', from: null, to: null, fromWords: 'Included', toWords: 'Quoted after site check' },
   ]);
+});
+
+test('once accepted, the hosts’ list says the word and never ₱0; the lines still add up to the total', () => {
+  const free = { label: 'Uplights', detail: 'Complimentary', amount_centavos: null };
+  const terms = acceptedQuoteTerms([{ status: 'accepted', total_centavos: 1_000_000, line_items: [buffet, crew, transport, free] }] as unknown as Parameters<typeof acceptedQuoteTerms>[0])!;
+  assert.deepEqual(terms.lines.map((l) => [l.label, l.detail, l.noAmount]), [
+    ['Buffet', null, null],
+    ['Crew meal', null, 'Included'],
+    ['Transportation', null, 'Included'],
+    ['Uplights', null, 'Complimentary'],
+  ]);
+  assert.equal(terms.lines.reduce((sum, l) => sum + l.amountCentavos, 0), 1_000_000);
+});
+
+test('it is no price: it cannot be countered, costs nothing, and alone it is not a quote', () => {
+  assert.deepEqual(counterableLines(quoteLinesOf([buffet, crew, transport])).map((l) => l.label), ['Buffet']);
+  assert.deepEqual(splitProposalToCosting(1_000_000, [buffet, crew, transport]), splitProposalToCosting(1_000_000, [buffet]));
+  assert.equal([crew, transport].every(saysOnlyHow), true);
+  assert.equal([buffet, crew].every(saysOnlyHow), false);
+  // An unpriced line beside them keeps the chat's quote from being sent.
+  const d = receiptFromStored([crew, transport]);
+  const line = { key: 'a', label: 'Buffet', pricePhp: 0, qty: 1, free: false, cardId: null, src: null };
+  assert.match(receiptRefusal({ ...d, lines: [line] }, receiptMoney({ ...d, lines: [line] }))!, /Price every line/);
+  assert.match(receiptRefusal(d, receiptMoney(d))!, /Add at least one line/);
 });

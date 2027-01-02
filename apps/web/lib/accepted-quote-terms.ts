@@ -35,6 +35,7 @@
  * Pure: no I/O, never throws on malformed JSON. Executed by
  * `lib/accepted-quote-terms.test.ts`.
  */
+import { quoteLineDetailWords, quoteLinePriceWords } from '@/lib/quote-line-price-words';
 import { partOfPackageWords, type PackagePart } from './package-part';
 import { REGISTERED_AFTER_LINE, WORKED_YOUR_EVENT_LINE } from './registered-after';
 import {
@@ -58,7 +59,8 @@ export type AcceptedQuoteRow = {
   payment_schedule: unknown;
 };
 
-export type QuoteLine = { label: string; detail: string | null; amountCentavos: number };
+/** `noAmount`: what a line with no amount says in its place ("Included", "Complimentary" …) — never ₱0. Null when it has one. */
+export type QuoteLine = { label: string; detail: string | null; amountCentavos: number; noAmount: string | null };
 
 export type QuoteScheduleRow = {
   label: string;
@@ -203,8 +205,14 @@ function readLines(raw: unknown): QuoteLine[] {
     const label = typeof o.label === 'string' ? o.label.trim() : '';
     if (!label) continue;
     const detail = typeof o.detail === 'string' && o.detail.trim() ? o.detail.trim() : null;
+    if (o.amount_centavos == null) {
+      const line = { detail, amount_centavos: null };
+      const noAmount = quoteLinePriceWords(line);
+      out.push({ label, detail: detail === noAmount ? null : quoteLineDetailWords(line), amountCentavos: 0, noAmount });
+      continue;
+    }
     // A counter or a discount takes money off: its line keeps its sign, so the lines add up to the quote's total.
-    out.push({ label, detail, amountCentavos: int(o.amount_centavos) });
+    out.push({ label, detail, amountCentavos: int(o.amount_centavos), noAmount: null });
   }
   return out;
 }

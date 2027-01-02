@@ -26,6 +26,11 @@ const SAYS_ITSELF: readonly string[] = [QUOTED_AFTER_SITE_CHECK, QUOTE_LINE_INCL
  */
 export const QUOTE_LINE_AMOUNT_NOT_SET = 'Amount not set';
 
+/** A line that only says how a part is handled: on its own it is not something quoted, so a quote needs another line. */
+export function saysOnlyHow(li: { detail?: string | null; amount_centavos: number | null }): boolean {
+  return typeof li.amount_centavos !== 'number' && SAYS_ITSELF.includes(li.detail?.trim() ?? '');
+}
+
 export function quoteLinePriceWords(li: { detail?: string | null; amount_centavos: number | null }): string {
   if (typeof li.amount_centavos === 'number') return formatCentavos(li.amount_centavos);
   const d = li.detail?.trim() ?? '';

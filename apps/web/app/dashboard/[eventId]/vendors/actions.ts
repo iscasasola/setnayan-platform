@@ -8,7 +8,7 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
-import { readClaimStandings } from '@/lib/claim-access-asks.server';
+import { readWaitingRecordIds } from '@/lib/claim-access-asks.server';
 import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
 import { isBookedStatus } from '@/lib/booked-status';
 import type { BookingEndOutcome } from '@/lib/booking-end';
@@ -4086,11 +4086,11 @@ export async function createManualVendorInvite(input: {
     // link waits for the couple's Approve and is never replaced). Ask which, so a joined supplier is not called an error.
     const latest = await fetchActiveAutoShareInvite(supabase, input.vendorId).catch(() => null);
     if (latest?.status === 'claimed') {
-      // …and how the answer stands, from the asks: after a no, or for a helper, there is nothing to review.
-      const standing = (await readClaimStandings(supabase, input.eventId))?.get(input.vendorId);
+      // …and whether it waits for THIS person, from the asks: a helper has nothing to review.
+      const waits = (await readWaitingRecordIds(supabase, input.eventId))?.has(input.vendorId) === true;
       const name = typeof row.vendor_name === 'string' && row.vendor_name.trim() ? row.vendor_name.trim() : 'Your supplier';
-      if (standing === 'waiting') return { ok: false, joined: true, waits: true, error: `${name} joined from your link. Approve them to let them into your event.` };
-      return { ok: false, joined: true, error: `${name} joined from your link${standing === 'not_let_in' ? ' and you didn’t let them in' : ''}.` };
+      if (waits) return { ok: false, joined: true, waits: true, error: `${name} joined from your link. Approve them to let them into your event.` };
+      return { ok: false, joined: true, error: `${name} joined from your link.` };
     }
     return { ok: false, error: 'Could not create the invite link. Try again.' };
   }

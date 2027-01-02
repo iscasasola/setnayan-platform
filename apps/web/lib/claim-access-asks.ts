@@ -8,6 +8,8 @@ import { formatCount } from '@/lib/format-number';
 
 export type ClaimAccessAsk = {
   requestId: string;
+  /** The hosts' own record of them (`event_vendors.vendor_id`). */
+  recordId: string | null;
   /** The shop's name — or, before they have one, the name the couple gave them. */
   name: string;
   /** "Coordinator", "Photographer"… — the couple's own category for the record. */
@@ -16,27 +18,6 @@ export type ClaimAccessAsk = {
   coordinator: boolean;
   createdAt: string;
 };
-
-/** Where one supplier who joined through the link stands with the hosts: waiting for their yes, or answered no. */
-export type ClaimStanding = 'waiting' | 'not_let_in';
-
-/**
- * 🚪 Said by the asks themselves, never guessed from the link: a link stays "joined" for good, after a no as well. Keyed
- * by the hosts' record. A waiting ask outranks an earlier no; a yes, a withdrawn ask and anything unread say nothing.
- */
-export function claimStandingsOf(
-  rows: ReadonlyArray<{ event_vendor_id: string | null; status: string; decisions: unknown }>,
-): ReadonlyMap<string, ClaimStanding> {
-  const out = new Map<string, ClaimStanding>();
-  for (const r of rows) {
-    if (!r.event_vendor_id) continue;
-    if (r.status === 'pending') out.set(r.event_vendor_id, 'waiting');
-    else if (r.status === 'answered' && (r.decisions as { access?: unknown } | null)?.access === 'declined' && !out.has(r.event_vendor_id)) {
-      out.set(r.event_vendor_id, 'not_let_in');
-    }
-  }
-  return out;
-}
 
 /** What Approve does: it books them (owner, 13 Dec 2026) and opens the event — a coordinator gets the hosts' own access. */
 export function claimAskLine(ask: Pick<ClaimAccessAsk, 'coordinator'>): string {

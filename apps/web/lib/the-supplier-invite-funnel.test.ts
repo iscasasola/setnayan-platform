@@ -200,7 +200,7 @@ test('3 · the link writer answers its status through the one sentence builder, 
   const writer = act.slice(act.indexOf('export async function createManualVendorInvite('), act.indexOf('export type MarketplaceVendorSuggestion'));
   assert.match(writer, /const status = supplierInviteStatus\(/, 'the writer grew its own status words');
   assert.match(writer, /openedAt: invite\.first_opened_at \?\? null/);
-  assert.match(writer, /if \(latest\?\.status === 'claimed'\) \{[\s\S]{0,500}if \(standing === 'waiting'\) return \{ ok: false, joined: true, waits: true,/);
+  assert.match(writer, /if \(latest\?\.status === 'claimed'\) \{[\s\S]{0,500}if \(waits\) return \{ ok: false, joined: true, waits: true,/);
   assert.match(writer, /return \{ ok: true, url, qrSvg: await renderUrlQrSvg\(url\), status \};/);
 });
 

@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
 import type { VendorCategory } from '@/lib/vendors';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { claimStandingsOf, type ClaimAccessAsk, type ClaimStanding } from '@/lib/claim-access-asks';
+import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
 import { claimAskCategoryLabel } from '@/lib/claim-ask-category-label';
 import { getTaxonomy } from '@/lib/taxonomy-db';
 
@@ -46,6 +46,7 @@ export async function readClaimAccessAsks(
   type Row = {
     request_id: string;
     created_at: string;
+    event_vendor_id: string | null;
     shop: { business_name: string | null } | null;
     record: { vendor_name: string | null; category: string | null; category_key?: string | null } | null;
   };
@@ -55,6 +56,7 @@ export async function readClaimAccessAsks(
     const category = (r.record?.category ?? null) as VendorCategory | null;
     return {
       requestId: r.request_id,
+      recordId: r.event_vendor_id,
       name: (r.shop?.business_name ?? '').trim() || (r.record?.vendor_name ?? '').trim() || 'Your supplier',
       categoryLabel: claimAskCategoryLabel(category, r.record?.category_key ?? null, tileLabel),
       coordinator: category ? isCoordinatorTrade([category]) : false,
@@ -65,23 +67,10 @@ export async function readClaimAccessAsks(
 }
 
 /**
- * Who joined through the link and waits for the hosts' yes, and who was answered no, by the hosts' own record (My list,
- * the record card). The same table on the same session as above, so a coordinator reads none. `undefined` = not read:
- * the caller claims nothing.
+ * The records that wait for the hosts' yes, from the asks above and never from the link: My list and the record card say
+ * "waiting" only of these. `undefined` = not read; the caller then claims nothing.
  */
-export async function readClaimStandings(
-  supabase: SupabaseClient,
-  eventId: string,
-): Promise<ReadonlyMap<string, ClaimStanding> | undefined> {
-  const { data, error } = await supabase
-    .from('event_access_requests')
-    .select('event_vendor_id, status, decisions')
-    .eq('event_id', eventId)
-    .eq('kind', 'claim')
-    .in('status', ['pending', 'answered']);
-  if (error) {
-    logQueryError('readClaimStandings', error, { event_id: eventId }, 'graceful_degrade');
-    return undefined;
-  }
-  return claimStandingsOf((data ?? []) as Array<{ event_vendor_id: string | null; status: string; decisions: unknown }>);
+export async function readWaitingRecordIds(supabase: SupabaseClient, eventId: string): Promise<ReadonlySet<string> | undefined> {
+  const read = await readClaimAccessAsks(supabase, eventId);
+  return read.measured ? new Set(read.asks.flatMap((a) => (a.recordId ? [a.recordId] : []))) : undefined;
 }

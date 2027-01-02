@@ -69,7 +69,9 @@ test('the day asks the booking, not the shop’s list: the inbox’s side, the c
   assert.equal(actions.match(/if \(side === null\) return \{ ok: false/g)?.length, 2, 'a write on an unread side is refused, in words');
   const page = src('app/vendor-dashboard/on-the-day/page.tsx');
   assert.match(page, /const coordinator = coordinates \?\? onlyCoordinates\(services\);/);
-  assert.equal(page.match(/isCoordinatorTrade\(/g)?.length, 1, 'only the shop’s own settings are about its list');
+  // The shop's own settings, and the seat finder's door: there its list only decides whether the booking is asked.
+  assert.equal(page.match(/isCoordinatorTrade\(/g)?.length, 2, 'nothing else on the day is about the shop’s list');
+  assert.match(page, /isCoordinatorTrade\(profile\.services\) \? shopCoordinatesEvent\(admin, \{ eventId: booking\.eventId/);
   assert.doesNotMatch(src('app/join/crew/[token]/page.tsx'), /isCoordinatorTrade/);
 });
 

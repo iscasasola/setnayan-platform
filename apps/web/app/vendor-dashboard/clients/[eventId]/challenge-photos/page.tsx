@@ -2,11 +2,12 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { NotYourClient } from '../_components/not-your-client';
 import { NOT_YOUR_CLIENT, partReadOutcome } from '@/lib/vendor-part-read';
 import { readTheirEventName } from '@/app/vendor-dashboard/_components/set-two/their-event-line';
 import { ChallengePhotosBody, type ChallengeTile } from './challenge-photos-body';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientOfThisShop } from '@/lib/vendor-role';
+import { ClientNotOpen, NotYourClient } from '../_components/not-your-client';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { papicGamesEnabled } from '@/lib/papic-games-flag';
 import { fetchVendorChallengePhotos } from '@/lib/papic-games';
@@ -40,6 +41,9 @@ export default async function VendorChallengePhotosPage({
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // 🔑 Asked of the shop they stand in, before anything of the shop's is read.
+  const door = await clientOfThisShop(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (door !== 'open') return <ClientNotOpen door={door} eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
 
   // ── THE BOOKING FEE UNLOCKS THE EVENT (owner, 2026-09-20) ────────────────
   // A per-event workroom is item 1/5/6/7 of the ruling. Flag OFF ⇒ the stage is

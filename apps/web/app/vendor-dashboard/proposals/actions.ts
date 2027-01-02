@@ -13,6 +13,7 @@ import { emitShopNotice } from '@/lib/shop-notice.server';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { isQuoteAnswer, quoteAnswerNotice, type QuoteAnswer } from '@/lib/quote-answer-notice';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientOfThisShop } from '@/lib/vendor-role';
 import type { PlusGate } from '@/lib/shop-plus-gate';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { resolveTokens, type ProposalLineItem } from '@/lib/vendor-proposals';
@@ -108,6 +109,9 @@ export async function createProposal(formData: FormData) {
   const totalPhpRaw = Number(formData.get('total_php'));
   const validUntil = String(formData.get('valid_until') ?? '');
   if (!eventId || !templateId) redirect(back('pick_event_and_template'));
+  // 🔑 Asked of the shop they stand in, before the event is read for it.
+  const door = await clientOfThisShop(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (door !== 'open') redirect(back(door === 'unread' ? 'role_unread' : 'not_your_client'));
 
   // 1 · Template (RLS: own org only).
   const { data: template } = await supabase

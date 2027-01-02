@@ -1,4 +1,4 @@
-import { wallClockToInstant } from './schedule';
+import { DEFAULT_EVENT_TZ, venueNowMs, wallClockToInstant } from './schedule';
 /**
  * Day-of run-of-show — shared types + pure derivation for the "now / next /
  * running ±N min" header.
@@ -41,6 +41,7 @@ export type RunOfShowBlock = {
    * policy does, so this flag is the only thing that distinguishes them.
    */
   is_public?: boolean;
+  before_event_day?: string | null;
 };
 
 export type RunOfShowState = {
@@ -77,6 +78,27 @@ export function byProgramOrder(a: InProgram, b: InProgram): number {
   if (moments !== 0) return moments;
   if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
   return a.block_id < b.block_id ? -1 : a.block_id > b.block_id ? 1 : 0;
+}
+
+/** A part as the two functions below read it. */
+type Dated = { start_at: string | null; run_state?: string | null; before_event_day?: string | null };
+
+/**
+ * A part planned BEFORE the event's own first day (a rehearsal) carries that day, `before_event_day`. Every server read
+ * that names "next" marks its rows here. `eventDay` is the day the hosts CHOSE (`knownEventDay`): none, and nothing is marked.
+ */
+export function markPartsBefore<T extends Dated>(rows: readonly T[], eventDay: string | null): T[] {
+  return rows.map((b) => (eventDay && b.start_at && b.start_at.slice(0, 10) < eventDay ? { ...b, before_event_day: eventDay } : b));
+}
+
+/**
+ * Nobody started it, and the event's first day has come: it is never "next" any more, and no longer left to do. A part
+ * that runs, or ran, is not; neither is last night's after midnight, which was planned for the day itself.
+ * `advance_schedule_block` leaves the same parts out, on the same clock (Manila).
+ */
+export function dayWentPast(b: Dated, now: Date = new Date()): boolean {
+  if (!b.before_event_day || (b.run_state ?? 'upcoming') !== 'upcoming') return false;
+  return new Date(venueNowMs(DEFAULT_EVENT_TZ, now)).toISOString().slice(0, 10) >= b.before_event_day;
 }
 
 /**
@@ -122,7 +144,7 @@ export function deriveRunOfShow(
    */
   eventTz?: string,
 ): RunOfShowState {
-  const ordered = [...blocks].sort(byProgramOrder);
+  const ordered = blocks.filter((b) => !dayWentPast(b, now)).sort(byProgramOrder);
   const current = ordered.find((b) => b.run_state === 'live') ?? null;
 
   // Next = the first 'upcoming' block after the current one (or the first
@@ -165,8 +187,8 @@ export function deriveRunOfShow(
 export const partOn = (d: Pick<RunOfShowState, 'current' | 'next' | 'notStarted'>): string => (d.notStarted ? 'not started' : `${d.current?.block_id ?? ''}>${d.next?.block_id ?? ''}`);
 
 /** What is still to come, in program order: after the part that runs, or all of it when none does. Its first is `next`. */
-export function partsAhead(blocks: ReadonlyArray<RunOfShowBlock>): RunOfShowBlock[] {
-  const ordered = [...blocks].sort(byProgramOrder);
+export function partsAhead(blocks: ReadonlyArray<RunOfShowBlock>, now: Date = new Date()): RunOfShowBlock[] {
+  const ordered = blocks.filter((b) => !dayWentPast(b, now)).sort(byProgramOrder);
   const live = ordered.findIndex((b) => b.run_state === 'live');
   return ordered.slice(live + 1).filter((b) => b.run_state === 'upcoming');
 }
@@ -188,6 +210,7 @@ type MaybeRunStateBlock = {
   sort_order?: number | null;
   parent_block_id?: string | null;
   run_state?: RunState | null;
+  before_event_day?: string | null;
 };
 
 /**
@@ -216,9 +239,10 @@ export function hasRunShowSignal(
  */
 export function pickTriggerNowNext<T extends MaybeRunStateBlock>(
   blocks: ReadonlyArray<T>,
+  now: Date = new Date(),
 ): { current: T | null; next: T | null } | null {
   if (!hasRunShowSignal(blocks)) return null;
-  const ordered = [...blocks].sort(byProgramOrder);
+  const ordered = blocks.filter((b) => !dayWentPast(b, now)).sort(byProgramOrder);
   const currentIdx = ordered.findIndex((b) => b.run_state === 'live');
   const current = currentIdx >= 0 ? (ordered[currentIdx] ?? null) : null;
   const searchFrom = currentIdx >= 0 ? currentIdx + 1 : 0;

@@ -3,9 +3,9 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { clientsAreClosed, dayReach } from '@/lib/vendor-role';
+import { clientOfThisShop, clientsAreClosed, dayReach } from '@/lib/vendor-role';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { NotYourClient } from '../_components/not-your-client';
+import { ClientNotOpen, NotYourClient } from '../_components/not-your-client';
 import { NOT_YOUR_CLIENT, partReadOutcome } from '@/lib/vendor-part-read';
 import { routes } from '@/lib/routes';
 import { hubHref } from '@/lib/hub-events';
@@ -47,10 +47,13 @@ export default async function VendorEditorialMediaPage({
   // 🤝 A shop here on the hosts' credit alone ("They worked our event") has no booking, so no charge was ever made and
   // it has no brief to ask. A charge that exists still decides, credit or not. Asked on the shop's OWN session: the
   // table shows a shop only its own credits.
-  const [feeGate, credited] = await Promise.all([
-    resolveEventFeeGate(profile.vendor_profile_id, eventId),
+  // 🔑 Asked of the shop they stand in, before anything of the shop's is read.
+  const [door, credited] = await Promise.all([
+    clientOfThisShop(supabase, user.id, profile.vendor_profile_id, eventId),
     ownAcceptedCredit(supabase, eventId, profile.vendor_profile_id),
   ]);
+  if (door !== 'open' && !credited) return <ClientNotOpen door={door} eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
+  const feeGate = await resolveEventFeeGate(profile.vendor_profile_id, eventId);
   const owesNothing = credited && feeGate.access.reason === 'no_charge';
   if (feeGate.stage !== 'unlocked' && !owesNothing) {
     return <EventLockedPage eventId={eventId} gate={feeGate} />;

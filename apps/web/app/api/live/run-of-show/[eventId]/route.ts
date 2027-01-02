@@ -74,6 +74,7 @@ async function guestLines(eventId: string): Promise<RunOfShowBlock[]> {
     parent_block_id: (b.parent_block_id as string | null) ?? null,
     block_type: (b.block_type as string | null) ?? '',
     is_public: (b.is_public as boolean | null) ?? true,
+    before_event_day: (b as { before_event_day?: string | null }).before_event_day ?? null,
   }));
 }
 

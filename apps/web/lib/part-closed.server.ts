@@ -2,6 +2,8 @@ import 'server-only';
 
 import { getCurrentUser } from '@/lib/auth';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
+import { opensThePart, standingOnEvent } from '@/lib/events';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
@@ -27,6 +29,17 @@ export const PART_CLOSED_TITLE: Readonly<Record<ClosablePart, string>> = {
  */
 export async function partIsClosed(eventId: string, part: ClosablePart): Promise<boolean> {
   return closedFor('seat_closed_event_ids', eventId, part);
+}
+
+/**
+ * Are the photos and videos open to the signed-in person? Asked as Memories and Story ask it (`storyDoor`): a host is
+ * let in, any other seat only when the part was opened to it — a seat that was never given an answer is not. What could
+ * not be read does not open. Memory lane and its stories are photos too, so their pages ask this beside `partIsClosed`.
+ */
+export async function photosAreOpen(eventId: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (!user) return false;
+  return opensThePart(createClient, eventId, await standingOnEvent(createAdminClient(), user.id, eventId), 'photos');
 }
 
 /**

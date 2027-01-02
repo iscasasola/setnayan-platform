@@ -136,6 +136,7 @@ import {
   anyBookingAmountHidden,
   budgetTileCommitted,
   COMMITTED_HIDDEN_LINE,
+  SUPPLIERS_NOT_SHARED,
 } from '@/lib/budget-tile-committed';
 import { querySponsorGuests } from '@/lib/sponsor-guests';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
@@ -1033,10 +1034,12 @@ export async function EventDashboard({
   // 🔒 A HIDDEN AMOUNT IS NOT ₱0 (#5936): a Suppliers-only delegate reads every
   // booking amount as hidden, and summing those as 0 printed "₱2,499 committed
   // so far" against a real ₱152,499. Hidden is its own state — lib/budget-tile-committed.ts.
+  // 🔒 With Suppliers closed the read has no rows at all, which would sum to ₱0 just the same.
+  const budgetVisibility = await budgetVisibilityRead;
   const committed = budgetTileCommitted({
     vendorsMeasured,
     ordersMeasured,
-    amountsHidden: anyBookingAmountHidden(eventVendors),
+    amountsHidden: anyBookingAmountHidden(eventVendors) || budgetVisibility.suppliersClosed,
     centavos: committedCentavos,
   });
   const committedMeasured = committed.state === 'measured';
@@ -1047,7 +1050,6 @@ export async function EventDashboard({
   // resolver too — the couple always sees it; a delegate sees it only if the
   // couple gave them budget access. Null here means the tile falls into its
   // existing no-target branch, which prints committed spend and no target.
-  const budgetVisibility = await budgetVisibilityRead;
   // 🔒 A seat without Budget & payments reads no order. "Your services" still says what is active: names and status only.
   const activeServicesRes = budgetVisibility.mayRead
     ? null
@@ -1351,7 +1353,7 @@ export async function EventDashboard({
     {
       id: 'role',
       title: 'Fill a role',
-      sub: 'Key people your ceremony needs',
+      sub: 'Key people your event needs',
       items: byKind('role'),
     },
   ] satisfies DecisionGroupView[])
@@ -1546,7 +1548,7 @@ export async function EventDashboard({
     // The couple's money, from THE resolver — see the `budget:` slot below.
     // Fail-soft to null: no money → no GRD-05 here, which beats a guard firing
     // on a figure `/budget` does not print.
-    const aiRailMoney = budgetVisibility.mayRead ? guardMoney : null;
+    const aiRailMoney = budgetVisibility.suppliersClosed ? null : budgetVisibility.mayRead ? guardMoney : null;
     const snapshot: PlanningSnapshot = {
       eventType,
       payments: upcoming.paymentItemsNext30d.map((item) => ({
@@ -2057,7 +2059,7 @@ export async function EventDashboard({
               —
             </span>
             <span className="mt-0.5 block text-[11.5px] text-ink/55">
-              {COMMITTED_HIDDEN_LINE}
+              {budgetVisibility.mayRead && budgetVisibility.suppliersClosed ? SUPPLIERS_NOT_SHARED : COMMITTED_HIDDEN_LINE}
             </span>
           </>
         ) : budgetTargetCentavos && budgetTargetCentavos > 0 ? (
@@ -3183,7 +3185,7 @@ export async function EventDashboard({
                   <p className="border-t border-ink/5 py-2 text-[13px] text-ink/60">
                     {eventHasHappened
                       ? 'No program was set for this one.'
-                      : 'No program yet — map out your ceremony & reception, and your guests follow the timeline live on the day.'}
+                      : 'No program yet — plan the order of things, and your guests follow the timeline live on the day.'}
                   </p>
                 ) : (
                   <p className="border-t border-ink/5 py-2 text-[13px] text-ink/60">

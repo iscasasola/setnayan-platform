@@ -660,7 +660,7 @@ export function CityPin({
         </span>
       ) : null}
 
-      <div className={showMap ? 'relative overflow-hidden rounded-xl border' : 'hidden'} style={{ borderColor: 'var(--m-line)' }} data-open-shop-map="">
+      <div className={showMap ? 'relative isolate overflow-hidden rounded-xl border' : 'hidden'} style={{ borderColor: 'var(--m-line)' }} data-open-shop-map="">
         <div ref={mapDivRef} className="h-[240px] w-full md:h-[320px]" />
         {/* 📍 data-asks-location: hidden inside the iPhone/Android app before
             first paint — it declares no location (DECISION_LOG 2026-10-19 (1));

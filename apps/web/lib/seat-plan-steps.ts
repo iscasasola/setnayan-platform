@@ -59,7 +59,7 @@ export const SEAT_EDITING_STARTED = 'Editing. Others see the plan read-only unti
 export const SEAT_PLAN_NOT_OPENED = 'The seat plan could not be opened for editing — check your connection, then tap the plan again.';
 
 /** This account may look at the plan but not change it (the lock answered `not_authorized`). */
-export const SEAT_PLAN_VIEW_ONLY_DENIED = 'You can view this seat plan. Changing it needs edit access from the couple.';
+export const SEAT_PLAN_VIEW_ONLY_DENIED = 'You can view this seat plan. Changing it needs edit access from the hosts.';
 
 /**
  * 🪟 This same person is editing the plan in another window — another tab, or their phone beside the computer

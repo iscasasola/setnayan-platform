@@ -453,7 +453,7 @@ export async function coupleConfirmReceived(formData: FormData) {
         await tellShopItIsSorted({ vendorProfileId: marketplaceVendorId, eventId, except: user.id });
       } else if (vendorUserId) {
         const coupleName =
-          (eventRow as { display_name: string | null } | null)?.display_name ?? 'The couple';
+          (eventRow as { display_name: string | null } | null)?.display_name ?? 'The hosts';
         const day = eventRow as { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null; archived?: boolean | null } | null;
         const storyOpen = addsStillTaken(
           afterTheDayAdds({ eventDate: day?.event_date, eventDatePrecision: day?.event_date_precision, eventEndDate: day?.event_end_date, archived: day?.archived }),

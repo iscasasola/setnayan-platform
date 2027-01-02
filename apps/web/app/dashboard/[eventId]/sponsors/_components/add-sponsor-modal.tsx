@@ -25,6 +25,8 @@ type Props = {
   triggerLabel: string;
   /** Form action — the addSponsor server action. */
   formAction: (formData: FormData) => Promise<void>;
+  /** "Relationship" is the hosts' private note: a host is asked, nobody else. */
+  askRelationship: boolean;
 };
 
 /**
@@ -41,6 +43,7 @@ export function AddSponsorModal({
   pairIndex,
   triggerLabel,
   formAction,
+  askRelationship,
 }: Props) {
   const [open, setOpen] = useState(false);
   const headingId = useId();
@@ -107,20 +110,22 @@ export function AddSponsorModal({
                 />
               </label>
 
-              <label className="flex flex-col gap-1">
-                <span className={SHEET_LABEL}>
-                  Relationship (optional)
-                </span>
-                <input
-                  type="text"
-                  name="relationship_note"
-                  placeholder="Tito Mike (Mom's brother)"
-                  className="input-field"
-                />
-                <span className="text-xs text-ink/70">
-                  Helps you remember who&apos;s who when reviewing later.
-                </span>
-              </label>
+              {askRelationship ? (
+                <label className="flex flex-col gap-1">
+                  <span className={SHEET_LABEL}>
+                    Relationship (optional)
+                  </span>
+                  <input
+                    type="text"
+                    name="relationship_note"
+                    placeholder="Tito Mike (Mom's brother)"
+                    className="input-field"
+                  />
+                  <span className="text-xs text-ink/70">
+                    Helps you remember who&apos;s who when reviewing later.
+                  </span>
+                </label>
+              ) : null}
 
               <label className="flex flex-col gap-1">
                 <span className={SHEET_LABEL}>

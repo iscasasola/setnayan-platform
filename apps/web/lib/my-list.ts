@@ -32,7 +32,8 @@ import type { HomeMoneyRead } from './home-facts';
 export const TO_PAY_UNREAD = 'Couldn’t read what’s to pay';
 import { formatCount } from './format-number';
 import { leftLine } from './left-supplier';
-import { joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
+import { JOINED_WAITING_LINE, joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
+import { BOOK_STATUS_NO_PRICE } from './your-team-rows';
 
 /** Where one supplier stands, as the cart says it — one per row, in this order of weight. */
 export type ListState = 'booked' | 'to_pay' | 'quote_in' | 'asked' | 'said_no' | 'not_asked';
@@ -49,6 +50,8 @@ export const LIST_STATE_TONE: Readonly<Record<ListState, 'pay' | 'good' | 'wait'
 };
 
 export type ListRow = {
+  /** They joined and stand at the door: the row opens the hosts' answer, not their own record of them. */
+  waitsForYou?: true;
   vendorId: string;
   name: string;
   photoUrl: string | null;
@@ -115,6 +118,9 @@ export const LIST_WORDS = {
   /** 💸 Money is owed, and it is not the reservation fee (paid, or none is due now). */
   stillToPay: 'Booked · still to pay',
   booked: THREAD_STAGE_LABEL.booked,
+  bookedNoPrice: BOOK_STATUS_NO_PRICE,
+  /** They joined through the hosts' link and stand at the door: the hosts' yes is next. */
+  waitsForYou: 'Waiting for your yes',
   /** 🤝 Registered after the event (`lib/registered-after.ts`). */
   worked: WORKED_YOUR_EVENT,
   leaveReview: 'Leave a review',
@@ -127,6 +133,7 @@ export const LIST_WORDS = {
   takenThatDay: 'Booked that day',
   empty: 'Your list is empty',
   emptyLine: 'Add the service cards you like. Then ask them for a quote in one press.',
+  emptyNobodyListed: 'Add the suppliers you already have.',
   goFind: 'Go to the Find',
 } as const;
 
@@ -222,11 +229,16 @@ export function buildMyList(args: {
   /** 🧾 Suppliers with no shop on Setnayan and a payment the hosts logged (`own_paid`) → what is still owed; null = the
    *  money could not be read. Their row says that, never "Pay the reservation fee", and opens the hosts' own record. */
   ownPaidOwedPhp?: ReadonlyMap<string, number | null>;
+  /** 🗓 Only once the celebration is over, and only for who sees the money: what each booking still owes (null = unread).
+   *  "Pay the reservation fee" is a step before the day; after it the row says the sum. The press is the same. */
+  owedAfterTheDayPhp?: ReadonlyMap<string, number | null>;
   /** 🚪 Suppliers with no shop here whom the hosts left → what was paid; null = this person doesn't see payments, or unread.
    *  "You left · ₱10,000 paid", and the row opens the hosts' own record, where "We still have them" stands. */
   leftPaidPhp?: ReadonlyMap<string, number | null>;
   /** 📦 Lines of a booked package → "part of <package>" (`lib/package-part.ts`). */
   partOfByVendorId?: Readonly<Record<string, string>>;
+  /** Booked with no price written (`teamRows`' own answer): the row says so, and asks for no payment. */
+  noPriceVendorIds?: ReadonlySet<string>;
   /** 🤝 Bookings registered after the event → their review page, or null once it is written (`teamRows`' own answer). */
   registeredAfter?: Readonly<Record<string, string | null>>;
   /** The ★ picks (`event_build_picks`). */
@@ -240,6 +252,11 @@ export function buildMyList(args: {
   /** Suppliers whose own service card is up (`serviceCardByVendorId`) — "Now on Setnayan — their own card" is only
    *  true once it exists. */
   ownCardVendorIds?: ReadonlySet<string>;
+  /**
+   * 🚪 Who waits for the hosts' yes (`readWaitingRecordIds`, the asks themselves, never guessed from the link).
+   * Undefined for somebody who can't answer, and when the read failed: nothing is claimed then.
+   */
+  waitingRecordIds?: ReadonlySet<string>;
   /** Rows of a package that was asked for and not answered (`readAskedPackages`). */
   askedPackages?: ReadonlyMap<string, { bookingId: string; name: string }>;
 }): MyListView {
@@ -258,11 +275,15 @@ export function buildMyList(args: {
         const state = listStateOf({ v, standing, inAskedPackage: pack !== undefined, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) || args.ownPaidOwedPhp?.get(v.vendorId) === null });
         const owedPhp = args.ownPaidOwedPhp?.get(v.vendorId);
         const ownPaid = owedPhp !== undefined;
+        const owedLate = state === 'to_pay' && !ownPaid ? args.owedAfterTheDayPhp?.get(v.vendorId) : undefined;
         const left = args.leftPaidPhp?.has(v.vendorId) === true;
         const locked = state === 'booked' || state === 'to_pay';
         const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
         const inAsk = state === 'asked' ? pack : undefined;
         const partOf = state === 'booked' ? args.partOfByVendorId?.[v.vendorId] : undefined;
+        const waits = v.marketplaceVendorId == null && args.waitingRecordIds?.has(v.vendorId) === true;
+        const link = notSentAnyMore(left, linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true, waits));
+        const atTheDoor = !left && !locked && waits;
         const row: ListRow = {
           vendorId: v.vendorId,
           name: v.name,
@@ -275,12 +296,15 @@ export function buildMyList(args: {
           ...(inAsk && v.lockRequestState !== 'requested' ? { line: LIST_WORDS.askedInPackage(inAsk.name) } : {}),
           ...(state === 'to_pay' && payHref === null ? { line: LIST_WORDS.stillToPay } : {}),
           ...(ownPaid && state === 'to_pay' ? { line: owedPhp === null ? TO_PAY_UNREAD : `${formatPhp(owedPhp)} still to pay` } : {}),
+          ...(owedLate === null ? { line: TO_PAY_UNREAD } : owedLate ? { line: `${formatPhp(owedLate)} still to pay` } : {}),
           ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
+          ...(state === 'booked' && args.noPriceVendorIds?.has(v.vendorId) ? { line: LIST_WORDS.bookedNoPrice } : {}),
+          ...(atTheDoor ? { line: LIST_WORDS.waitsForYou, waitsForYou: true as const } : {}),
           ...(left ? { line: leftLine(args.leftPaidPhp?.get(v.vendorId) ?? null) } : {}),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,
-          href: review ?? (left ? routes.dashboard.vendors.workspace(args.eventId, v.vendorId) : null) ?? (inAsk ? routes.dashboard.vendors.packages.detail(args.eventId, inAsk.bookingId) : null) ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
+          href: (atTheDoor ? routes.dashboard.accessRequests(args.eventId) : null) ?? review ?? (left ? routes.dashboard.vendors.workspace(args.eventId, v.vendorId) : null) ?? (inAsk ? routes.dashboard.vendors.packages.detail(args.eventId, inAsk.bookingId) : null) ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
           marketplaceVendorId: v.marketplaceVendorId,
           threadId: v.threadId,
           chatHref: v.threadId ? routes.dashboard.messages.detail(args.eventId, v.threadId) : null,
@@ -288,8 +312,8 @@ export function buildMyList(args: {
           // The card's own predicate (`isUnavailableOnDate`): a couple's own pending ask is never "taken".
           takenOn: state !== 'booked' && !left && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
           // A link sent before the hosts left asks nothing any more; one that was answered still says so.
-          link: notSentAnyMore(left, linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true)),
-          ownRecord: v.marketplaceVendorId == null && !left ? ownRecordLine(state === 'booked' || ownPaid) : null,
+          link,
+          ownRecord: v.marketplaceVendorId == null && !left && !atTheDoor ? ownRecordLine(state === 'booked' || ownPaid) : null,
           ...(ownPaid ? { ownPaid } : {}),
           quotePhp: quoteOf(standing),
         };
@@ -311,13 +335,14 @@ export function linkOf(
   v: Pick<ShortlistVendor, 'vendorId' | 'marketplaceVendorId'>,
   statuses: InviteStatusByVendorId | undefined,
   hasOwnCard: boolean,
+  waits = false,
 ): ListRow['link'] {
   if (statuses === undefined) return null;
   if (statuses === null) return v.marketplaceVendorId == null ? 'unread' : null;
   const s = statuses[v.vendorId];
   if (!s) return null;
   if (v.marketplaceVendorId != null && s.key !== 'joined') return null;
-  return { key: s.key, line: s.key === 'joined' ? joinedLine(hasOwnCard) : s.line, tone: s.tone };
+  return { key: s.key, line: s.key !== 'joined' ? s.line : waits ? JOINED_WAITING_LINE : joinedLine(hasOwnCard), tone: s.tone };
 }
 
 /** The hosts left a supplier who has no shop here: only that they joined is still worth saying. */

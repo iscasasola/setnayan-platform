@@ -188,11 +188,13 @@ export async function readHomeChecklist(
       event_date: string | null;
       date_candidates?: string[] | null;
       date_window_start?: string | null;
+      date_mode?: string | null;
+      date_months?: string[] | null;
       created_at: string | null;
     };
   },
 ): Promise<HomeChecklistFacts | 'unread' | null> {
-  const readAgenda = () =>
+  const readAgenda = (fresh = false) =>
     fetchPreparationAgenda({
       supabase,
       eventId,
@@ -202,6 +204,7 @@ export async function readHomeChecklist(
       event: opts.event,
       profile: opts.profile,
       only: 'todo',
+      fresh,
     }).catch(() => null);
   let agenda = await readAgenda();
   if (agenda === null || agenda.unread.length > 0) return 'unread';
@@ -216,7 +219,7 @@ export async function readHomeChecklist(
       return 0;
     });
     if (changed > 0) {
-      agenda = await readAgenda();
+      agenda = await readAgenda(true);
       if (agenda === null || agenda.unread.length > 0) return 'unread';
     }
   }
@@ -234,7 +237,7 @@ export async function readHomeChecklist(
         : item?.source === 'manual' && item.itemId
           ? { kind: 'manual' as const, id: item.itemId }
           : null;
-    return { ...n, tick };
+    return { ...n, tick, place: item?.href ?? null, note: item?.href ? null : (item?.note ?? null) };
   });
   return { done: p.done, total: p.total, open: p.open, next, dueThisWeek: p.dueThisWeek };
 }

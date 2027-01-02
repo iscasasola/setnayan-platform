@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { scanTrailLines } from '@/lib/scan-trail-words';
 import { setGuestScanTracking, withdrawFaceConsent } from '@/app/[slug]/actions';
 import { GuestMe } from '@/app/[slug]/_components/guest-me';
 import { GuestMeSection } from '@/app/[slug]/_components/guest-hub-bar';
@@ -86,7 +87,9 @@ export function MeStageLab({
             card
             optedOut={false}
             toggle={setGuestScanTracking.bind(null, 'e-lab', 'g-pam', true)}
-            sentence="We keep a record of when you open your invitation or scan your code at this wedding — it is how this page knows to welcome you when you first arrive."
+            /* The REAL words (`scanTrailLines`, "at this event"), not a copy that drifted to "this wedding". */
+            sentence={`${scanTrailLines(false).main} ${scanTrailLines(false).more}`}
+            lines={scanTrailLines(false)}
           />
           {foot ? <div data-me-foot="" className="flex flex-wrap items-center justify-center rounded-full bg-cream/90 py-1">{foot}</div> : null}
         </div>

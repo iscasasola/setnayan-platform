@@ -481,14 +481,14 @@ export function VendorPaymentLive({
                         <>
                           {' · next: '}
                           {rollup.next.label}
-                          {rollup.next.dueDate ? ` (${rollup.next.estimated ? '' : 'due '}${rollup.next.dueDate})` : ''}
+                          {rollup.next.dueDate && !rollup.next.estimated ? ` (due ${rollup.next.dueDate})` : ''}
                         </>
                       ) : null}
                     </>
                   ) : rollup.next ? (
                     <>
                       Next: {rollup.next.label} — {peso(rollup.next.amountPhp)}
-                      {rollup.next.dueDate ? ` · ${rollup.next.estimated ? '' : 'due '}${rollup.next.dueDate}` : rollup.next.toAgree ? ' · to agree' : ''}
+                      {rollup.next.dueDate && !rollup.next.estimated ? ` · due ${rollup.next.dueDate}` : rollup.next.toAgree ? ' · to agree' : rollup.next.estimated ? '. No payment plan agreed yet.' : ''}
                     </>
                   ) : (
                     'All payments confirmed.'

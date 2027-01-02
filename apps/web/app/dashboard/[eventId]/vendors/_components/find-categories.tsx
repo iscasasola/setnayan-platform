@@ -16,12 +16,12 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-re
 import { CHIP_CLASS, CHIP_OFF_CLASS } from '@/app/_components/chip-classes';
 import { ScheduleSheet } from '@/app/dashboard/[eventId]/schedule/_components/schedule-sheet';
 import { tileIcon } from '@/lib/taxonomy-icons';
-import { formatCount } from '@/lib/format-number';
 import {
   FIND_CATEGORY_WORDS as W,
   allCategoriesOf,
   categoriesForWord,
   categoryCountWords,
+  folderCountWords,
   type FindCategoryChip,
   type FindCategoryModel,
   type FindFolder,
@@ -150,7 +150,7 @@ export function CategoriesButton({
                       <button type="button" className="sn-frame sn-tile flex min-h-14 w-full items-center gap-2 px-3 text-left" data-find-folder={f.id} onClick={() => setFolderId(f.id)}>
                         <Icon className="h-5 w-5 shrink-0 text-ink/70" strokeWidth={1.75} aria-hidden />
                         <span className="min-w-0 flex-1 text-sn-sm font-semibold text-ink">{f.label}</span>
-                        <small className="text-sn-xs text-ink/60">{formatCount(f.count)}</small>
+                        <small className="shrink-0 text-sn-xs text-ink/60">{folderCountWords(f)}</small>
                       </button>
                     </li>
                   );

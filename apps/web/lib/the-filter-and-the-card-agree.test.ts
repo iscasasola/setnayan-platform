@@ -60,15 +60,19 @@ test('3 · a stale pick is ignored', () => {
 
 test('4 · the reader chooses the model as the card does, from the card’s own two reads', () => {
   const reader = read('lib/guest-chapter-invites.ts');
-  assert.match(reader, /if \(chapters\.length === 0\) return FIVE_WORD_MODEL;/, 'no chapter on the invitation must be the five words');
+  assert.match(reader, /if \(chapters\.length === 0\) return fiveWords \? FIVE_WORD_MODEL : null;/, 'no chapter on the invitation: a wedding’s five words, nothing elsewhere');
   assert.match(reader, /readEventNotInvited\(client, eventId\), readEventChapterReplies\(client, eventId\)/);
   const card = read('app/dashboard/[eventId]/guests/_components/guest-card-data.ts');
   assert.match(card, /readInvitationChapterList\(supabase, eventId\)/, 'the card reads the invitation’s chapters through the same reader');
   assert.match(card, /guest_chapter_not_invited/, 'the card reads who was taken off');
   assert.match(reader, /\.from\('guest_chapter_not_invited'\)/, 'the filter reads who was taken off');
+  const body = read('app/dashboard/[eventId]/guests/_components/guest-card-body.tsx');
+  assert.match(body, /\(inviteChapters === undefined \|\| inviteChapters\?\.chapters\.length === 0\) && !hasSides \? \(\s*initialInvited\.map\(\(b\) => <input key=\{b\} type="hidden" name=\{`invited_\$\{b\}`\} value="on" \/>\)/, 'off a wedding the five words are carried, not asked');
+  const added = read('app/dashboard/[eventId]/guests/new/page.tsx');
+  assert.match(added, /\{hasSides \? \([\s\S]{0,900}<InvitedToChips[\s\S]{0,600}\) : \(\s*defaultInvitedToForRole\('guest'\)\.map/, 'the new-guest form asks them on a wedding alone');
   const screen = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
   assert.match(screen, /resolveInvitedKey\(invitedModel, filter\.invited\)/);
   const page = read('app/dashboard/[eventId]/guests/page.tsx');
-  assert.match(page, /readInvitedModel\(supabase, eventId\)/);
+  assert.match(page, /readInvitedModel\(supabase, eventId, eventHasSides\(resolveRoleSet\(key\)\)\)/);
   assert.match(page, /invitedModel=\{invitedModel\}/);
 });

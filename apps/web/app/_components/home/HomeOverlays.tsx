@@ -432,7 +432,7 @@ function SetnayanAiOverlay({
           themPct: frac * 100,
           usLabel: `Setnayan AI · ${peso(mine)}`,
           usPct: Math.max((mine / AI_COMPARE_TEAM_MAX_PHP) * 100, 1.2),
-          foot: 'Bars drawn to one scale. Both grow with your timeline. Setnayan AI ends on your wedding day.',
+          foot: 'Bars drawn to one scale. Both grow with your timeline. Setnayan AI ends on your day.',
         }
       : mode === 'apps'
         ? {

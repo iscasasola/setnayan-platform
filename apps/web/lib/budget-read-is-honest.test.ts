@@ -333,7 +333,7 @@ test('an unknown figure says "Couldn’t read", and its meter draws no bar', () 
     'a null figure must say "Couldn’t read" (3 Dec 2026; "—" read as nothing owed); falling through to <Peso value={0}> is the defect',
   );
   assert.doesNotMatch(summary + figures, /\?\?\s*0\b/, 'no `?? 0` in the summary — that is how unknown becomes ₱0');
-  assert.match(summary, /budgetMeter\(\{ targetPhp, agreedPhp, paidPhp \}\)/, 'the meter is handed the same nullable figures');
+  assert.match(summary, /budgetMeter\(\{ targetPhp, agreedPhp: suppliersClosed \? null : agreedPhp, paidPhp \}\)/, 'the meter is handed the same nullable figures');
 });
 
 // ── B2 · a group nobody could read is not an empty group ───────────────────
@@ -341,7 +341,7 @@ test('an unknown figure says "Couldn’t read", and its meter draws no bar', () 
 test('the list is built from the resolver — and from an UNREAD ledger when it was never asked', () => {
   assert.match(
     page(),
-    /const list = buildBudgetList\(moneyRead \?\? unreadEventMoney\(\)\);/,
+    /const list = buildBudgetList\(moneyRead \?\? unreadEventMoney\(\), tileLabel\);/,
     'with the resolver switched off there are no lines; three "nothing yet" groups would be a failure drawn as emptiness',
   );
 });
@@ -365,7 +365,7 @@ test('every group answers a refused read with words — before it considers the 
     );
     assert.match(
       body,
-      /count=\{rows === null \? null : rows\.length\}/,
+      /count=\{rows === null(?: \|\| closed)? \? null : rows\.length\}/,
       `${group}: a refused group prints a count — "0" beside a group nobody read is the defect`,
     );
   }
@@ -410,7 +410,7 @@ test('a floor keeps its "+", and a partial ledger says so where "left of target"
     readFileSync(join(HERE, '..', 'app/dashboard/[eventId]/budget/_components/budget-summary.tsx'), 'utf8'),
   );
   // ✂ THE ONE BUILD (8 Nov): the Owed cell is handed to `BudgetFigures`, which draws the floor's "+".
-  assert.match(summary, /\{\s*key: 'owed',\s*label: 'Owed',\s*value: owedPhp,\s*id: 'budget-owed',\s*tone: 'wine',/);
+  assert.match(summary, /\{\s*key: 'owed',\s*label: 'Owed',\s*value: shown\(owedPhp\),\s*id: 'budget-owed',\s*tone: 'wine',/);
   const figures = stripComments(
     readFileSync(join(HERE, '..', 'app/dashboard/[eventId]/budget/_components/budget-figures.tsx'), 'utf8'),
   );

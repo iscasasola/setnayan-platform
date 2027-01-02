@@ -68,6 +68,18 @@ test('2 · hidden when nothing needs them, and under a search or Select', async 
   assert.doesNotMatch(look, /data-needs-you-nudge|data-roster-to-invite="door"/, 'a look-only helper is offered a send');
 });
 
+test('2 · after the celebration nobody is asked to invite or nudge; a request to join still waits', async () => {
+  const html = await renderGuestsScreen({ guests: LIST, requests: 2, requestsInPlace: true, finished: true });
+  const needs = slice(html);
+  assert.match(needs, /data-needs-you-head="asking"[^]*?2 waiting/);
+  assert.doesNotMatch(needs, /data-needs-you-head="(toinvite|none)"/, 'the day after, the list still asks for invitations');
+  assert.doesNotMatch(html, /data-roster-to-invite=/, 'a send door or a "to invite" is still offered');
+  assert.doesNotMatch(html, />To invite</);
+  assert.match(html, /data-reply="toinvite">Not invited</);
+  assert.match(html, /placeholder="Search guests"/, 'somebody who came unannounced can no longer be added');
+  assert.equal(slice(await renderGuestsScreen({ guests: LIST, finished: true })), '');
+});
+
 test('3 · built from the shipped Show filters — no new rule', () => {
   assert.match(SCREEN, /const needToInvite = needsYouOn \? roster\.filter\(\(g\) => replyFilterMatches\(g, 'toinvite'\)\) : \[\];/);
   assert.match(SCREEN, /const needNoReply = needsYouOn \? roster\.filter\(\(g\) => replyFilterMatches\(g, 'none'\)\) : \[\];/);

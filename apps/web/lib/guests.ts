@@ -301,8 +301,10 @@ export type GuestRow = {
   /** The name a role holder typed on their own reply ("someone will stand in for me") — the host confirms it. */
   proxy_named_by_guest?: string | null;
   /** COUPLE-PRIVATE note ABOUT this guest. Never render on a guest-facing
-   *  surface — it used to be, via the RSVP form, which also overwrote it. */
-  notes: string | null;
+   *  surface — it used to be, via the RSVP form, which also overwrote it.
+   *  Not in any read of a person's own session: `lib/guest-private-note.server.ts` adds it, for a host only. ABSENT
+   *  (undefined) = not theirs to see, or not read; null = no note. */
+  notes?: string | null;
   /** The GUEST's own message to the couple, written on their invitation page.
    *  Read-only to the couple. Added 2026-08-06. */
   guest_note: string | null;
@@ -632,9 +634,15 @@ export const GUEST_STATUS_WORDS = {
   maybe: RSVP_LIST_WORDS.maybe.toLowerCase(),
 } as const;
 
+/** 🌙 Once the event is over nobody is left to invite: the same guests, said as it stands. Everything else keeps its word. */
+export const GUEST_STATUS_WORDS_AFTER = { ...GUEST_STATUS_WORDS, toinvite: 'not invited' } as const;
+
+/** The words in force: the headline, the Show options, a group's heading and the row's pill all ask here. */
+export const guestStatusWords = (finished = false) => (finished ? GUEST_STATUS_WORDS_AFTER : GUEST_STATUS_WORDS);
+
 /** A status word as a Show option reads it — "Coming", "Can’t come", "To invite", "No reply". */
-export const guestStatusOption = (key: keyof typeof GUEST_STATUS_WORDS): string => {
-  const w = GUEST_STATUS_WORDS[key];
+export const guestStatusOption = (key: keyof typeof GUEST_STATUS_WORDS, finished = false): string => {
+  const w = guestStatusWords(finished)[key];
   return w.charAt(0).toUpperCase() + w.slice(1);
 };
 
@@ -647,9 +655,10 @@ export type GuestStats = {
   plus_ones: number;
 };
 
-/** ⚠ Never `qr_token`: whoever holds it opens the event as that guest (`lib/guest-codes.server.ts`). */
+/** ⚠ Never `notes`: the hosts' private note has one reader (`lib/guest-private-note.server.ts`).
+ *  ⚠ Never `qr_token`: whoever holds it opens the event as that guest (`lib/guest-codes.server.ts`). */
 const GUEST_FIELDS =
-  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest';
+  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest';
 
 // Bride & groom are the foundation of the event — always Attending, never
 // Pending (owner directive 2026-06-03). The DB trigger from migration
@@ -915,7 +924,7 @@ export async function countGuestsByEvent(
  * reads as `guests.*`. That it is exactly GUEST_FIELDS + the note is held by `a-note-reaches-only-its-guest.test.ts`.
  */
 const GUEST_CARD_FIELDS =
-  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest,host_note_for_guest';
+  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest,host_note_for_guest';
 
 export async function fetchGuestById(
   supabase: SupabaseClient,

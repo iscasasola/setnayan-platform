@@ -34,7 +34,7 @@ const SHOW_AS_FACE = {
   map: { Icon: Network, word: 'Map' },
   march: { Icon: Footprints, word: 'March' },
 } as const;
-const SORT_ABOUT = 'Importance is the page’s own order — the couple first, then the entourage. A +1 always stays beside their guest.';
+const SORT_ABOUT = 'Importance is the page’s own order — the hosts first, then the people with a part to play. A +1 always stays beside their guest.';
 
 const PLUS_ALL = 'plus:all';
 
@@ -51,11 +51,12 @@ export function GuestsFilterPanel({
   fold = null,
   look = null,
   seats = false,
+  finished = false,
   showCounts,
   onClose,
 }: GuestsFilterSheetProps & { onClose: () => void }) {
   const applied = guestsFilterApplied(filter, { plus: Boolean(plus?.value), asking: Boolean(asking?.on) });
-  const opts = guestsFilterOptions('list', filter, { hasSides, seats });
+  const opts = guestsFilterOptions('list', filter, { hasSides, seats, finished });
   const of = (group: string): PickOption[] => opts.filter((o) => o.group === group).map((o) => ({ key: o.key, label: o.label }));
   const on = (group: string) => opts.find((o) => o.group === group && o.on)?.key ?? null;
   // 🔢 Each Show option says how many it leaves — the headline's own counts (item 7), in the same words.

@@ -211,7 +211,7 @@ export type HomeChecklistFacts = {
   /** The open tasks the plan ranks first (`rankUrgentChecklistItems`), soonest first — at most four (Home's To do shows
    *  three; the fourth fills in when Now holds one). `tick` = the row Planning Stage's own tick writes (`PlanningTick`);
    *  absent/null = a row with no table row to tick (the To do line opens it instead). */
-  next: Array<{ id: string; title: string; dueDate: string | null; daysUntilDue: number | null; tick?: { kind: 'task' | 'manual'; id: string } | null }>;
+  next: Array<{ id: string; title: string; dueDate: string | null; daysUntilDue: number | null; tick?: { kind: 'task' | 'manual'; id: string } | null; /** Where the task gets done (`checklistItemHref`), or the one line on what to do. */ place?: string | null; note?: string | null }>;
   /** Open tasks due within the next seven days (overdue ones included). */
   dueThisWeek: number;
 };
@@ -526,7 +526,7 @@ export function homeNowAction(today: HomeToday, input: HomeControlInput): HomeNo
     case 'sched':
       return { verb: 'Answer', icon: 'check', href: schedulePageHref(e, { sheet: 'requests' }) };
     case 'sup':
-      return { verb: 'Answer', icon: 'check', href: `/dashboard/${e}/vendors?tab=shortlist` };
+      return { verb: 'Answer', icon: 'check', href: `/dashboard/${e}/vendors?tab=budget` };
     case 'hub':
       return { verb: 'Continue', icon: 'pay', href: `/dashboard/${e}/launch?tool=details&guide=1` };
     case 'count':
@@ -812,7 +812,7 @@ export function suppliersTile(input: HomeControlInput, today: HomeToday): HomeTi
     });
   }
   if (s.replied > 0) {
-    faces.push({ id: 'sup-replied', big: n(s.replied), count: { value: s.replied, format: 'int' }, unit: 'replied', sm: 'waiting on you', href: `/dashboard/${e}/vendors?tab=shortlist` });
+    faces.push({ id: 'sup-replied', big: n(s.replied), count: { value: s.replied, format: 'int' }, unit: 'replied', sm: 'waiting on you', href: `/dashboard/${e}/vendors?tab=budget` });
   }
   /* 💡 INSPIRATION (R5 moved the board into Suppliers › Find): the looks on the board, opening it there. */
   const ins = s.inspiration;

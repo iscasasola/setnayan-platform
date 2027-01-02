@@ -37,6 +37,8 @@ import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
 import { emitNotification } from '@/lib/notification-emit';
 import { foundYouLeadNotice, readFoundYou } from '@/lib/found-you';
 import { claimAnswerNotice } from '@/lib/claim-access-wait';
+import { readSetupHoldOfShop } from '@/lib/claim-access-wait.server';
+import { clientEventWaits, setupLeftInWords } from '@/lib/basic-setup-gate';
 import { correctionsNotice, supplierCorrections } from '@/lib/supplier-corrections';
 import { deliverPurchaseChange, withdrawStagedPurchaseChange } from '@/lib/supplier-purchase-change.server';
 
@@ -334,7 +336,15 @@ async function answerClaimAccess(
     try {
       const read = await admin.from('events').select('display_name, event_type, event_date').eq('event_id', eventId).maybeSingle();
       ev = (read.data as EventFacts | null) ?? null;
-      const notice = claimAnswerNotice({ approved: approve, booked: result.booked === true, eventId, eventName: ev?.display_name ?? null });
+      // Their event opens once the shop's basics are in: the notice says what is left instead of "open it".
+      const hold = approve && ask.vendor_profile_id ? await readSetupHoldOfShop(ask.vendor_profile_id) : null;
+      const notice = claimAnswerNotice({
+        approved: approve,
+        booked: result.booked === true,
+        eventId,
+        eventName: ev?.display_name ?? null,
+        left: hold && clientEventWaits(hold) ? setupLeftInWords(hold) : null,
+      });
       await emitNotification({ userId: ask.requester_user_id, type: 'claim_access_answered', eventId, ...notice });
     } catch (e) {
       console.error('[access-requests] claim answer notice failed:', e);

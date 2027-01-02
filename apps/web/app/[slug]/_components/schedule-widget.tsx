@@ -19,6 +19,7 @@ import { ProgressRing } from '@/app/_components/progress-ring';
 import { formatCount } from '@/lib/format-number';
 import { ScheduleClockFace, ScheduleOneChapter, type ScheduleMomentView } from './schedule-styles';
 import { withoutBackstage } from '@/lib/chapter-section';
+import { useTheDay } from '@/lib/the-day-answer';
 import { SCHEDULE_PLACES_WITHHELD_LINE } from '@/lib/venue-disclosure';
 import { TIME_TBA, guestScheduleByChapter, type GuestScheduleRow, type InvitationChapter } from '@/lib/invitation-chapters';
 
@@ -93,7 +94,8 @@ export function ScheduleWidget({
   closesMs = null,
 }: Props) {
   // 🎭 Backstage (a chapter's Ingress · Egress) never reaches a guest, on either path — by chapter or the plain list.
-  const blocks = useMemo(() => withoutBackstage(givenBlocks), [givenBlocks]);
+  const day = useTheDay(givenBlocks, nowTrigger);
+  const blocks = useMemo(() => withoutBackstage(day.blocks), [day.blocks]);
   const byChapter = guestScheduleByChapter(chapters ?? [], blocks);
   const [now, setNow] = useState<Date | null>(null);
   // 🗂 THE DAY AS A CARD (owner 2026-09-21, canvas "3 · Scrolled, replied"):
@@ -262,7 +264,7 @@ export function ScheduleWidget({
         ) : null}
       </div>
       {showRunOfShow && eventId ? (
-        <RunOfShowHeader eventId={eventId} initial={runOfShowBlocks} compact forGuests />
+        <RunOfShowHeader eventId={eventId} initial={runOfShowBlocks} compact forGuests onAnswer={day.tell} />
       ) : null}
       {sceneStyle === 'one-per-screen' ? (
         <ScheduleOneChapter moments={moments} currentIndex={currentIndex} upNextIndex={showUpNext ? upNextIndex : -1} />

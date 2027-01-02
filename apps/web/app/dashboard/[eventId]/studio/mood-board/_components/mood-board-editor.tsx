@@ -1,4 +1,5 @@
 import { manilaStamp } from '@/lib/manila-clock';
+import { fromTheDay } from '@/lib/guests-arrive';
 import { guestsViewHref } from '@/lib/guests-views';
 import Link from 'next/link';
 import { studioHubHref } from '@/lib/studio-hub';
@@ -1269,6 +1270,9 @@ export async function MoodBoardStudioBody({ eventId }: { eventId: string }) {
   const dosLookCanvas = lookRow ? sanitizeHubCanvas(overlayHubDraftWidgets([lookRow], draft)[0]?.config_json) : null;
   const live = (eventRes.data ?? { invite_theme: null, role_palette: null, region: null, role_names: null, event_date: null }) as { invite_theme: string | null; role_palette: unknown; region: string | null; role_names?: unknown; event_date?: string | null };
   const shown = overlayHubDraftEvent(live, draft);
+  /* 📅 The day as drafted: the guests' call time is never a part of an earlier day (`fromTheDay`). */
+  const draftedDay = (shown as { event_date?: unknown }).event_date;
+  const arrivalDay = typeof draftedDay === 'string' ? draftedDay : (live.event_date ?? null);
   /* 🎨 The five the board shows while it is not the couple's: a theme's drafted fill, else the worn theme's own. */
   const themeId = normalizeThemeId(typeof shown.invite_theme === 'string' ? shown.invite_theme : null) ?? 'house';
   const drafted = sanitizeRolePalette(shown.role_palette ?? {});
@@ -1309,7 +1313,7 @@ export async function MoodBoardStudioBody({ eventId }: { eventId: string }) {
       arrival={
         scheduleRead.ok
           ? {
-              blocks: scheduleRead.blocks.map((b) => ({
+              blocks: fromTheDay(scheduleRead.blocks, arrivalDay).map((b) => ({
                 block_id: b.block_id,
                 label: b.label,
                 block_type: b.block_type,
@@ -1321,7 +1325,7 @@ export async function MoodBoardStudioBody({ eventId }: { eventId: string }) {
                 audience: b.audience ?? null,
                 time_tba: b.time_tba === true,
               })),
-              eventDate: (() => { const d = (shown as { event_date?: unknown }).event_date; return typeof d === 'string' ? d : (live.event_date ?? null); })(),
+              eventDate: arrivalDay,
             }
           : null
       }

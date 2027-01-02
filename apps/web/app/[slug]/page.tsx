@@ -13,7 +13,7 @@ import { HubSavedMark } from '@/app/_components/offline-ready/hub-saved-mark';
 import { CopySeal } from '@/app/_components/offline-ready/copy-seal';
 import { OFFLINE_COPY_UNREAD, copyVersionOf, guestCopyViewer } from '@/lib/offline-copies';
 import { guestHubBase, guestMePath } from '@/lib/offline-copy-addresses';
-import { guestsArriveTime } from '@/lib/guests-arrive';
+import { fromTheDay, guestsArriveTime } from '@/lib/guests-arrive';
 import { loadGiftPage, type GiftPageEvent } from './pabuya/_lib/gift-page.server';
 import { sampleBoardFor } from '@/lib/sample-board.server';
 import { asksForHostCanvas, asksForEditorBridge, canvasOnlyScene, canvasStylePreview, canvasTriedTheme, previewWayBackHref } from './_lib/editor-canvas';
@@ -2337,7 +2337,7 @@ async function invitationBody({
           roles: [guest.role as string | null, ...(((guest as { extra_roles?: string[] | null }).extra_roles) ?? [])].filter(
             (r): r is string => typeof r === 'string' && r.trim().length > 0,
           ),
-          guestsArriveBy: guestsArriveTime(scheduleBlocks),
+          guestsArriveBy: guestsArriveTime(fromTheDay(scheduleBlocks, knownDay)),
           viewer: placeViewer({ isHost: hostSeesOwnPlaces && passStandingNow.standing !== 'host_preview', rsvpStatus: guest.rsvp_status }),
         }).catch((): YourScheduleRead => ({ kind: 'unread' })),
       );

@@ -39,7 +39,7 @@ test('F-W2-40 · the cover shows the event’s own first moment, never the Prep 
   assert.equal(coverMoment([prep]), null);
   // The Hub's cover reads it.
   const body = code('app/[slug]/_components/site-body.tsx');
-  assert.match(body, /const coverAt = coverMoment\(scheduleBlocks\);/);
+  assert.match(body, /const dayBlocks = fromTheDay\(scheduleBlocks, knownEventDay\([^;]*\)\);\s*const coverAt = coverMoment\(dayBlocks\);/);
   assert.match(body, /firstStartAt: coverAt\?\.start_at \?\? null,\s*firstLabel: coverAt\?\.label \?\? null,/);
   assert.doesNotMatch(body, /firstLabel: scheduleBlocks\[0\]/);
 });

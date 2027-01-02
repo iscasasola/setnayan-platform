@@ -17,7 +17,7 @@ const SHEET = stripComments(readFileSync(join(import.meta.dirname, 'add-from-pho
 const DONE = SHEET.slice(SHEET.indexOf("phase === 'done'"));
 
 test('1 · what is queued is "going to" Memories, and nothing kept is never "0 added"', () => {
-  assert.match(DONE, /\{ok > 0 \? `\$\{formatCount\(ok\)\} going to \$\{hosts\}’s Memories\.` : 'Nothing was added\.'\}/);
+  assert.match(DONE, /\{ok > 0 \? `\$\{formatCount\(ok\)\} going to \$\{possessiveName\(hosts\)\} Memories\.` : 'Nothing was added\.'\}/);
   assert.doesNotMatch(DONE, /\} added to /, 'the queue is called done before anything was sent');
   assert.match(DONE, /\{ok > 0 \? \(\s*<p[^>]*>\s*\{config\?\.held/, 'the "they show …" line is said about nothing');
 });

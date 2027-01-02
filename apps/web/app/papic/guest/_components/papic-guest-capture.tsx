@@ -248,6 +248,8 @@ function guestWindowRejectMessage(
 type Props = {
   /** 💌 Which example the story box shows (`storyExampleFor`): a first dance, a party, or a wake. */
   storyExample?: StoryExample;
+  /** 🏢 "the hosts" when the event's name is nobody's (`hostsSaidFor`); null = the name speaks for them. */
+  hostsSaid?: string | null;
   /** Carried, never printed: no casual greetings on a guest's screen (owner, DECISION_LOG 2026-09-30). */
   guestName: string;
   eventName: string;
@@ -498,6 +500,7 @@ export function PapicGuestCapture({
   faceTaggingWish = null,
   canKwento = false,
   storyExample = 'dance',
+  hostsSaid = null,
   capApplies: capAppliesAtOpen,
   poolLow: poolLowAtOpen = false,
   poolEmpty: poolEmptyAtOpen = false,
@@ -519,7 +522,9 @@ export function PapicGuestCapture({
   seatChallenges = null,
 }: Props) {
   /** 🎂 Who the shots go to: the person in a title like "Lola Rosa turns 80", else the event's own name. */
-  const hostsName = personInEventName(eventName) ?? eventName;
+  const memoriesOf = personInEventName(eventName) ?? eventName;
+  /** …and who features them: nobody in the name of a company party, so "the hosts" (`hostsSaidFor`). */
+  const hostsName = hostsSaid ?? memoriesOf;
   // 📷 Which lane this camera sends on, and the tag its shots carry: a guest's server-signed owner tag, or the
   // seat's claim token (the seat route resolves the seat from it under the claimer's own session).
   const lane: 'guest' | 'seat' = seat ? 'seat' : 'guest';
@@ -2271,7 +2276,7 @@ export function PapicGuestCapture({
     return (
       <CardFrame embedded={embedded} pad="py-10">
         <div data-camera-terms="" className="sn-rise sn-frame mx-auto w-full max-w-md p-6 text-ink">
-          <h1 className="text-sn-lg font-semibold">Your shots go to {hostsName}&rsquo;s Memories.</h1>
+          <h1 className="text-sn-lg font-semibold">Your shots go to {memoriesOf}&rsquo;s Memories.</h1>
           <p className="mt-1 text-sn-base text-ink/70">
             Keep it candid and kind.{' '}
             <a
@@ -2383,7 +2388,7 @@ export function PapicGuestCapture({
 
   // Hoisted before JSX so the sheet's `open` and its busy flag read the same phase.
   const isStorySending = kwentoPhase === 'story_sending';
-  const kwentoSay = kwentoWords(kwentoCelebrant(eventName), storyExample);
+  const kwentoSay = kwentoWords(kwentoCelebrant(eventName, hostsSaid), storyExample);
   const kwentoThumb = kwentoShotId ? (sessionShots.find((s) => s.id === kwentoShotId)?.url ?? null) : null;
 
   /* 🖼 My shots: this visit's (a shot still on the phone marked "waiting"), then

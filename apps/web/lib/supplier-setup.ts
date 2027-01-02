@@ -34,6 +34,7 @@ import { REQUIRED_DOC_COUNT } from '@/lib/vendor-verification';
 import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
 import type { TodayRowIcon } from '@/lib/supplier-today';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
+import { toFinishWords, type PublishRequirement } from '@/lib/service-publish-gate';
 
 /** At least this many service cards per service (owner 2026-10-28). */
 export const CARDS_PER_SERVICE = 3;
@@ -48,6 +49,19 @@ export type SetupCard = {
   title: string | null;
   pricePhp: number | null;
 };
+
+/**
+ * The card to finish: none of the shop's cards is on its page, and not one of them is complete. A complete card the
+ * shop keeps off its page still counts as made. `unmet` null = what it lacks could not be read: it opens, unnamed.
+ */
+export type UnfinishedCard = { id: string; unmet: readonly PublishRequirement[] | null };
+
+/** The one closest to done (the fewest things left); null when a card is live or complete, or there is none. */
+export function cardToFinish(cards: readonly { id: string; live: boolean; unmet: readonly PublishRequirement[] | null }[]): UnfinishedCard | null {
+  if (cards.some((c) => c.live || c.unmet?.length === 0)) return null;
+  const first = [...cards].sort((a, b) => (a.unmet?.length ?? 9) - (b.unmet?.length ?? 9))[0];
+  return first ? { id: first.id, unmet: first.unmet } : null;
+}
 
 export type OfferService = {
   service: string;
@@ -393,6 +407,7 @@ export function todaySetupRows(i: {
   const missing = i.checklist.filter((c) => !c.ok && c.key !== 'logo');
   const logo = i.checklist.find((c) => c.key === 'logo');
   const docs = step('documents');
+  const unfinished = i.rail.unfinishedCard ?? null;
   const docsSent = docs?.state === 'waiting';
   // The rail's own word for papers sent back (`buildFirstStepsRail`: rejected → "Send them again").
   const docsBack = docs?.state !== 'done' && !docsSent && docs?.cta === 'Send them again';
@@ -410,11 +425,11 @@ export function todaySetupRows(i: {
     { key: 'setup-logo', label: 'Add your logo', line: logo?.ok ? 'Done' : 'Clients see it on your page', href: SETUP_ROW_HREF.logo, icon: 'image', done: Boolean(logo?.ok), optional: false },
     {
       key: 'setup-card',
-      label: 'Make your first service card',
-      line: i.rail.serviceCount > 0 ? 'Done' : 'Pick a service, a price and one photo',
-      href: SETUP_ROW_HREF.card,
+      label: unfinished ? 'Finish your first service card' : 'Make your first service card',
+      line: unfinished ? toFinishWords(unfinished.unmet ?? []) || 'Open it to see what is left' : i.rail.serviceCount > 0 ? 'Done' : 'Pick a service, a price and one photo',
+      href: unfinished ? `/vendor-dashboard/services/${unfinished.id}` : SETUP_ROW_HREF.card,
       icon: 'tag',
-      done: i.rail.serviceCount > 0,
+      done: i.rail.serviceCount > 0 && !unfinished,
       optional: false,
     },
     {

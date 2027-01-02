@@ -100,6 +100,8 @@ export type VendorControlledLineItem = {
   source_kind: 'package' | 'service';
   label: string;
   amount_php: number;
+  /** What a listed price is for one of ("guest", "hour", the shop's own word). Absent = the price of the whole. */
+  per?: string;
   /** Vendor's name on this item — surfaced as a small badge in the UI */
   vendor_business_name: string;
 };
@@ -392,6 +394,13 @@ function noAgreedTotal(ev: EventVendorRow): boolean {
   );
 }
 
+/** A listed price that is for one guest, one hour or one of something, never for the whole event. */
+function listedPer(svc: { pricing_basis: string | null; unit_word: string | null }): string | undefined {
+  if (svc.pricing_basis === 'per_pax') return 'guest';
+  if (svc.pricing_basis === 'per_hour') return 'hour';
+  return svc.pricing_basis === 'per_unit' ? svc.unit_word?.trim() || 'unit' : undefined;
+}
+
 type PackagePart = { package_role?: string | null; event_vendor_package_id?: string | null };
 
 /** The row that carries a booked package's agreed total. One answer for the ledger, the event snapshot and the supplier's page. */
@@ -579,7 +588,7 @@ export async function buildVendorPricingLookup(
   if (serviceCandidates.length > 0) {
     const servicesRes = await supabase
       .from('vendor_services')
-      .select('vendor_service_id, vendor_profile_id, category, starting_price_php, is_active')
+      .select('vendor_service_id, vendor_profile_id, category, starting_price_php, is_active, pricing_basis, unit_word')
       .in(
         'vendor_profile_id',
         serviceCandidates.map((v) => v.marketplace_vendor_id as string),
@@ -592,6 +601,8 @@ export async function buildVendorPricingLookup(
         category: string;
         starting_price_php: number | null;
         is_active: boolean;
+        pricing_basis: string | null;
+        unit_word: string | null;
       };
       const services = (servicesRes.data ?? []) as ServiceRow[];
       // Build a (profile_id, category) → service map for O(1) lookup. A category
@@ -631,6 +642,7 @@ export async function buildVendorPricingLookup(
               source_kind: 'service',
               label: `Service fee — ${VENDOR_CATEGORY_LABEL[ev.category]}`,
               amount_php: Number(svc.starting_price_php),
+              per: listedPer(svc),
               vendor_business_name: vendorBusinessName,
             },
           ],

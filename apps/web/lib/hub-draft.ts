@@ -72,6 +72,7 @@
  *           Not a column: Apply REPLAYS them through the shipped march actions,
  *           in order. Free. Never Pro.
  */
+import { PARENT_NAMES_KEY, storedParentNamesOf, type ParentNames } from './parent-names';
 import { entourageWord, marchWord } from '@/lib/entourage-word';
 import { coverGroundIsPro } from './cover-scene';
 import { sanitizeStdFollowTheme } from './std-backgrounds';
@@ -1124,7 +1125,7 @@ export function sanitizeHubDraftEventValue(
       if (!isPlainObject(raw)) return undefined;
       const style = raw[HUB_DRAFT_PRINT_DETAILS_KEY];
       const pass = raw[HUB_DRAFT_PASS_DESIGN_KEY];
-      const out: Record<string, string | null> = {};
+      const out: Record<string, string | ParentNames | null> = {};
       if (typeof style === 'string' && (NAME_STYLES as readonly string[]).includes(style)) out[HUB_DRAFT_PRINT_DETAILS_KEY] = style;
       // ⏳ The opening line (owner 2026-10-08, "draft 1-3") — `parsePrintDetails`' own cleaning; empty = none.
       if (HUB_DRAFT_OPENING_LINE_KEY in raw) {
@@ -1134,6 +1135,8 @@ export function sanitizeHubDraftEventValue(
       }
       // 🎫 The ticket style — one of the three looks, else dropped (never repaired).
       if (typeof pass === 'string' && (PASS_CARD_DESIGNS as readonly string[]).includes(pass)) out[HUB_DRAFT_PASS_DESIGN_KEY] = pass;
+      // 👪 The parents' names, cleaned as they are read; no name left = none.
+      if (PARENT_NAMES_KEY in raw) out[PARENT_NAMES_KEY] = storedParentNamesOf(raw);
       return Object.keys(out).length > 0 ? out : undefined;
     }
   }
@@ -1749,7 +1752,7 @@ export type HubDraftItem =
 const asText = (v: unknown): string | null =>
   v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v);
 
-type PrintDetailsDraftKey = typeof HUB_DRAFT_PRINT_DETAILS_KEY | typeof HUB_DRAFT_PASS_DESIGN_KEY | typeof HUB_DRAFT_OPENING_LINE_KEY;
+type PrintDetailsDraftKey = typeof HUB_DRAFT_PRINT_DETAILS_KEY | typeof HUB_DRAFT_PASS_DESIGN_KEY | typeof HUB_DRAFT_OPENING_LINE_KEY | typeof PARENT_NAMES_KEY;
 
 /** One drafted `print_details` key, as the prints read it. */
 function printDetailsValue(v: unknown, key: PrintDetailsDraftKey): string {
@@ -1759,6 +1762,7 @@ function printDetailsValue(v: unknown, key: PrintDetailsDraftKey): string {
     const line = isPlainObject(v) ? v[HUB_DRAFT_OPENING_LINE_KEY] : null;
     return typeof line === 'string' ? line.replace(/\s+/g, ' ').trim().slice(0, HUB_DRAFT_OPENING_LINE_MAX) : '';
   }
+  if (key === PARENT_NAMES_KEY) return JSON.stringify(storedParentNamesOf(v));
   return passCardDesignFrom(isPlainObject(v) ? v[HUB_DRAFT_PASS_DESIGN_KEY] : undefined);
 }
 
@@ -1771,7 +1775,7 @@ export function printDetailsKeysChanged(
   next: unknown,
 ): PrintDetailsDraftKey[] {
   if (!isPlainObject(next)) return [];
-  return ([HUB_DRAFT_PRINT_DETAILS_KEY, HUB_DRAFT_PASS_DESIGN_KEY, HUB_DRAFT_OPENING_LINE_KEY] as const).filter(
+  return ([HUB_DRAFT_PRINT_DETAILS_KEY, HUB_DRAFT_PASS_DESIGN_KEY, HUB_DRAFT_OPENING_LINE_KEY, PARENT_NAMES_KEY] as const).filter(
     (key) => key in next && printDetailsValue(live, key) !== printDetailsValue(next, key),
   );
 }
@@ -3586,6 +3590,7 @@ export function hubDraftItemLabel(
       const pass = HUB_DRAFT_PASS_DESIGN_KEY in item.value;
       const name = HUB_DRAFT_PRINT_DETAILS_KEY in item.value;
       const opening = HUB_DRAFT_OPENING_LINE_KEY in item.value;
+      if (PARENT_NAMES_KEY in item.value) return pass || name || opening ? 'Your parents’ names and print settings' : 'Your parents’ names';
       if (opening && !pass && !name) return 'Your opening line';
       if (pass && !name) return opening ? 'Your ticket style and opening line' : 'Your ticket style';
       if (pass && name) return opening ? 'Your name style, ticket style and opening line' : 'Your name style and ticket style';

@@ -25,6 +25,7 @@
  * PURE. No I/O, no `server-only` — the Node test runner loads it, and so can a
  * client component that needs a piece's name.
  */
+import { PARENT_NAMES_KEY, storedParentNamesOf, type ParentNames } from './parent-names';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { knownEventDay } from '@/lib/event-date-words';
 import { TIME_TBA } from '@/lib/time-tba';
@@ -722,6 +723,8 @@ export function printProgram(
 export type PrintParent = { name: string; deceased: boolean; side: 'groom' | 'bride' };
 export type PrintDetails = {
   parents: PrintParent[];
+  /** 👪 A christening's parents, as typed (`lib/parent-names.ts`) — on the Invitation card, where a wedding's parents stand. */
+  parentNames?: ParentNames | null;
   openingLine: string | null;
   rsvpContact: string | null;
   giftLines: string[];
@@ -883,6 +886,8 @@ export type StoredPrintDetails = {
    * (`POST /api/hub-print/seating-fold`); read by the seating pack (`seating/print/route.ts`) and the Prints row.
    */
   seatingFold?: SeatingFold;
+  /** 👪 The parents' names as typed (`lib/parent-names.ts`, stored as `parent_names`). Carried by every writer. */
+  parentNames?: ParentNames;
 };
 
 /** Fold ▾ on the seating pack — the folds' home is `lib/print-seating-pack.ts` (`SEATING_FOLDS`), which re-exports this. */
@@ -1028,6 +1033,7 @@ export function parsePrintDetails(raw: unknown): StoredPrintDetails {
     const text = clean(c.text);
     if (text) rsvp = { kind: 'manual', text };
   }
+  const parentNames = storedParentNamesOf(r);
   return {
     openingLine: clean(r.opening_line, 240),
     rsvp,
@@ -1039,6 +1045,7 @@ export function parsePrintDetails(raw: unknown): StoredPrintDetails {
     nameStyle: nameStyleFrom(r.name_style),
     ...(r.day_poster && typeof r.day_poster === 'object' ? { dayPoster: parseDayPoster(r.day_poster) } : {}),
     ...(r.seating_fold === 'tent' || r.seating_fold === 'flat' ? { seatingFold: r.seating_fold } : {}),
+    ...(parentNames ? { parentNames } : {}),
   };
 }
 
@@ -1057,6 +1064,8 @@ export function serializePrintDetails(d: StoredPrintDetails): Record<string, unk
     ...(d.dayPoster ? { day_poster: serializeDayPoster(d.dayPoster) } : {}),
     // Only once Fold ▾ has been picked — likewise.
     ...(d.seatingFold ? { seating_fold: d.seatingFold } : {}),
+    // Only once a name was typed — likewise.
+    ...(d.parentNames ? { [PARENT_NAMES_KEY]: d.parentNames } : {}),
   };
 }
 

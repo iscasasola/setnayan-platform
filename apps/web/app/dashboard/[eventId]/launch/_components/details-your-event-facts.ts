@@ -29,7 +29,8 @@ const YOUR_EVENT_COLUMNS =
   'ceremony_type, secondary_ceremony_type, std_invitation_launch_date, ' +
   'std_film_ceremony_name, std_film_venue_name, std_film_venue_city, ceremony_venue_address, ' +
   'ceremony_venue_latitude, ceremony_venue_longitude, ' +
-  'venue_name, venue_address, venue_latitude, venue_longitude';
+  // 👪 The parents' names on a christening (`lib/parent-names.ts`).
+  'venue_name, venue_address, venue_latitude, venue_longitude, print_details';
 
 type Row = {
   event_type: string | null;
@@ -59,6 +60,7 @@ type Row = {
   venue_address: string | null;
   venue_latitude: number | string | null;
   venue_longitude: number | string | null;
+  print_details: unknown;
 };
 
 const coercePrecision = (v: unknown): EventDatePrecision | null =>
@@ -105,7 +107,8 @@ export async function readYourEventFacts({
   const row = { ...(rowRes.data as unknown as Row) };
   // 📍 …and the venues typed in the Maker (owner 2026-10-04: venues wait for Apply too).
   for (const c of [...HUB_DRAFT_FACT_COLUMNS, ...HUB_DRAFT_VENUE_COLUMNS]) {
-    if (drafted && c in drafted) (row as Record<string, unknown>)[c] = drafted[c];
+    // The draft holds only some keys of `print_details`: laid into the live ones, as the host's canvas does.
+    if (drafted && c in drafted) (row as Record<string, unknown>)[c] = c === 'print_details' ? { ...((row.print_details as object | null) ?? {}), ...((drafted[c] as object | null) ?? {}) } : drafted[c];
   }
   // …and the place's other column says the same (`overlayHubDraftEvent`).
   if (drafted && 'std_film_venue_name' in drafted) row.venue_name = row.std_film_venue_name || null;

@@ -53,6 +53,8 @@ export type HomeSettingsLink = {
   renderKey: string;
   /** 🪪 A seat id (`&person=`) — the sheet lands on that person's row in People with access. */
   person?: string | null;
+  /** 👪 The event's type names parents — the sheet's line says so. */
+  parents?: boolean;
 };
 
 /**
@@ -163,6 +165,7 @@ export function HomeCoverBand({
             landed={settingsLink?.landed ?? null}
             renderKey={settingsLink?.renderKey}
             helper={settingsHelper}
+            parents={settingsLink?.parents}
             top={card}
           />
         ) : null}

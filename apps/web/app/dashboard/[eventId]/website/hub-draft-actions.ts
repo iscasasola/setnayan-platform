@@ -70,6 +70,8 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { tellIfThePlacesChange } from '@/lib/place-moved.server';
 import { parsePrintDetails } from '@/lib/print-pieces';
+import { noteWithWhatWas } from '@/lib/parent-names-merge';
+import { PARENT_NAMES_KEY, storedParentNamesOf } from '@/lib/parent-names';
 import { updatePrintDetails } from '@/lib/print-details-write';
 import { updateJsonColumn, type JsonColumnClient } from '@/lib/update-json-column';
 import { SECTION_NAME_PREFIX, sanitizeDraftedSectionWords, type SectionNameKey } from '@/lib/role-names';
@@ -323,7 +325,7 @@ export async function hubDraftAction(
         : met.by === me
           ? twoScreensNoteFor({ self: true })
           : twoScreensNoteFor({ self: false, name: met.by ? await hostFirstName(eventId, met.by) : null });
-      const elsewhere = wrote.said?.moved && note ? { elsewhere: { merged: wrote.said.merged, clashed: wrote.said.clashed, note } } : {};
+      const elsewhere = wrote.said?.moved && note ? { elsewhere: { merged: wrote.said.merged, clashed: wrote.said.clashed, note: noteWithWhatWas(note, wrote.said.was) } } : {};
       /* ↺ The stamp of the state this save left — the Maker's journal keeps it beside the step (`lib/hub-draft-stamp.ts`). */
       const stamp = hubDraftStamp(written);
       /* ⚡ ONE RENDER PER SAVE, AND NOT THE WHOLE MAKER (owner 2026-09-28:
@@ -623,6 +625,8 @@ export async function hubDraftAction(
     /* ⏳ THE OPENING LINE (owner 2026-10-08, "draft 1-3"): drafted beside them, merged the same way. */
     const openingLineWrite =
       draftedPrint && 'opening_line' in draftedPrint ? parsePrintDetails({ opening_line: draftedPrint.opening_line }).openingLine : undefined;
+    /* 👪 THE PARENTS' NAMES (`lib/parent-names.ts`): merged the same way; no name left takes them off. */
+    const parentNamesWrite = draftedPrint && PARENT_NAMES_KEY in draftedPrint ? storedParentNamesOf(draftedPrint) : undefined;
     delete eventsPatch.print_details;
     /* ⏳ REPLY BY (owner 2026-10-08, "draft 1-3") leaves the session update too: its live writer
        (`updatePaxSettings`) writes it through the admin client, after the host check — Apply does the
@@ -769,7 +773,7 @@ export async function hubDraftAction(
       await revalidateMarch(eventId);
       for (const path of [`/dashboard/${eventId}/prints`, `/dashboard/${eventId}/studio/mood-board`, `/dashboard/${eventId}/invitation`]) revalidatePath(path);
     }
-    if (nameStyleWrite !== undefined || passDesignWrite !== undefined || openingLineWrite !== undefined) {
+    if (nameStyleWrite !== undefined || passDesignWrite !== undefined || openingLineWrite !== undefined || parentNamesWrite !== undefined) {
       // 👥 Applied to print_details as it is when the write lands (lib/print-details-write.ts) — never a copy read
       // earlier, which a menu or a poster photo saved meanwhile may already have passed. A row-count proof inside.
       const pd = await updatePrintDetails(createAdminClient(), eventId, (now) => ({
@@ -777,6 +781,7 @@ export async function hubDraftAction(
         ...(nameStyleWrite !== undefined ? { nameStyle: nameStyleWrite } : {}),
         ...(passDesignWrite !== undefined ? { passDesign: passDesignWrite } : {}),
         ...(openingLineWrite !== undefined ? { openingLine: openingLineWrite } : {}),
+        ...(parentNamesWrite !== undefined ? { parentNames: parentNamesWrite ?? undefined } : {}),
       }));
       if (!pd.ok) {
         return { ok: false, intent, error: 'Some changes could not be applied. Tap Done again to finish.' };

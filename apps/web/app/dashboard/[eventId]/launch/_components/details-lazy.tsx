@@ -93,6 +93,8 @@ export const ChangedSincePrinted = dynamic(() => import(/* webpackChunkName: "ma
 export const NamesEditor = dynamic(() => import(/* webpackChunkName: "maker-details" */ './details-your-event').then((m) => m.NamesEditor), { loading: SlotRows });
 // 🔤 Name style ▾ (owner 2026-09-30) — under the Names, the same file, the same chunk.
 export const NameStylePicker = dynamic(() => import(/* webpackChunkName: "maker-details" */ './details-your-event').then((m) => m.NameStylePicker), { loading: SlotRows });
+// 👪 The parents' names of a christening — under the Name, the same file, the same chunk.
+export const ParentNamesEditor = dynamic(() => import(/* webpackChunkName: "maker-details" */ './details-your-event').then((m) => m.ParentNamesEditor), { loading: SlotRows });
 export const OneNameEditor = dynamic(() => import(/* webpackChunkName: "maker-details" */ './details-your-event').then((m) => m.OneNameEditor), { loading: SlotRows });
 export const DateEditor = dynamic(() => import(/* webpackChunkName: "maker-details" */ './details-your-event').then((m) => m.DateEditor), { loading: SlotRows });
 export const DateBody = dynamic(() => import(/* webpackChunkName: "maker-details" */ './details-your-event').then((m) => m.DateBody), { loading: SlotFill });

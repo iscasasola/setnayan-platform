@@ -1,3 +1,4 @@
+import { hasParentNames } from '@/lib/details-your-event';
 import { knownEventDay } from '@/lib/event-date-words';
 import 'server-only';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
@@ -65,7 +66,7 @@ export async function readHomeHubCard(supabase: SupabaseClient, eventId: string)
     supabase
       .from('events')
       .select(
-        `slug, landing_page_visibility, timezone, event_type, website_open_browse, gifts_on, venue_name, venue_address, love_story, special_message, what_to_bring, our_photos, ${EVENT_CLOCK_COLUMNS}`,
+        `slug, landing_page_visibility, timezone, event_type, website_open_browse, gifts_on, venue_name, venue_address, love_story, special_message, what_to_bring, our_photos, print_details, ${EVENT_CLOCK_COLUMNS}`,
       )
       .eq('event_id', eventId)
       .maybeSingle(),
@@ -123,7 +124,7 @@ export async function readHomeHubCard(supabase: SupabaseClient, eventId: string)
       content,
       solemn: words.solemn,
       countdownPast: countdownMs !== null && countdownMs <= Date.now(),
-      hasEntourage: entourage === null ? true : entourage > 0,
+      hasEntourage: entourage === null ? true : entourage > 0 || hasParentNames(profile.roleSetKey, (drafted as { print_details?: unknown }).print_details),
       giftsOff: (drafted as { gifts_on?: boolean | null }).gifts_on === false,
       giftsMode: profileSetup(profile).giftsMode,
     });

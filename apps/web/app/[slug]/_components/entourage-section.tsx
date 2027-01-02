@@ -43,7 +43,7 @@ import { MineName, YourPlaceLine, anchorOnce, entourageMeOf, type EntourageMe } 
  * two drawings — `stacked` (default) or `inline` ("Candle: names").
  */
 /** 📏 A4-B05 (c): 24 px (the house 24 step) above the section, on the host/stranger tree only (`gapAbove`). */
-const ENTOURAGE_GAP_ABOVE = { marginTop: '1.5rem' } as const;
+export const ENTOURAGE_GAP_ABOVE = { marginTop: '1.5rem' } as const;
 
 export function EntourageSection({
   groups,

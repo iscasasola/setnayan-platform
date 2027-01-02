@@ -67,7 +67,7 @@ export function applyGuestBlockChange(blocks: readonly RunOfShowBlock[], change:
   };
   // The common change — an advance — keeps the line where it was (ties keep the read's sort_order).
   const at = blocks.findIndex((b) => b.block_id === id);
-  if (at >= 0 && blocks[at]!.start_at === startAt) return blocks.map((b, i) => (i === at ? next : b));
+  if (at >= 0 && blocks[at]!.start_at === startAt) return blocks.map((b, i) => (i === at ? { ...next, ...(b.before_event_day ? { before_event_day: b.before_event_day } : {}) } : b));
   const others = blocks.filter((b) => b.block_id !== id);
   // Otherwise in the program's order — the order the fenced read returns (start_at, then sort_order).
   return [...others, next].sort(byProgramOrder);

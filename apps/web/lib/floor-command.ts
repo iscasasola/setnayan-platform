@@ -24,7 +24,7 @@
  */
 
 import type { RunOfShowBlock, RunState } from './run-of-show';
-import { deriveRunOfShow } from './run-of-show';
+import { dayWentPast, deriveRunOfShow } from './run-of-show';
 import { DELEGATE_AREA_LABEL, areaChoices, type DelegateArea } from './delegate-areas';
 import { MAX_RETIME_MINUTES } from './schedule-ros';
 import { parsePapicTagScan } from './papic-tag';
@@ -75,9 +75,9 @@ export function nextAdvanceAction(
 }
 
 /** Blocks that still have to happen — the "N left" readout. */
-export function remainingBlockCount(blocks: readonly RunOfShowBlock[]): number {
+export function remainingBlockCount(blocks: readonly RunOfShowBlock[], now: Date = new Date()): number {
   // A skipped part is not left to do (Change the schedule › Skip) — the same "over" as done.
-  return blocks.filter((b) => b.run_state !== ('done' satisfies RunState) && b.run_state !== ('skipped' satisfies RunState)).length;
+  return blocks.filter((b) => b.run_state !== ('done' satisfies RunState) && b.run_state !== ('skipped' satisfies RunState) && !dayWentPast(b, now)).length;
 }
 
 // ─── 2. Pushing the schedule ───────────────────────────────────────────────
@@ -372,7 +372,7 @@ export function buildFloorCommand(input: {
     schedule: {
       ...schedule,
       action,
-      remaining: remainingBlockCount(input.blocks),
+      remaining: remainingBlockCount(input.blocks, now),
       driftMinutes: state.driftMinutes,
     },
     seatFinder: seatPanel,

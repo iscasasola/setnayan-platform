@@ -96,7 +96,12 @@ export function waysFollowTheCards(now: QuoteWays, before: QuoteWays, after: Quo
 
 /** A way was chosen that needs a number nobody typed: the one sentence to show, or null. */
 export function wayLacksItsNumber(w: QuoteWays): string | null {
-  if (w.crew.mode && w.crew.mode !== 'included' && !(w.crew.size > 0 && w.crew.perHeadPhp > 0)) return 'Crew meal: type how many crew and how much per head.';
+  if (w.crew.mode && w.crew.mode !== 'included') {
+    const [crew, head] = [w.crew.size > 0, w.crew.perHeadPhp > 0];
+    if (!crew && !head) return 'Crew meal: type how many crew and how much per head.';
+    if (!head) return 'Crew meal: type how much per head.';
+    if (!crew) return 'Crew meal: type how many crew.';
+  }
   if (w.transport.mode === 'flat' && !(w.transport.flatPhp > 0)) return 'Transport: type the fee.';
   return null;
 }

@@ -124,7 +124,7 @@ after(async () => {
   await db.exec('ROLLBACK').catch(() => {});
 });
 
-test('gift records: corrected by the seats that change the ways to give, and by no other', async () => {
+test('gift records: corrected by the hosts and a coordinator with Budget, and by no other', async () => {
   for (const x of GIFTS) {
     for (const who of ['host', 'coordinator']) assert.deepEqual(await does(who, x), everything(x), `${who} · ${x.set}`);
     for (const who of [...SEATS.map((s) => s[0]).filter((w) => w !== 'coordinator'), 'owner', 'invited', 'guest']) assert.deepEqual(await does(who, x), [], `${who} · ${x.set}`);
@@ -209,13 +209,13 @@ test('who added a way to give and who last changed it is kept by the database, w
     await setAuthUid(db, null);
     return v;
   };
-  const m = (await as('coordinator', `INSERT INTO public.event_egift_methods (event_id, method_kind, label, handle, created_by_user_id) VALUES ('${event}', 'gcash', 'GCash', '0917', '${uid.host}') RETURNING egift_method_id AS v`))!;
+  const m = (await as('host', `INSERT INTO public.event_egift_methods (event_id, method_kind, label, handle, created_by_user_id) VALUES ('${event}', 'gcash', 'GCash', '0917', '${uid.coordinator}') RETURNING egift_method_id AS v`))!;
   const stamp = async () => (await db.query<{ a: string | null; at: boolean; c: string | null; ct: boolean }>(`SELECT added_by_user_id a, added_at IS NOT NULL at, changed_by_user_id c, changed_at IS NOT NULL ct FROM public.event_egift_method_stamps WHERE egift_method_id = $1`, [m])).rows[0];
-  assert.deepEqual(await stamp(), { a: uid.coordinator, at: true, c: null, ct: false });
+  assert.deepEqual(await stamp(), { a: uid.host, at: true, c: null, ct: false });
   await as('host', `UPDATE public.event_egift_methods SET sort_order = 4 WHERE egift_method_id = '${m}' RETURNING 1 AS v`);
-  assert.deepEqual(await stamp(), { a: uid.coordinator, at: true, c: null, ct: false }, 'the order is no change');
+  assert.deepEqual(await stamp(), { a: uid.host, at: true, c: null, ct: false }, 'the order is no change');
   await as('host', `UPDATE public.event_egift_methods SET handle = '0999' WHERE egift_method_id = '${m}' RETURNING 1 AS v`);
-  assert.deepEqual(await stamp(), { a: uid.coordinator, at: true, c: uid.host, ct: true });
+  assert.deepEqual(await stamp(), { a: uid.host, at: true, c: uid.host, ct: true });
   for (const role of ['anon', 'authenticated']) {
     await setAuthUid(db, role === 'anon' ? null : uid.host!);
     await db.exec(`SAVEPOINT r; SET LOCAL ROLE ${role}`);
@@ -224,7 +224,7 @@ test('who added a way to give and who last changed it is kept by the database, w
   }
   await setAuthUid(db, null);
   // An account that leaves is let go of; the method stays.
-  await db.query(`DELETE FROM auth.users WHERE id = $1`, [uid.coordinator]).then(
+  await db.query(`DELETE FROM auth.users WHERE id = $1`, [uid.host]).then(
     async () => assert.equal((await stamp())!.a, null),
     () => assert.fail('an account could not leave'),
   );

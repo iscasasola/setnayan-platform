@@ -17,6 +17,7 @@
  * 👆 `pressed`: the guest already pressed this on the page before (`withAddPhonePhotos`), so it opens by itself, once.
  */
 
+import { personInEventName } from '@/lib/person-in-event-name';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ImagePlus } from 'lucide-react';
@@ -122,7 +123,7 @@ export function AddPhonePhotosDoor({
       {asking && !accepted ? (
         <div data-add-phone-photos-terms="" className="space-y-2">
           <p className="text-sn-base text-ink/80">
-            Your photos go to {eventName}&rsquo;s Memories. Keep it candid and kind.{' '}
+            Your photos go to {personInEventName(eventName) ?? eventName}&rsquo;s Memories. Keep it candid and kind.{' '}
             <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-mulberry underline underline-offset-2">
               Terms
             </a>

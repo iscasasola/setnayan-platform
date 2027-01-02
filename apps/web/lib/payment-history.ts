@@ -115,7 +115,7 @@ export function paymentHistory(args: {
       sentence:
         viewer === 'couple'
           ? `We couldn't load your payments to ${otherName}, so what you have already paid isn't shown. Refresh to try again.`
-          : `We couldn't load this booking's payments, so what the couple has already paid isn't shown. Refresh to try again.`,
+          : `We couldn't load this booking's payments, so what the hosts have already paid isn't shown. Refresh to try again.`,
     };
   }
   if (rowsOrNull.length === 0) {
@@ -124,7 +124,7 @@ export function paymentHistory(args: {
       sentence:
         viewer === 'couple'
           ? `No payments recorded yet for ${otherName.replace(/\.$/, '')}.`
-          : 'The couple has recorded no payments yet.',
+          : 'The hosts have recorded no payments yet.',
     };
   }
 

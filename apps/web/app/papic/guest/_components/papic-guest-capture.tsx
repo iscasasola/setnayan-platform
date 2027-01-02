@@ -1,5 +1,6 @@
 'use client';
 
+import { personInEventName } from '@/lib/person-in-event-name';
 import { EVENT_PUT_AWAY_CAPTURE_COPY } from '@/lib/event-accepts-captures-rule';
 import { DEFAULT_EVENT_POOL_CONFIG } from '@/lib/papic-event-pool';
 import {
@@ -100,6 +101,7 @@ import {
   kwentoInviteOpened,
   kwentoStorySent,
   kwentoWords,
+  type StoryExample,
   type KwentoInviteMemory,
 } from '@/lib/kwento-invite';
 import { Ghost } from '@/components/skeletons';
@@ -244,6 +246,8 @@ function guestWindowRejectMessage(
 // guest records AND consents to their own clip).
 
 type Props = {
+  /** 💌 Which example the story box shows (`storyExampleFor`): a first dance, a party, or a wake. */
+  storyExample?: StoryExample;
   /** Carried, never printed: no casual greetings on a guest's screen (owner, DECISION_LOG 2026-09-30). */
   guestName: string;
   eventName: string;
@@ -493,6 +497,7 @@ export function PapicGuestCapture({
   needsFaceEnroll = false,
   faceTaggingWish = null,
   canKwento = false,
+  storyExample = 'dance',
   capApplies: capAppliesAtOpen,
   poolLow: poolLowAtOpen = false,
   poolEmpty: poolEmptyAtOpen = false,
@@ -513,6 +518,8 @@ export function PapicGuestCapture({
   seat = null,
   seatChallenges = null,
 }: Props) {
+  /** 🎂 Who the shots go to: the person in a title like "Lola Rosa turns 80", else the event's own name. */
+  const hostsName = personInEventName(eventName) ?? eventName;
   // 📷 Which lane this camera sends on, and the tag its shots carry: a guest's server-signed owner tag, or the
   // seat's claim token (the seat route resolves the seat from it under the claimer's own session).
   const lane: 'guest' | 'seat' = seat ? 'seat' : 'guest';
@@ -2264,7 +2271,7 @@ export function PapicGuestCapture({
     return (
       <CardFrame embedded={embedded} pad="py-10">
         <div data-camera-terms="" className="sn-rise sn-frame mx-auto w-full max-w-md p-6 text-ink">
-          <h1 className="text-sn-lg font-semibold">Your shots go to {eventName}&rsquo;s Memories.</h1>
+          <h1 className="text-sn-lg font-semibold">Your shots go to {hostsName}&rsquo;s Memories.</h1>
           <p className="mt-1 text-sn-base text-ink/70">
             Keep it candid and kind.{' '}
             <a
@@ -2295,7 +2302,7 @@ export function PapicGuestCapture({
           {seat ? null : (
             <div className="mt-3 flex items-center justify-between gap-3" data-camera-share-switch="">
               <span id="papic-feature-label" className="text-sn-base text-ink/80">
-                Let {eventName} feature my shots
+                Let {hostsName} feature my shots
               </span>
               <button
                 type="button"
@@ -2376,7 +2383,7 @@ export function PapicGuestCapture({
 
   // Hoisted before JSX so the sheet's `open` and its busy flag read the same phase.
   const isStorySending = kwentoPhase === 'story_sending';
-  const kwentoSay = kwentoWords(kwentoCelebrant(eventName));
+  const kwentoSay = kwentoWords(kwentoCelebrant(eventName), storyExample);
   const kwentoThumb = kwentoShotId ? (sessionShots.find((s) => s.id === kwentoShotId)?.url ?? null) : null;
 
   /* 🖼 My shots: this visit's (a shot still on the phone marked "waiting"), then
@@ -2688,7 +2695,7 @@ export function PapicGuestCapture({
                 <span className="block truncate text-sn-sm text-cream/70">{kwentoSay.inviteSub}</span>
               </span>
             </button>
-            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={dismissKwento} className="flex-none" />
+            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={dismissKwento} className="flex-none !text-cream" />
           </div>
         ) : null}
         </div>
@@ -2984,7 +2991,7 @@ export function PapicGuestCapture({
         onGrid={toggleGrid}
         flash={torchOk ? flash : null}
         onFlash={setFlash}
-        feature={seat ? null : { hosts: eventName, share: sharePublicly, unread: shareChoice === 'unread' && share === false, onSaved: setShare }}
+        feature={seat ? null : { hosts: hostsName, share: sharePublicly, unread: shareChoice === 'unread' && share === false, onSaved: setShare }}
       />
 
       {/* 💌 THE KWENTO COMPOSER — the shared Sheet, at half; Send is the one main button, inside the box. */}
@@ -3015,7 +3022,7 @@ export function PapicGuestCapture({
                 rows={3}
                 aria-label={kwentoSay.sheetTitle}
                 placeholder={kwentoSay.placeholder}
-                className="input-field w-full resize-none pb-12 pr-14"
+                className="input-field h-auto w-full resize-none pb-12 pr-14 pt-2"
               />
               <ActionButton
                 tone="brand"

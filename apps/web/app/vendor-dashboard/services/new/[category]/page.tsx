@@ -225,7 +225,7 @@ export default async function NewServicePage({
             </span>{' '}
             — they added you to their{' '}
             <span className="font-semibold text-ink">{kindLabel(cat)}</span>{' '}
-            plan. Saving links it straight to their wedding.
+            plan. Saving links it straight to their event.
           </p>
         </div>
       ) : null}

@@ -39,7 +39,7 @@
  * original casing.
  */
 
-import { ROLE_LABELS, type GuestGroupCategory, type GuestRole, type GuestSide } from './guests';
+import { EIGHTEENS, ROLE_LABELS, type GuestGroupCategory, type GuestRole, type GuestSide } from './guests';
 import { parsePersonName } from './person-name-parse';
 import type { RoleNames } from './role-names';
 
@@ -92,6 +92,8 @@ function wordsForRole(role: GuestRole, names: RoleNames | null | undefined): [ow
   if (mine?.one) own.add(compact(mine.one));
   if (mine?.many) own.add(compact(mine.many));
   const parts = new Set<string>();
+  const eighteen = EIGHTEENS[role];
+  if (eighteen) own.add(compact(eighteen.one)); // "+Rose", "+Roses"
   for (const m of label.matchAll(/\(([^)]*)\)/g)) parts.add(compact(m[1] ?? ''));
   for (const half of bare.split('/')) parts.add(compact(half));
   own.delete('');
@@ -154,12 +156,17 @@ function sponsorWord(typed: string, offeredRoles: readonly GuestRole[]): GuestRo
 export function sponsorRoleOf(word: string, offeredRoles: readonly GuestRole[]): GuestRole | null {
   const lw = word.toLowerCase();
   const role: GuestRole | null = lw === 'ninang' ? 'principal_sponsor_ninang' : lw === 'ninong' || lw === 'sponsor' ? 'principal_sponsor_ninong' : null;
-  return role && offeredRoles.includes(role) ? role : null;
+  if (role && offeredRoles.includes(role)) return role;
+  // A christening's own godparents ("sponsor" is a wedding's word and stays one).
+  const own: GuestRole | null = lw === 'ninong' || lw === 'ninang' ? lw : null;
+  return own && offeredRoles.includes(own) ? own : null;
 }
 
 /** Every role a draft can be given — used when a caller does not say which roles its event offers (the server still
  *  validates the hint against the event's set, `runAddSingleGuest`). */
-const ALL_ROLES = Object.keys(ROLE_LABELS) as GuestRole[];
+const ALL_ROLES = (Object.keys(ROLE_LABELS) as GuestRole[])
+  // A christening's own two share their word with a wedding's sponsors, and no event offers both pairs.
+  .filter((r) => r !== 'ninong' && r !== 'ninang');
 
 /**
  * Parse a raw capture-bar line into a structured guest draft.

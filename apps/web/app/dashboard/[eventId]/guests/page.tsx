@@ -192,6 +192,11 @@ const ALL_VIEW_FILTERS: { key: string; label: string }[] = [
   { key: 'secondary_sponsors', label: ROLE_GROUP_LABELS.secondary_sponsors },
   { key: 'bearers_flower_girl', label: ROLE_GROUP_LABELS.bearers_flower_girl },
   { key: 'officiants', label: ROLE_GROUP_LABELS.officiants },
+  { key: 'debut_escorts', label: ROLE_GROUP_LABELS.debut_escorts },
+  { key: 'debut_roses', label: ROLE_GROUP_LABELS.debut_roses },
+  { key: 'debut_candles', label: ROLE_GROUP_LABELS.debut_candles },
+  { key: 'debut_treasures', label: ROLE_GROUP_LABELS.debut_treasures },
+  { key: 'godparents', label: ROLE_GROUP_LABELS.godparents },
 ];
 
 // The Catholic-Filipino role filters that have no Nikah equivalent. Keep the

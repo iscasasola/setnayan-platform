@@ -50,6 +50,7 @@ import { ReadFailedNote } from '../../../../_components/set-two/read-failed';
 import { EventHubBar, EventHubCounts } from './event-hub-bar';
 import { FloorClock } from './floor-clock';
 import { DayRunOfShow } from './day-run-of-show';
+import { DayProgram } from './day-program';
 
 /**
  * THE EVENT DAY — the Hub console beside its tools, in the November look (owner-approved 21 Nov 2026, supplier pages
@@ -198,7 +199,7 @@ export function EventDayBody({
     </>
   );
 
-  return (
+  const page = (
     <PartPage column="mx-auto w-full tab:max-w-5xl" mark="event-day">
       <div data-event-hub-view={view}>
         <EventHubBar {...bar} />
@@ -308,4 +309,6 @@ export function EventDayBody({
       </div>
     </PartPage>
   );
+  // The tiles, the clock and the card read one program, told of every start. An unread one is never drawn as empty.
+  return programUnread ? page : <DayProgram eventId={eventId} blocks={blocks}>{page}</DayProgram>;
 }

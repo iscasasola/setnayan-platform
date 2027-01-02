@@ -58,7 +58,7 @@ import type { EventYouRun } from '@/lib/events-you-run';
 import { isCoordinatorP3Enabled, fetchLatestBroadcasts } from '@/lib/coordinator-broadcasts-server';
 import { deriveRunOfShow } from '@/lib/run-of-show';
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
-import { formatWallClock } from '@/lib/schedule-datetime-local';
+import { programTiles } from '@/lib/day-program-tiles';
 import { EVENT_CLOCK_COLUMNS, clockPartOpen } from '@/lib/event-clock';
 import { eventClockOf } from '@/lib/event-clock.server';
 
@@ -398,11 +398,11 @@ export default async function VendorOnTheDayLivePage({
     readMyDeskDoorParts(eventId, user.id).catch(() => null),
   ]);
   const run = runEvents.find((e) => e.eventId === eventId) ?? null;
-  const ros = deriveRunOfShow(blocks, new Date(), DEFAULT_EVENT_TZ);
+  const tiles = programTiles(deriveRunOfShow(blocks, new Date(), DEFAULT_EVENT_TZ));
   const dayWords = hubDayWords(booking.bookedDate);
   const counts = [
-    { key: 'now', value: ros.current ? formatWallClock(ros.current.start_at) || '—' : '—', word: ros.current ? `now · ${ros.current.label}` : 'now', href: '#schedule', hot: true },
-    { key: 'next', value: ros.next ? formatWallClock(ros.next.start_at) || '—' : '—', word: ros.next ? `next · ${ros.next.label}` : 'next', href: '#schedule' },
+    { key: 'now', ...tiles.now, href: '#schedule', hot: true },
+    { key: 'next', ...tiles.next, href: '#schedule' },
     { key: 'coming', value: brief ? `${formatCount(attending)}/${formatCount(invited)}` : '—', word: brief ? 'coming (RSVP)' : 'couldn’t load' },
   ];
   const recent =

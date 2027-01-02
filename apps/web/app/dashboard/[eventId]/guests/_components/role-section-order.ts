@@ -20,6 +20,11 @@ const SECTION_CONFIG: {
   { group: 'secondary_sponsors', label: ROLE_GROUP_LABELS.secondary_sponsors },
   { group: 'bearers_flower_girl', label: ROLE_GROUP_LABELS.bearers_flower_girl },
   { group: 'officiants', label: ROLE_GROUP_LABELS.officiants },
+  { group: 'debut_escorts', label: ROLE_GROUP_LABELS.debut_escorts },
+  { group: 'debut_roses', label: ROLE_GROUP_LABELS.debut_roses },
+  { group: 'debut_candles', label: ROLE_GROUP_LABELS.debut_candles },
+  { group: 'debut_treasures', label: ROLE_GROUP_LABELS.debut_treasures },
+  { group: 'godparents', label: ROLE_GROUP_LABELS.godparents },
   { group: 'guest', label: 'Guests' },
 ];
 

@@ -87,6 +87,7 @@ import {
   guestInitials,
   guestRoleLabel,
   RSVP_LIST_WORDS,
+  EIGHTEEN,
   guestStatusWords,
   guestStatusOption,
   RSVP_ROW_WORDS,
@@ -2351,7 +2352,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
                 <span className={styles.lab}>{sec.label}</span>
                 {/* "BRIDE & GROOM  2" — a plain count after the label, no dot (drawing v4 § 1). */}
                 <span className={styles.n}>
-                  <Count value={sec.guests.length} id={`gs-n-${sec.key}`} />
+                  <Count value={sec.ofEighteen ?? sec.guests.length} id={`gs-n-${sec.key}`} />
+                  {sec.ofEighteen !== undefined && sec.ofEighteen <= EIGHTEEN ? ` of ${formatCount(EIGHTEEN)}` : null}
                 </span>
                 {selectMode ? (
                   <span className={styles.note}>

@@ -128,7 +128,8 @@ test('(2) the mapping is a property: a group that prints a section’s words, or
       if (isMarchOnlyGroup(key)) continue;
       const sectionWords = sectionUsualHeading(key)!;
       const inRoles = rolesOf(key, false);
-      const prints = usual.toLowerCase().includes(sectionWords.toLowerCase());
+      // A whole word: "Godparents" does not print the "Parents" section.
+      const prints = new RegExp(`\\b${sectionWords.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(usual);
       const same = roles.length > 0 && roles.length === inRoles.length && roles.every((r) => inRoles.includes(r));
       if (prints || same) assert.ok(mapped.has(key), `${group} ("${usual}") ${prints ? 'prints' : 'holds exactly'} the "${sectionWords}" section, but does not take its word`);
     }

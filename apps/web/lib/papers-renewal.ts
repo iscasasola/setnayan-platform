@@ -436,6 +436,12 @@ export function seedRenewalDraft(
   return out;
 }
 
+/** The day the paper before it ended, as a renewal keeps it on a place; null when it asks for none, or doesn't know. */
+export function renewalEndedOn(raw: unknown): string | null {
+  const mark = (raw as { renewal?: { ended_on?: unknown } | null } | null | undefined)?.renewal;
+  return typeof mark?.ended_on === 'string' ? mark.ended_on : null;
+}
+
 /** The standing of one slot in a renewal draft, or null when the slot is not part of a renewal. */
 export function paperStanding(slot: RenewalSlotKey, raw: unknown, renewing: boolean): PaperStanding | null {
   if (!renewing || !raw || typeof raw !== 'object') return null;

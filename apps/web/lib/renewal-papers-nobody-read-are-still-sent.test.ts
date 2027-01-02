@@ -6,7 +6,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileUnread, mergeIntake, removeFiledPaper, type PageRead } from './paper-intake';
-import { paperStanding, renewalReadyToSend, seedRenewalDraft } from './papers-renewal';
+import { readFileSync } from 'node:fs';
+import { paperStanding, renewalEndedOn, renewalReadyToSend, seedRenewalDraft } from './papers-renewal';
 import { countCompleteRequiredSlots, markSentBack, seedDraftAfterSendBack, sentBackOf, type DocUpload } from './vendor-verification';
 import { planPapersHold, type HoldRow } from './papers-hold';
 import type { ModelPaperRead } from './verification-paper-read';
@@ -70,6 +71,9 @@ test('sent back: the row says the team’s reason, and last year’s permit stil
   const next = seedDraftAfterSendBack(markSentBack(sent as never, ['mayors_permit'], 'The seal is cut off.', EVENING)) as Record<string, unknown>;
   assert.equal(sentBackOf(next.mayors_permit as DocUpload)?.reason, 'The seal is cut off.');
   assert.equal(paperStanding('mayors_permit', next.mayors_permit, true), null);
+  // So the page doesn't say "We accept last year's permit" beside it.
+  assert.equal(renewalEndedOn(next.mayors_permit), '2026-12-31');
+  assert.match(readFileSync('app/vendor-dashboard/shop/_components/paper-upload-place.tsx', 'utf8'), /!standing && !asksForNew && !locked && lastYearsPermitMonth/);
   assert.equal(countCompleteRequiredSlots(next as never), 3);
   const again = mergeIntake(next, [{ ...unread('old-permit'), model: model('lgu', '2026-12-31') }], { ...ctx, nowIso: '2027-01-20T02:00:00Z', todayManila: '2027-01-20' });
   assert.equal(again.reports[0]!.outcome, 'expired');

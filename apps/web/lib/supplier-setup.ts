@@ -30,6 +30,7 @@ import type { FirstStepsRail } from '@/lib/vendor-first-steps';
 import type { TourKey } from '@/lib/tours';
 import { DETAILS_CHECKLIST_KEYS } from '@/lib/supplier-details';
 import { formatCount } from '@/lib/format-number';
+import { routes } from '@/lib/routes';
 import { REQUIRED_DOC_COUNT } from '@/lib/vendor-verification';
 import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
 import type { TodayRowIcon } from '@/lib/supplier-today';
@@ -411,10 +412,10 @@ export function todaySetupRows(i: {
   const logo = i.checklist.find((c) => c.key === 'logo');
   const docs = step('documents');
   const unfinished = i.rail.unfinishedCard ?? null;
-  const cardHref = unfinished ? `/vendor-dashboard/services/${unfinished.id}` : SETUP_ROW_HREF.card;
+  const cardHref = unfinished ? routes.vendorDashboard.serviceCard(unfinished.id) : SETUP_ROW_HREF.card;
   const cardDone = i.rail.serviceCount > 0 && !unfinished;
   const cardWaits = !cardDone && pageIsHeld(cardHref, i.hold ?? null);
-  const detailsHref = `/vendor-dashboard/profile#${detailsFoldOf(missing[0]?.key ?? 'business_name')}`;
+  const detailsHref = `${routes.vendorDashboard.profile()}#${detailsFoldOf(missing[0]?.key ?? 'business_name')}`;
   const docsSent = docs?.state === 'waiting';
   // The rail's own word for papers sent back (`buildFirstStepsRail`: rejected → "Send them again").
   const docsBack = docs?.state !== 'done' && !docsSent && docs?.cta === 'Send them again';

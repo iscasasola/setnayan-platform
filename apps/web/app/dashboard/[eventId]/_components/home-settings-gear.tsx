@@ -5,7 +5,7 @@ import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import { FoldRowsSkeleton } from '@/components/skeletons';
 import { MAKER_REFRESH_EVENT } from '@/lib/maker-refresh';
 import { layerHolder } from '@/lib/use-back-closes';
-import { HOME_HELPER_SHEET } from '@/lib/menu-settings';
+import { HOME_HELPER_SHEET, HOME_PARENTS_LINE, SETTINGS_ENTRY } from '@/lib/menu-settings';
 import { OWN_READ } from '@/lib/own-read';
 import type { EventSettingsResult } from './open-event-settings';
 
@@ -88,6 +88,7 @@ export function HomeSettingsGear({
   landed = null,
   renderKey,
   helper = false,
+  parents = false,
   top = false,
 }: {
   eventId: string;
@@ -105,6 +106,8 @@ export function HomeSettingsGear({
   renderKey?: string;
   /** 🪪 A helper's ⚙ (owner 2026-10-31): the same sheet, holding only "Your access" — its line says so. */
   helper?: boolean;
+  /** 👪 The event's type names parents: the line under the title names them too. */
+  parents?: boolean;
   /** 🎴 The event card's seat — by the name at rest, the pinned line once stuck (Home redraw 2026-11-02). */
   top?: boolean;
 }) {
@@ -237,7 +240,7 @@ export function HomeSettingsGear({
          line once the card has stuck — the same ONE mount, only its seat moves. */
       className={`absolute right-4 inline-flex sm:right-6 lg:right-8 ${top ? 'top-[18px] group-data-[collapsed]/cover:bottom-1 group-data-[collapsed]/cover:top-auto' : 'bottom-1'}`}
     >
-      <MenuSettingsButton menu="home" open={open} onOpenChange={setOpen} cover line={helper ? HOME_HELPER_SHEET : undefined}>
+      <MenuSettingsButton menu="home" open={open} onOpenChange={setOpen} cover line={helper ? HOME_HELPER_SHEET : parents ? { line: HOME_PARENTS_LINE, tip: SETTINGS_ENTRY.home.tip! } : undefined}>
         {got === null ? (
           ghost
         ) : 'reason' in got ? (

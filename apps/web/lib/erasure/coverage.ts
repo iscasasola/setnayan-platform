@@ -620,6 +620,11 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: 'Nulling anonymises the feedback; the review itself is product data the platform acts on, not a record about the person.',
   },
   {
+    table: 'booking_fee_charges',
+    column: 'given_back_choice_by',
+    why: 'The admin who said what happens to a refunded booking fee (2027-01-02). An admin actor stamp on the shop’s fee record: the stamp goes, the fee and its answer stay.',
+  },
+  {
     table: 'booking_fee_disputes',
     column: 'opened_by_user_id',
     why: 'The shop account that disputed a booking fee (2026-11-05). The dispute is the SHOP’s record of a fee and Setnayan’s answer — it must survive the person leaving, exactly as the fee it is about does.',

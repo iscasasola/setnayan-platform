@@ -1,3 +1,5 @@
+import { eventNamesParents } from '@/lib/details-your-event';
+import { resolveRoleSet } from '@/lib/role-sets';
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { SafeForm } from './_components/safe-form';
 import { NOT_HEARD_BACK } from '@/app/dashboard/(account)/create-event/error-copy';
@@ -713,6 +715,8 @@ export default async function EventHomePage({
         // A fresh server render of Home (a save's redraw) re-reads the open sheet's rows once.
         // …but not a draw that only came along with the sheet's own read, or it would read itself for ever.
         renderKey: drawnInAnswerTo(await headers(), openEventSettings) ? OWN_READ : `${Date.now()}`,
+        // 👪 A wedding or a christening: the line under "Event settings" names the parents.
+        parents: eventNamesParents(resolveRoleSet(needsProfile.roleSetKey)),
       }}
       next={homeNext}
       control={homeControl}

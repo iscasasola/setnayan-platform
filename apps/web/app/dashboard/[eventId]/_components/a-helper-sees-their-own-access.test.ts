@@ -148,7 +148,7 @@ test('4 · Home gives a helper the ⚙ (their own line), never the Date Finder; 
 
   assert.match(code('home-cover-band.tsx'), /helper=\{settingsHelper\}/, 'the band does not say the ⚙ is a helper’s');
   const gear = code('home-settings-gear.tsx');
-  assert.match(gear, /line=\{helper \? HOME_HELPER_SHEET : undefined\}/, 'a helper’s sheet says the hosts’ line');
+  assert.match(gear, /line=\{helper \? HOME_HELPER_SHEET : parents \? \{ line: HOME_PARENTS_LINE, tip: SETTINGS_ENTRY\.home\.tip! \} : undefined\}/, 'a helper’s sheet says the hosts’ line'); // the helper is asked first, also on a type with parents
   assert.match(code('../../../_components/menu-settings-button.tsx'), /label=\{line\?\.line \?\? entry\.line\}/, 'the sheet ignores its line');
   assert.doesNotMatch(HOME_HELPER_SHEET.line, /names|date|venues/i, 'the helper’s line names facts only the hosts change');
   assert.notEqual(HOME_HELPER_SHEET.line, SETTINGS_ENTRY.home.line);

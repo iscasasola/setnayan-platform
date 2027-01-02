@@ -326,6 +326,21 @@ test('EVERY piece × EVERY format × EVERY theme: nothing inked leaves the safe 
   );
 });
 
+test('👪 a christening’s four long parents’ names fit the Invitation in every format and theme, each name whole', () => {
+  const names = ['Regional Prosecutor Serafino Tiburcio Villaseñor-Castañeda Jr.', 'Atty. Purificacion Maria Villaseñor-Castañeda', 'Engr. Bienvenido Lorenzo Dimaculangan Jr.', 'Dr. Concepcion Remedios Dimaculangan-Buenaventura'];
+  const base = heavy(true);
+  const data = { ...base, details: { ...base.details, parents: [], parentNames: { as: 'guardians' as const, names } } };
+  const problems: string[] = [];
+  for (const theme of INVITE_THEME_IDS)
+    for (const format of formatsOf('invitation')) {
+      const docs = layoutPieceDocs('invitation', { look: printLookFor(theme), data, mode: 'print', foil: false, format });
+      docs.forEach((doc, i) => problems.push(...problemsIn(doc, `${theme} · invitation · ${format} · side ${i + 1}`)));
+      const words = docs.flatMap((d) => d.ops).map((o) => (o.t === 'path' && o.text ? o.text.s : '')).join(' ');
+      for (const w of ['Guardians', ...names.join(' ').split(' ')]) if (!words.toLowerCase().includes(w.toLowerCase())) problems.push(`${theme} · ${format}: "${w}" is missing`);
+    }
+  assert.deepEqual(problems.slice(0, 10), []);
+});
+
 test('the Entourage prints EVERY name — cale-ice-sized, on the fewest sides, never below the floor', () => {
   for (const paired of [true, false]) {
     const data = heavy(paired);

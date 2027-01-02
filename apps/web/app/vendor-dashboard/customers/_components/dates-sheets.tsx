@@ -246,7 +246,7 @@ export function CalendarSheet({
             <FormCounter name="capacity" value={pool?.capacity ?? 1} min={1} max={ceiling} label="How many a day" data="calendar-sheet" />
           </div>
           {services.length > 0 ? (
-            <fieldset className="border-t border-ink/10 pt-2">
+            <fieldset className="min-w-0 pt-2">
               <legend className="home-k2 pt-3">Services on it</legend>
               {services.map((s) => (
                 <label key={s.serviceId} className="flex min-h-14 items-center gap-3 border-t border-ink/10 first-of-type:border-t-0">

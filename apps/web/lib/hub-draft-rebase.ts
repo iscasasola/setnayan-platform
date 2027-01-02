@@ -10,7 +10,9 @@
  *
  * Pure. `theirs` for a value the draft does not hold is the LIVE value (what the screen showed), passed in by the caller.
  */
-import { mergeFromBase } from './merge-from-base';
+import { mergeFromBase, sameValue } from './merge-from-base';
+import { PARENT_NAMES_KEY } from './parent-names';
+import { mergeParentNames } from './parent-names-merge';
 import { mergedCoupleLine } from './typed-names';
 import { sanitizeHubDraftPatch, type HubDraft, type HubDraftPatch, type HubDraftState } from './hub-draft';
 
@@ -47,9 +49,14 @@ export type HubDraftRebased = {
   clashed: string[];
   /** Another screen's change is in the result: the screen must show the merged values (`merged`). */
   moved: boolean;
+  /** 👪 Parents' names this save replaced (`mergeParentNames`) — the line says them. */
+  was?: string[];
   /** Only the values that differ from what the screen sent — what it must now show. */
   merged: HubDraftPatch;
 };
+
+/** The print settings beside the parents' names. */
+const without = (v: unknown): Record<string, unknown> => Object.fromEntries(Object.entries(isPlainObj(v) ? v : {}).filter(([k]) => k !== PARENT_NAMES_KEY));
 
 /** The three name columns, read as words. */
 const namesOf = (e: Record<string, unknown>) => {
@@ -57,9 +64,14 @@ const namesOf = (e: Record<string, unknown>) => {
   return { bride_name: words(e.bride_name), groom_name: words(e.groom_name), display_name: words(e.display_name) };
 };
 
+const sendsParentNames = (e: HubDraftPatch['events']): boolean => isPlainObj(e?.print_details) && PARENT_NAMES_KEY in e.print_details;
+/** 👪 The draft holds other print settings and not the parents' names: what stands for THEM is live. */
+const parentNamesAreLive = (col: string, current: HubDraft, patch: HubDraftPatch): boolean =>
+  col === 'print_details' && sendsParentNames(patch.events) && !sendsParentNames(current.events);
+
 /** Which live values a rebase of `patch` on `current` needs (the based values the draft does not hold). */
 export function hubDraftRebaseNeeds(current: HubDraft, patch: HubDraftPatch, base: HubDraftState): { columns: string[]; canvases: string[]; editorial: boolean } {
-  const columns = Object.keys(patch.events ?? {}).filter((c) => c in base.events && !(c in current.events));
+  const columns = Object.keys(patch.events ?? {}).filter((c) => c in base.events && (!(c in current.events) || parentNamesAreLive(c, current, patch)));
   type T = keyof HubDraftState['widgets'];
   const fields = ['canvas', ...HUB_DRAFT_REBASE_WIDGET_FIELDS] as const;
   // A section whose live row must be read: a based whole value (canvas, main, custom) the draft does not hold.
@@ -99,6 +111,7 @@ export function rebaseHubDraftPatch(current: HubDraft, patch: HubDraftPatch, raw
   const merged: HubDraftPatch = {};
   const clashed: string[] = [];
   let moved = false;
+  let was: string[] | undefined;
 
   for (const col of Object.keys(mine.events) as Array<keyof HubDraftState['events']>) {
     if (!(col in base.events)) continue;
@@ -110,6 +123,23 @@ export function rebaseHubDraftPatch(current: HubDraft, patch: HubDraftPatch, raw
     if (HUB_DRAFT_KEYED_COLUMNS.includes(col) && isPlainObj(mine.events[col])) {
       const held = isPlainObj(theirs) ? theirs : {};
       theirs = Object.fromEntries(Object.keys(mine.events[col] as object).filter((k) => k in held).map((k) => [k, held[k]]));
+    }
+    /* 👪 The parents' names: a list without empty boxes, so it is merged by its names (`lib/parent-names-merge.ts`). A name
+       this save replaced is another screen's change too: the screen is told, and told which. */
+    if (col === 'print_details' && sendsParentNames(mine.events) && sendsParentNames(base.events)) {
+      const at = (e: Record<string, unknown>) => (isPlainObj(e.print_details) ? e.print_details[PARENT_NAMES_KEY] : null);
+      const p = mergeParentNames(at(base.events), at(mine.events), at(sendsParentNames(current.events) ? current.events : live.events));
+      const others = mergeFromBase(without(base.events[col]), without(mine.events[col]), without(theirs));
+      const value = { ...others.value, [PARENT_NAMES_KEY]: p.value };
+      out.events![col] = value;
+      for (const pth of others.clashed) clashed.push(`${col}.${pth}`);
+      if (p.clashed) clashed.push(`${col}.${PARENT_NAMES_KEY}`);
+      if (p.was.length > 0) was = p.was;
+      if (others.moved || p.clashed || !sameValue(p.value, at(mine.events))) {
+        moved = true;
+        (merged.events ??= {})[col] = value;
+      }
+      continue;
     }
     const m = mergeFromBase(base.events[col], mine.events[col], theirs, { setKeys: HUB_DRAFT_REBASE_SET_KEYS });
     out.events![col] = m.value;
@@ -182,7 +212,7 @@ export function rebaseHubDraftPatch(current: HubDraft, patch: HubDraftPatch, raw
     }
     out.editorial = ed as HubDraftPatch['editorial'];
   }
-  return { patch: out, clashed, moved, merged };
+  return { patch: out, clashed, moved, merged, ...(was ? { was } : {}) };
 }
 
 /**

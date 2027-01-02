@@ -124,7 +124,7 @@ test('2 · each face opens the exact item the notes name', () => {
     ['sup', 'sup-booked', '/dashboard/e1/vendors'],
     // PR-E: the exact quote — that supplier's workspace on its Quote tab.
     ['sup', 'sup-decide', '/dashboard/e1/vendors/v-lumiere/workspace?tab=quote'],
-    ['sup', 'sup-replied', '/dashboard/e1/vendors?tab=shortlist'],
+    ['sup', 'sup-replied', '/dashboard/e1/vendors?tab=budget'],
     ['budget', 'budget-summary', '/dashboard/e1/budget'],
     // PR-E: the exact payment (its Pay sheet opens) and the exact task.
     // (₱8,000 · li-1 is late, so it is Now's — the card's Pay opens it; the Budget card starts at the next one.)

@@ -20,6 +20,9 @@ export type LatLng = { lat: number; lng: number };
 /** A per-guest price as the card already stores it (`vendor_services.per_pax_price_php` + `min_pax`). */
 export type PerGuestPrice = { pricePhp: number; minPax: number | null };
 
+/** Whose heads a card sold by the head counts: a crew meal is priced by the meal, for the supplier's own crew. */
+export const soldByThe = (category: string | null | undefined): 'guest' | 'meal' => (category === 'crew_meals' ? 'meal' : 'guest');
+
 /** The card's own per-guest price, or null when it is not a per-guest card, has no rate, or the shop hides prices. */
 export function perGuestPriceOf(row: {
   pricing_basis?: string | null;
@@ -30,7 +33,7 @@ export function perGuestPriceOf(row: {
   if (hidePrices) return null;
   if (row.pricing_basis !== 'per_pax') return null;
   // Crew meals are priced per MEAL for the supplier's crew, not per guest — the guest count says nothing about them.
-  if (row.category === 'crew_meals') return null;
+  if (soldByThe(row.category) === 'meal') return null;
   const rate = Number(row.per_pax_price_php);
   if (!Number.isFinite(rate) || rate <= 0) return null;
   const min = row.min_pax == null ? null : Number(row.min_pax);

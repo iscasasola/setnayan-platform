@@ -10,6 +10,8 @@ import { buildSelfSubject, buildUnspecifiedSubject, isForYourself } from './crea
 import { resolveEventVenues, setsTwoPlaces, venueLabelOf } from './event-venues';
 import { resolveSiteBodyPlan } from './site-body-plan';
 import type { InvitationWidgetRow } from './invitation-widgets';
+import { withheldVenue } from './venue-disclosure';
+import { firstRunStepWords } from './first-run-path';
 import { stripComments } from './strip-comments';
 
 const code = (p: string) => stripComments(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -40,6 +42,17 @@ test('a christening sets two places, a birthday one', () => {
   assert.deepEqual(both.map((v) => [venueLabelOf(v), v.name]), [['Ceremony', 'San Roque Parish'], ['Reception', 'Lola’s Garden']]);
   const one = resolveEventVenues(none, { event_type: 'christening', std_film_venue_name: 'Lola’s Garden' });
   assert.deepEqual(one.map(venueLabelOf), ['Ceremony & Reception'], 'one place typed before reads as it did');
+  const saved = resolveEventVenues(none, { event_type: 'christening', std_film_venue_name: 'Lola’s Garden', venue_address: '8 Mango St', venue_latitude: 14.1, venue_longitude: 121.1 });
+  assert.deepEqual(saved.map((v) => [v.address, v.latitude, v.longitude]), [['8 Mango St', 14.1, 121.1]], 'and keeps its address and its map');
+  // Before a guest replies, both places keep their name and hold back the address and the pin.
+  const event = { venue_address: '8 Mango St', venue_latitude: 14.1, venue_longitude: 121.1, ceremony_venue_address: '1 Church Rd', ceremony_venue_latitude: 14.2, ceremony_venue_longitude: 121.2 };
+  const closed = withheldVenue({ ...event, venues: resolveEventVenues(none, { ...event, event_type: 'christening', std_film_ceremony_name: 'San Roque Parish', std_film_venue_name: 'Lola’s Garden' }) });
+  assert.deepEqual(closed.venues?.map((v) => [v.name, v.address, v.latitude]), [['San Roque Parish', null, null], ['Lola’s Garden', null, null]]);
+  assert.deepEqual([closed.venue_address, closed.ceremony_venue_address, closed.ceremony_venue_latitude, closed.ceremony_venue_longitude], [null, null, null, null]);
+  // A shop reads its places through one gate, whatever the kind of event: it opens for all of them or for none.
+  const gate = code('lib/shop-places.server.ts').split('export async function readShopPlaces')[1]?.split('export type')[0] ?? '';
+  assert.match(gate, /reconcileStageWithPayload\(may\.gate\.stage, may\.brief\) !== 'unlocked'\) return null;\s+return \(await readEventPlaces\(eventId\)\)/);
+  assert.doesNotMatch(gate, /ceremony|event_type/);
 });
 
 test('a christening’s page has no love story, in the Maker’s canvas too', () => {
@@ -63,4 +76,15 @@ test('a planning step reads in full on a phone', () => {
   const title = agenda.slice(0, agenda.indexOf('{item.title}</p>')).split('<p className=').pop() ?? '';
   assert.match(title, /overflow-wrap:anywhere/);
   assert.doesNotMatch(title, /truncate|line-clamp/);
+});
+
+test('the step line never shrinks its own count, and a first sign-in has nothing to pick up', () => {
+  assert.equal(firstRunStepWords(2, null), 'Step 2', 'the run’s length isn’t known before a type is picked');
+  assert.equal(firstRunStepWords(3, 5), 'Step 3 of 5');
+  assert.match(code('lib/first-run-resume.server.ts'), /return resume\.step > 1 \? [^;]+ : resume\.href;/);
+});
+
+test('"Change who it’s for" opens the page at that row, not at the bottom', () => {
+  assert.match(code('app/onboarding/[type]/_components/generic-onboarding.tsx'), /'\/dashboard\/create-event#who-for'/);
+  assert.match(code('app/dashboard/(account)/create-event/_components/event-type-picker.tsx'), /id="who-for" data-create-for-row/);
 });

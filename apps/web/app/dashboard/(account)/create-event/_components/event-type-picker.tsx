@@ -376,7 +376,7 @@ export function EventTypePicker({
              presented"). One dropdown, never a row of pills (owner 2026-09-28): a full-width 44-px row on a
              phone reading "For  You ▾" with its one short line beneath, the details inside the ⓘ. Picking a row
              re-sorts the grid IN PLACE — no reload, nothing else on the screen resets. */
-          <div className="mb-5 max-w-md" data-create-for-row>
+          <div className="mb-5 max-w-md scroll-mt-24" id="who-for" data-create-for-row>
             <InfoTip
               label="Who is it for?"
               labelAs="p"

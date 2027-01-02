@@ -5,5 +5,6 @@
 - The Event Hub Maker shows no "Love Story" part on an event type that has none. Guests never saw it there.
 - A step in the Planning Stage reads in full instead of being cut with "…".
 - The line under "Event settings" names only what every event has there.
+- "Change who it's for" opens the page at that row. The step line says "Step 2" until a type is picked, and a first sign-in no longer says "Pick up where you left off".
 
 SPEC IMPACT: None

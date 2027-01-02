@@ -1517,7 +1517,7 @@ export function GenericOnboarding(props: Props) {
                   name={selfName}
                   inputClassName="w-full rounded-[var(--m-r-md)] border border-ink/10 px-4 py-3 text-lg outline-none"
                   changeHref={
-                    nextPath ? `/dashboard/create-event?next=${encodeURIComponent(nextPath)}` : '/dashboard/create-event'
+                    nextPath ? `/dashboard/create-event?next=${encodeURIComponent(nextPath)}#who-for` : '/dashboard/create-event#who-for'
                   }
                   onChange={() => markChangingWho(eventType)}
                   note={momentAge != null ? `Turning ${momentAge}` : null}

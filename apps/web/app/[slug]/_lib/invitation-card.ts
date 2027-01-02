@@ -9,6 +9,7 @@
  * "invites you to celebrate". The solemn register (a funeral) gets NO card —
  * `null` — and keeps the quiet masthead it has today (the-wake-never-celebrates).
  */
+import { isEventTitle } from '@/lib/person-in-event-name';
 import type { EventWords } from './event-words';
 import { formatBlockTimeRange } from '@/lib/schedule';
 import { SITE_MENU_ANCHORS } from './site-menu';
@@ -74,10 +75,16 @@ export function dayCoverCard(card: InvitationCard | null, detailsHref: string | 
  * (`organizerIsHonoree === false` — a Get-together, a reunion, a corporate night), the name on the card is the EVENT'S
  * OWN TITLE: "Barkada lunch invites you to celebrate" made the event its own host. Those read "join us to celebrate" —
  * nobody named who was not named. Absent (an older caller) keeps the shipped words.
+ *
+ * 🎂 2 Jan 2027: a birthday's name is often a title too, and one Setnayan writes itself ("Lola Rosa turns 80", "Mika’s
+ * 7th Birthday"). With the name handed in, those read "join us to celebrate" (`isEventTitle`).
  */
-export function invitationLine(words: Pick<EventWords, 'twoPeople' | 'eventWord'> & Partial<Pick<EventWords, 'organizerIsHonoree'>>): string {
+export function invitationLine(
+  words: Pick<EventWords, 'twoPeople' | 'eventWord'> & Partial<Pick<EventWords, 'organizerIsHonoree'>>,
+  eventName?: string | null,
+): string {
   if (words.twoPeople) return `invite you to celebrate their ${words.eventWord}`;
-  return words.organizerIsHonoree === false ? 'join us to celebrate' : 'invites you to celebrate';
+  return words.organizerIsHonoree === false || isEventTitle(eventName) ? 'join us to celebrate' : 'invites you to celebrate';
 }
 
 export function invitationCard(input: {
@@ -86,12 +93,14 @@ export function invitationCard(input: {
   firstStartAt: string | null | undefined;
   /** That moment's own title ("Guests arrive") — the time never stands alone. */
   firstLabel?: string | null;
+  /** The name printed above the line (`events.display_name`) — a title never invites. */
+  eventName?: string | null;
 }): InvitationCard | null {
   const { words } = input;
   if (words.solemn) return null;
   return {
     eyebrow: words.twoPeople ? HUB_CARD_EYEBROWS.twoPeople : HUB_CARD_EYEBROWS.one,
-    line: invitationLine(words),
+    line: invitationLine(words, input.eventName),
     // The programme's own formatter, so the card, the pass and the run of show
     // read one clock (the pass once added eight hours by converting twice).
     // 🏷 NEVER AN UNLABELED TIME (guest text audit 2026-09-30): a bare "2:30 PM"

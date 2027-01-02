@@ -29,7 +29,7 @@
  *
  * Pure, client-safe.
  */
-import { ATTIRE_ROWS, HONOUR_ROW_OF, HONOUR_ROW_ROLES, honourRowLabel, isHonourRole, isHonourRowKey, shownColumns } from './attire-rows';
+import { ATTIRE_ROWS, HONOUR_ROW_OF, HONOUR_ROW_ROLES, honourRowLabel, isHonourRole, isHonourRowKey, shownColumns, studioRowOf } from './attire-rows';
 import type { GuestRole } from './guests';
 import type { PaletteKey } from './mood-board';
 import { formatCallTime } from './role-dress-code';
@@ -174,6 +174,7 @@ export function studioAttireRows(
       people: countOf((r) => roleGroupOf(r) === group && !isHonourRole(r)),
     });
   }
-  out.push({ tier: 'roles', key: 'guest', label: studioRowLabel({ tier: 'roles', key: 'guest' }), paletteKey: 'guest', arrives: null, people: countOf((r) => r === 'guest') });
+  /* Everyone with no row of their own reads the Guests card (a VIP, one of the 18 Roses, a Ninong), so it counts them. */
+  out.push({ tier: 'roles', key: 'guest', label: studioRowLabel({ tier: 'roles', key: 'guest' }), paletteKey: 'guest', arrives: null, people: countOf((r) => r === 'guest' || studioRowOf(r) === null) });
   return out;
 }

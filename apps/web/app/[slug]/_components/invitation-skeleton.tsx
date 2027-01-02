@@ -190,7 +190,7 @@ export function InvitationSkeleton({
   const w = words ?? { solemn: false, twoPeople: true, eventWord: 'wedding' };
   // `firstStartAt: null` — the programme is one of the slow reads. The card
   // simply has no time row until the page arrives with one.
-  const card = heroMedia ? null : invitationCard({ words: w, firstStartAt: null });
+  const card = heroMedia ? null : invitationCard({ words: w, firstStartAt: null, eventName: displayName });
 
   /* 🚫 NO GREY DISC FOR A MARK (owner, live phone test 2026-10-02: the guest
      view showed a grey circle where the logo goes). A grey placeholder reads as

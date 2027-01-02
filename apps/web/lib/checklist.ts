@@ -30,7 +30,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { earliestKnownEventDate, type EventDateFields } from '@/lib/event-dates';
 import { isMissingRelationError, logQueryError } from '@/lib/supabase/error-detect';
-import { DEFAULT_EVENT_TZ } from './schedule';
+import { manilaDayKey } from './manila-clock';
 import { routes } from './routes';
 import { budgetPageHref, schedulePageHref } from './pillar-parts';
 import { guestsViewHref } from './guests-views';
@@ -501,7 +501,7 @@ export function daysUntilEvent(
   if (!eventDate) return null;
   const eventMs = dateToLocalEpoch(eventDate);
   if (!Number.isFinite(eventMs)) return null;
-  return Math.round((eventMs - startOfDay(now)) / DAY_MS);
+  return Math.round((eventMs - venueCalendarDayEpoch(now)) / DAY_MS);
 }
 
 // ── The deadline anchor ──────────────────────────────────────────────────────
@@ -659,14 +659,7 @@ function calendarDayEpoch(value: string): number {
  */
 function venueCalendarDayEpoch(instant: Date): number {
   try {
-    // en-CA gives YYYY-MM-DD, which `dateToLocalEpoch` already parses.
-    const ymd = new Intl.DateTimeFormat('en-CA', {
-      timeZone: DEFAULT_EVENT_TZ,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(instant);
-    return dateToLocalEpoch(ymd);
+    return dateToLocalEpoch(manilaDayKey(instant));
   } catch {
     // Intl unavailable or the zone unreadable — the reader's day is a worse
     // answer than the venue's, but far better than NaN.
@@ -763,7 +756,7 @@ export function toChecklistView(
   const dueDate = dueDateForItem(eventDate, row.due_offset_days, runway);
   const daysUntilDue =
     dueDate != null
-      ? Math.round((dateToLocalEpoch(dueDate) - startOfDay(now)) / DAY_MS)
+      ? Math.round((dateToLocalEpoch(dueDate) - venueCalendarDayEpoch(now)) / DAY_MS)
       : null;
   return {
     ...row,

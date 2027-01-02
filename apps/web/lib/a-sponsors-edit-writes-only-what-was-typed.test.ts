@@ -73,7 +73,9 @@ test('the sheet sends what each box read, and the save writes that patch alone',
   for (const name of Object.keys(READ)) assert.match(sheet, new RegExp(`type="hidden" name="${name}_was"`), name);
   const actions = stripComments(readFileSync(join(dir, 'actions.ts'), 'utf8'));
   const body = actions.slice(actions.indexOf('function updateSponsor('), actions.indexOf('function removeSponsor('));
-  assert.match(body, /const edit = sponsorEdit\(formData, held\);/);
+  assert.match(body, /const edit = sponsorEdit\(formData, \{ \.\.\.held, notes: /);
+  // The note is the hosts': somebody else's post of it is dropped before anything is compared.
+  assert.match(body, /if \(noteRead\?\.state === 'not_yours'\) formData\.delete\('relationship_note'\);/);
   assert.match(body, /\.update\(write\)/);
   assert.doesNotMatch(body, /first_name:|mobile:/);
 });

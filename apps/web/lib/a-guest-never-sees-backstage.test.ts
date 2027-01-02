@@ -78,7 +78,7 @@ test('1c · Event Hub › Me (your-schedule) keeps only front of house', () => {
 
 test('1d · the Event Hub’s schedule (schedule-widget) and View as a guest drop backstage', () => {
   const widget = code('app/[slug]/_components/schedule-widget.tsx');
-  assert.match(widget, /const blocks = useMemo\(\(\) => withoutBackstage\(givenBlocks\), \[givenBlocks\]\);/, 'the widget draws the blocks it was given, backstage and all');
+  assert.match(widget, /const blocks = useMemo\(\(\) => withoutBackstage\(day\.blocks\), \[day\.blocks\]\);/, 'the widget draws the blocks it was given, backstage and all');
   const widgetBody = widget.slice(widget.indexOf('export function ScheduleWidget('));
   const after = widgetBody.slice(widgetBody.indexOf('\n', widgetBody.indexOf('const blocks = useMemo')));
   assert.doesNotMatch(after, /givenBlocks/, 'the widget reads the unfiltered blocks after filtering them');

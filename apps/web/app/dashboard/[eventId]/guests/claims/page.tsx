@@ -32,6 +32,7 @@ import { Check, Undo2, X } from 'lucide-react';
 import { loadInviteSetup } from '../_components/invite-message-setup';
 import { fetchInvitationBase } from '../_components/guest-card-data';
 import { REQUEST_WORDS, undoStillOpen } from '@/lib/request-key';
+import { readGuestNotes } from '@/lib/guest-private-note.server';
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { preMatchFor } from '@/lib/find-me';
 import { invitationLinkOn } from '@/lib/invitation-link';
@@ -68,7 +69,6 @@ type RequestRow = {
   email: string | null;
   mobile: string | null;
   rsvp_status: RsvpStatus;
-  notes: string | null;
   created_at: string;
 };
 
@@ -125,7 +125,7 @@ export default async function RequestsPage({ params, searchParams }: Props) {
   const { data: rowsRaw, error: rowsError } = await readWhole(() =>
     supabase
       .from('guests')
-      .select(`${ENTOURAGE_COLUMNS}, email, mobile, rsvp_status, notes, created_at`, { count: 'exact' })
+      .select(`${ENTOURAGE_COLUMNS}, email, mobile, rsvp_status, created_at`, { count: 'exact' })
       .eq('event_id', eventId)
       .eq('entry_source', 'self_added_unlisted')
       .is('deleted_at', null)
@@ -138,6 +138,9 @@ export default async function RequestsPage({ params, searchParams }: Props) {
   }
   const unlistedMeasured = !rowsError && rowsRaw !== null;
   const rows = (rowsRaw ?? []) as RequestRow[];
+  // How many seats each asked for is a sentence the server wrote in the hosts' private note (`requestedSeatsNote`).
+  const askedRead = rows.length > 0 ? await readGuestNotes(eventId, rows.map((r) => r.guest_id)) : null;
+  const askedNote = (guestId: string) => (askedRead?.state === 'read' ? askedRead.notes.get(guestId) : null);
 
   // Who a request can be LINKED to — host-seeded, non-deleted, and not yet
   // bound to an account (owner 2026-09-21). Measured separately: one read can be
@@ -380,10 +383,10 @@ export default async function RequestsPage({ params, searchParams }: Props) {
 
           <ul className="mt-6 divide-y divide-ink/10 border-t border-ink/10">
             {items.map(({ g, name, match }) => {
-              const seats = readRequestedSeats(g.notes);
+              const seats = readRequestedSeats(askedNote(g.guest_id));
               const meta = [
                 answerLabel(g.rsvp_status),
-                seats > 1 ? `${seats} seats` : null,
+                askedRead?.state === 'unread' ? 'couldn’t read how many seats' : seats > 1 ? `${seats} seats` : null,
                 maskMobile(g.mobile),
                 g.email,
                 requestAge(g.created_at),
@@ -423,7 +426,7 @@ export default async function RequestsPage({ params, searchParams }: Props) {
                           {inMaker ? null : <input type="hidden" name="from" value="requests" />}
                           <RoleNamesProvider names={roleNames}>
                             <KeepQuickAdd
-                              defaultLine={keepLineFor(name, g.notes)}
+                              defaultLine={keepLineFor(name, askedNote(g.guest_id))}
                               offeredRoles={offeredRoles}
                               hasSides={hasSides}
                               existingGroups={groupChoices.map((gr) => gr.label.toLowerCase())}

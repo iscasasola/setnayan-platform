@@ -38,6 +38,7 @@ import { applyReconcileForEvent } from '@/lib/seating-reconcile';
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { generateEventConnections } from '@/app/dashboard/(account)/people/actions';
 import { isSafeNext } from '@/lib/safe-next';
+import { readGuestNotes, saveGuestNote } from '@/lib/guest-private-note.server';
 import { GUEST_CARD_COMPARED_COLUMNS, MERGE_BASE_FIELD, guestCardMerge, guestColumnWritten } from '@/lib/guest-card-merge';
 import { needsNoSeat, seatedChapterIds } from '@/lib/invitation-chapters';
 import { onlyInvitationChapters } from '@/lib/invitation-chapters.server';
@@ -464,7 +465,11 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
     Number.isInteger(parsedCount) && parsedCount >= 0 && parsedCount <= 4
       ? { plus_one_count: parsedCount }
       : { plus_one_allowed: clean(formData.get('plus_one_allowed')) === 'on' };
+  /* 🔒 The hosts' private note. Written by a host's save alone, and only when the form carries the box: a card without it
+     (a helper's, a coordinator's, or one whose note could not be read) leaves what is stored exactly as it is. */
   const notes = clean(formData.get('notes')) || null;
+  const noteRead = formData.has('notes') ? await readGuestNotes(eventId, [guestId]) : null;
+  const notePosted = noteRead !== null && noteRead.state !== 'not_yours';
   /* 💌 The hosts' note TO this guest (owner 2026-10-20) — shown on their own Me page. Written ONLY when this form
      carries the box: a form without it (an older page, a stale tab) leaves what is stored exactly as it is, never
      nulls it. 500 characters, the column's own CHECK — cut here so a long paste never refuses the whole card. */
@@ -645,12 +650,14 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
     new Date().toISOString(),
   );
   if ((namesMissing && !seatName) || seatName?.kind === 'missing') return refuse('missing_name');
-  const comparedRow = prevGuest && seatName
+  const cardRow = prevGuest && seatName
     ? (() => {
         const typed = seatNameAsTyped(prevGuest as unknown as Parameters<typeof seatNameAsTyped>[0]);
         return { ...prevGuest, first_name: typed.first_name, last_name: typed.last_name, display_name: typed.display_name };
       })()
     : (prevGuest ?? null);
+  // 🔒 A host's card is compared with the note as it stands now; nobody else's card carries one.
+  const comparedRow = cardRow && noteRead?.state === 'read' ? { ...cardRow, notes: noteRead.notes.get(guestId) ?? null } : cardRow;
   const merge = guestCardMerge(formData.get(MERGE_BASE_FIELD), formData, comparedRow);
   const writes = (column: string) =>
     guestColumnWritten(column, merge) || (seatName?.kind === 'named' && seatName.force.includes(column));
@@ -724,7 +731,6 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
       face_recognition_excluded,
       passed_away,
       ...plusOneWrite,
-      notes,
       ...(hostNotePosted ? { host_note_for_guest } : {}),
       invited_to_blocks,
       ...(extraRolesPosted ? { extra_roles } : {}),
@@ -738,6 +744,8 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
     delete wholeCard.display_name;
     Object.assign(wholeCard, seatName.columns);
   }
+  // 🔒 The private note first: if it can't be kept, the card says so and nothing else of this save is written.
+  if (notePosted && writes('notes') && (await saveGuestNote(eventId, guestId, notes)) === 'not_saved') return refuse('note_failed');
   const { data: updatedRows, error } = await supabase
     .from('guests')
     .update({

@@ -319,10 +319,10 @@ export function QuoteWhereFact({ where }: { where: SupplierWhere }) {
   if (where.kind === 'everywhere') return <FactRow name="Where" value={WHERE_WORDS.everywhere} where="Coordinators are on every chapter" data="quote-where" />;
   if (where.kind === 'unread') return <FactRow name="Where" value={null} where={WHERE_WORDS.unread} data="quote-where" />;
   if (where.kind === 'no_chapters' || where.picked.length === 0) {
-    return <FactRow name="Where" value={null} where="The couple hasn’t picked the chapters yet" data="quote-where" />;
+    return <FactRow name="Where" value={null} where="The hosts haven’t picked the chapters yet" data="quote-where" />;
   }
   const labels = where.options.filter((o) => where.picked.includes(o.key)).map((o) => o.label);
-  return <FactRow name="Where" value={labels.join('\n')} where="Picked by the couple" data="quote-where" />;
+  return <FactRow name="Where" value={labels.join('\n')} where="Picked by the hosts" data="quote-where" />;
 }
 
 /**

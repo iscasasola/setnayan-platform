@@ -46,7 +46,8 @@ import { dayQuickRowTiles } from './day-quick-row';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import type { ScheduleBlockRow } from '@/lib/schedule';
-import { DayNowNext, venueTimeOf, waitWords } from './day-now-next';
+import { DayNowNext, waitWords } from './day-now-next';
+import { venueTimeOf } from '@/lib/day-moment';
 
 const body = stripComments(readFileSync(join(__dirname, 'site-body.tsx'), 'utf8'));
 const TZ = 'Asia/Manila';

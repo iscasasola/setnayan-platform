@@ -69,10 +69,11 @@ test('the column is selected, or nothing can ever render it', () => {
 
 test('🪤 appending it did not break the guest/couple column split guard', () => {
   // guest-note-separation.test.ts pins the exact run
-  // `,rsvp_status,notes,guest_note,`. Inserting the new field after
+  // `,rsvp_status,guest_note,` (the hosts' private note left this list on
+  // 1 Jan 2027: lib/guest-private-note.server.ts). Inserting the new field after
   // rsvp_status instead of at the end takes that guard down with it, and the
   // failure would look unrelated to this change.
-  assert.match(GUESTS, /,rsvp_status,notes,guest_note,/);
+  assert.match(GUESTS, /,rsvp_status,guest_note,/);
 });
 
 test('the host is shown it, through the pinned formatter', () => {

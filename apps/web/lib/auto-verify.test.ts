@@ -239,9 +239,14 @@ test('3 fails alone — an expired permit', () => {
 });
 test("3 fails alone — last year's permit, and a permit with no date", () => {
   const i = clean();
-  i.todayManila = '2027-01-05';
+  i.todayManila = '2027-02-03';
   paper(i, 'mayors_permit').model = { ...paper(i, 'mayors_permit').model!, expirationDate: '2026-12-31' };
   onlyFails(i, 'nothing_expired');
+  // Sent by January 31 it is taken, whenever the check runs (`last-years-permit.test.ts`).
+  paper(i, 'mayors_permit').sentOn = '2027-01-30';
+  const taken = decideAutoVerify(i).checks.find((c) => c.key === 'nothing_expired')!;
+  assert.equal(taken.pass, true);
+  assert.match(taken.detail, /last year's, accepted until January 31/);
   const j = clean();
   paper(j, 'mayors_permit').model = { ...paper(j, 'mayors_permit').model!, expirationDate: null };
   // W1-B34: a permit with no valid-until is also missing a line every permit prints, so it is not Recognised either.

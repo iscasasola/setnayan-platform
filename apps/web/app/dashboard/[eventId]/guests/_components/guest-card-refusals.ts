@@ -5,6 +5,8 @@ export const GUEST_CARD_ERROR_COPY: Record<string, string> = {
   // ✉ "Invited to ▾" (owner 2026-11-02) — a guest is on at least one part of the day.
   invited_to_none: 'Keep at least one part of the day ticked — to take them off the list, use Delete.',
   invited_to_failed: 'Which parts they are invited to could not be saved just now — the rest was saved. Please try again.',
+  // 🔒 The hosts' private note (lib/guest-private-note.server.ts): it goes first, so nothing else was written either.
+  note_failed: 'Your private note could not be saved just now, and nothing else on this card was changed. Please try again.',
   missing_side: 'Choose which side this guest is on.',
   missing_group: 'Choose a group category for this guest.',
   invalid_role: 'Invalid role selection.',
@@ -20,7 +22,7 @@ export const GUEST_CARD_ERROR_COPY: Record<string, string> = {
   release_failed: 'This seat could not be taken back just now — nothing was changed. Please try again.',
   release_half: 'Their old link and QR no longer work, but their account still holds the seat. Please try again.',
   // "Unlink" (lib/seat-unlink.ts).
-  unlink_not_allowed: 'Only the couple can unlink an account from an invitation.',
+  unlink_not_allowed: 'Only the hosts can unlink an account from an invitation.',
   unlink_nothing_linked: 'No account holds this invitation — there is nothing to unlink.',
   unlink_holds_access:
     'That account is a Co-host or helper through this guest. Set their Access back to None first, then unlink. (On the bride, groom or celebrant row a Co-host cannot be removed here — ask Setnayan support.)',

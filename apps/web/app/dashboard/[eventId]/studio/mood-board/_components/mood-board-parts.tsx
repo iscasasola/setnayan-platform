@@ -32,13 +32,14 @@ function usePart(): [MoodBoardPart, (p: MoodBoardPart) => void] {
 }
 
 /** The navigator's rows (a desk) / chips (a phone). */
-export function MoodBoardPieces() {
+/** `roomWord` names the room part: "Reception" on a wedding or a christening, "Venue" elsewhere (`moodBoardRoomWord`). */
+export function MoodBoardPieces({ roomWord = 'Reception' }: { roomWord?: 'Reception' | 'Venue' } = {}) {
   const [on, pick] = usePart();
   return (
     <>
       {MOOD_BOARD_PARTS.map((p) => (
         <DetailsPieceButton key={p.key} on={on === p.key} data={`mood-board:${p.key}`} onPick={() => pick(p.key)}>
-          {p.label}
+          {p.key === 'reception' ? roomWord : p.label}
         </DetailsPieceButton>
       ))}
     </>

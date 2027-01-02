@@ -18,6 +18,7 @@
  * the plan grid on what "booked your caterer" means.
  */
 
+import { isBookedStatus } from '@/lib/booked-status';
 import { PLAN_GROUPS } from '@/lib/wedding-plan-groups';
 
 /**
@@ -88,7 +89,7 @@ const BOOK_TASK_TO_PLAN_GROUPS: Record<string, readonly string[]> = {
 const BOOK_TASK_CATEGORY_OVERRIDE: Record<string, readonly string[]> = {
   book_reception_music: ['band_dj'],
   // "Book entertainment (host, clown, magician, or band/DJ)" — a church choir or a quartet is none of them.
-  bday_entertainment: ['host_emcee', 'band_dj'],
+  bday_entertainment: ['host_emcee', 'band_dj', 'kids_entertainer'],
 };
 
 /** vendor_category values that count as "booked" for each book_* task. */
@@ -136,8 +137,10 @@ export type ChecklistSignals = {
   seatingStarted: boolean;
   /** ≥1 schedule block added after the chapters every new event starts with. */
   scheduleStarted: boolean;
-  /** events.palette_finalized_at is set. */
-  paletteFinalized: boolean;
+  /** The hosts' own colours or theme name are saved on the event (`boardIsTheCouples`): colours a theme filled in, or only shown, are not theirs. */
+  ownLookSaved: boolean;
+  /** The hosts wrote a place, "At home" included. */
+  placeWritten: boolean;
   /** A custom monogram (drawn or uploaded) exists. */
   monogramSet: boolean;
   /** event_paperwork marriage-license row at status 'received'. */
@@ -149,6 +152,18 @@ export type ChecklistSignals = {
   /** The couple named when: a day, a month, days to choose from, or a stretch of days. */
   datesNamed: boolean;
 };
+
+/** "Choose your venue (or confirm at home)": a written place answers it. "Book your venue" still asks for a booking. */
+const OR_CONFIRM_AT_HOME = ['bday_venue', 'gr_venue'] as const;
+
+/**
+ * What the event's booked suppliers do. `rows` come with `status` already read through `withEmbeddedPayments`, so one added
+ * by hand and paid is booked too. A kind without a coarse category of its own is stored as `misc` with its kind beside it
+ * (a clown: `kids_entertainer`): then the kind is what counts.
+ */
+export function bookedCategoriesOf(rows: readonly { category: string; category_key?: string | null; status: string | null }[]): Set<string> {
+  return new Set(rows.filter((r) => isBookedStatus(r.status)).map((r) => (r.category === 'misc' && r.category_key ? r.category_key : r.category)));
+}
 
 /** Minutes after the first block of the day in which the blocks every new event starts with are written. */
 const STARTING_BLOCKS_MINUTES = 10;
@@ -184,10 +199,9 @@ export function computeSatisfiedChecklistKeys(signals: ChecklistSignals): Set<st
   if (signals.guestListFinal) done.add('guest_list');
   if (signals.seatingStarted) done.add('seating');
   if (signals.scheduleStarted) done.add('schedule');
-  if (signals.paletteFinalized) {
-    done.add('lock_theme');
-    done.add('mood_board');
-  }
+  // "Finalize your mood board" is the hosts' own word: having colours doesn't say they are final.
+  if (signals.ownLookSaved) done.add('lock_theme');
+  if (signals.placeWritten) for (const key of OR_CONFIRM_AT_HOME) done.add(key);
   if (signals.monogramSet) done.add('monogram');
   if (signals.marriageLicenseReceived) done.add('marriage_license');
   if (signals.psaReceived) done.add('psa_cenomar');
@@ -210,7 +224,6 @@ export const AUTO_COMPLETABLE_KEYS: ReadonlySet<string> = new Set<string>([
   'seating',
   'schedule',
   'lock_theme',
-  'mood_board',
   'monogram',
   'marriage_license',
   'psa_cenomar',

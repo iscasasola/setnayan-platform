@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withoutSkipped } from './change-the-schedule';
+import { withTheRunningPart } from './guests-running-part';
 import {
   ceremonyMatches,
   isChineseWedding,
@@ -322,7 +323,8 @@ export async function fetchPublicScheduleBlocks(
   // ⏭ A SKIPPED PART IS NOT ON THE GUESTS' DAY (Change the schedule › Skip, 20271308380805): it will not happen, so the
   // Event Hub's Details, the pass card's Arrive and Find my seat never name it. Dropped after the read, not in the
   // fence: the fence's request is pinned condition for condition (the-guests-schedule-has-one-fence.test.ts B4).
-  return withoutSkipped((data ?? []) as ScheduleBlockRow[]);
+  // 🕰 …and a chapter with a running part inside it is handed out as running (`withTheRunningPart`, the one rule).
+  return withTheRunningPart(supabase, eventId, withoutSkipped((data ?? []) as ScheduleBlockRow[]));
 }
 
 /**

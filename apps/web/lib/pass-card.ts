@@ -173,7 +173,7 @@ export type PassCardRow = {
 export type PassCardEligibility = 'pass' | 'awaiting' | 'cannotCome' | 'none';
 
 /** What a guest sees in the card's place. */
-export const PASS_CARD_AWAITING_LINE = `Your ${PASS_CARD_WORDS.noun} appears once the couple confirms you.`;
+export const PASS_CARD_AWAITING_LINE = `Your ${PASS_CARD_WORDS.noun} appears once the hosts confirm you.`;
 export const PASS_CARD_CANNOT_COME_LINE = `Changed your plans? Update your reply and your ${PASS_CARD_WORDS.noun} will appear.`;
 
 /** 🚫 Can't come, and the reply cannot be changed right now (replies not open yet, or closed): no promise to update it

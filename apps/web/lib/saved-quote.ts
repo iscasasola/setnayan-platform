@@ -27,7 +27,11 @@ export const SAVED_QUOTE_MAX_LINES = 60;
 export type SavedQuoteDraft = {
   v: typeof SAVED_QUOTE_VERSION;
   lines: QuoteSeedLine[];
-  /** `mode: null` = not said yet; a quote saved before that existed always names one and keeps it. */
+  /**
+   * `mode: null` = not said yet. `waysSaid` marks a quote saved since "Included" is a line the client reads: before, a row
+   * nobody had touched was saved as "Included" too, so an older one opens as not said (a charge or a fee stays).
+   */
+  waysSaid: true;
   crew: QuoteWays['crew'];
   transport: QuoteWays['transport'];
   discountPhp: number;
@@ -94,18 +98,20 @@ export function parseSavedQuoteDraft(raw: unknown): SavedQuoteDraft | null {
     .slice(0, MAX_INSTALLMENTS)
     .map(parseInstallment)
     .filter((i): i is InstallmentDraft => i !== null);
+  const said = <T extends string>(m: T): T | null => (m === 'included' && r.waysSaid !== true ? null : m);
   const reason = str(r.discountReason, 160).trim();
   const validDays = r.validDays == null ? null : Math.round(num(r.validDays, 1, 365));
   return {
     v: SAVED_QUOTE_VERSION,
     lines,
+    waysSaid: true,
     crew: {
-      mode: crewRaw.mode === null ? null : oneOf(crewRaw.mode, ['included', 'charge', 'offset'] as const, 'included'),
+      mode: crewRaw.mode === null ? null : said(oneOf(crewRaw.mode, ['included', 'charge', 'offset'] as const, 'included')),
       size: Math.round(num(crewRaw.size, 0, 500)),
       perHeadPhp: num(crewRaw.perHeadPhp, 0, 100_000),
     },
     transport: {
-      mode: transportRaw.mode === null ? null : oneOf(transportRaw.mode, ['included', 'flat', 'distance'] as const, 'included'),
+      mode: transportRaw.mode === null ? null : said(oneOf(transportRaw.mode, ['included', 'flat', 'distance'] as const, 'included')),
       flatPhp: num(transportRaw.flatPhp, 0, 10_000_000),
     },
     discountPhp: num(r.discountPhp, 0, 100_000_000),

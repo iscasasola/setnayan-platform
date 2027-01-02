@@ -259,7 +259,7 @@ export function quoteChanges(prev: QuoteSide, next: QuoteSide): QuoteChanges {
   for (const { before: old, after: line } of pairLines(prev.lines, next.lines)) {
     if (line && !old) {
       lines.push({ kind: 'added', label: lineLabel(line), to: amountOf(line), ...wordsField('toWords', line) });
-    } else if (line && old && amountOf(old) !== amountOf(line)) {
+    } else if (line && old && (amountOf(old) !== amountOf(line) || noAmountWords(old) !== noAmountWords(line))) {
       lines.push({
         kind: 'changed',
         label: lineLabel(line),

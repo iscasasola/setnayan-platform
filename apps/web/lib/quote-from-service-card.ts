@@ -410,9 +410,10 @@ export type QuoteDraftAfterSeed = {
   title: string;
 };
 
-/** How the two lines open: what the cards say, except that hosts who booked their own crew meal open "client provides". */
+/** How the two lines open: what the cards say, except that hosts who booked their own crew meal open "client
+ *  provides" — with the crew a card states, and never a price per head: it comes off the total, so the shop types it. */
 export function openingWays(said: QuoteWays, coupleProvidesCrewMeal: boolean, crewSize: number | null = null): QuoteWays {
-  return coupleProvidesCrewMeal ? { ...said, crew: { mode: 'offset', size: crewSize ?? 5, perHeadPhp: 350 } } : said;
+  return coupleProvidesCrewMeal ? { ...said, crew: { mode: 'offset', size: crewSize ?? 0, perHeadPhp: 0 } } : said;
 }
 
 /**

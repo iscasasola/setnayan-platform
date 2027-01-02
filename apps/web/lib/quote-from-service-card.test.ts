@@ -310,7 +310,7 @@ test('6 · a per-pax card seeds a per-guest line and a per-hour card a per-hour 
 /* ── 7 · slice B: what a seed changes in the builder's draft, and what it leaves ── */
 
 import { applyCardSeedToDraft, openingWays } from './quote-from-service-card';
-import { waysTheCardsAgreeOn } from './package-line-pricing';
+import { waysTheCardsAgreeOn, wayLacksItsNumber } from './package-line-pricing';
 
 const DRAFT = {
   ways: waysTheCardsAgreeOn([]),
@@ -342,7 +342,10 @@ test('7a-2 · two cards that disagree, or a card that says nothing of crew meals
 test('7b · a couple who booked a crew-meal service keeps OFFSET whatever the card says', () => {
   const opened = openingWays(waysTheCardsAgreeOn([]), true);
   const after = applyCardSeedToDraft(run([input()]), { ...DRAFT, ways: opened, opened, coupleProvidesCrewMeal: true });
-  assert.deepEqual(after.ways.crew, { mode: 'offset', size: 5, perHeadPhp: 350 });
+  assert.deepEqual(after.ways.crew, { mode: 'offset', size: 0, perHeadPhp: 0 }, 'nobody typed a number');
+  assert.equal(wayLacksItsNumber(after.ways), 'Crew meal: type how many crew and how much per head.');
+  assert.deepEqual(openingWays(opened, true, 4).crew, { mode: 'offset', size: 4, perHeadPhp: 0 }, 'the crew a card states');
+  assert.equal(wayLacksItsNumber(openingWays(opened, true, 4)), 'Crew meal: type how much per head.');
   // sabotage: drop the coupleProvidesCrewMeal branch → RED
 });
 

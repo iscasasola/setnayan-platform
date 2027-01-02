@@ -1497,6 +1497,7 @@ export function ProposalMaker({
         inclHours,
         extraPhp,
       })),
+    waysSaid: true,
     crew,
     transport,
     discountPhp,

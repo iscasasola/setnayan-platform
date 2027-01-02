@@ -35,9 +35,11 @@ import {
   makeQuoteOfferStart,
   makeQuoteRefusal,
   cardsForGuests,
+  headNoteStands,
   type MakeQuoteCardOption,
   openingQuoteNote,
   QUOTE_NOTE_MAX,
+  headRate,
 } from '@/lib/make-a-quote';
 import { fitReceiptToTarget, receiptFromCards, receiptKey, receiptMoney, receiptPlanChoices, receiptRefusal, type ReceiptDraft } from '@/lib/quote-receipt';
 import type { AvailabilityStyle } from '@/lib/availability-styles';
@@ -302,9 +304,9 @@ function MakeQuoteForm({
                   {on ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : null}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                {c.fromCentavos != null ? <span className="font-mono text-[12px] text-ink/55">{formatCentavosPhp(c.fromCentavos)}</span> : null}
+                {c.fromCentavos != null || c.each ? <span className="font-mono text-sn-sm text-ink/55">{c.fromCentavos != null ? formatCentavosPhp(c.fromCentavos) : headRate(c)}</span> : null}
               </button>
-              {on && c.priceNote ? (
+              {on && c.priceNote && headNoteStands(c, { offerCentavos: offerC, startCentavos: makeQuoteOfferStart(chosen), lines: draft?.lines ?? null }) ? (
                 <p className="px-3 pt-1 text-sn-base text-ink/70" data-make-quote-price-note="">
                   {c.priceNote}
                 </p>

@@ -73,7 +73,7 @@ test('🔑 the Find grid withholds a hidden shop\'s card title, photos and addre
 });
 
 test('🔑 a failed read never reads as a count or as "Nobody" (E3)', () => {
-  assert.match(GRID, /\{read \? \(\s*<p className="[^"]*" data-find-count="">/, 'the count draws on a failed read');
+  assert.match(GRID, /\{read && !noneListed && !wordCategory \? \(\s*<p className="[^"]*" data-find-count="">/, 'the count draws on a failed read');
   assert.match(GRID, /\{read === null \? \(\s*<CouldntRead\s+what="suppliers"/, 'a failed read is not "Couldn\'t read suppliers"');
   // "Nobody" is said only after a read that worked and was empty.
   const none = GRID.indexOf('data-find-none=""');

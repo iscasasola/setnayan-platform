@@ -15,8 +15,8 @@ import { mayAnswerQuotes, packageRefusalWords, QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { PLUS_TRAY_UNVERIFIED_CTA, PLUS_TRAY_VERIFY_HREF } from '@/lib/chat-plus';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { fetchProposalPaymentMethods } from '@/lib/vendor-payment-methods.server';
-import type { CoupleFacingMethod } from '@/lib/vendor-payment-methods';
+import { fetchProposalPaymentMethods, quoteShowsPayDetails } from '@/lib/vendor-payment-methods.server';
+import { QUOTE_PAY_DETAILS_LATER, type CoupleFacingMethod } from '@/lib/vendor-payment-methods';
 import { PrintButton } from '@/components/print-button';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -212,10 +212,16 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
   // the vendor's picked (or all-approved) methods via the admin client. Empty
   // method_ids = show all approved. Fail-soft to [].
   const methodIds = Array.isArray(proposal.payment_method_ids) ? proposal.payment_method_ids : [];
+  // Names only until the booking is confirmed: the account never leaves the server before that.
+  const payDetailsOpen = await quoteShowsPayDetails(createAdminClient(), {
+    eventId: proposal.event_id,
+    vendorProfileId: proposal.vendor_profile_id,
+  });
   const paymentMethods: CoupleFacingMethod[] = await fetchProposalPaymentMethods({
     adminClient: createAdminClient(),
     vendorProfileId: proposal.vendor_profile_id,
     methodIds,
+    detailsOpen: payDetailsOpen,
   });
 
   /**
@@ -661,6 +667,13 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
       {paymentMethods.length > 0 ? (
         <section className="rounded-xl border border-ink/10 p-4 print:rounded-none print:border-x-0 print:px-0">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink/55">How to pay</h2>
+          {payDetailsOpen ? null : (
+            <div className="mt-2 space-y-1">
+              <p className="text-sn-md font-medium text-ink">{[...new Set(paymentMethods.map((m) => m.label))].join(' · ')}</p>
+              <p className="text-sn-sm text-ink/70">{QUOTE_PAY_DETAILS_LATER[isVendorSide ? 'shop' : 'client']}</p>
+            </div>
+          )}
+          {payDetailsOpen ? (
           <ul className="mt-2 space-y-3">
             {paymentMethods.map((m) => (
               <li key={m.payment_method_id} className="rounded-lg border border-ink/10 bg-cream/50 p-3 print:break-inside-avoid">
@@ -720,6 +733,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
               </li>
             ))}
           </ul>
+          ) : null}
         </section>
       ) : null}
 

@@ -15,7 +15,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readWhole } from '@/lib/read-whole';
-import { ROLE_LABELS, type GuestRole } from './guests';
+import { ROLE_LABELS, isKnownRole, type GuestRole } from './guests';
 import { ROLE_GROUP_LABELS, roleGroupLabel, roleGroupOf, type RoleGroup } from './role-groups';
 import type { RoleNames } from './role-names';
 import { loadRoleNames } from './role-names.server';
@@ -142,7 +142,8 @@ export type RoleGroupChat = { key: RoleGroup; name: string; roles: GuestRole[] }
 export function roleGroupChats(held: ReadonlyArray<GuestRole | null | undefined>, names: RoleNames | null = null): RoleGroupChat[] {
   const present = new Set<RoleGroup>();
   for (const r of held) {
-    if (!r) continue;
+    // A role this copy does not know names no group of its own yet, and opens nobody else's.
+    if (!r || !isKnownRole(r)) continue;
     const g = roleGroupOf(r);
     if (!NOT_A_CHAT_GROUP.has(g)) present.add(g as RoleGroup);
   }

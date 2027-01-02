@@ -19,7 +19,7 @@ import { loadPrintSet, printOwnsPro, type LoadedPrintSet } from '@/lib/print-set
 import { renderPassCardPng } from '@/lib/pass-card-render';
 import { renderInvitationQrPng } from '@/lib/qr';
 import { fetchPublicScheduleBlocks } from '@/lib/schedule';
-import { guestsArriveSource, guestsArriveTime } from '@/lib/guests-arrive';
+import { fromTheDay, guestsArriveSource, guestsArriveTime } from '@/lib/guests-arrive';
 import { guestsMaySeeSeatsFor } from '@/lib/guests-may-see-seats';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { nameStyleOfPrintDetails, ticketName, type NameStyle } from '@/lib/name-style';
@@ -232,7 +232,7 @@ export async function loadPassCardKit(
   const arriveMoment: { at: string | null } = { at: null };
   const [words, arrive, party, seats] = await Promise.all([
     eventWordsForEvent(eventId).catch(() => null),
-    readArriveLabel(admin, eventId, arriveMoment),
+    readArriveLabel(admin, eventId, knownEventDay(set.event.event_date, set.event.event_date_precision), arriveMoment),
     readPartyCounts(admin, eventId, opts.seatsFor),
     readTicketSeats(admin, eventId),
   ]);
@@ -290,9 +290,9 @@ export async function readTicketSeats(admin: SupabaseClient, eventId: string): P
 }
 
 /** 🍎 `out.at` — the SAME moment's raw start, for the Wallet pass's lock-screen time (lib/wallet-pass.ts); never a second pick. */
-async function readArriveLabel(admin: SupabaseClient, eventId: string, out: { at: string | null } = { at: null }): Promise<string | null> {
+async function readArriveLabel(admin: SupabaseClient, eventId: string, day: string | null, out: { at: string | null } = { at: null }): Promise<string | null> {
   try {
-    const blocks = await fetchPublicScheduleBlocks(admin, eventId, await isCoordinatorPrepReleaseEnabled());
+    const blocks = fromTheDay(await fetchPublicScheduleBlocks(admin, eventId, await isCoordinatorPrepReleaseEnabled()), day);
     // ⏰ THE guests' arrival (`guestsArriveTime`, owner 2026-10-19) — the dress code's Guests call time, the invitation's
     // "Guests arrive" and Event Details' row: one moment. It reads the stored wall clock as a wall clock (never
     // re-zoned — see site-body's pass for the 8-hour bug). No arrival moment → the invitation's first moment (the

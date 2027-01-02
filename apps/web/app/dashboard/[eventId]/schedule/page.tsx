@@ -138,7 +138,7 @@ import { readChapterCounts } from '@/lib/invitation-chapters.server';
 import { readScheduleRelease, type ScheduleReleaseFacts } from '@/lib/schedule-release.server';
 import { readViewAsExtras } from '@/lib/schedule-view-as.server';
 import { readTradeChapters, suggestedChapters } from '@/lib/trade-chapters';
-import { guestsArriveTime } from '@/lib/guests-arrive';
+import { fromTheDay, guestsArriveTime } from '@/lib/guests-arrive';
 import type { ViewMoment } from '@/lib/schedule-view-as';
 import { dayMayShowGuests, type DayMoment, type DayRequest, type DayRole } from './_components/day-types';
 import { scheduleLensFromParam } from './_components/day-types';
@@ -829,7 +829,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
                     // 👤 View as › a named guest (slice 6): what their own card reads — the guests, Release, Arrive by.
                     people: viewAsExtras.people,
                     released: viewAsExtras.released,
-                    guestsArriveBy: guestsArriveTime(scheduleBlocks),
+                    guestsArriveBy: guestsArriveTime(fromTheDay(scheduleBlocks, knownDay)),
                   },
                 }
               : null,

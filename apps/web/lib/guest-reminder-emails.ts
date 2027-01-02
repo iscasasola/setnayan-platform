@@ -16,7 +16,7 @@ import { hasReplied } from '@/lib/venue-disclosure';
 import { buildInvitationUrl } from '@/lib/qr';
 import { resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { fetchPublicScheduleBlocks } from '@/lib/schedule';
-import { guestsArriveTime } from '@/lib/guests-arrive';
+import { fromTheDay, guestsArriveTime } from '@/lib/guests-arrive';
 import { loadVenueBookings, resolveEventVenues, firstVenue } from '@/lib/event-venues';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { sanitizeTicks, daysUntil } from '@/lib/guest-checklist';
@@ -250,7 +250,7 @@ async function remindOneEvent(
   if (seatsRes.error) logQueryError('guest-reminder-emails: event_seat_assignments.select', seatsRes.error, { event_id: ev.event_id });
 
   // ⏰ THE guests' arrival (`guestsArriveTime`, 2026-10-19) — the one the ticket, Me and the invitation read.
-  const arriveBy = guestsArriveTime(blocks);
+  const arriveBy = guestsArriveTime(fromTheDay(blocks, knownEventDay(ev.event_date, ev.event_date_precision)));
   const place = firstVenue({ venues: resolveEventVenues(bookings, ev) });
   const venueName = place ? place.name : ev.venue_name;
   const venueAddress = place ? place.address : ev.venue_address;

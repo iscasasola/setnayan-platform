@@ -245,12 +245,12 @@ test('5 · a moment guests cannot see is never the guests’ time', () => {
 
 test('6 · the pages read the one resolver — Event Details, the guest page, the Studio', () => {
   const details = src('app/dashboard/[eventId]/details/page.tsx');
-  assert.match(details, /const arrive = guestsArriveSource\(blocks\);/, 'Event Details’ “Guests arrive” is not the one guests’ time');
+  assert.match(details, /const arrive = guestsArriveSource\(arriveBlocks\);/, 'Event Details’ “Guests arrive” is not the one guests’ time');
   assert.match(details, /row="arrive"[^>]*value=\{arrive \? `\$\{blockTime\(arrive\.moment\)/);
   assert.doesNotMatch(details, /firstPublic/, 'Event Details has a rule of its own for the arrival again');
 
   const site = src('app/[slug]/_components/site-body.tsx');
-  assert.match(site, /const guestsArriveBy = guestsArriveTime\(scheduleBlocks\);/, 'the guest page does not read the one arrival');
+  assert.match(site, /const guestsArriveBy = guestsArriveTime\(dayBlocks\);/, 'the guest page does not read the one arrival');
   /** The object literal that opens at `anchor`'s last `{`, braces balanced — the call's own fields, nothing after it. */
   const objectAt = (anchor: string) => {
     const i = site.indexOf(anchor);
@@ -264,7 +264,7 @@ test('6 · the pages read the one resolver — Event Details, the guest page, th
   };
   assert.match(objectAt('const meFactsHere = guestMeFacts({'), /\bguestsArriveBy,/, 'Me’s parts are not told when guests arrive');
   assert.match(objectAt('const guestLook = {'), /\bguestsArriveBy,/, 'Me › Arrive by is not handed when guests arrive');
-  assert.match(site, /firstStartAt: scheduleBlocks\[0\]\?\.start_at \?\? null,/, 'the invitation card is unchanged: the first moment');
+  assert.match(site, /firstStartAt: dayBlocks\[0\]\?\.start_at \?\? null,/, 'the directions wait for the day’s first moment');
 
   /* 🎟 The ticket, the checklist and the reminder email take their "doors" time (`guestArriveBy`'s `general`) from the
      same arrival — a role's own call time still wins inside `guestArriveBy` (me-reads-their-gender, 2026-10-19). */
@@ -274,7 +274,7 @@ test('6 · the pages read the one resolver — Event Details, the guest page, th
   assert.match(label, /return guestsArriveTime\(blocks\);/, 'the ticket’s ARRIVE is not the guests’ arrival');
   assert.doesNotMatch(label, /blocks\[0\]/, 'the ticket reads the first block again');
   const mail = src('lib/guest-reminder-emails.ts');
-  assert.match(mail, /const arriveBy = guestsArriveTime\(blocks\);/, 'the reminder email reads a first-block time of its own');
+  assert.match(mail, /const arriveBy = guestsArriveTime\(fromTheDay\(blocks, knownEventDay\(/, 'the reminder email reads a first-block time of its own');
   assert.doesNotMatch(mail, /blocks\[0\]/);
   const me = src('app/[slug]/_components/guest-me-parts.tsx');
   assert.match(me, /guestsArriveBy=\{p === 'arrive' \? \(look\.guestsArriveBy \?\? null\) : null\}/);

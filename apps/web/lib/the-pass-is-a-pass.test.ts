@@ -77,7 +77,7 @@ test('ARRIVE is the FIRST block of the day, not the next one', () => {
   // the invitation, Event Details and the dress code's Guests row read. Held here: it is the first moment, never a later one.
   const src = stripComments(readFileSync(join(__dirname, '..', 'app', '[slug]', '_components', 'site-body.tsx'), 'utf8'));
   assert.match(src, /const firstScheduleTimeLabel = guestsArriveBy;/, 'the pass reads the guests’ arrival');
-  assert.match(src, /const guestsArriveBy = guestsArriveTime\(scheduleBlocks\);/);
+  assert.match(src, /const guestsArriveBy = guestsArriveTime\(dayBlocks\);/);
   assert.doesNotMatch(src, /nextScheduleBlock/, 'never the next one');
   const lib = stripComments(readFileSync(join(__dirname, 'guests-arrive.ts'), 'utf8'));
   assert.match(lib, /const first = guestsMoments\(blocks\)\[0\] \?\? null;/, 'the arrival is the first moment');

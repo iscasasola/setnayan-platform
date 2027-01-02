@@ -73,7 +73,19 @@ export function guestsMoments<T extends ArriveBlock>(blocks: readonly T[]): T[] 
   return sortScheduleBlocks(blocks.filter(guestsSee) as Array<T & { start_at: string }>);
 }
 
-/** ⏰ THE guests' arrival moment — the invitation's first moment, when it is an arrival of its own; else null. */
+/**
+ * 📅 THE PROGRAMME FROM THE EVENT'S OWN DAY ON (2 Jan 2027). A part planned for an EARLIER day — a rehearsal, family
+ * portraits the evening before — is the programme's first moment, so its time was printed under the event's own date
+ * ("FAMILY PORTRAITS 1:00 AM") on the cover, and as the ticket's and the reminder's arrival. Every reader of the guests'
+ * time hands its blocks through this first. `day` is `knownEventDay`; with none, or when NO part is on or after it (the
+ * date moved and the schedule has not yet), the programme is left as it is.
+ */
+export function fromTheDay<T extends { start_at: string | null }>(blocks: readonly T[], day: string | null | undefined): readonly T[] {
+  if (!day) return blocks;
+  const kept = blocks.filter((b) => toDatetimeLocalValue(b.start_at).slice(0, 10) >= day);
+  return kept.length > 0 ? kept : blocks;
+}
+
 /**
  * 🎴 THE COVER'S MOMENT (walk F-W2-40, 14 Nov 2026): the first moment a guest sees, but never the Prep chapter. Every
  * event starts with a public "Prep" chapter at 7 AM (DECISION_LOG 3 Nov, the four default chapters), so the cover used
@@ -86,6 +98,7 @@ export function coverMoment<T extends ArriveBlock>(blocks: readonly T[]): T | nu
   return guestsMoments(blocks).find((b) => !(b.parent_block_id === null && b.label.trim().toLowerCase() === prep)) ?? null;
 }
 
+/** ⏰ THE guests' arrival moment — the invitation's first moment, when it is an arrival of its own; else null. */
 export function guestsArriveMoment<T extends ArriveBlock>(blocks: readonly T[]): T | null {
   const first = guestsMoments(blocks)[0] ?? null;
   if (!first || first.parent_block_id) return null;

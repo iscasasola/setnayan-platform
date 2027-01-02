@@ -96,7 +96,7 @@ import { resolveSectionOrder, shippedSections } from './editorial/editorial-orde
 import { openUpHash } from '@/lib/post-event-scenes';
 import { siteMenuEnabled, browsableBodyRenders, SITE_MENU_ANCHORS, SITE_WATCH_LIVE_ANCHOR } from '../_lib/site-menu';
 import { dayCoverCard, hubLinkWords, invitationCard, mastheadEyebrow } from '../_lib/invitation-card';
-import { coverMoment, guestsArriveTime } from '@/lib/guests-arrive';
+import { coverMoment, fromTheDay, guestsArriveTime } from '@/lib/guests-arrive';
 import { belongsToThisEvent } from '../_lib/belongs-to-this-event';
 import { redactStoryLayers } from '@/lib/the-guests-layer-is-theirs-until-you-publish';
 import { storyAudienceAdmits } from '@/lib/who-can-see-your-story';
@@ -1142,7 +1142,9 @@ export async function SiteBody({
   // both the stranger's and the guest's first screen. Null for the solemn
   // register, which keeps its quiet masthead. See _lib/invitation-card.ts.
   // 🎴 F-W2-40: the event's own first moment a guest sees — never a private block, never the Prep chapter.
-  const coverAt = coverMoment(scheduleBlocks);
+  // 📅 …and never a part of an earlier day (a rehearsal): its time would stand under the event's own date.
+  const dayBlocks = fromTheDay(scheduleBlocks, knownEventDay(event.event_date, event.event_date_precision));
+  const coverAt = coverMoment(dayBlocks);
   const inviteCard = invitationCard({
     words: clientWords,
     firstStartAt: coverAt?.start_at ?? null,
@@ -1151,7 +1153,7 @@ export async function SiteBody({
   });
   /* ⏰ When GUESTS arrive — the card's first moment when it is an arrival of its own (`lib/guests-arrive.ts`), the dress
      code's Guests call time (owner 2026-10-19). A plain guest's Me › Arrive by. */
-  const guestsArriveBy = guestsArriveTime(scheduleBlocks);
+  const guestsArriveBy = guestsArriveTime(dayBlocks);
   // Which wedding-only parts this event TYPE may show. The words half of the
   // owner's ruling is done; this is the other half — a seven-year-old does not
   // need a neutrally-worded love story, he needs no love story.
@@ -1634,7 +1636,7 @@ export async function SiteBody({
     pageStage === 'event' &&
     dayOfPhase === 'live' &&
     dayVenues.length > 0 &&
-    directionsLead({ firstStartAt: scheduleBlocks[0]?.start_at ?? null, venueNowMs: venueNowMs(eventTzForDay) });
+    directionsLead({ firstStartAt: dayBlocks[0]?.start_at ?? null, venueNowMs: venueNowMs(eventTzForDay) });
 
   /**
    * The 3-way phased body — the single computation site for the editorial

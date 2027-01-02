@@ -17,6 +17,7 @@ import type { Lab3DBooth } from '@/lib/seating-3d';
 import type { EventTableRow } from '@/lib/seating';
 import { renderInvitationQrSvg } from '@/lib/qr';
 import { resolveMonogram } from '@/lib/monogram';
+import { fromTheDay } from '@/lib/guests-arrive';
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { clockPartOpen, theDayIsOverAt } from '@/lib/event-clock';
 import { eventClockNow, theDayFor } from '@/lib/event-clock.server';
@@ -359,7 +360,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
     };
 
     if (blocksAhead) {
-      const blocks = await blocksAhead;
+      const blocks = fromTheDay(await blocksAhead, knownEventDay(event.event_date, event.event_date_precision));
       const first = blocks[0]?.start_at ? formatBlockTimeRange(blocks[0].start_at, null) : '';
       doorsOpenLabel = first ? `Today · doors open ${first.toLowerCase()}` : null;
     }

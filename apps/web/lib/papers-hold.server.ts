@@ -81,7 +81,7 @@ async function latestApplications(admin: SupabaseClient, ids: readonly string[])
   return out;
 }
 
-async function settle(admin: SupabaseClient, row: Row, app: HoldApplication, now: Date): Promise<boolean> {
+async function settleRenewalHold(admin: SupabaseClient, row: Row, app: HoldApplication, now: Date): Promise<boolean> {
   const plan = planPapersHold(row, app, now);
   if (plan.kind === 'none') return true;
   let q = admin
@@ -112,7 +112,7 @@ export async function settlePapersHold(vendorProfileId: string, now: Date = new 
     }
     if (!data) return;
     const apps = await latestApplications(admin, [vendorProfileId]);
-    if (apps) await settle(admin, data as Row, apps.get(vendorProfileId) ?? null, now);
+    if (apps) await settleRenewalHold(admin, data as Row, apps.get(vendorProfileId) ?? null, now);
   } catch (e) {
     console.error('[papers-hold] not settled:', e instanceof Error ? e.message : String(e));
   }
@@ -147,7 +147,7 @@ export async function settleAllPapersHolds(now: Date = new Date()): Promise<bool
       const rows = (data ?? []) as Row[];
       const apps = await latestApplications(admin, rows.map((r) => r.vendor_profile_id));
       if (!apps) return false;
-      for (const row of rows) ok = (await settle(admin, row, apps.get(row.vendor_profile_id) ?? null, now)) && ok;
+      for (const row of rows) ok = (await settleRenewalHold(admin, row, apps.get(row.vendor_profile_id) ?? null, now)) && ok;
       if (rows.length < PAGE) return ok;
       after = rows[rows.length - 1]!.vendor_profile_id;
     }

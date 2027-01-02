@@ -2519,18 +2519,18 @@ function RenewalDates({ dueAt, held, permitEndsOn }: { dueAt: string; held: bool
   const now = new Date();
   const days = Math.max(1, manilaDaysUntil(dueMs, now));
   const past = dueMs <= now.getTime();
-  const near = past || days <= RENEWAL_MARK_DAYS;
+  const near = past ? 'Renewal day passed' : days <= RENEWAL_MARK_DAYS ? `${formatCount(days)} ${days === 1 ? 'day' : 'days'} left` : null;
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/70" data-renewal-dates="">
       {near ? (
         <span className="rounded-full border border-warn-300 bg-warn-50 px-2 py-0.5 font-medium text-warn-900">
-          {past ? 'Renewal day passed' : `${formatCount(days)} ${days === 1 ? 'day' : 'days'} left`}
+          {near}
         </span>
       ) : null}
       <span>
         {past ? 'Was approved until' : 'Approved until'} {deadlineLabel(dueAt)}
       </span>
-      {held ? <span data-renewal-held="">Its papers came in time. Its badge stays until you answer.</span> : null}
+      {held ? <span data-renewal-held="">Sent in time · the badge stays until you answer</span> : null}
       <span>Approve: verified until {deadlineLabel(deadlineAfterHold(now, held ? dueAt : null, permitEndsOn))}</span>
     </p>
   );

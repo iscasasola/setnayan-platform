@@ -34,6 +34,8 @@ const DAY_MS = 86_400_000;
 export type RenewalPageFacts = {
   verified: boolean;
   dueAt: string | null;
+  /** Its papers wait on Setnayan and the badge with them (`lib/papers-hold.ts`): `dueAt` is a moved day, never printed. */
+  held?: boolean;
   lapsedAt: string | null;
   lastVerifiedAt: string | null;
   /** The latest application is an APPROVED renewal (`annual_renewal`). */
@@ -67,6 +69,8 @@ export type RenewalFacts = {
   verified: boolean;
   /** `next_renewal_due_at` — the END of 30 March, Manila. */
   dueAt: string | null | undefined;
+  /** The papers wait on Setnayan and the day was moved meanwhile: nothing is said about a day. */
+  held?: boolean;
   /** `papers_lapsed_at` — stamped by the daily pass the morning after an unrenewed 30 March. */
   lapsedAt: string | null | undefined;
   /** This year's papers were sent and wait on Setnayan: nothing is asked of the shop meanwhile. Absent = not known. */
@@ -147,6 +151,7 @@ export type LapseCounts = { bookings: number | null; asksBefore: number | null }
  * no close word) and the day after (a live band, problem, no close word, until the papers are checked).
  */
 export function renewalNotice(f: RenewalFacts, now: Date, counts: LapseCounts = { bookings: null, asksBefore: null }): RenewalNoticeSpec | null {
+  if (f.held) return null;
   const at = renewalStage(f, now);
   if (!at || !f.dueAt) return null;
   // Sent and waiting: "Renew my papers" would ask again for what is already in.
@@ -510,14 +515,15 @@ export function planBackAtRenewal(held: { tier?: unknown; held_ms?: unknown } | 
 // §5 · The admin's view — the Renewals filter
 // ---------------------------------------------------------------------------
 
-export type RenewalBucket = 'lapsed' | 'due_week' | 'renewed';
+export type RenewalBucket = 'held' | 'lapsed' | 'due_week' | 'renewed';
 
 /** Which Renewals chip a shop falls under, or null. A clean renewal clears its row by itself after two weeks. */
 export function renewalBucket(
-  row: { verification_state?: string | null; next_renewal_due_at?: string | null; papers_lapsed_at?: string | null; last_verified_at?: string | null; renewed?: boolean },
+  row: { verification_state?: string | null; next_renewal_due_at?: string | null; papers_lapsed_at?: string | null; last_verified_at?: string | null; renewed?: boolean; held?: boolean },
   now: Date,
 ): RenewalBucket | null {
   if (row.verification_state !== 'verified') return null;
+  if (row.held) return 'held';
   if (row.papers_lapsed_at) return 'lapsed';
   const at = renewalStage({ verified: true, dueAt: row.next_renewal_due_at, lapsedAt: null }, now);
   if (at?.stage === 'lapsed') return 'lapsed';
@@ -530,6 +536,7 @@ export function renewalBucket(
 }
 
 export const RENEWAL_BUCKET_LABEL: Record<RenewalBucket, string> = {
+  held: 'Waiting for our answer',
   lapsed: 'Free · Unverified',
   due_week: `Due in ${RENEWAL_WEEK_DAYS} days`,
   renewed: 'Renewed',

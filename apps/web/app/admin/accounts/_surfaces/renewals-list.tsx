@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { formatCount } from '@/lib/format-number';
 import { RENEWALS_LIST_CAP, readRenewalsList, type RenewalsList } from '@/lib/papers-renewal-admin.server';
 import { RENEWAL_BUCKET_LABEL, adminPapersSummary, paperDay, renewalDayWords, type RenewalBucket } from '@/lib/papers-renewal';
-import { manilaDateKey } from '@/lib/verified-badge';
+import { manilaDateKey, manilaDaysUntil } from '@/lib/verified-badge';
 import { CalendarClock } from 'lucide-react';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 
@@ -12,7 +12,7 @@ import { ConsoleTable } from '@/app/admin/_components/console-table';
  * Three chips (Free · Unverified · Due in 7 days · Renewed), and one row per shop saying its state, why, and its
  * papers. A clean renewal clears its row by itself two weeks after it lands. Nothing here changes a shop.
  */
-const ORDER: RenewalBucket[] = ['lapsed', 'due_week', 'renewed'];
+const ORDER: RenewalBucket[] = ['held', 'lapsed', 'due_week', 'renewed'];
 
 export async function RenewalsList() {
   return <RenewalsTable list={await readRenewalsList()} />;
@@ -24,7 +24,11 @@ export function RenewalsTable({ list }: { list: RenewalsList | null }) {
   const count = (b: RenewalBucket) => (rows ?? []).filter((r) => r.bucket === b).length;
   // Past the cap the counts are a floor, and say so ("200+"), never a number that looks exact.
   const said = (b: RenewalBucket) => (list?.more ? `${formatCount(count(b))}+` : formatCount(count(b)));
-  const ordered = rows === null ? null : ORDER.flatMap((b) => rows.filter((r) => r.bucket === b));
+  const ordered = rows === null ? null : ORDER.flatMap((b) => {
+    const some = rows.filter((r) => r.bucket === b);
+    // The longest wait first.
+    return b === 'held' ? some.sort((x, y) => (x.waitingSince ?? '').localeCompare(y.waitingSince ?? '')) : some;
+  });
   return (
     <section aria-label="Renewals" data-renewals-list="" className="space-y-3">
       {rows !== null ? (
@@ -91,7 +95,12 @@ export function RenewalsTable({ list }: { list: RenewalsList | null }) {
   );
 }
 
-function stateLine(r: { bucket: RenewalBucket; dueAt: string | null; lapsedAt: string | null; lastVerifiedAt: string | null }): string {
+function stateLine(r: { bucket: RenewalBucket; waitingSince?: string | null; dueAt: string | null; lapsedAt: string | null; lastVerifiedAt: string | null }): string {
+  if (r.bucket === 'held') {
+    if (!r.waitingSince) return 'Papers sent in time';
+    const n = Math.max(0, -manilaDaysUntil(Date.parse(r.waitingSince), new Date()));
+    return `Papers sent ${paperDay(manilaDateKey(new Date(r.waitingSince)))} · ${n === 0 ? 'today' : `${formatCount(n)} ${n === 1 ? 'day' : 'days'} ago`}`;
+  }
   if (r.bucket === 'lapsed') return r.lapsedAt ? `since ${paperDay(manilaDateKey(new Date(r.lapsedAt)))}` : 'renewal day passed';
   if (r.bucket === 'due_week') return r.dueAt ? `Due ${renewalDayWords(r.dueAt)}` : 'Due this week';
   const next = r.dueAt ? ` · next due ${renewalDayWords(r.dueAt)} ${manilaDateKey(new Date(r.dueAt)).slice(0, 4)}` : '';

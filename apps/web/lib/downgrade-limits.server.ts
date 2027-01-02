@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { readHeldDueAt } from '@/lib/papers-hold.server';
 import { readStayOn } from '@/lib/service-plan-hold.server';
 import { fetchVendorTeam } from '@/lib/vendor-team';
 import { fetchExtraAgentSeats } from '@/lib/vendor-seats';
@@ -33,7 +34,7 @@ export async function readDowngradeFacts(
   admin: SupabaseClient,
   vendorProfileId: string,
 ): Promise<DowngradeFacts> {
-  const [stay, daily, branches, team, extraSeats, shop, stored] = await Promise.all([
+  const [stay, daily, branches, team, extraSeats, shop, stored, heldDueAt] = await Promise.all([
     readStayOn(supabase, admin, vendorProfileId),
     supabase
       .from('vendor_services')
@@ -67,6 +68,7 @@ export async function readDowngradeFacts(
         () => ({ data: null, error: { message: 'threw' } }),
       ),
     readStorageBreakdown(admin, vendorProfileId),
+    readHeldDueAt(vendorProfileId),
   ]);
 
   let cards: FitCard[] | null = null;
@@ -94,6 +96,7 @@ export async function readDowngradeFacts(
     extraSeats,
     storedBytes: stored.status === 'ok' ? storageTotal(stored.breakdown) : null,
     storage: stored,
-    badge: row ? { verification_state: row.verification_state, next_renewal_due_at: row.next_renewal_due_at } : null,
+    badge: row && heldDueAt !== undefined ? { verification_state: row.verification_state, next_renewal_due_at: row.next_renewal_due_at } : null,
+    papersChecking: Boolean(heldDueAt),
   };
 }

@@ -46,7 +46,7 @@ test('a later quote that drops an "Included" shows it among what changed', () =>
   const side = (lines: unknown[]) => ({ totalCentavos: 1_000_000, lines }) as unknown as Parameters<typeof quoteChanges>[0];
   const changed = (was: unknown[], now: unknown[]) => quoteChanges(side(was), side(now)).lines;
   const [dropped] = changed([buffet, crew], [buffet]);
-  assert.deepEqual([dropped?.kind, dropped?.label, dropped?.fromWords], ['dropped', 'Crew meal', 'Included']);
+  assert.deepEqual([dropped?.kind, dropped?.label, dropped?.fromWords], ['removed', 'Crew meal', 'Included']);
   const [later] = changed([buffet, transport], [buffet, { ...transport, detail: 'Quoted after site check' }]);
   assert.deepEqual([later?.kind, later?.fromWords, later?.toWords], ['changed', 'Included', 'Quoted after site check']);
 });

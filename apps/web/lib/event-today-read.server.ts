@@ -473,7 +473,9 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   const { now: moneyNow, guard: guardMoney } = raw.money;
   const { nikahImamBooked, nikahImamUnread } = raw.nikah;
   const { access: accessAsks, mood: moodAsks, dateChange, isNikahEvent } = raw;
-  const { guide: homeGuide, hub: homeHub, suppliers: homeSuppliers, checklist: homeChecklist, moved: homeMoved, paid: homePaid } = raw;
+  const { guide: homeGuide, hub: homeHub, suppliers: homeSuppliers, moved: homeMoved, paid: homePaid } = raw;
+  // 🗒 The plan is read in Schedule: where that part is closed to this person, its tasks and its closing line stay out too.
+  const homeChecklist = raw.closed.schedule ? null : raw.checklist;
   const homeSchedule = raw.closed.schedule ? null : raw.schedule;
   const { canViewPapicCounts, viewerMemberType } = raw.viewer;
   const { aiOffer, aiOfferSettings, paywallOn } = raw.ai;

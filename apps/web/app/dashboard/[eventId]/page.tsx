@@ -564,7 +564,7 @@ export default async function EventHomePage({
       dayOfGuestMessages,
     },
     eventPlanHeld,
-    planClosed,
+    planSeatClosed,
   ] = await Promise.all([
     // ☀ Every read behind Today, from the one reader (`startEventTodayReads`).
     todayReads.all,
@@ -576,6 +576,7 @@ export default async function EventHomePage({
     // Off for, a coordinator switched off, a supplier's seat). Asked for nobody who hosts.
     partIsClosed(eventId, 'papers'),
   ]);
+  const planClosed = planSeatClosed || todayRaw.closed.schedule;
   const { rows: guests, measured: guestsMeasured, stats: guestStats } = todayRaw.guests;
   const { nikahImamBooked } = todayRaw.nikah;
   const { canViewPapicCounts, viewerMemberType } = todayRaw.viewer;

@@ -15,7 +15,7 @@
  * 🔒 HONEST STATES. A factor list that could not be read says so (never "Off"); backup codes that could not be read
  * say so (never "0 left"); every failure is a plain reason in a toast or a line.
  */
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { KeyRound, Plus, RotateCw, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -63,6 +63,12 @@ export function TwoStepRow({
   const router = useRouter();
   const toast = useToast();
   const titleId = useId();
+  // Sent here by a page that needs two-step on: this row lies under the password form, so the page opens on it.
+  const row = useRef<HTMLDivElement>(null);
+  const askedFor = next !== null && factors !== null && factors.length === 0;
+  useEffect(() => {
+    if (askedFor) row.current?.scrollIntoView({ block: 'center' });
+  }, [askedFor]);
   const [view, setView] = useState<View>(null);
   // One sheet, several views: each new view opens at its top, not where the last one was scrolled to.
   // Once now, and once after the sheet has risen (its opening can nudge the scroll while it grows).
@@ -273,7 +279,7 @@ export function TwoStepRow({
   );
 
   return (
-    <div className="sn-row p-4" data-two-step={factors === null ? 'unread' : showsOn ? 'on' : 'off'}>
+    <div ref={row} className="sn-row p-4" data-two-step={factors === null ? 'unread' : showsOn ? 'on' : 'off'}>
       {head}
       {on && factors ? (
         <ul className="mt-sn-3 divide-y divide-ink/10 border-t border-ink/10">

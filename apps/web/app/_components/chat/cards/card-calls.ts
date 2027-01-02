@@ -44,6 +44,7 @@ import type { AutoBalanceMeta, InstallmentDraft } from '@/lib/proposal-payment-s
 import { openDecision } from '@/lib/chat-decisions';
 import { formsAction } from '@/app/vendor-dashboard/forms/actions';
 import type { MakeQuoteCardOption } from '@/lib/make-a-quote';
+import { soldByThe } from '@/lib/mall-card';
 import type { PriceBracket } from '@/lib/price-brackets';
 import { noNewQuoteOf, type NoNewQuote } from '@/lib/no-new-quote-words';
 import { isAvailabilityStyle, type AvailabilityStyle } from '@/lib/availability-styles';
@@ -217,7 +218,7 @@ export async function loadCardsForMakeQuote(threadId: string): Promise<{ ok: tru
       brackets: r.pricing_basis === 'per_pax' || r.pricing_basis === 'per_hour' ? [] : (r.brackets ?? []),
       // Sold by the head: the rate, never one head's price as the whole offer. No rate set → its starting price, as before.
       ...(r.pricing_basis === 'per_pax' && Number(r.per_pax_price_php) > 0
-        ? { each: { pricePhp: Number(r.per_pax_price_php), min: Math.max(0, Number(r.min_pax) || 0), of: r.category === 'crew_meals' ? ('meal' as const) : ('guest' as const) } }
+        ? { each: { pricePhp: Number(r.per_pax_price_php), min: Math.max(0, Number(r.min_pax) || 0), of: soldByThe(r.category) } }
         : {}),
       fromCentavos: r.starting_price_php == null ? null : Math.round(Number(r.starting_price_php) * 100),
     })),

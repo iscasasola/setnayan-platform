@@ -319,13 +319,31 @@ test('"it is not off" on a refunded fee bills nothing yet: it asks "Forgive it" 
       await db.exec(`SET session_replication_role = origin`);
       await db.query(`UPDATE public.booking_fee_charges SET booking_ended_at = NOW() WHERE charge_id=$1`, [id]);
     }
-    const said = (await one<{ r: Said & { bills: number; refunds: number } }>(`SELECT public.booking_fee_confirm_not_off($1) r`, [id])).r;
+    // "Make a new bill" is for a cancelled order: on a refunded one it changes nothing about the question.
+    const said = (await one<{ r: Said & { bills: number; refunds: number } }>(`SELECT public.booking_fee_confirm_not_off($1,$2) r`, [id, !booked])).r;
     assert.deepEqual([said.result, said.bills, said.refunds], ['refund_waits', 0, 1]);
     const f = await fee(id); assert.deepEqual([f.status, f.given, f.choice, f.ended], ['waived_import', true, null, false]); assert.equal(await due(b), null);
     const again = await answer(id, 'billed_again'); assert.deepEqual([again.result, again.amount_centavos], ['billed_again', amount]);
     assert.deepEqual([await billsOpen(id), await due(b)], [1, 7]);
     assert.equal((await answer(id, 'forgiven')).result, 'forgiven'); assert.equal(await billsOpen(id), 0);
   }
+});
+test('one answer for a refunded bill and a cancelled one: the new bill is for the cancelled one only', async () => {
+  const { b, id } = await paidFee();
+  await db.query(`UPDATE public.event_vendors SET total_cost_php = 50000 WHERE vendor_id=$1`, [b.id]);
+  await db.query(`SELECT public.booking_fee_rederive_lock_fee($1)`, [b.id]);
+  const up = (await one<{ id: string }>(`SELECT charge_id id FROM public.booking_fee_charges WHERE event_vendor_id=$1 AND kind='amendment_delta'`, [b.id])).id;
+  await db.query(`UPDATE public.orders SET status='cancelled' WHERE service_key='vendor_booking_fee__' || $1::text`, [up]);
+  await db.query(`UPDATE public.payments SET status='rejected' WHERE order_id IN (SELECT order_id FROM public.orders WHERE service_key='vendor_booking_fee__' || $1::text)`, [up]);
+  await offCheck(id); await offCheck(up); await refund(id);
+  const notOff = async (bill: boolean) => (await one<{ r: Said & { bills: number; refunds: number } }>(`SELECT public.booking_fee_confirm_not_off($1,$2) r`, [id, bill])).r;
+  assert.equal((await notOff(false)).result, 'order_closed');
+  assert.deepEqual([(await fee(id)).status, (await fee(id)).given, (await fee(up)).status], ['pending', false, 'pending'], 'a refused answer changes nothing');
+  const said = await notOff(true);
+  assert.deepEqual([said.result, said.bills, said.refunds], ['due_again', 1, 1]);
+  assert.deepEqual([(await fee(up)).status, await billsOpen(up)], ['pending', 1]);
+  assert.deepEqual([(await fee(id)).status, (await fee(id)).choice, await billsOpen(id)], ['waived_import', null, 0]);
+  assert.equal((await answer(id, 'forgiven')).result, 'forgiven');
 });
 test('only an admin door answers, with a name on it; a shop reads none of it', async () => {
   const { b, id } = await paidFee(); await refund(id);

@@ -326,10 +326,9 @@ BEGIN
     RETURN jsonb_build_object('result', 'payment_being_checked');
   END IF;
   -- ⟵ GIVEN BACK: a fee whose whole payment was refunded is not due by this answer: "Forgive it" or "Bill it again" comes first.
-  IF NOT p_new_bill THEN
-    SELECT array_agg(x) FILTER (WHERE o.order_id IS NOT NULL), array_agg(x) FILTER (WHERE o.order_id IS NULL) INTO v_back, v_ids
-      FROM unnest(v_ids) x LEFT JOIN public.orders o ON o.service_key = 'vendor_booking_fee__' || x::text AND o.status = 'refunded';
-  END IF;
+  -- A new bill (`p_new_bill`) is for an order that was cancelled, never for a refunded one.
+  SELECT array_agg(x) FILTER (WHERE o.order_id IS NOT NULL), array_agg(x) FILTER (WHERE o.order_id IS NULL) INTO v_back, v_ids
+    FROM unnest(v_ids) x LEFT JOIN public.orders o ON o.service_key = 'vendor_booking_fee__' || x::text AND o.status = 'refunded';
   -- Every bill is asked first, so that one that can't be paid leaves all of them as they are.
   IF EXISTS (SELECT 1 FROM public.orders o JOIN unnest(v_ids) x ON o.service_key = 'vendor_booking_fee__' || x::text
               WHERE o.status IN ('refunded', 'cancelled')) AND NOT (p_new_bill AND EXISTS (

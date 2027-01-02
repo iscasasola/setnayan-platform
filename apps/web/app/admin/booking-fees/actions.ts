@@ -149,7 +149,7 @@ export async function setBookingsOpen(_prev: BookingsOpenState, formData: FormDa
   return { ok: true, message: value ? 'Bookings are open.' : 'Bookings are closed.' };
 }
 
-/** `needsNewBill`: nothing changed; the old bill was given back or cancelled, and a new one is the admin's second yes. */
+/** `needsNewBill`: nothing changed; the old bill was cancelled, and a new one is the admin's second yes. */
 export type CarryFeeState = { ok: boolean; message: string; ask?: BookingOffPlan; needsNewBill?: true };
 
 /**
@@ -235,5 +235,5 @@ async function bookingIsNotOff(admin: SupabaseClient, chargeId: string, newBill:
     if (res.result === 'due_again') await tellShopFeeIsDueAgain(admin, chargeId);
   }
   revalidatePath('/admin/booking-fees');
-  return notOffConfirmed(res.result, res.due_at ?? null);
+  return notOffConfirmed(res.result, res.due_at ?? null, res.refunds ?? 0);
 }

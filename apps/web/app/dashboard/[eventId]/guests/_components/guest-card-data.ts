@@ -279,6 +279,12 @@ async function guestCodeFor(supabase: SupabaseClient, eventId: string, guestId: 
   return codes ? { code: codes.get(guestId) ?? null, closed: null } : { code: null, closed: 'Their link didn’t load. Reload to try again.' };
 }
 
+/** Is the one who looks somebody the seat plan isn't shared with? */
+async function seatPlanNotShared(supabase: SupabaseClient, eventId: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  return user ? isDelegateWithoutArea(await fetchEventViewer(supabase, eventId, user.id), 'seat_plan') : false;
+}
+
 export async function loadGuestCard(
   supabase: SupabaseClient,
   eventId: string,
@@ -385,7 +391,7 @@ export async function loadGuestCard(
     readChairNumbering(supabase, eventId).catch(() => null),
     guestCodeFor(supabase, eventId, guestId),
     readGuestNotes(eventId, [guestId]),
-    getCurrentUser().then(async (u) => (u ? isDelegateWithoutArea(await fetchEventViewer(supabase, eventId, u.id), 'seat_plan') : false)),
+    seatPlanNotShared(supabase, eventId),
   ]);
   if (!stored) return null;
   const guest = withProfileName(stored, profileNames);

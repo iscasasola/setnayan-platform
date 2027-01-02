@@ -201,8 +201,8 @@ test('the date-clash count is computed over EVERY customer, not the filtered lis
   // warning vanish the moment a shop pressed "Booked" — a warning that
   // disappears when you look away is worse than no warning.
   assert.ok(
-    // 2026-10-28: over every LISTED customer — `derived` less only the chats the shop archived (`listed`).
-    /holdingByDate\(listed\)/.test(pageSrc) && /const listed = derived\.filter\(\(r\) => !archivedOff\.has\(r\.eventId\)\)/.test(pageSrc),
+    // 2026-10-28: over every LISTED customer — `derived` less only the chats the shop archived (`shopListed`).
+    /holdingByDate\(shopListed\)/.test(pageSrc) && /const shopListed = derived\.filter\(\(r\) => !archivedOff\.has\(r\.eventId\)\)/.test(pageSrc),
     'holdingByDate is no longer computed over the full listed set',
   );
   assert.ok(

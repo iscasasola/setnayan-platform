@@ -1145,7 +1145,7 @@ function RecordLinkBlock({
   const [state, setState] = useState<
     | { kind: 'making' }
     | { kind: 'ready'; invite: NonNullable<SupplierInviteView> }
-    | { kind: 'joined'; line: string }
+    | { kind: 'joined'; line: string; waits: boolean }
     | { kind: 'failed'; error: string }
   >({
     kind: 'making',
@@ -1161,7 +1161,7 @@ function RecordLinkBlock({
           r.ok
             ? { kind: 'ready', invite: { url: r.url, qrSvg: r.qrSvg, status: r.status ?? null } }
             : r.joined
-              ? { kind: 'joined', line: r.error }
+              ? { kind: 'joined', line: r.error, waits: r.waits === true }
               : { kind: 'failed', error: r.error },
         );
       })
@@ -1185,7 +1185,7 @@ function RecordLinkBlock({
     return (
       <div data-record-link="joined" className="flex flex-col items-start gap-2 py-1">
         <p className="text-sn-md font-medium text-ink">{state.line}</p>
-        <ActionButton tone="brand" icon={UserCheck} label="Review and approve" href={routes.dashboard.accessRequests(eventId)} />
+        {state.waits ? <ActionButton tone="brand" icon={UserCheck} label="Review and approve" href={routes.dashboard.accessRequests(eventId)} /> : null}
       </div>
     );
   }

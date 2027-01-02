@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { routes } from '@/lib/routes';
 import { formatCount } from '@/lib/format-number';
-import { claimAsksDoorwayTitle } from '@/lib/claim-access-asks';
+import { CLAIM_ASK_SHORT_LINE, claimAsksDoorwayTitle } from '@/lib/claim-access-asks';
 import { changesTodayWords, suggestionsTodayWords } from '@/lib/mood-board-changes';
 import { dateChangeHomeLine, dateChangeWhen } from '@/lib/date-change';
 import { manilaDay } from '@/lib/manila-clock';
@@ -56,10 +56,12 @@ export function eventTodayAsks(i: {
       asks.push({
         key: 'ask:access',
         title: claimsOnly ? claimTitle! : waiting === 1 ? 'Your coordinator is asking for access' : `${formatCount(waiting)} access requests are waiting`,
-        line: claimsOnly ? 'Approve to let them in' : 'You decide what to share',
+        line: claimsOnly ? CLAIM_ASK_SHORT_LINE : 'You decide what to share',
         icon: 'person',
         href: requestsHref,
         door: { label: 'Answer', href: requestsHref },
+        // Somebody is standing at the door: they come before every task.
+        person: true,
       });
     }
   }

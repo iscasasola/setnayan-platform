@@ -35,8 +35,8 @@ const ROWS: PersonRow[] = [
 ];
 
 const ASKS: ClaimAccessAsk[] = [
-  { requestId: 'lab-ask-planner', name: 'The Wedding Planner', categoryLabel: 'Coordinator', coordinator: true, createdAt: '2026-10-20T01:00:00Z' },
-  { requestId: 'lab-ask-lente', name: 'Lente Studio', categoryLabel: 'Photographer', coordinator: false, createdAt: '2026-10-20T02:00:00Z' },
+  { requestId: 'lab-ask-planner', recordId: null, name: 'The Wedding Planner', categoryLabel: 'Coordinator', coordinator: true, createdAt: '2026-10-20T01:00:00Z' },
+  { requestId: 'lab-ask-lente', recordId: null, name: 'Lente Studio', categoryLabel: 'Photographer', coordinator: false, createdAt: '2026-10-20T02:00:00Z' },
 ];
 
 export function AccessClaimLab({ claims }: { claims: 'some' | 'none' | 'fail' }) {

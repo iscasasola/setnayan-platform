@@ -18,6 +18,7 @@
  *   4 · `apply_dropped_offer` (migration 20271339379038, service role only) writes the version atomically and refuses
  *       again on its own — an expired drop, an ended offer, a shape that is not "old lines + one offer line".
  */
+import { knownEventDay } from '@/lib/event-date-words';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { refuseLimitedHelper } from '@/lib/host-gate';
@@ -69,7 +70,7 @@ export async function applyDroppedOffer(messageId: string): Promise<ApplyDropped
   const early = applyRefusal({ offer, goodUntil: m.offer_good_until, today });
   if (early || !offer) return { ok: false, message: early ?? applyRefusalWords('OFFER_ENDED') };
 
-  const [{ data: quote, error: qErr }, { data: ev }] = await Promise.all([
+  const [{ data: quote, error: qErr }, { data: ev, error: evErr }] = await Promise.all([
     admin
       .from('vendor_proposals')
       .select('proposal_id, public_id, title, status, line_items, total_centavos, payment_schedule, service_card_ids')
@@ -79,14 +80,14 @@ export async function applyDroppedOffer(messageId: string): Promise<ApplyDropped
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
-    admin.from('events').select('event_date').eq('event_id', m.event_id).maybeSingle(),
+    admin.from('events').select('event_date, event_date_precision').eq('event_id', m.event_id).maybeSingle(),
   ]);
-  if (qErr) return { ok: false, message: applyRefusalWords('') };
+  if (qErr || evErr) return { ok: false, message: applyRefusalWords('') };
   if (!quote) return { ok: false, message: applyRefusalWords('NO_LIVE_QUOTE') };
   const q = quote as { line_items: unknown; total_centavos: number; payment_schedule: unknown; service_card_ids: unknown };
   const paid = await readQuotePlanMoney(admin, m.event_id, m.vendor_profile_id, q.payment_schedule);
   if (paid === null) return { ok: false, message: applyRefusalWords('') };
-  const eventDate = (ev as { event_date?: string | null } | null)?.event_date ?? null;
+  const day = ev as { event_date?: string | null; event_date_precision?: string | null } | null;
 
   // 3 · priced by offersForQuote, on its own card(s) only; paid rows frozen.
   const built = offerVersion({
@@ -98,7 +99,7 @@ export async function applyDroppedOffer(messageId: string): Promise<ApplyDropped
     paidSeqs: new Set(paid.paidSeqs),
     paidCentavos: Object.values(paid.heldCentavos).reduce((n, c) => n + c, 0),
     today,
-    eventDate: eventDate && /^\d{4}-\d{2}-\d{2}/.test(eventDate) ? eventDate.slice(0, 10) : null,
+    eventDate: knownEventDay(day?.event_date, day?.event_date_precision),
     now: new Date(),
   });
   if (!built.ok) return { ok: false, message: built.reason };

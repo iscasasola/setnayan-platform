@@ -245,6 +245,8 @@ export function toServiceCard(
    * so a card with real showcase photos never loses them to the cover.
    */
   coverPhotoUrl?: string | null,
+  /** The hosts are looking and their exact day is not picked: a discount that needs it says so. */
+  dayNotPicked = false,
 ): ServiceCard {
   // ⚠ MUST read the vendor's own title first. This card is what the
   // maker's live preview promises "exactly what couples see" — a card
@@ -311,6 +313,7 @@ export function toServiceCard(
     ? null
     : pickBestDiscount(discounts, row.starting_price_php, {
         eventDate: coupleEventDate,
+        dayNotPicked,
         now,
       });
 

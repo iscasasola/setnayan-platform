@@ -24,6 +24,7 @@ const full = (pax: number, brackets: readonly PriceBracket[]) =>
     pax,
     hours: 0,
     eventDate: null,
+    eventDatePrecision: null,
     now: new Date('2027-01-01T00:00:00Z'),
   }).lines[0]!.flatPhp;
 

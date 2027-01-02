@@ -9,7 +9,7 @@ import { resolveGuestSessionSecret } from '@/lib/guest-session';
 import { geocodeAddressWithCity } from '@/lib/geo';
 import { checkPaperFile, readPaperQr } from '@/lib/verification-paper-file';
 import { transcribe } from '@/lib/verification-paper-read.server';
-import { parseModelPaperJson } from '@/lib/verification-paper-read';
+import { isReadableSlotKey, parseModelPaperJson } from '@/lib/verification-paper-read';
 import { BRANCH_PAPER_SLOTS } from '@/lib/vendor-branch-papers';
 import {
   openSealedSlot,
@@ -18,6 +18,7 @@ import {
   PAPER_REFUSED_AUDIT_ACTION,
   casMerge,
   claimWaiting,
+  fileUnread,
   filedFingerprints,
   sameFileAnswer,
   type PriorRead,
@@ -307,12 +308,31 @@ export async function intakePapers(args: {
   r2Refs: readonly string[];
   /** 📥 "Read them now": read the files that wait (`waiting_to_read`) instead; `r2Refs` is not looked at. */
   waiting?: boolean;
+  /** 📥 The shop says which paper a waiting file is: it is filed unread, for a person. `r2Refs` is not looked at. */
+  unreadAs?: { ref: string; slot: string };
 }): Promise<IntakeResponse> {
   const store = storeOf(args);
   const targetTable = store.kind === 'shop' ? 'vendor_verification_applications' : 'vendor_branch_papers';
   const targetId = store.kind === 'shop' ? store.applicationId : store.branchId;
   const key = paperSealKey();
   if (!key) return { ok: false, error: 'We couldn’t read papers just now. Try again in a minute.' };
+  if (args.unreadAs) {
+    const { ref, slot } = args.unreadAs;
+    // A branch's place is read off its own permit, so a branch's papers wait for the reader.
+    if (!isReadableSlotKey(slot) || store.kind === 'branch') return { ok: false, error: 'Unknown paper.' };
+    let refused: string | null = null;
+    const out = await casMerge({
+      load: () => loadStore(args.admin, store),
+      save: (next, version) => saveStore(args.admin, store, args.vendorProfileId, next, version),
+      merge: (cur) => {
+        const r = fileUnread(cur, { ref, slot, nowIso: new Date().toISOString(), key });
+        refused = r.ok ? null : r.error;
+        return { next: r.ok ? r.next : ((cur ?? {}) as Record<string, unknown>) };
+      },
+    });
+    if (refused) return { ok: false, error: refused };
+    return out ? { ok: true, reports: [] } : { ok: false, error: 'That couldn’t be saved just now. Your file is still kept. Try again.' };
+  }
   let refs = args.r2Refs.slice(0, MAX_FILES_PER_INTAKE);
   if (args.waiting) {
     const nowIso = new Date().toISOString();

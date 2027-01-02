@@ -123,6 +123,7 @@ import {
   type QrVerdict,
 } from '@/lib/verification-paper-read';
 import { manilaStampLabel } from '@/lib/admin/manila-stamp';
+import { NOT_READ_AUTOMATICALLY, paperNotRead } from '@/lib/paper-intake-shared';
 import { KeptForm } from '@/app/admin/_components/kept-form';
 export const metadata = { title: 'Verification queue · Admin' };
 
@@ -1175,6 +1176,15 @@ function ApplicationCard({
         );
       })()}
 
+      {(() => {
+        const unread = DOC_SLOTS.filter((s) => paperNotRead(application.doc_uploads?.[s.key])).map((s) => s.label);
+        return unread.length === 0 ? null : (
+          <p className="rounded-md border border-warn-300 bg-warn-50 px-3 py-2 text-xs font-medium text-warn-900" data-not-read="">
+            {NOT_READ_AUTOMATICALLY}: {unread.join(' · ')}. Open each one and check it by hand.
+          </p>
+        );
+      })()}
+
       {autoCheck ? <AutoCheckBlock auto={autoCheck} application={application} /> : null}
 
       <CheckResultsBlock checks={checks} />
@@ -1741,7 +1751,8 @@ function SlotRead({
   value: DocUpload;
 }) {
   if (!isReadableSlotKey(slotKey)) return null;
-  const r2Key = slotR2Key(value, slotKey);
+  // `value` is this paper's own entry; the finder takes the whole map, as the reader does.
+  const r2Key = slotR2Key({ [slotKey]: value }, slotKey);
   if (!r2Key) return null;
   const read = parsePaperRead(value);
   const pair = VERIFICATION_PAIRS.find((p) => p.slotKey === slotKey);
@@ -1771,7 +1782,9 @@ function SlotRead({
         <span className="font-medium text-ink">
           {read
             ? (read.readAs ?? 'The words on this paper were not read — open it and check.')
-            : 'Nobody has read this paper yet.'}
+            : paperNotRead(value)
+              ? `${NOT_READ_AUTOMATICALLY}. Open it and check it by hand.`
+              : 'Nobody has read this paper yet.'}
         </span>
         <form action={openApplicationDocument} className="ml-auto">
           <input type="hidden" name="application_id" value={applicationId} />

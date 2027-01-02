@@ -3,13 +3,12 @@
  *
  * The supplier opened "Update this quote" on an accepted ₱8,750 quote and the editor said ₱10,500. Read from the live
  * row (S89J-EV66BY94V6, prod SELECT, 16 Nov): ONE sent version, no per-guest line — Ceremony Sound Kit ₱12,000 +
- * Crew meal ₱1,750 − Discount ₱5,000 = ₱8,750. The ₱1,750 gap is the crew meal, counted twice: the stored line seeds
- * as an ordinary flat line (lib/quote-revision-seed.ts, by design), and the builder's crew state started at
- * "charge 5 × ₱350" regardless, so it emitted a second "Crew meal" on top. The seed's own header promised the
- * crew/transport modes "stay 'included' so nothing is counted twice" — nothing held it to that.
+ * Crew meal ₱1,750 − Discount ₱5,000 = ₱8,750. The ₱1,750 gap
+ * was the crew meal, counted twice: the stored line seeded as a line, and the builder's crew row started at a charge of its
+ * own. Now the row that wrote the charge takes it back and the line is not seeded, so it is counted once, whatever is chosen.
  *
- * What would silently undo it: the builder's crew state defaulting to 'charge' (or 'offset') again when a revision
- * opens it, or the seed dropping the stored crew line (then the revision would be ₱1,750 cheaper instead).
+ * What would silently undo it: the builder's crew row opening with anything but what the replaced quote said, or the seed
+ * leaving the line in beside its row.
  *
  * The figures are the walk's own row, not prices.
  * SABOTAGE (seen red, restored): `mode: revision ? 'included' : …` → `mode: coupleCrewProvider ? 'offset' : 'charge'`.
@@ -21,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { seedQuoteRevision } from './quote-revision-seed';
+import { wayLineItems } from './quote-receipt';
 import { stripComments } from './strip-comments';
 
 const WALK_ROW = {
@@ -42,25 +42,29 @@ const WALK_ROW = {
   ],
 };
 
-test('the seed carries the stored crew meal as ONE ordinary line, and its lines add back to the accepted total', () => {
+test('the charge comes back in its own row, not beside it, and the quote adds back to the accepted total', () => {
   const seed = seedQuoteRevision(WALK_ROW);
-  const crewLines = seed.lines.filter((l) => /crew meal/i.test(l.label));
-  assert.equal(crewLines.length, 1, 'the stored crew meal should seed once, as a line');
-  assert.equal(crewLines[0]?.flatPhp, 1750);
+  assert.deepEqual(seed.lines.filter((l) => /crew meal/i.test(l.label)), [], 'the charge is a line AND a row');
+  assert.deepEqual(seed.ways.crew, { mode: 'charge', size: 5, perHeadPhp: 350 });
+  const rowsPhp = (ways: typeof seed.ways) => wayLineItems(ways).reduce((s, l) => s + (l.amount_centavos ?? 0), 0) / 100;
   const offerOff = seed.offer?.offPhp ?? 0;
   const linesPhp = seed.lines.reduce((s, l) => s + (l.free ? 0 : l.flatPhp), 0);
-  assert.equal(linesPhp - seed.discountPhp - offerOff, 8750, 'seeded lines − discount must equal the accepted ₱8,750');
+  assert.equal(linesPhp + rowsPhp(seed.ways) - seed.discountPhp - offerOff, 8750, 'the update must open at the accepted ₱8,750');
+  // Chosen "Charge" again with one more crew: counted once.
+  assert.equal(rowsPhp({ ...seed.ways, crew: { ...seed.ways.crew, size: 6 } }), 2100);
 });
 
-test('the builder does not add a SECOND crew meal on top of a revision', () => {
+test('a quote that said nothing of crew meal or transport opens with neither chosen', () => {
+  const seed = seedQuoteRevision({ ...WALK_ROW, line_items: WALK_ROW.line_items.slice(0, 2) });
+  assert.deepEqual([seed.ways.crew.mode, seed.ways.transport.mode], [null, null]);
+  const other = seedQuoteRevision({ ...WALK_ROW, line_items: [{ label: 'Crew meal', detail: 'For the team', amount_centavos: 175_000 }] });
+  assert.deepEqual([other.lines.length, other.ways.crew.mode], [1, null], 'a line written by hand stays a line');
+});
+
+test('the builder opens its two rows with what the replaced quote said', () => {
   const src = stripComments(
     readFileSync(path.join(__dirname, '..', 'app', '_components', 'proposal-maker.tsx'), 'utf8'),
   );
-  const init = src.match(/useState<Crew>\(\{\s*mode:\s*([^,]+),/);
-  assert.ok(init, 'the crew state initialiser moved — re-anchor this test, do not delete it');
-  assert.match(
-    init?.[1] ?? '',
-    /^revision\s*\?\s*'included'/,
-    "a revision already carries its crew charge in its lines — the builder's crew must start 'included'",
-  );
+  assert.match(src, /useState<Crew>\(revision \? revision\.ways\.crew : unsaidWays\.crew\)/);
+  assert.match(src, /li\.push\(\.\.\.wayLineItems\(\{ crew, transport \}\)\);/);
 });

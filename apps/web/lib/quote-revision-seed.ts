@@ -20,19 +20,21 @@
  * to prevent. Negative lines are folded into the builder's single Discount
  * field instead, which the builder re-emits as a negative line on send.
  *
- * Crew and transport charges were already emitted as ordinary priced lines on
- * the way OUT ("Crew meal", "Transportation"), so they seed as ordinary flat
- * lines; the builder's crew/transport modes stay 'included' so nothing is
- * counted twice.
+ * 🍽🚚 THE TWO ROWS OPEN WITH WHAT THAT QUOTE SAID (`ways`). A crew or transport charge is stored as a priced line; the
+ * row that wrote it takes it back (`wayOfStoredLine`, the chat quote's own rule) and the line is not seeded, so it is
+ * counted once. What the quote did not say is not chosen: quotes sent before "Included" had a line of
+ * its own said nothing of it either.
  *
- * 🚚 EXCEPT THE UNPRICED TRANSPORT (owner screenshot 17 Nov, "Debut 18"): "Transportation · Quoted after site check"
+ * 🚚 THE UNPRICED TRANSPORT (owner screenshot 17 Nov, "Debut 18"): "Transportation · Quoted after site check"
  * has NO amount, and a null amount otherwise seeds as a freebie — so a re-quote silently turned "we'll price it after
  * the site check" into "transport is free" on the couple's quote. That one line is not seeded; the builder reopens in
- * its distance mode (`transportAfterSiteCheck`) and writes the same line again on send. No amount changes.
+ * its distance mode and writes the same line again on send. No amount changes.
  */
 import type { ProposalLineItem } from './vendor-proposals';
 import { lineStructureOf } from './quote-line-structure';
 import { QUOTED_AFTER_SITE_CHECK } from './quote-line-price-words';
+import { waysTheCardsAgreeOn, type QuoteWays } from './package-line-pricing';
+import { wayOfStoredLine } from './quote-receipt';
 import {
   isResolvedSchedule,
   type AutoBalanceMeta,
@@ -157,8 +159,8 @@ export type QuoteRevisionSeed = {
    * column is nullable by design, so the builder falls through to the cards.
    */
   giftSwitch: boolean | null;
-  /** The replaced quote carried "Transportation · Quoted after site check" — the builder reopens in distance mode. */
-  transportAfterSiteCheck?: boolean;
+  /** What the replaced quote said of the crew meal and the transport; `mode: null` = it said nothing. */
+  ways: QuoteWays;
 };
 
 export type QuoteRevisionSource = {
@@ -211,7 +213,7 @@ export function seedQuoteRevision(row: QuoteRevisionSource): QuoteRevisionSeed {
   let discountOfferId: string | null = null;
   let offer: QuoteRevisionOffer | null = null;
   const offerGifts: { id: string; label: string }[] = [];
-  let transportAfterSiteCheck = false;
+  const ways: QuoteWays = waysTheCardsAgreeOn([]);
   for (const li of raw) {
     const label = String(li?.label ?? '').trim();
     if (!label) continue;
@@ -222,7 +224,12 @@ export function seedQuoteRevision(row: QuoteRevisionSource): QuoteRevisionSeed {
     const s = lineStructureOf(li);
     if (amount == null && String(li?.detail ?? '').trim() === SITE_CHECK_TRANSPORT_DETAIL) {
       // Not a freebie — the transport priced after the site check. The builder's distance mode writes it again.
-      transportAfterSiteCheck = true;
+      ways.transport = { mode: 'distance', flatPhp: 0 };
+      continue;
+    }
+    const row = wayOfStoredLine(li, ways);
+    if (row) {
+      Object.assign(ways, row);
       continue;
     }
     if (amount != null && amount < 0) {
@@ -297,6 +304,6 @@ export function seedQuoteRevision(row: QuoteRevisionSource): QuoteRevisionSeed {
     schedule: seedScheduleFromStored(row.payment_schedule),
     cardIds: Array.isArray(row.service_card_ids) ? row.service_card_ids.map(String) : [],
     giftSwitch: row.includes_setnayan_gift ?? null,
-    transportAfterSiteCheck,
+    ways,
   };
 }

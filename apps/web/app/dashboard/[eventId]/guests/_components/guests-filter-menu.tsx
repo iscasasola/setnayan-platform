@@ -39,12 +39,15 @@ export function guestsFilterMenu({
   mark = 'data-thumb-filter',
   tour,
   word = false,
+  finished = false,
 }: {
   view: GuestsView;
   filter: GuestsFilter;
   /** The next filter — the screen writes it (and the address). */
   onFilter: (next: GuestsFilter) => void;
   hasSides: boolean;
+  /** The event is over (`guestStatusWords`). */
+  finished?: boolean;
   /** The view's own shipped items, after the filter's sections. */
   extras?: readonly PickOption[];
   /** Choices of the view's own that belong IN the Show section (the List's "Asking to join", R4 slice 11) — drawn right
@@ -60,7 +63,7 @@ export function guestsFilterMenu({
    *  "Show and sort") — the lists' rows; `label` is then not used. */
   word?: boolean;
 }): ThumbMenu {
-  const menu: PickOption[] = guestsFilterOptions(view, filter, { hasSides }).map((o) => ({
+  const menu: PickOption[] = guestsFilterOptions(view, filter, { hasSides, finished }).map((o) => ({
     key: o.key,
     label: o.label,
     group: o.group,

@@ -20,7 +20,7 @@ import { resolveProfile } from './event-type-profile';
 import { logQueryError } from './supabase/error-detect';
 
 /** The event columns the To do filter's dates are counted back from — this reader's own narrow read, not a canonical list. */
-const DATE_FIELDS_READ = 'event_type, event_date, date_candidates, date_window_start, created_at';
+const DATE_FIELDS_READ = 'event_type, event_date, date_candidates, date_window_start, date_mode, date_months, created_at';
 
 export async function readPlanningProgress(
   supabase: SupabaseClient,

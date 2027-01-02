@@ -31,6 +31,8 @@ const ALLOW: readonly WordAllow[] = [
   { prefix: 'app/dashboard/[eventId]/launch/_components/stage-panel/tool-lock.tsx', why: "the Maker's locked TAB (🔒 Problem → Solution, Maker Edit shell approved 2026-11-13) — a tool with nothing to set, not a booking" },
   { prefix: 'lib/help/', text: /Why does a tab in the Maker show a lock\?|A tab with a 🔒 has nothing to set on that part/, why: "the Maker's locked TAB's help answer (Maker Edit shell approved 2026-11-13) — not a booking" },
   { prefix: 'lib/headcount-row.ts', why: 'Guests settings: the couple LOCKS the guest list (owner 11 Dec 2026: "The Primary button here is the lock Guestlist") — the list, not a supplier booking' },
+  { prefix: 'lib/headcount-words.ts', why: 'what a supplier reads of a guest list the hosts locked — the list, not a supplier booking' },
+  { prefix: 'lib/agreed-now.ts', text: /^Guest count · locked$/, why: 'the same locked guest list, beside the supplier’s chat — not a supplier booking' },
   { prefix: 'app/dashboard/[eventId]/_components/guest-setup/guest-setup-rows.tsx', text: /lock the list|Locking…/, why: 'the same Lock guest list button: its busy word and its refusal (owner 11 Dec 2026) — not a supplier booking' },
   { prefix: 'lib/help/', text: /Lock guest list closes replies/, why: "the same button's help answer (owner 11 Dec 2026) — not a supplier booking" },
   { prefix: 'app/_components/card-badges/card-locked-medals.tsx', text: /· Locked/, why: "a MEDAL a card has not earned yet, on the supplier's own Services list (owner 18 Nov: \"we still want to see how they look like\") — only app/vendor-dashboard may import it (lib/card-locked-medals.test.ts), never shown to couples, not a booking" },

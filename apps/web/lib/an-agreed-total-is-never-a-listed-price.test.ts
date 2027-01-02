@@ -31,7 +31,7 @@ const { buildBudgetLiveSummary, describeSupplierBalance, fetchBudgetSnapshot, fe
 const { resolveEventMoney } = later('./budget-truth') as typeof import('./budget-truth');
 
 type Row = Record<string, unknown>;
-type Case = { vendor?: Row; total?: number | null; lines?: Row[]; payments?: Row[]; listed?: number | null; tables?: Record<string, Row[]> };
+type Case = { vendor?: Row; total?: number | null; lines?: Row[]; payments?: Row[]; listed?: number | null; basis?: string; tables?: Record<string, Row[]> };
 
 function rowsOf(c: Case): Record<string, Row[]> {
   return {
@@ -43,7 +43,7 @@ function rowsOf(c: Case): Record<string, Row[]> {
     ],
     vendor_profiles: [{ vendor_profile_id: 'shop1', business_name: 'Lab Kusina' }],
     vendor_services: c.listed === null ? [] : [
-      { vendor_service_id: 's1', vendor_profile_id: 'shop1', category: 'catering', starting_price_php: c.listed ?? 35_000, is_active: true },
+      { vendor_service_id: 's1', vendor_profile_id: 'shop1', category: 'catering', starting_price_php: c.listed ?? 35_000, is_active: true, pricing_basis: c.basis ?? 'fixed', unit_word: null },
     ],
     event_vendor_line_items: (c.lines ?? []).map((l, i) => ({ line_item_id: `l${i}`, vendor_id: 'v1', due_date: null, is_change_delta: false, label: `Line ${i}`, ...l })),
     event_vendor_payments: (c.payments ?? []).map((p, i) => ({
@@ -137,13 +137,13 @@ test('a supplier the hosts typed by hand: their own lines are still the price', 
   assert.ok(!r.page.agreedTotalStands);
 });
 
-const card = async (c: Case) => {
+const card = async (c: Case, props: Row = {}) => {
   const { VendorItemizationCard } = await import('@/app/dashboard/[eventId]/_components/vendor-itemization-card');
   const summary = (await fetchVendorBudgetSummary(client(c), 'e1', 'v1'))!;
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const { ToastProvider } = await import('@/app/_components/toast/toast-provider');
   const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as never;
-  const drawn = createElement(VendorItemizationCard, { summary, eventId: 'e1' } as never);
+  const drawn = createElement(VendorItemizationCard, { summary, eventId: 'e1', ...props } as never);
   return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, createElement(ToastProvider, null, drawn))).replace(/<!-- -->/g, '');
 };
 
@@ -169,6 +169,25 @@ test('a supplier still being considered keeps the listed price, as an estimate',
   assert.equal(r.ledger.stillOwed, 0);
   assert.equal(r.ledger.estimated, 35_000);
   assert.equal(r.page.vendorControlledItems.length, 1);
+});
+
+test('not booked yet: the card reads the accepted quote, or a price per guest as that; the event’s totals don’t move', async () => {
+  const c: Case = { vendor: { status: 'shortlisted' }, total: 32_500, listed: 650, basis: 'per_pax' };
+  const money = (html: string) => [...html.matchAll(/<dt[^>]*>([^<]+)<\/dt><dd[^>]*>([^<]+)<\/dd>/g)].slice(0, 3).map((m) => `${m[1]} ${m[2]}`);
+  const quote = { acceptedQuoteTotalCentavos: 3_250_000, acceptedQuoteLines: [{ label: 'Feast', detail: null, amountCentavos: 3_250_000, noAmount: null }] };
+  assert.deepEqual(money(await card(c, quote)), ['Budget ₱32,500', 'Paid ₱0', 'Remaining ₱32,500']);
+  const none = { ...c, total: null };
+  const html = await card(none, { directPayState: 'not_yet', paymentDoor: 'amount_to_pay' });
+  assert.deepEqual(money(html), ['Estimate ₱650 / guest', 'Paid ₱0', 'Remaining —']);
+  assert.match(html, /How to pay shows here once Lab Kusina confirms the booking\./);
+  assert.doesNotMatch(html, /₱650<|hasn’t shared a direct payment option/);
+  // The event's own sums, with the listed price for one guest and for the whole: the same as before.
+  for (const at of [c, none]) {
+    const [per, whole] = [await read(at), await read({ ...at, basis: 'fixed' })];
+    assert.deepEqual([per.agreed, per.owed, per.ledger.estimated], [whole.agreed, whole.owed, whole.ledger.estimated]);
+    assert.equal(per.ledger.committed, 0, 'not booked: nothing is committed');
+    assert.equal(per.ledger.stillOwed, 0);
+  }
 });
 
 const PACKAGE = {

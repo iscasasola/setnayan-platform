@@ -66,6 +66,7 @@ export async function renderGuestsScreen(opts: {
   empty?: unknown;
   /** 👁 Draw it for a delegate who may only look (a limited helper, guest list not Edit). */
   viewOnly?: boolean;
+  finished?: boolean;
   sendsInvites?: boolean;
   /** 👤 Requests to join waiting (card ① of the summary carousel). */
   requests?: number;
@@ -119,6 +120,7 @@ export async function renderGuestsScreen(opts: {
           empty: opts.empty ?? null,
           copy: opts.copy ?? null,
           viewOnly: opts.viewOnly ?? false,
+          finished: opts.finished ?? false,
           sendsInvites: opts.sendsInvites ?? true,
           invite: opts.invite ?? null,
           ...(opts.views ? { views: opts.views } : {}),

@@ -490,6 +490,22 @@ export const ROLE_LABELS: Record<GuestRole, string> = {
   wakil: "Wakil (Groom's Proxy)",
 };
 
+/** Does this copy of the app know the role? The database learns a new one first. */
+export function isKnownRole(role: string): role is GuestRole {
+  return Object.prototype.hasOwnProperty.call(ROLE_LABELS, role);
+}
+
+/**
+ * The usual word for a role. 🧩 A role this copy of the app does not know yet (the database learned it first) is still a
+ * word, "Debut rose", never an empty pill and never a crash.
+ */
+export function usualRoleWord(role: GuestRole): string {
+  const known = (ROLE_LABELS as Record<string, string | undefined>)[role];
+  if (known !== undefined) return known;
+  const plain = String(role ?? '').replace(/_/g, ' ').trim();
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
 /**
  * THE WORD A HOST OR GUEST READS FOR A ROLE ON THIS EVENT.
  *
@@ -503,7 +519,7 @@ export const ROLE_LABELS: Record<GuestRole, string> = {
  * `role-names-reach-every-screen.test.ts` holds the sweep.
  */
 export function guestRoleLabel(role: GuestRole, names?: RoleNames | null): string {
-  return roleNameOne(role, names) ?? ROLE_LABELS[role];
+  return roleNameOne(role, names) ?? usualRoleWord(role);
 }
 
 /**
@@ -513,7 +529,8 @@ export function guestRoleLabel(role: GuestRole, names?: RoleNames | null): strin
  */
 export function guestRolePickLabel(role: GuestRole, names?: RoleNames | null): string {
   const mine = roleNameOne(role, names);
-  return mine && mine !== ROLE_LABELS[role] ? `${mine} (${ROLE_LABELS[role]})` : ROLE_LABELS[role];
+  const usual = usualRoleWord(role);
+  return mine && mine !== usual ? `${mine} (${usual})` : usual;
 }
 
 // --- Singleton-role messaging (one source for every guest write path) -------
@@ -634,9 +651,15 @@ export const GUEST_STATUS_WORDS = {
   maybe: RSVP_LIST_WORDS.maybe.toLowerCase(),
 } as const;
 
+/** 🌙 Once the event is over nobody is left to invite: the same guests, said as it stands. Everything else keeps its word. */
+export const GUEST_STATUS_WORDS_AFTER = { ...GUEST_STATUS_WORDS, toinvite: 'not invited' } as const;
+
+/** The words in force: the headline, the Show options, a group's heading and the row's pill all ask here. */
+export const guestStatusWords = (finished = false) => (finished ? GUEST_STATUS_WORDS_AFTER : GUEST_STATUS_WORDS);
+
 /** A status word as a Show option reads it — "Coming", "Can’t come", "To invite", "No reply". */
-export const guestStatusOption = (key: keyof typeof GUEST_STATUS_WORDS): string => {
-  const w = GUEST_STATUS_WORDS[key];
+export const guestStatusOption = (key: keyof typeof GUEST_STATUS_WORDS, finished = false): string => {
+  const w = guestStatusWords(finished)[key];
   return w.charAt(0).toUpperCase() + w.slice(1);
 };
 

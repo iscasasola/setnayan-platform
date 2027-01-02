@@ -14,7 +14,6 @@
  * re-zone); a meeting's `scheduled_at` is an instant, read in Manila (UTC+8, no daylight saving) by arithmetic; a due
  * date is already a civil day.
  */
-import { plainStepLabel } from './vendor-service-payment-schedules';
 export type ScheduleDayKind = 'event' | 'meeting' | 'payment';
 
 export type ScheduleDayItem = {
@@ -86,15 +85,16 @@ export function clientScheduleDays(input: ScheduleDayInputs): ScheduleDayItem[] 
   }
   input.payments.forEach((p, i) => {
     const d = p.due_date ?? '';
-    if (!DAY.test(d)) return;
+    // Nobody set an estimate's day, so it stands on none.
+    if (!DAY.test(d) || (p.estimated && p.state === 'due')) return;
     out.push({
       key: `payment:${i}:${d}`,
       day: d,
       kind: 'payment',
       time: 'All day',
-      title: p.estimated && p.state === 'due' ? plainStepLabel(p.label) || 'A payment' : `${p.label || 'A payment'} due`,
+      title: `${p.label || 'A payment'} due`,
       sub: "From the booking's payment plan",
-      chip: p.state === 'paid' ? 'Paid' : p.state === 'pending' ? 'Waiting for you to confirm' : p.estimated ? 'Estimated' : 'Not paid yet',
+      chip: p.state === 'paid' ? 'Paid' : p.state === 'pending' ? 'Waiting for you to confirm' : 'Not paid yet',
     });
   });
   const order: Record<ScheduleDayKind, number> = { event: 0, meeting: 1, payment: 2 };

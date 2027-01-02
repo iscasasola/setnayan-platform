@@ -91,10 +91,8 @@ export function priceDueText(iso: string, today: string = priceToday()): string 
   });
 }
 
-/** "Estimated · Dec 30" · "Estimated" — the one way an estimate's day is said. */
-export function estimatedText(dueDate: string | null, today: string = priceToday()): string {
-  return dueDate ? `Estimated · ${priceDueText(dueDate, today)}` : 'Estimated';
-}
+/** An estimate names no day: nobody set one (the day it carries is Setnayan's own split). The one way it is said. */
+export const ESTIMATED = 'Estimated';
 
 const sentenceCase = (s: string | null): string | null => (s ? s.charAt(0).toUpperCase() + s.slice(1) : null);
 
@@ -152,7 +150,7 @@ export function priceSummaryOf(
           s.to_agree_since
             ? { text: TO_AGREE, tone: 'soft' }
             : s.state === 'due' && s.estimated
-            ? { text: estimatedText(s.due_date, opts.today), tone: 'soft' }
+            ? { text: ESTIMATED, tone: 'soft' }
             : s.state === 'due'
             ? {
                 text: s.due_date

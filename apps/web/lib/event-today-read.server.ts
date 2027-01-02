@@ -390,6 +390,7 @@ export function startEventTodayReads(
     .then(async (v) => ({
       guests: isDelegateWithoutArea(v, 'guest_list'),
       schedule: isDelegateWithoutArea(v, 'schedule'),
+      seats: isDelegateWithoutArea(v, 'seat_plan'),
       // ✉ Sending invitations is the hosts' and whoever may mark one sent: nobody else is told to do it.
       invites: !v.isCouple && v.delegatePermissions !== null && !(await maySendInvitations(eventId)),
       // 💳 Recording a payment is the hosts' own (`recordDeposit`, the payments log): no row says anybody else did it.
@@ -397,7 +398,7 @@ export function startEventTodayReads(
       // 🚪 The parts a task may send this person to: null = a host, every part. Unread → none, a task keeps the plan's address.
       open: v.isCouple ? null : DELEGATE_AREAS.filter((a) => viewerAreaLevel(v, a) !== null),
     }))
-    .catch(() => ({ guests: false, schedule: false, invites: false, payments: false, open: [] as DelegateArea[] | null }));
+    .catch(() => ({ guests: false, schedule: false, seats: false, invites: false, payments: false, open: [] as DelegateArea[] | null }));
 
   const reads = {
     needs: early.needs,
@@ -477,7 +478,9 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   const { now: moneyNow, guard: guardMoney } = raw.money;
   const { nikahImamBooked, nikahImamUnread } = raw.nikah;
   const { access: accessAsks, mood: moodAsks, dateChange, isNikahEvent } = raw;
-  const { guide: homeGuide, hub: homeHub, suppliers: homeSuppliers, checklist: homeChecklist, moved: homeMoved, paid: homePaid } = raw;
+  const { guide: homeGuide, hub: homeHub, suppliers: homeSuppliers, moved: homeMoved, paid: homePaid } = raw;
+  // 🗒 The plan is read in Schedule: where that part is closed to this person, its tasks and its closing line stay out too.
+  const homeChecklist = raw.closed.schedule ? null : raw.checklist;
   const homeSchedule = raw.closed.schedule ? null : raw.schedule;
   const { canViewPapicCounts, viewerMemberType } = raw.viewer;
   const { aiOffer, aiOfferSettings, paywallOn } = raw.ai;

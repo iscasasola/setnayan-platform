@@ -1541,6 +1541,8 @@ export function SeatingEditor({
   const [roomGuide, setRoomGuide] = useState<SeatRoomLink['guide']>(null);
   const roomHolder = canEdit ? null : lockHolderPeer?.lockHolderLabel ?? lock.holderLabel;
   /** 🪟 This person is editing the plan in another window (tab or device): a touch here takes it back. */
+  /** This account may only look at the plan (the server said so): nothing here offers it a change. */
+  const deniedHere = !canEdit && lock.status === 'view_only' && lock.why === 'denied';
   const editingElsewhere = !canEdit && lock.status === 'view_only' && lock.why === 'elsewhere';
   // 🔄 3D is for looking (owner 10 Dec 2026): the room no longer shows who is editing or offers Take over — only the search.
   /* 🪑 2b: the room from above or from one table (`roomView`), the table the 3D step's switch names (`seeFrom` — the
@@ -8215,8 +8217,8 @@ export function SeatingEditor({
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warn-700" />
           <span className="min-w-0 flex-1 truncate">
             <span className="font-medium text-warn-800">Not enough seats:</span>{' '}
-            {formatCount(nonDeclinedCount)} guests, {formatCount(totalSeats)} {totalSeats === 1 ? 'seat' : 'seats'}. Add a table
-            {autoplaceEnabled ? <span className="hidden sm:inline"> (auto-seating fills it as you add)</span> : null}.
+            {formatCount(nonDeclinedCount)} guests, {formatCount(totalSeats)} {totalSeats === 1 ? 'seat' : 'seats'}.{deniedHere ? null : ' Add a table'}
+            {autoplaceEnabled && !deniedHere ? <span className="hidden sm:inline"> (auto-seating fills it as you add)</span> : null}{deniedHere ? null : '.'}
           </span>
         </div>
       ),
@@ -11310,7 +11312,8 @@ export function SeatingEditor({
         canUndo={canEdit && gridUndoCount > 0}
         onUndo={gridUndo}
         onDrop={gridPlanDrop}
-        onAddGuest={isVenue ? null : gridAddGuest}
+        viewOnly={deniedHere}
+        onAddGuest={isVenue || deniedHere ? null : gridAddGuest}
         onAddChair={(key) => {
           const u = displayUnits.find((x) => x.key === key);
           if (u && u.members.length === 1) planSeatAct({ kind: 'more', tableId: u.lead.table_id });

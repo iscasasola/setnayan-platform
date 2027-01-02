@@ -29,7 +29,7 @@ export function NotSharedWithYou({
   thing: string;
 }) {
   return (
-    <section className="sn-col space-y-6">
+    <section className="sn-col space-y-6" data-not-shared="">
       <PageMasthead title={title} />
       <div className="sn-tile p-5">
         <p className="text-sm text-ink/70">

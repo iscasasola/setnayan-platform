@@ -45,6 +45,10 @@ test('2 · a refused seat read is SAID — it is checked before "Not seated" can
   assert.notEqual(unread, -1, 'the Seat row no longer reads the refusal');
   assert.ok(unread < summary.indexOf("'Not seated'"), 'a refused read can fall through to "Not seated" again');
   assert.match(summary, /seatUnread\s*\?\s*'Couldn’t read their seat'/);
+  // Whoever the seat plan isn't shared with reads nothing there, and is told so: never "Not seated".
+  assert.match(DATA, /isDelegateWithoutArea\(await fetchEventViewer\(supabase, eventId, user\.id\), 'seat_plan'\)/);
+  assert.match(summary, /seatNotShared\s*\?\s*'Not shared with you'\s*: seatUnread/);
+  assert.match(BODY, /\) : seatNotShared \? \(\s*<p[^>]*data-guest-seat-not-shared="">/);
 });
 
 test('3 · the card speaks the List’s words for a reply', () => {

@@ -241,6 +241,8 @@ export default async function EventLayout({ children, panel, params }: Props) {
   // 🔁 A schema-cache BLIP is retried, and one that outlasts the window throws
   // `SchemaBlipError` (the browser shows "Reconnecting…") — it must never reach
   // the `notFound()` below as "you are not a member". lib/read-retry.ts.
+  // 🔢 A seat the guest list isn't shared with reads no list, so the menu draws no count beside Guests (never their own row as "1").
+  let guestListOpenP: Promise<boolean> = Promise.resolve(true);
   // 👥 ONE READ PER RENDER (`lib/event-membership-once.ts`): the page's own viewer check and the
   // entitlement client ask this same question, and are handed this same answer — retried inside.
   const { data: membership, error: membershipError, status: membershipStatus } =
@@ -351,6 +353,9 @@ export default async function EventLayout({ children, panel, params }: Props) {
       notFound();
     }
     const seat = moderator as { role_subtype?: string | null; permissions_json?: ModeratorPermissions | null };
+    guestListOpenP = applyDelegateAccessWindow(supabase, eventId, seat.permissions_json ?? null, false)
+      .then((p) => resolveAreaLevel(p, 'guest_list') !== null)
+      .catch(() => false);
     coordinatorSeat = seat.role_subtype === COORDINATOR_SEAT_ROLE;
     teamRole = teamRoleWord({ kind: 'seat', coordinator: coordinatorSeat, fullCohost: seatIsFullCohost(seat.role_subtype ?? '') });
     if (coordinatorSeat) {
@@ -450,7 +455,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
   // Guest head-count → the sidebar Guests badge. Lean HEAD count, fully
   // fail-soft (returns null on any error → the badge is simply omitted, never
   // fabricated). Same belt-and-braces .catch as every other chrome fetcher.
-  const guestCountRead = countGuestsByEvent(supabase, eventId).catch(() => null);
+  const guestCountRead = Promise.all([countGuestsByEvent(supabase, eventId).catch(() => null), guestListOpenP]).then(([n, open]) => (open ? n : null));
 
   // The event type's profile — the menu's Hub and Seat-plan gates (`eventMenuGates`) and every
   // per-type surface below. It no longer drops a TAB (owner 22 Oct 2026: every event wears the

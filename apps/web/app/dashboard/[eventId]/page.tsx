@@ -693,6 +693,7 @@ export default async function EventHomePage({
       /* 🪪 The logo tile — the couple's and their helpers' Home; it opens "Your logo" (download · send to suppliers). */
       logo={viewerMemberType === 'couple' || viewerMemberType === 'coordinator' ? logoTile : null}
       todayList={{ asks: todayRows.asks, bodies: todayRows.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames(guests), done: todayDone, closed: planClosed }}
+      scheduleClosed={todayRaw.closed.schedule}
       /* ☀ The one Today list — composed by the Today reader, the figure My Home's "N need you" shows. */
       today={eventToday}
       /* ⭐ YOUR PLAN, the band panel's last fact (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY"): the plan held, from the very
@@ -899,6 +900,8 @@ export default async function EventHomePage({
   // viewer can actually read), and what is on this phone, each count only when READ.
   const doorCrew =
     (viewerMemberType === 'couple' || viewerMemberType === 'coordinator') && guestsMeasured && guests.length > 0;
+  // A part that isn't shared with this person is not on the phone either: its line stays out, never "0".
+  const notShared: Record<string, boolean> = { guests: todayRaw.closed.guests, seats: todayRaw.closed.seats, run: todayRaw.closed.schedule };
   const readyRows: ReadyRow[] = dayOfActive
     ? [
         { key: 'guests', label: 'Guest list', value: guestsMeasured ? formatCount(guests.length) : null, ok: guestsMeasured && guests.length > 0 },
@@ -915,7 +918,7 @@ export default async function EventHomePage({
           ok: !dayOfBlocksFailed && dayOfBlocks.length > 0,
         },
         ...(doorCrew ? [{ key: 'desk', label: 'Check-in desk', value: 'Ready', ok: true }] : []),
-      ]
+      ].filter((r) => !notShared[r.key])
     : [];
 
   const hasOverlays =

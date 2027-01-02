@@ -101,7 +101,7 @@ export async function fetchRunOfShowBlocks(
   // One order for every list drawn from this read (`byProgramOrder`): a chapter above its moments at the same time.
   const data = (rows ?? []).filter((b) => !waiting.has(b.parent_block_id as string)).sort(byProgramOrder);
   // 🗓 The team's lists know which parts belong to a day before the event (`markPartsBefore`); the guests' rule marks its own.
-  const marked = forGuests ? data : markPartsBefore(data as { start_at: string }[], data.length ? await readEventFirstDay(createAdminClient(), eventId) : null) as typeof data;
+  const marked = forGuests ? data : markPartsBefore(data, data.length ? await readEventFirstDay(createAdminClient(), eventId) : null);
   // 🎟 A skipped part is not on a guest's schedule (`withoutSkipped`) — after the read, so the fence chain stays pinned.
   // 🕰 …and there a chapter with a running part inside it is running (`withTheRunningPart`, the guests' one rule).
   return (forGuests ? await withTheRunningPart(createAdminClient(), eventId, withoutSkipped(data)) : marked).map((b) => ({

@@ -37,6 +37,7 @@ export type HomeScheduleBlock = {
   run_state?: RunState | null;
   actual_start_at?: string | null;
   sort_order?: number | null;
+  before_event_day?: string | null;
 } & Record<string, unknown>;
 
 /**

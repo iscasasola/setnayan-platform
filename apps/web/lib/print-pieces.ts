@@ -25,7 +25,7 @@
  * PURE. No I/O, no `server-only` — the Node test runner loads it, and so can a
  * client component that needs a piece's name.
  */
-import { PARENT_NAMES_KEY, parentNamesOf, type ParentNames } from './parent-names';
+import { PARENT_NAMES_KEY, storedParentNamesOf, type ParentNames } from './parent-names';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { knownEventDay } from '@/lib/event-date-words';
 import { TIME_TBA } from '@/lib/time-tba';
@@ -1033,7 +1033,7 @@ export function parsePrintDetails(raw: unknown): StoredPrintDetails {
     const text = clean(c.text);
     if (text) rsvp = { kind: 'manual', text };
   }
-  const parentNames = parentNamesOf(r);
+  const parentNames = storedParentNamesOf(r);
   return {
     openingLine: clean(r.opening_line, 240),
     rsvp,

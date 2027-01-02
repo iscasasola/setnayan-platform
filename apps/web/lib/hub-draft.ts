@@ -72,7 +72,7 @@
  *           Not a column: Apply REPLAYS them through the shipped march actions,
  *           in order. Free. Never Pro.
  */
-import { PARENT_NAMES_KEY, parentNamesOf, type ParentNames } from './parent-names';
+import { PARENT_NAMES_KEY, storedParentNamesOf, type ParentNames } from './parent-names';
 import { entourageWord, marchWord } from '@/lib/entourage-word';
 import { coverGroundIsPro } from './cover-scene';
 import { sanitizeStdFollowTheme } from './std-backgrounds';
@@ -1136,7 +1136,7 @@ export function sanitizeHubDraftEventValue(
       // 🎫 The ticket style — one of the three looks, else dropped (never repaired).
       if (typeof pass === 'string' && (PASS_CARD_DESIGNS as readonly string[]).includes(pass)) out[HUB_DRAFT_PASS_DESIGN_KEY] = pass;
       // 👪 The parents' names, cleaned as they are read; no name left = none.
-      if (PARENT_NAMES_KEY in raw) out[PARENT_NAMES_KEY] = parentNamesOf(raw);
+      if (PARENT_NAMES_KEY in raw) out[PARENT_NAMES_KEY] = storedParentNamesOf(raw);
       return Object.keys(out).length > 0 ? out : undefined;
     }
   }
@@ -1762,7 +1762,7 @@ function printDetailsValue(v: unknown, key: PrintDetailsDraftKey): string {
     const line = isPlainObject(v) ? v[HUB_DRAFT_OPENING_LINE_KEY] : null;
     return typeof line === 'string' ? line.replace(/\s+/g, ' ').trim().slice(0, HUB_DRAFT_OPENING_LINE_MAX) : '';
   }
-  if (key === PARENT_NAMES_KEY) return JSON.stringify(parentNamesOf(v));
+  if (key === PARENT_NAMES_KEY) return JSON.stringify(storedParentNamesOf(v));
   return passCardDesignFrom(isPlainObject(v) ? v[HUB_DRAFT_PASS_DESIGN_KEY] : undefined);
 }
 

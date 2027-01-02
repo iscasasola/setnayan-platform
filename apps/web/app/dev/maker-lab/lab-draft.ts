@@ -25,6 +25,7 @@ import {
 import { hubDraftChangeLines } from '@/lib/hub-draft-change-lines';
 import { rebaseHubDraftPatch } from '@/lib/hub-draft-rebase';
 import { TWO_SCREENS_NOTE } from '@/lib/merge-from-base';
+import { noteWithWhatWas } from '@/lib/parent-names-merge';
 import { hubDraftStepAuthorOf, twoScreensNoteFor } from '@/lib/hub-draft-authors';
 
 /**
@@ -300,7 +301,7 @@ export function labDraftStep(
     // 👥 Ruling A: the note names the host whose step this save met — the real action's rule, with the lab's two names.
     const met = rebased.moved ? hubDraftStepAuthorOf(current, rebased.merged) : { found: false };
     const note = !me ? TWO_SCREENS_NOTE : twoScreensNoteFor(met.by === me ? { self: true } : { self: false, name: labHostName(met.by) });
-    return rebased.moved && step.result.ok ? { ...step, result: { ...step.result, elsewhere: { merged: rebased.merged, clashed: rebased.clashed, note } } } : step;
+    return rebased.moved && step.result.ok ? { ...step, result: { ...step.result, elsewhere: { merged: rebased.merged, clashed: rebased.clashed, note: noteWithWhatWas(note, rebased.was) } } } : step;
   }
   if (intent === 'apply') {
     /* ✓ APPLY PUBLISHES — IN THE LAB. The real planner decides, against what is published now: what is written, what a

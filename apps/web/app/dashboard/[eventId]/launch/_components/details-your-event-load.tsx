@@ -17,7 +17,7 @@ import { marchAsDrafted } from '@/lib/march-as-drafted';
 import { readYourEventFacts } from './details-your-event-facts';
 import { loadEntourageSectionOrder, loadEventNameStyle } from '@/app/[slug]/_lib/loaders';
 import { nameStyleOfPrintDetails } from '@/lib/name-style';
-import { parentNamesOf } from '@/lib/parent-names';
+import { storedParentNamesOf } from '@/lib/parent-names';
 import { coord } from '@/lib/event-venues';
 import { readLiveCeremony } from '@/lib/ceremony-time.server';
 import { ceremonyTimeBox } from '@/lib/ceremony-time';
@@ -184,7 +184,7 @@ export async function loadYourEvent({
         },
     nameStyle: shownNameStyle,
     /* 👪 Read with the event's own row: unread, the whole group is not drawn, so no empty box can save over the names. */
-    parentNames: parentNamesOffered(kind) ? { saved: parentNamesOf(row.print_details) } : null,
+    parentNames: parentNamesOffered(kind) ? { saved: storedParentNamesOf(row.print_details) } : null,
     names:
       namesWritable && people
         ? { people, initial: [a, b], storedName: row.display_name, wholeForm: null }

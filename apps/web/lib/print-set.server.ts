@@ -762,7 +762,7 @@ async function readPrintSetInputs(admin: SupabaseClient, eventId: string, event:
     menuHasDishes(stored.menu) ? Promise.resolve([] as MenuMoment[]) : readCatererMenu(admin, eventId),
   ]);
   // 👪 Only on a type that has them to type: an event that changed its type keeps the names and prints none.
-  const parentNames = stored.parentNames && parentNamesOffered(await resolveRoleSetForEvent(eventId)) ? stored.parentNames : null;
+  const parentNames = stored.parentNames?.names.length && parentNamesOffered(await resolveRoleSetForEvent(eventId)) ? stored.parentNames : null;
   return { stored, blocks, entourage, venues, ownerSlug, giftLines, hosts, catererMenu, parentNames };
 }
 

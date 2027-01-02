@@ -192,8 +192,8 @@ test('3 · the account slide (P2, drawing v4 19 Nov): Google · Apple, then "or"
   assert.equal(email.match(/type="email"/g)?.length, 1);
   assert.equal(email.match(/name="contact_email"/g)?.length, 1);
   assert.match(email, /<PasswordField[\s\S]{0,80}mode="new"\s+quiet\s+name="password"/);
-  assert.match(email, /minLength=\{OPEN_SHOP_PASSWORD_MIN\}/);
-  assert.match(email, /name=\{TERMS_FIELD\} required/);
+  assert.match(email, /minLength=\{onAccount \? OPEN_SHOP_PASSWORD_MIN : undefined\}/);
+  assert.match(email, /name=\{TERMS_FIELD\} required=\{onAccount\}/);
   // Pre-filled from the invite; a taken address becomes the shipped in-place sign-in, returning to this slide.
   assert.match(DOOR, /email: record\.inviteEmail \?\? '',/);
   assert.match(ACCOUNT, /<TakenSignIn key=\{d\.email\} email=\{d\.email\} next=\{returnTo\}/);
@@ -207,7 +207,7 @@ test('3 · the email way IS the shipped /open-shop path, after the invite is kno
   // The boxes post with the finish form, which carries the bot check (lib/captcha-is-wired.test.ts pairs them).
   const form = DOOR.slice(DOOR.indexOf('<NotThroughForm action={finishClaimDoor}'), DOOR.indexOf('</NotThroughForm>', DOOR.indexOf('<NotThroughForm action={finishClaimDoor}')));
   assert.match(form, /\{emailMounted && last \? <TurnstileField action="signup" \/> : null\}/);
-  assert.match(form, /\{emailMounted \? \([\s\S]{0,160}\{emailBody\}/, 'the email boxes are drawn outside the form that posts them');
+  assert.match(form, /\{emailMounted \? \([\s\S]{0,800}\{emailBody\}/, 'the email boxes are drawn outside the form that posts them');
   assert.match(DOOR, /const emailMounted = !signedInAs && !sentTo && emailWay && !taken;/);
   // Server: the shipped decision + account maker, never a second signUp.
   assert.match(ACT, /decideOpenShopAccount\(\{/);
@@ -311,7 +311,7 @@ test('4 · P4 (drawing v4): the couple’s first card is DRAFTED — the card, t
   // The claim door's draft: only the couple's own first card, its lines read-only on the face, and where each part came from.
   assert.match(DOOR, /const drafted = i === 0 && !team && !added && !inBundle;/);
   assert.match(DOOR, /sourceHead=\{`Built from what \$\{record\.inviterName\} recorded`\}/);
-  for (const why of ['they picked it', 'they booked you for', 'they logged it', 'add yours']) assert.ok(DOOR.includes(`'${why}'`), `the "${why}" source is gone`);
+  for (const why of ['they picked it', 'as they wrote it', 'they logged it', 'add yours']) assert.ok(DOOR.includes(`'${why}'`), `the "${why}" source is gone`);
   // No price is guessed: an unlogged price reads "Not logged" and the box asks for it; Approve still needs a price.
   assert.match(DOOR, /cardPriceNum \? peso\(c\.price\) : 'Not logged'/);
   assert.match(DOOR, /drafted \? 'From \(PHP\)' : 'Price'/);

@@ -135,7 +135,8 @@ export type NotificationType =
   //   schedule_suggestion   → couple: vendor/coordinator suggested a timeline edit
   //   pax_surcharge_changed → couple: the guest count moved and the supplier asks for the difference
   //   vendor_joined         → couple: an invited vendor claimed their profile
-  //   vendor_invite_declined → couple: the supplier they added declined their claim link (in-app only)
+  //   vendor_invite_declined → couple: the supplier they added declined their claim link, or a helper or coordinator they
+  //                            invited said no (in-app only)
   //   editorial_decision    → vendor/couple: editorial/sponsored decision landed
   //   showcase_featured     → couple: their event was featured in the showcase
   //   guest_claim_rejected  → guest: couple rejected their invite-claim request
@@ -1195,14 +1196,17 @@ export async function readOwnNotifications(
   supabase: SupabaseClient,
   userId: string,
   limit = 50,
-  /** Kinds this tray never lists (the shop's tray passes `COUPLE_ONLY_NOTICE_TYPES`). Filtered in the read, so `limit` counts only what is shown. */
+  /**
+   * Kinds this tray lists only when the notice opens a shop screen (the shop's tray passes `COUPLE_ONLY_NOTICE_TYPES`): a bill
+   * for the shop has the same kind as a host's own order. Filtered in the read, so `limit` counts only what is shown.
+   */
   exceptTypes: readonly NotificationType[] = [],
 ): Promise<{ items: NotificationRow[]; unread: boolean }> {
   let query = supabase
     .from('notifications')
     .select('notification_id,user_id,type,title,body,related_url,read_at,created_at,event_id')
     .eq('user_id', userId);
-  if (exceptTypes.length > 0) query = query.not('type', 'in', `(${exceptTypes.join(',')})`);
+  if (exceptTypes.length > 0) query = query.or(`type.not.in.(${exceptTypes.join(',')}),related_url.like./vendor-dashboard/*`);
   const { data, error } = await query
     .order('created_at', { ascending: false })
     .limit(limit);

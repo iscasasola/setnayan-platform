@@ -21,6 +21,8 @@ import { readSupplierSeats } from '@/lib/supplier-seat.server';
 import { isBookedStatus } from '@/lib/booked-status';
 import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
 import { isPlaceholderEmail } from '@/lib/anon-onboarding';
+import { isHelperLinkSeat, linkUntilWords } from '@/lib/helper-link';
+import { siteOrigin } from '@/lib/site-origin';
 import { someoneStillAsks } from '@/lib/let-in-first';
 
 export type AddableGuest = { guestId: string; name: string };
@@ -59,7 +61,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       admin
         .from('guests')
         // The canonical guest-name read (`ENTOURAGE_COLUMNS`) — never a narrower copy.
-        .select(`${ENTOURAGE_COLUMNS}, entry_source`, { count: 'exact' })
+        .select(`${ENTOURAGE_COLUMNS}, entry_source, rsvp_status`, { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
         .order('first_name', { ascending: true })
@@ -110,10 +112,12 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     display_name: string | null;
     role: string | null;
     entry_source: string | null;
+    rsvp_status: string | null;
   }[];
 
   const userIds = [...new Set([...members.map((m) => m.user_id), ...seatRows.map((s) => s.user_id)].filter((u): u is string => !!u))];
   const userNames = new Map<string, string>();
+  const userAccounts = new Map<string, string>();
   if (userIds.length > 0) {
     const { data: users, error: usersError } = await admin
       .from('users')
@@ -127,6 +131,8 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       // Someone planning without an account yet has a stand-in address, which is nobody's name.
       const name = u.display_name?.trim() || (isPlaceholderEmail(u.email) ? 'No account yet' : u.email?.trim());
       if (name) userNames.set(u.user_id, name);
+      const account = [...new Set([u.display_name?.trim(), u.email?.trim()])].filter(Boolean).join(', ');
+      if (account) userAccounts.set(u.user_id, account);
     }
   }
 
@@ -139,6 +145,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       name: guestName(g),
       firstName: g.first_name?.trim() || guestName(g),
       role: g.role ?? 'guest',
+      reply: g.rsvp_status,
     });
   }
 
@@ -186,6 +193,10 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     invitationToken: s.invitation_token,
     invitationExpiresAt: s.invitation_expires_at,
     permissions: s.permissions_json,
+    link:
+      isHelperLinkSeat(s) && !s.user_id && s.invitation_token && s.invitation_expires_at && Date.parse(s.invitation_expires_at) > Date.now()
+        ? { href: `${siteOrigin()}/host/accept/${s.invitation_token}`, until: linkUntilWords(s.invitation_expires_at) }
+        : null,
   }));
   type SupplierRow = BookedByPaymentRow & {
     vendor_name: string | null;
@@ -223,6 +234,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     now: new Date(),
     supplierSeats,
     guestUsers,
+    userAccounts,
     givenBeforeRemoval,
   });
 

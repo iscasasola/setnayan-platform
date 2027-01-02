@@ -143,10 +143,11 @@ test('nothing still calls them "the seven"', () => {
   */
   const COUNT_WORD = /\b(?:Unlock|covers) all (two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|\d+)\b/i;
   const hubPro = read('lib/event-hub-pro.ts');
-  assert.match(hubPro, /ctaLabel: `Unlock all \$\{formatCount\(WEBSITE_PRO_ITEMS\.length\)\}`/, 'the one button no longer counts the list');
+  // The list is the TYPE's list since 30 Dec 2026 (`websiteProItemsFor` — a debut is never sold the Save-the-Date video or Love Story), so the count is that list's own length.
+  assert.match(hubPro, /ctaLabel: `Unlock all \$\{formatCount\(items\.length\)\}`/, 'the one button no longer counts the list');
   assert.doesNotMatch(hubPro, COUNT_WORD, 'the controller types a count about the list');
   const panels = read('app/dashboard/[eventId]/website/editor/_components/pro-panels.tsx');
-  assert.match(panels, /One unlock covers all \{formatCount\(WEBSITE_PRO_ITEMS\.length\)\}:/, 'the editor no longer counts the list');
+  assert.match(panels, /One unlock covers all \{formatCount\(items\.length\)\}:/, 'the editor no longer counts the list');
   assert.doesNotMatch(panels, COUNT_WORD, 'the editor types a count about the list');
 
   /*

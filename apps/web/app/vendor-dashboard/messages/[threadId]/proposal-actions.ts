@@ -73,6 +73,7 @@ const NOTICE_BY_CODE: Record<Exclude<SendProposalError, 'unauthenticated' | 'not
   demo_scope: 'proposal_demo_shop',
   // 🧾 OWN-01 — the offer's first-N couples already have it.
   offer_taken: 'proposal_offer_taken',
+  offer_day: 'proposal_offer_day',
   failed: 'proposal_failed',
 };
 
@@ -468,7 +469,7 @@ export async function loadServiceCardLinesForQuote(input: {
     thread.event_id
       ? createAdminClient()
           .from('events')
-          .select('event_date')
+          .select('event_date, event_date_precision')
           .eq('event_id', thread.event_id)
           .maybeSingle()
       : Promise.resolve({ data: null }),
@@ -492,12 +493,13 @@ export async function loadServiceCardLinesForQuote(input: {
     }));
   if (cards.length === 0) return null;
 
-  const eventDate = (eventRow?.data as { event_date: string | null } | null)?.event_date ?? null;
+  const day = eventRow?.data as { event_date: string | null; event_date_precision: string | null } | null;
   return quoteFromServiceCards({
     cards,
     pax: Number(input.pax) || 0,
     hours: Number(input.hours) || 0,
-    eventDate,
+    eventDate: day?.event_date ?? null,
+    eventDatePrecision: day?.event_date_precision ?? null,
     now: new Date(),
   });
 }

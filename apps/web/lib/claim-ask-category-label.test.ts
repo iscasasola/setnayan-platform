@@ -20,7 +20,8 @@ const TILES = { food_cart: 'Food Carts' } as const;
 test('1 · a Food Carts record stored as misc reads "Food Carts", never "Miscellaneous"', () => {
   const label = claimAskCategoryLabel('misc', 'food_cart', TILES);
   assert.equal(label, 'Food Carts');
-  assert.equal(claimAskLine({ coordinator: false, categoryLabel: label }), 'Approve to give them what a booked food carts sees.');
+  // Approve BOOKS them (owner, 13 Dec 2026), and the line says so; the category stands in front of it on the card.
+  assert.equal(claimAskLine({ coordinator: false }), 'Approve books them: they see what a booked supplier sees.');
 });
 
 test('2 · a row with no category_key reads exactly as before', () => {

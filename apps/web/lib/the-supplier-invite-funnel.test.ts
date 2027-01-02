@@ -200,7 +200,7 @@ test('3 · the link writer answers its status through the one sentence builder, 
   const writer = act.slice(act.indexOf('export async function createManualVendorInvite('), act.indexOf('export type MarketplaceVendorSuggestion'));
   assert.match(writer, /const status = supplierInviteStatus\(/, 'the writer grew its own status words');
   assert.match(writer, /openedAt: invite\.first_opened_at \?\? null/);
-  assert.match(writer, /if \(latest\?\.status === 'claimed'\) \{\s*return \{ ok: false, joined: true,/);
+  assert.match(writer, /if \(latest\?\.status === 'claimed'\) \{[\s\S]{0,500}if \(waits\) return \{ ok: false, joined: true, waits: true,/);
   assert.match(writer, /return \{ ok: true, url, qrSvg: await renderUrlQrSvg\(url\), status \};/);
 });
 
@@ -209,14 +209,14 @@ test('3 · the record card draws the status line (no fixed "Not joined yet") and
   assert.match(panel, /invite\.status\?\.line \?\? 'Not joined yet'/);
   assert.doesNotMatch(panel, /\{copied \? 'Link copied' : 'Not joined yet'\}/, 'the head says "Not joined yet" whatever the link says');
   const modal = read('app/dashboard/[eventId]/_components/new-manual-vendor-modal.tsx');
-  assert.match(modal, /: r\.joined\s*\? \{ kind: 'joined', line: r\.error \}/);
+  assert.match(modal, /: r\.joined\s*\? \{ kind: 'joined', line: r\.error, waits: r\.waits === true \}/);
   assert.match(modal, /data-record-link="joined"[\s\S]{0,400}href=\{routes\.dashboard\.accessRequests\(eventId\)\}/);
 });
 
 test('3 · the sentences the card can say (the My list row\'s own)', () => {
   const now = Date.parse('2026-12-13T12:00:00Z');
   const base = { status: 'pending' as const, sentAt: '2026-12-13T08:00:00Z', expiresAt: '2027-03-13T00:00:00Z' };
-  assert.equal(supplierInviteStatus({ ...base, openedAt: null }, now)?.line, 'Link sent today · not opened yet');
+  assert.equal(supplierInviteStatus({ ...base, openedAt: null }, now)?.line, 'Link made today · not opened yet');
   assert.equal(supplierInviteStatus({ ...base, openedAt: '2026-12-13T09:00:00Z' }, now)?.line, 'They opened your link · not joined yet');
 });
 

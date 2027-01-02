@@ -20,7 +20,7 @@
  *      qualifies the couple for the rung; no date ⇒ nothing is applied.
  *   4. BRACKETS, ADDED GUESTS, ADD-ONS, LAST-MINUTE — each read off the card.
  *   5. THE SCHEDULE AND THE TERMS come from the card's rows.
- *   6. NOTHING IS INVENTED: the crew meal's per-head price is null, not a number.
+ *   6. NOTHING IS INVENTED: the crew meal's per-head price opens empty, not with a number.
  *
  * 🛡 Mutation-checked: each rule was broken on purpose and watched go RED
  * before being trusted (the sabotages are listed beside each test).
@@ -83,8 +83,8 @@ function input(c: Partial<CardForQuoteInput> = {}): CardForQuoteInput {
   };
 }
 
-const run = (cards: CardForQuoteInput[], over: Partial<{ pax: number; hours: number; eventDate: string | null }> = {}) =>
-  quoteFromServiceCards({ cards, pax: 200, hours: 8, eventDate: EVENT, now: NOW, ...over });
+const run = (cards: CardForQuoteInput[], over: Partial<{ pax: number; hours: number; eventDate: string | null; eventDatePrecision: string | null }> = {}) =>
+  quoteFromServiceCards({ cards, pax: 200, hours: 8, eventDate: EVENT, eventDatePrecision: 'day', now: NOW, ...over });
 
 /** Price a seeded line exactly the way the builder does (through the shared resolver). */
 const linePhp = (l: { basis: string; free: boolean; flatPhp: number; ratePhp: number; minPax: number; basePhp: number; inclHours: number; extraPhp: number }, pax = 200, hours = 8) =>
@@ -133,24 +133,24 @@ test('1b · the card\'s inclusions become ₱0 Complimentary lines, in the card\
 
 test('1c · crew and travel open in the state the card\'s flags say (prod: required & not included, travel not included)', () => {
   const seed = run([input()]);
-  assert.deepEqual(seed.crew, { mode: 'charge', size: null, perHeadPhp: null });
-  assert.deepEqual(seed.transport, { mode: 'distance', flatPhp: 0 });
+  assert.deepEqual(seed.ways.crew, { mode: 'charge', size: 0, perHeadPhp: 0 });
+  assert.deepEqual(seed.ways.transport, { mode: 'distance', flatPhp: 0 });
 
   const incl = run([input({ card: card({ crew_meal_included: true, crew_size: 6, transport_included: true }) })]);
-  assert.deepEqual(incl.crew, { mode: 'included', size: 6, perHeadPhp: null });
-  assert.deepEqual(incl.transport, { mode: 'included', flatPhp: 0 });
+  assert.deepEqual(incl.ways.crew, { mode: 'included', size: 0, perHeadPhp: 0 });
+  assert.deepEqual(incl.ways.transport, { mode: 'included', flatPhp: 0 });
 
   const flat = run([input({ card: card({ transport_flat_fee_php: 2500 }) })]);
-  assert.deepEqual(flat.transport, { mode: 'flat', flatPhp: 2500 });
+  assert.deepEqual(flat.ways.transport, { mode: 'flat', flatPhp: 2500 });
 
   const none = run([input({ card: card({ crew_meal_required: false }) })]);
-  assert.equal(none.crew, null, 'a card that needs no crew meal says nothing about it');
+  assert.equal(none.ways.crew.mode, null, 'a card that needs no crew meal says nothing about it');
   // sabotage: `crew_meal_required` → mode 'included' → RED on the first assertion
 });
 
-test('1d · NOTHING IS INVENTED — the per-head crew price is not on the card, so it is null, never a number', () => {
+test('1d · NOTHING IS INVENTED — the per-head crew price is not on the card, so it opens empty, never a made-up number', () => {
   const seed = run([input()]);
-  assert.equal(seed.crew?.perHeadPhp, null);
+  assert.equal(seed.ways.crew.perHeadPhp, 0);
   // sabotage: return perHeadPhp: 350 → RED
 });
 
@@ -309,29 +309,43 @@ test('6 · a per-pax card seeds a per-guest line and a per-hour card a per-hour 
 
 /* ── 7 · slice B: what a seed changes in the builder's draft, and what it leaves ── */
 
-import { applyCardSeedToDraft } from './quote-from-service-card';
+import { applyCardSeedToDraft, openingWays } from './quote-from-service-card';
+import { waysTheCardsAgreeOn, wayLacksItsNumber } from './package-line-pricing';
 
 const DRAFT = {
-  crew: { mode: 'charge' as const, size: 5, perHeadPhp: 350 },
-  transport: { mode: 'included' as const, flatPhp: 2000 },
+  ways: waysTheCardsAgreeOn([]),
+  opened: waysTheCardsAgreeOn([]),
   discountPhp: 1234,
   coupleProvidesCrewMeal: false,
 };
 
-test('7a · the seed REPLACES the lines, sets the crew MODE, keeps the draft\'s per-head price and size when the card states none', () => {
-  const seed = run([input({ card: card({ crew_meal_required: true, crew_meal_included: false, crew_size: null }) })]);
+test('7a · the seed REPLACES the lines, and the crew meal follows the picked cards until it is set by hand', () => {
+  const seed = run([input({ card: card({ crew_size: 8 }) })]);
   const after = applyCardSeedToDraft(seed, DRAFT);
   assert.equal(after.lines.length, 1);
-  assert.deepEqual(after.crew, { mode: 'charge', size: 5, perHeadPhp: 350 });
-  const sized = applyCardSeedToDraft(run([input({ card: card({ crew_size: 8 }) })]), DRAFT);
-  assert.equal(sized.crew.size, 8, 'a stated crew size wins');
-  assert.equal(sized.crew.perHeadPhp, 350, 'the per-head price is never the card\'s');
-  // sabotage: `perHeadPhp: seed.crew.perHeadPhp ?? 0` → RED
+  assert.deepEqual(after.ways.crew, { mode: 'charge', size: 8, perHeadPhp: 0 }, 'the card’s crew, and a price per head for the supplier to type');
+  const typed = { ...after.ways, crew: { ...after.ways.crew, perHeadPhp: 120 } };
+  const incl = run([input({ card: card({ crew_meal_included: true }) })]);
+  assert.deepEqual(applyCardSeedToDraft(incl, { ...DRAFT, ways: typed, opened: after.opened }).ways.crew, typed.crew, 'set by hand stays');
+  assert.equal(applyCardSeedToDraft(incl, { ...DRAFT, ways: after.ways, opened: after.opened }).ways.crew.mode, 'included', 'untouched follows the card');
+});
+
+test('7a-2 · two cards that disagree, or a card that says nothing of crew meals, leave it unsaid', () => {
+  const incl = input({ card: card({ crew_meal_included: true, transport_included: true, crew_size: 3 }) });
+  const both = applyCardSeedToDraft(run([input(), incl]), DRAFT).ways;
+  assert.deepEqual([both.crew.mode, both.transport.mode], [null, null]);
+  const same = applyCardSeedToDraft(run([incl, input({ card: card({ crew_meal_included: true, transport_included: true, crew_size: 6 }) })]), DRAFT).ways;
+  assert.deepEqual([same.crew.mode, same.transport.mode], ['included', 'included'], 'an included meal is the same whatever the crew');
+  assert.deepEqual(applyCardSeedToDraft(run([input({ card: card({ crew_meal_required: false }) })]), DRAFT).ways.crew, { mode: null, size: 0, perHeadPhp: 0 });
 });
 
 test('7b · a couple who booked a crew-meal service keeps OFFSET whatever the card says', () => {
-  const after = applyCardSeedToDraft(run([input()]), { ...DRAFT, crew: { ...DRAFT.crew, mode: 'offset' }, coupleProvidesCrewMeal: true });
-  assert.equal(after.crew.mode, 'offset');
+  const opened = openingWays(waysTheCardsAgreeOn([]), true);
+  const after = applyCardSeedToDraft(run([input()]), { ...DRAFT, ways: opened, opened, coupleProvidesCrewMeal: true });
+  assert.deepEqual(after.ways.crew, { mode: 'offset', size: 0, perHeadPhp: 0 }, 'nobody typed a number');
+  assert.equal(wayLacksItsNumber(after.ways), 'Crew meal: type how many crew and how much per head.');
+  assert.deepEqual(openingWays(opened, true, 4).crew, { mode: 'offset', size: 4, perHeadPhp: 0 }, 'the crew a card states');
+  assert.equal(wayLacksItsNumber(openingWays(opened, true, 4)), 'Crew meal: type how much per head.');
   // sabotage: drop the coupleProvidesCrewMeal branch → RED
 });
 
@@ -345,11 +359,11 @@ test('7c · the card\'s discount REPLACES the field with its reason; no applicab
   // sabotage: `discountPhp: seed.discount?.php ?? 0` → RED on `kept`
 });
 
-test('7d · transport: the card\'s flat fee lands; an "included" card keeps the draft\'s remembered fee for later', () => {
+test('7d · transport: the card\'s flat fee lands; an "included" card names no fee', () => {
   const flat = applyCardSeedToDraft(run([input({ card: card({ transport_flat_fee_php: 2500 }) })]), DRAFT);
-  assert.deepEqual(flat.transport, { mode: 'flat', flatPhp: 2500 });
+  assert.deepEqual(flat.ways.transport, { mode: 'flat', flatPhp: 2500 });
   const incl = applyCardSeedToDraft(run([input({ card: card({ transport_included: true }) })]), DRAFT);
-  assert.deepEqual(incl.transport, { mode: 'included', flatPhp: 2000 });
+  assert.deepEqual(incl.ways.transport, { mode: 'included', flatPhp: 0 });
 });
 
 test('7e · the schedule and terms come only from a card that has them; otherwise the draft keeps its own (null = untouched)', () => {
@@ -364,4 +378,43 @@ test('7e · the schedule and terms come only from a card that has them; otherwis
   assert.equal(withRows.terms, 'Reservation non-refundable');
   assert.equal(withRows.title, 'Live band');
   // sabotage: return `schedule: seed.schedule?.manual ?? []` → RED on `none`
+});
+
+test('📅 a month is not a day: no rung is applied, the supplier is told, the other discount still comes in, and the last-minute line stays', () => {
+  const promo = { vendor_service_id: 'svc_live_band', discount_type: 'promo' as const, rate: 2000, unit: 'php' as const, min_lead_months: null, expires_at: null, conditions_md: null, sort_order: 9 };
+  const month = run([input({ discounts: [...earlyBooking, promo] })], { eventDatePrecision: 'month' });
+  assert.equal(month.discount?.php, 2000);
+  assert.deepEqual(month.warnings.filter((w) => w.kind === 'day_not_picked').length, 1);
+  const day = run([input({ discounts: [...earlyBooking, promo] })]);
+  assert.ok((day.discount?.php ?? 0) > 2000);
+  assert.equal(day.warnings.some((w) => w.kind === 'day_not_picked'), false);
+});
+
+test('📅 the last-minute charge waits for the exact day and the shop is told; only a card that has one says so', () => {
+  const late = { ...input({}), card: { ...input({}).card, last_minute_end_months: 600, last_minute_surcharge_pct: 10 } };
+  const plain = { ...input({}), card: { ...input({}).card, last_minute_end_months: null, last_minute_surcharge_pct: null } };
+  const charge = (s: ReturnType<typeof run>) => s.lines.filter((l) => /Last-minute/.test(l.label)).length;
+  const kinds = (s: ReturnType<typeof run>) => s.warnings.map((w) => w.kind);
+  for (const over of [{ eventDatePrecision: 'month' }, { eventDate: null, eventDatePrecision: null }]) {
+    assert.equal(charge(run([late], over)), 0);
+    assert.ok(kinds(run([late], over)).includes('last_minute_waits'));
+    assert.equal(kinds(run([plain], over)).includes('last_minute_waits'), false);
+  }
+  // the day is picked: the next seed reads it, as its own line, and says so
+  assert.equal(charge(run([late])), 1);
+  assert.ok(kinds(run([late])).includes('last_minute'));
+  assert.equal(kinds(run([late])).includes('last_minute_waits'), false);
+});
+
+test('📅 "recommends N months" from a month: only when even its last day is too near', () => {
+  const now = new Date('2027-01-02T04:00:00Z');
+  const seedFor = (months: number, over: object) =>
+    quoteFromServiceCards({ cards: [{ ...input({}), card: { ...input({}).card, recommended_lead_time_months: months } }], pax: 200, hours: 8, eventDate: '2027-03-01', eventDatePrecision: 'month', now, ...over }).warnings.filter((w) => w.kind === 'lead_time');
+  const atMost = monthsUntil('2027-03-31', now)!;
+  assert.ok(monthsUntil('2027-03-01', now)! < atMost);
+  assert.deepEqual(seedFor(atMost, {}), [], 'the last of the month is far enough');
+  const [w] = seedFor(atMost + 1, {});
+  assert.ok(w?.kind === 'lead_time' && w.dayPicked === false && w.monthsAway === atMost);
+  assert.equal(seedFor(atMost, { eventDatePrecision: 'day' }).length, 1, 'the 1st, picked, is too near');
+  assert.deepEqual(seedFor(100, { eventDate: null, eventDatePrecision: null }), [], 'no date says nothing');
 });

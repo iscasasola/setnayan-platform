@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9229
+# facts: 9235
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     705
-#   col       6417
-#   policy    1600
+#   col       6418
+#   policy    1603
 #   view      9
-#   func      494
+#   func      496
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -1758,6 +1758,7 @@ col	public.event_checklist_items.source_href	anon=SIU authenticated=SIU
 col	public.event_checklist_items.status	anon=SIU authenticated=SIU
 col	public.event_checklist_items.template_key	anon=SIU authenticated=SIU
 col	public.event_checklist_items.title	anon=SIU authenticated=SIU
+col	public.event_checklist_items.unticked_at	anon=SIU authenticated=SIU
 col	public.event_colour_changes.actor_kind	anon=- authenticated=S
 col	public.event_colour_changes.actor_label	anon=- authenticated=S
 col	public.event_colour_changes.actor_user_id	anon=- authenticated=S
@@ -3259,7 +3260,6 @@ col	public.guests.middle_name	anon=SIU authenticated=SIU
 col	public.guests.mobile	anon=SIU authenticated=SIU
 col	public.guests.name_prefix	anon=SIU authenticated=SIU
 col	public.guests.name_suffix	anon=SIU authenticated=SIU
-col	public.guests.notes	anon=SIU authenticated=SIU
 col	public.guests.pair_with_guest_id	anon=SIU authenticated=SIU
 col	public.guests.passed_away	anon=SIU authenticated=SIU
 col	public.guests.person_id	anon=SIU authenticated=SIU
@@ -6451,6 +6451,7 @@ col	public.vendor_profiles.registration_number_needs_review	anon=- authenticated
 col	public.vendor_profiles.registration_number_normalized	anon=- authenticated=IU
 col	public.vendor_profiles.registration_number_raw	anon=- authenticated=IU
 col	public.vendor_profiles.registration_number_submitted_at	anon=- authenticated=IU
+col	public.vendor_profiles.renewal_held_due_at	anon=- authenticated=IU
 col	public.vendor_profiles.same_day_available	anon=- authenticated=SIU
 col	public.vendor_profiles.screen_name	anon=- authenticated=SIU
 col	public.vendor_profiles.screen_name_id	anon=- authenticated=SIU
@@ -7512,7 +7513,7 @@ policy	public.event_form_sends|event_form_sends_vendor_insert	mode=PERMISSIVE cm
 policy	public.event_form_sends|event_form_sends_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (EXISTS ( SELECT 1 FROM chat_threads t WHERE ((t.event_id = event_form_sends.event_id) AND (t.vendor_profile_id = event_form_sends.vendor_profile_id)))))
 policy	public.event_gift_records|event_gift_records_follow_budget	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT money_hidden_event_ids() AS money_hidden_event_ids))) check=NULL
 policy	public.event_gift_records|event_gift_records_host_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=((event_id IN ( SELECT event_moderators.event_id FROM event_moderators WHERE ((event_moderators.user_id = ( SELECT auth.uid() AS uid)) AND (event_moderators.accepted_at IS NOT NULL) AND (event_moderators.removed_at IS NULL)))) OR (event_id IN ( SELECT event_members.event_id FROM event_members WHERE ((event_members.user_id = ( SELECT auth.uid() AS uid)) AND (event_members.member_type = 'couple'::member_type)))) OR ( SELECT is_admin() AS is_admin)) check=((event_id IN ( SELECT event_moderators.event_id FROM event_moderators WHERE ((event_moderators.user_id = ( SELECT auth.uid() AS uid)) AND (event_moderators.accepted_at IS NOT NULL) AND (event_moderators.removed_at IS NULL)))) OR (event_id IN ( SELECT event_members.event_id FROM event_members WHERE ((event_members.user_id = ( SELECT auth.uid() AS uid)) AND (event_members.member_type = 'couple'::member_type)))) OR ( SELECT is_admin() AS is_admin))
-policy	public.event_gift_records|event_gift_records_open_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (event_id IN ( SELECT egift_methods_closed_event_ids() AS egift_methods_closed_event_ids))) check=NULL
+policy	public.event_gift_records|event_gift_records_open_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (event_id IN ( SELECT gift_records_closed_event_ids() AS gift_records_closed_event_ids))) check=NULL
 policy	public.event_gift_records|lh_ro_upd_event_gift_records	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
 policy	public.event_gift_records|off_read_event_gift_records	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT helper_off_event_ids('budget'::text) AS helper_off_event_ids))) check=NULL
 policy	public.event_gift_records|pt_read_event_gift_records	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids(NULL::text) AS seat_closed_event_ids))) check=NULL
@@ -8113,6 +8114,7 @@ policy	public.person_story_items|person_story_items_owner	mode=PERMISSIVE cmd=AL
 policy	public.photo_messages|lh_ro_del_photo_messages	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
 policy	public.photo_messages|lh_ro_ins_photo_messages	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT is_limited_helper(event_id))
 policy	public.photo_messages|lh_ro_upd_photo_messages	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
+policy	public.photo_messages|ph_open_photo_messages	mode=RESTRICTIVE cmd=ALL roles=authenticated using=((NOT (event_id IN ( SELECT photos_not_shared_event_ids() AS photos_not_shared_event_ids))) OR (guest_id IN ( SELECT current_user_guest_ids() AS current_user_guest_ids))) check=(NOT (event_id IN ( SELECT photos_not_shared_event_ids() AS photos_not_shared_event_ids)))
 policy	public.photo_messages|photo_messages_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(( SELECT is_admin() AS is_admin) OR (EXISTS ( SELECT 1 FROM event_members em WHERE ((em.event_id = photo_messages.event_id) AND (em.user_id = ( SELECT auth.uid() AS uid)) AND (em.member_type = ANY (ARRAY['couple'::member_type, 'coordinator'::member_type]))))) OR ((status = 'approved'::text) AND (event_id IN ( SELECT current_event_ids() AS current_event_ids)))) check=NULL
 policy	public.photo_messages|photo_messages_moderate	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(( SELECT is_admin() AS is_admin) OR (EXISTS ( SELECT 1 FROM event_members em WHERE ((em.event_id = photo_messages.event_id) AND (em.user_id = ( SELECT auth.uid() AS uid)) AND (em.member_type = ANY (ARRAY['couple'::member_type, 'coordinator'::member_type])))))) check=(( SELECT is_admin() AS is_admin) OR (event_id IN ( SELECT current_event_ids() AS current_event_ids)))
 policy	public.photo_messages|pt_del_photo_messages	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('photos'::text) AS seat_closed_event_ids))) check=NULL
@@ -8725,11 +8727,13 @@ policy	public.venue_directory|venue_directory_read_all	mode=PERMISSIVE cmd=SELEC
 policy	public.wall_display_sessions|lh_ro_del_wall_display_sessions	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
 policy	public.wall_display_sessions|lh_ro_ins_wall_display_sessions	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT is_limited_helper(event_id))
 policy	public.wall_display_sessions|lh_ro_upd_wall_display_sessions	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
+policy	public.wall_display_sessions|ph_open_wall_display_sessions	mode=RESTRICTIVE cmd=ALL roles=authenticated using=(NOT (event_id IN ( SELECT photos_not_shared_event_ids() AS photos_not_shared_event_ids))) check=NULL
 policy	public.wall_display_sessions|pt_del_wall_display_sessions	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('photos'::text) AS seat_closed_event_ids))) check=NULL
 policy	public.wall_display_sessions|pt_ins_wall_display_sessions	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (event_id IN ( SELECT seat_closed_event_ids('photos'::text) AS seat_closed_event_ids)))
 policy	public.wall_display_sessions|pt_read_wall_display_sessions	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('photos'::text) AS seat_closed_event_ids))) check=NULL
 policy	public.wall_display_sessions|pt_upd_wall_display_sessions	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('photos'::text) AS seat_closed_event_ids))) check=NULL
 policy	public.wall_display_sessions|wall_display_sessions_member_manage	mode=PERMISSIVE cmd=ALL roles=authenticated using=(( SELECT is_admin() AS is_admin) OR (EXISTS ( SELECT 1 FROM event_members em WHERE ((em.event_id = wall_display_sessions.event_id) AND (em.user_id = ( SELECT auth.uid() AS uid)) AND (em.member_type = ANY (ARRAY['couple'::member_type, 'coordinator'::member_type])))))) check=(( SELECT is_admin() AS is_admin) OR (EXISTS ( SELECT 1 FROM event_members em WHERE ((em.event_id = wall_display_sessions.event_id) AND (em.user_id = ( SELECT auth.uid() AS uid)) AND (em.member_type = ANY (ARRAY['couple'::member_type, 'coordinator'::member_type]))))))
+policy	public.wall_feed|ph_read_wall_feed	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT photos_not_shared_event_ids() AS photos_not_shared_event_ids))) check=NULL
 policy	public.wall_feed|pt_read_wall_feed	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('photos'::text) AS seat_closed_event_ids))) check=NULL
 policy	public.wall_feed|wall_feed_admin_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.wall_feed|wall_feed_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(( SELECT is_admin() AS is_admin) OR (EXISTS ( SELECT 1 FROM event_members em WHERE ((em.event_id = wall_feed.event_id) AND (em.user_id = ( SELECT auth.uid() AS uid)) AND (em.member_type = ANY (ARRAY['couple'::member_type, 'coordinator'::member_type])))))) check=NULL
@@ -8975,6 +8979,7 @@ func	public.gift_moment_claim(p_source text, p_ref uuid)	secdef=yes exec=authent
 func	public.gift_moments_for_event(p_event_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.gift_moments_for_shop(p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.gift_points_for_price(p_price numeric)	secdef=no exec=anon,authenticated search_path=public
+func	public.gift_records_closed_event_ids()	secdef=yes exec=authenticated search_path=public
 func	public.godchildren_with_birthday_soon(p_today date, p_within integer)	secdef=no exec=anon,authenticated search_path=UNPINNED
 func	public.guest_pool_gallery(p_guest_id uuid, p_before timestamp with time zone, p_limit integer)	secdef=yes exec=anon,authenticated search_path=public
 func	public.helper_may_change(p_event_id uuid, p_area text)	secdef=yes exec=authenticated search_path=public
@@ -9066,6 +9071,7 @@ func	public.papic_vendor_challenges(p_event_id uuid)	secdef=yes exec=anon,authen
 func	public.part_editor_lock_state(p_event_id uuid, p_part text)	secdef=yes exec=authenticated search_path=public
 func	public.part_lock_area(p_part text)	secdef=no exec=authenticated search_path=public
 func	public.partners_you_served_with(p_vendor uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.photos_not_shared_event_ids()	secdef=yes exec=authenticated search_path=public
 func	public.price_band_pax_bucket(p_pax integer)	secdef=no exec=anon,authenticated search_path=UNPINNED
 func	public.recompute_market_funnel_bands()	secdef=yes exec=authenticated search_path=public
 func	public.recompute_market_price_bands()	secdef=yes exec=authenticated search_path=public

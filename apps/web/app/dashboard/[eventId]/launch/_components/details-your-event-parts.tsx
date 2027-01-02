@@ -195,7 +195,7 @@ export function yourEventParts({
     date: <DateBody matrix={input.date.matrix} picture={invitation} helpFirst={input.date.helpFirst} />,
     venues: (
       <div className="flex flex-col items-center gap-4">
-        <VenuesSeen venues={input.venues.resolved} single={!kind.words.twoPeople} />
+        <VenuesSeen venues={input.venues.resolved} single={input.venues.slots.length === 1} />
         {invitation}
       </div>
     ),

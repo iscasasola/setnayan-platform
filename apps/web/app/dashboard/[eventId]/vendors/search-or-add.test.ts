@@ -46,9 +46,9 @@ test('every search ends with the Add — "Add “…” yourself", into the ship
   const cards = GRID.indexOf('data-find-cards=""');
   const add = GRID.indexOf('data-find-add-yourself=""');
   assert.ok(cards > 0 && add > cards, 'the Add row comes AFTER the cards');
-  assert.match(GRID, /\{addYourselfWords\(query\)\}/, 'the Add row does not carry the typed name');
+  assert.match(GRID, /\{wordCategory \? addToCategoryWords\(wordCategory\.label\) : addYourselfWords\(query\)\}/, 'the Add row does not carry the typed name');
   assert.match(GRID, /data-find-add-yourself=""\s+onClick=\{\(\) => setWalk\(true\)\}/);
-  assert.match(GRID, /\{walk \? \(\s*<AddYourOwnWalk\b[\s\S]*?initialName=\{query\}/, 'the door opens the shipped walk with the typed name');
+  assert.match(GRID, /\{walk && mayAdd \? \(\s*<AddYourOwnWalk\b[\s\S]*?initialName=\{wordCategory \? '' : query\}/, 'the door opens the shipped walk with the typed name');
 });
 
 test('the empty line points at the Add row, not the marketplace', () => {

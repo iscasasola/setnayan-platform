@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { endSentence } from '@/lib/end-sentence';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { getCurrentUser } from '@/lib/auth';
@@ -2130,6 +2131,9 @@ export async function renderVendorBySlug({
   /** The couple's intended event date (ISO YYYY-MM-DD) — drives the Booked-Out
    *  Waitlist CTA when the vendor is unavailable on it. */
   let coupleEventDate: string | null = null;
+  /** 📅 The exact day alone, for a discount that depends on it; `dayNotPicked` = an event of theirs without one. */
+  let coupleEventDay: string | null = null;
+  let dayNotPicked = false;
   /** Existing chat thread for this (coupleEvent, vendor) pair — non-null when
    *  the couple already sent an inquiry (any status except declined). Passed
    *  to the InquiryComposer so it can surface "View thread" instead of opening
@@ -2183,6 +2187,9 @@ export async function renderVendorBySlug({
     coupleEventId = chosen?.event_id ?? events[0]?.event_id ?? null;
     arrivalEventId = chosen?.event_id ?? null;
     coupleEventDate = chosen?.event_date ?? events[0]?.event_date ?? null;
+    const theirs = chosen ?? events[0];
+    coupleEventDay = knownEventDay(theirs?.event_date, theirs?.event_date_precision);
+    dayNotPicked = Boolean(theirs) && !coupleEventDay;
   }
   /* 🛍 S6 (drawing suppliers_simplest_2026-12-02, 3 Dec 2026) · where this shop stands on the couple's list — read
      through THEIR session, for the event just checked as their own. Started here, awaited where the cards are built. */
@@ -2715,7 +2722,8 @@ export async function renderVendorBySlug({
     tileByCardKind: tileByCardKind,
     coarseSource: coarseSource,
     hidePrices: hidePricesPublicly,
-    coupleEventDate: coupleEventDate,
+    coupleEventDay,
+    dayNotPicked,
     cardRecordByService: cardRecordByService,
     albumsByService: albumsByService,
     eventPhotosByService: eventPhotosByService,
@@ -2893,7 +2901,7 @@ export async function renderVendorBySlug({
       {favoritesCount >= FAVORITES_MIN_DISPLAY ? (
         <p
           className="inline-flex w-fit items-center gap-1.5 rounded-full border border-ink/15 bg-cream px-2.5 py-0.5 text-[11px] text-ink/70"
-          title={`Saved by ${formatCount(favoritesCount)} couples on Setnayan.`}
+          title={`Saved by ${formatCount(favoritesCount)} people on Setnayan.`}
         >
           <Heart aria-hidden className="h-3.5 w-3.5 fill-mulberry/70 text-mulberry" strokeWidth={1.75} />
           <span className="font-medium text-ink">{formatCount(favoritesCount)}</span>
@@ -3247,7 +3255,7 @@ export async function renderVendorBySlug({
             {/* v16 S6: every shop has the side card; an unverified one's (`nvbk`) carries the tag + the three lines in
                 place of the Verified line, and no month (Check a date is verified only). */}
             <ShopSideCard
-              price={sideCardPrice(activeServices, hidePricesPublicly, discountsByService, { eventDate: coupleEventDate })}
+              price={sideCardPrice(activeServices, hidePricesPublicly, discountsByService, { eventDate: coupleEventDay, dayNotPicked })}
               /* a CLAIM: reads the paper state, never the content gate */
               verifiedLine={vendor.verification_state === 'verified' && !renewing ? sideCardVerifiedLine(viewerTierCaps.reviewStarsCounted, trustedReviewStats) : null}
               month={isVerifiedShop ? thisMonth : null}
@@ -4300,7 +4308,8 @@ type ServicesPricingProps = {
    *  the tier and the badge names it ("Booked 6+ months ahead · −10%"). null =
    *  anonymous / no event → the badge advertises the ladder as "up to" instead
    *  (owner-locked 2026-07-27). DISPLAY ONLY — nothing here is charged. */
-  coupleEventDate: string | null;
+  coupleEventDay: string | null;
+  dayNotPicked: boolean;
   /** Compiled Card Record per service id. EMPTY when NEXT_PUBLIC_CARD_RECORD_
    *  ENABLED is off (the reader is not even called), so every card's record is
    *  null and the gallery renders exactly as it does today. */
@@ -4342,7 +4351,8 @@ function buildServiceGroups({
   tileByCardKind,
   coarseSource,
   hidePrices,
-  coupleEventDate,
+  coupleEventDay,
+  dayNotPicked,
   cardRecordByService,
   albumsByService,
   eventPhotosByService,
@@ -4423,7 +4433,7 @@ function buildServiceGroups({
           servesByService.get(row.vendor_service_id),
           showcaseByService.get(row.vendor_service_id),
           hidePrices,
-          coupleEventDate,
+          coupleEventDay,
           now,
           cardRecordByService.get(row.vendor_service_id) ?? null,
           cardRecordRating,
@@ -4432,6 +4442,7 @@ function buildServiceGroups({
           // only reaches for it when the card has NO showcase photos, so a card
           // with a real gallery never loses it to the cover.
           coverUrlByService.get(row.vendor_service_id) ?? null,
+          dayNotPicked,
         ),
         couplePhotosByService.get(row.vendor_service_id),
       ))

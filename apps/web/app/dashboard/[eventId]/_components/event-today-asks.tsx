@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { routes } from '@/lib/routes';
 import { formatCount } from '@/lib/format-number';
-import { claimAsksDoorwayTitle } from '@/lib/claim-access-asks';
+import { CLAIM_ASK_SHORT_LINE, claimAsksDoorwayTitle } from '@/lib/claim-access-asks';
 import { changesTodayWords, suggestionsTodayWords } from '@/lib/mood-board-changes';
 import { dateChangeHomeLine, dateChangeWhen } from '@/lib/date-change';
 import { manilaDay } from '@/lib/manila-clock';
 import { dateFinderHref } from '@/lib/home-date-finder';
 import { deadlineUrgency, type EventTodayAsk } from '@/lib/event-today';
+import { RECEIPT_LINE, receiptTitle, type ReceiptAsk } from '@/lib/received-everything';
 import type { PutOffRecord } from '@/lib/today-put-off';
 import type { createClient } from '@/lib/supabase/server';
 import { EventDayPrepCta } from '@/app/_components/event-day-prep-cta';
@@ -24,6 +25,7 @@ import { DateChangeBody, type DateChangeRead } from './date-change-doorway';
  *   access requests ........ the door to the requests page (its answers live there)
  *   Mood Board ............. the photos to Keep · Decline / the changes to Undo (`MoodBoardAsks`, inline)
  *   a date change .......... who answered, keep waiting · drop, use the date, withdraw (`DateChangeBody`)
+ *   a service marked done .. "Did you get everything from …?", answered on that booking's own page
  *   event day soon ......... "Prepare for event day" — an offer: listed, never counted
  *
  * A read that FAILED is a row that says so — never a quiet nothing. The day-of console and the after-the-day screen
@@ -36,6 +38,8 @@ export function eventTodayAsks(i: {
   dateChange: DateChangeRead;
   /** Asks by a shop to end a paid booking, that a host may answer now. Null = could not be read. */
   endAsks?: readonly { askId: string; eventVendorId: string; shop: string; answerUntil: string }[] | null;
+  /** Suppliers who marked their service complete and wait for a host's yes. Null = could not be read. */
+  receipts?: readonly ReceiptAsk[] | null;
   /** "Prepare for event day" is on offer (`isInPrepWindow`, and the day has not been). */
   prep: { eventDate: string | null } | null;
   now: number;
@@ -56,10 +60,12 @@ export function eventTodayAsks(i: {
       asks.push({
         key: 'ask:access',
         title: claimsOnly ? claimTitle! : waiting === 1 ? 'Your coordinator is asking for access' : `${formatCount(waiting)} access requests are waiting`,
-        line: claimsOnly ? 'Approve to let them in' : 'You decide what to share',
+        line: claimsOnly ? CLAIM_ASK_SHORT_LINE : 'You decide what to share',
         icon: 'person',
         href: requestsHref,
         door: { label: 'Answer', href: requestsHref },
+        // Somebody is standing at the door: they come before every task.
+        person: true,
       });
     }
   }
@@ -113,6 +119,16 @@ export function eventTodayAsks(i: {
         door: { label: 'Read and answer', href },
         urgency: deadlineUrgency(a.answerUntil, i.now),
       });
+    }
+  }
+
+  /* ✓ A supplier marked the service complete: the answer is on that booking's page. */
+  if (i.receipts === null) {
+    asks.push({ key: 'ask:received', title: 'We couldn’t check whether a supplier is waiting for your yes', line: 'Reload', icon: 'warn', href: null, unread: true, reload: true });
+  } else {
+    for (const r of i.receipts ?? []) {
+      const href = routes.dashboard.vendors.review(e, r.eventVendorId);
+      asks.push({ key: `ask:received:${r.eventVendorId}`, title: receiptTitle(r.shop), line: RECEIPT_LINE, icon: 'shop', href, door: { label: 'Answer', href } });
     }
   }
 

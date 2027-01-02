@@ -19,7 +19,7 @@
  */
 
 import type { GuestRole } from './guests';
-import { ROLE_LABELS } from './guests';
+import { EIGHTEENS, ROLE_LABELS } from './guests';
 import type { RoleNames } from './role-names';
 
 export type QuickAddTips = {
@@ -34,6 +34,10 @@ const EXAMPLE_ROLES: readonly GuestRole[] = [
   'groomsman',
   'bridesmaid',
   'principal_sponsor_ninang',
+  'debut_rose',
+  'debut_candle',
+  'ninong',
+  'ninang',
   'flower_girl',
   'vip',
   'host',
@@ -48,7 +52,7 @@ function plusWord(role: GuestRole, names: RoleNames | null | undefined): string 
   const mine = names?.[role]?.many ?? names?.[role]?.one;
   const label = ROLE_LABELS[role];
   const paren = /\(([^)]*)\)/.exec(label)?.[1];
-  const word = mine ?? PLURAL[role] ?? paren ?? label;
+  const word = mine ?? PLURAL[role] ?? EIGHTEENS[role]?.one ?? paren ?? label;
   // "Bride's Crew" → "BridesCrew", "Flower Girl" → "FlowerGirl": one token, the way the parser reads it back.
   return word
     .replace(/['’]/g, '')

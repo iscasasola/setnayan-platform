@@ -101,14 +101,15 @@ test('🔊 on a SAVE, a group or style the build does not know is named — neve
   assert.match(action, /sanitizeGroupAttire\(rawGroups, droppedGroups\);\s*if \(droppedGroups\.length > 0\) \{\s*redirect\(/);
 });
 
-test('🔑 the twelve come from the exhaustive Record, so they cannot fall out of date', () => {
-  assert.equal(ROLE_GROUPS_IN_ORDER.length, 12);
+test('🔑 the groups come from the exhaustive Record, so they cannot fall out of date', () => {
+  // Twelve, and since 2 Jan 2027 a debut's four and a christening's godparents.
+  assert.equal(ROLE_GROUPS_IN_ORDER.length, 17);
   assert.deepEqual(
     [...ROLE_GROUPS_IN_ORDER].sort(),
     Object.keys(ROLE_GROUP_LABELS).sort(),
     'the list and the Record disagree — one of them was retyped',
   );
-  // 'guest' is NOT a role group. ROLE_GROUP_CHIP/TEXT carry it as a 13th key,
+  // 'guest' is NOT a role group. ROLE_GROUP_CHIP/TEXT carry it as one key more,
   // and a byRole record copied from either shape would file a dress code under
   // a key that belongs to nobody.
   assert.ok(!(ROLE_GROUPS_IN_ORDER as readonly string[]).includes('guest'));

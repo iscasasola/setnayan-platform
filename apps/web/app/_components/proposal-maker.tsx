@@ -1,5 +1,6 @@
 'use client';
 
+import { QUOTE_PAY_DETAILS_LATER } from '@/lib/vendor-payment-methods';
 import {
   previewGiftForTotal,
   giftQuoteCopy,
@@ -35,7 +36,11 @@ import {
   crewChargeCentavos,
   crewCreditCentavos,
   transportChargeCentavos,
+  wayLacksItsNumber,
+  waysFollowTheCards,
+  waysTheCardsAgreeOn,
   type PackageLinePricingRow,
+  type QuoteWays,
 } from '@/lib/package-line-pricing';
 import { formatCentavos, PROPOSAL_STATUS_LABEL, type ProposalLineItem } from '@/lib/vendor-proposals';
 import {
@@ -63,16 +68,17 @@ import {
   type SavedQuoteDraft,
 } from '@/lib/saved-quote';
 import { twoPricesLine } from '@/lib/price-brackets';
-import { applyCardSeedToDraft, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
+import { applyCardSeedToDraft, fromTheEventDay, openingWays, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
 import type { QuoteEventBrief } from '@/lib/quote-event-brief';
-import { SITE_CHECK_TRANSPORT_DETAIL, type QuoteRevisionSeed } from '@/lib/quote-revision-seed';
+import { wayLineItems } from '@/lib/quote-receipt';
+import type { QuoteRevisionSeed } from '@/lib/quote-revision-seed';
 import { formatCount } from '@/lib/format-number';
 import { QuoteShopGifts, type QuoteShopGiftsBuy } from '@/app/_components/quote-shop-gifts';
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Package, Plus, Tag } from 'lucide-react';
 import { InfoTip } from '@/app/_components/info-tip';
 import { useOneOpen } from '@/lib/one-open';
 import { LockedFeature } from '@/app/_components/lock/locked-feature';
-import { appliedOfferNow, offerLineItem, offersForQuote, partsWords, reachWords, type QuoteOfferFit } from '@/lib/quote-offer-door';
+import { appliedOfferNow, offerLineItem, offersForQuote, offersWaitingForTheDay, partsWords, reachWords, type QuoteOfferFit } from '@/lib/quote-offer-door';
 import {
   FIRST_OPEN,
   billedPax,
@@ -121,8 +127,6 @@ import { NotThroughForm, NotThroughInBar } from '@/app/vendor-dashboard/_compone
  */
 
 type Basis = 'flat' | 'per_pax' | 'per_hour';
-type CrewMode = 'included' | 'charge' | 'offset';
-type TransportMode = 'included' | 'flat' | 'distance';
 
 type Line = {
   key: string;
@@ -144,8 +148,9 @@ type Line = {
   cardId?: string | null;
 };
 
-type Crew = { mode: CrewMode; size: number; perHeadPhp: number };
-type Transport = { mode: TransportMode; flatPhp: number };
+/** `mode: null` = nobody has said: the row reads "Choose" and the sent quote says nothing of it. */
+type Crew = QuoteWays['crew'];
+type Transport = QuoteWays['transport'];
 
 /** A vendor's published payment method, as the picker (§ 9) shows it. */
 export type ProposalPaymentMethodOption = {
@@ -566,22 +571,26 @@ export function ProposalMaker({
   const validRowRef = useRef<HTMLDivElement>(null);
   // 👥 The "Bill at least" row — an early Send on a per-guest quote with no count brings it into view (walk 24 Nov).
   const minPaxRowRef = useRef<HTMLDivElement>(null);
+  const waysRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<Line[]>(() =>
     revision && revision.lines.length > 0
       ? revision.lines.map((s) => ({ ...s, key: nextKey() }))
       : [newLine(false)],
   );
   // CHAT-31 (walk 16 Nov 2026): "Update this quote" showed ₱10,500 for an ₱8,750 quote — the stored "Crew meal ₱1,750"
-  // seeds as a line (lib/quote-revision-seed.ts) AND this default emitted it again. A revision already carries its crew
-  // charge (or its "couple provides" credit) in its lines, so its crew mode starts 'included', as that seed promises.
-  const [crew, setCrew] = useState<Crew>({
-    mode: revision ? 'included' : coupleCrewProvider ? 'offset' : 'charge',
-    size: 5,
-    perHeadPhp: 350,
-  });
-  // 🚚 A revision of a quote whose transport was "Quoted after site check" reopens in distance mode, so the line is
-  // written again on send — never seeded as a free line (lib/quote-revision-seed.ts).
-  const [transport, setTransport] = useState<Transport>({ mode: revision?.transportAfterSiteCheck ? 'distance' : 'included', flatPhp: 2000 });
+  // came back as a line AND a default charge was added. The rows of an update open with what THAT quote said
+  // (`seedQuoteRevision`), its charge in its row and not beside it. Otherwise nothing is said until a card or the
+  // supplier says it: the rows read "Choose" and no number is filled in.
+  const unsaidWays = openingWays(waysTheCardsAgreeOn([]), Boolean(coupleCrewProvider));
+  const [crew, setCrew] = useState<Crew>(revision ? revision.ways.crew : unsaidWays.crew);
+  const [transport, setTransport] = useState<Transport>(revision ? revision.ways.transport : unsaidWays.transport);
+  /** How the picked cards opened the two rows last: a row that still reads so follows the cards, one set by hand stays. */
+  const openedWays = useRef<QuoteWays>(unsaidWays);
+  const openWays = (w: QuoteWays) => {
+    openedWays.current = w;
+    setCrew(w.crew);
+    setTransport(w.transport);
+  };
   // A revision's negative lines (discount, credit) arrive folded into this one
   // field — see lib/quote-revision-seed.ts for why they cannot seed as lines.
   const [discountPhp, setDiscountPhp] = useState(revision?.discountPhp ?? 0);
@@ -699,7 +708,7 @@ export function ProposalMaker({
 
   // Everything numeric flows through the shared resolver. Rebuilds only when a
   // pricing input changes.
-  const { subtotal, afterOffer, discountOff, gross, credit, netPayable, lineItems, offerFits, appliedOffer, offerReach } = useMemo(() => {
+  const { subtotal, afterOffer, discountOff, gross, credit, netPayable, lineItems, offerFits, offersWaiting, appliedOffer, offerReach } = useMemo(() => {
     const crewRow: PackageLinePricingRow = {
       crew_meal_mode: crew.mode,
       crew_size: crew.size > 0 ? Math.round(crew.size) : 0,
@@ -730,6 +739,7 @@ export function ProposalMaker({
           }
         : null;
     const fits = offerInput ? offersForQuote(offerInput) : [];
+    const waiting = offerInput ? offersWaitingForTheDay(offerInput).filter((o) => o.id !== keptOffer?.id || o.id !== appliedOfferId) : [];
     // A revision's offer stays with its quote: re-priced while it fits, at its stored amount once it no longer does.
     const kept: QuoteOfferFit | null =
       keptOffer && appliedOfferId === keptOffer.id
@@ -778,18 +788,7 @@ export function ProposalMaker({
           : applied.gifts.filter((g) => g.kind !== 'sn').map((g) => giftName(g, giftCtx));
       for (const name of names) li.push({ label: name, detail: `from offer · ${applied.name}`, amount_centavos: null, offer_id: applied.id });
     }
-    if (crew.mode === 'charge' && charge > 0) {
-      li.push({
-        label: 'Crew meal',
-        detail: `${Math.round(crew.size)} crew × ${formatCentavos(toCentavos(crew.perHeadPhp))}/head`,
-        amount_centavos: charge,
-      });
-    }
-    if (transport.mode === 'flat' && trans > 0) {
-      li.push({ label: 'Transportation', detail: 'Flat fee', amount_centavos: trans });
-    } else if (transport.mode === 'distance') {
-      li.push({ label: 'Transportation', detail: SITE_CHECK_TRANSPORT_DETAIL, amount_centavos: null });
-    }
+    li.push(...wayLineItems({ crew, transport }));
     // 🏷 An applied offer is ITS OWN NAMED LINE on their quote — never folded into a price (prototype frame 6) — and it
     // comes BEFORE the typed discount (owner 12 Nov: "offer first then typed discount").
     const offerLine = applied && money.offer > 0 ? offerLineItem({ ...applied, offPhp: money.offer / 100 }, reach) : null;
@@ -836,6 +835,7 @@ export function ProposalMaker({
       netPayable: money.net,
       lineItems: li,
       offerFits: fits,
+      offersWaiting: waiting,
       appliedOffer: applied ? { ...applied, offPhp: money.offer / 100 } : null,
       offerReach: reach,
     };
@@ -1126,7 +1126,7 @@ export function ProposalMaker({
    * sibling rows are read there, never trusted from here) and hands the seed
    * to `applyCardSeedToDraft`, which decides what the card overrides.
    */
-  function reseedFromCards(nextPicked: Record<string, boolean>, nextAddons: Record<number, boolean>) {
+  function reseedFromCards(nextPicked: Record<string, boolean>, nextAddons: Record<number, boolean>, fresh = false) {
     const ids = cards.filter((c) => nextPicked[c.id]).map((c) => c.id);
     if (ids.length === 0) {
       setDiscountReason(null);
@@ -1134,6 +1134,8 @@ export function ProposalMaker({
       setCardTerms(null);
       setCardWarnings([]);
       setCardTitle('');
+      openWays(waysFollowTheCards({ crew, transport }, openedWays.current, unsaidWays));
+      openedWays.current = unsaidWays;
       return;
     }
     startSeed(async () => {
@@ -1148,16 +1150,16 @@ export function ProposalMaker({
       });
       if (!seed) return;
       const after = applyCardSeedToDraft(seed, {
-        crew,
-        transport,
+        ways: fresh ? openedWays.current : { crew, transport },
+        opened: openedWays.current,
         discountPhp,
         coupleProvidesCrewMeal: Boolean(coupleCrewProvider),
       });
       takeSeedMin(after.lines);
       setFold(FIRST_OPEN);
       setItems(after.lines.map((l) => ({ ...l, minPax: 0, key: nextKey() })));
-      setCrew(after.crew);
-      setTransport(after.transport);
+      openWays(after.ways);
+      openedWays.current = after.opened;
       setDiscountPhp(after.discountPhp);
       setDiscountReason(after.discountReason);
       setReasonFromCard(after.discountReason != null);
@@ -1192,6 +1194,8 @@ export function ProposalMaker({
     setItems(d.lines.map((l) => ({ ...l, minPax: 0, key: nextKey() })));
     setCrew(d.crew);
     setTransport(d.transport);
+    // What the saved quote names stays when a card is picked next; what it leaves unsaid follows the card.
+    openedWays.current = unsaidWays;
     setDiscountPhp(d.discountPhp);
     setDiscountReason(d.discountReason);
     setReasonFromCard(false);
@@ -1213,9 +1217,10 @@ export function ProposalMaker({
       const nextPicked = { [id]: true };
       setPickedCards(nextPicked);
       setChosenAddons({});
-      reseedFromCards(nextPicked, {});
+      reseedFromCards(nextPicked, {}, true);
       return;
     }
+    openWays(unsaidWays);
     setPickedCards({});
     setChosenAddons({});
     setCardTerms(null);
@@ -1297,7 +1302,7 @@ export function ProposalMaker({
     try {
       window.sessionStorage.setItem(
         quoteDraftKey(threadId),
-        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId }),
+        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, cardOfferId }),
       );
     } catch {
       /* a private window keeps nothing — the card still comes back into the quote, on a fresh draft */
@@ -1314,7 +1319,7 @@ export function ProposalMaker({
     try {
       window.sessionStorage.setItem(
         quoteSentKey(threadId),
-        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, replaces: revision?.of.publicId ?? null }),
+        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, cardOfferId, replaces: revision?.of.publicId ?? null }),
       );
     } catch {
       /* a private window keeps nothing — the notice still says why */
@@ -1323,7 +1328,7 @@ export function ProposalMaker({
 
   /** The quote kept at the last Send, put back when that send did not go. True when one was put back. */
   function restoreQuoteAfterRefusal(): boolean {
-    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; replaces?: string | null } | null = null;
+    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; cardOfferId?: string | null; replaces?: string | null } | null = null;
     try {
       const notice = new URLSearchParams(window.location.search).get('notice');
       const raw = window.sessionStorage.getItem(quoteSentKey(threadId));
@@ -1344,16 +1349,23 @@ export function ProposalMaker({
     if (typeof kept?.minPax === 'number' && kept.minPax > 0) setMinPax(kept.minPax);
     if (typeof kept?.hours === 'number' && kept.hours > 0) setHours(kept.hours);
     if (kept?.offerId) setAppliedOfferId(kept.offerId);
+    // The offer inside the discount keeps its name, so the next Send asks about it again too.
+    if (kept?.cardOfferId) setCardOfferId(kept.cardOfferId);
     const picked = (kept?.picked ?? []).filter((id) => cards.some((c) => c.id === id));
     setPickedCards(Object.fromEntries(picked.map((id) => [id, true])));
     setFrom('blank');
-    setDoorNote('Your quote is as you left it — it was not sent.');
+    setDoorNote(
+      `Your quote is as you left it — it was not sent.${
+        // The day may have been opened again since the card filled these in.
+        !eventDate && fromTheEventDay(draft) ? ' Their exact day isn’t picked now, so check the last-minute charge and the discount.' : ''
+      }`,
+    );
     return true;
   }
 
   /** Back from the Card Maker with `?quote_card=` — the kept draft, then the new card's lines added to it. */
   function returnWithNewCard(cardId: string) {
-    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null } | null = null;
+    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; cardOfferId?: string | null } | null = null;
     try {
       kept = JSON.parse(window.sessionStorage.getItem(quoteDraftKey(threadId)) ?? 'null');
       window.sessionStorage.removeItem(quoteDraftKey(threadId));
@@ -1373,6 +1385,8 @@ export function ProposalMaker({
     setMinPax(kMin);
     setHours(kHours);
     if (kept?.offerId) setAppliedOfferId(kept.offerId);
+    // The offer inside the discount keeps its name, so the next Send asks about it again too.
+    if (kept?.cardOfferId) setCardOfferId(kept.cardOfferId);
     const picked = [...(kept?.picked ?? []), cardId].filter((id) => cards.some((c) => c.id === id));
     setPickedCards(Object.fromEntries(picked.map((id) => [id, true])));
     setFrom('blank');
@@ -1384,6 +1398,9 @@ export function ProposalMaker({
       }
       const lines = seed.lines.map((l) => ({ ...l, minPax: 0, key: nextKey() }));
       setItems((prev) => (draft ? [...prev, ...lines] : lines));
+      // What the card's date rules did, or wait for, is said here too: a line never comes in silently.
+      setCardWarnings((prev) => [...prev, ...seed.warnings.filter((w) => w.kind === 'two_prices' || !prev.some((p) => p.kind === w.kind))]);
+      if (!draft) openWays(openingWays(seed.ways, Boolean(coupleCrewProvider), seed.crewSize));
       setDoorNote(`${seed.title || 'Your new card'} is on the quote · every line stays editable`);
     });
   }
@@ -1494,6 +1511,7 @@ export function ProposalMaker({
         inclHours,
         extraPhp,
       })),
+    waysSaid: true,
     crew,
     transport,
     discountPhp,
@@ -1544,6 +1562,8 @@ export function ProposalMaker({
   };
   /** 👥 Per-guest lines with no count and no minimum — Send waits (the send core refuses it too). */
   const guestCountMissing = needsGuestCount(lineItems, pax);
+  /** 🍽🚚 "Charge" or "Flat fee" chosen with no number: Send waits, and says which number — the chat's own quote's rule. */
+  const wayUnsaid = wayLacksItsNumber({ crew, transport });
 
   /** The couple's card for this draft once sent — the same rule their conversation reads. */
   const coupleCard = quoteCardState({ status: 'sent', isLatest: true, viewer: 'couple' });
@@ -1905,8 +1925,12 @@ export function ProposalMaker({
                 .filter((w) => w.kind !== 'two_prices')
                 .map((w) =>
                   w.kind === 'lead_time'
-                    ? `Their date is ${Math.floor(w.monthsAway)} months out — your card recommends ${w.recommendedMonths}.`
-                    : `Inside your last-minute window — a ${w.pct}% surcharge line was added.`,
+                    ? `Their date is ${w.dayPicked ? '' : 'at most '}${Math.floor(w.monthsAway)} months out — your card recommends ${w.recommendedMonths}.`
+                    : w.kind === 'day_not_picked'
+                      ? 'Your discount for some event dates counts once they pick the exact day.'
+                      : w.kind === 'last_minute_waits'
+                      ? 'Your last-minute charge isn’t added yet: the hosts haven’t picked the exact day.'
+                      : `Inside your last-minute window — a ${w.pct}% surcharge line was added.`,
                 )
                 .join(' ')}
             </p>
@@ -2357,7 +2381,8 @@ export function ProposalMaker({
       {/* ── 6 · TRAVEL AND CREW MEAL ── */}
       <QuoteSection id="travel" title="Travel and crew meal">
       {/* Crew meal & transportation */}
-      <div className="space-y-2 border-b border-ink/10 p-4">
+      <div ref={waysRef} className="space-y-2 border-b border-ink/10 p-4">
+        {wayUnsaid ? <p className="text-sm text-ink">{wayUnsaid}</p> : null}
         {coupleCrewProvider ? (
           <div className="flex items-center gap-2 rounded-lg border border-success-300/60 bg-success-100/40 px-3 py-2 text-xs text-success-700">
             ✓ The hosts booked <strong>{coupleCrewProvider}</strong> — your crew is covered.
@@ -2369,11 +2394,12 @@ export function ProposalMaker({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-ink/70">Crew meal</span>
             <select
-              value={crew.mode}
-              onChange={(e) => setCrew({ ...crew, mode: e.target.value as CrewMode })}
+              value={crew.mode ?? ''}
+              onChange={(e) => setCrew({ ...crew, mode: e.target.value as Crew['mode'] })}
               aria-label="Crew meal handling"
               className={`${selectField} ml-auto`}
             >
+              {crew.mode ? null : <option value="" disabled>Choose</option>}
               <option value="included">Included</option>
               <option value="charge">Charge</option>
               <option value="offset">Offset — client provides</option>
@@ -2381,12 +2407,12 @@ export function ProposalMaker({
           </div>
           {crew.mode === 'included' ? (
             <p className="mt-2 pl-1 text-xs text-ink/45">In the line price.</p>
-          ) : (
+          ) : !crew.mode ? null : (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink/60">
               <input
                 type="number"
                 min={0}
-                value={crew.size}
+                value={crew.size || ''}
                 onChange={(e) => setCrew({ ...crew, size: Number(e.target.value) || 0 })}
                 aria-label="Crew size"
                 className={`${numField} w-14`}
@@ -2395,7 +2421,7 @@ export function ProposalMaker({
               <input
                 type="number"
                 min={0}
-                value={crew.perHeadPhp}
+                value={crew.perHeadPhp || ''}
                 onChange={(e) => setCrew({ ...crew, perHeadPhp: Number(e.target.value) || 0 })}
                 aria-label="Per head"
                 className={`${numField} w-20`}
@@ -2415,11 +2441,12 @@ export function ProposalMaker({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-ink/70">Transportation</span>
             <select
-              value={transport.mode}
-              onChange={(e) => setTransport({ ...transport, mode: e.target.value as TransportMode })}
+              value={transport.mode ?? ''}
+              onChange={(e) => setTransport({ ...transport, mode: e.target.value as Transport['mode'] })}
               aria-label="Transportation handling"
               className={`${selectField} ml-auto`}
             >
+              {transport.mode ? null : <option value="" disabled>Choose</option>}
               <option value="included">Included</option>
               <option value="flat">Flat fee</option>
               <option value="distance">By distance</option>
@@ -2431,7 +2458,7 @@ export function ProposalMaker({
               <input
                 type="number"
                 min={0}
-                value={transport.flatPhp}
+                value={transport.flatPhp || ''}
                 onChange={(e) => setTransport({ ...transport, flatPhp: Number(e.target.value) || 0 })}
                 aria-label="Transport flat fee"
                 className={`${numField} w-24`}
@@ -2442,7 +2469,7 @@ export function ProposalMaker({
             </div>
           ) : transport.mode === 'distance' ? (
             <p className="mt-2 pl-1 text-xs text-ink/45">Quoted after site check.</p>
-          ) : (
+          ) : !transport.mode ? null : (
             <p className="mt-2 pl-1 text-xs text-ink/45">In the line price.</p>
           )}
         </div>
@@ -2521,11 +2548,16 @@ export function ProposalMaker({
                   className="min-h-11 w-full"
                 />
               </div>
-            ) : (
+            ) : offersWaiting.length > 0 ? null : (
               <p className="text-xs text-ink/55" data-quote-offer-door="none">
                 {cardOfferId ? 'Your offer is already in the card discount.' : 'No running offer of yours fits this quote.'}
               </p>
             )}
+            {offersWaiting.map((o) => (
+              <p key={o.id} className="text-xs text-ink/55" data-quote-offer-waits="">
+                {o.name.trim() || 'Your offer'} · counts once they pick the exact day.
+              </p>
+            ))}
           </div>
         </QuoteSection>
       ) : null}
@@ -2914,6 +2946,7 @@ export function ProposalMaker({
               Only the methods you tick show on this quote&rsquo;s &ldquo;how to pay.&rdquo; Untick all to fall
               back to every approved method.
             </p>
+            <p className="text-sn-sm text-ink/70">{QUOTE_PAY_DETAILS_LATER.shop}</p>
           </>
         )}
       </div>
@@ -3117,6 +3150,20 @@ export function ProposalMaker({
               Send quote
               <span id={`${formId}-pax-why`} className="sr-only">
                 No guest count yet — set Bill at least first
+              </span>
+            </button>
+          ) : wayUnsaid ? (
+            <button
+              type="button"
+              form={formId}
+              onClick={() => waysRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+              aria-describedby={`${formId}-ways-why`}
+              data-quote-send="needs-a-number"
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-mulberry px-5 text-sm font-semibold text-cream opacity-45"
+            >
+              Send quote
+              <span id={`${formId}-ways-why`} className="sr-only">
+                {wayUnsaid}
               </span>
             </button>
           ) : sendGate(validUntil).ready ? (

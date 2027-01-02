@@ -1,4 +1,4 @@
-import { countsTowardEvent, guestFullName, guestNickBeside, guestRoleLabel, type GuestRole } from '@/lib/guests';
+import { countsTowardEvent, EIGHTEENS, guestFullName, guestNickBeside, guestRoleLabel, youAreOfTheCourt, type GuestRole } from '@/lib/guests';
 import { roleNameMany, roleNameOne, sectionName, type RoleNames } from '@/lib/role-names';
 import type { NameStyle } from '@/lib/name-style';
 import { genderOfTitleWords, womanOrManOf, type TitleGender } from '@/lib/guest-title';
@@ -733,6 +733,8 @@ export function roleWordOfGuest(
   const g = guest.gender === 'woman' || guest.gender === 'man' ? guest.gender : null;
   return (
     kinWordOfReader(guest.role, { name_prefix: guest.name_prefix ?? null, display_name: guest.display_name ?? null, attire: guest.attire ?? null, gender: g }, names) ??
+    // 🌹 One guest is "One of the 18 Roses"; "18 Roses" is the heading over all of them.
+    (EIGHTEENS[guest.role] ? (youAreOfTheCourt(guest.role, names)?.replace(/^o/, 'O') ?? null) : null) ??
     guestRoleLabel(guest.role, names)
   );
 }

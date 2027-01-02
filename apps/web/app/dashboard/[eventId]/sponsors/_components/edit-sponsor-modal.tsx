@@ -13,7 +13,8 @@ type Props = {
   eventId: string;
   sponsorId: string;
   fullName: string;
-  relationshipNote: string | null;
+  /** Hosts only (`lib/guest-private-note.server.ts`). Absent: no box is drawn and nothing is posted for it. */
+  relationshipNote?: string | null;
   email: string | null;
   phone: string | null;
   /** Form action — the updateSponsor server action. */
@@ -104,7 +105,7 @@ export function EditSponsorModal({
               <input type="hidden" name="sponsor_id" value={sponsorId} />
               {/* What each box read: only a box that was changed is written. */}
               <input type="hidden" name="full_name_was" value={fullName} />
-              <input type="hidden" name="relationship_note_was" value={relationshipNote ?? ''} />
+              {relationshipNote === undefined ? null : <input type="hidden" name="relationship_note_was" value={relationshipNote ?? ''} />}
               <input type="hidden" name="email_was" value={email ?? ''} />
               <input type="hidden" name="phone_was" value={phone ?? ''} />
 
@@ -122,18 +123,20 @@ export function EditSponsorModal({
                 />
               </label>
 
-              <label className="flex flex-col gap-1">
-                <span className={SHEET_LABEL}>
-                  Relationship (optional)
-                </span>
-                <input
-                  type="text"
-                  name="relationship_note"
-                  defaultValue={relationshipNote ?? ''}
-                  placeholder="Tito Mike (Mom's brother)"
-                  className="input-field"
-                />
-              </label>
+              {relationshipNote !== undefined ? (
+                <label className="flex flex-col gap-1">
+                  <span className={SHEET_LABEL}>
+                    Relationship (optional)
+                  </span>
+                  <input
+                    type="text"
+                    name="relationship_note"
+                    defaultValue={relationshipNote ?? ''}
+                    placeholder="Tito Mike (Mom's brother)"
+                    className="input-field"
+                  />
+                </label>
+              ) : null}
 
               <label className="flex flex-col gap-1">
                 <span className={SHEET_LABEL}>

@@ -17,6 +17,8 @@
  *
  * Pure — no I/O, no clock of its own. Held by `kwento-is-a-small-invite.test.ts`.
  */
+import { isEventTitle, openingASentence, personInEventName } from '@/lib/person-in-event-name';
+
 
 export const KWENTO_INVITE_EVERY_SHOTS = 5;
 export const KWENTO_INVITE_GAP_MS = 3 * 60_000;
@@ -119,24 +121,57 @@ export function kwentoStorySent(m: KwentoInviteMemory): KwentoInviteMemory {
   return { ...m, holdShots: Math.max(m.holdShots, KWENTO_AFTER_SENT_SHOTS), ignoredInRow: 0 };
 }
 
-/** The name the invite speaks to: the event's own name, or "the hosts" when the event has none. */
-export function kwentoCelebrant(eventName: string | null | undefined): string {
+/**
+ * The name the invite speaks to: the person in the event's name ("Lola Rosa turns 80" → Lola Rosa), else the name
+ * itself, or "the hosts" when the event has none or its name is only a title ("Our Birthday").
+ */
+export function kwentoCelebrant(eventName: string | null | undefined, hostsSaid?: string | null): string {
+  if (hostsSaid) return hostsSaid;
   const n = (eventName ?? '').trim();
-  return n && n !== 'this event' ? n : 'the hosts';
+  const who = personInEventName(n);
+  if (who) return who;
+  return n && n !== 'this event' && !isEventTitle(n) ? n : 'the hosts';
+}
+
+/**
+ * 🏢 WHO TO SPEAK TO WHEN THE EVENT'S NAME IS NOBODY'S (the company event walk, 2 Jan 2027). A company party, a reunion
+ * or a get-together is named for the occasion, so the camera asked "Tell Reyes & Cruz Year-End Party the story?"; a
+ * christening is named for the baby, and a wake for the person who died. Those speak to "the hosts" ("the family" at a
+ * wake). Null when the name IS the person or the couple the event is for (`organizerIsHonoree`), as on the cover
+ * (`invitationLine`).
+ */
+export function hostsSaidFor(words: { solemn: boolean; twoPeople: boolean; organizerIsHonoree: boolean; theHost: string }): string | null {
+  if (words.solemn) return words.theHost;
+  return words.twoPeople || words.organizerIsHonoree ? null : 'the hosts';
+}
+
+/** Which example the box shows. A seven-year-old's party has no first dance, and nobody laughs in a wake's. */
+export type StoryExample = 'dance' | 'party' | 'solemn';
+const STORY_EXAMPLES: Readonly<Record<StoryExample, string>> = {
+  dance: 'Right after the first dance — hindi mapigil ang tawa…',
+  party: 'Right after the group photo — hindi mapigil ang tawa…',
+  solemn: 'What this photo means to you…',
+};
+export function storyExampleFor(words: { solemn: boolean; twoPeople: boolean }): StoryExample {
+  if (words.solemn) return 'solemn';
+  return words.twoPeople ? 'dance' : 'party';
 }
 
 /** The words of the moment (owner-approved drawing, 1 Dec 2026). */
-export function kwentoWords(celebrant: string) {
+export function kwentoWords(celebrant: string, example: StoryExample = 'dance') {
+  // "Ana & Miguel read it first", "The hosts read it first" — and one person "reads" it.
+  const reads = /&|,|\band\b|\bhosts\b/i.test(celebrant) ? 'read' : 'reads';
+  const Celebrant = openingASentence(celebrant);
   return {
     invite: `Tell ${celebrant} the story?`,
     inviteSub: 'The little story behind this shot',
     sheetTitle: `A story for ${celebrant}`,
     sheetSub: 'About the photo you just took',
-    placeholder: 'Right after the first dance — hindi mapigil ang tawa…',
-    readFirst: `${celebrant} read it first. They may share it with your name.`,
+    placeholder: STORY_EXAMPLES[example],
+    readFirst: `${Celebrant} ${reads} it first. They may share it with your name.`,
     consent: 'OK to share with my name',
     sent: `Sent to ${celebrant}`,
-    held: `Sent. ${celebrant} will review it first.`,
+    held: `Sent. ${Celebrant} will review it first.`,
     undone: 'Story taken back',
   };
 }

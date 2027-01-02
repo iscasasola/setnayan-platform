@@ -43,6 +43,7 @@ import {
   type ReadableSlotKey,
 } from '@/lib/verification-paper-read';
 import type { LivePageResult } from '@/lib/qr-live-check';
+import { lastYearsPermitTaken, permitEndedOn } from '@/lib/papers-due';
 import { notRecognisedBecause } from '@/lib/paper-recognised';
 
 export type PaperEvidence = {
@@ -59,6 +60,10 @@ export type PaperEvidence = {
    * Typed values are never evidence: a manual slot always goes to a person.
    */
   manual?: boolean;
+  /** Sent while the reader was away: nobody read it, a person does. */
+  notRead?: boolean;
+  /** The Manila day the shop sent it — asked of the Mayor's Permit only (`permitEndedOn`). Unset = today. */
+  sentOn?: string | null;
 };
 
 export type AutoVerifyInput = {
@@ -355,7 +360,7 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
     if (p.manual) { readProblems.push(`the ${name} was typed in by the supplier after three unreadable tries`); continue; }
     if (p.fileProblem) { readProblems.push(`the ${name}: ${p.fileProblem}`); continue; }
     const m = p.model;
-    if (!m) { readProblems.push(`the ${name} could not be read`); continue; }
+    if (!m) { readProblems.push(p.notRead ? `the ${name} was not read automatically` : `the ${name} could not be read`); continue; }
     if (!FITS[slot].has(m.registry)) { readProblems.push(`the paper in the ${name} box is not a ${name}`); continue; }
     if (m.couldNotRead.length > 0) { readProblems.push(`a line on the ${name} could not be made out (${m.couldNotRead.join(', ')})`); continue; }
     if (namesOn(m).length === 0) { readProblems.push(`no name was read on the ${name}`); continue; }
@@ -365,6 +370,16 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
     const held = notRecognisedBecause(m);
     if (held) { readProblems.push(`the ${name} is not recognised: ${held}`); continue; }
   }
+  /** The papers of `slots` whose words nobody read, said as the reason a check has nothing to go on; null = all read. */
+  const notRead = (slots: readonly ReadableSlotKey[]): string | null => {
+    const left = slots.filter((s) => !bySlot.get(s)?.model);
+    if (left.length === 0) return null;
+    const byNobody = left.every((s) => bySlot.get(s)?.notRead);
+    if (left.length === slots.length && left.length > 1) return byNobody ? 'nobody has read these papers' : 'these papers were not read';
+    const names = left.map((s) => `the ${PAPER_NAME[s]}`);
+    const list = names.length < 2 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    return byNobody ? `nobody has read ${list}` : `${list} ${left.length === 1 ? 'was' : 'were'} not read`;
+  };
   const dti = bySlot.get('dti_certificate')?.model ?? null;
   const bir = bySlot.get('bir_2303')?.model ?? null;
   const permit = bySlot.get('mayors_permit')?.model ?? null;
@@ -409,10 +424,14 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
     } else if (sameOwnerEverywhere) {
       push('name_agrees', true, `"${dti!.accountName}", owned by ${dtiOwner} — the same owner on all three`);
     } else {
+      const unread = notRead(SLOTS);
+      // Two papers that were read and name two different businesses differ, whatever the third says.
+      const [one, two] = sets.filter((s) => s.length > 0);
+      const readOnesAgree = !one || !two || one.some((x) => two.some((y) => foldBusinessName(x) === foldBusinessName(y) || samePerson(x, y)));
       // Show the admin the two closest names that are NOT the same.
-      const a = sets[0]![0] ?? null;
+      const a = (unread ? one?.[0] : sets[0]![0]) ?? null;
       let best: { b: string; sim: number } | null = null;
-      for (const other of [sets[1]!, sets[2]!]) {
+      for (const other of unread ? [two ?? []] : [sets[1]!, sets[2]!]) {
         for (const b of other) {
           const sim = a ? nameSimilarity(a, b) : 0;
           if (!best || sim < best.sim) best = { b, sim };
@@ -421,7 +440,9 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
       push(
         'name_agrees',
         false,
-        a && best
+        unread && readOnesAgree
+          ? `Not compared: ${unread}.`
+          : a && best
           ? `The names differ: "${a}" and "${best.b}" (${Math.round(best.sim * 100)}% alike — a person decides).`
           : 'A name is missing on at least one paper, so they cannot be compared.',
       );
@@ -431,25 +452,29 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
   // ── 3 · Nothing expired ──────────────────────────────────────────────────
   {
     const today = input.todayManila;
-    const year = today.slice(0, 4);
     const bits: string[] = [];
     const problems: string[] = [];
     if (dti?.expirationDate) {
       if (dti.expirationDate < today) problems.push(`the ${dti.registry === 'sec' ? 'SEC' : 'DTI'} certificate ran out on ${dti.expirationDate}`);
       else bits.push(`${dti.registry === 'sec' ? 'SEC' : 'DTI'} valid until ${dti.expirationDate}`);
     }
-    if (!permit?.expirationDate) {
+    const sentOn = bySlot.get('mayors_permit')?.sentOn ?? today;
+    const unread = notRead(SLOTS);
+    if (!permit) {
+      // Said once, below: its date was never read.
+    } else if (!permit.expirationDate) {
       problems.push("the Mayor's Permit shows no valid-until date for this year");
-    } else if (permit.expirationDate < today) {
+    } else if (permitEndedOn(permit.expirationDate, { sentOn, today })) {
       problems.push(`the Mayor's Permit ran out on ${permit.expirationDate}`);
-    } else if (permit.expirationDate.slice(0, 4) < year) {
-      problems.push(`the Mayor's Permit is not this year's`);
+    } else if (lastYearsPermitTaken(permit.expirationDate, { sentOn, today })) {
+      bits.push(`permit until ${permit.expirationDate}, last year's, accepted until January 31`);
     } else {
       bits.push(`permit until ${permit.expirationDate}`);
     }
     if (bir?.expirationDate && bir.expirationDate < today) problems.push(`the BIR paper ran out on ${bir.expirationDate}`);
     else bits.push(bir?.expirationDate ? `BIR until ${bir.expirationDate}` : 'BIR 2303 has no expiry date');
-    push('nothing_expired', problems.length === 0, problems.length === 0 ? bits.join(' · ') : `Out of date: ${problems.join('; ')}.`);
+    const said = [unread ? `Not checked: ${unread}.` : null, problems.length > 0 ? `Out of date: ${problems.join('; ')}.` : null].filter(Boolean);
+    push('nothing_expired', said.length === 0, said.length === 0 ? bits.join(' · ') : said.join(' '));
   }
 
   // ── 4 · The DTI/SEC QR is official and carries the same number ───────────
@@ -460,7 +485,10 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
     const link = p && dti ? officialQrLink(p.qrTexts, dti.registry) : null;
     const number = dti?.registrationNumber ?? null;
     const live = input.livePage;
-    if (!p || p.qrTexts.length === 0) {
+    const unread = notRead(['dti_certificate']);
+    if (unread) {
+      push('qr_official', false, `Not compared: ${unread}. Check its QR by hand.`);
+    } else if (!p || p.qrTexts.length === 0) {
       push('qr_official', false, `No QR could be read on the ${label} certificate — check it by hand.`);
     } else if (!link) {
       push('qr_official', false, `The ${label} QR is not a link on the official ${label} site (${p.qrTexts[0]!.slice(0, 120)}).`);
@@ -490,8 +518,11 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
   {
     const problems: string[] = [];
     const tin = tinDigits(bir?.registrationNumber ?? null);
-    if (!tin) problems.push('the TIN on the BIR 2303 is not a 9-digit TIN (with its branch code if printed)');
-    else {
+    const unread = notRead(['dti_certificate', 'bir_2303']);
+    if (unread) problems.push(`not checked: ${unread}`);
+    if (!tin) {
+      if (bir) problems.push('the TIN on the BIR 2303 is not a 9-digit TIN (with its branch code if printed)');
+    } else {
       // The same TIN wherever it is printed (base = first 9 digits; the branch code may differ).
       for (const [m, where] of [[dti, 'DTI/SEC certificate'], [bir, 'BIR 2303'], [permit, "Mayor's Permit"]] as const) {
         if (!m?.tin) continue;
@@ -500,7 +531,7 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
       }
     }
     if (input.duplicates.registrationNumber === null || input.duplicates.tin === null) {
-      problems.push('the other-shop lookup could not be run');
+      if (!unread) problems.push('the other-shop lookup could not be run');
     } else {
       if (input.duplicates.registrationNumber) problems.push('the same registration number is on another shop');
       if (input.duplicates.tin) problems.push('the same TIN is on another shop');
@@ -519,13 +550,16 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
     const unsure: string[] = [];
     for (const slot of SLOTS) {
       const m = bySlot.get(slot)?.model;
-      if (!m) { unsure.push(`${PAPER_NAME[slot]} (not read)`); continue; }
+      if (!m) continue;
       for (const k of m.unsure) unsure.push(`${PAPER_NAME[slot]} ${k.replace(/_/g, ' ')}`);
     }
+    const unread = notRead(SLOTS);
     push(
       'reader_confident',
-      unsure.length === 0,
-      unsure.length === 0 ? 'Every line read clearly; none marked unsure' : `Marked unsure: ${unsure.join(', ')}.`,
+      unsure.length === 0 && !unread,
+      unsure.length === 0 && !unread
+        ? 'Every line read clearly; none marked unsure'
+        : [unread ? `Nothing to go on: ${unread}.` : null, unsure.length > 0 ? `Marked unsure: ${unsure.join(', ')}.` : null].filter(Boolean).join(' '),
     );
   }
 
@@ -544,7 +578,10 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
     const sameCity = birCity.length > 0 && birCity === permitCity;
     const where = (m: ModelPaperRead | null) =>
       [m?.address, m?.barangay ? `Brgy. ${m.barangay}` : null, m?.city].filter(Boolean).join(', ') || 'no address read';
-    if (sameName && sameBrgy && sameCity) {
+    const unread = notRead(['bir_2303', 'mayors_permit']);
+    if (unread) {
+      push('bir_matches_permit', false, `Not compared: ${unread}.`);
+    } else if (sameName && sameBrgy && sameCity) {
       push('bir_matches_permit', true, `Same name and same barangay + city (${permit?.barangay}, ${permit?.city})`);
     } else {
       const why: string[] = [];
@@ -566,12 +603,14 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
     if (!p) fail = 'No owner’s ID was sent.';
     else if (p.manual) fail = 'The owner’s ID was typed in after three unreadable tries — a person checks it.';
     else if (p.fileProblem) fail = `The owner’s ID: ${p.fileProblem}.`;
+    else if (!m && p.notRead) fail = 'The owner’s ID was not read automatically — a person checks it.';
     else if (!m || m.registry !== 'id') fail = 'The owner’s ID could not be read as an ID.';
     else {
       const held = notRecognisedBecause(m);
       if (held) fail = `The owner’s ID is not recognised: ${held}.`;
       else if (m.expirationDate && m.expirationDate < input.todayManila) fail = `The owner’s ID ran out on ${m.expirationDate}.`;
       else if (m.couldNotRead.length > 0 || m.unsure.length > 0) fail = `A line on the owner’s ID was not read clearly (${[...m.couldNotRead, ...m.unsure].join(', ')}).`;
+      else if (owners.length === 0 && notRead(['dti_certificate', 'bir_2303'])) fail = `Not compared: ${notRead(['dti_certificate', 'bir_2303'])}. The ID is for ${m.ownerName}.`;
       else if (owners.length === 0) fail = `${dti?.registry === 'sec' ? 'An SEC company prints no owner' : 'No owner was read on the business papers'} — a person checks the ID holder (${m.ownerName}) runs the business.`;
       else if (!owners.some((o) => samePerson(o, m.ownerName!))) fail = `The ID is for ${m.ownerName}, but the papers name ${owners[0]} as the owner.`;
     }

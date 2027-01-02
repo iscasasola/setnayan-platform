@@ -527,7 +527,7 @@ test('a renewal sent back leaves the approval the shop has', () => {
   const queue = code('app/admin/verify/page.tsx');
   assert.match(queue, /verification_state === 'verified' \? \([\s\S]{0,120}data-keeps-approval/, 'the reviewer is not told what the press leaves');
   assert.match(queue, /<RenewalDates dueAt=/);
-  assert.match(queue, /Approve: verified until \{deadlineLabel\(deadlineAtApproval\(now\)\)\}/);
+  assert.match(queue, /Approve: verified until \{deadlineLabel\(deadlineAfterHold\(now, held \? dueAt : null, permitEndsOn\)\)\}/);
 });
 
 test('a renewal goes by itself only after an upload made on the page, read clean, and a refusal stays', () => {

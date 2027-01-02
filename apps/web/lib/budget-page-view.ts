@@ -13,6 +13,7 @@
 import { shopInitials } from '@/lib/shop-initials';
 import { OTHER_BUCKET, bucketLabel } from './budget-buckets';
 import type { EventMoney, MoneyLine } from './budget-truth';
+import { formatPhp } from './php';
 import { paymentsStillOwed } from './payments-still-owed';
 import { daysUntilDue, paymentDueState } from './setnayan-ai-triggers';
 import { plainStepLabel, stepOpenPhp, type PlanProgress } from './vendor-service-payment-schedules';
@@ -110,6 +111,9 @@ export type BudgetMeter = {
   /** Width of the red tail, anchored to the right edge. 0 when within target. */
   overPct: number;
 };
+
+/** A figure for such a seat: what the hosts typed or bought themselves stands; a bare ₱0 is not a fact, so it is not said. */
+export const figureWithoutSuppliers = (php: number | null): number | null => (php !== null && php > 0 ? php : null);
 
 export function budgetMeter(args: {
   targetPhp: number | null;
@@ -243,6 +247,14 @@ const statusOf = (owedPhp: number): RowStatus => (owedPhp > 0 ? 'owing' : 'paid'
 const sumPhp = (values: readonly number[]): number =>
   values.reduce((acc, v) => acc + Math.round(v * 100), 0) / 100;
 
+/** A supplier's service, by the name My list shows them under ("Kids' Party Entertainers"); else the money's own bucket. */
+function serviceNamer(money: Pick<EventMoney, 'homeTiles'>, tileLabel?: Readonly<Record<string, string>>) {
+  return (vendorId: string | null, bucket: string): string => {
+    const tile = vendorId === null ? undefined : money.homeTiles?.[vendorId];
+    return (tile && tileLabel?.[tile]) || bucketLabel(bucket);
+  };
+}
+
 /**
  * The page's one list, from the resolver's own lines.
  *
@@ -251,7 +263,8 @@ const sumPhp = (values: readonly number[]): number =>
  * budget (owner 2026-09-02, BA2), and they are not part of `committed` either,
  * so leaving them out is what keeps the list equal to the summary.
  */
-export function buildBudgetList(money: EventMoney): BudgetList {
+export function buildBudgetList(money: EventMoney, tileLabel?: Readonly<Record<string, string>>): BudgetList {
+  const serviceOf = serviceNamer(money, tileLabel);
   const committed = money.lines.filter((l) => l.kind === 'committed');
 
   // ── Booked suppliers — every line that names a supplier, folded per supplier.
@@ -284,9 +297,10 @@ export function buildBudgetList(money: EventMoney): BudgetList {
         vendorId,
         name,
         initials: initialsOf(name),
-        service: bucketLabel(first.bucket),
+        service: serviceOf(vendorId, first.bucket),
         agreedPhp: sumPhp(lines.map((l) => l.amountPhp)),
-        paidPhp: sumPhp(lines.map((l) => l.paidPhp)),
+        // A payment past the agreed total is on no line; it was paid all the same.
+        paidPhp: sumPhp([...lines.map((l) => l.paidPhp), ...money.warnings.flatMap((w) => (w.code === 'overpaid_vendor' && w.vendorId === vendorId ? [w.amountPhp ?? 0] : []))]),
         ...(money.givenBackPhp?.[vendorId] ? { givenBackPhp: money.givenBackPhp[vendorId] } : {}),
         owedPhp,
         dues,
@@ -304,7 +318,7 @@ export function buildBudgetList(money: EventMoney): BudgetList {
       else {
         const name = w.vendorName?.trim() || 'Supplier';
         suppliers.push({
-          vendorId: w.vendorId, name, initials: initialsOf(name), service: bucketLabel(w.bucket ?? OTHER_BUCKET),
+          vendorId: w.vendorId, name, initials: initialsOf(name), service: serviceOf(w.vendorId, w.bucket ?? OTHER_BUCKET),
           agreedPhp: 0, paidPhp: 0, owedPhp: 0, dues: [], ...said,
         });
       }
@@ -497,7 +511,9 @@ export type DueNextRow = {
   costId: string | null;
 };
 
-export function pickDueNext(lines: readonly MoneyLine[]): DueNextRow[] {
+export function pickDueNext(money: Pick<EventMoney, 'lines' | 'homeTiles'>, tileLabel?: Readonly<Record<string, string>>): DueNextRow[] {
+  const { lines } = money;
+  const serviceOf = serviceNamer(money, tileLabel);
   return lines
     .filter((l) => l.kind === 'committed' && l.dueDate !== null && l.stillOwedPhp > 0)
     .map((l) => {
@@ -509,7 +525,7 @@ export function pickDueNext(lines: readonly MoneyLine[]): DueNextRow[] {
         overdue: l.dueState === 'overdue',
         name: (l.vendorName?.trim() || l.label) ?? l.label,
         label: isCost || !l.vendorName ? null : l.label,
-        service: bucketLabel(l.bucket),
+        service: serviceOf(l.vendorId, l.bucket),
         amountPhp: l.stillOwedPhp,
         vendorId: l.vendorId,
         costId: isCost ? l.sourceRef : null,
@@ -567,6 +583,11 @@ export function withPlanDues(
     overduePhp: due.overduePhp + sum('overdue'),
     dueSoonPhp: due.dueSoonPhp + sum('due_soon'),
   };
+}
+
+/** Due next with no row. Money that is still owed without a day is said: "nothing is due" alone would read as all paid. */
+export function nothingDueWords(owedPhp: number | null): string {
+  return owedPhp !== null && owedPhp > 0 ? `No payment dates yet. ${formatPhp(owedPhp)} still to pay.` : 'Nothing is due.';
 }
 
 /** "5 days late" · "today" · "in 2 days" — spells out the resolver's day count; no threshold of its own. */

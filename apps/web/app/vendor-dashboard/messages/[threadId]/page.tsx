@@ -279,7 +279,7 @@ const PROPOSAL_NOTICE: Record<string, string> = {
   pax_ask_first: 'Send the new price to the hosts first. Nothing changed.',
   pax_already_sent: 'This was sent already. The hosts have not answered yet.',
   pax_moved: 'The guest count or the price moved while you were looking. Check the new amount, then send it.',
-  pax_floor: 'Not sent: the total would go below what they paid for.',
+  pax_floor: 'Not sent: the total would go below the price you agreed, and a payment is already confirmed.',
   pax_not_sent: 'Not sent. Nothing changed.',
   proposal_failed: 'Couldn’t send that quote. Please try again.',
   proposal_needs_template: 'Pick a template to send a quote.',
@@ -300,6 +300,9 @@ const PROPOSAL_NOTICE: Record<string, string> = {
   // 🧾 OWN-01: a "first N couples" offer is used up once N other couples have it on their quote.
   proposal_offer_taken:
     'An offer on this quote was for the first clients only, and they already have it. Take the offer off, then send — nothing was sent.',
+  // 📅 An early-bird or season offer counts once the hosts have picked the exact day (owner 2 Jan 2027).
+  proposal_offer_day:
+    'An offer on this quote depends on the event day, and it does not fit the day they have now. Take the offer off, or ask them for the exact day — nothing was sent. Your quote is kept on this device: open it again.',
   // 🧪 The demo rule (lib/demo-scope.ts) — the same sentences the rule itself uses, plus "nothing was sent".
   proposal_demo_shop: `${DEMO_SHOP_CANNOT_BE_BOOKED} Quotes from a demo shop go only to demo events — nothing was sent.`,
   proposal_demo_event: `${DEMO_EVENT_BOOKS_DEMO_SHOPS_ONLY} Nothing was sent.`,

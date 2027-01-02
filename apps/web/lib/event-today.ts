@@ -19,6 +19,7 @@
  *
  * 🔒 lib/event-today.test.ts · app/dashboard/[eventId]/event-today-is-focus-shaped.test.ts
  */
+import type { DelegateArea } from '@/lib/delegate-areas';
 import { formatCount } from '@/lib/format-number';
 import { formatPhpCompact, formatPhpRounded } from '@/lib/php';
 import { planningTodoHref } from '@/lib/checklist-anchor';
@@ -119,6 +120,8 @@ export type EventTodayAsk = {
   /** 🧭 See `EventTodayRow.tour` / `.jump`. */
   tour?: string;
   jump?: boolean;
+  /** A person waits for this answer: the row leads the whole list, above the red ones. */
+  person?: boolean;
   /** Pinned first among the first run's rows, under the red ones (the guided first login's Love Story row until a moment is kept). */
   pin?: boolean;
 };
@@ -154,6 +157,44 @@ const n = (v: number) => formatCount(v);
 const RED_OVERDUE: TodayUrgency = { level: 'red', word: 'Overdue' };
 const RED_TODAY: TodayUrgency = { level: 'red', word: 'Today' };
 const AMBER_SOON: TodayUrgency = { level: 'amber', word: 'Soon' };
+
+/** The button of a plan task, by where its place is (`checklistItemHref`). A place without a name of its own: "Open it". */
+export function taskPlaceLabel(href: string): string {
+  const at = href.replace(/^\/dashboard\/[^/?#]+/, '');
+  if (/^\/vendors\?.*\btab=budget/.test(at)) return 'Open My list';
+  if (/^\/vendors/.test(at)) return 'Find suppliers';
+  if (/^\/guests/.test(at)) return 'Open Guests';
+  if (/^\/budget/.test(at)) return 'Open Budget';
+  if (/^\/schedule/.test(at)) return 'Open the day';
+  if (/^\/studio\/mood-board/.test(at)) return 'Open Mood Board';
+  if (/^\/paperwork/.test(at)) return 'Open Paperwork';
+  return 'Open it';
+}
+
+/** The part of the event a task's place belongs to, by the word the hosts share it by; null = a page of the hosts' own. */
+export function taskPlaceArea(href: string): DelegateArea | null {
+  const at = href.replace(/^\/dashboard\/[^/?#]+/, '');
+  if (/^\/guests\?.*\bgview=seats/.test(at)) return 'seat_plan';
+  if (/^\/(guests|sponsors)/.test(at)) return 'guest_list';
+  if (/^\/vendors/.test(at)) return 'vendors';
+  if (/^\/budget/.test(at)) return 'budget';
+  if (/^\/schedule/.test(at)) return 'schedule';
+  if (/^\/studio\/mood-board/.test(at)) return 'mood_board';
+  return null;
+}
+
+/**
+ * 🔒 The plan's tasks for THIS person: a place the hosts keep closed to them has no button (the row then opens the plan,
+ * as before). `open` = the parts open to a helper, null = a host. A part nobody could read is not in the list.
+ */
+export function checklistForViewer<T extends { next: ReadonlyArray<{ place?: string | null }> }>(checklist: T, open: readonly DelegateArea[] | null): T {
+  if (open === null) return checklist;
+  const may = (href: string) => {
+    const area = taskPlaceArea(href);
+    return area !== null && open.includes(area);
+  };
+  return { ...checklist, next: checklist.next.map((t) => (t.place && !may(t.place) ? { ...t, place: null } : t)) };
+}
 
 /** A plan task's level, from its own due date: past → red Overdue · today → red Today · this week → amber Soon. */
 export function taskUrgency(daysUntilDue: number | null): TodayUrgency | null {
@@ -275,6 +316,7 @@ export function buildEventToday(i: {
         page: 'Schedule',
         putOff: true,
         task: { id: t.id, tick: t.tick ?? null },
+        ...(t.place ? { door: { label: taskPlaceLabel(t.place), href: t.place } } : t.note ? { say: t.note } : {}),
       });
     }
     // "N more" is the plan's own "this week" figure less the ones already on screen — never a number of its own.
@@ -335,7 +377,7 @@ export function buildEventToday(i: {
     unread = true;
     rows.push(unreadRow('unread:suppliers', 'Your suppliers couldn’t load', `/dashboard/${e}/vendors`, 'Suppliers'));
   } else if (sup && sup.toDecide.length > 0 && today.target !== 'sup') {
-    const href = `/dashboard/${e}/vendors?tab=shortlist`;
+    const href = `/dashboard/${e}/vendors?tab=budget`;
     const one = sup.toDecide.length === 1 ? sup.toDecide[0]! : null;
     rows.push({
       key: 'decide:suppliers',
@@ -451,9 +493,13 @@ export function buildEventToday(i: {
     if (putOff && held.has(row.key)) tomorrow.push(row);
     else list.push(row);
   };
-  const ordered = orderByUrgency(rows);
+  const people = new Set((i.asks ?? []).filter((a) => a.person && !a.unread).map((a) => a.key));
+  const ordered = orderByUrgency(rows.filter((r) => !people.has(r.key)));
+  /* 🚪 A person waiting for a yes comes first of all (walk 2 Jan 2027: the first supplier to join stood 8th, under
+     "Agree on the budget split"). They may still be put off to tomorrow, like any ask. */
+  for (const raw of rows) if (people.has(raw.key)) place(raw);
   const isRed = (r: EventTodayRow) => r.urgency?.level === 'red';
-  /* 🔴 Red rows (Overdue · Today) lead the list — above the first run's setup rows too. */
+  /* 🔴 Then the red rows (Overdue · Today) — above the first run's setup rows too. */
   for (const raw of ordered) if (isRed(raw)) place(raw);
   /* 🧭 Then the guided first login's rows, pinned one first (see `firstRun` above). */
   for (const a of [...(i.firstRun ?? [])].sort((x, y) => Number(Boolean(y.pin)) - Number(Boolean(x.pin)))) {

@@ -22,11 +22,14 @@
  * so ("Couldn't load …"), never a quiet 0. 🔒 app/dashboard/(launcher)/unihome-is-the-drawing.test.ts (test 7, 8)
  */
 import { readEndAsksForHosts } from '@/lib/booking-end.server';
+import { readReceiptsThatWait } from '@/lib/received-everything.server';
 import { knownEventDay } from '@/lib/event-date-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import { switchOnRows } from '@/lib/event-needs';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
+import { viewerAreaLevel } from '@/lib/event-viewer';
+import { DELEGATE_AREAS, type DelegateArea } from '@/lib/delegate-areas';
 import { maySendInvitations } from '@/lib/host-gate';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { readHomeChecklist, readHomeHub, readHomeSuppliers } from '@/lib/home-control.server';
@@ -71,7 +74,7 @@ import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { withPickedDate } from '@/lib/event-anchor';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
-import { NOTHING_HELD, buildEventToday, eventDayRows, eventTodayNeedYou, type EventToday } from '@/lib/event-today';
+import { NOTHING_HELD, buildEventToday, checklistForViewer, eventDayRows, eventTodayNeedYou, type EventToday } from '@/lib/event-today';
 import { accessAsksWaiting, readAccessAsks, type AccessAsksRead } from '@/app/dashboard/[eventId]/_components/access-requests-doorway';
 import { readMoodBoardAsks, type MoodBoardAsksRead } from '@/app/dashboard/[eventId]/_components/mood-board-asks-doorway';
 import { readDateChange, type DateChangeRead } from '@/app/dashboard/[eventId]/_components/date-change-doorway';
@@ -124,6 +127,8 @@ export function startEventTodayEarly(supabase: SupabaseClient, eventId: string, 
     dateChange: startAhead(readDateChange(eventId).catch((): DateChangeRead => ({ ok: false }))),
     // A shop asks to end a paid booking: a host answers it (`lib/booking-end.server.ts`). Null = unread, and said.
     endAsks: startAhead(readEndAsksForHosts(supabase, eventId).catch(() => null)),
+    // ✓ Suppliers who marked their service complete and wait for the hosts' yes. Null = unread, and said.
+    receipts: startAhead(readReceiptsThatWait(supabase, eventId).catch(() => null)),
     // ⏭ THIS PERSON'S "Do it tomorrow" records on this event (`event_today_put_offs`, RLS: own rows); null = unread.
     putOffs: startAhead(readEventTodayPutOffs(supabase, eventId, userId, todayIso).catch(() => null)),
     // ✓ What this event finished today — Today's greyed rows until midnight (owner 1 Dec 2026, answer 7). A refusal is
@@ -152,9 +157,10 @@ export function startEventTodayReads(
   const eventType = str('event_type');
 
   // ONE phase read (lib/day-of-mode.ts bounds; never restated here).
-  const phase = event.event_date
-    ? eventClockOf(event).menu
-    : 'plan';
+  const clock = event.event_date ? eventClockOf(event) : null;
+  const phase = clock?.menu ?? 'plan';
+  /** ▶ The Day is open — the gate the Schedule page draws its run of show by (`isEventDay`). */
+  const theDayOpen = clock?.theDayOpen ?? false;
   const isNikahEvent = isMuslimWedding({ ceremony_type: str('ceremony_type'), secondary_ceremony_type: str('secondary_ceremony_type') });
 
   // Guests — MEASURED: a refused read reports `measured: false`, and the numbers print "—", never "0 coming"
@@ -188,7 +194,7 @@ export function startEventTodayReads(
   // 🕌 Nikah imam designation (Muslim track) — the Nikah essentials' one reader. Only runs for muslim events.
   const nikahImamRead = isNikahEvent
     ? readNikahImam(supabase, eventId, userId)
-    : Promise.resolve({ nikahImamBooked: false, nikahImamNote: null as string | null });
+    : Promise.resolve({ nikahImamBooked: false, nikahImamNote: null as string | null, nikahImamUnread: false });
 
   // ── May this viewer see Papic's numbers? (couple + coordinator; fails closed — an unread membership hides them.)
   // The render's ONE membership read (lib/event-membership-once.ts), narrowed to couple / coordinator. The viewer's
@@ -325,6 +331,8 @@ export function startEventTodayReads(
                 event_date: str('event_date'),
                 date_candidates: (event.date_candidates as string[] | null | undefined) ?? null,
                 date_window_start: str('date_window_start'),
+                date_mode: str('date_mode'),
+                date_months: (event.date_months as string[] | null | undefined) ?? null,
                 created_at: str('created_at'),
               },
             })
@@ -341,6 +349,7 @@ export function startEventTodayReads(
           tz: str('timezone'),
           // 📅 F-W2-01: no event date → the schedule's days are placeholders; say the clock only.
           undated: !knownEventDay(str('event_date'), str('event_date_precision')),
+          dayOpen: theDayOpen,
         }),
       )
       .catch((): 'unread' => 'unread'),
@@ -385,8 +394,10 @@ export function startEventTodayReads(
       invites: !v.isCouple && v.delegatePermissions !== null && !(await maySendInvitations(eventId)),
       // 💳 Recording a payment is the hosts' own (`recordDeposit`, the payments log): no row says anybody else did it.
       payments: !v.isCouple && v.delegatePermissions !== null,
+      // 🚪 The parts a task may send this person to: null = a host, every part. Unread → none, a task keeps the plan's address.
+      open: v.isCouple ? null : DELEGATE_AREAS.filter((a) => viewerAreaLevel(v, a) !== null),
     }))
-    .catch(() => ({ guests: false, schedule: false, invites: false, payments: false }));
+    .catch(() => ({ guests: false, schedule: false, invites: false, payments: false, open: [] as DelegateArea[] | null }));
 
   const reads = {
     needs: early.needs,
@@ -395,6 +406,7 @@ export function startEventTodayReads(
     mood: early.mood,
     dateChange: early.dateChange,
     endAsks: early.endAsks,
+    receipts: early.receipts,
     putOffs: early.putOffs,
     done: early.done,
     guests: guestsRead,
@@ -418,7 +430,7 @@ export function startEventTodayReads(
   };
   /** Every read above, awaited together — the one batched wait. */
   const all = (async () => {
-    const [needs, access, mood, dateChange, endAsks, putOffs, done] = await Promise.all([early.needs, early.access, early.mood, early.dateChange, early.endAsks, early.putOffs, early.done]);
+    const [needs, access, mood, dateChange, endAsks, receipts, putOffs, done] = await Promise.all([early.needs, early.access, early.mood, early.dateChange, early.endAsks, early.receipts, early.putOffs, early.done]);
     const [guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist, hub, firstRun, closed, schedule] =
       await Promise.all([
         guestsRead,
@@ -442,13 +454,13 @@ export function startEventTodayReads(
         homeScheduleRead,
       ]);
     return {
-      needs, access, mood, dateChange, endAsks, putOffs, done,
+      needs, access, mood, dateChange, endAsks, receipts, putOffs, done,
       guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist,
       schedule, hub, firstRun, closed,
       eventId, event, phase, isNikahEvent, todayIso: early.todayIso,
     };
   })();
-  return { ...reads, phase, isNikahEvent, all };
+  return { ...reads, phase, theDayOpen, isNikahEvent, all };
 }
 export type EventTodayReads = ReturnType<typeof startEventTodayReads>;
 export type EventTodayRaw = Awaited<EventTodayReads['all']>;
@@ -463,7 +475,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   const { eventId, event, phase, storeShell } = raw;
   const str = (k: string): string | null => (event[k] as string | null | undefined) ?? null;
   const { now: moneyNow, guard: guardMoney } = raw.money;
-  const { nikahImamBooked } = raw.nikah;
+  const { nikahImamBooked, nikahImamUnread } = raw.nikah;
   const { access: accessAsks, mood: moodAsks, dateChange, isNikahEvent } = raw;
   const { guide: homeGuide, hub: homeHub, suppliers: homeSuppliers, checklist: homeChecklist, moved: homeMoved, paid: homePaid } = raw;
   const homeSchedule = raw.closed.schedule ? null : raw.schedule;
@@ -585,10 +597,10 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     // 🎨 The row's line, meter and doors (owner 2026-10-14). Buy more is the couple's (the purchase is couple-only).
     papicDoors: canViewPapicCounts ? { glance: papicNow, line: papicNow.line, buy: papicNow.buy && viewerMemberType === 'couple' } : null,
     ai: !saiShown ? null : aiStatus(aiActiveNow, comebackHoursLeft),
-    // 🕌 One line of the Nikah essentials. A refused guest read is "—", never "0 of 4".
+    // 🕌 One line of the Nikah essentials. A refused guest or supplier read is "—", never "0 of 4".
     nikah: isNikahEvent
       ? nikahStatus(
-          guestsMeasured
+          guestsMeasured && !nikahImamUnread
             ? nikahTrackedDone({ guests, mahrDescription: str('mahr_description'), imamBooked: nikahImamBooked })
             : null,
         )
@@ -619,7 +631,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     ledger: guardMoney ? { allOk: moneyReadsAllOk(guardMoney), lines: guardMoney.lines } : null,
     hub: homeHub,
     suppliers: homeSuppliers,
-    checklist: homeChecklist,
+    checklist: homeChecklist && homeChecklist !== 'unread' ? checklistForViewer(homeChecklist, raw.closed.open) : homeChecklist,
     // 📅 The Schedule widget — Release wears ◆ PRO unless the event owns Pro (an unlock belongs to the event).
     schedule:
       homeSchedule && homeSchedule !== 'unread'
@@ -645,6 +657,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
         mood: moodAsks,
         dateChange,
         endAsks: raw.endAsks,
+        receipts: raw.receipts,
         prep: isInPrepWindow(knownDay, now) ? { eventDate: knownDay } : null,
         now: now.getTime(),
       });

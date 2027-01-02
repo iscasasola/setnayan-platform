@@ -12,6 +12,7 @@ import {
   type PaperEvidence,
 } from '@/lib/auto-verify';
 import { openSealedSlot, type IntakeSlot } from '@/lib/paper-intake';
+import { paperNotRead, permitOnFile } from '@/lib/paper-intake-shared';
 import { paperSealKey, todayManila } from '@/lib/paper-intake.server';
 import { liveCheckRegistryPage } from '@/lib/qr-live-check.server';
 import type { LivePageResult } from '@/lib/qr-live-check';
@@ -148,10 +149,10 @@ export async function runAutoVerifyOnSubmit(args: {
     } else {
       const { data, error } = await args.admin
         .from('vendor_verification_applications')
-        .select('vendor_profile_id,doc_uploads,status')
+        .select('vendor_profile_id,doc_uploads,status,submitted_at')
         .eq('application_id', args.applicationId)
         .maybeSingle();
-      const row = data as { vendor_profile_id: string; doc_uploads: Record<string, unknown> | null; status: string } | null;
+      const row = data as { vendor_profile_id: string; doc_uploads: Record<string, unknown> | null; status: string; submitted_at: string | null } | null;
       if (error || !row || row.vendor_profile_id !== args.vendorProfileId) {
         decided = fallback('The application could not be read for the automatic check.');
       } else {
@@ -165,6 +166,8 @@ export async function runAutoVerifyOnSubmit(args: {
             qrTexts: (s?.evidence?.qrTexts ?? []).map(expandQrText),
             fileProblem: s ? null : row.doc_uploads?.[k] ? 'its read could not be confirmed' : null,
             manual: s?.manual === true,
+            notRead: paperNotRead(s),
+            ...(k === 'mayors_permit' ? { sentOn: permitOnFile(s, row.submitted_at).sentOn } : {}),
           };
         });
         const dti = papers[0]!.model;

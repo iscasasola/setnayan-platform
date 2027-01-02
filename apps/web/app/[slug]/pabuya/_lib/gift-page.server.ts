@@ -1,3 +1,4 @@
+import { personInEventName } from '@/lib/person-in-event-name';
 import { lastPossibleEventDay } from '@/lib/event-date-words';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -137,13 +138,15 @@ export async function loadGiftPage(admin: SupabaseClient, event: GiftPageEvent):
   const { cards, identifiersWithheld, howToSend } = giftCardsFor(methods, viewerIsRecognised);
 
   // The event's own name when it has one; otherwise this event type's word.
-  const hostName = event.display_name ?? words.theOrganizer;
+  // 🎂 "Lola Rosa turns 80" is a title — the gift is for Lola Rosa.
+  const named = personInEventName(event.display_name) ?? event.display_name;
+  const hostName = named ?? words.theOrganizer;
   return {
     eventId: event.event_id,
     words,
     hostName,
     displayName: event.display_name,
-    hostPossessive: event.display_name ? `${event.display_name}’s` : words.theOrganizerPossessive,
+    hostPossessive: named ? `${named}’s` : words.theOrganizerPossessive,
     message: typeof message === 'string' && message ? message : null,
     registryHref: giftRegistryHref(registryUrl),
     wishes,

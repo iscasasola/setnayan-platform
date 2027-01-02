@@ -1,6 +1,7 @@
 import { eventWordsFromProfile } from '@/app/[slug]/_lib/event-words';
 import { WEDDING_PROFILE } from '@/lib/event-type-profile';
 import { ceremonyTimeLabel } from '@/lib/ceremony-time-label';
+import { setsTwoPlaces } from '@/lib/event-venues';
 import { resolveRoleSet } from '@/lib/role-sets';
 import { hasTwoNamedPeople } from '@/lib/two-named-people';
 import { EventSettingsRows } from '@/app/dashboard/[eventId]/_components/event-settings-rows';
@@ -164,7 +165,7 @@ function labTypedYourEvent(typed: LabTypedEvent): YourEventInput {
     },
     venues: {
       resolved: [],
-      slots: words.twoPeople
+      slots: setsTwoPlaces(profile.eventType, words.twoPeople)
         ? [
             { ...reception, label: 'Ceremony', slot: 'ceremony' as const, columns: { name: 'std_film_ceremony_name', address: 'ceremony_venue_address', lat: 'ceremony_venue_latitude', lng: 'ceremony_venue_longitude' } as const, typed: '' },
             { ...reception, label: 'Reception' },
@@ -182,7 +183,8 @@ function labTypedYourEvent(typed: LabTypedEvent): YourEventInput {
  * seats: a limited helper (every part View, the grant `setGuestAccess` writes) and the hired coordinator on the default
  * coordinator grant (`COORDINATOR_AREAS`). The fixture wedding is 18 Dec, so the last day reads 25 Dec.
  */
-export function labYourAccessRows(eventId: string, as: 'helper' | 'coordinator', asked = false) {
+/** `eventDate` — the lab event's own day (`?type=` moves it), so "until …" follows that event, not the wedding fixture's 18 Dec. */
+export function labYourAccessRows(eventId: string, as: 'helper' | 'coordinator', asked = false, eventDate = '2026-12-18') {
   const yours = ownAccessOf({
     roleSubtype: as === 'coordinator' ? 'wedding_planner_external' : 'viewer',
     permissions: {
@@ -192,7 +194,7 @@ export function labYourAccessRows(eventId: string, as: 'helper' | 'coordinator',
       remove_hosts: false,
       areas: as === 'coordinator' ? { ...COORDINATOR_AREAS } : { ...LIMITED_AREAS },
     },
-    window: { eventDate: '2026-12-18', eventEndDate: null, precision: 'day' },
+    window: { eventDate, eventEndDate: null, precision: 'day' },
   });
   // `&asked=1` — the button after a Send: a fixed moment today, 3:04 PM Philippine time (the Send itself goes to the real
   // door, which refuses the lab's made-up event — the lab shows the sheet, not a send).

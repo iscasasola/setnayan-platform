@@ -96,7 +96,7 @@ export function PlusDraft({
             <NegotiateDraft threadId={threadId} kind={draft.kind} viewer={side} supplierName="The supplier" returnPath={returnPath} onClose={close} onSent={sent} />
           ) : draft.kind === 'offer' && side === 'vendor' ? (
             // 🏷 Drop an offer — the shipped card (PR-4); the drop itself lands as a card in the stream.
-            <OfferDropCard threadId={threadId} onClose={close} onDropped={sent} />
+            <OfferDropCard threadId={threadId} eventDay={eventDate} onClose={close} onDropped={sent} />
           ) : draft.kind === 'poll' ? (
             <PollStepCard threadId={threadId} onClose={close} onSent={sent} />
           ) : (

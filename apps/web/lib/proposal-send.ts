@@ -1,4 +1,5 @@
 import { NO_NEW_QUOTE, noNewQuoteOf } from '@/lib/no-new-quote-words';
+import { saysOnlyHow } from '@/lib/quote-line-price-words';
 import { ROLE_NOT_READ_TRY_AGAIN, clientMoneyAnswer } from '@/lib/vendor-role';
 import { heldPax } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
@@ -6,6 +7,7 @@ import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
 import { needsGuestCount } from '@/lib/quote-money';
 import { keepLineStructure, lineStructureOf } from '@/lib/quote-line-structure';
 import { offerTakenRefusal } from '@/lib/offer-taken';
+import { offerDayRefusal } from '@/lib/offer-day.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_QUOTE_NOTE_TAIL } from './accepted-quote-terms';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -80,6 +82,8 @@ export type SendProposalError =
   | 'demo_scope'
   // 🧾 a "first N couples" offer on this quote is already used up by other couples (OWN-01).
   | 'offer_taken'
+  /** 📅 An offer on the quote depends on the event day, and the day is not picked or is not one of its days. */
+  | 'offer_day'
   | 'failed';
 
 export type SendProposalResult =
@@ -644,7 +648,8 @@ export async function sendCustomProposalCore(
   const eventId = thread.event_id;
 
   const sanitized = sanitizeCustomLineItems(input.lineItems);
-  if (sanitized.lineItems.length === 0) {
+  // "Crew meal · Included" alone is no quote: something must be quoted beside it.
+  if (sanitized.lineItems.every(saysOnlyHow)) {
     return { ok: false, code: 'failed', message: 'Add at least one line item before sending a quote.' };
   }
 
@@ -713,6 +718,10 @@ export async function sendCustomProposalCore(
       paymentMethodIds = requested.filter((id) => owned.has(id));
     }
   }
+
+  // 📅 An offer that depends on the event day is asked again here: the hosts may have opened or moved the day since.
+  const dayRefusal = await offerDayRefusal(supabase, { eventId, vendorProfileId: profile.vendor_profile_id, lineItems });
+  if (dayRefusal) return { ok: false, code: 'offer_day', message: dayRefusal };
 
   // Title — reuse the event display_name for the default (no template here).
   const { data: ev } = await supabase

@@ -286,7 +286,8 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
       <section className="mt-12">
         <header className="space-y-2">
           <p className="pahina-eyebrow">
-            <span>{dayOver ? 'Also said yes' : 'Also coming'}</span>
+            {/* "Also" needs somebody above it: with no entourage on this page, they are simply who is coming. */}
+            {hasEntourage ? <span>{dayOver ? 'Also said yes' : 'Also coming'}</span> : <span>{dayOver ? 'Said yes' : 'Coming'}</span>}
           </p>
         </header>
         {recognised ? (

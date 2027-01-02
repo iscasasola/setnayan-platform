@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { askTheDoorOf } from '@/app/[slug]/_lib/event-door.server';
 import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
 import { onlyWhatGuestsMaySee } from '@/lib/schedule';
+import { withTheRunningPart } from '@/lib/guests-running-part';
 import { withoutSkipped } from '@/lib/change-the-schedule';
 import { liveEdgeHeaders, NOT_HELD, rememberedLiveRead } from '@/lib/live-day-cache';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
@@ -53,7 +54,8 @@ async function guestLines(eventId: string): Promise<RunOfShowBlock[]> {
   // A refused read throws: nothing is remembered, and this phone is answered 503 (it keeps what it shows).
   if (error) throw error;
   // 🎟 A skipped part is not on a guest's schedule — dropped after the fenced read (`withoutSkipped`).
-  const lines = withoutSkipped(data ?? []);
+  // 🕰 …and a chapter with a running part inside it is handed out as running (`withTheRunningPart`, the one rule).
+  const lines = await withTheRunningPart(createAdminClient(), eventId, withoutSkipped(data ?? []));
   if (lines.length === 0) return [];
   const { data: places, error: placesError } = await onlyWhatGuestsMaySee(
     createAdminClient().from('event_schedule_blocks').select('block_id, location').eq('event_id', eventId),

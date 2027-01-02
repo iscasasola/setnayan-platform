@@ -51,6 +51,8 @@ export type GuestsFilterSheetProps = {
   look?: { value: GuestsShowAs; options: readonly GuestsShowAs[]; onPick: (next: GuestsShowAs) => void } | null;
   /** 🪑 The event has tables — Show offers "No seat yet" (seat plan part 2a). */
   seats?: boolean;
+  /** The event is over (`guestStatusWords`). */
+  finished?: boolean;
   /** 🔢 How many guests each Show option leaves ("Coming · 116", seat plan 2a item 7) — the headline's own counts, keyed
       by the Show key (`all` = Everyone). An option without one shows its word alone. */
   showCounts?: Partial<Record<string, number>>;

@@ -1147,6 +1147,7 @@ export async function SiteBody({
     words: clientWords,
     firstStartAt: coverAt?.start_at ?? null,
     firstLabel: coverAt?.label ?? null,
+    eventName: event.display_name,
   });
   /* ⏰ When GUESTS arrive — the card's first moment when it is an arrival of its own (`lib/guests-arrive.ts`), the dress
      code's Guests call time (owner 2026-10-19). A plain guest's Me › Arrive by. */
@@ -2464,7 +2465,7 @@ export async function SiteBody({
                   kitSlot={kitCover}
                   card={coverCard ?? undefined}
                   /* 🔗 The link down names only what this viewer's page holds (`hubLinkWords`). */
-                  linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || storySceneShown })}
+                  linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || (storySceneShown && openBrowseContent.our_love_story) })}
                   twoPeople={clientWords.twoPeople}
                   eventDate={event.event_date}
                   datePrecision={event.event_date_precision}
@@ -3834,7 +3835,7 @@ export async function SiteBody({
               kitSlot={kitCover}
               card={coverCard ?? undefined}
               /* 🔗 The link down names only what this viewer's page holds (`hubLinkWords`). */
-              linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || storySceneShown })}
+              linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || (storySceneShown && openBrowseContent.our_love_story) })}
               twoPeople={clientWords.twoPeople}
               eventDate={event.event_date}
               datePrecision={event.event_date_precision}

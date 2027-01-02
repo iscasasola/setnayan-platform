@@ -9,7 +9,11 @@ import {
 } from '@/lib/vendor-verification';
 import { notifyVendorStatusChange } from '@/lib/vendor-status-notify';
 import { verificationEvidenceSnapshot } from '@/lib/verification-checks-server';
-import { deadlineAtApproval } from '@/lib/verified-badge';
+import { PERMIT_RUN_OUT } from '@/lib/verified-badge';
+import { deadlineAfterHold } from '@/lib/papers-hold';
+import { readHeldDueAt, settlePapersHold } from '@/lib/papers-hold.server';
+import { manilaDayOf } from '@/lib/papers-due';
+import { permitFiled } from '@/lib/paper-intake.server';
 import { planBackAtRenewal } from '@/lib/papers-renewal';
 import { PAPERS_LAPSED_AUDIT_ACTION } from '@/lib/papers-lapse';
 import { plainRefusal } from '@/lib/admin/plain-refusal';
@@ -110,7 +114,7 @@ export async function applyApplicationDecision(
   const { data: app, error: appErr } = await admin
     .from('vendor_verification_applications')
     .select(
-      'application_id,vendor_profile_id,status,decision,application_type,fee_php_centavos,doc_uploads',
+      'application_id,vendor_profile_id,status,decision,application_type,fee_php_centavos,doc_uploads,submitted_at',
     )
     .eq('application_id', input.applicationId)
     .maybeSingle();
@@ -137,6 +141,7 @@ export async function applyApplicationDecision(
     tier_expires_at?: string | null;
     last_verified_at?: string;
     next_renewal_due_at?: string;
+    renewal_held_due_at?: null;
     public_visibility?: 'verified';
   } = {};
   // 📨 The send-back's marked papers (rejected only) — written with the status, in the same update.
@@ -162,6 +167,15 @@ export async function applyApplicationDecision(
       // refuses the same row anyway.
       const oneBusiness = await verifyRefusalFor(vendor.vendor_profile_id, fromState, admin);
       if (oneBusiness) return { ok: false, error: oneBusiness };
+      // 🗓 Approved on last year's permit, the shop owes this year's by 30 March of this year (`nextYearsPapersDue`): the
+      // reviewer's own date first, else the one read off the filed paper. Once that day has passed there is nothing left
+      // to approve on it.
+      const permitEndsOn = manilaDayOf(input.permitDeadlineIso) ?? permitFiled(app.doc_uploads, app.submitted_at as string | null).endsOn;
+      // 🕰 Held while its papers waited: the year is counted from the shop's TRUE day, never the moved one.
+      const heldDueAt = await readHeldDueAt(vendor.vendor_profile_id);
+      if (heldDueAt === undefined) return { ok: false, error: 'Couldn’t read this shop’s renewal day — nothing was changed. Try again.' };
+      const nextDueAt = deadlineAfterHold(new Date(now), heldDueAt, permitEndsOn);
+      if (nextDueAt <= now) return { ok: false, error: PERMIT_RUN_OUT };
       toState = 'verified';
       appStatus = 'approved';
       appDecision = 'approved';
@@ -184,7 +198,8 @@ export async function applyApplicationDecision(
         last_verified_at: now,
         // The renewal day is 30 March (owner 12 Nov · "THE RENEWAL DAY IS 30 MARCH") for EVERY approval,
         // admin or automatic — never the permit's printed date (controller correction 2026-11-14).
-        next_renewal_due_at: deadlineAtApproval(new Date(now)),
+        next_renewal_due_at: nextDueAt,
+        ...(heldDueAt ? { renewal_held_due_at: null } : {}),
         public_visibility: 'verified',
       };
       break;
@@ -385,6 +400,9 @@ export async function applyApplicationDecision(
           : undefined,
     });
   }
+
+  // 🕰 Sent back: a held shop's own renewal day is back at once, exactly as it was.
+  if (input.decision === 'rejected') await settlePapersHold(vendor.vendor_profile_id, new Date(now));
 
   return { ok: true };
 }

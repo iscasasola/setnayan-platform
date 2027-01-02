@@ -103,7 +103,16 @@ export type GuestRole =
   | 'wali'
   | 'witness'
   | 'imam'
-  | 'wakil';
+  | 'wakil'
+  // 🌹 A debut's court (owner 1 Oct 2026, answer 7: 18 Roses · 18 Candles · 18 Treasures · Escort). Enum values added via
+  // migration 20271417500494; only a debut's role set offers them. 18 is the custom, never a limit.
+  | 'debut_rose'
+  | 'debut_candle'
+  | 'debut_treasure'
+  | 'debut_escort'
+  // 🕯 A christening's godparents (same answer 7) — never a wedding's principal sponsors. Same migration.
+  | 'ninong'
+  | 'ninang';
 
 /**
  * Roles that may exist at most once per event. Enforced at the DB layer
@@ -301,8 +310,10 @@ export type GuestRow = {
   /** The name a role holder typed on their own reply ("someone will stand in for me") — the host confirms it. */
   proxy_named_by_guest?: string | null;
   /** COUPLE-PRIVATE note ABOUT this guest. Never render on a guest-facing
-   *  surface — it used to be, via the RSVP form, which also overwrote it. */
-  notes: string | null;
+   *  surface — it used to be, via the RSVP form, which also overwrote it.
+   *  Not in any read of a person's own session: `lib/guest-private-note.server.ts` adds it, for a host only. ABSENT
+   *  (undefined) = not theirs to see, or not read; null = no note. */
+  notes?: string | null;
   /** The GUEST's own message to the couple, written on their invitation page.
    *  Read-only to the couple. Added 2026-08-06. */
   guest_note: string | null;
@@ -486,7 +497,52 @@ export const ROLE_LABELS: Record<GuestRole, string> = {
   witness: 'Witness (Shahid)',
   imam: 'Imam / Qadi (Officiant)',
   wakil: "Wakil (Groom's Proxy)",
+  // A debut's court.
+  debut_rose: '18 Roses',
+  debut_candle: '18 Candles',
+  debut_treasure: '18 Treasures',
+  debut_escort: 'Escort',
+  // A christening's godparents.
+  ninong: 'Ninong',
+  ninang: 'Ninang',
 };
+
+/** Does this copy of the app know the role? The database learns a new one first. */
+export function isKnownRole(role: string): role is GuestRole {
+  return Object.prototype.hasOwnProperty.call(ROLE_LABELS, role);
+}
+
+/**
+ * The usual word for a role. 🧩 A role this copy of the app does not know yet (the database learned it first) is still a
+ * word, "Debut rose", never an empty pill and never a crash.
+ */
+export function usualRoleWord(role: GuestRole): string {
+  const known = (ROLE_LABELS as Record<string, string | undefined>)[role];
+  if (known !== undefined) return known;
+  const plain = String(role ?? '').replace(/_/g, ' ').trim();
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
+/**
+ * 🌹 THE ROLES THAT COME IN EIGHTEENS, each with the word for ONE of them — what a host types ("+Rose", a "Rose" cell in
+ * their file) and what is counted ("12 of 18"). One list: every reader of the custom asks here.
+ */
+export const EIGHTEENS: Partial<Record<GuestRole, { one: string; many: string }>> = {
+  debut_rose: { one: 'Rose', many: 'Roses' },
+  debut_candle: { one: 'Candle', many: 'Candles' },
+  debut_treasure: { one: 'Treasure', many: 'Treasures' },
+};
+export const EIGHTEEN = 18;
+
+/** What follows "You are " for a debut's court and a christening's godparents: "one of the 18 Roses", "the Escort",
+ *  "a Ninong" — null for every other role. */
+export function youAreOfTheCourt(role: GuestRole, names?: RoleNames | null): string | null {
+  if (roleNameOne(role, names)) return null; // the hosts' own word is read as it always was
+  const eighteen = EIGHTEENS[role];
+  if (eighteen) return `one of the ${EIGHTEEN} ${eighteen.many}`;
+  if (role === 'debut_escort') return 'the Escort';
+  return role === 'ninong' ? 'a Ninong' : role === 'ninang' ? 'a Ninang' : null;
+}
 
 /**
  * THE WORD A HOST OR GUEST READS FOR A ROLE ON THIS EVENT.
@@ -501,7 +557,7 @@ export const ROLE_LABELS: Record<GuestRole, string> = {
  * `role-names-reach-every-screen.test.ts` holds the sweep.
  */
 export function guestRoleLabel(role: GuestRole, names?: RoleNames | null): string {
-  return roleNameOne(role, names) ?? ROLE_LABELS[role];
+  return roleNameOne(role, names) ?? usualRoleWord(role);
 }
 
 /**
@@ -511,7 +567,8 @@ export function guestRoleLabel(role: GuestRole, names?: RoleNames | null): strin
  */
 export function guestRolePickLabel(role: GuestRole, names?: RoleNames | null): string {
   const mine = roleNameOne(role, names);
-  return mine && mine !== ROLE_LABELS[role] ? `${mine} (${ROLE_LABELS[role]})` : ROLE_LABELS[role];
+  const usual = usualRoleWord(role);
+  return mine && mine !== usual ? `${mine} (${usual})` : usual;
 }
 
 // --- Singleton-role messaging (one source for every guest write path) -------
@@ -632,9 +689,15 @@ export const GUEST_STATUS_WORDS = {
   maybe: RSVP_LIST_WORDS.maybe.toLowerCase(),
 } as const;
 
+/** 🌙 Once the event is over nobody is left to invite: the same guests, said as it stands. Everything else keeps its word. */
+export const GUEST_STATUS_WORDS_AFTER = { ...GUEST_STATUS_WORDS, toinvite: 'not invited' } as const;
+
+/** The words in force: the headline, the Show options, a group's heading and the row's pill all ask here. */
+export const guestStatusWords = (finished = false) => (finished ? GUEST_STATUS_WORDS_AFTER : GUEST_STATUS_WORDS);
+
 /** A status word as a Show option reads it — "Coming", "Can’t come", "To invite", "No reply". */
-export const guestStatusOption = (key: keyof typeof GUEST_STATUS_WORDS): string => {
-  const w = GUEST_STATUS_WORDS[key];
+export const guestStatusOption = (key: keyof typeof GUEST_STATUS_WORDS, finished = false): string => {
+  const w = guestStatusWords(finished)[key];
   return w.charAt(0).toUpperCase() + w.slice(1);
 };
 
@@ -647,9 +710,10 @@ export type GuestStats = {
   plus_ones: number;
 };
 
-/** ⚠ Never `qr_token`: whoever holds it opens the event as that guest (`lib/guest-codes.server.ts`). */
+/** ⚠ Never `notes`: the hosts' private note has one reader (`lib/guest-private-note.server.ts`).
+ *  ⚠ Never `qr_token`: whoever holds it opens the event as that guest (`lib/guest-codes.server.ts`). */
 const GUEST_FIELDS =
-  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest';
+  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest';
 
 // Bride & groom are the foundation of the event — always Attending, never
 // Pending (owner directive 2026-06-03). The DB trigger from migration
@@ -915,7 +979,7 @@ export async function countGuestsByEvent(
  * reads as `guests.*`. That it is exactly GUEST_FIELDS + the note is held by `a-note-reaches-only-its-guest.test.ts`.
  */
 const GUEST_CARD_FIELDS =
-  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest,host_note_for_guest';
+  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest,host_note_for_guest';
 
 export async function fetchGuestById(
   supabase: SupabaseClient,

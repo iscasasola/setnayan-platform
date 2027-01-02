@@ -86,11 +86,11 @@ test('the cover photo is RESOLVED and PASSED — the argument the call was short
     /ownShopFileUrl\(s\.primary_photo_r2_key, own, \(v\) => displayUrlForStoredAsset\(v\)\)/,
     'the stored cover ref is never turned into a display URL',
   );
-  // toServiceCard takes it LAST; passing nothing renders exactly as before, so
+  // toServiceCard takes it after the details flag; passing nothing renders exactly as before, so
   // presence at the call site is the whole fix.
   assert.match(
     src,
-    /coverUrlByService\.get\(row\.vendor_service_id\) \?\? null,\s*\),/,
+    /coverUrlByService\.get\(row\.vendor_service_id\) \?\? null,\s*dayNotPicked,\s*\),/,
     'the resolved cover is not handed to toServiceCard',
   );
 });

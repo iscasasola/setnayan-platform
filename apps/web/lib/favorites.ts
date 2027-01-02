@@ -1,3 +1,4 @@
+import { personInEventName } from '@/lib/person-in-event-name';
 import { shopPath } from '@/lib/shop-address';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 /**
@@ -129,7 +130,7 @@ export function favoriteEventPhrase(f: { role: 'host' | 'guest'; hostsName: stri
   const hosts = (f.hostsName ?? '').trim();
   if (!hosts) return `the ${word}`;
   if (hosts.toLowerCase().includes(word.toLowerCase()) || word === 'event') return hosts;
-  return `${possessive(hosts)} ${word}`;
+  return `${possessive(personInEventName(hosts) ?? hosts)} ${word}`;
 }
 
 export type FavoriteSource = {

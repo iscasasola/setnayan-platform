@@ -1,7 +1,8 @@
 'use client';
 
+import { InfoTip } from '@/app/_components/info-tip';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { Check, Clock, Minus, RotateCw, UserRound } from 'lucide-react';
+import { Check, Clock, FileText, Minus, RotateCw, UserRound } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { FileUpload } from '@/app/_components/file-upload';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
@@ -22,11 +23,13 @@ import {
   paperStanding,
   renewalButtonLabel,
   renewalCountLine,
+  renewalEndedOn,
   renewalReadyToSend,
   type RenewalSlotKey,
 } from '@/lib/papers-renewal';
+import { LAST_YEARS_PERMIT, lastYearsPermitMonth, lastYearsPermitTaken, manilaDayOf } from '@/lib/papers-due';
 import { PAPER_MAX_BYTES } from '@/lib/paper-max-bytes';
-import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, WAITING_KEY, latestReportBySlot, paperState, sawLine, unplacedReports, waitingPapers } from '@/lib/paper-intake-shared';
+import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, WAITING_KEY, latestReportBySlot, paperState, permitOnFile, sawLine, unplacedReports, waitingPapers } from '@/lib/paper-intake-shared';
 import { OWNER_ID_WORD, maskIdNumber } from '@/lib/owner-id';
 import { sentBackOf, type DocUpload } from '@/lib/vendor-verification';
 import type { IntakeReport, IntakeSlot } from '@/lib/paper-intake';
@@ -199,6 +202,7 @@ export function PaperUploadPlace({
     return branchRequest(null, fd);
   };
   const locked = !payload.editable;
+  const today = manilaDayOf(new Date())!;
   const [pending, start] = useTransition();
   const [checking, setChecking] = useState(0);
   const [reports, setReports] = useState<IntakeReport[]>([]);
@@ -314,6 +318,20 @@ export function PaperUploadPlace({
       if (still) toast.error(still.message);
       uploadedHere.current = true;
       onSaved();
+    });
+  };
+
+  /** 📥 "It's my Business Permit": a waiting file goes under that paper unread, for a person to check. */
+  const sendUnread = (ref: string, slot: ReadableSlotKey) => {
+    start(async () => {
+      const fd = new FormData();
+      fd.set('intent', 'intake');
+      fd.set('waiting_ref', ref);
+      fd.set('slot_key', slot);
+      const res = await act(fd).catch(notThrough);
+      if (!res.ok) toast.error(res.error);
+      else setReports((rs) => rs.filter((r) => r.r2Key !== ref));
+      onSaved(); // what is on screen is read again either way: another phone may have answered first
     });
   };
 
@@ -463,7 +481,15 @@ export function PaperUploadPlace({
             {waiting.length === 1 ? 'One file is kept, not read yet' : `${formatCount(waiting.length)} files are kept, not read yet`}
           </p>
           <p className="text-sn-sm">We couldn&rsquo;t read papers just now. Nothing to upload again: press Read again in a few minutes.</p>
-          <p className="text-sn-sm">They count once they&rsquo;re read. Only what is read is sent. Slide a file left to remove it.</p>
+          {branch ? (
+            <div className="text-sn-sm">
+              This branch&rsquo;s papers are sent once we can read them. Slide a file left to remove it. <InfoTip label="" ariaLabel="Why this branch waits">We take a branch&rsquo;s address from its permit.</InfoTip>
+            </div>
+          ) : (
+            <div className="text-sn-sm">
+              Or tell us which paper each file is, and a person checks it. Slide a file left to remove it. <InfoTip label="" ariaLabel="What gets sent">Only papers in your list below are sent.</InfoTip>
+            </div>
+          )}
           <ul>
             {waiting.map((w) => (
               <li key={w.r2_key}>
@@ -479,6 +505,11 @@ export function PaperUploadPlace({
                     <span className="min-w-0 truncate text-sn-sm">{fileName(w.r2_key)}</span>
                   </span>
                 </SwipeToDelete>
+                {branch ? null : <span className="flex flex-wrap gap-2 pb-2" role="group" aria-label={`Which paper is ${fileName(w.r2_key)}?`} data-paper-which="">
+                  {ROWS.filter((r) => !states[r.slot].isIn).map((r) => (
+                    <ActionButton key={r.slot} tone="neutral" icon={FileText} label={r.title} name={`${fileName(w.r2_key)} is my ${r.title}`} disabled={pending || removing} onClick={() => sendUnread(w.r2_key, r.slot)} />
+                  ))}
+                </span>}
               </li>
             ))}
           </ul>
@@ -579,6 +610,18 @@ export function PaperUploadPlace({
           // 🔎 What the reader thought this copy was, when it was refused (owner 2 Dec 2026).
           const saw = st.kind === 'refused' ? sawLine(lastSaid[row.slot]?.saw) : null;
           const mainTin = branch && row.slot === 'bir_2303' && st.kind === 'in' ? mainShopTinLine(payload.docMap, 'shop') : null;
+          // 🗓 Last year's permit, taken in January: the shop reads when the new one is due. Asked before one is sent, too.
+          const filedPermit = row.slot === 'mayors_permit' && st.isIn ? permitOnFile(s) : null;
+          // A renewal that asks for the one after it (sent back or not) isn't answered by last year's.
+          const asksForNew = renewalEndedOn(payload.docMap[row.slot]) !== null;
+          const lastYears =
+            filedPermit && lastYearsPermitTaken(filedPermit.endsOn, { sentOn: filedPermit.sentOn ?? today, today })
+              ? branch
+                ? LAST_YEARS_PERMIT.until
+                : LAST_YEARS_PERMIT.shop
+              : row.slot === 'mayors_permit' && !st.isIn && !standing && !asksForNew && !locked && lastYearsPermitMonth(today)
+                ? LAST_YEARS_PERMIT.until
+                : null;
           const tip =
             st.kind === 'refused' && lastSaid[row.slot]?.outcome === 'unreadable'
               ? st.attempts === 1
@@ -630,6 +673,11 @@ export function PaperUploadPlace({
                   {status.icon === 'none' ? (
                     <span className="block text-xs" style={{ color: MUTE }}>
                       {row.hint}
+                    </span>
+                  ) : null}
+                  {lastYears ? (
+                    <span className="block text-sn-sm" style={{ color: 'var(--m-ink)' }} data-last-years-permit="">
+                      {lastYears}
                     </span>
                   ) : null}
                 </span>

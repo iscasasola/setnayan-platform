@@ -6,6 +6,7 @@ import { after } from 'next/server';
 import { headers } from 'next/headers';
 import { verifyBackHref } from '@/lib/admin/verify-back';
 import { createClient } from '@/lib/supabase/server';
+import { endOfHold } from '@/lib/papers-hold.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
@@ -31,7 +32,8 @@ import { contentDispositionAttachment } from '@/lib/content-disposition';
 import { verificationEvidenceSnapshot } from '@/lib/verification-checks-server';
 import { resolveDocumentLocation } from '@/lib/verification-checks';
 import { vendorExperienceEnabled } from '@/lib/vendor-experience';
-import { deadlineAtApproval, permitDeadlineFrom } from '@/lib/verified-badge';
+import { permitDeadlineFrom } from '@/lib/verified-badge';
+import { permitFiled } from '@/lib/paper-intake.server';
 import { emitNotification } from '@/lib/notification-emit';
 import { applyShopStatus } from '@/lib/shop-status.server';
 import { shopStatusRefusalForAdmin } from '@/lib/shop-status';
@@ -205,6 +207,7 @@ async function transitionVendorVisibility(opts: {
     updatePayload.verification_state = toState;
     updatePayload.last_verified_at = now;
     updatePayload.next_renewal_due_at = renewalDue.toISOString();
+    Object.assign(updatePayload, await endOfHold(opts.vendorProfileId));
   }
 
   const { error: updErr } = await admin
@@ -486,7 +489,17 @@ export async function approveApplication(formData: FormData) {
   const permitRaw = readFormString(formData, 'permit_valid_until');
   let permitDeadlineIso: string | null = null;
   if (permitRaw) {
-    const parsed = permitDeadlineFrom(permitRaw);
+    // Last year's permit counts by the day the shop SENT it, never by the day somebody looks at it.
+    const { data: sent, error: sentErr } = await createAdminClient()
+      .from('vendor_verification_applications')
+      .select('doc_uploads, submitted_at')
+      .eq('application_id', applicationId)
+      .maybeSingle();
+    if (sentErr || !sent) {
+      if (sentErr) console.error('[approveApplication] papers read failed', sentErr.message);
+      redirect(`/admin/verify?error=${encodeURIComponent('We couldn’t read these papers just now. Nothing was changed. Try again.')}`);
+    }
+    const parsed = permitDeadlineFrom(permitRaw, new Date(), permitFiled(sent.doc_uploads, sent.submitted_at as string | null).sentOn);
     if (!parsed.ok) {
       redirect(`/admin/verify?error=${encodeURIComponent(parsed.error)}`);
     }

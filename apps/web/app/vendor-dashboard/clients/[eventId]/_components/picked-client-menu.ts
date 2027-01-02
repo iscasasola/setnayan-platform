@@ -85,6 +85,7 @@ export const LEGACY_PAGE_ALIASES: Readonly<Record<string, PickedClientPage>> = {
   budget: 'quote',
   decisions: 'details',
   changes: 'schedule',
+  complete: 'details',
 };
 
 /** The part of its page a raw `?tab=` lands on (`#payments`, `#forms`), or null for the page's top. */
@@ -95,6 +96,7 @@ export function pickedAnchorOf(rawTab: string | null | undefined): string | null
   if (t === 'decisions') return 'decisions';
   if (t === 'script') return SCRIPT_FOLD_ID;
   if (t === 'changes') return CHANGE_ORDERS_ID;
+  if (t === 'complete') return COMPLETE_ID;
   return null;
 }
 
@@ -133,6 +135,9 @@ export function visiblePickedPage(rawTab: string | null | undefined, isBooked: b
   if (p === 'quote') return 'details';
   return DEFAULT_PICKED_PAGE;
 }
+
+/** `?tab=complete` lands on Details at the card that marks the service complete (the Hub's "Hand over to the hosts"). */
+export const COMPLETE_ID = 'complete';
 
 /** `?tab=changes` lands on Schedule at the Change orders card, its "Propose a change" form open. */
 export const CHANGE_ORDERS_ID = 'change-orders';

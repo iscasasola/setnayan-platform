@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { guestListIsClosed } from '@/lib/guest-list-closed';
 import { readNotCountedOnList } from '@/lib/guest-not-counted.server';
 import { paxServicesForList } from '@/lib/guest-pax-rows';
 import { eventNoun } from '@/lib/event-noun';
@@ -105,6 +106,7 @@ import { PageInfo } from '@/app/_components/help-ask/page-info';
 // this page's body (owner 2026-09-29) — never a second copy of either.
 import { InspectorLayout } from '@/app/_components/inspector/inspector-column';
 import { formatCount } from '@/lib/format-number';
+import { readGuestNotes } from '@/lib/guest-private-note.server';
 import { toGuestListRow, type GuestListRow } from '@/lib/guest-list-rows';
 import { passCardTicketVersion } from '@/lib/pass-card.server';
 
@@ -122,7 +124,7 @@ import { tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
  *  for "has this happened". Typed out so the held-row guard can read it; `lib/the-event-has-one-clock.test.ts` holds
  *  that it still carries the clock's whole list. */
 const GUESTS_EVENT_COLUMNS =
-  'role_palette, estimated_pax, timezone, slug, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude';
+  'role_palette, estimated_pax, timezone, slug, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude, guest_count_locked_at';
 
 export const metadata = { title: 'Guests' };
 
@@ -190,6 +192,11 @@ const ALL_VIEW_FILTERS: { key: string; label: string }[] = [
   { key: 'secondary_sponsors', label: ROLE_GROUP_LABELS.secondary_sponsors },
   { key: 'bearers_flower_girl', label: ROLE_GROUP_LABELS.bearers_flower_girl },
   { key: 'officiants', label: ROLE_GROUP_LABELS.officiants },
+  { key: 'debut_escorts', label: ROLE_GROUP_LABELS.debut_escorts },
+  { key: 'debut_roses', label: ROLE_GROUP_LABELS.debut_roses },
+  { key: 'debut_candles', label: ROLE_GROUP_LABELS.debut_candles },
+  { key: 'debut_treasures', label: ROLE_GROUP_LABELS.debut_treasures },
+  { key: 'godparents', label: ROLE_GROUP_LABELS.godparents },
 ];
 
 // The Catholic-Filipino role filters that have no Nikah equivalent. Keep the
@@ -270,6 +277,8 @@ type Props = {
     imported?: string;
     updated?: string;
     skipped?: string;
+    /** Households of a file that could not be kept with their guests. */
+    households_missed?: string;
     // 🪑 The upload's seat part (guests/import/actions.ts › writeSeatPart): changes made · left as they were · why it waited.
     seated?: string;
     seat_skipped?: string;
@@ -472,6 +481,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // a refused read draws no note (`readNotCountedOnList` logs it), never a "counted for all" it did not measure. The same
   // read carries the per-head services Show & sort lists (owner 2026-11-12, `lib/guest-pax-filter.ts`).
   const notCountedRead = readNotCountedOnList(supabase, eventId).catch(() => null);
+  // 🔒 The hosts' private notes, for the search alone. Anybody else the list is shared with gets rows without them.
+  const notesRead = readGuestNotes(eventId).catch(() => ({ state: 'unread' as const }));
   const rosterRead = Promise.all([
       // The roster draws requests as their own rows; computeGuestStats leaves them out of every count.
       fetchGuestsByEventMeasured(supabase, eventId, { includeRequests: true, includePassedAway: true, includeRepresented: true }),
@@ -606,8 +617,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     storeShellRead,
     // 🏷 "After party only" — the rows of guests taken off part of the day (owner 2026-11-02, "Invited to").
     readInviteTagsByGuest(supabase, eventId),
-    // 🎉 The "Invited to" filter's model — the event's chapters or the five words, as the guest card draws them.
-    readInvitedModel(supabase, eventId),
+    // 🎉 The "Invited to" filter's model — the event's chapters, or a wedding's five words, as the guest card draws them.
+    roleSetKeyRead.then((key) => readInvitedModel(supabase, eventId, eventHasSides(resolveRoleSet(key)))),
     // ✉ The doors to the send run are for who may send (`maySendInvitations`); the couple is known without asking.
     viewerRead.then((v) => v.isCouple || v.delegatePermissions === null || maySendInvitations(eventId)),
   ]);
@@ -646,7 +657,10 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // 👤 A row linked to an account wears that profile's formal name (owner
   // 2026-09-30) — overlaid HERE, once, so the list, the search and the open card
   // read the same name. lib/linked-profile-names.ts holds the gate.
+  const privateNotes = await notesRead;
   const guests = guestsRead.rows.map((g) => withProfileName(g, profileNames));
+  // 🔒 A host's rows carry the private note, for the search; anybody else's stay without the field.
+  if (privateNotes.state === 'read') guests.forEach((g, i) => (guests[i] = { ...g, notes: privateNotes.notes.get(g.guest_id) ?? null }));
   const guestsMeasured = guestsRead.measured;
   // 📱 The couple is looking at the list → the next reply's phone notice counts from zero (owner 2026-10-31). Only when
   // the list was really read, after the response, so it adds nothing to this page's wait.
@@ -1208,6 +1222,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
         ) : null
       }
       initialAsking={search.gshow === 'requests'}
+      listLocked={guestListIsClosed({ lockedAt: eventRow.data?.guest_count_locked_at })}
       oneQr={guestsOneQr}
       titlesWaiting={titlesWaiting}
       papic={viewer.isCouple && !storeShell ? eventPapic : null}
@@ -1217,6 +1232,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       initialSelect={!guestsViewOnly && search.select === 'to-invite'}
       viewOnly={guestsViewOnly}
       sendsInvites={sendsInvites}
+      finished={finished}
       // ⚙ GUESTS SETTINGS — the couple's (the panel's own rule): drawn with the page and streamed, so the ⚙ opens it
       // in place. The page's own guest read is handed in (one read of the list, not two).
       setup={
@@ -1696,6 +1712,7 @@ function pickFlash(search: {
   imported?: string;
   updated?: string;
   skipped?: string;
+  households_missed?: string;
   seated?: string;
   seat_skipped?: string;
   seat_wait?: string;
@@ -1739,6 +1756,8 @@ function pickFlash(search: {
     if (d > 0) parts.push(`skipped ${d} duplicate${d === 1 ? '' : 's'}`);
     if (s > 0) parts.push(`skipped ${s} invalid row${s === 1 ? '' : 's'}`);
     if (seatLeft > 0) parts.push(`${formatCount(seatLeft)} seat change${seatLeft === 1 ? '' : 's'} left as ${seatLeft === 1 ? 'it was' : 'they were'}`);
+    const households = Number(search.households_missed ?? 0);
+    if (households > 0) parts.push(`${formatCount(households)} household${households === 1 ? '' : 's'} from the file not kept`);
     // 🪑 The seat part waited (the seat plan is being edited, or could not be reached): said, never folded into success.
     const waited =
       search.seat_wait === 'other'

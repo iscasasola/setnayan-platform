@@ -25,6 +25,7 @@
  *     Groomsman). Singular or plural, any casing, its label or the couple's own
  *     word for it (`roleWordFor`). A `+Word` that names no offered role is a
  *     GROUP, exactly like `#Word` — never a name word.
+ *     These three set a role only on an event that offers it; anywhere else the word stays in the name.
  *   • everything else                       → a name word (word[0]=first, rest=last)
  *
  * The parser is deliberately schema-DUMB: it returns `roleHint` as a GuestRole
@@ -38,7 +39,7 @@
  * original casing.
  */
 
-import { ROLE_LABELS, type GuestGroupCategory, type GuestRole, type GuestSide } from './guests';
+import { EIGHTEENS, ROLE_LABELS, type GuestGroupCategory, type GuestRole, type GuestSide } from './guests';
 import { parsePersonName } from './person-name-parse';
 import type { RoleNames } from './role-names';
 
@@ -68,7 +69,6 @@ export type ParsedGuestDraft = {
 };
 
 const SIDE_TOKENS = new Set<GuestSide>(['bride', 'groom', 'both']);
-const SPONSOR_TOKENS = new Set(['sponsor', 'ninong', 'ninang']);
 const PLUS_RE = /^\+(\d+)$/;
 /** `+Word` — a role word or, when it names no offered role, a group. Starts with a letter so `+1` stays plus-ones. */
 const PLUS_WORD_RE = /^\+(\p{L}[\p{L}\p{N}'’_-]*)$/u;
@@ -92,6 +92,8 @@ function wordsForRole(role: GuestRole, names: RoleNames | null | undefined): [ow
   if (mine?.one) own.add(compact(mine.one));
   if (mine?.many) own.add(compact(mine.many));
   const parts = new Set<string>();
+  const eighteen = EIGHTEENS[role];
+  if (eighteen) own.add(compact(eighteen.one)); // "+Rose", "+Roses"
   for (const m of label.matchAll(/\(([^)]*)\)/g)) parts.add(compact(m[1] ?? ''));
   for (const half of bare.split('/')) parts.add(compact(half));
   own.delete('');
@@ -147,9 +149,24 @@ function sponsorWord(typed: string, offeredRoles: readonly GuestRole[]): GuestRo
   return isSponsor && offeredRoles.includes('principal_sponsor_ninong') ? 'principal_sponsor_ninong' : null;
 }
 
+/**
+ * The role a bare `ninong` · `ninang` · `sponsor` sets, or null: on an event without that role the word is part of the NAME
+ * ("Ninong Ben Cruz" on a birthday). Read as a role there, it was dropped and the guest was saved as "Ben Cruz".
+ */
+export function sponsorRoleOf(word: string, offeredRoles: readonly GuestRole[]): GuestRole | null {
+  const lw = word.toLowerCase();
+  const role: GuestRole | null = lw === 'ninang' ? 'principal_sponsor_ninang' : lw === 'ninong' || lw === 'sponsor' ? 'principal_sponsor_ninong' : null;
+  if (role && offeredRoles.includes(role)) return role;
+  // A christening's own godparents ("sponsor" is a wedding's word and stays one).
+  const own: GuestRole | null = lw === 'ninong' || lw === 'ninang' ? lw : null;
+  return own && offeredRoles.includes(own) ? own : null;
+}
+
 /** Every role a draft can be given — used when a caller does not say which roles its event offers (the server still
  *  validates the hint against the event's set, `runAddSingleGuest`). */
-const ALL_ROLES = Object.keys(ROLE_LABELS) as GuestRole[];
+const ALL_ROLES = (Object.keys(ROLE_LABELS) as GuestRole[])
+  // A christening's own two share their word with a wedding's sponsors, and no event offers both pairs.
+  .filter((r) => r !== 'ninong' && r !== 'ninang');
 
 /**
  * Parse a raw capture-bar line into a structured guest draft.
@@ -240,16 +257,9 @@ export function parseGuestInput(
       // the app, and a Ninang is one dropdown away. The alternative considered
       // and rejected was landing them as a plain Guest: that writes no wrong
       // value but silently ignores a word the host deliberately typed.
-      if (lw === 'ninong') {
-        roleHint = 'principal_sponsor_ninong';
-        continue;
-      }
-      if (lw === 'ninang') {
-        roleHint = 'principal_sponsor_ninang';
-        continue;
-      }
-      if (SPONSOR_TOKENS.has(lw)) {
-        roleHint = 'principal_sponsor_ninong';
+      const sponsor = sponsorRoleOf(lw, offeredRoles);
+      if (sponsor) {
+        roleHint = sponsor;
         continue;
       }
 

@@ -50,7 +50,7 @@ const card = (brackets: PriceBracket[]): CardForQuoteInput =>
     label: 'Buffet', inclusions: [], discounts: [], addons: [], chosenAddonIds: [], schedule: [],
     brackets: brackets.map((x, i) => ({ id: i, sort_order: i, ...x })),
   }) as unknown as CardForQuoteInput;
-const seed = (pax: number, brackets: PriceBracket[]) => quoteFromServiceCards({ cards: [card(brackets)], pax, hours: 0, eventDate: null, now: new Date(0) });
+const seed = (pax: number, brackets: PriceBracket[]) => quoteFromServiceCards({ cards: [card(brackets)], pax, hours: 0, eventDate: null, eventDatePrecision: null, now: new Date(0) });
 
 test('the quote takes the first that fits, as before, and says that two do', () => {
   const two = [b(50, 100, 100_000), b(80, 150, 200_000)];

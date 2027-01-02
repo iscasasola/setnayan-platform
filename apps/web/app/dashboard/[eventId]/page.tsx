@@ -45,6 +45,7 @@ import { thankYouVideoHref } from '@/lib/memories-keepsakes';
 import { addOnOfferedForEvent } from '@/lib/add-on-event-scope';
 import { isStoreShellHiddenAddon } from '@/lib/store-shell';
 import { isChineseWedding } from '@/lib/chinese-wedding';
+import { ReceiptsDoorway } from './_components/receipts-doorway';
 import { loadAfterSummary, type AfterSummary } from '@/lib/after-summary';
 import { homeCoverWords } from '@/lib/home-cover-words';
 import { readForTags } from '@/lib/event-for-tag.server';
@@ -54,6 +55,7 @@ import { pinHeldAfterTheDay } from '@/lib/lifecycle-stage';
 import { HubPickButton } from './_components/home-cards/hub-pick-button';
 import { eventSkuActive } from '@/lib/entitlements';
 import { fetchScheduleBlocks } from '@/lib/schedule';
+import { blocksWithAClock } from '@/lib/supplier-schedule';
 import { fetchBlockRosMeta } from '@/lib/schedule-ros';
 import {
   deriveVendorCallTimes,
@@ -659,6 +661,8 @@ export default async function EventHomePage({
       {/* Self-hiding: renders nothing unless someone is waiting on an answer (owner ruling 2026-07-27 — the host
           decides what to share). */}
       <AccessRequestsDoorway eventId={eventId} read={accessAsks} />
+      {/* ✓ "Did you get everything from …?": a supplier marked the service complete and waits for the hosts' yes. */}
+      <ReceiptsDoorway eventId={eventId} read={todayRaw.receipts} />
       {/* 🖼⏱ Suppliers' photos to approve, and the last 24 h of Mood Board changes by others with their Undo (owner
           2026-10-30, "THE OWNERS HAVE 24 HOURS TO UNDO"). One read; self-hiding; the database decides who sees which. */}
       <MoodBoardAsksDoorway eventId={eventId} read={moodAsks} />
@@ -965,6 +969,21 @@ export default async function EventHomePage({
                 location: b.location,
                 time_tba: b.time_tba === true,
               }))}
+              run={
+                todayReads.theDayOpen
+                  ? blocksWithAClock(dayOfBlocks).map((b) => ({
+                      block_id: b.block_id,
+                      label: b.label,
+                      start_at: b.start_at,
+                      end_at: b.end_at,
+                      location: b.location,
+                      run_state: b.run_state,
+                      actual_start_at: b.actual_start_at,
+                      sort_order: b.sort_order,
+                      parent_block_id: b.parent_block_id,
+                    }))
+                  : null
+              }
               headTable={dayOfHeadTable}
               nearbyTables={dayOfNearbyTables}
               tablesFailed={dayOfTablesFailed}
@@ -1076,6 +1095,7 @@ export default async function EventHomePage({
               }
               slug={(event as { slug?: string | null }).slug ?? null}
               summary={afterSummary}
+              toPay={todayRaw.money.now}
               storeShell={storeShell}
               guestsStillSee={pinHeldAfterTheDay(
                 (event as { launch_mode?: string | null }).launch_mode,

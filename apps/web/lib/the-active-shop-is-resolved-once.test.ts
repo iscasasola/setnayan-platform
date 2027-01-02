@@ -58,11 +58,12 @@ const ENUMERATIONS: Record<string, { count: number; why: string }> = {
   'lib/booking-fee-mint.server.ts': { count: 1, why: 'catch-up sweep over EVERY shop the account owns.' },
   'lib/deposit-acknowledged-effects.server.ts': { count: 1, why: 'catch-up sweep over EVERY shop the account owns.' },
   'lib/chapter-event-participation.ts': { count: 1, why: 'every event any of the account\'s shops was booked on.' },
+  'lib/helper-link.server.ts': { count: 2, why: 'may this login take a helper\'s seat: no, when ANY shop of theirs is booked on the event.' },
   'lib/notifications.ts': { count: 2, why: 'the bell is the account\'s, for all its shops at once: does ANY seat or shop of theirs open a client\'s amounts.' },
   'lib/ghosting.ts': { count: 1, why: 'stale inquiries across EVERY shop the account owns.' },
   'lib/enterprise-vendor-gate.ts': { count: 1, why: 'the public API key path (no session, no cookie): any owned Enterprise shop. (Its second read, the Custom-plan API grant, went 2026-11-06 with the Custom plan.)' },
   'lib/erasure/purge.ts': { count: 5, why: 'account erasure: EVERY shop and seat of the person being erased.' },
-  'lib/personal-data-export.ts': { count: 2, why: 'data export: EVERY shop of the person asking — the shop they own, and every team they sit on (supplier_team_memberships, 2026-11-05).' },
+  'lib/personal-data-export.ts': { count: 3, why: 'data export: EVERY shop of the person asking — the shop they own (asked again without the newest column while the database lacks it), and every team they sit on (supplier_team_memberships, 2026-11-05).' },
   'lib/self-purchase.ts': { count: 1, why: 'checkout\'s "is this your own shop?" warning: every shop the account sits on.' },
   'lib/vendor-payment-methods.ts': { count: 1, why: 'isVendorProActive: the MARKETPLACE side, called with the shop\'s owner id read from the shop row — not the signed-in supplier\'s pages (those call isShopProActive).' },
 };

@@ -19,7 +19,7 @@ import {
   shownCoupleName,
   type ReviewAxis,
 } from '@/lib/reviews';
-import { VENDOR_CATEGORY_LABEL } from '@/lib/vendors';
+import { VENDOR_CATEGORY_LABEL, VENDOR_STATUS_LABEL, type VendorStatus } from '@/lib/vendors';
 import {
   detectSelfReviewSignal,
   SELF_REVIEW_SIGNAL_LABEL,
@@ -40,6 +40,7 @@ import { CoordinatorRefusedState } from './_components/coordinator-refused-state
 import { ReviewThanks } from './_components/review-thanks';
 import { ShownAsRow } from './_components/shown-as-row';
 import { publicUrlForStoredAsset } from '@/lib/uploads';
+import { eventNameWithKind } from '@/lib/event-name-with-kind';
 import { formatEventTypeLabel } from '@/lib/reviews';
 import { FavoriteAddCard } from '@/app/_components/favorite-heart';
 import { offerHostFavorites } from '@/lib/favorites.server';
@@ -339,7 +340,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
   }
   const eventLine = [
     formatRecordedAt(eventDate),
-    evt?.display_name?.trim() ? `${evt.display_name.trim()}’s ${formatEventTypeLabel(evt.event_type ?? null).toLowerCase()}` : null,
+    eventNameWithKind(evt?.display_name ?? null, formatEventTypeLabel(evt?.event_type ?? null)),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -500,7 +501,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
             className="block font-mono text-[11px] uppercase tracking-[0.2em] text-ink/55"
             htmlFor="body"
           >
-            Tell other couples about your experience (optional)
+            Tell others about your experience (optional)
           </label>
           <textarea
             id="body"
@@ -520,7 +521,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
         <div className="flex items-center justify-between gap-3 border-t border-ink/10 pt-4">
           <p className="inline-flex items-center gap-2 text-xs text-ink/60">
             <ShieldCheck className="h-3.5 w-3.5 text-success-700" strokeWidth={2} />
-            {credit ? 'From the hosts — this supplier worked the event.' : 'Verified couple — review tied to a delivered service.'}
+            {credit ? 'From the hosts — this supplier worked the event.' : 'Verified booking — review tied to a delivered service.'}
           </p>
           <SubmitButton className="button-primary" pendingLabel="Submitting…">
             Submit review
@@ -583,7 +584,7 @@ function NotEligibleState({
       <p className="max-w-prose text-base text-ink/65">
         You can review <span className="font-medium text-ink">{vendorName}</span> once they
         mark the service complete. Their current status is{' '}
-        <span className="font-mono text-xs uppercase tracking-[0.15em]">{status}</span>. Once
+        <span className="font-medium text-ink">{VENDOR_STATUS_LABEL[status as VendorStatus] ?? status}</span>. Once
         they do, you&rsquo;ll be asked to confirm you received everything.
       </p>
     </section>

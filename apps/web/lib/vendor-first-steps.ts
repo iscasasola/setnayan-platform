@@ -43,7 +43,7 @@ import { VERIFY_WINDOW_WORDS } from '@/lib/verify-queue';
 import { SERVICE_MAKER_HREF } from './service-picker-anchor';
 import { formatCount } from '@/lib/format-number';
 import { INSPIRATION_LIBRARY_HREF, INSPIRATION_LIBRARY_ROW } from './inspiration-library-entry';
-import { toGoWord, type OfferProgress } from './supplier-setup';
+import { toGoWord, type OfferProgress, type UnfinishedCard } from './supplier-setup';
 
 export type FirstStepKey =
   | 'shop_details'
@@ -109,6 +109,8 @@ export type FirstStepsInput = {
   hasLogo?: boolean;
   /** How many service cards the shop has authored (any state). */
   serviceCount: number;
+  /** The card to finish while none of the shop's cards is on its page and none is complete (`cardToFinish`). */
+  unfinishedCard?: UnfinishedCard | null;
   /** Latest verification application status; 'none' when never started. */
   docsStatus: VerificationAppStatus;
   /** This login isn't the shop's owner: the owner sends the papers, so the row asks nothing of them. */
@@ -166,6 +168,10 @@ export type FirstStepsRail = {
   offer: OfferProgress | null;
   /** How many service cards the shop has authored (any state) — Today's "Make your first service card" row (1 Dec 2026). */
   serviceCount: number;
+  /** The card to finish while none is on the page and none is complete: Today's card row is not done until then. */
+  unfinishedCard?: UnfinishedCard | null;
+  /** The required papers that are in, of how many: Today's papers row. */
+  papers?: { in: number; of: number };
 };
 
 /** Documents are out of the vendor's hands while Setnayan reviews them. */
@@ -204,7 +210,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
       key: 'shop_details',
       n: 1,
       title: 'Your details',
-      body: 'Name · what you do · where · how couples reach you.',
+      body: 'Name · what you do · where · how clients reach you.',
       href: '/vendor-dashboard/shop',
       cta: 'Fill them in',
       meter: profileTotal > 0 ? `${formatCount(profileDone)} of ${formatCount(profileTotal)} in` : null,
@@ -219,7 +225,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
       key: 'logo',
       n: 2,
       title: 'Add your logo',
-      body: 'Couples see it on every card.',
+      body: 'Clients see it on every card.',
       href: '/vendor-dashboard/profile#name',
       cta: 'Add your logo',
       meter: null,
@@ -231,7 +237,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
       key: 'service_card',
       n: 3,
       title: 'Add what you offer',
-      body: 'Your first service — a photo, what it covers and a starting price. Couples see it on your page once you switch it on.',
+      body: 'Your first service — a photo, what it covers and a starting price. Clients see it on your page once you switch it on.',
       // 🔴 THE WORST INSTANCE OF THE DEAD CREATE LINK, because of WHO sees it:
       // this step renders only while `serviceCount === 0`, and a vendor with
       // zero cards is exactly who the services screen lands on the Coverage tab
@@ -247,7 +253,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
             : null,
       blockedBy: null,
       // ≥ 3 cards per service once the cards were read (Good · Better · Best); the first card, when they were not.
-      done: serviceCount > 0 && (input.offer ? input.offer.toGo === 0 : true),
+      done: serviceCount > 0 && !input.unfinishedCard && (input.offer ? input.offer.toGo === 0 : true),
       waiting: false,
     },
     ...(input.inspiration
@@ -314,7 +320,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
     {
       key: 'own_customers',
       n: 7,
-      title: 'Show your QR to the next couple',
+      title: 'Show your QR to the next client',
       body: 'They scan, and they are on your list with their date. Free, and it works before you are approved.',
       // 📣 Shop › Promote (owner 2026-11-05): the Shortlist code moved there from Customers › QR codes.
       href: '/vendor-dashboard/shop/promote',
@@ -333,7 +339,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
       title: 'Setnayan verifies you — Discover lists you',
       // Not "you go live": an unverified shop is not hidden (DECISION_LOG 2026-11-15 "AN UNVERIFIED SHOP HAS THE SAME
       // WEBSITE…") — its page opens by its link and QR and couples message it. Verified adds the check and Discover + Find.
-      body: 'The day Setnayan verifies your shop, it gets the Verified check and shows in Discover and Suppliers › Find. Before that, couples reach your page by its link or QR and can message you.',
+      body: 'The day Setnayan verifies your shop, it gets the Verified check and shows in Discover and Suppliers › Find. Before that, clients reach your page by its link or QR and can message you.',
       // Nothing to press — this one happens TO the vendor, not BY them.
       href: null,
       cta: null,
@@ -377,6 +383,8 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
     complete: verified,
     offer: input.offer ?? null,
     serviceCount,
+    unfinishedCard: input.unfinishedCard ?? null,
+    papers: { in: docsIn, of: docsTotal },
     papersAreTheOwners: input.papersAreTheOwners === true,
   };
 }

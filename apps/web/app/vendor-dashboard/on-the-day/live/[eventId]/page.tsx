@@ -2,7 +2,7 @@ import { NotYourClient } from '@/app/vendor-dashboard/clients/[eventId]/_compone
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { getCurrentUser } from '@/lib/auth';
 import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, SCANS_ARE_FOR, SCAN_ROLE_NOT_READ } from '@/lib/vendor-duties';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientOpenAnswer, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 // 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
@@ -58,7 +58,8 @@ import type { EventYouRun } from '@/lib/events-you-run';
 import { isCoordinatorP3Enabled, fetchLatestBroadcasts } from '@/lib/coordinator-broadcasts-server';
 import { deriveRunOfShow } from '@/lib/run-of-show';
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
-import { formatWallClock } from '@/lib/schedule-datetime-local';
+import { programTiles } from '@/lib/day-program-tiles';
+import { readOwnParts } from '@/lib/day-own-parts.server';
 import { EVENT_CLOCK_COLUMNS, clockPartOpen } from '@/lib/event-clock';
 import { eventClockOf } from '@/lib/event-clock.server';
 
@@ -254,6 +255,10 @@ export default async function VendorOnTheDayLivePage({
   // The brief carries the couple, the headcount and the booked tiles: refused, the day's console would draw a
   // headcount and a tile set it never read. Said, with Try again — never a quiet zero.
   if (briefError?.message === NOT_YOUR_CLIENT) return <NotYourClient eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
+  // Somebody with a shop of their own is answered for that shop ("not booked"): this shop's client is asked by itself.
+  if (briefError?.message === 'not_booked' && profile === ownProfile && (await clientOpenAnswer(supabase, profile.vendor_profile_id, eventId)) === 'no') {
+    return <NotYourClient eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
+  }
   if (briefError) {
     logQueryError('vendorDayConsole.brief', briefError, { eventId }, 'graceful_degrade');
     return <DayReadFailed eventId={eventId} />;
@@ -266,7 +271,7 @@ export default async function VendorOnTheDayLivePage({
       }
     | null;
 
-  const [blocksRaw, savedTools, reviews, stageNotes] = await Promise.all([
+  const [blocksRaw, savedTools, reviews, stageNotes, ownParts] = await Promise.all([
     fetchRunOfShowBlocks(eventId),
     // What the shop switched on for this event, for everybody who works it: the row itself opens only to the owner and Shop
     // Managers, and the booking above is the proof. Under their own session the crew got the default tools instead.
@@ -274,6 +279,8 @@ export default async function VendorOnTheDayLivePage({
     fetchReviewsForVendorWithCouple(supabase, profile.vendor_profile_id, { limit: 20 }),
     // The reader's own session: the table's rule names the shop, and only its people who hold this client.
     readStageNotes(supabase, eventId, profile.vendor_profile_id),
+    // Which moments name this shop: ids only, for the program above.
+    readOwnParts(createAdminClient(), eventId, profile.vendor_profile_id),
   ]);
   /* 🔒 THE COUPLE'S PROGRAM IS READ OR SAID UNREAD (supplier pages set two, page 8, 21 Nov 2026: "The couple’s program
      could not be read"). `fetchRunOfShowBlocks` answers `null` for a refused read and `[]` for a program with no moment
@@ -398,11 +405,11 @@ export default async function VendorOnTheDayLivePage({
     readMyDeskDoorParts(eventId, user.id).catch(() => null),
   ]);
   const run = runEvents.find((e) => e.eventId === eventId) ?? null;
-  const ros = deriveRunOfShow(blocks, new Date(), DEFAULT_EVENT_TZ);
+  const tiles = programTiles(deriveRunOfShow(blocks, new Date(), DEFAULT_EVENT_TZ));
   const dayWords = hubDayWords(booking.bookedDate);
   const counts = [
-    { key: 'now', value: ros.current ? formatWallClock(ros.current.start_at) || '—' : '—', word: ros.current ? `now · ${ros.current.label}` : 'now', href: '#schedule', hot: true },
-    { key: 'next', value: ros.next ? formatWallClock(ros.next.start_at) || '—' : '—', word: ros.next ? `next · ${ros.next.label}` : 'next', href: '#schedule' },
+    { key: 'now', ...tiles.now, href: '#schedule', hot: true },
+    { key: 'next', ...tiles.next, href: '#schedule' },
     { key: 'coming', value: brief ? `${formatCount(attending)}/${formatCount(invited)}` : '—', word: brief ? 'coming (RSVP)' : 'couldn’t load' },
   ];
   const recent =
@@ -436,6 +443,7 @@ export default async function VendorOnTheDayLivePage({
       programUnread={programUnread}
       focal={{ coupleName, place, viewer: user.id, eventDate: booking.bookedDate, checkin: run != null || (deskDoorParts?.length ?? 0) > 0 }}
       blocks={blocks}
+      ownParts={ownParts}
       nav={frame.nav}
       genericDomId={frame.genericDomId}
       showRunOfShow={has('run_of_show')}

@@ -21,6 +21,7 @@ export const SPONSOR_ERROR_COPY = {
   relationship_note_too_long: tooLong('relationship_note'),
   email_too_long: tooLong('email'),
   phone_too_long: tooLong('phone'),
+  relationship_missed: 'Added, but what you wrote under Relationship could not be saved. Write it again with Edit details.',
   save_failed: 'Couldn’t save that — nothing was changed. Try again.',
 } as const;
 

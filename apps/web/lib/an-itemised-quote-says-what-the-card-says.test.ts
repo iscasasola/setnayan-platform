@@ -28,7 +28,7 @@ test('the full quotation reads a card by the same rule', () => {
   for (const says of SAYS) {
     const c = { card: { vendor_service_id: 'c', pricing_basis: 'fixed', starting_price_php: 10000, ...says }, label: 'Buffet', brackets: [], inclusions: [], addons: [], chosenAddonIds: [], discounts: [], schedule: [] };
     const seed = quoteFromServiceCards({ cards: [c], pax: 50, eventDate: null, now: new Date('2027-01-02') } as unknown as QuoteFromCardsInput);
-    assert.deepEqual({ crew: seed.crew, transport: seed.transport }, cardCrewAndTravel(says));
+    assert.deepEqual(seed.ways, open(says));
   }
 });
 

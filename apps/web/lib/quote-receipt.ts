@@ -17,7 +17,7 @@
  *
  * PURE: no I/O, no clock. 🔒 lib/quote-receipt.test.ts
  */
-import { cardCrewAndTravel, crewChargeCentavos, crewCreditCentavos, transportChargeCentavos, type CrewMealMode, type TransportMode } from './package-line-pricing';
+import { cardCrewAndTravel, crewChargeCentavos, crewCreditCentavos, transportChargeCentavos, wayLacksItsNumber, waysFollowTheCards, waysTheCardsAgreeOn, type CrewMealMode, type TransportMode } from './package-line-pricing';
 import { quoteMoney, type QuoteMoney } from './quote-money';
 import { formatCentavos, type ProposalLineItem } from './vendor-proposals';
 import { lineStructureOf } from './quote-line-structure';
@@ -111,25 +111,12 @@ type CardForReceipt = { id: string; name: string; fromCentavos: number | null; w
  * things, leave the row unchosen for the supplier: nothing opens as "Included" that no card promised.
  */
 export function waysOfCards(cards: readonly Pick<CardForReceipt, 'ways'>[]): Pick<ReceiptDraft, 'crew' | 'transport'> {
-  // Each card as it opens the two rows by itself, so an included meal is the same "Included" whatever the crew.
-  const opened = cards.map(({ ways }) => ({
-    crew: { mode: ways?.crew?.mode ?? null, size: ways?.crew?.mode === 'charge' ? (ways.crew.size ?? 0) : 0, perHeadPhp: 0 },
-    transport: { mode: ways?.transport?.mode ?? null, flatPhp: ways?.transport?.flatPhp ?? 0 },
-  }));
-  const first = opened[0];
-  const same = (k: 'crew' | 'transport') => opened.every((w) => JSON.stringify(w[k]) === JSON.stringify(first?.[k]));
-  return {
-    crew: first && same('crew') ? first.crew : { mode: null, size: 0, perHeadPhp: 0 },
-    transport: first && same('transport') ? first.transport : { mode: null, flatPhp: 0 },
-  };
+  return waysTheCardsAgreeOn(cards.map((c) => c.ways));
 }
 
 /** The picked cards changed: what the supplier set by hand stays, what still reads as the cards opened it follows them. */
 export function followCards(d: ReceiptDraft, before: readonly CardForReceipt[], after: readonly CardForReceipt[]): ReceiptDraft {
-  const was = waysOfCards(before);
-  const now = waysOfCards(after);
-  const untouched = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  return { ...d, crew: untouched(d.crew, was.crew) ? now.crew : d.crew, transport: untouched(d.transport, was.transport) ? now.transport : d.transport };
+  return { ...d, ...waysFollowTheCards({ crew: d.crew, transport: d.transport }, waysOfCards(before), waysOfCards(after)) };
 }
 
 /**
@@ -317,8 +304,8 @@ export function receiptRefusal(d: ReceiptDraft, m: ReceiptMoney): string | null 
   if (real.length === 0) return 'Add at least one line.';
   if (real.some((l) => !l.label.trim())) return 'Name every line.';
   if (real.some(receiptLineUnpriced)) return 'Price every line, or switch it to Free.';
-  if (d.crew.mode && d.crew.mode !== 'included' && !(d.crew.size > 0 && d.crew.perHeadPhp > 0)) return 'Crew meal: type how many crew and how much per head.';
-  if (d.transport.mode === 'flat' && !(d.transport.flatPhp > 0)) return 'Transport: type the fee.';
+  const unsaid = wayLacksItsNumber(d);
+  if (unsaid) return unsaid;
   if (toCentavos(d.discountPhp) > m.afterOffer) return 'The discount is more than the quote.';
   if (!(m.net > 0)) return 'The total is ₱0 — price a line.';
   return null;

@@ -3,7 +3,10 @@ import { ChevronRight, Users, Compass, Sparkles, Newspaper, Images, PencilLine }
 import { ActionButton } from '@/components/action-button';
 import type { AfterSummary } from '@/lib/after-summary';
 import { formatCount } from '@/lib/format-number';
+import type { HomeMoneyRead } from '@/lib/home-facts';
 import type { LifecyclePhase } from '@/lib/lifecycle-stage';
+import { TO_PAY_UNREAD } from '@/lib/my-list';
+import { formatPhp } from '@/lib/php';
 
 /**
  * finished-event-summary.tsx — what the Overview says once the day is over.
@@ -50,6 +53,9 @@ type Props = {
   /** The event's public address, when it has one. */
   slug: string | null;
   summary: AfterSummary;
+  /** What the event still owes its suppliers, from the one reader (`readEventToPay`): 'hidden' = not for this person, and
+   *  nothing is said; null = it could not be read, and that is said. */
+  toPay?: HomeMoneyRead;
   /**
    * 🍎 The iPhone app (lib/store-shell.ts). Its "More Services" card is not
    * drawn there: every service it counts is a paid web extra the app does not
@@ -126,7 +132,7 @@ function Card({
   );
 }
 
-export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, storeShell = false, guestsStillSee = null, pinDoor = null }: Props) {
+export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, toPay = 'hidden', storeShell = false, guestsStillSee = null, pinDoor = null }: Props) {
   const base = `/dashboard/${eventId}`;
 
   const editorialLine =
@@ -237,6 +243,11 @@ export function FinishedEventSummary({ eventId, noun, dateLabel, slug, summary, 
           cta={summary.suppliers === 0 ? 'Open the marketplace' : 'Open your suppliers'}
         >
           <Figure value={summary.suppliers} unit="supplier" />
+          {toPay === null ? (
+            <span className="block text-sn-md text-ink/75" data-after-to-pay="unread">{TO_PAY_UNREAD}</span>
+          ) : toPay !== 'hidden' && toPay.owing > 0 ? (
+            <span className="block text-sn-md font-medium text-ink" data-after-to-pay="">{formatPhp(toPay.owing)} still to pay</span>
+          ) : null}
           {/* ⚠ NO "N STILL NEED A REVIEW" NUMBER, ON PURPOSE.
               The first cut subtracted reviews-written from suppliers-on-the-list
               and called the remainder "still waiting on a word from you" — two

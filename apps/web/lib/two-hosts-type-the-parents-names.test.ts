@@ -80,6 +80,14 @@ test('no room for both: the later name stays and the one it replaced is named', 
 test('the same name typed by both is one name', () => {
   assert.deepEqual(mergeParentNames(null, P('Ana Lim'), P('Ana Lim')), { value: P('Ana Lim'), clashed: false, was: [] });
 });
+test('the boxes stand in another order here than in the store: a save with nothing new from elsewhere says nothing', () => {
+  const e = event(null);
+  const [a, b] = [e.screen(), e.screen()];
+  a(P('Ana'));
+  assert.equal(b(P('Ben')).moved, true);
+  assert.equal(b(P('Ben', 'Ana', 'Carlo')).moved, false); // this screen keeps Ben in its first box
+  assert.deepEqual(e.stands(), P('Ben', 'Ana', 'Carlo'));
+});
 test('Parents or Guardians and the names don’t undo each other, also before the first name', () => {
   for (const live of [P('Lola Nena'), null]) {
     const had = live?.names ?? [];

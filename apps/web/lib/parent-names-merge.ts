@@ -46,7 +46,10 @@ export function mergeParentNames(rawBase: unknown, rawMine: unknown, rawTheirs: 
     was.push(...theirsAdded.slice(room));
     theirsAdded = theirsAdded.slice(0, room);
   }
-  return { value: storedParentNames({ as: mine.as === base.as ? theirs.as : mine.as, names: [...names, ...theirsAdded, ...added] }), clashed, was };
+  const out = [...names, ...theirsAdded, ...added];
+  // The same names in another order are no change from elsewhere: this screen's order stands.
+  const same = JSON.stringify([...out].sort()) === JSON.stringify([...mine.names].sort());
+  return { value: storedParentNames({ as: mine.as === base.as ? theirs.as : mine.as, names: same ? mine.names : out }), clashed, was };
 }
 
 /** The calm line, with the names this save replaced. */

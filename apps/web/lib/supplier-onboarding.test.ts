@@ -291,7 +291,7 @@ test('9 · Door A (P1 · P3 · P5 · P6) speaks the drawing’s words, and the t
   const door = readFileSync(new URL('../app/open-shop/_components/claim-door.tsx', import.meta.url), 'utf8');
   const mod = await import('./supplier-onboarding');
   // P1
-  assert.equal(mod.ACCEPT_LINE, 'Accept to run this booking on Setnayan. Free.');
+  assert.equal(mod.ACCEPT_LINE, 'Accept to run this event on Setnayan. Free.');
   assert.match(door, /`\$\{record\.inviterName\} added you\.`/);
   assert.match(door, /data-claim-door-shop=""/);
   // P3 — the claim door's own row names, its two notes, Looks right

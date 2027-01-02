@@ -160,7 +160,7 @@ function ShotListWork({ eventId, eventName, eventType = null }: ShotListProps) {
     return () => {
       cancelled = true;
     };
-  }, [eventId]);
+  }, [eventId, eventType]);
 
   // Mirror every change to the device cache (after hydrate).
   useEffect(() => {

@@ -34,6 +34,7 @@ import { REQUIRED_DOC_COUNT } from '@/lib/vendor-verification';
 import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
 import type { TodayRowIcon } from '@/lib/supplier-today';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
+import { pageIsHeld, type BasicSetupHold } from '@/lib/basic-setup-gate';
 import { toFinishWords, type PublishRequirement } from '@/lib/service-publish-gate';
 
 /** At least this many service cards per service (owner 2026-10-28). */
@@ -402,12 +403,18 @@ export function todaySetupRows(i: {
   alertsOn: boolean | null;
   /** Can a couple see a way to pay this shop (`readSupplierPayoutReadiness`)? Not read keeps the row open. */
   pay: PayoutReadiness;
+  /** What the shop's basic setup still holds (`shopSetupHold`): a row never opens a page that waits for it. */
+  hold?: BasicSetupHold | null;
 }): TodaySetupRow[] {
   const step = (k: string) => i.rail.steps.find((s) => s.key === k) ?? null;
   const missing = i.checklist.filter((c) => !c.ok && c.key !== 'logo');
   const logo = i.checklist.find((c) => c.key === 'logo');
   const docs = step('documents');
   const unfinished = i.rail.unfinishedCard ?? null;
+  const cardHref = unfinished ? `/vendor-dashboard/services/${unfinished.id}` : SETUP_ROW_HREF.card;
+  const cardDone = i.rail.serviceCount > 0 && !unfinished;
+  const cardWaits = !cardDone && pageIsHeld(cardHref, i.hold ?? null);
+  const detailsHref = `/vendor-dashboard/profile#${detailsFoldOf(missing[0]?.key ?? 'business_name')}`;
   const docsSent = docs?.state === 'waiting';
   // The rail's own word for papers sent back (`buildFirstStepsRail`: rejected → "Send them again").
   const docsBack = docs?.state !== 'done' && !docsSent && docs?.cta === 'Send them again';
@@ -417,7 +424,7 @@ export function todaySetupRows(i: {
       key: 'setup-details',
       label: 'Finish your details',
       line: missing.length === 0 ? 'Done' : `Left: ${(missing[0]?.label ?? '').toLowerCase()}${missing.length > 1 ? ` and ${formatCount(missing.length - 1)} more` : ''}`,
-      href: `/vendor-dashboard/profile#${detailsFoldOf(missing[0]?.key ?? 'business_name')}`,
+      href: detailsHref,
       icon: 'shop',
       done: missing.length === 0,
       optional: false,
@@ -426,10 +433,10 @@ export function todaySetupRows(i: {
     {
       key: 'setup-card',
       label: unfinished ? 'Finish your first service card' : 'Make your first service card',
-      line: unfinished ? toFinishWords(unfinished.unmet ?? []) || 'Open it to see what is left' : i.rail.serviceCount > 0 ? 'Done' : 'Pick a service, a price and one photo',
-      href: unfinished ? `/vendor-dashboard/services/${unfinished.id}` : SETUP_ROW_HREF.card,
+      line: cardWaits ? 'Opens after your basic details' : unfinished ? toFinishWords(unfinished.unmet ?? []) || 'Open it to see what is left' : i.rail.serviceCount > 0 ? 'Done' : 'Pick a service, a price and one photo',
+      href: cardWaits ? detailsHref : cardHref,
       icon: 'tag',
-      done: i.rail.serviceCount > 0 && !unfinished,
+      done: cardDone,
       optional: false,
     },
     {

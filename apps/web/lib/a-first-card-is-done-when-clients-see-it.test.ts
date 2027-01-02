@@ -8,14 +8,16 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { toFinishWords } from './service-publish-gate';
 import { cardToFinish, todaySetupRows, type UnfinishedCard } from './supplier-setup';
+import { pageIsHeld, type BasicSetupHold } from './basic-setup-gate';
 import { buildFirstStepsRail } from './vendor-first-steps';
 
-const row = (serviceCount: number, unfinishedCard: UnfinishedCard | null) =>
+const row = (serviceCount: number, unfinishedCard: UnfinishedCard | null, hold: BasicSetupHold | null = null) =>
   todaySetupRows({
     rail: buildFirstStepsRail({ verified: false, profileDone: 1, profileTotal: 8, serviceCount, unfinishedCard, docsStatus: 'none', docsIn: 0, docsTotal: 4, submitMissing: [], customerCount: 0 }),
     checklist: [],
     alertsOn: null,
     pay: 'none',
+    hold,
   }).find((r) => r.key === 'setup-card')!;
 
 test('1 · a card that lacks something stays open, says what, and opens itself', () => {
@@ -29,6 +31,19 @@ test('1 · a card that lacks something stays open, says what, and opens itself',
 test('2 · no card, and a card that counts, read as before', () => {
   assert.deepEqual([row(0, null).done, row(0, null).label], [false, 'Make your first service card']);
   assert.deepEqual([row(1, null).done, row(1, null).line], [true, 'Done']);
+});
+
+test('2b · while the basic setup holds the card page, the row says so and opens the details', () => {
+  const hold = { missing: ['maps_pin'], missingLabels: ['Company address'] };
+  for (const r of [row(1, { id: 'c1', unmet: ['cover'] }, hold), row(0, null, hold)]) {
+    assert.deepEqual([r.done, r.line], [false, 'Opens after your basic details']);
+    assert.match(r.href, /^\/vendor-dashboard\/profile#/);
+    assert.equal(pageIsHeld(r.href.split('#')[0]!, hold), false);
+  }
+  // While what the shop offers is missing, the cards are where it is set: they open.
+  assert.equal(row(1, { id: 'c1', unmet: ['cover'] }, { missing: ['services'], missingLabels: ['What you offer'] }).href, '/vendor-dashboard/services/c1');
+  assert.equal(row(1, null, hold).line, 'Done');
+  assert.match(readFileSync(fileURLToPath(new URL('../app/vendor-dashboard/page.tsx', import.meta.url)), 'utf8'), /pay: payoutReadiness, hold: setupHold \}/);
 });
 
 test('3 · which card is the one to finish', () => {

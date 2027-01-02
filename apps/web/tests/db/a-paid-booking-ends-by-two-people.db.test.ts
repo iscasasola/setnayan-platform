@@ -89,6 +89,12 @@ const ask = (line: string, why = 'We called it off') => v<R>(`SELECT public.book
 const answer = (id: string, yes: boolean, why: string | null = null) => v<R>(`SELECT public.booking_end_answer($1,$2,$3) AS v`, [id, yes, why]);
 const off = (fee: string) => v<R>(`SELECT public.booking_fee_confirm_booking_off($1) AS v`, [fee]);
 const notOff = (fee: string) => v<R>(`SELECT public.booking_fee_confirm_not_off($1) AS v`, [fee]);
+/** "Not off" on a refunded fee, then the admin's "Bill it again". */
+const notOffBilledAgain = async (fee: string) => {
+  assert.equal((await v<R>(`SELECT public.booking_fee_confirm_not_off($1, TRUE) AS v`, [fee])).result, 'refund_waits');
+  const r = await v<R>(`SELECT public.booking_fee_answer_given_back($1,'billed_again',(SELECT user_id FROM public.users ORDER BY created_at LIMIT 1)) AS v`, [fee]);
+  assert.equal(r.result, 'billed_again');
+};
 const settle = async (fee: string) => {
   await q(`UPDATE public.orders SET status = 'paid' WHERE service_key = 'vendor_booking_fee__' || $1::text`, [fee]);
   return v<R>(`SELECT public.booking_fee_settle_charge($1,'manual','t') AS v`, [fee]);
@@ -439,11 +445,19 @@ test('PAID WHILE HELD and refunded by the admin: the order says refunded, its pa
   // The one writer of bills leaves a refunded order as it is, so a fee due again could not be paid: the answer waits.
   await q(`SELECT public.booking_fee_upsert_vendor_order($1)`, [y.fee]);
   assert.equal(await order(y.fee), 'refunded');
+  // Without a word about a new bill nothing is due: the refund waits for its own answer (a-refunded-fee-gets-an-answer).
+  await db.exec('BEGIN');
+  assert.equal((await notOff(y.fee)).result, 'refund_waits');
+  assert.deepEqual([(await charge(y.fee)).status, await order(y.fee)], ['waived_import', 'refunded']);
+  await db.exec('ROLLBACK');
+  // A cancelled order has no refund to answer for: the answer is refused and changes nothing.
+  await q(`UPDATE public.orders SET status = 'cancelled' WHERE service_key = 'vendor_booking_fee__' || $1::text`, [y.fee]);
   const before = await charge(y.fee);
   assert.equal((await notOff(y.fee)).result, 'order_closed');
   assert.deepEqual(await charge(y.fee), before, 'an answer that was refused changed the bill');
+  await q(`UPDATE public.orders SET status = 'refunded' WHERE service_key = 'vendor_booking_fee__' || $1::text`, [y.fee]);
   // With a new bill, in one step: the old order keeps its payment and its refund, the new one can be paid.
-  assert.equal((await q<{ r: { result: string } }>(`SELECT public.booking_fee_confirm_not_off($1, TRUE) AS r`, [y.fee]))[0]!.r.result, 'due_again');
+  await notOffBilledAgain(y.fee);
   assert.deepEqual([await order(y.fee), (await charge(y.fee)).due_days], ['submitted', 7]);
   assert.equal(await v<string>(`SELECT o.status || ' ' || p.status AS v FROM public.orders o JOIN public.payments p USING (order_id) WHERE o.service_key = 'vendor_booking_fee_returned__' || $1::text`, [y.fee]), 'refunded matched');
   await settle(y.fee);
@@ -452,7 +466,7 @@ test('PAID WHILE HELD and refunded by the admin: the order says refunded, its pa
   await q(`UPDATE public.booking_fee_charges SET booking_ended_at = now(), off_check_at = now(), off_check_answer = NULL WHERE charge_id = $1`, [y.fee]);
   await q(`UPDATE public.orders SET status = 'refunded' WHERE service_key = 'vendor_booking_fee__' || $1::text`, [y.fee]);
   await q(`SELECT public.booking_fee_reverse_charge($1,'refunded')`, [y.fee]);
-  assert.equal((await q<{ r: { result: string } }>(`SELECT public.booking_fee_confirm_not_off($1, TRUE) AS r`, [y.fee]))[0]!.r.result, 'due_again');
+  await notOffBilledAgain(y.fee);
   assert.equal(await v<number>(`SELECT count(*)::int AS v FROM public.orders WHERE service_key = 'vendor_booking_fee_returned__' || $1::text`, [y.fee]), 2);
   // Whoever could read the orders reads all three.
   assert.equal(await as(y.owner, () => v<number>(`SELECT count(*)::int AS v FROM public.my_shops_fee_order_ids() x JOIN public.orders o ON o.order_id = x WHERE o.service_key LIKE '%' || $1::text`, [y.fee])), 3);
@@ -500,7 +514,7 @@ test('THE GIFT on a bill paid, given back and paid again on a new order reaches 
   await q(`UPDATE public.orders SET status = 'refunded' WHERE order_id = $1`, [first]);
   await q(`DELETE FROM public.papic_event_point_grants WHERE order_id = $1`, [first]);
   await q(`SELECT public.booking_fee_reverse_charge($1,'refunded')`, [b.fee]);
-  await q(`SELECT public.booking_fee_confirm_not_off($1, TRUE)`, [b.fee]);
+  await notOffBilledAgain(b.fee);
   assert.equal(await photos(), 0);
   await pay();
   // A late word about the old order brings nothing: it is not this bill's order any more.

@@ -1599,7 +1599,8 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
       "order_id",
       "reason",
       "proof_url",
-      "refund_amount_php"
+      "refund_amount_php",
+      "fee_choice"
     ],
     "refusedWhenEmpty": [
       "reason"

@@ -9,8 +9,8 @@
 #   issues no delete, so a SET NULL column still holds the subject uuid
 #   after an erasure request. "SET NULL" never means "erasure handled it".
 #
-# 354 single-column FKs onto auth.users / public.users
-# CASCADE=94  RESTRICT=1  SET NULL=259
+# 355 single-column FKs onto auth.users / public.users
+# CASCADE=94  RESTRICT=1  SET NULL=260
 #
 # FORMAT  <table>.<column>  <on delete>  <NOT NULL|nullable>  -> <parent>
 
@@ -43,6 +43,7 @@ blocked_users.blocker_user_id                             CASCADE      NOT NULL 
 booking_end_asks.asked_by                                 SET NULL     nullable  -> auth.users
 booking_end_asks.closed_by                                SET NULL     nullable  -> auth.users
 booking_end_asks.refused_by                               SET NULL     nullable  -> auth.users
+booking_fee_charges.given_back_choice_by                  SET NULL     nullable  -> users
 booking_fee_disputes.decided_by_user_id                   SET NULL     nullable  -> users
 booking_fee_disputes.opened_by_user_id                    SET NULL     nullable  -> users
 booking_fee_event_waivers.waived_by_user_id               SET NULL     nullable  -> users

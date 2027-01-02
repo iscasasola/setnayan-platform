@@ -42,7 +42,8 @@ export type PaletteKey =
   // the palette space — which the mood board, the 3D seating lab, the concept
   // PDF and the tour gallery all index by name — for a group that never wears
   // a uniform.
-  | Exclude<RoleGroup, 'other_roles' | 'couple' | 'vip_family' | 'honoree'>
+  // A debut's court and a christening's godparents are out too: they wear the guests' colours until the owner asks for its own.
+  | Exclude<RoleGroup, 'other_roles' | 'couple' | 'vip_family' | 'honoree' | 'debut_roses' | 'debut_candles' | 'debut_treasures' | 'debut_escorts' | 'godparents'>
   // Wedding-party SPLIT — specific role keys that fall back to wedding_party.
   | 'maid_of_honor'
   | 'best_man'
@@ -577,6 +578,8 @@ export function getPrimaryColor(
   // whose colour the couple picks directly. See the Exclude<> at PaletteKey.
   if (key === 'other_roles' || key === 'couple' || key === 'honoree')
     return undefined;
+  // A debut's court and the godparents have no palette of their own (see PaletteKey).
+  if (key === 'debut_roses' || key === 'debut_candles' || key === 'debut_treasures' || key === 'debut_escorts' || key === 'godparents') return undefined;
   // The guest-list role chip passes the ROLE GROUP; `vip_family` is the group
   // name for the parents/immediate-family cluster whose palette key was renamed
   // to `parents_immediate_family` in taxonomy v2 — normalize so the chip colors.

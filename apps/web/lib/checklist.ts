@@ -1234,6 +1234,7 @@ export const CHECKLIST_TASK_DOORS: Readonly<Record<string, TaskDoor>> = {
   debut_theme: moodBoard,
   debut_budget: budget,
   debut_guest_list: guests,
+  debut_court: guests,
   debut_venue: find('reception'),
   debut_catering: find('catering'),
   debut_photo: find('photo_video'),
@@ -1355,7 +1356,6 @@ export const CHECKLIST_TASK_NOTES: Readonly<Record<string, string>> = {
   claim_marriage_cert: 'Request it from PSA online or at a PSA outlet, about three weeks after.',
   name_change: 'Start with your PSA marriage certificate, then IDs, bank, SSS, PhilHealth, Pag-IBIG, passport.',
   // ── Debut ──
-  debut_court: 'Write your 18 of each, then tell every person their part early.',
   // ── Christening ──
   christ_parish: 'Visit the parish office to book the date and ask for its list.',
   christ_godparents: 'Ask each godparent early. Check what the parish needs from them.',

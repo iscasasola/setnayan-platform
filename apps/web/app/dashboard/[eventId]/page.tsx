@@ -896,6 +896,8 @@ export default async function EventHomePage({
   // viewer can actually read), and what is on this phone, each count only when READ.
   const doorCrew =
     (viewerMemberType === 'couple' || viewerMemberType === 'coordinator') && guestsMeasured && guests.length > 0;
+  // A part that isn't shared with this person is not on the phone either: its line stays out, never "0".
+  const notShared: Record<string, boolean> = { guests: todayRaw.closed.guests, seats: todayRaw.closed.seats, run: todayRaw.closed.schedule };
   const readyRows: ReadyRow[] = dayOfActive
     ? [
         { key: 'guests', label: 'Guest list', value: guestsMeasured ? formatCount(guests.length) : null, ok: guestsMeasured && guests.length > 0 },
@@ -912,7 +914,7 @@ export default async function EventHomePage({
           ok: !dayOfBlocksFailed && dayOfBlocks.length > 0,
         },
         ...(doorCrew ? [{ key: 'desk', label: 'Check-in desk', value: 'Ready', ok: true }] : []),
-      ]
+      ].filter((r) => !notShared[r.key])
     : [];
 
   const hasOverlays =

@@ -56,3 +56,11 @@ test('3 · one top slot per event page: Guests is the only page that draws its o
 test('4 · the full-screen plan has no line above it: its foot stays on the screen', () => {
   assert.match(SCREEN, /\{fullView \? null : \(\s*<div data-guests-notice-top="">/);
 });
+
+test('5 · a plan that is not shared says so under the pinned row, never behind it', () => {
+  assert.match(readFileSync('app/dashboard/[eventId]/_components/not-shared-with-you.tsx', 'utf8'), /<section [^>]*data-not-shared=""/);
+  assert.match(
+    readFileSync('app/dashboard/[eventId]/guests/_components/guests-screen.module.css', 'utf8'),
+    /\.fullSurface > \[data-not-shared\] \{\s*padding: calc\(var\(--gs-stick-h, 60px\) \+ 12px\) 16px 16px;/,
+  );
+});

@@ -225,6 +225,10 @@
      looks the same and nothing behind it shows. A background makes no stacking context: the plan's sheets still rise. */
   background: var(--gs-paper);
 }
+/* A part that isn't shared is words, not a plan: they start under the row that floats over this surface, inside the gutters. */
+.fullSurface > [data-not-shared] {
+  padding: calc(var(--gs-stick-h, 60px) + 12px) 16px 16px;
+}
 @media (max-width: 767px) {
   .fullSurface {
     margin-left: calc(-1 * var(--gs-left, 0px));

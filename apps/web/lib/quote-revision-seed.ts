@@ -22,7 +22,8 @@
  *
  * 🍽🚚 THE TWO ROWS OPEN WITH WHAT THAT QUOTE SAID (`ways`). A crew or transport charge is stored as a priced line; the
  * row that wrote it takes it back (`wayOfStoredLine`, the chat quote's own rule) and the line is not seeded, so it is
- * counted once. What the quote did not say is not chosen: "Included" and "not said" are both stored as no line.
+ * counted once. What the quote did not say is not chosen: quotes sent before "Included" had a line of
+ * its own said nothing of it either.
  *
  * 🚚 THE UNPRICED TRANSPORT (owner screenshot 17 Nov, "Debut 18"): "Transportation · Quoted after site check"
  * has NO amount, and a null amount otherwise seeds as a freebie — so a re-quote silently turned "we'll price it after

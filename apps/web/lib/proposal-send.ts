@@ -1,4 +1,5 @@
 import { NO_NEW_QUOTE, noNewQuoteOf } from '@/lib/no-new-quote-words';
+import { saysOnlyHow } from '@/lib/quote-line-price-words';
 import { ROLE_NOT_READ_TRY_AGAIN, clientMoneyAnswer } from '@/lib/vendor-role';
 import { heldPax } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
@@ -644,7 +645,8 @@ export async function sendCustomProposalCore(
   const eventId = thread.event_id;
 
   const sanitized = sanitizeCustomLineItems(input.lineItems);
-  if (sanitized.lineItems.length === 0) {
+  // "Crew meal · Included" alone is no quote: something must be quoted beside it.
+  if (sanitized.lineItems.every(saysOnlyHow)) {
     return { ok: false, code: 'failed', message: 'Add at least one line item before sending a quote.' };
   }
 

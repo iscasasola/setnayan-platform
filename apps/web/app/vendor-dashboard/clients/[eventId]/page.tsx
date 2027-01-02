@@ -197,7 +197,7 @@ import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } 
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole, shopListRefusal } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientOfThisShop, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole, shopListRefusal } from '@/lib/vendor-role';
 import { RoleNotRead } from '../../_components/role-not-read';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';

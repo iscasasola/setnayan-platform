@@ -5,7 +5,13 @@ import { memberChatName } from '@/lib/inquiry-routing.server';
 import { fetchVendorRoleNames } from '@/lib/vendor-team';
 import { roleNameOf } from '@/lib/vendor-duties';
 import { Lock } from 'lucide-react';
+import { RoleNotRead } from '../../../_components/role-not-read';
 import { PartNote, PartPage, PartPin, PartText } from '../../../_components/set-two/parts';
+
+/** What a client's page shows when `clientOfThisShop` didn't say "open": not read is said as that, a teammate's client as that. */
+export function ClientNotOpen({ door, eventId, vendorProfileId }: { door: 'not_theirs' | 'unread'; eventId: string; vendorProfileId: string }) {
+  return door === 'unread' ? <RoleNotRead /> : <NotYourClient eventId={eventId} vendorProfileId={vendorProfileId} />;
+}
 
 /**
  * A client of the shop that somebody else on the team works. The page says so and who can open it, and names nothing

@@ -121,8 +121,9 @@ test('2 · a sent quote opened and sent untouched is the same quote', () => {
 test('3 · nothing is invented: a new line is empty, a crew charge has no crew, and an unfinished part refuses', () => {
   assert.deepEqual({ ...newReceiptLine(), key: '' }, { key: '', label: '', pricePhp: 0, qty: 1, free: false, cardId: null, src: null });
   const d = receiptFromCards([{ id: 'c1', name: 'Lights', fromCentavos: 3_000_000 }]);
-  assert.deepEqual(d.crew, { mode: 'included', size: 0, perHeadPhp: 0 });
-  assert.deepEqual(d.transport, { mode: 'included', flatPhp: 0 });
+  // Cards that say nothing of the two: unchosen, never "Included" (lib/an-itemised-quote-says-what-the-card-says.test.ts).
+  assert.deepEqual(d.crew, { mode: null, size: 0, perHeadPhp: 0 });
+  assert.deepEqual(d.transport, { mode: null, flatPhp: 0 });
   assert.equal(d.discountPhp, 0);
   assert.equal(receiptRefusal(d, receiptMoney(d)), null);
   const crew = { ...d, crew: { mode: 'charge' as const, size: 0, perHeadPhp: 0 } };

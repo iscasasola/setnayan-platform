@@ -1092,6 +1092,7 @@ export default async function EventHomePage({
               }
               slug={(event as { slug?: string | null }).slug ?? null}
               summary={afterSummary}
+              toPay={todayRaw.money.now}
               storeShell={storeShell}
               guestsStillSee={pinHeldAfterTheDay(
                 (event as { launch_mode?: string | null }).launch_mode,

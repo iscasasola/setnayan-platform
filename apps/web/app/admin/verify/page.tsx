@@ -101,7 +101,10 @@ import {
   deadlineLabel,
   manilaDaysUntil,
   defaultPermitValidUntil,
+  manilaDateKey,
 } from '@/lib/verified-badge';
+import { LAST_YEARS_PERMIT, lastYearsPermitTaken } from '@/lib/papers-due';
+import { permitFiled } from '@/lib/paper-intake.server';
 import {
   grantVerificationBypass,
   revokeVerificationBypass,
@@ -120,6 +123,7 @@ import {
   type QrVerdict,
 } from '@/lib/verification-paper-read';
 import { manilaStampLabel } from '@/lib/admin/manila-stamp';
+import { NOT_READ_AUTOMATICALLY, paperNotRead } from '@/lib/paper-intake-shared';
 import { KeptForm } from '@/app/admin/_components/kept-form';
 export const metadata = { title: 'Verification queue · Admin' };
 
@@ -1077,7 +1081,7 @@ function ApplicationCard({
       {(application.status === 'pending_review' || application.status === 'in_review') &&
       application.vendor.verification_state === 'verified' &&
       application.vendor.renewalDueAt ? (
-        <RenewalDates dueAt={application.vendor.renewalDueAt} />
+        <RenewalDates dueAt={application.vendor.renewalDueAt} permitEndsOn={lastYearsPermitOf(application.doc_uploads, application.submitted_at)} />
       ) : null}
 
       <FreeBookingMatchNote match={freeBookingMatch} />
@@ -1172,6 +1176,15 @@ function ApplicationCard({
         );
       })()}
 
+      {(() => {
+        const unread = DOC_SLOTS.filter((s) => paperNotRead(application.doc_uploads?.[s.key])).map((s) => s.label);
+        return unread.length === 0 ? null : (
+          <p className="rounded-md border border-warn-300 bg-warn-50 px-3 py-2 text-xs font-medium text-warn-900" data-not-read="">
+            {NOT_READ_AUTOMATICALLY}: {unread.join(' · ')}. Open each one and check it by hand.
+          </p>
+        );
+      })()}
+
       {autoCheck ? <AutoCheckBlock auto={autoCheck} application={application} /> : null}
 
       <CheckResultsBlock checks={checks} />
@@ -1207,6 +1220,11 @@ function ApplicationCard({
                 />
                 <SlotDetail slotKey={slot.key} value={v} />
                 <SlotRead applicationId={application.application_id} slotKey={slot.key} value={v} />
+                {slot.key === 'mayors_permit' && lastYearsPermitOf(application.doc_uploads, application.submitted_at) ? (
+                  <p className="ml-7 text-sn-sm font-medium text-ink" data-last-years-permit="">
+                    {LAST_YEARS_PERMIT.team}
+                  </p>
+                ) : null}
               </li>
             );
           })}
@@ -1733,7 +1751,8 @@ function SlotRead({
   value: DocUpload;
 }) {
   if (!isReadableSlotKey(slotKey)) return null;
-  const r2Key = slotR2Key(value, slotKey);
+  // `value` is this paper's own entry; the finder takes the whole map, as the reader does.
+  const r2Key = slotR2Key({ [slotKey]: value }, slotKey);
   if (!r2Key) return null;
   const read = parsePaperRead(value);
   const pair = VERIFICATION_PAIRS.find((p) => p.slotKey === slotKey);
@@ -1763,7 +1782,9 @@ function SlotRead({
         <span className="font-medium text-ink">
           {read
             ? (read.readAs ?? 'The words on this paper were not read — open it and check.')
-            : 'Nobody has read this paper yet.'}
+            : paperNotRead(value)
+              ? `${NOT_READ_AUTOMATICALLY}. Open it and check it by hand.`
+              : 'Nobody has read this paper yet.'}
         </span>
         <form action={openApplicationDocument} className="ml-auto">
           <input type="hidden" name="application_id" value={applicationId} />
@@ -1947,6 +1968,13 @@ function PaperQrLine({ verdict }: { verdict: QrVerdict }) {
   );
 }
 
+/** The printed day of last year's permit when it is taken all the same (`lastYearsPermitTaken`), else null. */
+function lastYearsPermitOf(docUploads: unknown, submittedAt: string | null): string | null {
+  const { endsOn, sentOn } = permitFiled(docUploads, submittedAt);
+  const today = manilaDateKey(new Date());
+  return lastYearsPermitTaken(endsOn, { sentOn: sentOn ?? today, today }) ? endsOn : null;
+}
+
 /** What every grant does to the shop, said the same way wherever it is offered. */
 const GRANT_CONSEQUENCE =
   'Approving flips this supplier to Verified — their public listing goes live, the verified badge appears, Pro/Ultra unlock, and they are notified.';
@@ -1985,6 +2013,8 @@ function ActionRow({
   const approveMessage = grantDialogMessage(checks);
   // 📄 Offered, never written: the reviewer types the date themselves.
   const permitReadExpiry = parsePaperRead(application.doc_uploads?.mayors_permit)?.expiresOn ?? null;
+  // 🗓 Last year's permit, sent in time: its own day is filled in, and the badge's day is this year's 30 March.
+  const lastYears = lastYearsPermitOf(application.doc_uploads, application.submitted_at);
   const isPendingOrReview =
     application.status === 'pending_review' ||
     application.status === 'in_review';
@@ -2041,12 +2071,12 @@ function ActionRow({
             </p>
           ) : null}
           <label className="flex items-center gap-2 text-xs text-ink/70">
-            <span>Mayor&rsquo;s Permit valid until (as printed) · recorded — the badge renews on {deadlineLabel(deadlineAtApproval(new Date()))}</span>
+            <span>Mayor&rsquo;s Permit valid until (as printed) · recorded — the badge renews on {deadlineLabel(deadlineAtApproval(new Date(), lastYears))}</span>
             <input
               type="date"
               name="permit_valid_until"
-              defaultValue={defaultPermitValidUntil()}
-              title={`Recorded with the approval. Every verified shop renews on 30 March of the next year: reminded ${BADGE_REMINDER_DAYS} days before, and the Verified badge comes off that day if the papers are not renewed (the shop stays listed and bookable).`}
+              defaultValue={lastYears ?? defaultPermitValidUntil()}
+              title={`Recorded with the approval. Every verified shop renews on 30 March of the next year (of this year, when it is approved on last year’s permit): reminded ${BADGE_REMINDER_DAYS} days before, and the Verified badge comes off that day if the papers are not renewed (the shop stays listed and bookable).`}
               className="h-9 rounded-md border border-ink/20 bg-white px-2 text-xs text-ink"
             />
           </label>
@@ -2475,7 +2505,7 @@ function VouchControls({
  * A renewal's two days, on its card: the one the shop's approval runs to, and the one an Approve gives. The queue stays
  * first come, first served (the shop is told its place in it, `lib/verify-queue.ts`), so a near day is marked here.
  */
-function RenewalDates({ dueAt }: { dueAt: string }) {
+function RenewalDates({ dueAt, permitEndsOn }: { dueAt: string; permitEndsOn: string | null }) {
   const dueMs = Date.parse(dueAt);
   if (!Number.isFinite(dueMs)) return null;
   const now = new Date();
@@ -2492,7 +2522,7 @@ function RenewalDates({ dueAt }: { dueAt: string }) {
       <span>
         {past ? 'Was approved until' : 'Approved until'} {deadlineLabel(dueAt)}
       </span>
-      <span>Approve: verified until {deadlineLabel(deadlineAtApproval(now))}</span>
+      <span>Approve: verified until {deadlineLabel(deadlineAtApproval(now, permitEndsOn))}</span>
     </p>
   );
 }

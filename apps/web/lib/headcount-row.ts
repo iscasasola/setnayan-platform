@@ -26,8 +26,17 @@ export function headcountOpenLine(): string {
 }
 export function headcountLockedLine(heads: number | null): string {
   return heads
-    ? `Locked at ${heads} heads. Your suppliers price for it; guests can no longer reply.`
+    ? `Locked at ${heads} heads. Guests can no longer reply.`
     : 'Locked. Guests can no longer reply.';
+}
+/**
+ * 🔢 WHY THE NUMBER IS BIGGER THAN WHO SAID YES. The list locks at the bigger of the two: the guest count the hosts planned,
+ * or who is coming (`finalizeGuestList`, lib/pax.ts). When the plan set it, the card and the confirm say so in one line —
+ * "Lock at 40 heads?" over 15 yeses gave no reason. Null when the list itself set the number, or the yeses were not read.
+ */
+export function plannedCountLine(v: { heads: number | null; attending: number | null; planned: number | null }): string | null {
+  if (v.heads === null || v.attending === null || v.heads !== v.planned || v.heads <= v.attending) return null;
+  return `${v.attending} said yes. You planned ${v.heads}, and the list locks at the bigger number.`;
 }
 export const FINALIZE_NOW_LABEL = 'Lock guest list';
 
@@ -43,3 +52,6 @@ export const FINALIZE_SHEET = {
 
 /** The hosts' way back (owner 2026-10-07) — on the locked row, for the event's hosts only. */
 export const REOPEN_LABEL = 'Unlock guest list';
+
+/** Under that line, and only where it is true (`lockMovesNoPrice`). */
+export const LOCK_MOVES_NO_PRICE = 'Locking doesn’t change any price.';

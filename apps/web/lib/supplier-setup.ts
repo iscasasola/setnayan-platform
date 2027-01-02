@@ -30,10 +30,13 @@ import type { FirstStepsRail } from '@/lib/vendor-first-steps';
 import type { TourKey } from '@/lib/tours';
 import { DETAILS_CHECKLIST_KEYS } from '@/lib/supplier-details';
 import { formatCount } from '@/lib/format-number';
+import { routes } from '@/lib/routes';
 import { REQUIRED_DOC_COUNT } from '@/lib/vendor-verification';
 import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
 import type { TodayRowIcon } from '@/lib/supplier-today';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
+import { pageIsHeld, type BasicSetupHold } from '@/lib/basic-setup-gate';
+import { toFinishWords, type PublishRequirement } from '@/lib/service-publish-gate';
 
 /** At least this many service cards per service (owner 2026-10-28). */
 export const CARDS_PER_SERVICE = 3;
@@ -48,6 +51,19 @@ export type SetupCard = {
   title: string | null;
   pricePhp: number | null;
 };
+
+/**
+ * The card to finish: none of the shop's cards is on its page, and not one of them is complete. A complete card the
+ * shop keeps off its page still counts as made. `unmet` null = what it lacks could not be read: it opens, unnamed.
+ */
+export type UnfinishedCard = { id: string; unmet: readonly PublishRequirement[] | null };
+
+/** The one closest to done (the fewest things left); null when a card is live or complete, or there is none. */
+export function cardToFinish(cards: readonly { id: string; live: boolean; unmet: readonly PublishRequirement[] | null }[]): UnfinishedCard | null {
+  if (cards.some((c) => c.live || c.unmet?.length === 0)) return null;
+  const first = [...cards].sort((a, b) => (a.unmet?.length ?? 9) - (b.unmet?.length ?? 9))[0];
+  return first ? { id: first.id, unmet: first.unmet } : null;
+}
 
 export type OfferService = {
   service: string;
@@ -239,7 +255,7 @@ export function assembleSetup(input: SetupInput): SetupView {
       // The prototype's line: the name and the page address it became.
       line:
         [input.shopName?.trim() || null, input.slug ? `setnayan.com/${input.slug}` : null].filter(Boolean).join(' · ') ||
-        'What couples call you',
+        'What clients call you',
       done: allIn(input.checklist, NAME_KEYS),
       badge: null,
     },
@@ -388,11 +404,18 @@ export function todaySetupRows(i: {
   alertsOn: boolean | null;
   /** Can a couple see a way to pay this shop (`readSupplierPayoutReadiness`)? Not read keeps the row open. */
   pay: PayoutReadiness;
+  /** What the shop's basic setup still holds (`shopSetupHold`): a row never opens a page that waits for it. */
+  hold?: BasicSetupHold | null;
 }): TodaySetupRow[] {
   const step = (k: string) => i.rail.steps.find((s) => s.key === k) ?? null;
   const missing = i.checklist.filter((c) => !c.ok && c.key !== 'logo');
   const logo = i.checklist.find((c) => c.key === 'logo');
   const docs = step('documents');
+  const unfinished = i.rail.unfinishedCard ?? null;
+  const cardHref = unfinished ? routes.vendorDashboard.serviceCard(unfinished.id) : SETUP_ROW_HREF.card;
+  const cardDone = i.rail.serviceCount > 0 && !unfinished;
+  const cardWaits = !cardDone && pageIsHeld(cardHref, i.hold ?? null);
+  const detailsHref = `${routes.vendorDashboard.profile()}#${detailsFoldOf(missing[0]?.key ?? 'business_name')}`;
   const docsSent = docs?.state === 'waiting';
   // The rail's own word for papers sent back (`buildFirstStepsRail`: rejected → "Send them again").
   const docsBack = docs?.state !== 'done' && !docsSent && docs?.cta === 'Send them again';
@@ -402,26 +425,26 @@ export function todaySetupRows(i: {
       key: 'setup-details',
       label: 'Finish your details',
       line: missing.length === 0 ? 'Done' : `Left: ${(missing[0]?.label ?? '').toLowerCase()}${missing.length > 1 ? ` and ${formatCount(missing.length - 1)} more` : ''}`,
-      href: `/vendor-dashboard/profile#${detailsFoldOf(missing[0]?.key ?? 'business_name')}`,
+      href: detailsHref,
       icon: 'shop',
       done: missing.length === 0,
       optional: false,
     },
-    { key: 'setup-logo', label: 'Add your logo', line: logo?.ok ? 'Done' : 'Couples see it on your page', href: SETUP_ROW_HREF.logo, icon: 'image', done: Boolean(logo?.ok), optional: false },
+    { key: 'setup-logo', label: 'Add your logo', line: logo?.ok ? 'Done' : 'Clients see it on your page', href: SETUP_ROW_HREF.logo, icon: 'image', done: Boolean(logo?.ok), optional: false },
     {
       key: 'setup-card',
-      label: 'Make your first service card',
-      line: i.rail.serviceCount > 0 ? 'Done' : 'Pick a service, a price and one photo',
-      href: SETUP_ROW_HREF.card,
+      label: unfinished ? 'Finish your first service card' : 'Make your first service card',
+      line: cardWaits ? 'Opens after your basic details' : unfinished ? toFinishWords(unfinished.unmet ?? []) || 'Open it to see what is left' : i.rail.serviceCount > 0 ? 'Done' : 'Pick a service, a price and one photo',
+      href: cardWaits ? detailsHref : cardHref,
       icon: 'tag',
-      done: i.rail.serviceCount > 0,
+      done: cardDone,
       optional: false,
     },
     {
       key: 'setup-papers',
       // Owner 2 Dec 2026, "it is now 4 documents": the count is read from the required list, never typed.
       label: `Send your ${formatCount(REQUIRED_DOC_COUNT)} documents`,
-      line: docs?.state === 'done' ? 'Done' : docsSent ? 'Sent · we’re checking them' : docsBack ? 'Sent back · fix and send again' : 'Then wait for our check',
+      line: docs?.state === 'done' ? 'Done' : docsSent ? 'Sent · we’re checking them' : docsBack ? 'Sent back · fix and send again' : i.rail.papers && i.rail.papers.in > 0 && i.rail.papers.in < i.rail.papers.of ? `${formatCount(i.rail.papers.in)} of ${formatCount(i.rail.papers.of)} in · then our check` : 'Then wait for our check',
       href: SETUP_ROW_HREF.papers,
       icon: 'file',
       done: docs?.state === 'done' || docsSent,

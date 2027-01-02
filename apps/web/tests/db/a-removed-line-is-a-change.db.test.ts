@@ -225,7 +225,7 @@ test('after a confirmed payment the removal is refused with the floor, and nothi
   const { data: quoted } = await client(w.couple).rpc('paid_quote_floor_centavos', { p_event_id: w.event, p_vendor_profile_id: shop });
   assert.equal(quoted, null);
   const answer = await money(w, 80_000, 70_000);
-  assert.deepEqual(answer, { ok: false, error: "Can't go below ₱80,000 — what you paid for. To swap this for something else, ask the supplier in your chat." });
+  assert.deepEqual(answer, { ok: false, error: "Can't go below ₱80,000, the price you agreed, because a payment is already confirmed. To swap this for something else, ask the supplier in your chat." });
   assert.equal((await read(w)).now, 80_000);
   assert.equal((await fees(w))[0]!.base, 80_000);
 });
@@ -271,7 +271,7 @@ test('every refusal is said in words, and an error says that nothing was changed
     }
     const below = await answers({ status: 'below_floor', floor_centavos: 7_000_000 });
     assert.ok(!below.ok);
-    assert.match(below.error, /^Can't go below ₱70,000 — what you paid for\. To swap this/);
+    assert.match(below.error, /^Can't go below ₱70,000, the price you agreed, because a payment is already confirmed\. To swap this/);
     const failed = await answers(null, { message: 'connection lost' });
     assert.deepEqual(failed, { ok: false, error: 'We couldn’t remove this line, so nothing was changed. Try again.' });
   } finally {

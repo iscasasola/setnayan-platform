@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { customerCardHref } from '@/lib/upcoming-schedule-door';
-import { estimatedText, priceDueText } from '@/lib/price-summary';
+import { ESTIMATED, priceDueText } from '@/lib/price-summary';
 import { paidOfWords, type QuotePlanLine } from '@/lib/quote-top-lines';
 import { usePickedNav } from './picked-client-nav';
 
@@ -46,7 +46,7 @@ export function QuoteTopLines({
             <span className="min-w-0 flex-1 text-[15px] font-semibold text-ink" data-quote-paid={`${plan.paid}/${plan.total}`}>
               {paidOfWords(plan)}
             </span>
-            {plan.nextDue ? <span className="flex-none text-[13px] font-semibold text-sn-accent">{plan.estimated ? estimatedText(plan.nextDue) : `Next due ${priceDueText(plan.nextDue)}`}</span> : null}
+            {plan.nextDue ? <span className="flex-none text-[13px] font-semibold text-sn-accent">{plan.estimated ? ESTIMATED : `Next due ${priceDueText(plan.nextDue)}`}</span> : null}
             <ChevronRight aria-hidden className="h-4 w-4 flex-none text-ink/70" />
           </>,
         )

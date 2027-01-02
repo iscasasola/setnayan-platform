@@ -21,6 +21,7 @@ import { bookingFeeJoinDisclosure } from '@/lib/booking-fee-disclosure';
 import { getOAuthGate, isStoreShellRequest } from '@/lib/request-platform';
 import { OAUTH_FLAGS } from '@/app/_components/oauth-button-row';
 import { readClaimDoor } from '@/lib/claim-door.server';
+import { isEmailVerificationRequired } from '@/lib/email-verification';
 import { claimDoorHref } from '@/lib/claim-door';
 import { declineVendorInviteByToken } from '@/lib/vendor-invite-actions';
 import { ClaimDoor } from './_components/claim-door';
@@ -275,6 +276,7 @@ async function OpenShopStreamed({
         startOnEmail={way === 'email'}
         taken={taken === '1'}
         sentTo={sentTo}
+        mailsALink={isEmailVerificationRequired()}
       />
     );
   }

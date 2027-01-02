@@ -7,9 +7,9 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2272
+# ledger: 2283
 # tables: 605
-# columns: 7166
+# columns: 7168
 # notnull: 4296
 [ledger]
 20260512000000
@@ -2270,20 +2270,31 @@
 20271417500470
 20271417500471
 20271417500472
+20271417500473
+20271417500474
 20271417500477
+20271417500479
 20271417500480
 20271417500481
 20271417500482
 20271417500483
 20271417500484
 20271417500485
+20271417500486
 20271417500487
 20271417500488
 20271417500489
 20271417500490
+20271417500491
+20271417500492
+20271417500493
 20271417500495
+20271417500496
 20271417500498
 20271417500499
+20271418196719
+20271418528021
+20271419151453
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -3473,6 +3484,7 @@ event_checklist_items.source_href
 event_checklist_items.status
 event_checklist_items.template_key
 event_checklist_items.title
+event_checklist_items.unticked_at
 event_colour_changes.actor_kind
 event_colour_changes.actor_label
 event_colour_changes.actor_user_id
@@ -7889,6 +7901,7 @@ vendor_correction_requests.field_key
 vendor_correction_requests.id
 vendor_correction_requests.note
 vendor_correction_requests.public_id
+vendor_correction_requests.requested_by
 vendor_correction_requests.requested_value
 vendor_correction_requests.resolved_at
 vendor_correction_requests.resolved_by

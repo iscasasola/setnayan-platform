@@ -17,6 +17,8 @@ import { eventWordsFromProfile } from '@/app/[slug]/_lib/event-words';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
+import { figureWithoutSuppliers } from '@/lib/budget-page-view';
+import { SUPPLIERS_NOT_SHARED } from '@/lib/budget-tile-committed';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { isDelegateWithoutArea } from '@/lib/event-viewer';
 import { everyPartIsSavedOff } from '@/lib/delegate-areas';
@@ -907,7 +909,15 @@ export default async function EventDetailsPage({
             ) : (
               <>
                 <Row fact="budget-target" label="Target" value={money ? targetWords : COULD_NOT_LOAD} />
-                {money ? (
+                {money && budgetAccess.suppliersClosed ? (
+                  <>
+                    {(['agreed', 'paid', 'owed'] as const).map((k) => {
+                      const php = figureWithoutSuppliers(money[k]);
+                      return php === null ? null : <Row key={k} label={{ agreed: 'Agreed', paid: 'Paid', owed: 'Still owed' }[k]} value={formatPhp(php)} />;
+                    })}
+                    <Row label="Suppliers" value={SUPPLIERS_NOT_SHARED} />
+                  </>
+                ) : money ? (
                   <>
                     <Row label="Agreed" value={formatPhp(money.agreed)} hint={lockedSuppliers.length > 0 ? `with ${lockedSuppliers.length} booked supplier${lockedSuppliers.length === 1 ? '' : 's'}` : null} />
                     <Row label="Paid" value={formatPhp(money.paid)} />

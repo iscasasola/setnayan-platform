@@ -235,7 +235,7 @@ export function howToUseLines(input: {
 }): string[] {
   // Frame 6 — on the day: the door, then the table.
   if (input.seatDay) {
-    return ['Show this at the door.', input.table ? `Find ${input.table} in the reception.` : 'Your seat shows on it once you’re placed.'];
+    return ['Show this at the door.', input.table ? `Find ${input.table} at the venue.` : 'Your seat shows on it once you’re placed.'];
   }
   // Frame 3 — before the day: three lines, the seat promised for the day.
   return [

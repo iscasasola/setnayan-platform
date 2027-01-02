@@ -158,10 +158,10 @@ export const INVITED_TO_FILTER_PARTS: readonly { key: InvitedToBlock; label: str
  * The ⇅ menu for one view, in the prototype's order: Show, then Group by (List · Map), then Sort (List). The keys are
  * `show:<key>`, `group:<key>`, `sort:<key>` — `applyGuestsFilterPick` reads them back.
  */
-export function guestsFilterOptions(view: GuestsView, f: GuestsFilter, opts: { hasSides: boolean; seats?: boolean }): GuestsFilterOption[] {
+export function guestsFilterOptions(view: GuestsView, f: GuestsFilter, opts: { hasSides: boolean; seats?: boolean; finished?: boolean }): GuestsFilterOption[] {
   const out: GuestsFilterOption[] = GUESTS_SHOW.filter((s) => s.key !== 'noseat' || opts.seats).map((s) => ({
     key: `show:${s.key}`,
-    label: s.label,
+    label: s.key === 'toinvite' ? guestStatusOption('toinvite', opts.finished) : s.label,
     group: 'Show',
     on: (f.show ?? 'all') === s.key,
   }));

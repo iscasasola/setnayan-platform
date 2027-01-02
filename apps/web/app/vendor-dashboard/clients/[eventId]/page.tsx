@@ -116,6 +116,7 @@ import {
 } from '@/lib/vendor-proposals';
 import { cancelledQuoteIdsInLists } from '@/lib/cancelled-quote-lists.server';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
+import { callTimeStillAhead } from '@/lib/call-time-still-ahead';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
 import { runOfShowIsOver, type RunOfShowBlock } from '@/lib/run-of-show';
@@ -4645,7 +4646,7 @@ function ScheduleTab(props: {
     changeFloor,
     search,
   } = props;
-  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
+  const changeRefused = floorFlagWords(search.change_order, 'ask') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept');
 
   // PRE-AGREEMENT (an inquiry, a shortlist row, or an outstanding ask). The
   // run-of-show itself is theirs from first contact (owner, 2026-09-20 —
@@ -4718,14 +4719,14 @@ function ScheduleTab(props: {
           </div>
         ) : null}
 
-        {callTime && !callTimeAlreadyRequested && !supplierPart.timesBy ? (
+        {callTime && !callTimeAlreadyRequested && !supplierPart.timesBy && callTimeStillAhead(callTime.call_time) ? (
           <div className="mt-3 rounded-xl border border-terracotta/30 bg-terracotta/5 px-3 py-2.5">
             <p className="text-sm">
               <span className="font-semibold">Suggested call time · {fmtTime(callTime.call_time)}</span>{' '}
               <span className="text-ink/65">
                 — {callTime.lead_minutes / 60} hr setup before {callTime.anchor_label} (
                 {fmtTime(callTime.anchor_start_at)}). A rule-of-thumb, not a booking — confirm with
-                your couple.
+                the hosts.
               </span>
             </p>
             {/* The one door also answers the Schedule view's sheets in words (`quiet=1`); this form never sends that, so it
@@ -4991,7 +4992,7 @@ function ScheduleTab(props: {
                   />
                 </label>
               </div>
-              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor, 'shop')}</p> : null}
+              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor)}</p> : null}
               <label className="block text-xs font-medium text-ink/70">
                 Due date <span className="text-ink/40">(optional)</span>
                 <input

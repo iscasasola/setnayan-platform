@@ -2,8 +2,9 @@
  * paper-intake-shared.ts — what the supplier's screen and the server intake share, kept free of `node:crypto` so a
  * client component can import it: the tries number, and THE ONE ANSWER TO "WHERE DOES THIS PAPER STAND?".
  */
-import type { IntakeOutcome, IntakeReport } from '@/lib/paper-intake';
+import type { IntakeOutcome, IntakeReport, IntakeSlot } from '@/lib/paper-intake';
 import { formatCount } from '@/lib/format-number';
+import { manilaDayOf } from '@/lib/papers-due';
 import { isRecognisedRead } from '@/lib/paper-recognised';
 import type { ModelPaperRead } from '@/lib/verification-paper-read';
 
@@ -66,6 +67,14 @@ export type PaperStateView = {
 export const PERSON_CHECKS_PAPER = 'A person at Setnayan is checking this paper';
 // W1-B35 (18 Nov 2026): ONE line for a kept paper, before it is sent — owner's own words.
 export const PERSON_WILL_CHECK_PAPER = 'Kept for a person to check. Send your papers when ready.';
+
+/** 📥 A paper the shop sent while our reader was away: filed, and read by nobody yet. The team's word for it. */
+export const NOT_READ_AUTOMATICALLY = 'Not read automatically';
+
+export function paperNotRead(raw: unknown): boolean {
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { r2_key?: unknown; not_read?: unknown; manual?: unknown }) : null;
+  return typeof s?.r2_key === 'string' && s.not_read === true && s.manual !== true;
+}
 
 /** W1-B34: how the intake starts its word on a paper it KEPT but did not recognise — drawn under the row as the why. */
 export const NOT_RECOGNISED_PREFIX = 'Not recognised — ';
@@ -172,4 +181,17 @@ export function sawLine(saw: string | null | undefined): string | null {
   // "A DTI certificate…" → "a DTI certificate…"; a name ("ICASA ENTERPRISE") keeps its capitals.
   const said = /^(?:A|An|The)\b/.test(rest) ? `${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : rest;
   return `We read this as ${said}.`;
+}
+
+/**
+ * The filed permit as its checks need it: the last day printed on it (read, or typed after three tries) and the Manila
+ * day the shop sent it. Hand it a slot opened through its seal. A paper with no day of its own uses the day the papers
+ * were sent in.
+ */
+export function permitOnFile(slot: IntakeSlot | null, submittedAt: string | null = null): { endsOn: string | null; sentOn: string | null } {
+  const typed = slot?.typed?.valid_until?.trim() ?? '';
+  return {
+    endsOn: slot?.evidence?.model?.expirationDate ?? (/^\d{4}-\d{2}-\d{2}$/.test(typed) ? typed : null),
+    sentOn: manilaDayOf(slot?.evidence?.sent_at ?? slot?.evidence?.read_at) ?? manilaDayOf(submittedAt),
+  };
 }

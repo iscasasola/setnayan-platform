@@ -27,6 +27,7 @@ import { CardBadgeCongratsMount } from './_components/card-badge-congrats-mount'
 import { readCardBadgeCongrats } from '@/lib/card-badges.server';
 import { parseCardBadgeCongratsParam } from '@/lib/card-badges';
 import { ClaimWaitLines } from './_components/claim-wait-lines';
+import { shopSetupHold, clientEventWaits, setupLeftInWords } from '@/lib/basic-setup-gate';
 import { readClaimWaits } from '@/lib/claim-access-wait.server';
 import { PapersRenewalLine } from './_components/papers-renewal-line';
 import { UnheldDaysOnToday } from './_components/unheld-day-lines';
@@ -69,6 +70,7 @@ import { buildTodayV2 } from './_components/today-v2-assemble';
 import { readFairSweep } from '@/lib/fair-presentation-sweep.server';
 import { todayHealthRows } from '@/lib/supplier-today-v2';
 import { todaySetupRows } from '@/lib/supplier-setup';
+import { PapersWaitLine } from './_components/papers-wait-line';
 import { SHOP_FEE_PAYER } from '@/lib/shop-money-people';
 import { RoleNotRead } from './_components/role-not-read';
 import { shopFeePayer } from '@/lib/shop-money-people.server';
@@ -408,6 +410,15 @@ export default async function VendorOverviewPage({
   const findabilityBanner = findabilityNotice(findability);
   const firstCategory = (profile.services ?? [])[0] as string | undefined;
   const checklist = businessProfileChecklist(profile);
+  // 🚪 A client let them in, and their event still waits for the basics: Today names it with what is left — by the
+  // layout's own rule (`shopSetupHold`) and for the person's real role, never a second one.
+  const setupHold = shopSetupHold({
+    measured: !profile.legacy_read && shopRow !== null,
+    canManage: canManageVendor(vendorRole),
+    verificationState: shopRow?.verified ? 'verified' : null,
+    publicVisibility: profile.public_visibility,
+    checklist,
+  });
 
   // 🧩 ONE ASSEMBLY (`lib/supplier-today-view.ts`) for the desk rows and the bills — the dev lab draws the same.
   const renderNow = Date.now();
@@ -519,7 +530,7 @@ export default async function VendorOverviewPage({
     newAsks: data.newAsks ?? 0,
     health: todayHealthRows({ fair: fair?.items ?? null, couplePhotosWaiting: couplePhotos, noCover: v2r?.noCover ?? null }),
     healthUnread: [...(fair ? fair.unread : ['your shop names']), ...(couplePhotos === null ? ['the photos clients shared'] : []), ...(v2r && !v2r.coversUnread ? [] : ['your card photos'])],
-    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn, pay: payoutReadiness }) : null,
+    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn, pay: payoutReadiness, hold: setupHold }) : null,
   });
 
   return (
@@ -530,7 +541,8 @@ export default async function VendorOverviewPage({
           waiting, which services stay on, the papers renewal. Each draws nothing when there is nothing to say. */}
       <GiftReturnBanner className="mb-3" />
       <SetnayanShopGiftLines read={await shopGiftsP} now={renderNow} />
-      <ClaimWaitLines read={await claimWaitsP} />
+      <ClaimWaitLines read={await claimWaitsP} left={setupHold && clientEventWaits(setupHold) ? setupLeftInWords(setupHold) : null} />
+      <PapersWaitLine rail={firstSteps} />
       <StayOnTodayLine supabase={supabase} vendorProfileId={vendorProfileId} />
       <PapersRenewalLine supabase={supabase} vendorProfileId={vendorProfileId} />
       <Suspense fallback={null}>

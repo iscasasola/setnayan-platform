@@ -334,3 +334,8 @@ html.dark:has([data-supplier-look]) .fd {
   --fd-warm-ink: #f9d595;
   --fd-warm-line: rgb(242 169 59 / 0.3);
 }
+
+/* "Which paper is it?" — its panel has the secondary button's own colour, so the buttons on it take the page's white. */
+html:has([data-supplier-look]) [data-paper-which] {
+  --sn-btn-secondary-bg: var(--m-paper);
+}

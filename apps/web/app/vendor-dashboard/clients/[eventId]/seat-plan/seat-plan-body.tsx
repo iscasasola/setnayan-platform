@@ -30,6 +30,7 @@ const MEAL_LABELS: Record<string, string> = {
   vegan: 'Vegan',
   kids: 'Kids',
   no_preference: 'No pref.',
+  unspecified: 'Not specified yet',
 };
 
 /** ⏱ A schedule time is the venue wall clock — read its digits, never re-zone. */
@@ -446,6 +447,14 @@ export function SeatPlanReadFailed({ eventId, eventName }: { eventId: string; ev
   return (
     <TheirEventPart column={COLUMN} mark="seat-plan" route={ROUTE} eventId={eventId} eventName={eventName} title="Seats">
       <ReadFailedBody mark="seat-plan">We couldn&rsquo;t load the hosts&rsquo; floor plan right now.</ReadFailedBody>
+    </TheirEventPart>
+  );
+}
+/** The hosts haven't shared the seats yet: the page stays where it is and says so. */
+export function SeatPlanNotShared({ eventId, eventName }: { eventId: string; eventName: string | null }) {
+  return (
+    <TheirEventPart column={COLUMN} mark="seat-plan" route={ROUTE} eventId={eventId} eventName={eventName} title="Seats">
+      <PartText>The hosts haven&rsquo;t shared the seats yet. They show here once they do.</PartText>
     </TheirEventPart>
   );
 }

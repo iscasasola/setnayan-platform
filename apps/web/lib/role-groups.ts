@@ -25,6 +25,13 @@ export type RoleGroup =
   | 'secondary_sponsors'
   | 'bearers_flower_girl'
   | 'officiants'
+  // 🌹 A debut's court — one heading each, only ever on a debut.
+  | 'debut_roses'
+  | 'debut_candles'
+  | 'debut_treasures'
+  | 'debut_escorts'
+  // 🕯 A christening's ninong and ninang.
+  | 'godparents'
   | 'other_roles';
 
 export const ROLE_GROUP_LABELS: Record<RoleGroup, string> = {
@@ -42,6 +49,11 @@ export const ROLE_GROUP_LABELS: Record<RoleGroup, string> = {
   secondary_sponsors: 'Secondary Sponsors',
   bearers_flower_girl: 'Bearers & Flower Girl',
   officiants: 'Officiants & Readers',
+  debut_roses: '18 Roses',
+  debut_candles: '18 Candles',
+  debut_treasures: '18 Treasures',
+  debut_escorts: 'Escort',
+  godparents: 'Godparents',
   other_roles: 'Other roles',
 };
 
@@ -99,6 +111,12 @@ const ROLE_TO_GROUP: Record<GuestRole, RoleGroup | 'guest'> = {
   witness: 'muslim_principals',
   imam: 'muslim_principals',
   wakil: 'muslim_principals',
+  debut_rose: 'debut_roses',
+  debut_candle: 'debut_candles',
+  debut_treasure: 'debut_treasures',
+  debut_escort: 'debut_escorts',
+  ninong: 'godparents',
+  ninang: 'godparents',
 };
 
 /**
@@ -199,7 +217,8 @@ export function sectionHeadingInTheirWords(label: string, names?: RoleNames | nu
 }
 
 export function roleGroupOf(role: GuestRole): RoleGroup | 'guest' {
-  return ROLE_TO_GROUP[role];
+  // A role this copy of the app does not know yet is one of the "Other roles", never in a group that is not there.
+  return (ROLE_TO_GROUP as Record<string, RoleGroup | 'guest' | undefined>)[role] ?? 'other_roles';
 }
 
 // Curated wedding-importance order, most → least important (owner directive
@@ -269,6 +288,13 @@ export const ROLE_IMPORTANCE: readonly GuestRole[] = [
   'officiant',
   'reader_lector',
   'soloist_musician',
+  // 🌹 A debut's court — the Escort stands beside the debutante, then the eighteens in the order they are called.
+  'debut_escort',
+  'debut_rose',
+  'debut_candle',
+  'debut_treasure',
+  'ninong',
+  'ninang',
   // Generic (non-wedding) roles — iteration 0053 Phase 2. Inserted BEFORE
   // 'guest' so host/vip/family/helper rank above a plain guest for non-wedding
   // events. Every wedding role keeps its index (0–22), so wedding importance
@@ -372,6 +398,11 @@ export const ROSTER_ROLE_ORDER: readonly (RoleGroup | 'guest' | 'honour_attendan
   'secondary_sponsors',
   'bearers_flower_girl',
   'officiants',
+  'debut_escorts',
+  'debut_roses',
+  'debut_candles',
+  'debut_treasures',
+  'godparents',
   'guest',
 ];
 
@@ -406,6 +437,11 @@ export const ROLE_GROUP_CHIP: Record<RoleGroup | 'guest', string> = {
   secondary_sponsors: 'bg-warn-100 text-warn-900 ring-1 ring-warn-200',
   bearers_flower_girl: 'bg-success-100 text-success-800 ring-1 ring-success-200',
   officiants: 'bg-sky-100 text-sky-800 ring-1 ring-sky-200',
+  godparents: 'bg-violet-100 text-violet-800 ring-1 ring-violet-200',
+  debut_escorts: 'bg-terracotta/10 text-terracotta-700 ring-1 ring-terracotta/20',
+  debut_roses: 'bg-danger-100 text-danger-900 ring-1 ring-danger-200',
+  debut_candles: 'bg-warn-100 text-warn-900 ring-1 ring-warn-200',
+  debut_treasures: 'bg-violet-100 text-violet-800 ring-1 ring-violet-200',
   other_roles: 'bg-ink/10 text-ink/70 ring-1 ring-ink/15',
   guest: 'bg-ink/[0.06] text-ink/60 ring-1 ring-ink/10',
 };
@@ -435,6 +471,11 @@ export const ROLE_GROUP_TEXT: Record<RoleGroup | 'guest', string> = {
   secondary_sponsors: 'text-warn-900',
   bearers_flower_girl: 'text-success-800',
   officiants: 'text-sky-800',
+  godparents: 'text-violet-800',
+  debut_escorts: 'text-terracotta-700',
+  debut_roses: 'text-danger-900',
+  debut_candles: 'text-warn-900',
+  debut_treasures: 'text-violet-800',
   other_roles: 'text-ink/70',
   guest: 'text-ink/60',
 };

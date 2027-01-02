@@ -18,6 +18,7 @@
  * the plan grid on what "booked your caterer" means.
  */
 
+import { isBookedStatus } from '@/lib/booked-status';
 import { PLAN_GROUPS } from '@/lib/wedding-plan-groups';
 
 /**
@@ -44,6 +45,39 @@ const BOOK_TASK_TO_PLAN_GROUPS: Record<string, readonly string[]> = {
   book_bridal_car: ['bridal_car'],
   book_reception_music: ['music_entertainment'],
   order_cake: ['cake'],
+  /* 🎂 THE OTHER EVENTS' OWN TASKS (`lib/checklist-event-type-defs.ts`): the same booking, under that type's key. Only a
+     wedding's keys stood here, so a debut with its caterer booked kept "Book your caterer" open and its plan at 0%.
+     A task asking for TWO things ("venue & caterer", "gown & escort attire") stays with the host's own tick. */
+  debut_venue: ['reception_venue'],
+  debut_catering: ['catering'],
+  debut_photo: ['photography'],
+  debut_hmua: ['hair_makeup'],
+  debut_host: ['host_mc'],
+  debut_lights_sounds: ['lights_sound'],
+  bday_venue: ['reception_venue'],
+  bday_catering: ['catering'],
+  bday_cake: ['cake'],
+  bday_entertainment: ['host_mc', 'music_entertainment'],
+  bday_photo: ['photography'],
+  christ_photo: ['photography'],
+  christ_cake: ['cake'],
+  corp_venue: ['reception_venue'],
+  corp_catering: ['catering'],
+  corp_host: ['host_mc'],
+  corp_photo: ['photography'],
+  tourn_venue: ['reception_venue'],
+  tourn_catering: ['catering'],
+  gr_venue: ['reception_venue'],
+  gr_catering: ['catering'],
+  gr_photo: ['photography'],
+  travel_accommodation: ['accommodation'],
+  celeb_venue: ['reception_venue'],
+  celeb_catering: ['catering'],
+  celeb_photo: ['photography'],
+  celeb_host: ['host_mc'],
+  fun_funeral_home: ['farewell_home'],
+  fun_food: ['catering'],
+  fun_flowers: ['florals_decor'],
 };
 
 /**
@@ -54,6 +88,8 @@ const BOOK_TASK_TO_PLAN_GROUPS: Record<string, readonly string[]> = {
  */
 const BOOK_TASK_CATEGORY_OVERRIDE: Record<string, readonly string[]> = {
   book_reception_music: ['band_dj'],
+  // "Book entertainment (host, clown, magician, or band/DJ)" — a church choir or a quartet is none of them.
+  bday_entertainment: ['host_emcee', 'band_dj', 'kids_entertainer'],
 };
 
 /** vendor_category values that count as "booked" for each book_* task. */
@@ -69,6 +105,17 @@ const BOOK_TASK_CATEGORIES: Record<string, ReadonlySet<string>> = Object.fromEnt
     return [taskKey, cats];
   }),
 );
+
+/**
+ * The other events' own tasks that say the same as a wedding's milestone: done when that one is. "Confirm your final
+ * headcount" is the hosts pressing Lock guest list (the wedding's "guest_list").
+ */
+const SAME_MILESTONE: Record<string, readonly string[]> = {
+  set_budget: ['debut_budget', 'bday_budget', 'christ_budget', 'corp_budget', 'tourn_budget', 'gr_budget', 'travel_budget', 'celeb_budget'],
+  draft_guest_list: ['debut_guest_list', 'bday_guest_list', 'christ_guest_list', 'gr_guest_list', 'celeb_guest_list'],
+  guest_list: ['debut_final_headcount', 'bday_final_headcount', 'christ_final_headcount', 'corp_headcount', 'gr_final_headcount', 'celeb_final_headcount'],
+  lock_theme: ['debut_theme', 'bday_theme'],
+};
 
 /**
  * Structural completion signals the reconcile derives from the event's data.
@@ -90,8 +137,10 @@ export type ChecklistSignals = {
   seatingStarted: boolean;
   /** ≥1 schedule block added after the chapters every new event starts with. */
   scheduleStarted: boolean;
-  /** events.palette_finalized_at is set. */
-  paletteFinalized: boolean;
+  /** The hosts' own colours or theme name are saved on the event (`boardIsTheCouples`): colours a theme filled in, or only shown, are not theirs. */
+  ownLookSaved: boolean;
+  /** The hosts wrote a place, "At home" included. */
+  placeWritten: boolean;
   /** A custom monogram (drawn or uploaded) exists. */
   monogramSet: boolean;
   /** event_paperwork marriage-license row at status 'received'. */
@@ -103,6 +152,18 @@ export type ChecklistSignals = {
   /** The couple named when: a day, a month, days to choose from, or a stretch of days. */
   datesNamed: boolean;
 };
+
+/** "Choose your venue (or confirm at home)": a written place answers it. "Book your venue" still asks for a booking. */
+const OR_CONFIRM_AT_HOME = ['bday_venue', 'gr_venue'] as const;
+
+/**
+ * What the event's booked suppliers do. `rows` come with `status` already read through `withEmbeddedPayments`, so one added
+ * by hand and paid is booked too. A kind without a coarse category of its own is stored as `misc` with its kind beside it
+ * (a clown: `kids_entertainer`): then the kind is what counts.
+ */
+export function bookedCategoriesOf(rows: readonly { category: string; category_key?: string | null; status: string | null }[]): Set<string> {
+  return new Set(rows.filter((r) => isBookedStatus(r.status)).map((r) => (r.category === 'misc' && r.category_key ? r.category_key : r.category)));
+}
 
 /** Minutes after the first block of the day in which the blocks every new event starts with are written. */
 const STARTING_BLOCKS_MINUTES = 10;
@@ -138,15 +199,17 @@ export function computeSatisfiedChecklistKeys(signals: ChecklistSignals): Set<st
   if (signals.guestListFinal) done.add('guest_list');
   if (signals.seatingStarted) done.add('seating');
   if (signals.scheduleStarted) done.add('schedule');
-  if (signals.paletteFinalized) {
-    done.add('lock_theme');
-    done.add('mood_board');
-  }
+  // "Finalize your mood board" is the hosts' own word: having colours doesn't say they are final.
+  if (signals.ownLookSaved) done.add('lock_theme');
+  if (signals.placeWritten) for (const key of OR_CONFIRM_AT_HOME) done.add(key);
   if (signals.monogramSet) done.add('monogram');
   if (signals.marriageLicenseReceived) done.add('marriage_license');
   if (signals.psaReceived) done.add('psa_cenomar');
   if (signals.datesNamed) done.add('shortlist_dates');
   if (signals.dateStatusLocked) done.add('set_date');
+  for (const [milestone, same] of Object.entries(SAME_MILESTONE)) {
+    if (done.has(milestone)) for (const key of same) done.add(key);
+  }
 
   return done;
 }
@@ -161,10 +224,10 @@ export const AUTO_COMPLETABLE_KEYS: ReadonlySet<string> = new Set<string>([
   'seating',
   'schedule',
   'lock_theme',
-  'mood_board',
   'monogram',
   'marriage_license',
   'psa_cenomar',
   'shortlist_dates',
   'set_date',
+  ...Object.values(SAME_MILESTONE).flat(),
 ]);

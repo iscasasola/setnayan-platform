@@ -333,7 +333,7 @@ function SyncModeSection({
         >
           {/* SW-RAWDB (A3·P-09): fixed words; nothing from the address bar is printed. */}
           {errorMessage === 'not_a_couple'
-            ? 'Only the couple can change how photos are released.'
+            ? 'Only the hosts can change how photos are released.'
             : 'Couldn’t change the sync mode — nothing was changed. Try again.'}
         </p>
       ) : null}

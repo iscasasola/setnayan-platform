@@ -136,6 +136,7 @@ export function generateInvitationToken(): string {
 export type HostInviteRow = {
   moderator_id: string;
   event_id: string;
+  guest_id: string | null;
   user_id: string | null;
   role_subtype: RoleSubtype;
   display_label: string | null;
@@ -169,7 +170,7 @@ export async function fetchPendingHostInvite(
   const { data } = await admin
     .from('event_moderators')
     .select(
-      'moderator_id, event_id, user_id, role_subtype, display_label, invitation_email, invitation_phone, invitation_sent_at, invitation_expires_at, accepted_at, removed_at, invited_by_user_id',
+      'moderator_id, event_id, guest_id, user_id, role_subtype, display_label, invitation_email, invitation_phone, invitation_sent_at, invitation_expires_at, accepted_at, removed_at, invited_by_user_id',
     )
     .eq('invitation_token', token)
     .maybeSingle();

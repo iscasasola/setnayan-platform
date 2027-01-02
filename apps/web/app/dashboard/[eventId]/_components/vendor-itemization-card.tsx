@@ -95,7 +95,8 @@ import {
   type QuoteLine,
 } from '@/lib/accepted-quote-terms';
 import { endedForNow } from '@/lib/booked-by-payment';
-import { depositStepHref, noPayMethodsSentence } from '@/lib/deposit-pay-step';
+import { depositStepHref, noPayMethodsSentence, payShowsOnceConfirmed, type CouplePayMethodsState } from '@/lib/deposit-pay-step';
+import { cardBeforeBooking, listedPriceWords } from '@/lib/supplier-card-before-booking';
 import {
   addLineItem,
   deleteLineItem,
@@ -128,6 +129,8 @@ export type VendorItemizationCardProps = {
    * VendorDirectPay block renders a quiet "coordinate in chat" hint.
    */
   directPayMethods?: CoupleFacingMethod[];
+  /** Why the list above is empty, when the caller read it: held back until the booking is confirmed, or not readable. */
+  directPayState?: CouplePayMethodsState;
   /**
    * The booking's frozen PAYMENT PLAN installments (Phase 2 PR-B/PR-C),
    * fetched server-side by the caller from event_vendor_payment_plan. When
@@ -160,6 +163,8 @@ export type VendorItemizationCardProps = {
    * no swipe, no way to pay, and no line that asks them to do one of those. Default false — the hosts' card.
    */
   readOnly?: boolean;
+  /** The booking stands: its price moves by a change both sides agree to, never by another quote. */
+  booked?: boolean;
   /** The booking ended, or the hosts left them: the lines stay on record, and no day is asked for any more. */
   ended?: boolean;
 };
@@ -169,29 +174,34 @@ export function VendorItemizationCard({
   eventId,
   variant = 'card',
   directPayMethods = [],
+  directPayState,
   installments = null,
   acceptedQuoteLines = null,
   acceptedQuoteTotalCentavos = null,
   paymentDoor = 'log',
   vendorName: callerVendorName,
   readOnly = false,
+  booked = false,
   ended = false,
 }: VendorItemizationCardProps) {
   const {
     vendor,
     lineItems,
     payments,
-    itemizedTotal,
     agreedBeforeChanges,
     paidTotal,
     priceSource,
     vendorControlledItems,
-    agreedTotalStands = false,
-    noAgreedTotal = false,
-    estimatePhp = 0,
     paymentsMeasured,
     lineItemsMeasured,
   } = summary;
+  // 💰 Not booked yet: the accepted quote's total, or nothing agreed and the listed price as an estimate.
+  const before = cardBeforeBooking(summary, { booked, ended, acceptedQuoteTotalCentavos });
+  const itemizedTotal = before?.kind === 'accepted' ? before.totalPhp : summary.itemizedTotal;
+  const agreedTotalStands = before?.kind === 'accepted' || (summary.agreedTotalStands ?? false);
+  const noAgreedTotal = before?.kind === 'nothing_agreed' || (summary.noAgreedTotal ?? false);
+  const estimatePhp = summary.estimatePhp ?? 0;
+  const estimateWords = before?.kind === 'nothing_agreed' ? before.estimate : estimatePhp > 0 ? formatPhp(estimatePhp) : null;
   // R9 · one name per sheet: the caller's, else the row's own label.
   const supplierName = callerVendorName ?? vendor.vendor_name;
 
@@ -251,7 +261,7 @@ export function VendorItemizationCard({
       <dl className="grid grid-cols-3 gap-x-4 py-3">
         <Money
           label={noAgreedTotal ? 'Estimate' : lineItemsMeasured ? 'Budget' : 'Budget (partly loaded)'}
-          value={noPriceTyped ? '—' : noAgreedTotal ? (estimatePhp > 0 ? formatPhp(estimatePhp) : '—') : formatPhp(itemizedTotal)}
+          value={noPriceTyped ? '—' : noAgreedTotal ? (estimateWords ?? '—') : formatPhp(itemizedTotal)}
           tone={noAgreedTotal || noPriceTyped ? 'muted' : 'default'}
         />
         <Money label="Paid" value={paymentsMeasured ? formatPhp(paidTotal) : '—'} tone="muted" />
@@ -314,10 +324,11 @@ export function VendorItemizationCard({
           suggestTotalPhp={itemizedTotal}
           agreedBeforeChangesPhp={agreedBeforeChanges}
           agreedTotalStands={agreedTotalStands}
-          noAgreedTotal={noAgreedTotal}
+          noAgreedTotal={summary.noAgreedTotal ?? false}
           acceptedQuoteLines={acceptedQuoteLines}
           acceptedQuoteTotalCentavos={acceptedQuoteTotalCentavos}
           readOnly={readOnly}
+          booked={booked}
           ended={ended}
         />
         <PaymentSection
@@ -328,6 +339,7 @@ export function VendorItemizationCard({
           vendorId={vendor.vendor_id}
           vendorName={supplierName}
           directPayMethods={directPayMethods}
+          directPayState={directPayState}
           installments={installments}
           paymentDoor={paymentDoor}
           notTracked={summary.notTracked}
@@ -623,9 +635,11 @@ function LineItemSection({
   acceptedQuoteLines = null,
   acceptedQuoteTotalCentavos = null,
   readOnly,
+  booked,
   ended,
 }: {
   readOnly: boolean;
+  booked: boolean;
   ended: boolean;
   acceptedQuoteLines?: QuoteLine[] | null;
   acceptedQuoteTotalCentavos?: number | null;
@@ -689,7 +703,7 @@ function LineItemSection({
                   {line.detail ? <p className="text-[13px] text-ink/70">{line.detail}</p> : null}
                 </div>
                 <span className="text-[15px] font-bold tabular-nums text-ink">
-                  {pesoFromCentavos(line.amountCentavos)}
+                  {line.noAmount ?? pesoFromCentavos(line.amountCentavos)}
                 </span>
               </li>
             ))}
@@ -704,7 +718,7 @@ function LineItemSection({
           ) : null}
           {readOnly ? null : (
             <p className="text-[13px] text-ink/70">
-              To change these, ask the supplier to send an updated quote.
+              {booked ? 'To change these, ask the supplier to propose a change.' : 'To change these, ask the supplier to send an updated quote.'}
             </p>
           )}
         </div>
@@ -730,7 +744,7 @@ function LineItemSection({
                   </p>
                 </div>
                 <span className="text-[15px] font-bold tabular-nums text-ink">
-                  {formatPhp(item.amount_php)}
+                  {listedPriceWords(item)}
                 </span>
               </li>
             ))}
@@ -998,6 +1012,7 @@ function PaymentSection({
   vendorId,
   vendorName,
   directPayMethods,
+  directPayState,
   installments,
   paymentDoor = 'log',
   notTracked = false,
@@ -1011,6 +1026,7 @@ function PaymentSection({
   vendorId: string;
   vendorName: string;
   directPayMethods: CoupleFacingMethod[];
+  directPayState?: CouplePayMethodsState;
   installments?: PlanInstance[] | null;
   paymentDoor?: PaymentDoor;
   notTracked?: boolean;
@@ -1029,6 +1045,10 @@ function PaymentSection({
       {notTracked || readOnly ? null : paymentDoor === 'log' && directPayMethods.length === 0 ? (
         // ✍️ No shop on Setnayan: there is no chat to ask in.
         <p className="text-sn-md text-ink/70">{noPayMethodsSentence('off_platform', 0, vendorName)}</p>
+      ) : directPayMethods.length === 0 && directPayState === 'not_yet' ? (
+        <p className="text-sn-md text-ink/70">{payShowsOnceConfirmed(vendorName)}</p>
+      ) : directPayMethods.length === 0 && directPayState === 'unreadable' ? (
+        <p className="text-sn-md text-ink/70">{noPayMethodsSentence('unreadable', 0, vendorName)}</p>
       ) : (
         <VendorDirectPay vendorName={vendorName} methods={directPayMethods} />
       )}
@@ -1189,7 +1209,7 @@ function PaymentSection({
             ...(hasVendorControlled
               ? vendorControlledItems.map((item) => ({
                   key: `vc:${item.label}`,
-                  label: `${item.label} · ${formatPhp(item.amount_php)}`,
+                  label: `${item.label} · ${listedPriceWords(item)}`,
                   group: 'From the supplier’s catalog',
                 }))
               : []),

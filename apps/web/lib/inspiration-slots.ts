@@ -167,6 +167,15 @@ const PART_BOARD: Readonly<Partial<Record<keyof RoomDressing, MoodboardSlotKey>>
   flower_accents: 'flower_accents',
   cake: 'cake',
 };
+/**
+ * 💍 THE BOARDS THAT ARE A WEDDING'S: nobody at a birthday wears "the bridal gown" or carries "the bridal bouquet". On any
+ * other event they are left out — unless they already hold something (a photo, a colour, a supplier's suggestion), which
+ * is never hidden. An attire board under a role that is on the guest list is that role's, and always drawn.
+ */
+const WEDDING_BOARDS: ReadonlySet<string> = new Set(['bridal_bouquet', 'entourage_bouquets', 'bride', 'groom', 'entourage', 'bridesmaids', 'groomsmen', 'flower_girl', 'ring_bearer']);
+export function boardIsDrawn(slotKey: string, wedding: boolean, holdsSomething: boolean): boolean {
+  return wedding || holdsSomething || !WEDDING_BOARDS.has(slotKey);
+}
 const slotOf = (k: MoodboardSlotKey) => STUDIO_INSPIRATION_SLOTS.find((s) => s.slotKey === k) ?? null;
 export function paletteBoardOf(field: keyof RoomDressing | undefined): StudioInspirationSlot | null {
   const k = field ? PART_BOARD[field] : undefined;

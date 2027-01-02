@@ -12,6 +12,8 @@ import 'server-only';
  */
 import { createAdminClient } from '@/lib/supabase/admin';
 import { branchPapersComplete, BRANCH_PAPER_SLOTS, BRANCH_PAPER_TITLE, BRANCH_REVIEW_REASON_MAX, mainShopTinLine } from '@/lib/vendor-branch-papers';
+import { permitFiled } from '@/lib/paper-intake.server';
+import { LAST_YEARS_PERMIT, lastYearsPermitTaken, manilaDayOf } from '@/lib/papers-due';
 import { notifyVendorStatusChange } from '@/lib/vendor-status-notify';
 
 export type BranchDecision = 'accept' | 'send_back';
@@ -121,6 +123,8 @@ export type WaitingBranchRequest = {
   paperKeys: Partial<Record<(typeof BRANCH_PAPER_SLOTS)[number], string>>;
   /** The BIR 2303 carries a main shop's TIN: the line that says so, else null. */
   tinLine: string | null;
+  /** The permit is last year's, sent in time: the line that says so, else null. */
+  permitLine: string | null;
 };
 
 export async function readWaitingBranchRequests(): Promise<WaitingBranchRequest[] | null> {
@@ -159,8 +163,10 @@ export async function readWaitingBranchRequests(): Promise<WaitingBranchRequest[
   const nameOf = new Map(
     ((shops.data ?? []) as Array<{ vendor_profile_id: string; business_name: string | null }>).map((s) => [s.vendor_profile_id, s.business_name]),
   );
+  const today = manilaDayOf(new Date())!;
   return rows.map((r) => {
     const docs = docsOf.get(r.branch_id);
+    const permit = permitFiled(docs, r.review_submitted_at);
     const paperKeys: WaitingBranchRequest['paperKeys'] = {};
     for (const slot of BRANCH_PAPER_SLOTS) {
       const s = docs && typeof docs === 'object' ? (docs as Record<string, { r2_key?: unknown } | undefined>)[slot] : undefined;
@@ -176,6 +182,7 @@ export async function readWaitingBranchRequests(): Promise<WaitingBranchRequest[
       shopName: nameOf.get(r.parent_vendor_profile_id) ?? null,
       paperKeys,
       tinLine: mainShopTinLine(docs, 'team'),
+      permitLine: lastYearsPermitTaken(permit.endsOn, { sentOn: permit.sentOn ?? today, today }) ? LAST_YEARS_PERMIT.team : null,
     };
   });
 }

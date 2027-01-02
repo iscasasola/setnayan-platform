@@ -1511,9 +1511,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     acceptedQuotePhp,
     listPricePhp: serviceNowNum,
     listedPhp: vendorBudgetSummary?.itemizedTotal ?? 0,
+    listedPer: vendorBudgetSummary?.vendorControlledItems.find((i) => i.source_kind === 'service')?.per,
   });
   const headPriceFormatted = beforeBooking
-    ? `${beforeBooking.from ? 'From ' : ''}${formatPHP(beforeBooking.php)}`
+    ? `${beforeBooking.from ? 'From ' : ''}${formatPHP(beforeBooking.php)}${beforeBooking.per ? ` / ${beforeBooking.per}` : ''}`
     : heroPriceFormatted;
 
   // THE ACCEPTED QUOTE'S TERMS (owner, 2026-09-19: "i do not see the 3350
@@ -2130,6 +2131,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       variant="embed"
       vendorName={displayName}
       directPayMethods={directPayMethods}
+      directPayState={directPayState}
       installments={paymentPlan}
       acceptedQuoteLines={acceptedQuote?.lines ?? null}
       acceptedQuoteTotalCentavos={acceptedQuote?.totalCentavos ?? null}
@@ -2137,6 +2139,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       // Its lines and payments are the hosts' to write; everybody else reads them.
       // Hosts who left them have nothing more to agree on or to add either.
       readOnly={!isHost || left}
+      booked={stage !== null}
       ended={left || hasEnded}
     />
   ) : null;
@@ -2825,7 +2828,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               </>
             ) : null}
             .{serviceNowNum !== serviceCostNum || serviceCostNum * 100 !== acceptedQuote.totalCentavos ? <> With the changes since, it is <span className="font-medium text-ink">{pesoFromCentavos(Math.round(serviceNowNum * 100))}</span>.</> : null}
-            {reads ? null : <> To change it, ask {displayName} to send an updated quote.</>}
+            {reads ? null : <> To change it, ask {displayName} to {stage === null ? 'send an updated quote' : 'propose a change'}.</>}
           </p> : null}
           <CostsForm className="space-y-3">
             <input type="hidden" name="event_id" value={eventId} />

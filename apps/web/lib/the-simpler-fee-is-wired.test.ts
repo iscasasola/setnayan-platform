@@ -69,7 +69,7 @@ test('4 · with Maya the route, the bill says no transfer note, no reference to 
   const body = code('app/vendor-dashboard/booking-fees/[orderId]/fee-body.tsx');
   assert.match(body, /\{asksRest \|\| \(payable && !mayaOpen && !soFar && !again\) \? \(\s*<section>\s*<PartSec>Payment instructions<\/PartSec>/, '"Payment instructions" shows while Maya is on');
   assert.match(body, /\{payable && !mayaOpen && !soFar && !again \? \(\s*<p className="mt-1\.5">\s*Up for verification/, 'the 24-hour check shows while Maya is on');
-  assert.match(body, /feeOrderDescriptionNow\(order\.description, order\.status, \{ mayaOpen \}\)/);
+  assert.match(body, /feeOrderDescriptionNow\(order\.description, order\.status, \{ mayaOpen, nothingSent: sent !== 'checking' \}\)/);
   const page = code('app/vendor-dashboard/booking-fees/[orderId]/page.tsx');
   assert.match(page, /mayaRailOpen\(\{ amountPhp: totals\.headlineTotal, viewerId: user\.id \}\)/, 'the bill does not ask the pay page’s own Maya answer');
   const d = 'Setnayan booking fee (5%) — up for verification, confirmation within 24 hrs';

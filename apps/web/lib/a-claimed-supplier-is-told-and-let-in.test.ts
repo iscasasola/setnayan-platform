@@ -84,10 +84,11 @@ test('3 · the catch-up sweep re-makes a missed claim fee through the claim_appr
 test('4 · Today reads the supplier’s own pending asks and draws them; a failed read is said', async () => {
   const page = read('app/vendor-dashboard/page.tsx');
   assert.match(page, /const claimWaitsP = readClaimWaits\(user\.id\)/);
-  assert.match(page, /<ClaimWaitLines read=\{await claimWaitsP\} \/>/);
+  assert.match(page, /<ClaimWaitLines read=\{await claimWaitsP\} left=\{setupHold && clientEventWaits\(setupHold\) \? setupLeftInWords\(setupHold\) : null\} \/>/);
   const server = read('lib/claim-access-wait.server.ts');
   assert.match(server, /\.eq\('requester_user_id', userId\)/, 'a supplier sees only their own asks');
-  assert.match(server, /\.eq\('status', 'pending'\)/);
+  assert.match(server, /\.in\('status', \['pending', 'answered'\]\)/);
+  assert.match(server, /rows\.filter\(\(r\) => r\.status === 'pending'\)\.map\(/, 'an answered ask is drawn as waiting');
 
   const { renderToStaticMarkup } = await import('react-dom/server');
   const waiting = renderToStaticMarkup(

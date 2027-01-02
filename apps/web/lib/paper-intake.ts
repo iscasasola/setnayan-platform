@@ -37,6 +37,7 @@ import {
 import { ONLY_THESE_IDS, OWNER_ID_WORD, judgeOwnerId, maskIdNumber } from '@/lib/owner-id';
 import type { PaperRead } from '@/lib/verification-pairs';
 import { formatLongDate } from '@/lib/format-date';
+import { lastYearsPermitMonth, manilaDayOf, permitEndedOn } from '@/lib/papers-due';
 import { foldBusinessName, maskTin, nameSimilarity, samePerson } from '@/lib/auto-verify';
 import { isBarangayClearance, notRecognisedBecause } from '@/lib/paper-recognised';
 export { isBarangayClearance };
@@ -62,6 +63,8 @@ export type PageRead = {
   qrTexts: string[];
   /** 🧬 The file's fingerprint (sha256 of its bytes) — kept so the same file sent again is never read (paid) twice. */
   sha256?: string;
+  /** When this file was first sent, if the reader was away that time (the server's own read log). Unset = now. */
+  sentAt?: string;
   /**
    * Set by the server when this page was NOT sent to the reader: the shop has used today's pages, or the very same
    * file was read before. Never a try, never a charge.
@@ -138,6 +141,8 @@ export type SlotEvidence = {
   read_at: string;
   /** 🧬 The fingerprint of the file this was read from. */
   sha256?: string;
+  /** When the shop sent it, if that was before it was read (the reader was away). */
+  sent_at?: string;
 };
 
 /** What a filed paper looks like in `doc_uploads[slot]`. */
@@ -155,6 +160,10 @@ export type IntakeSlot = {
   read?: PaperRead;
   /** The permit's address, geocoded — a PROPOSAL. Never the shop's pin until confirmed. */
   pin_proposal?: { lat: number; lng: number; address: string; city: string | null } | null;
+  /** 🔁 A renewal asks for this paper again: the day the one on file ended (`lib/papers-renewal.ts`). */
+  renewal?: { ended_on: string | null };
+  /** The reader was away and the shop said which paper this is: nobody read it, a person checks it. Never a read. */
+  not_read?: boolean;
   sig?: string;
 };
 
@@ -277,13 +286,15 @@ export function clarity(model: ModelPaperRead | null): number {
   return -(model.unsure.length + model.couldNotRead.length * 2);
 }
 
-/** Has this paper run out (Manila date)? A permit must also be THIS year's. */
-export function expiredOn(model: ModelPaperRead, todayManila: string): string | null {
+/**
+ * Has this paper run out (Manila date)? A Mayor's Permit is asked its own question: last year's still counts when it was
+ * sent by 31 January (`permitEndedOn`). `sentOn` = the Manila day it was sent; unset, it is being sent now.
+ */
+export function expiredOn(model: ModelPaperRead, todayManila: string, sentOn: string | null = null): string | null {
   const exp = model.expirationDate;
   if (!exp) return null;
-  if (exp < todayManila) return exp;
-  if (model.registry === 'lgu' && exp.slice(0, 4) < todayManila.slice(0, 4)) return exp;
-  return null;
+  if (model.registry === 'lgu') return permitEndedOn(exp, { sentOn: sentOn ?? todayManila, today: todayManila });
+  return exp < todayManila ? exp : null;
 }
 
 function fieldsFor(slot: ReadableSlotKey, model: ModelPaperRead): Record<string, string> {
@@ -492,6 +503,8 @@ export function mergeIntake(
       continue;
     }
     const cur = slotNow(slot);
+    // 🔁 A renewal's ask for this paper ("Ended 31 Dec 2026") stands until a new one is filed, an unclear copy included.
+    const askedAgain = renewalAsk(base[slot]);
 
     // 🪪 THE OWNER'S ID — only a National ID, a Driver's License or a Passport (owner 2 Dec 2026). Any other ID is
     // refused, not a try; the one we take must be the OWNER's: its holder is the owner on the business papers.
@@ -541,6 +554,11 @@ export function mergeIntake(
     }
 
     if (!isCleanRead(p.model)) {
+      if (cur.not_read && cur.r2_key) {
+        // The copy kept for a person stays with them: an unclear one never knocks it out, and is not a try.
+        say({ outcome: 'unknown', slot, message: `This copy isn’t clear enough, so we kept the ${PAPER_WORD[slot]} you sent before for a person to check.` });
+        continue;
+      }
       if (hasCleanFile(cur)) {
         // A clean copy is already filed: an unclear one never knocks it out, and is not a try.
         say({ outcome: 'unknown', slot, message: `Your ${PAPER_WORD[slot]} is already in — this copy was not clearer, so we kept the one you sent before.` });
@@ -558,7 +576,7 @@ export function mergeIntake(
       const attempts = Math.min(cur.attempts + 1, MAX_TRIES);
       if (attempts < MAX_TRIES) {
         // REFUSED AND NOT KEPT — only the try is written.
-        base[slot] = { ...stripFile(cur), attempts };
+        base[slot] = { ...stripFile(cur), attempts, ...(askedAgain ? { renewal: askedAgain } : {}) };
         touched.add(slot);
         say({ outcome: 'unreadable', slot, message: INTAKE_MESSAGE.unclear, attempts, saw: p.model.readAs ?? null });
         continue;
@@ -571,7 +589,7 @@ export function mergeIntake(
         kind,
         attempts,
         manual: true,
-        evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}) },
+        evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}), ...(p.sentAt ? { sent_at: p.sentAt } : {}) },
         read: toPaperRead(slot, p.model, ctx.nowIso),
       } satisfies IntakeSlot;
       touched.add(slot);
@@ -580,7 +598,7 @@ export function mergeIntake(
       continue;
     }
 
-    const exp = expiredOn(p.model, ctx.todayManila);
+    const exp = expiredOn(p.model, ctx.todayManila, manilaDayOf(p.sentAt)) ?? (kind === 'lgu' ? olderThanOnFile(p.model, cur, askedAgain, ctx.todayManila) : null);
     if (exp) {
       // REFUSED, NOT STORED, NOT A TRY (owner: "we also detect if the document is expired").
       say({ outcome: 'expired', slot, message: `This ${PAPER_WORD[slot]} ended on ${formatLongDate(exp)} — please upload your current one.` });
@@ -603,7 +621,7 @@ export function mergeIntake(
       page: p.page,
       kind,
       attempts: cur.attempts,
-      evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}) },
+      evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}), ...(p.sentAt ? { sent_at: p.sentAt } : {}) },
       read: { ...toPaperRead(slot, p.model, ctx.nowIso), qrText: p.qrTexts[0] ?? null, qrUnreadable: p.qrTexts.length === 0 },
     } satisfies IntakeSlot;
     touched.add(slot);
@@ -651,6 +669,23 @@ export function mergeIntake(
     base[k] = sealSlot(k, base[k] as IntakeSlot, ctx.key);
   }
   return { next: base, reports, discard, touched: [...touched] };
+}
+
+/** What a renewal left on a slot that has no file: the day the last paper ended. */
+function renewalAsk(raw: unknown): { ended_on: string | null } | null {
+  const mark = asSlot(raw)?.renewal;
+  return mark && typeof mark === 'object' && 'ended_on' in mark ? { ended_on: mark.ended_on ?? null } : null;
+}
+
+/**
+ * Last year's permit never takes the place of a newer one, nor answers a renewal that asks for the one after it: then it
+ * is over, as ever. Its printed day, or null.
+ */
+function olderThanOnFile(model: ModelPaperRead, cur: IntakeSlot, asked: { ended_on: string | null } | null, todayManila: string): string | null {
+  const exp = model.expirationDate;
+  if (!exp || exp >= todayManila) return null;
+  const filed = hasCleanFile(cur) ? (cur.evidence?.model?.expirationDate ?? null) : null;
+  return (filed !== null && filed > exp) || (asked?.ended_on != null && asked.ended_on >= exp) ? exp : null;
 }
 
 function stripFile(s: IntakeSlot): IntakeSlot {
@@ -751,6 +786,42 @@ export function dropWaiting(current: unknown, ref: string | null): { next: Recor
 }
 
 /**
+ * 📥 SENT WITHOUT BEING READ (owner 2 Jan 2027: "Paper reader down: shops may still send papers; they reach the team's
+ * queue marked 'not read automatically', a person checks each"). The shop says which paper a WAITING file is, and it is
+ * filed there for a person. Only a file that waits can be (the reader was away when it came), only where no paper is in,
+ * and it holds no read: every automatic check says so, and nothing approves by it.
+ */
+export function fileUnread(
+  current: unknown,
+  args: { ref: string; slot: ReadableSlotKey; nowIso: string; key: Uint8Array | string },
+): { ok: true; next: Record<string, unknown> } | { ok: false; error: string } {
+  const before = waitingPapers(asRow(current)[WAITING_KEY]).find((w) => w.r2_key === args.ref);
+  if (!before) return { ok: false, error: 'That file isn’t waiting any more. Look again.' };
+  const reading = Date.parse(args.nowIso) - Date.parse(before.reading_at ?? '');
+  if (reading >= 0 && reading < CLAIM_MS) return { ok: false, error: 'We’re reading that file now. Look again in a minute.' };
+  const filed = asSlot(asRow(current)[args.slot]);
+  if (filed?.r2_key) return { ok: false, error: `Your ${PAPER_WORD[args.slot]} is already in. Remove it first to send this one.` };
+  const { next } = dropWaiting(current, args.ref);
+  next[args.slot] = sealSlot(
+    args.slot,
+    {
+      r2_key: args.ref,
+      uploaded_at: args.nowIso,
+      page: null,
+      attempts: filed?.attempts ?? 0,
+      not_read: true,
+      evidence: { model: null, qrTexts: [], read_at: args.nowIso, sent_at: before.kept_at, ...(before.sha256 ? { sha256: before.sha256 } : {}) },
+    },
+    args.key,
+  );
+  return { ok: true, next };
+}
+
+function asRow(v: unknown): Record<string, unknown> {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+/**
  * 🔢 THE REGISTRATION NUMBER COMES OFF THE PAPER (owner 2026-11-14, DECISION_LOG 93ed7cd0 cut 2:
  * "the registration number is read from the papers, not typed").
  *
@@ -789,7 +860,13 @@ export async function casMerge<T>(args: {
 // ---------------------------------------------------------------------------
 
 /** What happened the last time one file (fingerprint + page) was read — from the read log, never the file. */
-export type PriorRead = { outcome: string; message: string | null; slot: string | null };
+export type PriorRead = {
+  outcome: string;
+  message: string | null;
+  slot: string | null;
+  /** When it was first sent while the reader was away. */
+  sentAt?: string;
+};
 
 /** Outcomes that FILED the page — a re-send of one of these is "already in", not a repeat refusal. */
 const FILED: ReadonlySet<string> = new Set(['read_ok', 'replaced', 'tries_used_kept']);
@@ -802,11 +879,14 @@ export function sameFileAnswer(
   p: { sha256: string; page: number | null },
   onFile: ReadonlyMap<string, ReadableSlotKey>,
   prior: ReadonlyMap<string, PriorRead>,
+  todayManila: string,
 ): PageRead['skip'] | null {
   const k = `${p.sha256}#${p.page ?? 'x'}`;
   const filedAs = onFile.get(k);
   if (filedAs) return { outcome: 'same_file', slot: filedAs, message: `This exact file is already in as your ${SLOT_WORD[filedAs]}. Not counted as a try.` };
   const before = prior.get(k);
+  // 🗓 In January a permit that was over may be last year's, which we take: it is read again.
+  if (before?.outcome === 'expired' && before.slot === 'mayors_permit' && lastYearsPermitMonth(todayManila)) return null;
   if (before && !FILED.has(before.outcome) && before.outcome !== 'reader_unavailable' && before.outcome !== 'daily_limit') {
     const said = before.message ? ` Last time: “${before.message}”` : '';
     return { outcome: 'same_file', slot: null, message: `You sent this exact file before.${said} Upload a different copy. Not counted as a try.` };

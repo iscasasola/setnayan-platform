@@ -42,8 +42,7 @@
  *
  * ⚠ THE CREW MEAL'S PER-HEAD PRICE IS NOT ON THE CARD. The card says whether a
  * crew meal is required and whether it is included; it does not price one. So
- * `crew.perHeadPhp` is `null` here — the builder keeps whatever it already
- * shows — rather than a number this file would have had to invent (owner,
+ * the price per head opens empty for the supplier to type, rather than a number this file would have had to invent (owner,
  * 2026-08-31: "don't guess").
  *
  * ⚠ DAILY CAPACITY IS NOT DECIDED HERE. Whether the card still has a booking
@@ -51,10 +50,12 @@
  * caller reads it and the screen says so. Nothing here pretends to.
  */
 
+import { knownEventDay, lastPossibleEventDay } from './event-date-words';
 import { bracketsFor, flatPriceFor } from '@/lib/price-brackets';
 import { computeAddedPaxSurcharge } from '@/lib/added-pax-surcharge';
 import type { InstallmentDraft, AutoBalanceMeta } from '@/lib/proposal-payment-schedule';
-import { pickBestDiscount, type BestDiscount } from '@/lib/vendor-service-public';
+import { cardCrewAndTravel, waysFollowTheCards, waysTheCardsAgreeOn, type QuoteWays } from '@/lib/package-line-pricing';
+import { needsTheEventDay, pickBestDiscount, type BestDiscount } from '@/lib/vendor-service-public';
 import type {
   VendorServiceDiscount,
   VendorServiceInclusion,
@@ -86,19 +87,6 @@ export type QuoteSeedLine = {
   cardId?: string | null;
 };
 
-export type QuoteSeedCrew = {
-  mode: 'included' | 'charge' | 'offset';
-  /** `crew_size` when the card states one; null keeps the builder's value. */
-  size: number | null;
-  /** NOT on the card — always null. The builder keeps its own figure. */
-  perHeadPhp: null;
-};
-
-export type QuoteSeedTransport = {
-  mode: 'included' | 'flat' | 'distance';
-  flatPhp: number;
-};
-
 /** The card's discount, as applied to the quote — with the reason the supplier reads. */
 export type QuoteSeedDiscount = {
   /** Pesos off, `pickBestDiscount`'s own `savingsPhp`. */
@@ -118,17 +106,23 @@ export type QuoteSeedSchedule = {
 };
 
 export type QuoteSeedWarning =
-  /** The event is nearer than the card's `recommended_lead_time_months`. */
-  | { kind: 'lead_time'; recommendedMonths: number; monthsAway: number }
+  /** The event is nearer than the card's `recommended_lead_time_months`; with no exact day, even the last day it can be. */
+  | { kind: 'lead_time'; recommendedMonths: number; monthsAway: number; dayPicked: boolean }
   /** Inside the card's last-minute window: the surcharge line was added. */
   | { kind: 'last_minute'; pct: number; endMonths: number }
+  /** 📅 The card has a last-minute charge, and the hosts have not picked the exact day: no line was added. */
+  | { kind: 'last_minute_waits' }
+  /** 📅 A better discount of the card depends on the event day, and the hosts have not picked the exact one. */
+  | { kind: 'day_not_picked' }
   /** 👥 More than one of the card's brackets fits the guest count: the first in its list was taken, and the shop is told. */
   | { kind: 'two_prices'; cardId: string; pax: number; pricesPhp: number[] };
 
 export type ServiceCardQuoteSeed = {
   lines: QuoteSeedLine[];
-  crew: QuoteSeedCrew | null;
-  transport: QuoteSeedTransport | null;
+  /** What the picked cards say together of the crew meal and the transport (`waysTheCardsAgreeOn`). */
+  ways: QuoteWays;
+  /** The crew the first card to speak of it states — for a couple who feeds the crew themselves. */
+  crewSize: number | null;
   discount: QuoteSeedDiscount | null;
   schedule: QuoteSeedSchedule | null;
   warnings: QuoteSeedWarning[];
@@ -203,8 +197,9 @@ export type QuoteFromCardsInput = {
   /** The count the builder is pricing against (the live count by default). */
   pax: number;
   hours: number;
-  /** `events.event_date` (YYYY-MM-DD) or null — decides the early-booking rung and the windows. */
+  /** `events.event_date` (YYYY-MM-DD) or null, with how much of it the hosts chose: a month is stored as its first day. */
   eventDate: string | null;
+  eventDatePrecision: string | null;
   /** The render's one clock — injected, never `Date.now()` in here. */
   now: Date;
 };
@@ -309,11 +304,15 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
   const pax = Math.max(0, Math.round(num(input.pax)));
   const lines: QuoteSeedLine[] = [];
   const warnings: QuoteSeedWarning[] = [];
-  let crew: QuoteSeedCrew | null = null;
-  let transport: QuoteSeedTransport | null = null;
+  const said: ReturnType<typeof cardCrewAndTravel>[] = [];
   let discount: QuoteSeedDiscount | null = null;
   let schedule: QuoteSeedSchedule | null = null;
-  const monthsAway = monthsUntil(input.eventDate, input.now);
+  // 📅 TWO READINGS OF ONE DATE, both here (owner 2 Jan 2027, "Wait for the exact day"). What changes the PRICE, a discount
+  // or the last-minute charge, asks the exact day. The lead-time warning asks the LAST day it can still be: it speaks only
+  // when even that one is too near, never from a month's stand-in first day.
+  const day = knownEventDay(input.eventDate, input.eventDatePrecision);
+  const monthsAway = monthsUntil(day, input.now);
+  const monthsAtMost = monthsUntil(lastPossibleEventDay(input.eventDate, input.eventDatePrecision), input.now);
 
   for (const c of input.cards) {
     const card = c.card;
@@ -336,17 +335,15 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
       lines.push({ ...base, label: `Added guests · ${pax - card.base_pax} over ${card.base_pax}`, basis: 'flat', flatPhp: surcharge });
     }
 
-    // 3 · last-minute surcharge, only inside the card's own window
-    if (
-      monthsAway != null &&
-      card.last_minute_end_months != null &&
-      card.last_minute_surcharge_pct != null &&
-      num(card.last_minute_surcharge_pct) > 0 &&
-      monthsAway <= num(card.last_minute_end_months)
-    ) {
+    // 3 · last-minute surcharge, only inside the card's own window, and only for a day the hosts picked
+    const hasLastMinuteCharge = card.last_minute_end_months != null && num(card.last_minute_surcharge_pct) > 0;
+    if (hasLastMinuteCharge && monthsAway == null && !warnings.some((w) => w.kind === 'last_minute_waits')) {
+      warnings.push({ kind: 'last_minute_waits' });
+    }
+    if (hasLastMinuteCharge && monthsAway != null && monthsAway <= num(card.last_minute_end_months)) {
       const pct = num(card.last_minute_surcharge_pct);
       const anchor = discountAnchorPhp(card, c.brackets, pax) ?? 0;
-      lines.push({ ...base, label: `Last-minute surcharge · ${pct}%`, basis: 'flat', flatPhp: Math.round((anchor * pct) / 100) });
+      lines.push({ ...base, label: `${LAST_MINUTE_LINE}${pct}%`, basis: 'flat', flatPhp: Math.round((anchor * pct) / 100) });
       warnings.push({ kind: 'last_minute', pct, endMonths: num(card.last_minute_end_months) });
     }
 
@@ -362,32 +359,20 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
     }
 
     // 6 · crew and travel: the card's flags open the controls in the right state
-    if (!crew) {
-      crew = card.crew_meal_included
-        ? { mode: 'included', size: card.crew_size ?? null, perHeadPhp: null }
-        : card.crew_meal_required
-          ? { mode: 'charge', size: card.crew_size ?? null, perHeadPhp: null }
-          : null;
-    }
-    if (!transport) {
-      transport = card.transport_included
-        ? { mode: 'included', flatPhp: 0 }
-        : num(card.transport_flat_fee_php) > 0
-          ? { mode: 'flat', flatPhp: num(card.transport_flat_fee_php) }
-          : { mode: 'distance', flatPhp: 0 };
-    }
+    said.push(cardCrewAndTravel(card));
 
     // 7 · the discount this couple qualifies for, applied with its reason
     if (!discount) {
-      const best = pickBestDiscount(c.discounts, discountAnchorPhp(card, c.brackets, pax), {
-        eventDate: input.eventDate,
-        now: input.now,
-      });
-      // 'up-to' means no event date — the card ADVERTISES a ladder nobody has
-      // qualified for; applying it would promise a rung the date may not earn.
-      // 🏷 A season offer (Build 6 Lane D) is for events inside its window — with no event date it is not applied either.
-      if (best && best.savingsPhp > 0 && best.leadTier !== 'up-to' && !(best.eventWindow && !input.eventDate)) {
+      const anchor = discountAnchorPhp(card, c.brackets, pax);
+      // With no exact day, a rung or a season is ADVERTISED only: applying it would promise what the day may not earn.
+      // The best of the others still applies, and the shop is told that one waits.
+      const best = pickBestDiscount(day ? c.discounts : c.discounts.filter((d) => !needsTheEventDay(d)), anchor, { eventDate: day, now: input.now });
+      if (best && best.savingsPhp > 0) {
         discount = { php: best.savingsPhp, reason: best.label, type: best.type, offerId: best.offerId ?? null };
+      }
+      const waiting = day ? null : pickBestDiscount(c.discounts.filter(needsTheEventDay), anchor, { now: input.now });
+      if (waiting && waiting.savingsPhp > (best?.savingsPhp ?? 0) && !warnings.some((w) => w.kind === 'day_not_picked')) {
+        warnings.push({ kind: 'day_not_picked' });
       }
     }
 
@@ -395,15 +380,15 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
     if (!schedule) schedule = scheduleFromCard(c.schedule);
 
     // 9 · lead time — a warning, never a block
-    if (monthsAway != null && card.recommended_lead_time_months != null && monthsAway < num(card.recommended_lead_time_months)) {
-      warnings.push({ kind: 'lead_time', recommendedMonths: num(card.recommended_lead_time_months), monthsAway });
+    if (monthsAtMost != null && card.recommended_lead_time_months != null && monthsAtMost < num(card.recommended_lead_time_months)) {
+      warnings.push({ kind: 'lead_time', recommendedMonths: num(card.recommended_lead_time_months), monthsAway: monthsAtMost, dayPicked: day != null });
     }
   }
 
   return {
     lines,
-    crew,
-    transport,
+    ways: waysTheCardsAgreeOn(said),
+    crewSize: said.find((w) => w.crew)?.crew?.size ?? null,
     discount,
     schedule,
     warnings,
@@ -411,12 +396,20 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
   };
 }
 
+const LAST_MINUTE_LINE = 'Last-minute surcharge · ';
+/** A kept quote that holds what a card filled in from the exact day: its last-minute line, or a
+ * discount with its reason (a reason the shop typed counts too: the line only asks them to look). */
+export function fromTheEventDay(draft: { lines: readonly { label: string }[]; discountPhp: number; discountReason: string | null }): boolean {
+  return draft.lines.some((l) => l.label.startsWith(LAST_MINUTE_LINE)) || (draft.discountPhp > 0 && Boolean(draft.discountReason));
+}
+
 /* ── The builder's side: what a seed changes in the draft, and what it leaves ── */
 
 /** The builder's editable pieces a card seed may touch. Peso-facing, like the inputs. */
 export type QuoteDraftForSeed = {
-  crew: { mode: 'included' | 'charge' | 'offset'; size: number; perHeadPhp: number };
-  transport: { mode: 'included' | 'flat' | 'distance'; flatPhp: number };
+  ways: QuoteWays;
+  /** How the cards picked before this press opened the two lines: what still reads so was not set by hand. */
+  opened: QuoteWays;
   discountPhp: number;
   /** The couple has booked a crew-meal service — the builder's `offset` case. */
   coupleProvidesCrewMeal: boolean;
@@ -424,8 +417,8 @@ export type QuoteDraftForSeed = {
 
 export type QuoteDraftAfterSeed = {
   lines: QuoteSeedLine[];
-  crew: QuoteDraftForSeed['crew'];
-  transport: QuoteDraftForSeed['transport'];
+  ways: QuoteWays;
+  opened: QuoteWays;
   discountPhp: number;
   /** The reason beside the Discount field, and the detail on the couple's Discount line. Null = typed by hand. */
   discountReason: string | null;
@@ -434,6 +427,12 @@ export type QuoteDraftAfterSeed = {
   title: string;
 };
 
+/** How the two lines open: what the cards say, except that hosts who booked their own crew meal open "client
+ *  provides" — with the crew a card states, and never a price per head: it comes off the total, so the shop types it. */
+export function openingWays(said: QuoteWays, coupleProvidesCrewMeal: boolean, crewSize: number | null = null): QuoteWays {
+  return coupleProvidesCrewMeal ? { ...said, crew: { mode: 'offset', size: crewSize ?? 0, perHeadPhp: 0 } } : said;
+}
+
 /**
  * APPLY A CARD SEED TO THE DRAFT — the one place that decides what the card
  * overrides and what the supplier keeps. Pure, so the builder cannot get it
@@ -441,31 +440,21 @@ export type QuoteDraftAfterSeed = {
  *
  *   · lines           — REPLACED by the seed (the same contract the package seed has had since
  *                       2026-07-13: "seeds the line items — you can still edit each one")
- *   · crew            — the MODE comes from the card; the size only when the card states one;
- *                       the per-head price is NEVER the card's (it has none) — the draft's stays.
+ *   · ways            — crew meal and transport follow the picked cards (`waysFollowTheCards`) until the supplier sets
+ *                       one by hand; then that one stays. Cards that disagree or say nothing leave it unsaid.
  *                       ⚖ A couple who booked a crew-meal service keeps `offset`, whatever the
  *                       card says: their booking is the newer fact.
- *   · transport       — from the card when it says anything; the flat fee only when it states one.
  *   · discount        — the card's, WITH its reason (owner 2026-09-22: "apply the discount");
  *                       a card with no applicable discount leaves the field as it was and the
  *                       reason empty — a hand-typed figure is never silently zeroed.
  *   · schedule/terms  — the card's rows when it has any; else the draft keeps its own.
  */
 export function applyCardSeedToDraft(seed: ServiceCardQuoteSeed, draft: QuoteDraftForSeed): QuoteDraftAfterSeed {
-  const crew = seed.crew
-    ? {
-        mode: draft.coupleProvidesCrewMeal ? ('offset' as const) : seed.crew.mode,
-        size: seed.crew.size ?? draft.crew.size,
-        perHeadPhp: draft.crew.perHeadPhp,
-      }
-    : draft.crew;
-  const transport = seed.transport
-    ? { mode: seed.transport.mode, flatPhp: seed.transport.mode === 'flat' ? seed.transport.flatPhp : draft.transport.flatPhp }
-    : draft.transport;
+  const opened = openingWays(seed.ways, draft.coupleProvidesCrewMeal, seed.crewSize);
   return {
     lines: seed.lines,
-    crew,
-    transport,
+    ways: waysFollowTheCards(draft.ways, draft.opened, opened),
+    opened,
     discountPhp: seed.discount ? seed.discount.php : draft.discountPhp,
     discountReason: seed.discount ? seed.discount.reason : null,
     schedule: seed.schedule ? seed.schedule.manual : null,

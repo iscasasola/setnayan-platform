@@ -24,9 +24,10 @@ import { selectSchedulePreviewBlocks, type ScheduleBlockRow } from './schedule';
 import { earliestTaggedBlock } from './coordinator-broadcasts';
 import { scheduleDoc } from './schedule-pdf';
 import { TIME_TBA } from './schedule-chapters';
-import { deriveState, deriveTriggerState } from '../app/dashboard/[eventId]/_components/day-of-mode/whats-happening-card';
+import { deriveState } from '../app/dashboard/[eventId]/_components/day-of-mode/whats-happening-card';
 import { locatePosition } from '../app/dashboard/[eventId]/_components/day-of-mode/banner';
 import { upNext } from '../app/dashboard/[eventId]/_components/day-of-mode/live-schedule-card';
+import { blocksWithAClock } from './supplier-schedule';
 import { blockTime } from './print-pieces';
 import { blocksWithDraftedCeremony, ceremonyTimeBox } from './ceremony-time';
 import { computeRetimePatches } from './schedule-ros';
@@ -105,9 +106,8 @@ test("Home's day-of now/next: a TBA chapter is never \"now\" and never \"next\";
   assert.equal(locatePosition(blocks, eve).next?.block_id, 'prep');
   const e = deriveState(blocks, eve);
   assert.equal(e.kind === 'between' ? e.nextBlock.block_id : null, 'prep');
-  // A host pointer on the TBA chapter is not "now" either.
-  const live = deriveTriggerState([{ ...tba, run_state: 'live' as const }, { ...prep, run_state: 'upcoming' as const }], true);
-  assert.notEqual(live?.kind === 'active' ? live.block.block_id : null, 'tba');
+  // Nor does it run by hand: the parts Home hands to the run of show are the ones with a clock.
+  assert.deepEqual(blocksWithAClock(blocks).map((b) => b.block_id), ['prep', 'rites']);
   // Up next: timed rows by time, the TBA chapter after them, unranked.
   const u = upNext(blocks, wall('00:10'));
   assert.deepEqual(u.timed.map((b) => b.block_id), ['prep', 'rites']);

@@ -43,7 +43,7 @@ const money = (over: Partial<MoneyInputs> = {}) =>
   });
 
 test('Due next lists EVERY dated payment still owed, per payment, earliest first — expenses with a date included', () => {
-  const rows = pickDueNext(money().lines);
+  const rows = pickDueNext(money());
   assert.deepEqual(
     rows.map((r) => [r.dueDate, r.name, r.label, r.amountPhp, r.overdue]),
     [
@@ -58,7 +58,7 @@ test('Due next lists EVERY dated payment still owed, per payment, earliest first
 
 test('a paid line leaves Due next', () => {
   const rows = pickDueNext(
-    money({ payments: [{ payment_id: 'p', vendor_id: 'a', line_item_id: 'a1', amount_php: 50_000, paid_at: '2025-12-19' }] }).lines,
+    money({ payments: [{ payment_id: 'p', vendor_id: 'a', line_item_id: 'a1', amount_php: 50_000, paid_at: '2025-12-19' }] }),
   );
   assert.equal(rows.some((r) => r.label === 'Half'), false);
 });

@@ -33,7 +33,7 @@
  * Pure. No I/O.
  */
 
-import type { GuestRole } from '@/lib/guests';
+import { youAreOfTheCourt, type GuestRole } from '@/lib/guests';
 import { kinWordOfReader, roleLabel } from '@/lib/entourage';
 import type { RoleNames } from '@/lib/role-names';
 import { resolveAttirePaletteColors, type RolePalette } from '@/lib/mood-board';
@@ -258,7 +258,7 @@ export function resolveGuestDressCode(input: {
   const role = input.role;
   if (!role || role === 'guest') return null;
 
-  const label = (input.person ? kinWordOfReader(role, input.person, input.names) : null) ?? roleLabel(role, input.names);
+  const label = (input.person ? kinWordOfReader(role, input.person, input.names) : null) ?? roleLabel(role, input.names) ?? youAreOfTheCourt(role, input.names);
   const rule = input.roles[role] ?? null;
   const hexes = input.palette
     ? resolveAttirePaletteColors(role, input.palette, input.sideColor ?? null)

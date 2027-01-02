@@ -322,6 +322,8 @@ export function guestScheduleByChapter(
     b.time_tba !== true;
   const out: GuestScheduleRow[] = [];
   for (const c of chapters) {
+    // ▶ A chapter the hosts started is a part that runs: how far it is comes from its own row of the guests' program.
+    const own = blocks.find((b) => b.block_id === c.block_id);
     out.push({
       block_id: c.block_id,
       public_id: '',
@@ -336,9 +338,9 @@ export function guestScheduleByChapter(
       sort_order: c.sort_order,
       parent_block_id: null,
       created_at: '',
-      run_state: 'upcoming',
-      actual_start_at: null,
-      actual_end_at: null,
+      run_state: own?.run_state ?? 'upcoming',
+      actual_start_at: own?.actual_start_at ?? null,
+      actual_end_at: own?.actual_end_at ?? null,
       audience: null,
       time_tba: c.time_tba,
       chapter_heading: true,

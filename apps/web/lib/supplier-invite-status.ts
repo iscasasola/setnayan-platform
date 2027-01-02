@@ -141,8 +141,6 @@ export function joinedLine(hasOwnCard: boolean): string {
 
 /** They joined, and their ask waits for the hosts' answer. */
 export const JOINED_WAITING_LINE = 'Joined through your link · waiting for your yes';
-/** They joined, and the hosts answered no. */
-export const JOINED_NOT_LET_IN_LINE = 'Joined through your link · you didn’t let them in';
 
 /**
  * 👀 THE HOST OPENING THEIR OWN LINK (supplier growth walk, 13 Dec 2026) — what the claim page says to the couple who

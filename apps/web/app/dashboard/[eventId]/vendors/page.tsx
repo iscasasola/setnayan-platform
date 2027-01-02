@@ -128,7 +128,7 @@ import {
 } from '@/lib/wedding-plan-groups';
 import { getCanonicalBuckets, servicesInFolder } from '@/lib/vendor-counts';
 import { readInviteStatusByVendorId } from '@/lib/supplier-invite-status.server';
-import { readClaimStandings } from '@/lib/claim-access-asks.server';
+import { readWaitingRecordIds } from '@/lib/claim-access-asks.server';
 import type { WeddingFolder } from '@/lib/taxonomy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PlanBudgetAccordion, type VendorReviewStatus } from './_components/plan-budget-accordion';
@@ -572,7 +572,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     ? startRead(readInviteStatusByVendorId(supabase, vendors.map((v) => v.vendor_id), Date.now()))
     : null;
   // Who waits for the hosts' yes (only they can give it) — from the asks, beside the read above.
-  const claimStandingsRead = viewer.isCouple && inviteStatusRead ? startRead(readClaimStandings(supabase, eventId)) : null;
+  const waitingRecordsRead = viewer.isCouple && inviteStatusRead ? startRead(readWaitingRecordIds(supabase, eventId)) : null;
   // ⚡ The one-per-event groups need nothing but the session — started with the rest (speed pass 2026-11-14; it was
   // awaited alone, mid-page). It never throws; awaited where it was.
   const onePerEventStarted = startRead(readOnePerEventGroups(supabase));
@@ -2801,7 +2801,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       takenOnLabel: planPrecision === 'day' ? takenOnWords(planDate) : null,
       // A self-added supplier's claim link: sent · opened · declined · ran out · joined (owner 2026-10-10).
       inviteStatusByVendorId: inviteStatusRead ? await inviteStatusRead : undefined,
-      claimStandings: claimStandingsRead ? await claimStandingsRead : undefined,
+      waitingRecordIds: waitingRecordsRead ? await waitingRecordsRead : undefined,
       ownCardVendorIds: new Set(Object.keys(photoMaps.serviceCardByVendorId ?? {})),
       askedPackages: await askedPackagesRead,
     });

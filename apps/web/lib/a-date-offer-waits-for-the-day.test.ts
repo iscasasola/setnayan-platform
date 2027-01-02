@@ -12,6 +12,7 @@ import { dropPicks, offerVersion } from './offer-drop';
 import { blankOffer, type Offer } from './offers';
 import { OFFER_WAITS_FOR_THE_DAY, offersForQuote, offersWaitingForTheDay, theDayAllows } from './quote-offer-door';
 import { sideCardPrice } from './shop-side-card';
+import { fromTheEventDay } from './quote-from-service-card';
 import { stripComments } from './strip-comments';
 import { pickBestDiscount } from './vendor-service-public';
 import type { VendorServiceDiscount } from './vendor-services';
@@ -136,4 +137,25 @@ test('every door that hands a discount the event’s date hands it the exact day
   assert.match(shop, /hidePrices,\s*coupleEventDay,\s*now,/);
   const sendCode = code('lib/proposal-send.ts');
   assert.ok(sendCode.indexOf('await offerDayRefusal(') < sendCode.indexOf("source: 'proposal_maker'"));
+});
+
+test('a quote put back after a refused send keeps the name of its offer, and says what came from the day', () => {
+  const quote = (label: string, discountPhp = 0, discountReason: string | null = null) => ({ lines: [{ label }], discountPhp, discountReason });
+  assert.equal(fromTheEventDay(quote('Last-minute surcharge · 10%')), true);
+  assert.equal(fromTheEventDay(quote('Buffet', 500, 'Booked 6+ months ahead · −10%')), true);
+  assert.equal(fromTheEventDay(quote('Buffet', 500)), false);
+  assert.equal(fromTheEventDay(quote('Buffet')), false);
+  const maker = code('app/_components/proposal-maker.tsx');
+  assert.equal(maker.match(/offerId: appliedOfferId, cardOfferId/g)?.length, 2, 'kept');
+  assert.equal(maker.match(/if \(kept\?\.cardOfferId\) setCardOfferId\(kept\.cardOfferId\)/g)?.length, 2, 'put back after the draft, which clears it');
+  assert.ok(maker.indexOf('if (kept?.cardOfferId)') > maker.indexOf('applySavedDraft(draft)'));
+});
+
+test('a shop cannot read the event row from the browser: the page hands both offer cards the exact day', () => {
+  const card = code('app/_components/chat/cards/offer-card.tsx');
+  assert.match(card, /eventDate: ctx\?\.eventDate \?\? eventDay, now/);
+  assert.match(card, /const day = d\.eventDate \?\? eventDay;/);
+  assert.match(code('app/_components/chat/plus-draft.tsx'), /<OfferDropCard threadId=\{threadId\} eventDay=\{eventDate\}/);
+  assert.match(code('app/_components/chat-message-stream.tsx'), /<DroppedOfferCard\s+messageId=\{m\.message_id\}\s+eventDay=\{eventDate\}/);
+  assert.match(code('app/vendor-dashboard/messages/[threadId]/page.tsx'), /const eventDay = knownEventDay\(event\?\.event_date, event\?\.event_date_precision\);/);
 });

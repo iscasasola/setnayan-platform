@@ -68,7 +68,7 @@ import {
   type SavedQuoteDraft,
 } from '@/lib/saved-quote';
 import { twoPricesLine } from '@/lib/price-brackets';
-import { applyCardSeedToDraft, openingWays, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
+import { applyCardSeedToDraft, fromTheEventDay, openingWays, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
 import type { QuoteEventBrief } from '@/lib/quote-event-brief';
 import { wayLineItems } from '@/lib/quote-receipt';
 import type { QuoteRevisionSeed } from '@/lib/quote-revision-seed';
@@ -739,7 +739,7 @@ export function ProposalMaker({
           }
         : null;
     const fits = offerInput ? offersForQuote(offerInput) : [];
-    const waiting = offerInput ? offersWaitingForTheDay(offerInput).filter((o) => o.id !== appliedOfferId) : [];
+    const waiting = offerInput ? offersWaitingForTheDay(offerInput).filter((o) => o.id !== keptOffer?.id || o.id !== appliedOfferId) : [];
     // A revision's offer stays with its quote: re-priced while it fits, at its stored amount once it no longer does.
     const kept: QuoteOfferFit | null =
       keptOffer && appliedOfferId === keptOffer.id
@@ -1302,7 +1302,7 @@ export function ProposalMaker({
     try {
       window.sessionStorage.setItem(
         quoteDraftKey(threadId),
-        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId }),
+        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, cardOfferId }),
       );
     } catch {
       /* a private window keeps nothing — the card still comes back into the quote, on a fresh draft */
@@ -1319,7 +1319,7 @@ export function ProposalMaker({
     try {
       window.sessionStorage.setItem(
         quoteSentKey(threadId),
-        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, replaces: revision?.of.publicId ?? null }),
+        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, cardOfferId, replaces: revision?.of.publicId ?? null }),
       );
     } catch {
       /* a private window keeps nothing — the notice still says why */
@@ -1328,7 +1328,7 @@ export function ProposalMaker({
 
   /** The quote kept at the last Send, put back when that send did not go. True when one was put back. */
   function restoreQuoteAfterRefusal(): boolean {
-    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; replaces?: string | null } | null = null;
+    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; cardOfferId?: string | null; replaces?: string | null } | null = null;
     try {
       const notice = new URLSearchParams(window.location.search).get('notice');
       const raw = window.sessionStorage.getItem(quoteSentKey(threadId));
@@ -1349,16 +1349,23 @@ export function ProposalMaker({
     if (typeof kept?.minPax === 'number' && kept.minPax > 0) setMinPax(kept.minPax);
     if (typeof kept?.hours === 'number' && kept.hours > 0) setHours(kept.hours);
     if (kept?.offerId) setAppliedOfferId(kept.offerId);
+    // The offer inside the discount keeps its name, so the next Send asks about it again too.
+    if (kept?.cardOfferId) setCardOfferId(kept.cardOfferId);
     const picked = (kept?.picked ?? []).filter((id) => cards.some((c) => c.id === id));
     setPickedCards(Object.fromEntries(picked.map((id) => [id, true])));
     setFrom('blank');
-    setDoorNote('Your quote is as you left it — it was not sent.');
+    setDoorNote(
+      `Your quote is as you left it — it was not sent.${
+        // The day may have been opened again since the card filled these in.
+        !eventDate && fromTheEventDay(draft) ? ' Their exact day isn’t picked now, so check the last-minute charge and the discount.' : ''
+      }`,
+    );
     return true;
   }
 
   /** Back from the Card Maker with `?quote_card=` — the kept draft, then the new card's lines added to it. */
   function returnWithNewCard(cardId: string) {
-    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null } | null = null;
+    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; cardOfferId?: string | null } | null = null;
     try {
       kept = JSON.parse(window.sessionStorage.getItem(quoteDraftKey(threadId)) ?? 'null');
       window.sessionStorage.removeItem(quoteDraftKey(threadId));
@@ -1378,6 +1385,8 @@ export function ProposalMaker({
     setMinPax(kMin);
     setHours(kHours);
     if (kept?.offerId) setAppliedOfferId(kept.offerId);
+    // The offer inside the discount keeps its name, so the next Send asks about it again too.
+    if (kept?.cardOfferId) setCardOfferId(kept.cardOfferId);
     const picked = [...(kept?.picked ?? []), cardId].filter((id) => cards.some((c) => c.id === id));
     setPickedCards(Object.fromEntries(picked.map((id) => [id, true])));
     setFrom('blank');

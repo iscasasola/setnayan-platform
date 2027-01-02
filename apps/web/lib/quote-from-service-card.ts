@@ -343,7 +343,7 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
     if (hasLastMinuteCharge && monthsAway != null && monthsAway <= num(card.last_minute_end_months)) {
       const pct = num(card.last_minute_surcharge_pct);
       const anchor = discountAnchorPhp(card, c.brackets, pax) ?? 0;
-      lines.push({ ...base, label: `Last-minute surcharge · ${pct}%`, basis: 'flat', flatPhp: Math.round((anchor * pct) / 100) });
+      lines.push({ ...base, label: `${LAST_MINUTE_LINE}${pct}%`, basis: 'flat', flatPhp: Math.round((anchor * pct) / 100) });
       warnings.push({ kind: 'last_minute', pct, endMonths: num(card.last_minute_end_months) });
     }
 
@@ -394,6 +394,13 @@ export function quoteFromServiceCards(input: QuoteFromCardsInput): ServiceCardQu
     warnings,
     title: input.cards.map((c) => c.label.trim()).filter(Boolean).join(' + '),
   };
+}
+
+const LAST_MINUTE_LINE = 'Last-minute surcharge · ';
+/** A kept quote that holds what a card filled in from the exact day: its last-minute line, or a
+ * discount with its reason (a reason the shop typed counts too: the line only asks them to look). */
+export function fromTheEventDay(draft: { lines: readonly { label: string }[]; discountPhp: number; discountReason: string | null }): boolean {
+  return draft.lines.some((l) => l.label.startsWith(LAST_MINUTE_LINE)) || (draft.discountPhp > 0 && Boolean(draft.discountReason));
 }
 
 /* ── The builder's side: what a seed changes in the draft, and what it leaves ── */

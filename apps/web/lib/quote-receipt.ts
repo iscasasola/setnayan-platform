@@ -111,13 +111,16 @@ type CardForReceipt = { id: string; name: string; fromCentavos: number | null; w
  * things, leave the row unchosen for the supplier: nothing opens as "Included" that no card promised.
  */
 export function waysOfCards(cards: readonly Pick<CardForReceipt, 'ways'>[]): Pick<ReceiptDraft, 'crew' | 'transport'> {
-  const first = cards[0]?.ways;
-  const same = (pick: (w: CardForReceipt['ways']) => unknown) => cards.every((c) => JSON.stringify(pick(c.ways) ?? null) === JSON.stringify(pick(first) ?? null));
-  const crew = same((w) => w?.crew) ? first?.crew : null;
-  const transport = same((w) => w?.transport) ? first?.transport : null;
+  // Each card as it opens the two rows by itself, so an included meal is the same "Included" whatever the crew.
+  const opened = cards.map(({ ways }) => ({
+    crew: { mode: ways?.crew?.mode ?? null, size: ways?.crew?.mode === 'charge' ? (ways.crew.size ?? 0) : 0, perHeadPhp: 0 },
+    transport: { mode: ways?.transport?.mode ?? null, flatPhp: ways?.transport?.flatPhp ?? 0 },
+  }));
+  const first = opened[0];
+  const same = (k: 'crew' | 'transport') => opened.every((w) => JSON.stringify(w[k]) === JSON.stringify(first?.[k]));
   return {
-    crew: { mode: crew?.mode ?? null, size: crew?.mode === 'charge' ? (crew.size ?? 0) : 0, perHeadPhp: 0 },
-    transport: { mode: transport?.mode ?? null, flatPhp: transport?.flatPhp ?? 0 },
+    crew: first && same('crew') ? first.crew : { mode: null, size: 0, perHeadPhp: 0 },
+    transport: first && same('transport') ? first.transport : { mode: null, flatPhp: 0 },
   };
 }
 
@@ -144,11 +147,55 @@ export function receiptFromCards(cards: readonly CardForReceipt[]): ReceiptDraft
   };
 }
 
+type Ways = Pick<ReceiptDraft, 'crew' | 'transport'>;
+
+const waySums = ({ crew, transport }: Ways) => {
+  const row = { crew_meal_mode: crew.mode, crew_size: crew.size > 0 ? Math.round(crew.size) : 0, crew_per_head_centavos: toCentavos(crew.perHeadPhp) };
+  return {
+    charge: crewChargeCentavos(row),
+    credit: crewCreditCentavos(row),
+    trans: transportChargeCentavos({ transport_mode: transport.mode, transport_flat_centavos: toCentavos(transport.flatPhp) }),
+  };
+};
+
+/** The lines the crew meal and transport rows write on a quote: a charge or a fee, or the site check. Anything else writes none. */
+export function wayLineItems(w: Ways): ProposalLineItem[] {
+  const { charge, trans } = waySums(w);
+  const li: ProposalLineItem[] = [];
+  if (w.crew.mode === 'charge' && charge > 0) {
+    li.push({ label: RECEIPT_WORDS.crewMeal, detail: `${Math.round(w.crew.size)} crew × ${formatCentavos(toCentavos(w.crew.perHeadPhp))}/head`, amount_centavos: charge });
+  }
+  if (w.transport.mode === 'flat' && trans > 0) li.push({ label: RECEIPT_WORDS.transport, detail: RECEIPT_WORDS.transportFlat, amount_centavos: trans });
+  else if (w.transport.mode === 'distance') li.push({ label: RECEIPT_WORDS.transport, detail: QUOTED_AFTER_SITE_CHECK, amount_centavos: null });
+  return li;
+}
+
+const CREW_DETAIL = /^([\d,]+) crew × ₱([\d,.]+)\/head$/;
+
 /**
- * A sent quote's stored lines, opened as a receipt. Crew and transport charges were written as ordinary priced lines,
- * so they open as lines and the crew / transport rows start "Included" (nothing is counted twice — the quote maker's
- * own rule, `lib/quote-revision-seed.ts`). Negative lines fold into the ONE Discount; "Transportation · Quoted after
- * site check" reopens the transport row in that mode; an offer's lines and a stored credit are KEPT.
+ * A stored charge read back into the row that wrote it: the row, or null when the line stays a line. Only when the row
+ * would write that very line again, word for word and to the centavo, and the row is not taken yet (`open`).
+ */
+export function wayOfStoredLine(line: ProposalLineItem, open: Ways): Partial<Ways> | null {
+  const unsaid: Ways = { crew: { mode: null, size: 0, perHeadPhp: 0 }, transport: { mode: null, flatPhp: 0 } };
+  const m = line.label === RECEIPT_WORDS.crewMeal && !open.crew.mode ? CREW_DETAIL.exec(String(line.detail ?? '')) : null;
+  const typed = (v: string) => Number(v.replace(/,/g, ''));
+  const row: Partial<Ways> | null = m
+    ? { crew: { mode: 'charge', size: typed(m[1]!), perHeadPhp: typed(m[2]!) } }
+    : line.label === RECEIPT_WORDS.transport && !open.transport.mode
+      ? { transport: { mode: 'flat', flatPhp: (amountOf(line) ?? 0) / 100 } }
+      : null;
+  const [again] = row ? wayLineItems({ ...unsaid, ...row }) : [];
+  if (!again) return null;
+  const was = line as Record<string, unknown>;
+  const now = again as Record<string, unknown>;
+  return [...new Set([...Object.keys(was), ...Object.keys(now)])].every((k) => (was[k] ?? null) === (now[k] ?? null)) ? row : null;
+}
+
+/**
+ * A sent quote's stored lines, opened as a receipt. The two rows open with what THAT quote said: a charge in its row
+ * (`wayOfStoredLine`), "Quoted after site check" in that mode, and nothing said as not chosen — "Included" and "not said" are
+ * both stored as no line, so neither may be promised by the next version. Negative lines fold into the ONE Discount; an offer's lines and a stored credit are KEPT.
  */
 export function receiptFromStored(raw: unknown): ReceiptDraft {
   const items: ProposalLineItem[] = Array.isArray(raw) ? (raw as ProposalLineItem[]) : [];
@@ -173,6 +220,11 @@ export function receiptFromStored(raw: unknown): ReceiptDraft {
       discounts.push(li);
       continue;
     }
+    const row = wayOfStoredLine(li, d);
+    if (row) {
+      Object.assign(d, row);
+      continue;
+    }
     const m = amount != null && amount > 0 ? QTY_DETAIL.exec(String(li?.detail ?? '').trim()) : null;
     const qty = m ? Math.max(1, Number(m[1])) : 1;
     const each = amount != null && qty > 1 && amount % qty === 0 ? amount / qty : (amount ?? 0);
@@ -195,10 +247,7 @@ export type ReceiptMoney = QuoteMoney & {
 
 /** The receipt's money and the lines it sends — the quote maker's own order and the quote maker's own stored shape. */
 export function receiptMoney(d: ReceiptDraft): ReceiptMoney {
-  const crewRow = { crew_meal_mode: d.crew.mode, crew_size: d.crew.size > 0 ? Math.round(d.crew.size) : 0, crew_per_head_centavos: toCentavos(d.crew.perHeadPhp) };
-  const charge = crewChargeCentavos(crewRow);
-  const ownCredit = crewCreditCentavos(crewRow);
-  const trans = transportChargeCentavos({ transport_mode: d.transport.mode, transport_flat_centavos: toCentavos(d.transport.flatPhp) });
+  const { charge, credit: ownCredit, trans } = waySums(d);
   const keptCredit = d.kept.reduce((s, li) => (!lineStructureOf(li).offer_id && (amountOf(li) ?? 0) < 0 ? s - amountOf(li)! : s), 0);
   const keptOffer = d.kept.reduce((s, li) => (lineStructureOf(li).offer_id && (amountOf(li) ?? 0) < 0 ? s - amountOf(li)! : s), 0);
   const lines = d.lines.filter((l) => l.label.trim() || l.free || receiptLineCentavos(l) > 0);
@@ -229,11 +278,7 @@ export function receiptMoney(d: ReceiptDraft): ReceiptMoney {
   }
   // An offer's gifts and its own named line come BEFORE the typed discount (owner 12 Nov: offer first).
   for (const k of d.kept) if (lineStructureOf(k).offer_id && amountOf(k) == null) li.push(k);
-  if (d.crew.mode === 'charge' && charge > 0) {
-    li.push({ label: RECEIPT_WORDS.crewMeal, detail: `${Math.round(d.crew.size)} crew × ${formatCentavos(toCentavos(d.crew.perHeadPhp))}/head`, amount_centavos: charge });
-  }
-  if (d.transport.mode === 'flat' && trans > 0) li.push({ label: RECEIPT_WORDS.transport, detail: RECEIPT_WORDS.transportFlat, amount_centavos: trans });
-  else if (d.transport.mode === 'distance') li.push({ label: RECEIPT_WORDS.transport, detail: QUOTED_AFTER_SITE_CHECK, amount_centavos: null });
+  li.push(...wayLineItems(d));
   for (const k of d.kept) if (lineStructureOf(k).offer_id && amountOf(k) != null) li.push(k);
   if (money.discount > 0) {
     const why = d.discountWhy.trim() || null;

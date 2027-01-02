@@ -695,7 +695,7 @@ function LineItemSection({
                   {line.detail ? <p className="text-[13px] text-ink/70">{line.detail}</p> : null}
                 </div>
                 <span className="text-[15px] font-bold tabular-nums text-ink">
-                  {pesoFromCentavos(line.amountCentavos)}
+                  {line.noAmount ?? pesoFromCentavos(line.amountCentavos)}
                 </span>
               </li>
             ))}

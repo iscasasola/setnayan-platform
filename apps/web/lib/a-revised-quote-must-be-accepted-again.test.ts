@@ -184,12 +184,12 @@ test('a stored quote seeds the builder line for line — and a negative line bec
     ],
     payment_method_ids: ['pm_1', 7, '', 'pm_2'],
   });
-  assert.equal(seed.lines.length, 3, `seeded ${seed.lines.length} lines (blank label dropped, negatives folded)`);
+  assert.equal(seed.lines.length, 2, `seeded ${seed.lines.length} lines (blank label dropped, negatives folded)`);
   assert.deepEqual(seed.lines.map((l) => [l.label, l.free, l.flatPhp]), [
     ['Photography · 8h', false, 9_000],
-    ['Crew meal', false, 1_050],
     ['Same-day edit', true, 0],
   ]);
+  assert.deepEqual(seed.ways.crew, { mode: 'charge', size: 3, perHeadPhp: 350 }, 'the crew charge opens in its own row');
   assert.equal(seed.discountPhp, 1_580, 'the two negative lines fold into one Discount');
   assert.ok(seed.lines.every((l) => l.basis === 'flat' && l.flatPhp >= 0), 'a seeded line is flat and non-negative');
   assert.equal(seed.title, 'Full-day coverage');

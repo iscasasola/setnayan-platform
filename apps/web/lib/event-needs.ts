@@ -326,7 +326,7 @@ export function isSwitchOnNeed(v: unknown): v is SwitchOnNeed {
  */
 export const LIMIT_LINE_BY_TYPE: Readonly<Record<string, string>> = {
   wedding: 'Everything is here. Cord, coins and arrhae are not tracked as items yet.',
-  debut: '18 Roses · Candles · Treasures are guest roles; the dance order is not timed.',
+  debut: '18 Roses, Candles and Treasures are chapters on your schedule. Who gives each one is not on the guest list yet.',
   birthday: 'One QR for everyone by default. Face tagging is off unless you turn it on.',
   christening: 'Ninong and Ninang are guest roles. No sponsor letters or counts yet.',
   anniversary: 'Yearly by itself — the years are counted for you.',

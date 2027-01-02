@@ -97,6 +97,8 @@ export default async function PapicDecoratePage() {
     eventDate: ev?.event_date,
     eventDatePrecision: ev?.event_date_precision,
     eventEndDate: ev?.event_end_date,
+    dateMode: ev?.date_mode,
+    dateMonths: ev?.date_months,
     windowStart: ev?.papic_window_start,
     windowEnd: ev?.papic_window_end,
   });

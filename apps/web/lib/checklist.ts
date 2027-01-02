@@ -746,6 +746,25 @@ export function dueDateForItem(
   return `${y}-${mo}-${d}`;
 }
 
+/**
+ * 🌱 ITS DAY WAS GONE BEFORE THE EVENT WAS MADE (2 Jan 2027). Counted back from the event day as written, this step fell
+ * before the event existed, and the runway above could only move it onto the day the event was made. Nobody was late for
+ * it, so it is never "overdue" and says no past date. A step the runway moved to a LATER day keeps that day, and is
+ * overdue once it passes.
+ */
+export function dueBeforeTheEventWasMade(
+  eventDate: string | null,
+  dueOffsetDays: number | null,
+  eventCreatedAt: string | null | undefined,
+  runway: ChecklistRunway | null,
+): boolean {
+  const due = dueDateForItem(eventDate, dueOffsetDays, runway);
+  const asWritten = dueDateForItem(eventDate, dueOffsetDays);
+  if (!due || !asWritten || !eventCreatedAt) return false;
+  const made = calendarDayEpoch(eventCreatedAt);
+  return Number.isFinite(made) && dateToLocalEpoch(asWritten) < made && dateToLocalEpoch(due) <= made;
+}
+
 /** Enrich a row with its computed due date + days-until-due. */
 export function toChecklistView(
   row: ChecklistItemRow,

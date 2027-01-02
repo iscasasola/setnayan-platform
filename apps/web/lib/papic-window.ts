@@ -112,6 +112,22 @@ export function papicCaptureFloor(eventDate: string | null | undefined): { day: 
   return Number.isFinite(startMs) ? { day, startMs } : null;
 }
 
+/**
+ * 🗓 THE MONTHS THE HOSTS CONSIDER, WHILE NO DATE IS KEPT (`date_mode` 'months' + `date_months`): the first day of the
+ * earliest and the last day of the latest, by the rule a month kept in `event_date` has. The six-month floor counts from
+ * the first, the cameras close after the last. null = a date is kept, or no months are picked.
+ */
+export function papicMonthsSpan(e: {
+  eventDate: string | null | undefined;
+  dateMode?: string | null;
+  dateMonths?: readonly string[] | null;
+}): { first: string; last: string } | null {
+  if (e.eventDate || e.dateMode !== 'months') return null;
+  const months = (e.dateMonths ?? []).map((m) => m.slice(0, 10)).filter(isValidDateStr).sort();
+  const last = lastPossibleEventDay(months.at(-1), 'month');
+  return months[0] && last ? { first: months[0], last } : null;
+}
+
 /** True when `atMs` falls before the floor. False when there is no floor (no date: fail open). */
 export function beforePapicFloor(eventDate: string | null | undefined, atMs: number): boolean {
   const floor = papicCaptureFloor(eventDate);

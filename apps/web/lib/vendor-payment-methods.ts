@@ -281,6 +281,23 @@ export function payMethodName(m: { label?: string | null; provider?: string | nu
   return m.label?.trim() || m.provider?.trim() || m.link_domain?.trim() || TYPE_WORD[m.method_type];
 }
 
+/**
+ * The name alone, for a quote whose booking isn't confirmed yet. A shop may have typed its number into the label, so a
+ * label that holds one gives way to the bank or the kind.
+ */
+export function payMethodNameOnly(m: Parameters<typeof payMethodName>[0]): string {
+  const hasNumber = (s?: string | null) => (s?.match(/\d/g)?.length ?? 0) >= 5;
+  const name = payMethodName(m);
+  if (!hasNumber(name)) return name;
+  return m.provider?.trim() && !hasNumber(m.provider) ? m.provider.trim() : TYPE_WORD[m.method_type];
+}
+
+/** What a quote says under "How to pay" until its booking is confirmed — to the client, and to the shop that wrote it. */
+export const QUOTE_PAY_DETAILS_LATER = {
+  client: 'The details show here once the booking is confirmed.',
+  shop: 'Your client sees these names now, and the details once you confirm the booking.',
+} as const;
+
 export type CoupleFacingMethod = {
   payment_method_id: string;
   method_type: PaymentMethodType;

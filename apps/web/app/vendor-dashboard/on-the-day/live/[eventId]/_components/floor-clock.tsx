@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { deriveDayOfClock, floorClockWords, formatDuration, programLeftWords } from '@/lib/vendor-dayof-countdown';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { useDayProgram } from './day-program';
 
 /**
  * The launched console's live clock — phone-first, glare-legible. Ticks every
@@ -18,7 +19,8 @@ import type { RunOfShowBlock } from '@/lib/run-of-show';
 const MAIN = 'var(--sn-gold-100)';
 const SUB = 'color-mix(in srgb, var(--sn-gold-100) 72%, transparent)';
 
-export function FloorClock({ blocks }: { blocks: RunOfShowBlock[] }) {
+export function FloorClock({ blocks: given }: { blocks: RunOfShowBlock[] }) {
+  const blocks = useDayProgram()?.blocks ?? given;
   const [, setTick] = useState(0);
 
   useEffect(() => {

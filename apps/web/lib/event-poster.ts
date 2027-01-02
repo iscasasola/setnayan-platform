@@ -162,7 +162,7 @@ export function posterFor(input: {
    */
   colours?: InviteTheme['palette'];
 }): EventPosterFacts {
-  const card = invitationCard({ words: input.words, firstStartAt: null });
+  const card = invitationCard({ words: input.words, firstStartAt: null, eventName: input.displayName });
   const split = splitCoupleNames(input.displayName, input.words.twoPeople);
   const when = posterDate(input.eventDate);
   const accent = safeAccent(input.accent);

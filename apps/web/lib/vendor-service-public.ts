@@ -209,6 +209,14 @@ export type BestDiscount = {
   eventWindow?: boolean;
 };
 
+/**
+ * 📅 Does this discount count only for some event days: an early-booking rung, or an event season? Until the hosts have
+ * picked the exact day it is shown and never applied (owner 2 Jan 2027) — a month or a year is not a day.
+ */
+export function needsTheEventDay(d: VendorServiceDiscount): boolean {
+  return isLeadTimeTier(d) || Boolean(d.event_from && d.event_to);
+}
+
 /** Options for {@link pickBestDiscount}. Both are injected — never ambient. */
 export type PickBestDiscountOptions = {
   /**
@@ -216,6 +224,8 @@ export type PickBestDiscountOptions = {
    * event is viewing. Absent/null = the anonymous public view.
    */
   eventDate?: string | null;
+  /** The hosts are looking, with an event whose exact day is not picked yet: a discount that needs the day says so. */
+  dayNotPicked?: boolean;
   /** The clock. Injected for determinism; defaults to the real current time. */
   now?: Date;
 };
@@ -323,6 +333,7 @@ export function pickBestDiscount(
       } else {
         label = `${amount} off · ${DISCOUNT_TYPE_LABEL[d.discount_type]}`;
       }
+      if (!hasEventDate && opts.dayNotPicked && needsTheEventDay(d)) label = `${label} · once you pick the day`;
       best = { label, savingsPhp, type: d.discount_type, leadTier, offerId: d.offer?.id ?? null, eventWindow: Boolean(d.event_from && d.event_to) };
     }
   }

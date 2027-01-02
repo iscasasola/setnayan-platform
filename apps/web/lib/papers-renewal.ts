@@ -445,6 +445,8 @@ export function paperStanding(slot: RenewalSlotKey, raw: unknown, renewing: bool
     if (s.renewal?.kept_from) return { kind: 'still_good', line: stillGoodLine(model.expirationDate) };
     return { kind: 'read', line: readLine(slot, model.registrationNumber, model.expirationDate) };
   }
+  // Sent back: the row says the team's reason, not the old paper's end.
+  if (!s.r2_key && s.sent_back) return null;
   if (!s.r2_key && s.renewal && 'ended_on' in s.renewal) return { kind: 'ended', line: endedLine(s.renewal.ended_on ?? null) };
   return null;
 }

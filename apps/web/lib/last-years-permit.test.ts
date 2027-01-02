@@ -139,5 +139,5 @@ test('every place that asks uses the one rule', () => {
   const src = (p: string) => stripComments(readFileSync(new URL(p, import.meta.url), 'utf8'));
   for (const p of ['./paper-intake.ts', './auto-verify.ts', './verified-badge.ts']) assert.match(src(p), /permitEndedOn\(/, p);
   assert.match(src('../app/admin/verify/actions.ts'), /permitDeadlineFrom\(permitRaw, new Date\(\), permitFiled\(/);
-  assert.match(src('./verification-decision.server.ts'), /deadlineAtApproval\(new Date\(now\), permitEndsOn\)/);
+  assert.match(src('./verification-decision.server.ts'), /deadlineAfterHold\(new Date\(now\), heldDueAt, permitEndsOn\)/);
 });

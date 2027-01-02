@@ -244,7 +244,7 @@ test('8 · the camera’s pieces are where the approved prototype draws them (20
   assert.match(src, /localStorage\.setItem\(PAPIC_GRID_STORAGE_KEY/, 'the grid is not remembered on the device');
   const sheet = read('app/papic/guest/_components/camera-settings-sheet.tsx');
   assert.match(sheet, /<FeaturingControls\s+hosts=\{feature\.hosts\}/);
-  assert.match(read('app/papic/guest/_components/share-ask.tsx'), /\{share \? `\$\{hosts\} can feature them` : 'Private'\}/);
+  assert.match(read('app/papic/guest/_components/share-ask.tsx'), /\{share \? `\$\{openingASentence\(hosts\)\} can feature them` : 'Private'\}/);
 });
 
 test('9 · My shots opens IN PLACE — a sheet over the camera, never a new page', async () => {

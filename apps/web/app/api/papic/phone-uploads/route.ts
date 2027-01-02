@@ -1,3 +1,5 @@
+import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
+import { isEventTitle } from '@/lib/person-in-event-name';
 import { knownEventDay } from '@/lib/event-date-words';
 import { NextResponse, after } from 'next/server';
 import { readGuestSession } from '@/lib/guest-session';
@@ -45,7 +47,7 @@ export async function GET(req: Request) {
 
   const { data, error } = await createAdminClient()
     .from('events')
-    .select(`display_name, ${AFTER_THE_DAY_ADD_COLUMNS}, papic_uploads_open, papic_phone_uploads_held`)
+    .select(`display_name, event_type, ${AFTER_THE_DAY_ADD_COLUMNS}, papic_uploads_open, papic_phone_uploads_held`)
     .eq('event_id', session.event_id)
     .maybeSingle();
   if (error || !data) {
@@ -55,6 +57,7 @@ export async function GET(req: Request) {
   }
   const row = data as {
     display_name: string | null;
+    event_type: string | null;
     event_date: string | null;
     event_date_precision: string | null;
     event_end_date: string | null;
@@ -65,6 +68,10 @@ export async function GET(req: Request) {
   const days = eventDaysOf(knownEventDay(row.event_date, row.event_date_precision), row.event_end_date);
   // 📅 The ONE gate the capture route refuses by (owner 20 Dec 2026, 30 days after the day — lib/after-the-day-adds.ts).
   const adds = afterTheDayAdds({ eventDate: row.event_date, eventDatePrecision: row.event_date_precision, eventEndDate: row.event_end_date, archived: row.archived });
+  // 🎂 The sheet speaks of the people who check the photos and pay the credits: the couple by name, else "the hosts" —
+  // never "Mika Santos turns 7’s Papic credits" (the company event walk, 2 Jan 2027). Null = the sheet's "the hosts".
+  const words = await eventWordsFor(row.event_type);
+  const hosts = words.solemn ? words.theHost : words.twoPeople && !isEventTitle(row.display_name) ? row.display_name : null;
   return json({
     ok: true,
     open: row.papic_uploads_open !== false && days !== null && addsStillTaken(adds),
@@ -73,7 +80,7 @@ export async function GET(req: Request) {
     held: row.papic_phone_uploads_held === true,
     days,
     daysWords: days ? eventDaysWords(days) : null,
-    hosts: row.display_name ?? null,
+    hosts,
   });
 }
 

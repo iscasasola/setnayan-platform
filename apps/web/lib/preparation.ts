@@ -96,6 +96,7 @@ import {
   checklistItemHref,
   checklistItemNote,
   checklistRunwayFor,
+  dueBeforeTheEventWasMade,
   dueDateForItem,
   readChecklistItems,
   type ChecklistItemRow,
@@ -206,6 +207,8 @@ export type PreparationItem = {
   taskItemId?: string;
   /** Task rows: the template key (null for a host-added custom task). */
   templateKey?: string | null;
+  /** Task rows: its day was gone before the event was made (`dueBeforeTheEventWasMade`) — `date` is only its place. */
+  earlyStep?: boolean;
   /** Task rows: the date as yyyy-mm-dd (what the date sheet edits) — null when undated. */
   dateIso?: string | null;
   /** Task rows: the template's own date (event date − offset), what "Back to the plan's date" restores. */
@@ -823,14 +826,19 @@ export function taskItemsFrom(
   return rows.map((r) => {
     const planDateIso = dueDateForItem(anchor, r.due_offset_days, runway);
     const set = typeof r.due_date_set === 'string' && /^\d{4}-\d{2}-\d{2}/.test(r.due_date_set) ? r.due_date_set.slice(0, 10) : null;
-    const dateIso = set ?? planDateIso;
-    const date = dateIso ? new Date(`${dateIso}T12:00:00`) : null;
+    const planIsEarly = dueBeforeTheEventWasMade(anchor, r.due_offset_days, opts.event.created_at ?? null, runway);
+    const earlyStep = planIsEarly && !set;
+    const dayIso = set ?? planDateIso;
+    // An early step keeps its `date`, which is its place in the plan, and says no day.
+    const dateIso = earlyStep ? null : dayIso;
+    const date = dayIso ? new Date(`${dayIso}T12:00:00`) : null;
     const category = CHECKLIST_CATEGORY_LABELS[r.category] ?? 'To do';
     return {
       id: `task:${r.item_id}`,
       source: 'task' as const,
       date: date && !Number.isNaN(date.getTime()) ? date : null,
-      daysFromNow: date && !Number.isNaN(date.getTime()) ? daysBetween(date, opts.now) : null,
+      daysFromNow: date && !earlyStep && !Number.isNaN(date.getTime()) ? daysBetween(date, opts.now) : null,
+      earlyStep,
       // A budget step seeded before 2 Jan 2027 told of an estimate; it is open only while no budget is set.
       title: r.title.replace(/^(?:Set|Review) your budget — Setnayan estimated one .*/, 'Set your budget'),
       // A task saved from Articles leads back to the post it came from (Stage 5b, "tap there to come back").
@@ -842,7 +850,7 @@ export function taskItemsFrom(
       taskItemId: r.item_id,
       templateKey: r.template_key,
       dateIso,
-      planDateIso,
+      planDateIso: planIsEarly ? null : planDateIso,
       dateSet: set !== null,
       afterDay: (r.due_offset_days ?? 0) < 0,
     };
@@ -877,9 +885,9 @@ const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
  *     `new Date('YYYY-MM-DD' + 'T12:00:00')` → read back from its own parts, no zone: it is the same day everywhere.
  * One zone for both was wrong for one of them.
  */
-export function preparationDay(item: Pick<PreparationItem, 'source' | 'date'>): string | null {
+export function preparationDay(item: Pick<PreparationItem, 'source' | 'date' | 'earlyStep'>): string | null {
   const d = item.date;
-  if (!d || Number.isNaN(d.getTime())) return null;
+  if (!d || item.earlyStep || Number.isNaN(d.getTime())) return null;
   if (item.source === 'meeting') {
     return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: MANILA_TZ }).format(d);
   }
@@ -956,12 +964,9 @@ function isoOf(d: Date | null): string | null {
 export function planningProgress(items: ReadonlyArray<PreparationItem>, limit = 3): PlanningProgress {
   const todo = items.filter(isTodoItem);
   const open = todo.filter((t) => !t.done);
-  const ranked = [...open].sort((a, b) => {
-    if (a.daysFromNow === null && b.daysFromNow === null) return 0;
-    if (a.daysFromNow === null) return 1;
-    if (b.daysFromNow === null) return -1;
-    return a.daysFromNow - b.daysFromNow;
-  });
+  // An early step comes after what is due this week, so it never hides a real deadline, and before everything later.
+  const rank = (t: PreparationItem) => t.daysFromNow ?? (t.earlyStep ? 7.5 : Number.MAX_SAFE_INTEGER);
+  const ranked = [...open].sort((a, b) => rank(a) - rank(b));
   return {
     done: todo.length - open.length,
     total: todo.length,
@@ -971,7 +976,7 @@ export function planningProgress(items: ReadonlyArray<PreparationItem>, limit = 
     next: ranked.slice(0, Math.max(0, limit)).map((t) => ({
       id: planningRowId(t) ?? t.id,
       title: t.title,
-      dueDate: t.dateIso ?? isoOf(t.date),
+      dueDate: t.dateIso ?? (t.earlyStep ? null : isoOf(t.date)),
       daysUntilDue: t.daysFromNow,
     })),
   };

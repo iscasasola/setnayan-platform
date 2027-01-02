@@ -366,10 +366,13 @@ export type DietaryGuest = { id: string; name: string; meal: string | null; diet
 export type DietaryRead =
   | { state: 'unread' }
   | { state: 'not_food' }
+  /** The reader's role doesn't open them (the function's own refusal), so a second try answers the same. */
+  | { state: 'not_your_role' }
   | { state: 'ok'; guests: DietaryGuest[]; withNote: number; meals: { meal: string; count: number }[] };
 
 /** The RPC's answer, parsed defensively. Anything that is not the shape is `unread`, never `ok` with nobody. */
 export function dietaryFromRpc(data: unknown, error: unknown): DietaryRead {
+  if ((error as { message?: unknown } | null)?.message === 'not_a_vendor') return { state: 'not_your_role' };
   if (error || !data || typeof data !== 'object') return { state: 'unread' };
   const d = data as { allowed?: unknown; guests?: unknown };
   if (d.allowed === false) return { state: 'not_food' };

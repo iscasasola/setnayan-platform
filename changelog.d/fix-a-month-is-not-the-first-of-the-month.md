@@ -7,6 +7,7 @@
 - After a review, "All wrapped up" waits for the money: until then it says what is still to be received.
 - Serving times and the other timed lists: Add can be pressed as soon as the time is picked.
 - Today says which client wrote a review, as they chose to be shown.
+- A Helper reads who sees the guests' dietary answers, instead of "try again".
 - The review page names an event once ("Ana's Christening") and speaks to every kind of host.
 - An unfinished first card says "Needs a cover photo and inclusions", which fits its row.
 

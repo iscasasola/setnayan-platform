@@ -27,7 +27,7 @@ import { SponsorCard, type EventMini, type SponsorRow } from './_components/spon
 import { PairTargetPicker } from './_components/pair-target-picker';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { addSponsor } from './actions';
-import { readEventSponsorGuests } from '@/lib/sponsor-guests';
+import { readEventSponsorGuests, withRelationships } from '@/lib/sponsor-guests';
 import { readGuestNotes } from '@/lib/guest-private-note.server';
 import { placeSponsors, walksFor, type SponsorWalks } from '@/lib/sponsor-walks';
 import { formatCount } from '@/lib/format-number';
@@ -105,13 +105,10 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
   }
 
   const admin = createAdminClient();
-  // 🔒 "Relationship" is the hosts' private note: read for a host alone, before the list that carries it.
-  const noteRead = await readGuestNotes(eventId);
-  const host = noteRead.state !== 'not_yours';
 
   // Event meta + sponsor rows both key off eventId and are independent — one
   // parallel batch instead of two serial reads (owner perf pass 2026-06-03).
-  const [{ data: eventRow, error: eventRowError }, sponsorRows] = await Promise.all([
+  const [{ data: eventRow, error: eventRowError }, sponsorsRead, noteRead] = await Promise.all([
     // Event meta — used for the invitation template + page header.
     admin
       .from('events')
@@ -120,8 +117,12 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
       .maybeSingle(),
     // 👥 Sponsors are GUESTS with a sponsor role (owner, brief Add 41 · A2-I14) — the guest list's own rows, the
     // same list the entourage and the printed invitation read. The old `event_sponsors` table is dropped (owner 27 Nov 2026).
-    readEventSponsorGuests(admin, eventId, noteRead.state === 'read' ? noteRead.notes : undefined),
+    readEventSponsorGuests(admin, eventId),
+    // 🔒 "Relationship" is the hosts' private note: read for a host alone.
+    readGuestNotes(eventId),
   ]);
+  const host = noteRead.state !== 'not_yours';
+  const sponsorRows = sponsorsRead && noteRead.state === 'read' ? withRelationships(sponsorsRead, noteRead.notes) : sponsorsRead;
   if (eventRowError) {
     logQueryError('SponsorsPage.eventRow', eventRowError, { event_id: eventId }, 'graceful_degrade');
   }

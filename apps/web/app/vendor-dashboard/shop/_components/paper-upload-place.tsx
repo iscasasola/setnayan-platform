@@ -25,8 +25,9 @@ import {
   renewalReadyToSend,
   type RenewalSlotKey,
 } from '@/lib/papers-renewal';
+import { LAST_YEARS_PERMIT, lastYearsPermitMonth, lastYearsPermitTaken, manilaDayOf } from '@/lib/papers-due';
 import { PAPER_MAX_BYTES } from '@/lib/paper-max-bytes';
-import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, WAITING_KEY, latestReportBySlot, paperState, sawLine, unplacedReports, waitingPapers } from '@/lib/paper-intake-shared';
+import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, WAITING_KEY, latestReportBySlot, paperState, permitOnFile, sawLine, unplacedReports, waitingPapers } from '@/lib/paper-intake-shared';
 import { OWNER_ID_WORD, maskIdNumber } from '@/lib/owner-id';
 import { sentBackOf, type DocUpload } from '@/lib/vendor-verification';
 import type { IntakeReport, IntakeSlot } from '@/lib/paper-intake';
@@ -199,6 +200,7 @@ export function PaperUploadPlace({
     return branchRequest(null, fd);
   };
   const locked = !payload.editable;
+  const today = manilaDayOf(new Date())!;
   const [pending, start] = useTransition();
   const [checking, setChecking] = useState(0);
   const [reports, setReports] = useState<IntakeReport[]>([]);
@@ -579,6 +581,16 @@ export function PaperUploadPlace({
           // 🔎 What the reader thought this copy was, when it was refused (owner 2 Dec 2026).
           const saw = st.kind === 'refused' ? sawLine(lastSaid[row.slot]?.saw) : null;
           const mainTin = branch && row.slot === 'bir_2303' && st.kind === 'in' ? mainShopTinLine(payload.docMap, 'shop') : null;
+          // 🗓 Last year's permit, taken in January: the shop reads when the new one is due. Asked before one is sent, too.
+          const filedPermit = row.slot === 'mayors_permit' && st.isIn ? permitOnFile(s) : null;
+          const lastYears =
+            filedPermit && lastYearsPermitTaken(filedPermit.endsOn, { sentOn: filedPermit.sentOn ?? today, today })
+              ? branch
+                ? LAST_YEARS_PERMIT.until
+                : LAST_YEARS_PERMIT.shop
+              : row.slot === 'mayors_permit' && !st.isIn && !standing && !locked && lastYearsPermitMonth(today)
+                ? LAST_YEARS_PERMIT.until
+                : null;
           const tip =
             st.kind === 'refused' && lastSaid[row.slot]?.outcome === 'unreadable'
               ? st.attempts === 1
@@ -630,6 +642,11 @@ export function PaperUploadPlace({
                   {status.icon === 'none' ? (
                     <span className="block text-xs" style={{ color: MUTE }}>
                       {row.hint}
+                    </span>
+                  ) : null}
+                  {lastYears ? (
+                    <span className="block text-sn-sm" style={{ color: 'var(--m-ink)' }} data-last-years-permit="">
+                      {lastYears}
                     </span>
                   ) : null}
                 </span>

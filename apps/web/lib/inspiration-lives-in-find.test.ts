@@ -152,7 +152,7 @@ test('4 · it is wired — Find draws B, the page reads once, ?board=1 opens the
 
   const editor = code('app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx');
   const fn = editor.slice(editor.indexOf('export async function InspirationBoardBody'));
-  assert.match(fn.slice(0, 700), /<InspirationBoard\s+eventId=\{eventId\}\s+initial=\{board\.studio\.inspirations\}/, 'the board was redrawn, not moved');
+  assert.match(fn.slice(0, 700), /<InspirationBoard\s+eventId=\{eventId\}\s+wedding=\{eventHasSides\(await resolveRoleSetForEvent\(eventId\)\)\}\s+initial=\{board\.studio\.inspirations\}/, 'the board was redrawn, not moved');
 
   // Owner 3 Dec: retire the old bench — the ✎ services sheet (and its looks) went with it.
 });

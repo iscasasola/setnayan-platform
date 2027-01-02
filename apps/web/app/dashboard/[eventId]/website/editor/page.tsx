@@ -24,7 +24,7 @@ import { PUBLIC_STAGE_LABELS } from '@/lib/public-site-stage-labels';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
-import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
+import { profileSetup, resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { eventCoupleWebsiteProActive, eventHubGateActive, eventHubPartActive } from '@/lib/couple-website-pro';
 import { asViewed } from '@/lib/view-as-free.server';
 import { makerProMark, makerProUsable } from '@/lib/paid-mark';
@@ -436,6 +436,7 @@ export default async function WebsiteEditorPage({
         featureName={featureName}
         unlockHref={proUnlockHref}
         priceLabel={proPriceLabel}
+        weddingOnlyParts={resolveWeddingOnlyParts(profile)}
       />
     );
 
@@ -1560,6 +1561,7 @@ export default async function WebsiteEditorPage({
       countdownPast: countdownMs !== null && countdownMs <= Date.now(),
       // 🗂 "Accept gifts? — No" (Your info), as the couple is editing it.
       giftsOff: (drafted as { gifts_on?: boolean | null }).gifts_on === false,
+      giftsMode: profileSetup(profile).giftsMode,
       // 🔓 Empty parts read "Locked — finish ___" only where the setup exists to finish them.
       setupLocks: hubSetupApplies((event.event_type as string | null) ?? null),
     },

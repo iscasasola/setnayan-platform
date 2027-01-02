@@ -222,7 +222,7 @@ async function checkInAtTheDesk(
   // 🔓 A request the couple has not accepted admits nobody — asked here, live,
   // not only by the desk's screen (owner 2026-09-29, frame H2).
   if (doorVerdict(guest as never).kind !== 'valid') {
-    return { ok: false, error: 'Not confirmed yet — the couple hasn’t accepted this request.', refused: true };
+    return { ok: false, error: 'Not confirmed yet — the hosts haven’t accepted this request.', refused: true };
   }
 
   const at = scannedAtOrNull(scannedAt);

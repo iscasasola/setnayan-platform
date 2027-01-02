@@ -25,6 +25,8 @@ import {
   REOPEN_LABEL,
   headcountLockedLine,
   headcountOpenLine,
+  LOCK_MOVES_NO_PRICE,
+  plannedCountLine,
 } from '@/lib/headcount-row';
 import { useGuestActions, useGuestsExcelSave, useOpenRequests } from '../../guests/_components/guest-actions-context';
 import { GuestConfirmActions, GuestPopup } from '../../guests/_components/guest-popup';
@@ -54,6 +56,10 @@ export type HeadcountView = {
   attending: number | null;
   /** The count Finalize would lock / has locked (`resolveLivePax` / `final_pax`). */
   heads: number | null;
+  /** The guest count the hosts planned (`events.estimated_pax`) — said when it is what set `heads`. */
+  planned: number | null;
+  /** Every booked supplier priced by the head is already priced for this many (`lockMovesNoPrice`). */
+  movesNoPrice: boolean;
 };
 
 /**
@@ -431,6 +437,7 @@ function LockCard({ eventId, view, facts }: { eventId: string; view: HeadcountVi
     });
 
   const count = view.locked ? view.heads : view.attending;
+  const whyThisMany = plannedCountLine(view);
   return (
     <>
       <div
@@ -450,6 +457,7 @@ function LockCard({ eventId, view, facts }: { eventId: string; view: HeadcountVi
           <p className="mt-2 text-sn-base text-ink/70">
             {view.locked ? headcountLockedLine(view.heads) : count === null ? 'We couldn’t count who is coming just now.' : headcountOpenLine()}
           </p>
+          {view.locked && whyThisMany ? <p className="mt-1 text-sn-sm text-ink/60">{whyThisMany}</p> : null}
         </div>
         {!view.locked && facts.length > 0 ? (
           <dl className="grid grid-cols-2 gap-3 border-t border-ink/10 pt-3" data-lock-facts="">
@@ -489,6 +497,8 @@ function LockCard({ eventId, view, facts }: { eventId: string; view: HeadcountVi
             <p id="setup-finalize-title" className="font-serif text-xl text-ink">
               {FINALIZE_SHEET.title(heads)}
             </p>
+            {whyThisMany ? <p className="text-sn-base text-ink">{whyThisMany}</p> : null}
+            {whyThisMany && view.movesNoPrice ? <p className="text-sn-base text-ink">{LOCK_MOVES_NO_PRICE}</p> : null}
             <p className="text-[14px] text-ink/75">{FINALIZE_SHEET.body()}</p>
             {error ? (
               <p role="alert" className="text-[13px] font-semibold text-danger-700">

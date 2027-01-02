@@ -1923,7 +1923,8 @@ export function recommendTableSet(
   // When true (a Chinese wedding — derive via isChineseWedding), the generated
   // table numbers ADVANCE PAST any ones-digit-4 value (4, 14, 24, 34, 44…) while
   // still producing the requested COUNT of round tables. Advisory only.
-  options?: { skipFour?: boolean },
+  // `sweetheart: false` = an event with no couple (a debut, a birthday, a party): no Sweetheart table.
+  options?: { skipFour?: boolean; sweetheart?: boolean },
 ): RecommendedTable[] {
   const skipFour = options?.skipFour ?? false;
   // Everyone we should reserve a chair for: not explicitly declined. The couple
@@ -1934,7 +1935,7 @@ export function recommendTableSet(
 
   // The couple's Sweetheart, front-and-centre: computeAutoLayout pins it at the
   // stage and computeAutoSeat reserves it — always present for a wedding draft.
-  const out: RecommendedTable[] = [{ type: 'sweetheart_2', capacity: 2, label: 'Sweetheart' }];
+  const out: RecommendedTable[] = options?.sweetheart === false ? [] : [{ type: 'sweetheart_2', capacity: 2, label: 'Sweetheart' }];
 
   const roundCount =
     toSeat > 0 ? Math.min(DRAFT_MAX_ROUND_TABLES, Math.ceil(toSeat / DRAFT_ROUND_SEATS)) : 0;

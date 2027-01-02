@@ -145,7 +145,8 @@ test('② the card round-trips the note: a changed box is written, an untouched 
   /* RE-AIMED 2026-10-23: one group, two fields, as the owner wrote it ("Note for them · Private note"); each field says who reads it. */
   /* RE-WORDED 2026-11-20 (the approved drawing `guests_redesign_2026-11-20_fable.html` § 3: "Note for them · Private note →
      Notes"): the group reads "Notes" and keeps its handle; each field inside still says who reads it (below). */
-  assert.match(card, /<K\.Fold summary="Notes" handle="Note for them · Private note"/);
+  // 1 Jan 2027: the private note is the hosts' own, so the handle names it only where the card holds its box.
+  assert.match(card, /<K\.Fold summary="Notes" handle=\{noteIsTheirs \|\| noteUnread \? 'Note for them · Private note' : 'Note for them'\}/);
   assert.match(card, /label="Note for them · they see it"/);
   assert.match(card, /label="Private note · only you"/);
   assert.match(card, /id="host_note_for_guest"[\s\S]{0,80}maxLength=\{HOST_NOTE_MAX\}/);

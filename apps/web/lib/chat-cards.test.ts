@@ -56,7 +56,7 @@ test('🧾 the paid quotation is the floor; before any payment there is none', (
   assert.equal(paidFloor({ paidQuoteCentavos: P(60_000), confirmedPaymentCount: 0 }), null);
   const floor = paidFloor({ paidQuoteCentavos: P(60_000), confirmedPaymentCount: 1 });
   assert.equal(floor, P(60_000));
-  assert.equal(floorRefusal(P(59_999), floor), "Can't go below ₱60,000 — what they paid for. Add something to swap.");
+  assert.equal(floorRefusal(P(59_999), floor), "Can't go below ₱60,000, the price you agreed, because a payment is already confirmed. Add something to swap.");
   assert.equal(floorRefusal(P(60_000), floor), null);
   assert.equal(floorRefusal(P(1), null), null);
   assert.equal(deltaWords(P(60_800), P(60_000)), '+₱800');

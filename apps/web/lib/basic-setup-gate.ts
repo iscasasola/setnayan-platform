@@ -62,6 +62,13 @@ export const OPEN_WHILE_SETTING_UP: readonly string[] = [
 /** Open while held — these exact addresses only (not the pages under them). The Shop face, 080ed37c. */
 export const OPEN_EXACT_WHILE_SETTING_UP: readonly string[] = ['/vendor-dashboard/shop'];
 
+/**
+ * 🚪 DOES A CLIENT'S EVENT WAIT FOR THE BASICS? `/vendor-dashboard/clients/<event>` is held with the rest (owner,
+ * 2026-10-29). THIS IS THE ONE CONDITION: the hold, the "let you in" notice and Today's line all ask `clientEventWaits`.
+ * `false` opens a client's event before the basics are in, and the words follow by themselves.
+ */
+export const CLIENT_EVENT_WAITS_FOR_SETUP: boolean = true;
+
 /** Checklist keys that never hold a page — they gate going live only (the logo, owner 2026-11-06). */
 export const NOT_A_HOLD: ReadonlySet<string> = new Set(['logo']);
 
@@ -90,6 +97,27 @@ export type BasicSetupHold = {
 };
 
 /**
+ * THE ONE READING OF THE HOLD, for the layout, Today and the notice a let-in supplier gets. "Approved" here is the
+ * shop's own row as it stands: a shop past its renewal day was approved once and is never held out of its clients'
+ * events again, so this is no badge and does not ask the badge's question.
+ */
+export function shopSetupHold(input: {
+  measured: boolean;
+  canManage: boolean;
+  verificationState: string | null | undefined;
+  publicVisibility: string | null | undefined;
+  checklist: { items: ReadonlyArray<BusinessProfileItem>; complete: boolean } | null;
+}): BasicSetupHold | null {
+  const row = { verification_state: input.verificationState, public_visibility: input.publicVisibility };
+  return basicSetupHoldOf({
+    measured: input.measured,
+    canManage: input.canManage,
+    verified: row.verification_state === 'verified' || row.public_visibility === 'verified',
+    checklist: input.checklist,
+  });
+}
+
+/**
  * Is this shop held on its basic setup? Null = not held (complete, a helper, or not measured). `checklist` is the
  * shipped `businessProfileChecklist(profile)` — the layout computes it from the row it already read; this file stays
  * free of server imports so the client hold can ask `pageIsHeld`.
@@ -112,6 +140,40 @@ export function basicSetupHoldOf(input: {
   return { missing: left.map((i) => i.key), missingLabels: left.map((i) => i.label) };
 }
 
+/** A client's event page (`/vendor-dashboard/clients/<event>` and everything under it) — never the list itself. */
+export function isClientEventPage(pathname: string): boolean {
+  return /^\/vendor-dashboard\/clients\/[^/]+/.test(pathname);
+}
+
+/** Does this shop's hold keep a client's event shut? The one question the page, the notice and Today ask. */
+export function clientEventWaits(hold: BasicSetupHold | null, waits: boolean = CLIENT_EVENT_WAITS_FOR_SETUP): boolean {
+  return waits && hold !== null;
+}
+
+/** Each box inside a sentence — "Add your company address and the year you started". */
+const IN_A_SENTENCE: Readonly<Record<string, string>> = {
+  business_name: 'your shop name',
+  business_owner_name: 'your own name',
+  maps_pin: 'your company address',
+  contact_phone: 'your contact number',
+  contact_email: 'your company email',
+  services: 'what you offer',
+  in_business_since_year: 'the year you started',
+  venue_size: 'your room size',
+};
+
+/** "your company address and the year you started" — what is left, inside a sentence. */
+export function setupLeftInWords(hold: BasicSetupHold): string {
+  const words = hold.missing.map((key, n) => IN_A_SENTENCE[key] ?? (hold.missingLabels[n] ?? key).toLowerCase());
+  if (words.length <= 1) return words[0] ?? 'the details that are left';
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/** The title over the boxes, on a client's event that waits. */
+export function clientEventHoldTitle(hold: BasicSetupHold): string {
+  return hold.missing.length === 1 ? 'One detail first, then the event opens' : `${hold.missing.length} details first, then the event opens`;
+}
+
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
 /**
@@ -123,6 +185,7 @@ export function pageIsHeld(pathname: string, hold: BasicSetupHold | null, seg?: 
   if (!under(path, BASIC_SETUP_HOME)) return false; // outside the supplier tree (the event itself) — never held
   if (path === BASIC_SETUP_HOME) return false;
   if (OPEN_EXACT_WHILE_SETTING_UP.includes(path)) return false;
+  if (isClientEventPage(path) && !clientEventWaits(hold)) return false;
   for (const key of hold.missing) {
     if ((STEP_HOMES[key] ?? []).some((b) => under(path, b))) return false;
   }

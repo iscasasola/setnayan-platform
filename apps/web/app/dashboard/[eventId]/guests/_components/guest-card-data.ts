@@ -133,7 +133,7 @@ export type GuestCardData = {
   /**
    * ✉ "INVITED TO ▾" BY CHAPTER (owner 2026-11-02, DECISION_LOG "PER-GUEST "INVITED TO" CHAPTERS"). The event's chapters on
    * the invitation, in the day's order, and the ones THIS guest was taken off (`guest_chapter_not_invited`). `[]` chapters =
-   * the event has none on its invitation: the card keeps the five fixed chips. NULL = a read was refused: the card says it
+   * the event has none on its invitation: a wedding's card keeps the five fixed chips, any other event's asks nothing. NULL = a read was refused: the card says it
    * could not read them and offers no change. Optional: a card drawn from elsewhere (the Maker) shows the chips.
    */
   inviteChapters?: CardInviteChapters | null;

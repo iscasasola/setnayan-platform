@@ -43,6 +43,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { reorderMoodboardSlot } from '../actions';
 import { GalleryPicker } from './gallery-picker';
 import type { GalleryPage } from '@/lib/moodboard-gallery';
+import { boardIsDrawn } from '@/lib/inspiration-slots';
 
 export type InspirationItem = {
   slot_key: string;
@@ -67,6 +68,8 @@ export type InspirationItem = {
 
 type Props = {
   eventId: string;
+  /** False on an event with no bride and groom: a wedding's own parts are then left out (`boardIsDrawn`). */
+  wedding?: boolean;
   initial: InspirationItem[];
   /**
    * The slots a supplier gallery exists for — GALLERY_SLOT_KEYS, derived from
@@ -82,9 +85,12 @@ type Props = {
     slotPosition: number;
     assetId: string;
   }) => Promise<{ status: 'ok' | 'error'; imageUrl?: string; message?: string }>;
+  /** "Reception" on a wedding or a christening, "Venue" on every other type (`moodBoardRoomWord`). Off a wedding the
+   *  two venue slots read "Main venue" / "Other venue" — the same slots and photos, only their names change. */
+  roomWord?: 'Reception' | 'Venue';
 };
 
-const GROUPS: ReadonlyArray<{ title: string; slots: { k: string; label: string }[] }> = [
+const BASE_GROUPS: ReadonlyArray<{ title: string; slots: { k: string; label: string }[] }> = [
   {
     title: 'Venue & feel',
     slots: [
@@ -128,6 +134,13 @@ const GROUPS: ReadonlyArray<{ title: string; slots: { k: string; label: string }
   },
 ];
 
+/** The slots as this event names them: a type with no ceremony and reception gets "Main venue" / "Other venue". */
+function groupsFor(roomWord: 'Reception' | 'Venue'): typeof BASE_GROUPS {
+  if (roomWord === 'Reception') return BASE_GROUPS;
+  const rename: Partial<Record<string, string>> = { venue: 'Main venue', reception_venue: 'Other venue' };
+  return BASE_GROUPS.map((g) => ({ ...g, slots: g.slots.map((sl) => ({ ...sl, label: rename[sl.k] ?? sl.label })) }));
+}
+
 const key = (slot: string, pos: number) => `${slot}:${pos}`;
 
 /** A part's cell: a saved photo · a photo on its way up · a photo that did not go up (kept, so Retry can resend it). */
@@ -143,7 +156,10 @@ export function InspirationBoard({
   gallerySlots,
   fetchGalleryAction,
   applyGalleryAction,
+  wedding = true,
+  roomWord = 'Reception',
 }: Props) {
+  const GROUPS = groupsFor(roomWord);
   const [tiles, setTilesState] = useState<Record<string, Tile>>(() => {
     const m: Record<string, Tile> = {};
     for (const it of initial) {
@@ -177,6 +193,11 @@ export function InspirationBoard({
 
   const galleryWired = Boolean(fetchGalleryAction && applyGalleryAction);
   const gallerySlotSet = new Set(gallerySlots ?? []);
+  /** The parts this event has: a wedding's own are left out elsewhere, unless they hold a photo (`boardIsDrawn`). */
+  const drawnGroups = GROUPS.map((g) => ({
+    ...g,
+    slots: g.slots.filter((s) => boardIsDrawn(s.k, wedding, MOODBOARD_SLOT_POSITIONS.some((pos) => tiles[key(s.k, pos)]))),
+  }));
   const labelOf = (slot: string) =>
     GROUPS.flatMap((g) => g.slots).find((s) => s.k === slot)?.label ?? slot;
 
@@ -340,7 +361,7 @@ export function InspirationBoard({
           {error}
         </p>
       ) : null}
-      {GROUPS.map((group) => {
+      {drawnGroups.map((group) => {
         const withPhotos = group.slots.filter((s) => photosOf(s.k).length > 0).length;
         return (
           <Fold
@@ -503,7 +524,7 @@ export function InspirationBoard({
                 label="Move to another part"
                 buttonText={`Move to another part · ${labelOf(viewing.slot)}`}
                 value={viewing.slot}
-                options={GROUPS.flatMap((g) =>
+                options={drawnGroups.flatMap((g) =>
                   g.slots.map((s) => ({
                     key: s.k,
                     label: s.label,

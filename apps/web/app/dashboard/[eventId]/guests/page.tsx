@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { guestListIsClosed } from '@/lib/guest-list-closed';
 import { readNotCountedOnList } from '@/lib/guest-not-counted.server';
 import { paxServicesForList } from '@/lib/guest-pax-rows';
 import { eventNoun } from '@/lib/event-noun';
@@ -123,7 +124,7 @@ import { tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
  *  for "has this happened". Typed out so the held-row guard can read it; `lib/the-event-has-one-clock.test.ts` holds
  *  that it still carries the clock's whole list. */
 const GUESTS_EVENT_COLUMNS =
-  'role_palette, estimated_pax, timezone, slug, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude';
+  'role_palette, estimated_pax, timezone, slug, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude, guest_count_locked_at';
 
 export const metadata = { title: 'Guests' };
 
@@ -611,8 +612,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     storeShellRead,
     // 🏷 "After party only" — the rows of guests taken off part of the day (owner 2026-11-02, "Invited to").
     readInviteTagsByGuest(supabase, eventId),
-    // 🎉 The "Invited to" filter's model — the event's chapters or the five words, as the guest card draws them.
-    readInvitedModel(supabase, eventId),
+    // 🎉 The "Invited to" filter's model — the event's chapters, or a wedding's five words, as the guest card draws them.
+    roleSetKeyRead.then((key) => readInvitedModel(supabase, eventId, eventHasSides(resolveRoleSet(key)))),
     // ✉ The doors to the send run are for who may send (`maySendInvitations`); the couple is known without asking.
     viewerRead.then((v) => v.isCouple || v.delegatePermissions === null || maySendInvitations(eventId)),
   ]);
@@ -652,10 +653,9 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // 2026-09-30) — overlaid HERE, once, so the list, the search and the open card
   // read the same name. lib/linked-profile-names.ts holds the gate.
   const privateNotes = await notesRead;
-  const guests = guestsRead.rows.map((g) => {
-    const row = withProfileName(g, profileNames);
-    return privateNotes.state === 'read' ? { ...row, notes: privateNotes.notes.get(g.guest_id) ?? null } : row;
-  });
+  const guests = guestsRead.rows.map((g) => withProfileName(g, profileNames));
+  // 🔒 A host's rows carry the private note, for the search; anybody else's stay without the field.
+  if (privateNotes.state === 'read') guests.forEach((g, i) => (guests[i] = { ...g, notes: privateNotes.notes.get(g.guest_id) ?? null }));
   const guestsMeasured = guestsRead.measured;
   // 📱 The couple is looking at the list → the next reply's phone notice counts from zero (owner 2026-10-31). Only when
   // the list was really read, after the response, so it adds nothing to this page's wait.
@@ -1217,6 +1217,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
         ) : null
       }
       initialAsking={search.gshow === 'requests'}
+      listLocked={guestListIsClosed({ lockedAt: eventRow.data?.guest_count_locked_at })}
       oneQr={guestsOneQr}
       titlesWaiting={titlesWaiting}
       papic={viewer.isCouple && !storeShell ? eventPapic : null}

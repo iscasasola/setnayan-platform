@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { routes } from '@/lib/routes';
 import { formatCount } from '@/lib/format-number';
 import { readClaimAccessAsks } from '@/lib/claim-access-asks.server';
-import { claimAsksDoorwayTitle } from '@/lib/claim-access-asks';
+import { CLAIM_ASK_SHORT_LINE, claimAsksDoorwayTitle } from '@/lib/claim-access-asks';
 import { HomeTodayItem } from './home-parts';
 
 /**
@@ -82,7 +82,7 @@ export async function AccessRequestsDoorway({ eventId, read }: { eventId: string
             ? 'Your coordinator is asking for access'
             : `${formatCount(count + claims.asks.length)} access requests are waiting`
       }
-      tail={claimTitle && !count ? 'Approve to let them in' : 'You decide what to share'}
+      tail={claimTitle && !count ? CLAIM_ASK_SHORT_LINE : 'You decide what to share'}
       dataAttr={['data-access-requests', 'ask']}
     />
   );

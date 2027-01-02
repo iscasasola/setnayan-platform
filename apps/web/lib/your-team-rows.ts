@@ -75,6 +75,8 @@ export type TeamRowFacts = {
   threadId: string | null;
   /** The agreed/quoted price NOW, in pesos. Null = no price recorded. */
   pricePhp: number | null;
+  /** The hosts may see prices, and none is written for this supplier — so no payment is asked for. */
+  noPrice?: boolean;
   /** Present only for a `contracted` supplier (the page's `depositStepOf` map). */
   depositStep: DepositStep | null;
   /** 📦 The booked package this row is a line of: its payment is the main line's. */
@@ -132,6 +134,8 @@ export type TeamRow = {
   registeredAfter?: boolean;
   /** 📦 A line of a booked package: its price and its payment are the main line's. */
   inPackage?: boolean;
+  /** Booked with no price written yet. */
+  noPrice?: boolean;
 };
 
 /**
@@ -144,6 +148,8 @@ export type TeamRow = {
 export const BOOK_STATUS_ASKED = 'Waiting for their answer';
 export const BOOK_STATUS_PAY = 'Waiting for your first payment';
 export const BOOK_STATUS_BOOKED = 'Booked ✓';
+/** Booked (a yes on somebody the hosts brought), and nobody wrote a price: nothing can be asked for yet. */
+export const BOOK_STATUS_NO_PRICE = 'Booked · no price yet';
 /** 🤝 Registered after the event (`lib/registered-after.ts`). */
 export const BOOK_STATUS_WORKED = WORKED_YOUR_EVENT;
 /** The supplier said the first payment never arrived — send it again. */
@@ -229,6 +235,7 @@ export function teamRowOf(
       const href = depositStepHref(ctx.eventId, f.vendorId);
       switch (f.depositStep) {
         case 'due':
+          if (f.noPrice) return { ...booked, pill: { text: BOOK_STATUS_NO_PRICE, tone: 'soft' }, next: 'write the price you agreed', action: null, needsYou: false, noPrice: true };
           return { ...owed, next: 'make your first payment', action: { kind: 'pay', label: 'Pay', href }, needsYou: true };
         case 'refused':
           return {

@@ -76,7 +76,7 @@ export function LabRecord({
       saveRecord={labSaveRecord}
       makeLink={async () =>
         joined
-          ? { ok: false as const, joined: true as const, error: joined }
+          ? { ok: false as const, joined: true as const, waits: true as const, error: joined }
           : link
             ? { ok: true as const, ...link }
             : { ok: false as const, error: 'We could not make their link just now.' }

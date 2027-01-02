@@ -45,10 +45,11 @@ CREATE OR REPLACE FUNCTION public.booking_fee_part_given_back(p_charge_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT LEAST(c.amount_charged_centavos, COALESCE((
+  -- Zero, never NULL, for a fee that is not paid yet: a payment of a booking that ended goes from there to "carried over" at once.
+  SELECT COALESCE((SELECT LEAST(c.amount_charged_centavos, COALESCE((
            SELECT SUM(r.refund_amount_centavos) FROM public.orders o JOIN public.order_refunds r ON r.order_id = o.order_id
             WHERE o.service_key = 'vendor_booking_fee__' || c.charge_id::text AND o.status = 'refunded'), 0))::bigint
-    FROM public.booking_fee_charges c WHERE c.charge_id = p_charge_id AND c.status IN ('paid', 'carried_over');
+    FROM public.booking_fee_charges c WHERE c.charge_id = p_charge_id AND c.status IN ('paid', 'carried_over')), 0);
 $function$;
 
 -- The newest text of each, with what ⟵ GIVEN BACK marks.

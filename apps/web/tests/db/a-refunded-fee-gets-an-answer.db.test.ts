@@ -37,7 +37,7 @@ after(async () => {
 
 type Booking = { event: string; id: string; supplier: string; couple: string };
 /** A sourced booking of two instalments (0 = `first`, 1 = `last`), on an event with no free path: it carries a real fee. */
-async function booking(first = 7000, last = 28000): Promise<Booking> {
+async function booking(first = 7000, last = 28000, forWhom = 'someone'): Promise<Booking> {
   const supplier = await user();
   const couple = await user();
   const shop = (await one<{ id: string }>(
@@ -46,7 +46,8 @@ async function booking(first = 7000, last = 28000): Promise<Booking> {
     [supplier],
   )).id;
   const event = (await one<{ id: string }>(
-    `INSERT INTO public.events (for_whom, display_name, event_type, event_date) VALUES ('someone','A celebration','birthday','2030-05-15') RETURNING event_id AS id`,
+    `INSERT INTO public.events (for_whom, display_name, event_type, event_date) VALUES ($1,'A celebration','birthday','2030-05-15') RETURNING event_id AS id`,
+    [forWhom],
   )).id;
   await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1,$2,'couple')`, [event, couple]);
   const id = (await one<{ id: string }>(
@@ -344,6 +345,27 @@ test('one answer for a refunded bill and a cancelled one: the new bill is for th
   assert.deepEqual([(await fee(up)).status, await billsOpen(up)], ['pending', 1]);
   assert.deepEqual([(await fee(id)).status, (await fee(id)).choice, await billsOpen(id)], ['waived_import', null, 0]);
   assert.equal((await answer(id, 'forgiven')).result, 'forgiven');
+});
+test('a payment confirmed after the booking ended is a credit, and an unpaid or a free fee is never an empty sum', async () => {
+  const partBack = async (id: string) => (await one<{ n: string | null }>(`SELECT public.booking_fee_part_given_back($1)::text n`, [id])).n;
+  const b = await booking(); const id = await mint(b); const before = await fee(id);
+  assert.equal(await partBack(id), '0', 'not paid yet');
+  await db.query(`UPDATE public.payments SET reference_number='GC-1' WHERE order_id=$1`, [(await orders(id))[0]!.order_id]);
+  await cancel(b);
+  assert.deepEqual([(await fee(id)).status, (await fee(id)).ended], ['pending', true], 'money was sent, so it is looked at first');
+  await pay(id);
+  assert.deepEqual([(await fee(id)).status, (await fee(id)).waiting], ['carried_over', before.amount]);
+  // Free by a badge: nothing was paid, so nothing moves on, and the badge comes back.
+  const f = await booking(7000, 28000, 'self'); // a badge pays only on an event for the host
+  await db.query(
+    `INSERT INTO public.shop_badge_rewards (vendor_profile_id, reward_key, badge, reward_kind, units, stock_delta)
+     SELECT marketplace_vendor_id, 'gifts_given:tier3', 'gifts_given', 'fee_waiver', 1, 0 FROM public.event_vendors WHERE vendor_id=$1`, [f.id]);
+  const free = (await one<{ r: { charge_id: string } }>(`SELECT public.booking_fee_open_lock_charge($1) AS r`, [f.id])).r.charge_id;
+  assert.equal((await one<{ b: boolean }>(`SELECT badge_reward_id IS NOT NULL b FROM public.booking_fee_charges WHERE charge_id=$1`, [free])).b, true, 'the badge paid');
+  assert.equal(await partBack(free), '0');
+  await cancel(f);
+  assert.deepEqual([(await fee(free)).status, (await fee(free)).waiting, await partBack(free)], ['cancelled_unbilled', 0, '0']);
+  assert.equal((await one<{ n: number }>(`SELECT count(*)::int n FROM public.booking_fee_charges WHERE public.booking_fee_part_given_back(charge_id) IS NULL`)).n, 0);
 });
 test('only an admin door answers, with a name on it; a shop reads none of it', async () => {
   const { b, id } = await paidFee(); await refund(id);

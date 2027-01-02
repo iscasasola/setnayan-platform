@@ -30,7 +30,7 @@ export function GivenBackButtons({ chargeId, supplier, now }: { chargeId: string
     <>
       {dialog}
       {said ? (
-        <span role={said.ok ? 'status' : 'alert'} className="text-sn-md" style={{ color: `rgb(var(--color-${said.ok ? 'ok' : 'danger'}))` }}>
+        <span role={said.ok ? 'status' : 'alert'} className="whitespace-normal text-sn-md" style={{ color: `rgb(var(--color-${said.ok ? 'ok' : 'danger'}))` }}>
           {said.message}
         </span>
       ) : null}

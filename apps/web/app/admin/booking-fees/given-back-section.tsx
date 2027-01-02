@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AreaFence } from '@/app/admin/_components/area-fence';
 import { TemplateFail, TemplateRow, TemplateRows, TemplateSection } from '@/app/_components/template-rows';
-import { FEE_CHOICE_LABEL, readFeeChoice } from '@/lib/booking-fee-given-back';
+import { FEE_CHOICE_DONE, readFeeChoice } from '@/lib/booking-fee-given-back';
 import { manilaDay } from '@/lib/manila-clock';
 import { formatCentavosPhp } from '@/lib/payouts';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -65,7 +65,7 @@ export async function GivenBackSection({ admin }: { admin: SupabaseClient }) {
                 stack
                 edge={choice ? undefined : 'due'}
                 title={`${supplier} · ${formatCentavosPhp(centavos)}`}
-                line={`${r.event?.display_name ?? 'An event'} · refunded ${manilaDay(r.given_back_at)}${choice ? ` · ${FEE_CHOICE_LABEL[choice]}` : ''}`}
+                line={`${r.event?.display_name ?? 'An event'} · refunded ${manilaDay(r.given_back_at)}${choice ? ` · ${FEE_CHOICE_DONE[choice]}` : ''}`}
                 right={
                   <AreaFence area="payments" level="escalated" note="side">
                     <GivenBackButtons chargeId={r.charge_id} supplier={supplier} now={choice} />

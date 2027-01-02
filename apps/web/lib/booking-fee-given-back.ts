@@ -6,6 +6,7 @@
  * ⛔ A supplier and admin fact only: no `app/dashboard` screen may import this.
  */
 import { manilaDay } from '@/lib/manila-clock';
+import { formatCentavosPhp } from '@/lib/php';
 
 export const FEE_CHOICES = ['forgiven', 'billed_again'] as const;
 export type FeeChoice = (typeof FEE_CHOICES)[number];
@@ -23,6 +24,8 @@ export function readFeeRefundAsks(raw: unknown): FeeRefundRead | null {
 export const readFeeChoice = (v: unknown): FeeChoice | null => (FEE_CHOICES as readonly unknown[]).includes(v) ? (v as FeeChoice) : null;
 
 export const FEE_CHOICE_LABEL: Record<FeeChoice, string> = { forgiven: 'Forgive it', billed_again: 'Bill it again' };
+/** The same answer once it was given, on the fees list. */
+export const FEE_CHOICE_DONE: Record<FeeChoice, string> = { forgiven: 'Forgiven', billed_again: 'Billed again' };
 export const FEE_CHOICE_LINE: Record<FeeChoice, string> = {
   forgiven: 'Nothing is owed for this booking.',
   billed_again: 'A new bill for what you give back, due 7 days from now.',
@@ -74,3 +77,37 @@ export function answerSaid(result: string | undefined, dueAt: string | null): { 
       return { ok: false, message: 'We couldn’t find that refunded fee. Nothing was changed.' };
   }
 }
+
+/**
+ * What the shop reads on a bill that was given back, and on the new bill made after it. Null = nothing to add, and also when
+ * the refunded amount could not be read: an amount is never guessed.
+ */
+export function givenBackOnTheBill(b: {
+  orderStatus: string;
+  orderCentavos: number;
+  /** From `order_refunds`; null = no refund on this bill, or unread. */
+  refundedCentavos: number | null;
+  chargeStatus: unknown;
+  givenBackAt: string | null;
+  choice: FeeChoice | null;
+  dueAt: string | null;
+}): string | null {
+  if (b.orderStatus === 'refunded') {
+    if (b.refundedCentavos === null) return null;
+    const part = b.refundedCentavos < b.orderCentavos;
+    const gave = `Setnayan gave ${formatCentavosPhp(b.refundedCentavos)}${part ? ' of this fee' : ''} back.`;
+    if (part) return b.chargeStatus === 'paid' ? `${gave} The fee stays paid. Nothing more to pay.` : gave;
+    if (!b.givenBackAt) return gave;
+    if (b.chargeStatus === 'pending' && b.choice === 'billed_again') return `${gave} A new bill for it is in your booking fees.`;
+    if (b.chargeStatus !== 'waived_import') return gave;
+    return b.choice === 'forgiven' ? `${gave} Nothing is owed for this booking.` : `${gave} You have nothing to pay for it now.`;
+  }
+  if (!b.givenBackAt) return null;
+  if (b.chargeStatus === 'pending') {
+    return `Setnayan gave your earlier payment back, so this is a new bill.${b.dueAt ? ` Pay it by ${manilaDay(b.dueAt)}.` : ''}`;
+  }
+  return b.orderStatus === 'cancelled' && b.chargeStatus === 'waived_import' && b.choice === 'forgiven' ? 'Nothing is owed for this booking.' : null;
+}
+
+/** A bill made after a refund is not an amended booking: the stored text keeps its words, the screen leaves them out. */
+export const withoutAmendedWords = (description: string): string => description.replace(' — amended booking', '');

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripComments } from './strip-comments';
-import { answerSaid, feeChoiceInWords, PART_REFUND_LINE, readFeeChoice, readFeeRefundAsks } from './booking-fee-given-back';
+import { answerSaid, feeChoiceInWords, givenBackOnTheBill, PART_REFUND_LINE, readFeeChoice, readFeeRefundAsks, withoutAmendedWords } from './booking-fee-given-back';
 
 const src = (p: string) => stripComments(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 
@@ -39,4 +39,18 @@ test('every door asks about the fee before money moves, and the record after it 
   assert.doesNotMatch(record, /feeRefundMayGoOn/);
   first(record, "feeAsks !== 'part'", 'deactivateOrderSku(');
   first(record, "from('order_refunds').insert", 'answerGivenBackFee(');
+});
+test('the shop reads what was given back on the bill, and never an amount that could not be read', () => {
+  const bill = { orderStatus: 'refunded', orderCentavos: 150000, refundedCentavos: 150000, chargeStatus: 'waived_import', givenBackAt: '2027-01-02T04:00:00Z', choice: null, dueAt: null } as const;
+  assert.equal(givenBackOnTheBill(bill), 'Setnayan gave ₱1,500 back. You have nothing to pay for it now.');
+  assert.equal(givenBackOnTheBill({ ...bill, choice: 'forgiven' }), 'Setnayan gave ₱1,500 back. Nothing is owed for this booking.');
+  assert.equal(givenBackOnTheBill({ ...bill, chargeStatus: 'pending', choice: 'billed_again' }), 'Setnayan gave ₱1,500 back. A new bill for it is in your booking fees.');
+  assert.equal(givenBackOnTheBill({ ...bill, chargeStatus: 'paid', choice: 'billed_again' }), 'Setnayan gave ₱1,500 back.');
+  assert.equal(givenBackOnTheBill({ ...bill, chargeStatus: 'carried_over', givenBackAt: null }), 'Setnayan gave ₱1,500 back.');
+  assert.equal(givenBackOnTheBill({ ...bill, chargeStatus: 'paid', givenBackAt: null, refundedCentavos: 50000 }), 'Setnayan gave ₱500 of this fee back. The fee stays paid. Nothing more to pay.');
+  assert.equal(givenBackOnTheBill({ ...bill, refundedCentavos: null }), null);
+  const next = { ...bill, orderStatus: 'submitted', refundedCentavos: null, chargeStatus: 'pending', choice: 'billed_again', dueAt: '2027-01-09T04:00:00Z' } as const;
+  assert.equal(givenBackOnTheBill(next), 'Setnayan gave your earlier payment back, so this is a new bill. Pay it by Jan 9, 2027.');
+  assert.equal(givenBackOnTheBill({ ...next, givenBackAt: null }), null);
+  assert.equal(withoutAmendedWords('Setnayan booking fee — amended booking'), 'Setnayan booking fee');
 });

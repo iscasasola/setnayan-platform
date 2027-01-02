@@ -46,7 +46,7 @@ test('every field is clamped to its own range, and junk becomes the safe default
   assert.equal(d.lines[0]!.basis, 'flat');
   assert.equal(d.lines[0]!.flatPhp, 0);
   assert.equal(d.lines[0]!.minPax, 100_000);
-  assert.equal(d.crew.mode, 'included');
+  assert.equal(d.crew.mode, null, 'a way nobody named is not a promise to the client');
   assert.equal(d.crew.size, 0);
   assert.equal(d.discountPhp, 0);
   assert.equal(d.schedule.manual[0]!.percent, 100);
@@ -58,7 +58,7 @@ test('every field is clamped to its own range, and junk becomes the safe default
 
 test('a saved quote carries no couple — only the fields it names', () => {
   const d = parseSavedQuoteDraft({ ...DRAFT, coupleName: 'Ana & Miguel', pax: 150, eventDate: '2026-12-12' })!;
-  assert.deepEqual(Object.keys(d).sort(), ['crew', 'discountPhp', 'discountReason', 'lines', 'note', 'schedule', 'transport', 'v', 'validDays']);
+  assert.deepEqual(Object.keys(d).sort(), ['crew', 'discountPhp', 'discountReason', 'lines', 'note', 'schedule', 'transport', 'v', 'validDays', 'waysSaid']);
 });
 
 test('"Good for N days" is counted in PH civil days, both ways', () => {
@@ -71,9 +71,14 @@ test('"Good for N days" is counted in PH civil days, both ways', () => {
 });
 
 test('a quote saved with crew meal and transport unsaid comes back unsaid; one that names a way keeps it', () => {
-  const back = (crew: unknown, transport: unknown) => parseSavedQuoteDraft(JSON.parse(JSON.stringify({ ...DRAFT, crew, transport })))!;
+  const back = (crew: unknown, transport: unknown) => parseSavedQuoteDraft(JSON.parse(JSON.stringify({ ...DRAFT, waysSaid: true, crew, transport })))!;
   const open = back({ mode: null, size: 0, perHeadPhp: 0 }, { mode: null, flatPhp: 0 });
   assert.deepEqual([open.crew.mode, open.transport.mode], [null, null]);
   const named = back({ mode: 'charge', size: 5, perHeadPhp: 350 }, { mode: 'included', flatPhp: 0 });
   assert.deepEqual([named.crew, named.transport.mode], [{ mode: 'charge', size: 5, perHeadPhp: 350 }, 'included']);
+});
+
+test('an older saved quote: its charge stays, and an "Included" nobody was asked about opens as not said', () => {
+  const d = parseSavedQuoteDraft({ ...DRAFT, crew: { mode: 'charge', size: 5, perHeadPhp: 350 }, transport: { mode: 'included', flatPhp: 2000 } })!;
+  assert.deepEqual([d.crew.mode, d.transport.mode], ['charge', null]);
 });

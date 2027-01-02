@@ -65,9 +65,9 @@ test('3 · Event details: the describer says the picked day, never a count', () 
   assert.equal(describeEventDate({ event_date: null, date_mode: 'window', date_window_start: '2027-06-01', date_window_end: '2027-06-30' }), 'Not settled · between Jun 1, 2027 and Jun 30, 2027');
 });
 
-test('4 · Papic: waits for the exact day, says so, and names the picked day', () => {
-  assert.equal(papicWaitsForTheDayWords(PROD_ROW), 'Switches on when you pick the day · you’re considering Jun 19, 2027');
-  assert.equal(papicWaitsForTheDayWords({}), 'Switches on when you pick the day');
+test('4 · Papic: says what the gate does now, as Memories does, and names the picked day', () => {
+  assert.equal(papicWaitsForTheDayWords(PROD_ROW, 'Guests’ cameras are open now'), 'Guests’ cameras are open now · you’re considering Jun 19, 2027');
+  assert.equal(papicWaitsForTheDayWords({}, 'Guests’ cameras are open now'), 'Guests’ cameras are open now');
   const card = src('app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings.tsx');
   assert.doesNotMatch(card, /when your date is set/);
   const sel = /\.select\(\s*'event_type, event_date, event_date_precision, event_end_date, papic_window_start[\s\S]*?\)/.exec(card)?.[0] ?? '';

@@ -23,7 +23,12 @@ test('the last press asks the account first and says what is missing where its b
 });
 
 test('no browser refuses either door for a box nobody sees', () => {
-  assert.match(door, /<NotThroughForm action=\{finishClaimDoor\}[^>]*\snoValidate>/);
+  // This door holds amount boxes too, so the browser's check stays on: only the hidden boxes stop being required.
+  const body = door.slice(door.indexOf('} else if (emailWay) {'), door.indexOf('Privacy Policy', door.indexOf('} else if (emailWay) {')));
+  assert.equal(body.match(/required=\{onAccount\}/g)?.length, 3);
+  assert.doesNotMatch(body, /\srequired(?!=\{onAccount\})/);
+  assert.match(body, /minLength=\{onAccount \? OPEN_SHOP_PASSWORD_MIN : undefined\}/);
+  assert.match(door, /\|\| email\?\.validity\.typeMismatch\) return OPEN_SHOP_ERRORS\.contactEmail/);
   assert.match(wizard, /onSubmit=\{submitGate\}[\s\S]{0,700}noValidate/);
 });
 

@@ -192,8 +192,8 @@ test('3 · the account slide (P2, drawing v4 19 Nov): Google · Apple, then "or"
   assert.equal(email.match(/type="email"/g)?.length, 1);
   assert.equal(email.match(/name="contact_email"/g)?.length, 1);
   assert.match(email, /<PasswordField[\s\S]{0,80}mode="new"\s+quiet\s+name="password"/);
-  assert.match(email, /minLength=\{OPEN_SHOP_PASSWORD_MIN\}/);
-  assert.match(email, /name=\{TERMS_FIELD\} required/);
+  assert.match(email, /minLength=\{onAccount \? OPEN_SHOP_PASSWORD_MIN : undefined\}/);
+  assert.match(email, /name=\{TERMS_FIELD\} required=\{onAccount\}/);
   // Pre-filled from the invite; a taken address becomes the shipped in-place sign-in, returning to this slide.
   assert.match(DOOR, /email: record\.inviteEmail \?\? '',/);
   assert.match(ACCOUNT, /<TakenSignIn key=\{d\.email\} email=\{d\.email\} next=\{returnTo\}/);

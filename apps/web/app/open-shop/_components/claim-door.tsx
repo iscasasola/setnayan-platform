@@ -276,8 +276,12 @@ export function ClaimDoor({
   const [adding, setAdding] = useState(false);
   /** The account screen's refusal (the email way) — said before they move on, not at the very end. */
   const [acctErr, setAcctErr] = useState<string | null>(null);
+  // A browser refuses a hidden box without a word, so the account's boxes are required on their own screen only.
+  const onAccount = d.screen === 'account';
   const accountRefusal = (): string | null => {
-    if (!isValidOpenShopEmail(d.email.trim().toLowerCase())) return OPEN_SHOP_ERRORS.contactEmail;
+    // The browser's own reading of the address too: on the last screen it would refuse this box without a word.
+    const email = document.getElementById('claim-door-contact_email') as HTMLInputElement | null;
+    if (!isValidOpenShopEmail(d.email.trim().toLowerCase()) || email?.validity.typeMismatch) return OPEN_SHOP_ERRORS.contactEmail;
     const pw = (document.getElementById('claim-door-password') as HTMLInputElement | null)?.value ?? '';
     if (pw.length < OPEN_SHOP_PASSWORD_MIN) return OPEN_SHOP_ACCOUNT_ERRORS.password;
     if (!(document.getElementById('claim-door-terms') as HTMLInputElement | null)?.checked) return TERMS_REQUIRED_MESSAGE;
@@ -1321,7 +1325,7 @@ export function ClaimDoor({
               type="email"
               value={d.email}
               onChange={(e) => set({ email: e.target.value })}
-              required
+              required={onAccount}
               maxLength={254}
               placeholder="you@yourshop.ph"
               autoComplete="email"
@@ -1351,15 +1355,15 @@ export function ClaimDoor({
               mode="new"
               quiet
               name="password"
-              required
+              required={onAccount}
               autoComplete="new-password"
-              minLength={OPEN_SHOP_PASSWORD_MIN}
+              minLength={onAccount ? OPEN_SHOP_PASSWORD_MIN : undefined}
               placeholder="At least 8 characters"
               className="input-field"
             />
           </label>
           <label className="flex max-w-[620px] cursor-pointer items-start gap-2 text-sm" style={{ color: 'var(--m-ink)' }}>
-            <input id="claim-door-terms" type="checkbox" name={TERMS_FIELD} required className="mt-0.5 h-4 w-4 shrink-0" style={{ accentColor: 'var(--m-mulberry)' }} />
+            <input id="claim-door-terms" type="checkbox" name={TERMS_FIELD} required={onAccount} className="mt-0.5 h-4 w-4 shrink-0" style={{ accentColor: 'var(--m-mulberry)' }} />
             <span>
               I agree to the{' '}
               <a href="/terms" className="text-terracotta" target="_blank" rel="noreferrer">
@@ -1499,9 +1503,7 @@ export function ClaimDoor({
               {body}
             </div>
           )}
-          {/* `noValidate`, as the wizard: the account's boxes are hidden off their own screen, and a browser refuses a
-              hidden box without a word. `accountRefusal` asks the same and says it where the boxes are. */}
-          <NotThroughForm action={finishClaimDoor} className="contents" data-claim-door-finish="" noValidate>
+          <NotThroughForm action={finishClaimDoor} className="contents" data-claim-door-finish="">
             {emailMounted ? (
               <div
                 key="email-way"

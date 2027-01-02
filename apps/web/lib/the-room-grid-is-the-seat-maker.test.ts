@@ -189,6 +189,7 @@ test('an account that may only look reads who sits where, and is offered no chan
   assert.doesNotMatch(look, /Seat a guest|Tap to move|data-room-grid-help|cursor-grab/);
   assert.match(GRID, /if \(!d \|\| viewOnly\) return;/, 'a drag still drops for somebody who may only look');
   assert.match(GRID, /movingGuest\.seated_table_id && !viewOnly/, 'Unseat is offered to somebody who may only look');
+  assert.match(GRID, /coachAt !== null && !viewOnly/, 'a how-to note for seating opens for somebody who may only look');
   assert.match(ED, /viewOnly=\{deniedHere\}/);
   assert.match(ED, /lock\.why === 'denied';/);
 });

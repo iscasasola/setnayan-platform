@@ -753,7 +753,7 @@ export function SeatRoomGrid({
       ) : null}
 
       {/* ── The how-to note: a small card over the room's foot, never over the toolbar. ── */}
-      {coachAt !== null && ROOM_GRID_COACH[coachAt] && !movingGuest && !note && !full ? (
+      {coachAt !== null && !viewOnly && ROOM_GRID_COACH[coachAt] && !movingGuest && !note && !full ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-10 z-[2] flex justify-center px-3" data-room-grid-coach={coachAt}>
           <div
             role="note"

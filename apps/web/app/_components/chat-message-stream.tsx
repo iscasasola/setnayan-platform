@@ -2986,6 +2986,7 @@ export function ChatMessageStream({
               <li key={m.message_id} data-offer-drop-card="">
                 <DroppedOfferCard
                   messageId={m.message_id}
+                  eventDay={eventDate}
                   viewer={viewerRole === 'vendor' ? 'supplier' : 'couple'}
                   kicker={`${authorOf(m)} · ${formatChatTimestamp(m.created_at)}`}
                 />

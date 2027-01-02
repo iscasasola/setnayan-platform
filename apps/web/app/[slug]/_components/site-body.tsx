@@ -1147,6 +1147,7 @@ export async function SiteBody({
     words: clientWords,
     firstStartAt: coverAt?.start_at ?? null,
     firstLabel: coverAt?.label ?? null,
+    eventName: event.display_name,
   });
   /* ⏰ When GUESTS arrive — the card's first moment when it is an arrival of its own (`lib/guests-arrive.ts`), the dress
      code's Guests call time (owner 2026-10-19). A plain guest's Me › Arrive by. */

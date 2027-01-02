@@ -364,7 +364,7 @@ test('every caller of fetchScheduleBlocks reads time_tba, or says why it need no
    2026). "Running late" counted from it the same way, and its button stayed grey. */
 test('the host\'s live header and "Running late" are built from chapters that have a clock', () => {
   const page = fs.readFileSync(path.join(WEB, 'app/dashboard/[eventId]/schedule/page.tsx'), 'utf8');
-  assert.match(page, /const runOfShowBlocks: RunOfShowBlock\[\] = blocksWithAClock\(scheduleBlocks\)/);
+  assert.match(page, /const runOfShowBlocks: RunOfShowBlock\[\] = markPartsBefore\(blocksWithAClock\(scheduleBlocks\), /);
   const sheets = fs.readFileSync(path.join(WEB, 'app/dashboard/[eventId]/schedule/_components/day-sheets.tsx'), 'utf8');
   const shift = sheets.slice(sheets.indexOf('function ShiftSheet'));
   assert.match(shift.slice(0, shift.indexOf('const [from, setFrom]')), /m\.time_tba !== true/);

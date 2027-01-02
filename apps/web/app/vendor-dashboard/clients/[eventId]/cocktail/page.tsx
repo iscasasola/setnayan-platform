@@ -2,6 +2,8 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientOfThisShop } from '@/lib/vendor-role';
+import { ClientNotOpen } from '../_components/not-your-client';
 import { callerClientRefusal } from '@/lib/caller-client-refusal.server';
 import type { CocktailEditorData } from './cocktail-editor';
 import { CocktailBody, CocktailReadFailed } from './cocktail-body';
@@ -32,6 +34,9 @@ export default async function VendorCocktailPage({ params }: Props) {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // 🔑 Asked of the shop they stand in, before anything of the shop's is read.
+  const door = await clientOfThisShop(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (door !== 'open') return <ClientNotOpen door={door} eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
 
   // ── THE BOOKING FEE UNLOCKS THE EVENT (owner, 2026-09-20) ────────────────
   // A per-event workroom is item 1/5/6/7 of the ruling. Flag OFF ⇒ the stage is

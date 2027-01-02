@@ -15,7 +15,7 @@ import { CopyButton } from '@/app/_components/copy-button';
 import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_components/set-two/read-failed';
 import { PartPage } from '../../_components/set-two/parts';
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
-import { NotYourClient } from './_components/not-your-client';
+import { ClientNotOpen, NotYourClient } from './_components/not-your-client';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { EVENT_DAYS_COLUMNS, knownEventDate, knownEventDay } from '@/lib/event-date-words';
@@ -119,7 +119,7 @@ import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { callTimeStillAhead } from '@/lib/call-time-still-ahead';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
-import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { markPartsBefore, type RunOfShowBlock } from '@/lib/run-of-show';
 import {
   CardTabs,
   PipelineStrip,
@@ -197,7 +197,7 @@ import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } 
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole, shopListRefusal } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientOfThisShop, clientsAreClosed, canManageVendor, clientMoneyAnswer, dayReach, mayChangeClient, resolveVendorRole, shopListRefusal } from '@/lib/vendor-role';
 import { RoleNotRead } from '../../_components/role-not-read';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
@@ -736,6 +736,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
   if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
+  // 🔑 Asked of the shop they stand in, before anything of the shop's is read.
+  const door = await clientOfThisShop(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (door !== 'open') return <ClientNotOpen door={door} eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
   // 💳 A role without `client_money` gets no amount, quote, receipt or contract: nothing below reads them for it, and the
   // parts that show them are left out.
   const moneyAnswer = await clientMoneyAnswer(supabase, user.id, profile.vendor_profile_id);
@@ -2018,7 +2021,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const posterDisplayUrl = posterRef ? await displayUrlForStoredAsset(posterRef) : null;
 
 
-  const runOfShowBlocks: RunOfShowBlock[] = allBlocks
+  const runOfShowBlocks: RunOfShowBlock[] = markPartsBefore(allBlocks
     .filter((b) => b.start_at)
     .map((b) => ({
       block_id: b.block_id,
@@ -2030,7 +2033,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       actual_start_at: b.actual_start_at ?? null,
       sort_order: b.sort_order ?? null,
       parent_block_id: b.parent_block_id,
-    }));
+    })), factsRow ? knownEventDay(factsRow.event_date, factsRow.event_date_precision) : null);
 
   // The old "Full timeline / My slots only" lens and its per-moment forms moved into the Schedule view (Step 4b):
   // which moments are this supplier's own is read there from `responsible_vendor_ids`, the column the database's

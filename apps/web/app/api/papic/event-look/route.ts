@@ -83,7 +83,7 @@ export async function GET(req: Request) {
   if (!data) return json({ error: 'not_found' }, 404);
   // An unset look is the event's real look (ORIG), exactly as the camera page reads it at load.
   const open = asksOpen
-    ? guestCaptureGate({ earlyAllowed: data.papic_guest_capture_early, eventDate: data.event_date, eventDatePrecision: data.event_date_precision, eventEndDate: data.event_end_date, windowStart: data.papic_window_start, windowEnd: data.papic_window_end }).state
+    ? guestCaptureGate({ earlyAllowed: data.papic_guest_capture_early, eventDate: data.event_date, eventDatePrecision: data.event_date_precision, eventEndDate: data.event_end_date, dateMode: data.date_mode, dateMonths: data.date_months, windowStart: data.papic_window_start, windowEnd: data.papic_window_end }).state
     : null;
   return json({ style: asPapicStyle((data as { papic_style?: string | null }).papic_style), ...(camera ? { camera } : {}), ...(open ? { open } : {}) }, 200);
 }

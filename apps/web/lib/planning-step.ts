@@ -58,7 +58,7 @@ export function planningStepsOf(items: ReadonlyArray<PreparationItem>): Planning
     return {
       id: it.id,
       title: it.title,
-      day: it.dateIso ?? dayOf(it.date),
+      day: it.dateIso ?? (it.earlyStep ? null : dayOf(it.date)),
       done: tickId ? it.done === true : null,
       tick: tickId ? { kind: it.source === 'task' ? 'task' : 'manual', id: tickId } : null,
       move:

@@ -104,6 +104,7 @@ import {
 } from './setnayan-ai-triggers';
 import { OTHER_BUCKET, SETNAYAN_BUCKET, bucketLabel } from './budget-buckets';
 import { PLAN_GROUPS } from './wedding-plan-groups';
+import { homeTileForRow } from './shortlist-taxonomy';
 import type { EventVendorRow, VendorCategory } from './vendors';
 import { formatCentavosPhp, formatPhp } from './php';
 import { logQueryError } from './supabase/error-detect';
@@ -401,6 +402,9 @@ export type EventMoney = {
   warnings: MoneyWarning[];
   /** What a booked supplier gave back, by its `vendorId`: it is in neither `paid` nor `overpaid`. Absent = none did. */
   givenBackPhp?: Record<string, number>;
+  /** The Suppliers-page category each supplier is filed under (`homeTileForRow`), by `vendorId`: Budget names a supplier's
+   *  service as My list does. The money's own buckets are untouched. */
+  homeTiles?: Record<string, string>;
 };
 
 // ── Inputs to the pure core ──────────────────────────────────────────────────
@@ -409,6 +413,7 @@ export type VendorMoneyRow = Pick<
   EventVendorRow,
   'vendor_id' | 'event_id' | 'category' | 'vendor_name' | 'status' | 'total_cost_php'
 > & {
+  category_key?: string | null;
   transport_php?: number | null;
   food_allowance_php?: number | null;
   deposit_paid_php?: number | null;
@@ -1291,11 +1296,20 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     }
 
     // ── Not booked yet → the money is an ESTIMATE (§18.5 rule 3) ───────────
+    const byHand = isCommitted && !v.marketplace_vendor_id && !(v as { package_role?: string | null }).package_role && !isPackageAnchor && vendorLines.length === 0;
+    const noPriceStored = v.total_cost_php == null;
+    // 🎁 ₱0 typed as the price (a friend's gift) is a price: they stand in the list at ₱0, never as "no agreed total yet".
+    if (byHand && !noPriceStored) {
+      vendorLines.push(
+        pushLine({
+          costKey: `vendor:${v.vendor_id}:price`, label: priceLabel, bucket: bucketId, amountC: 0, kind, paidC: 0, owedC: 0, creditC: 0,
+          source: priceKind, sourceRef: priceRef, vendorId: v.vendor_id, vendorName: v.vendor_name, readOnly: false, dueDate: null,
+        }),
+      );
+    }
     // ✍️ A supplier added by hand, paid before any price was typed (walk, 1 Jan 2027: "₱5,000 paid past what was agreed"
     // where nothing was agreed): booked by that payment, with no total yet, as a shop booked without one.
-    const noPriceTyped =
-      isCommitted && !v.marketplace_vendor_id && !(v as { package_role?: string | null }).package_role && !isPackageAnchor && vendorLines.length === 0 && vendorPaidC > 0 &&
-      v.total_cost_php == null; // ₱0 typed as the price (a friend's gift) is a price
+    const noPriceTyped = byHand && noPriceStored && vendorPaidC > 0;
     const unpriced = noTotal || noPriceTyped;
     if (!isCommitted || unpriced) {
       const estC = vendorLines.reduce((acc, l) => acc + l.amountC, 0);
@@ -1354,7 +1368,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     // ── Booked → real money. Settle credits, then payments ────────────────
     const vendorCommittedC = vendorLines.reduce((acc, l) => acc + l.amountC, 0);
 
-    if (vendorCommittedC === 0 && vendorPaidC === 0) {
+    if (vendorCommittedC === 0 && vendorPaidC === 0 && vendorLines.length === 0) {
       warnings.push({
         code: 'committed_without_price',
         message: `${v.vendor_name} is booked but has no price recorded yet.`,
@@ -1778,7 +1792,7 @@ const VENDOR_BASE_SELECT =
   // 🔒 total_cost_php · transport_php · food_allowance_php · deposit_paid_php are NOT selectable on a user session
   //    (#5936) — they are merged in from event_vendor_money_read (readBookingMoney) below.
   'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,' +
-  'covers_plan_groups,' +
+  'category_key,covers_plan_groups,' +
   'archived_at,voided_by_fraud,package_role,notes,created_at,marketplace_vendor_id,manual_vendor_id,' +
   'event_vendor_package_id';
 const VENDOR_SELECT = `${VENDOR_BASE_SELECT},${BOOKING_ENDS_EMBED}`;
@@ -2019,7 +2033,11 @@ export async function resolveEventMoney(
     (eventRes.data as { estimated_budget_centavos?: number | null } | null)
       ?.estimated_budget_centavos ?? null;
 
-  return computeEventMoney({
+  const homeTiles = Object.fromEntries((suppliersOk ? (vendorRows ?? []) : []).flatMap((v) => {
+    const tile = homeTileForRow(v);
+    return tile ? [[v.vendor_id, tile]] : [];
+  }));
+  const money = computeEventMoney({
     targetCentavos: targetCentavos === null ? null : Number(targetCentavos),
     // Unknown renders as none — and `reads` is what says it is unknown.
     vendors: suppliersOk ? (vendorRows ?? noRows()) : noRows(),
@@ -2035,6 +2053,7 @@ export async function resolveEventMoney(
     // The clock enters here and nowhere else — the core stays deterministic.
     now: new Date(),
   });
+  return { ...money, homeTiles };
 }
 
 /**

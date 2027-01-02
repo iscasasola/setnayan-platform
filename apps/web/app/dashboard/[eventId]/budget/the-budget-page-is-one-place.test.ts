@@ -118,6 +118,6 @@ test('4 · the page holds in-app purchases and manual costs, from the one money 
   assert.equal(refused.orders, null);
   assert.equal(refused.expenses, null);
   const page = code('budget', 'page.tsx');
-  assert.match(page, /const list = buildBudgetList\(moneyRead \?\? unreadEventMoney\(\)\);/, 'the list is no longer the resolver’s one read');
+  assert.match(page, /const list = buildBudgetList\(moneyRead \?\? unreadEventMoney\(\), tileLabel\);/, 'the list is no longer the resolver’s one read');
   assert.match(page, /<BudgetScreen\b[\s\S]*?list=\{list\}/, 'the page no longer draws the Budget screen with that list');
 });

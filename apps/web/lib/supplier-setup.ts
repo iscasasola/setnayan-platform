@@ -239,7 +239,7 @@ export function assembleSetup(input: SetupInput): SetupView {
       // The prototype's line: the name and the page address it became.
       line:
         [input.shopName?.trim() || null, input.slug ? `setnayan.com/${input.slug}` : null].filter(Boolean).join(' · ') ||
-        'What couples call you',
+        'What clients call you',
       done: allIn(input.checklist, NAME_KEYS),
       badge: null,
     },
@@ -407,7 +407,7 @@ export function todaySetupRows(i: {
       done: missing.length === 0,
       optional: false,
     },
-    { key: 'setup-logo', label: 'Add your logo', line: logo?.ok ? 'Done' : 'Couples see it on your page', href: SETUP_ROW_HREF.logo, icon: 'image', done: Boolean(logo?.ok), optional: false },
+    { key: 'setup-logo', label: 'Add your logo', line: logo?.ok ? 'Done' : 'Clients see it on your page', href: SETUP_ROW_HREF.logo, icon: 'image', done: Boolean(logo?.ok), optional: false },
     {
       key: 'setup-card',
       label: 'Make your first service card',
@@ -421,7 +421,7 @@ export function todaySetupRows(i: {
       key: 'setup-papers',
       // Owner 2 Dec 2026, "it is now 4 documents": the count is read from the required list, never typed.
       label: `Send your ${formatCount(REQUIRED_DOC_COUNT)} documents`,
-      line: docs?.state === 'done' ? 'Done' : docsSent ? 'Sent · we’re checking them' : docsBack ? 'Sent back · fix and send again' : 'Then wait for our check',
+      line: docs?.state === 'done' ? 'Done' : docsSent ? 'Sent · we’re checking them' : docsBack ? 'Sent back · fix and send again' : i.rail.papers && i.rail.papers.in > 0 && i.rail.papers.in < i.rail.papers.of ? `${formatCount(i.rail.papers.in)} of ${formatCount(i.rail.papers.of)} in · then our check` : 'Then wait for our check',
       href: SETUP_ROW_HREF.papers,
       icon: 'file',
       done: docs?.state === 'done' || docsSent,

@@ -8742,7 +8742,6 @@
         "/dashboard/[seg]/vendors",
         "/dashboard/[seg]/vendors/[seg]/workspace?tab=quote",
         "/dashboard/[seg]/vendors?tab=budget",
-        "/dashboard/[seg]/vendors?tab=shortlist",
         "/dashboard/[seg]/website/editor?open=music",
         "/dashboard/notifications",
         "/help",

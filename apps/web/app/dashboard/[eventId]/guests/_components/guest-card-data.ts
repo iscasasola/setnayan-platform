@@ -32,6 +32,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { readSeatAccount } from '@/lib/seat-unlink';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
+import { readGuestNotes } from '@/lib/guest-private-note.server';
 import { readGuestCodes } from '@/lib/guest-codes.server';
 import { INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
 import { accountNamesByGuest } from '@/lib/linked-profile-names';
@@ -94,6 +95,8 @@ const asTeamSide = (v: string | null | undefined): GroupChip['teamSide'] => (v =
 
 export type GuestCardData = {
   guest: GuestRow;
+  /** 🔒 A host's private note did not load: the card says so and draws no box, so a save can't blank it. */
+  noteUnread?: boolean;
   /** Why their invitation is not handed out here — this person may not send it, or the code was not read. Null: it is. */
   inviteClosed?: string | null;
   /** Bride & groom: renamable, never deletable, always attending, role locked. */
@@ -129,7 +132,7 @@ export type GuestCardData = {
   /**
    * ✉ "INVITED TO ▾" BY CHAPTER (owner 2026-11-02, DECISION_LOG "PER-GUEST "INVITED TO" CHAPTERS"). The event's chapters on
    * the invitation, in the day's order, and the ones THIS guest was taken off (`guest_chapter_not_invited`). `[]` chapters =
-   * the event has none on its invitation: the card keeps the five fixed chips. NULL = a read was refused: the card says it
+   * the event has none on its invitation: a wedding's card keeps the five fixed chips, any other event's asks nothing. NULL = a read was refused: the card says it
    * could not read them and offers no change. Optional: a card drawn from elsewhere (the Maker) shows the chips.
    */
   inviteChapters?: CardInviteChapters | null;
@@ -309,6 +312,7 @@ export async function loadGuestCard(
     inviteChapterRead,
     chairs,
     invite,
+    noteRead,
   ] = await Promise.all([
     fetchGuestById(supabase, eventId, guestId),
     // 👤 Linked to an account with a formal name → the card wears the profile's
@@ -376,6 +380,7 @@ export async function loadGuestCard(
     // serpentine's pieces are numbered end to end. A refused read shows the table alone.
     readChairNumbering(supabase, eventId).catch(() => null),
     guestCodeFor(supabase, eventId, guestId),
+    readGuestNotes(eventId, [guestId]),
   ]);
   if (!stored) return null;
   const guest = withProfileName(stored, profileNames);
@@ -687,7 +692,8 @@ export async function loadGuestCard(
     seatTableId: (seatRow?.table_id as string | null | undefined) ?? null,
     seatPlaced: seatPlacedBy(seatRow?.placed_by) ? { by: seatPlacedBy(seatRow?.placed_by)!, at: (seatRow?.placed_at as string | null | undefined) ?? null } : null,
     groupChoices,
-    guest: { ...guest, qr_token: invite.code },
+    guest: { ...guest, qr_token: invite.code, ...(noteRead.state === 'read' ? { notes: noteRead.notes.get(guestId) ?? null } : {}) },
+    noteUnread: noteRead.state === 'unread',
     inviteClosed: invite.closed,
     isCouple,
     hasSides,

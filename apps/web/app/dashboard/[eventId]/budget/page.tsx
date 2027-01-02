@@ -49,11 +49,13 @@ import { DeniedState } from '@/app/_components/states/denied-state';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { resolveAreaLevel } from '@/lib/delegate-areas';
+import { readPricedByTheHead } from '@/lib/priced-by-the-head.server';
 import { remindLandingVendor } from '@/lib/remind-the-hosts';
 import { Spotlight } from '@/app/_components/spotlight';
 import { HOST_PAGE_TOURS, HOST_PAGE_TOURS_AFTER } from '@/lib/host-page-tours';
 import { TraditionNotes } from './_components/tradition-notes';
 import { openDashboardEventRow } from '@/lib/event-row-once';
+import { getTaxonomy } from '@/lib/taxonomy-db';
 
 export const metadata = { title: 'Budget' };
 
@@ -124,8 +126,8 @@ export default async function BudgetPage({ params, searchParams }: Props) {
         <PageMasthead id="budget-overview" className="scroll-mt-24" title="Budget" />
         <DeniedState
           title="The budget isn't shared with you"
-          scopedTo="the couple and anyone they give budget access to"
-          askPerson="the couple"
+          scopedTo="the hosts and anyone they give budget access to"
+          askPerson="the hosts"
         />
       </section>
     );
@@ -141,7 +143,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
   // extra query, so the page's cost profile is unchanged in production.
   const budgetTruth = isBudgetTruthEnabled();
 
-  const [eventRes, snapshot, paidOrdersRes, moneyRead, allocInputs, savedPlan, vatRatePct] = await Promise.all([
+  const [eventRes, snapshot, paidOrdersRes, moneyRead, allocInputs, savedPlan, vatRatePct, { tileLabel }] = await Promise.all([
     supabase
       // SEC-2b: public.events_host, not public.events — this select names a column
       // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
@@ -180,6 +182,8 @@ export default async function BudgetPage({ params, searchParams }: Props) {
     budgetTruth ? fetchSavedAllocationPlan(supabase, eventId) : Promise.resolve(new Map<string, number | null>()),
     // Setnayan orders count at what the couple pays, VAT included, as on Orders (owner, 25 Dec 2026).
     getEffectiveVatRatePct(supabase),
+    // The categories' names, as Suppliers shows them: one name for one supplier on both pages.
+    getTaxonomy(),
   ]);
 
   // ── A PARTIAL LEDGER IS NOT A LEDGER (B0) ─────────────────────────────────
@@ -374,15 +378,18 @@ export default async function BudgetPage({ params, searchParams }: Props) {
   // rendering identically to emptiness. `unreadEventMoney()` makes every group
   // read "Couldn't load …" instead. (Production has run with the switch ON
   // since 2026-09-02.)
-  const list = buildBudgetList(moneyRead ?? unreadEventMoney());
+  const list = buildBudgetList(moneyRead ?? unreadEventMoney(), tileLabel);
 
   // 📅 A booking's agreed plan keeps its days beside the ledger (`withPlanDues`). A refused plan read is a refused list.
-  const plans = money ? await readBookedPlans(supabase, eventId, (list.suppliers ?? []).map((r) => r.vendorId)) : null;
+  const [plans, byTheHead] = await Promise.all([
+    money ? readBookedPlans(supabase, eventId, (list.suppliers ?? []).map((r) => r.vendorId)) : null,
+    readPricedByTheHead(supabase, eventId),
+  ]);
   const due: DueNextView =
     money && plans
       ? {
           ...withPlanDues(
-            { rows: pickDueNext(money.lines), overduePhp: money.due.overduePhp, dueSoonPhp: money.due.dueSoonPhp },
+            { rows: pickDueNext(money, tileLabel), overduePhp: money.due.overduePhp, dueSoonPhp: money.due.dueSoonPhp },
             list.suppliers ?? [],
             plans,
             new Date(),
@@ -471,6 +478,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
       // A shop on Setnayan is reached through its conversation. Anyone else has
       // no thread to open, so Chat lands on Messages.
       chat: onSetnayan ? { kind: 'thread' } : { kind: 'link', href: `/dashboard/${eventId}/messages` },
+      pricedForGuests: byTheHead?.get(row.vendorId) ?? null,
     };
   }
 
@@ -510,6 +518,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
         eventId={eventId}
         canEdit={budgetAccess.mayEdit}
         remind={remind}
+        suppliersClosed={budgetAccess.suppliersClosed}
         summary={{
           targetPhp: stripMoney.targetPhp,
           agreedPhp: summaryFigures.agreedPhp,

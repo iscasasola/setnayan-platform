@@ -19,7 +19,7 @@
  */
 import { GROUP_CATEGORY_LABELS, guestRoleLabel, type GuestGroupCategory, type GuestGroupTeamSide, type GuestRole, type GuestSide } from './guests';
 import type { ParsedGuestDraft } from './guest-parse';
-import { roleWordFor } from './guest-parse';
+import { roleWordFor, sponsorRoleOf } from './guest-parse';
 import { listedOwnGroups } from './groups-for-side';
 import type { RoleNames } from './role-names';
 
@@ -130,9 +130,7 @@ function wordRole(w: string, ctx: WordChipContext): GuestRole | null {
   if (plus) return roleWordFor(plus[1] ?? '', ctx.offeredRoles, ctx.roleNames);
   const lw = w.toLowerCase();
   if (lw === 'vip') return 'vip';
-  if (lw === 'ninang') return 'principal_sponsor_ninang';
-  if (lw === 'ninong' || lw === 'sponsor') return 'principal_sponsor_ninong';
-  return null;
+  return sponsorRoleOf(lw, ctx.offeredRoles);
 }
 
 /** The group name a typed word gives (`#Word`, or a `+Word` that names no role), or null. */

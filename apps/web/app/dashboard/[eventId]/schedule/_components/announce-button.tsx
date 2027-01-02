@@ -44,7 +44,7 @@ import { Tip } from './day-ui';
 import { SheetGroup } from '@/app/_components/sheet-groups';
 
 const SENDER: Record<BroadcastSenderRole, string> = {
-  couple: 'The couple',
+  couple: 'The hosts',
   coordinator: 'Your coordinator',
 };
 

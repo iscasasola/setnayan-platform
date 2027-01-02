@@ -19,6 +19,7 @@
  */
 import { manilaDayKey } from '@/lib/manila-clock';
 import { dayMonth } from './format-date';
+import { ESTIMATED } from './price-summary';
 
 /**
  * "Good until 26 Nov · 3 days left" / "Expired 10 Nov" — the SAME count and words `goodUntilWords` (lib/chat-cards.ts)
@@ -103,9 +104,6 @@ const failed = (key: StripBox['key'], label: string, door: StripDoor | null): St
   failed: true,
 });
 
-/** The day out of "Estimated · Dec 30", so the box can put the amount between. */
-const estimatedDay = (text: string | null): string | null => text?.split(' · ')[1] ?? null;
-
 function moneyBox(i: StripInputs): StripBox {
   if (i.isBooked) {
     if (i.notTracked) return { key: 'money', label: 'Payments', value: 'Not tracked', tone: 'quiet', sub: null, door: 'payments', failed: false };
@@ -115,7 +113,7 @@ function moneyBox(i: StripInputs): StripBox {
       ? next.check
         ? { text: `${i.peso(i.paid.waitingPhp || next.amountPhp)} to confirm`, tone: 'needs' as const }
         : next.estimated && !next.toAgree
-          ? { text: ['Estimated', i.peso(next.amountPhp), estimatedDay(next.dueText)].filter(Boolean).join(' · '), tone: 'quiet' as const }
+          ? { text: `${ESTIMATED} · ${i.peso(next.amountPhp)}`, tone: 'quiet' as const }
         : { text: `${i.peso(next.amountPhp)} · ${next.toAgree ? 'to agree' : (next.dueText ?? 'to collect')}`, tone: next.late ? ('danger' as const) : ('quiet' as const) }
       : i.paid.waitingPhp
         ? { text: `${i.peso(i.paid.waitingPhp)} to confirm`, tone: 'needs' as const }

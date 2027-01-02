@@ -160,6 +160,8 @@ export type VendorItemizationCardProps = {
    * no swipe, no way to pay, and no line that asks them to do one of those. Default false — the hosts' card.
    */
   readOnly?: boolean;
+  /** The booking stands: its price moves by a change both sides agree to, never by another quote. */
+  booked?: boolean;
   /** The booking ended, or the hosts left them: the lines stay on record, and no day is asked for any more. */
   ended?: boolean;
 };
@@ -175,6 +177,7 @@ export function VendorItemizationCard({
   paymentDoor = 'log',
   vendorName: callerVendorName,
   readOnly = false,
+  booked = false,
   ended = false,
 }: VendorItemizationCardProps) {
   const {
@@ -318,6 +321,7 @@ export function VendorItemizationCard({
           acceptedQuoteLines={acceptedQuoteLines}
           acceptedQuoteTotalCentavos={acceptedQuoteTotalCentavos}
           readOnly={readOnly}
+          booked={booked}
           ended={ended}
         />
         <PaymentSection
@@ -623,9 +627,11 @@ function LineItemSection({
   acceptedQuoteLines = null,
   acceptedQuoteTotalCentavos = null,
   readOnly,
+  booked,
   ended,
 }: {
   readOnly: boolean;
+  booked: boolean;
   ended: boolean;
   acceptedQuoteLines?: QuoteLine[] | null;
   acceptedQuoteTotalCentavos?: number | null;
@@ -704,7 +710,7 @@ function LineItemSection({
           ) : null}
           {readOnly ? null : (
             <p className="text-[13px] text-ink/70">
-              To change these, ask the supplier to send an updated quote.
+              {booked ? 'To change these, ask the supplier to propose a change.' : 'To change these, ask the supplier to send an updated quote.'}
             </p>
           )}
         </div>

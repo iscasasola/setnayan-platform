@@ -92,6 +92,8 @@ export async function readFindGrid(args: {
     if (eventScopeUnreadable(eventScope)) return null;
     const all = ((rows as MarketStatsRow[] | null) ?? []).filter((r) => shopInEventScope(eventScope, r.vendor_profile_id));
     const more = all.length > FIND_GRID_SHOPS;
+    // Nobody is listed, for any date: only when the whole answer was read and no name narrowed it.
+    const noneListed = all.length === 0 && (rows ?? []).length <= FIND_GRID_SHOPS && !args.query.trim();
     const inScope = all.slice(0, FIND_GRID_SHOPS);
     const trustRead = await fetchTrustSearchSteps(
       admin,
@@ -136,6 +138,7 @@ export async function readFindGrid(args: {
       availability: args.days === null ? 'unread' : kept.availability,
       days: [...days],
       more,
+      noneListed,
     };
   } catch (err) {
     console.error('[find-grid] read threw', err);

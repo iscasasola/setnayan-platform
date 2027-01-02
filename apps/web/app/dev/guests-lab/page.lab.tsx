@@ -965,7 +965,7 @@ export default async function GuestsLabPage({
                         qrSvg: await renderStyledUrlQrSvg('https://setnayan.com/cale-ice/invite', undefined, 240),
                         notice: null,
                       }}
-                      headcount={{ locked: hc === 'locked', attending: 7, heads: 7 }}
+                      headcount={{ locked: hc === 'locked', attending: 7, heads: 7, planned: null, movesNoPrice: false }}
                       requests={3}
                     />
                   </div>

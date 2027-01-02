@@ -164,6 +164,8 @@ import { readBookedMoney } from '@/lib/booked-money-step.server';
 import { PACKAGE_PRICE_WORDS, packagePriceOf, pricedInPackageWords } from '@/lib/package-part';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { ColourAccessCard } from './_components/colour-access-card';
+import { isCoordinatorTrade } from '@/lib/coordinator-trade';
+import { SeatsStillStand } from './_components/seats-still-stand';
 import { PromoteCoordinatorCard, type PromoteCoordinatorFlash } from './_components/promote-coordinator-card';
 import {
   laneForVendorCategory,
@@ -1794,6 +1796,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           </div>
         ) : null}
 
+        {isHost && isCoordinatorTrade([ev.category]) && headState !== 'booked' ? (
+          <SeatsStillStand eventId={eventId} booking={{ vendor_id: vendorId, vendor_name: ev.vendor_name, contact_email: ev.contact_email }} ended={left || hasEnded} />
+        ) : null}
+
         {/* Action row — All services + (cancel | dispute) per status. */}
         <div className="mt-5 flex flex-wrap gap-2">
           <Link
@@ -2131,6 +2137,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       // Its lines and payments are the hosts' to write; everybody else reads them.
       // Hosts who left them have nothing more to agree on or to add either.
       readOnly={!isHost || left}
+      booked={stage !== null}
       ended={left || hasEnded}
     />
   ) : null;
@@ -2819,7 +2826,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               </>
             ) : null}
             .{serviceNowNum !== serviceCostNum || serviceCostNum * 100 !== acceptedQuote.totalCentavos ? <> With the changes since, it is <span className="font-medium text-ink">{pesoFromCentavos(Math.round(serviceNowNum * 100))}</span>.</> : null}
-            {reads ? null : <> To change it, ask {displayName} to send an updated quote.</>}
+            {reads ? null : <> To change it, ask {displayName} to {stage === null ? 'send an updated quote' : 'propose a change'}.</>}
           </p> : null}
           <CostsForm className="space-y-3">
             <input type="hidden" name="event_id" value={eventId} />

@@ -3396,7 +3396,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const inquiryFacts = threadId && !isBooked
     ? {
         date: saidDate ?? optionsSaid,
-        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : !noCount && brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
+        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : null, // the count they gave, never the names typed so far
         venue: brief.event.venue_name || regionLabel(brief.event.region),
         budget: money && brief.budget_band ? `${fmtPesoCentavos(brief.budget_band.lo_centavos)} – ${fmtPesoCentavos(brief.budget_band.hi_centavos)}` : null,
         hasQuote: proposalRowsError || !money ? null : Boolean(sentQuote),
@@ -4644,7 +4644,7 @@ function ScheduleTab(props: {
     changeFloor,
     search,
   } = props;
-  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
+  const changeRefused = floorFlagWords(search.change_order, 'ask') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept');
 
   // PRE-AGREEMENT (an inquiry, a shortlist row, or an outstanding ask). The
   // run-of-show itself is theirs from first contact (owner, 2026-09-20 —
@@ -4989,7 +4989,7 @@ function ScheduleTab(props: {
                   />
                 </label>
               </div>
-              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor, 'shop')}</p> : null}
+              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor)}</p> : null}
               <label className="block text-xs font-medium text-ink/70">
                 Due date <span className="text-ink/40">(optional)</span>
                 <input

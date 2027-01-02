@@ -58,7 +58,7 @@ function lateTask() {
 test('1 · ONE list under the card, by urgency, on the shared parts — never a third shape', () => {
   const lib = src('lib', 'event-today.ts');
   // Red rows first, then the guided first login's rows, then the rest — every level from the one shared order.
-  assert.match(lib, /const ordered = orderByUrgency\(rows\);/, 'the list is no longer ordered by the shared orderByUrgency');
+  assert.match(lib, /const ordered = orderByUrgency\(rows\.filter\(\(r\) => !people\.has\(r\.key\)\)\);/, 'the list is no longer ordered by the shared orderByUrgency');
   assert.match(lib, /for \(const raw of ordered\) if \(isRed\(raw\)\) place\(raw\);[\s\S]*?for \(const raw of ordered\) if \(!isRed\(raw\)\) place\(raw\);/, 'a level is placed outside the shared order');
   assert.match(lib, /import \{ orderByUrgency, type TodayUrgency \} from '@\/lib\/supplier-today-v2'/, 'the urgency order is a private copy');
   const list = src('app', 'dashboard', '[eventId]', '_components', 'event-today-list.tsx');

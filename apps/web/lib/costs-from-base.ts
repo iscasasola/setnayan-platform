@@ -23,8 +23,10 @@ const figure = (v: string | number | null | undefined): number => {
   const n = Number(v ?? '');
   return Number.isFinite(n) ? n : 0;
 };
-/** Blank and 0 are the same cost: "Leave a line blank to count it as ₱0". */
-const same = (f: CostField, a: string | undefined, b: string | undefined) => (f === 'crew_meal_covered' ? (a ?? '') === (b ?? '') : figure(a) === figure(b));
+const blank = (v: string | undefined) => (v ?? '').trim() === '';
+/** Blank and 0 are the same cost: "Leave a line blank to count it as ₱0". Not for the price: ₱0 typed is a price (a friend's gift), blank is none yet. */
+const same = (f: CostField, a: string | undefined, b: string | undefined) =>
+  f === 'crew_meal_covered' ? (a ?? '') === (b ?? '') : figure(a) === figure(b) && (f !== 'total_cost_php' || blank(a) === blank(b));
 
 /** The costs this form changed. */
 export function costsTouched(base: Boxes, posted: { get(name: string): unknown }): Set<CostField> {

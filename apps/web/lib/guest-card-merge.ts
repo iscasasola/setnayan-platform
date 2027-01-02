@@ -88,8 +88,9 @@ export const GUEST_CARD_COMPARED: Readonly<Record<string, Kind>> = {
   passed_away: 'bool',
 };
 
-/** The guest columns `updateGuest` reads to compare (the field names above are the column names). */
-export const GUEST_CARD_COMPARED_COLUMNS = Object.keys(GUEST_CARD_COMPARED);
+/** The guest columns `updateGuest` reads to compare (the field names above are the column names). Not `notes`: a host's save
+ *  asks for it on its own (`lib/guest-private-note.server.ts`) and lays it on the row. */
+export const GUEST_CARD_COMPARED_COLUMNS = Object.keys(GUEST_CARD_COMPARED).filter((c) => c !== 'notes');
 
 /** A form's fields in the autosave's spelling: field → JSON of every posted value. */
 export function guestCardFields(fd: FormData): Record<string, string> {
@@ -144,6 +145,8 @@ export function guestCardMerge(rawBase: unknown, fd: FormData, row: Record<strin
       // A field this card does not carry (the couple's row has no Passed away) says nothing.
       if (!(field in base) && !(field in mine) && kind !== 'bool') continue;
       if (kind === 'bool' && !(field in base) && !(field in mine) && !(field in row)) continue;
+      // The private note was not read for this save: nothing is said about it.
+      if (field === 'notes' && !('notes' in row)) continue;
       const now = rowField(kind, row[field]);
       if (now === base[field]) continue; // nobody else moved it
       if (changed.has(field)) {

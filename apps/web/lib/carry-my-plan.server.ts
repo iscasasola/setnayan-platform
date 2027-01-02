@@ -112,6 +112,22 @@ async function moveOnce(admin: () => SupabaseClient, from: string, to: string): 
   }
 }
 
+/** 🔦 A tour is shown once to a person: the ones seen before the account count after it. Never a reason to fail the sign-in. */
+async function keepToursSeen(admin: () => SupabaseClient, from: string, to: string): Promise<void> {
+  try {
+    const db = admin();
+    const { data, error } = await db.from('users').select('user_id, tour_seen_keys').in('user_id', [from, to]);
+    if (error) throw new Error(error.message);
+    const keysOf = (id: string) => ((data ?? []).find((u) => u.user_id === id)?.tour_seen_keys ?? []) as string[];
+    const seen = [...new Set([...keysOf(to), ...keysOf(from)])];
+    if (seen.length === keysOf(to).length || !(data ?? []).some((u) => u.user_id === to)) return;
+    const { error: unkept } = await db.from('users').update({ tour_seen_keys: seen }).eq('user_id', to);
+    if (unkept) throw new Error(unkept.message);
+  } catch (e) {
+    console.error('[carry-my-plan] the tours seen were not kept:', e instanceof Error ? e.message : e);
+  }
+}
+
 /** After the sign-in: move the plan, or put the plan's own session back as it was. */
 export async function deliverPlan(
   held: HeldPlan,
@@ -126,6 +142,7 @@ export async function deliverPlan(
   // safe to ask for twice, so ask once more; a refusal by name is an answer and is not asked again.
   if (said !== null && !NAMED_REFUSAL.test(said)) ({ said, eventId } = await moveOnce(admin, held.userId, toUserId));
   if (said === null) {
+    await keepToursSeen(admin, held.userId, toUserId);
     await endOldSessions(held.userId).catch((e: unknown) => console.error('[carry-my-plan] the empty account keeps a session:', e));
     return { ok: true, eventId };
   }

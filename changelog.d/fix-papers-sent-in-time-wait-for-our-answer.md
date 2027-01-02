@@ -5,5 +5,6 @@
 - While the papers wait, the shop reads "We're checking your papers" instead of a date, and no reminder goes out.
 - The team's Renewals list shows these shops first, with how long their papers have waited.
 - The next renewal day is counted from the shop's own day, not from the day of the answer.
+- A shop's own data file carries this day too.
 
 SPEC IMPACT: None.

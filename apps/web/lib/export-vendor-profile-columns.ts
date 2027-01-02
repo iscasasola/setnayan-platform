@@ -133,6 +133,8 @@ export const VENDOR_PROFILE_EXPORT_SELECT =
   // invite gave the subject's shop, kept after the offer ends. Their own account.
   'portfolio_photo_allowance, portfolio_r2_keys, presentation_pattern, public_id, public_visibility, ' +
   'real_name_unlocked_at, registered_address, registered_business_name, registered_zip, ' +
+  // renewal_held_due_at (migration 20271417500497) — the shop's own renewal day while its papers wait for an answer.
+  'renewal_held_due_at, ' +
   'registration_number_needs_review, registration_number_normalized, ' +
   'registration_number_raw, registration_number_submitted_at, same_day_available, ' +
   // self_published_at (migration 20271303245624) — the shop chose to show its page before verification. Their own choice.
@@ -150,6 +152,16 @@ export const VENDOR_PROFILE_EXPORT_SELECT =
   'tier_source, ' +
   'tier_state, tin_number, tin_type, updated_at, user_id, vendor_profile_id, venue_type, ' +
   'verification_state, waitlist_enabled, website, weddings_done_approx';
+
+/**
+ * For the minutes when the app is live and the newest column isn't in the database yet: one unknown name refuses the
+ * whole row, so the shop's record would be missing from the file. Then, and only then, it is read by this list.
+ */
+export const VENDOR_PROFILE_EXPORT_SELECT_BEFORE = VENDOR_PROFILE_EXPORT_SELECT.replace('renewal_held_due_at, ', '');
+
+/** "That column isn't there", for the newest one. Any other refusal stays a refusal. */
+export const newestColumnIsMissing = (error: { code?: string; message?: string } | null): boolean =>
+  error?.code === '42703' && (error.message ?? '').includes('renewal_held_due_at');
 
 /** Derived — never hand-maintained. See the note on the string above. */
 export const VENDOR_PROFILE_EXPORT_COLUMNS: readonly string[] = VENDOR_PROFILE_EXPORT_SELECT.split(

@@ -207,7 +207,7 @@ test('3 · the email way IS the shipped /open-shop path, after the invite is kno
   // The boxes post with the finish form, which carries the bot check (lib/captcha-is-wired.test.ts pairs them).
   const form = DOOR.slice(DOOR.indexOf('<NotThroughForm action={finishClaimDoor}'), DOOR.indexOf('</NotThroughForm>', DOOR.indexOf('<NotThroughForm action={finishClaimDoor}')));
   assert.match(form, /\{emailMounted && last \? <TurnstileField action="signup" \/> : null\}/);
-  assert.match(form, /\{emailMounted \? \([\s\S]{0,160}\{emailBody\}/, 'the email boxes are drawn outside the form that posts them');
+  assert.match(form, /\{emailMounted \? \([\s\S]{0,800}\{emailBody\}/, 'the email boxes are drawn outside the form that posts them');
   assert.match(DOOR, /const emailMounted = !signedInAs && !sentTo && emailWay && !taken;/);
   // Server: the shipped decision + account maker, never a second signUp.
   assert.match(ACT, /decideOpenShopAccount\(\{/);

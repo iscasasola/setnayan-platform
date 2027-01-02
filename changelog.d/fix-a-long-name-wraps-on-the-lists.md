@@ -5,4 +5,5 @@
 - On the guest QR sheet a long name takes two lines under its code and stays inside its own cell, on square and round
   codes. Only a name too long for that makes the code a little smaller.
 - A word with a hyphen of its own breaks after the hyphen.
+- The two buttons above the caterer's counts stand beside each other, never on top of each other.
 - SPEC IMPACT: None.

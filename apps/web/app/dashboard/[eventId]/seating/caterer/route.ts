@@ -292,7 +292,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   :root { --ink:#1E2229; --cream:#FBFBFA; --gold:#C5A059; --muted:#9a958c; }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #efece6; color: var(--ink); font-family: -apple-system, system-ui, sans-serif; }
-  .toolbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+  .toolbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 12px; padding: 12px 18px; background: var(--cream); border-bottom: 1px solid rgba(30,34,41,.12); }
   .toolbar a, .toolbar button { font: inherit; font-size: 14px; border-radius: 9px; padding: 8px 14px; cursor: pointer;
     text-decoration: none; border: 1px solid rgba(30,34,41,.18); background: var(--cream); color: var(--ink); }
@@ -318,7 +318,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   <div class="toolbar">
     <a href="/dashboard/${esc(eventId)}/seating">← Back to seating</a>
     <span style="color:var(--muted);font-size:12px;">Meal counts = confirmed guests${tentativeCount > 0 ? ` · ${formatCount(tentativeCount)} tentative (pending replies)` : ''} · linked tables count as one</span>
-    <span>
+    <span style="display:flex;flex-wrap:wrap;gap:8px;">
       ${withheld ? '' : `<a href="/dashboard/${esc(eventId)}/seating/caterer?format=csv">Download CSV</a>`}
       <button type="button" onclick="window.print()">Print / Save as PDF</button>
     </span>

@@ -24,6 +24,7 @@ import { Sheet } from '@/app/_components/sheet';
 import { ChosenRow, FormRows } from '@/app/_components/form-row';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
 import { guestToast, pushUndo } from '@/app/dashboard/[eventId]/guests/_components/undo-store';
+import { dayWentPast } from '@/lib/run-of-show';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { lockedHead } from '@/lib/supplier-schedule-marks';
 import {
@@ -65,7 +66,7 @@ export function ChangeTheSchedule({
   const movable = useMemo(() => movableParts(parts), [parts]);
   const skippable = useMemo(() => new Set(skippableParts(parts).map((p) => p.block_id)), [parts]);
   // The part the floor is on: the live one, else the next to start.
-  const first = movable.find((p) => p.run_state === 'live') ?? movable[0] ?? null;
+  const first = movable.find((p) => p.run_state === 'live') ?? movable.find((p) => !dayWentPast(p)) ?? movable[0] ?? null;
   const [partId, setPartId] = useState<string | null>(first?.block_id ?? null);
   const [later, setLater] = useState(true);
   const [minutes, setMinutes] = useState(10);

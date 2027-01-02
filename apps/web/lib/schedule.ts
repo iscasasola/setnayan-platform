@@ -111,6 +111,8 @@ export type ScheduleBlockRow = {
   /** ⏰ A chapter whose time is not known yet (migration 20271300482585): `start_at` holds only its DAY at 00:00. Ask
    *  `isTimeTba` (lib/schedule-chapters.ts) before drawing, ranking or picking "now" by `start_at`. */
   time_tba?: boolean | null;
+  /** Planned before the event's own first day, named here (`markPartsBefore`, lib/run-of-show.ts). Not a column. */
+  before_event_day?: string | null;
 };
 
 /*

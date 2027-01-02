@@ -45,5 +45,5 @@ test('the cover promises a story only when one is written, in both trees', () =>
 });
 
 test('"Also coming" only under somebody: with no entourage it is "Coming"', () => {
-  assert.match(read('app/[slug]/everyone/page.tsx'), /hasEntourage \? \(dayOver \? 'Also said yes' : 'Also coming'\) : dayOver \? 'Said yes' : 'Coming'/);
+  assert.match(read('app/[slug]/everyone/page.tsx'), /\{hasEntourage \? <span>\{dayOver \? 'Also said yes' : 'Also coming'\}<\/span> : <span>\{dayOver \? 'Said yes' : 'Coming'\}<\/span>\}/);
 });

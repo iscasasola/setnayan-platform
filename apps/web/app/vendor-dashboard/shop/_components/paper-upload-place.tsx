@@ -499,7 +499,7 @@ export function PaperUploadPlace({
                     <span className="min-w-0 truncate text-sn-sm">{fileName(w.r2_key)}</span>
                   </span>
                 </SwipeToDelete>
-                {branch ? null : <span className="flex flex-wrap gap-2 pb-2" role="group" aria-label={`Which paper is ${fileName(w.r2_key)}?`} data-paper-which="">
+                {branch ? null : <span className="flex flex-wrap gap-2 pb-2" role="group" aria-label={`Which paper is ${fileName(w.r2_key)}?`} data-paper-which="" style={{ '--sn-btn-secondary-bg': 'var(--m-paper)' } as React.CSSProperties /* the panel has the buttons' own colour */}>
                   {ROWS.filter((r) => !states[r.slot].isIn).map((r) => (
                     <ActionButton key={r.slot} tone="neutral" icon={FileText} label={r.title} name={`${fileName(w.r2_key)} is my ${r.title}`} disabled={pending || removing} onClick={() => sendUnread(w.r2_key, r.slot)} />
                   ))}

@@ -40,7 +40,7 @@ test('only a file that waits, only an empty place, never one being read', () => 
 });
 
 test('nothing approves by it: every unread paper fails the reading check by name', () => {
-  const papers: PaperEvidence[] = (['dti_certificate', 'bir_2303', 'mayors_permit', 'government_id'] as const).map((slotKey) => ({ slotKey, model: null, qrTexts: [], notRead: true }));
+  const papers: PaperEvidence[] = (['dti_certificate', 'bir_2303', 'mayors_permit', 'government_id'] as const).map((slotKey) => ({ slotKey, model: null, qrTexts: [], fileProblem: null, manual: false, notRead: true }));
   const d = decideAutoVerify({ papers, livePage: null, duplicates: { registrationNumber: null, tin: null }, todayManila: '2027-01-02' });
   assert.equal(d.decision, 'to_admin');
   assert.match(JSON.stringify(d.checks), /Mayor's Permit was not read automatically/);

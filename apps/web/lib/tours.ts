@@ -1628,7 +1628,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'shop-logo',
           title: 'Add your logo',
-          body: 'Tap it to upload your shop’s logo. Couples see it on your page, on your cards and in every chat.',
+          body: 'Tap it to upload your shop’s logo. Clients see it on your page, on your cards and in every chat.',
         },
         {
           anchor: 'shop-cover-photo',
@@ -1646,14 +1646,14 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'shop-your-page',
           title: 'Your page',
-          body: 'Open it to choose what couples see when they visit your shop.',
+          body: 'Open it to choose what clients see when they visit your shop.',
           go: true,
         },
         {
           anchor: 'shop-page-list',
           hint: 'Press Next',
           title: 'Make your page yours',
-          body: 'Your cover, your About, your featured services and your colour, part by part. Couples see nothing new until you press Apply.',
+          body: 'Your cover, your About, your featured services and your colour, part by part. Clients see nothing new until you press Apply.',
         },
         {
           anchor: 'tab-customers',
@@ -2097,7 +2097,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'supplier-messages',
           title: 'Messages',
-          body: 'Every request and chat with a couple, in one place.',
+          body: 'Every request and chat with a client, in one place.',
         },
         {
           anchor: 'tab-vendor-dashboard',

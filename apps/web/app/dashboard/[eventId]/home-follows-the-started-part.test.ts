@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { deriveRunOfShow, driftLabel, partsAhead, type RunOfShowBlock, type RunState } from '@/lib/run-of-show';
+import { deriveRunOfShow, driftLabel, partOn, partsAhead, type RunOfShowBlock, type RunState } from '@/lib/run-of-show';
 import { homeScheduleFrom, type HomeScheduleBlock } from '@/lib/home-schedule';
 import type { RunOfShowDraw } from '@/app/_components/run-of-show-header';
 
@@ -101,10 +101,19 @@ test('Happening now and Up next draw the same', () => {
   assert.match(left!, /Nothing else queued/);
 });
 
+test('a part started on another phone asks for the page again, so the figure the server drew follows: once per part', () => {
+  const on = (s: Parameters<typeof day>[0]) => partOn(deriveRunOfShow(day(s) as unknown as RunOfShowBlock[]));
+  const steps = [on(['upcoming', 'upcoming', 'upcoming', 'upcoming']), on(['live', 'upcoming', 'upcoming', 'upcoming']), on(['done', 'upcoming', 'upcoming', 'upcoming']), on(['done', 'live', 'upcoming', 'upcoming']), on(['done', 'done', 'done', 'done'])];
+  assert.equal(new Set(steps).size, steps.length, 'each step of the day reads apart');
+  const grid = stripComments(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/_components/day-of-mode/grid.tsx'), 'utf8'));
+  assert.match(grid, /<RestOfThePageFollows drawn=\{partOn\(deriveRunOfShow\(run\)\)\} live=\{partOn\(d\)\} \/>/);
+  assert.match(grid, /if \(live === drawn \|\| asked\.current === live\) return;\s*asked\.current = live;\s*router\.refresh\(\);/);
+});
+
 test('Home hands the grid the parts with a clock, only while The Day is open, through the Schedule’s own header', () => {
   const at = (...p: string[]) => stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', ...p), 'utf8'));
   assert.match(at('page.tsx'), /run=\{\s*todayReads\.theDayOpen\s*\?\s*blocksWithAClock\(dayOfBlocks\)/);
   const grid = at('_components', 'day-of-mode', 'grid.tsx');
-  assert.match(grid, /<RunOfShowHeader [^>]*initial=\{run\} draw=/);
+  assert.match(grid, /<RunOfShowHeader\s[^>]*initial=\{run\}\s+draw=/);
   for (const c of ['<DayOfModeBanner', '<WhatsHappeningCard', '<LiveScheduleCard']) assert.match(grid, new RegExp(`${c}[^>]*started=\\{started\\}`), c);
 });

@@ -413,7 +413,7 @@ function DetailCard({
           </Dot>
           {s.replied > 0 ? (
             <span className="sg-status" data-glance-status="">
-              <Link href={`/dashboard/${e}/vendors?tab=shortlist`} className="hc-fig sn-hit">
+              <Link href={`/dashboard/${e}/vendors?tab=budget`} className="hc-fig sn-hit">
                 <b>{formatCount(s.replied)}</b> replied · waiting on you
               </Link>
             </span>

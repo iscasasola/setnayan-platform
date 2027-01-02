@@ -101,7 +101,10 @@ test('2d · Suppliers: Find draws no fill, My list’s one fill is Ask; the face
   // Owner 3 Dec: retire the old bench. Find is the grid — its cards' Add to list is quiet, so Find draws no fill of its
   // own; My list's one fill is Ask (its empty state, a separate screen, has Go to Find).
   const grid = read('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
-  assert.equal(count(grid, /\bmain\b|main: true/), 0, 'Find draws a main button of its own');
+  // …but where nobody is listed there is no card to add: adding one's own is then the one way on, and its one fill.
+  const nobody = grid.slice(grid.indexOf('data-find-nobody-listed=""'), grid.indexOf('data-find-word-is-category=""'));
+  assert.equal(count(nobody, /\bmain\b/), 1, 'the empty Find draws more than the one main button');
+  assert.equal(count(grid.replace(nobody, ''), /\bmain\b|main: true/), 0, 'Find draws a main button of its own');
   const myList = read('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
   const listBody = myList.slice(myList.indexOf('data-my-list=""'));
   assert.equal(count(listBody, /\bmain\b/), 1, 'My list draws more than the one main button');

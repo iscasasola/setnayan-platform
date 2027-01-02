@@ -1,6 +1,6 @@
 /**
- * A plan nobody agreed to (Setnayan's own 50/50 split) says "Estimated" wherever its amount or its day stands on the shop's
- * side, and is never late, never sorted as due and never asked for by its amount. An agreed plan reads as it always did.
+ * A plan nobody agreed to (Setnayan's own 50/50 split) says "Estimated" wherever its amount stands on the shop's
+ * side, names no day, and is never late, never sorted as due and never asked for by its amount. An agreed plan reads as it always did.
  */
 import { buildPinFacts } from './chat-pin-facts';
 import { planNextWords } from './chat-plan-fold';
@@ -35,11 +35,11 @@ const view = (steps: typeof guess) =>
 
 test('the client page: the next line, Details and the rows say Estimated and are not late', () => {
   const next = view(guess).next!;
-  assert.deepEqual([next.late, next.estimated, next.dueText], [false, true, 'Estimated · Dec 30, 2026']);
-  assert.equal(yourBookingView({ pay: view(guess), peso: formatPhp, notTracked: false, quoteLines: undefined } as never).next!.status, 'Estimated · Dec 30, 2026');
+  assert.deepEqual([next.late, next.estimated, next.dueText], [false, true, 'Estimated']);
+  assert.equal(yourBookingView({ pay: view(guess), peso: formatPhp, notTracked: false, quoteLines: undefined } as never).next!.status, 'Estimated');
   assert.deepEqual(priceSummaryOf(guess, 'couple', { today: TODAY }).rows.map((r) => r.badge), [
-    { text: 'Estimated · Dec 30, 2026', tone: 'soft' },
-    { text: 'Estimated · Jun 1', tone: 'soft' },
+    { text: 'Estimated', tone: 'soft' },
+    { text: 'Estimated', tone: 'soft' },
   ]);
   assert.equal(view(agreed).next!.dueText, 'Was due Dec 30, 2026', 'an agreed plan is still late when it is');
   assert.equal(view(guess).collectPhp, 30000, 'the figures do not change');
@@ -48,7 +48,7 @@ test('the client page: the next line, Details and the rows say Estimated and are
 test('the box on top of the chat and its button', () => {
   const box = (steps: typeof guess) =>
     chatStrip({ isBooked: true, todayIso: TODAY, peso: formatPhp, paid: { ...view(steps) }, quote: undefined, theirAsk: undefined, next: undefined, forms: null })[0]!.sub!.text;
-  assert.equal(box(guess), 'Estimated · ₱15,000 · Dec 30, 2026');
+  assert.equal(box(guess), 'Estimated · ₱15,000');
   assert.equal(box(agreed), '₱15,000 · Was due Dec 30, 2026');
   const button = (nextDue: { amountPhp: number; estimated?: true }) =>
     suggestedStep({ hasThread: true, isBooked: true, peso: formatPhp, hasQuote: true, hasMeetingAhead: true, nextDue })!.label;
@@ -56,14 +56,14 @@ test('the box on top of the chat and its button', () => {
   assert.equal(button({ amountPhp: 15000 }), 'Ask for ₱15,000');
 });
 
-test('an estimate is nobody’s next step, and its line on the quote and the schedule says so', () => {
+test('an estimate is nobody’s next step, and its line on the quote says so, and it stands on no day of the schedule', () => {
   const step = (steps: typeof guess) =>
     clientNextStep({ todayIso: TODAY, eventDate: '2027-07-01', isBooked: true, quoteWaiting: false, nextDue: computePlanRollup(steps).next, crewCallAt: null, handoverSent: false });
   assert.equal(step(guess), null);
   assert.match(step(agreed)!.line, /^₱15,000 due/);
   assert.deepEqual(quotePlanLine(true, guess, computePlanRollup(guess).next), { paid: 0, total: 2, nextDue: '2026-12-30', estimated: true });
   const day = (payments: typeof guess) => clientScheduleDays({ eventDate: null, chapters: [], meetings: [], payments })[0]!;
-  assert.deepEqual([day(guess).title, day(guess).chip], ['First payment', 'Estimated']);
+  assert.equal(day(guess), undefined, 'nobody set its day, so it stands on none');
   assert.deepEqual([day(agreed).title, day(agreed).chip], ['First payment (estimated) due', 'Not paid yet']);
 });
 
@@ -99,7 +99,7 @@ test('part of a payment came in: what is left of it is asked, not the whole', ()
 
 test('the chat’s plan row and Details’ Balance say estimated, and never overdue', () => {
   const rollup = (estimated: boolean) => ({ next: { amountPhp: 1250, dueDate: '2028-02-01', estimated } }) as unknown as Parameters<typeof planNextWords>[0];
-  assert.equal(planNextWords(rollup(true), '2028-03-01'), 'next estimated ₱1,250 Feb 1');
+  assert.equal(planNextWords(rollup(true), '2028-03-01'), 'next estimated ₱1,250');
   assert.equal(planNextWords(rollup(false), '2028-03-01'), '₱1,250 overdue since Feb 1');
 });
 

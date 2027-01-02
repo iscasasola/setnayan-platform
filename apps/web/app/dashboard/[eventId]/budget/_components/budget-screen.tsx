@@ -69,6 +69,8 @@ import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '../../guests/_components/undo-toast';
 import { deleteEventCost } from '../cost-actions';
+import { ADD_OWN_PARAM, ADD_OWN_VALUE, addYourselfWords } from '@/lib/find-grid';
+import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
 
 /** One payment already logged to a supplier — a row under "Paid so far" in their pane. */
 export type SupplierPayment = {
@@ -759,6 +761,9 @@ function SupplierGroup({
           Nobody is booked yet.
           <a className={styles.go} href={routes.dashboard.vendors.index(eventId)} data-budget-find="">
             Find suppliers ›
+          </a>
+          <a className={styles.go} href={`${routes.dashboard.vendors.index(eventId)}?tab=${SUPPLIERS_MODE_TAB.find}&${ADD_OWN_PARAM}=${ADD_OWN_VALUE}`} data-budget-add-own="">
+            {addYourselfWords('')} ›
           </a>
         </div>
       ) : (shown ?? []).length === 0 && why ? (

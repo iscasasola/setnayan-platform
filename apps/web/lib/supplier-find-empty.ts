@@ -105,6 +105,16 @@ export function findGridEmptyWords(query: string): string {
   return q ? `Nobody called “${q}” yet.` : 'Nobody free on your date here yet.';
 }
 
+/** Nobody is listed here at all, for any date (walk 2 Jan 2027: "Nobody free on your date" said shops exist and are
+ *  full). The button under it is the way on. */
+export const FIND_NOBODY_LISTED = 'No suppliers here yet.';
+export const FIND_NOBODY_LISTED_NEXT = 'Add the ones you already have.';
+
+/** The typed word is a category, and no supplier is called that. */
+export function findWordIsCategoryWords(label: string): string {
+  return `${label} is a category. Pick it above, or add your own.`;
+}
+
 /* ─── WHEN THE DATE COULD NOT BE CHECKED ─────────────────────────────────────
  * Discover hides suppliers full on the couple's date. When the capacity read fails it hides nobody — and must SAY
  * so, or the unfiltered list reads exactly like a filtered one (audit of #7556, 2026-11-13). Shown above the list,

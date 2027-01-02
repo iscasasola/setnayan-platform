@@ -128,6 +128,7 @@ import {
 } from '@/lib/wedding-plan-groups';
 import { getCanonicalBuckets, servicesInFolder } from '@/lib/vendor-counts';
 import { readInviteStatusByVendorId } from '@/lib/supplier-invite-status.server';
+import { readWaitingRecordIds } from '@/lib/claim-access-asks.server';
 import type { WeddingFolder } from '@/lib/taxonomy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PlanBudgetAccordion, type VendorReviewStatus } from './_components/plan-budget-accordion';
@@ -570,6 +571,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   const inviteStatusRead = isExploreReplanEnabled()
     ? startRead(readInviteStatusByVendorId(supabase, vendors.map((v) => v.vendor_id), Date.now()))
     : null;
+  // Who waits for the hosts' yes (only they can give it) — from the asks, beside the read above.
+  const waitingRecordsRead = viewer.isCouple && inviteStatusRead ? startRead(readWaitingRecordIds(supabase, eventId)) : null;
   // ⚡ The one-per-event groups need nothing but the session — started with the rest (speed pass 2026-11-14; it was
   // awaited alone, mid-page). It never throws; awaited where it was.
   const onePerEventStarted = startRead(readOnePerEventGroups(supabase));
@@ -2301,6 +2304,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         inquiryStatus: ext?.inquiry_status ?? card?.v.inquiryStatus ?? null,
         threadId: ext?.thread_id ?? card?.v.threadId ?? null,
         pricePhp: where?.pricePhp ?? card?.v.totalCostPhp ?? null,
+        noPrice: viewer.isCouple && (where?.pricePhp ?? card?.v.totalCostPhp ?? null) === null,
         depositStep: packageParts === null && (depositStep === 'due' || depositStep === 'refused') ? 'unknown' : depositStep,
         partOf: packageParts?.get(row.vendor_id) ?? null,
         reviewStatus: reviewStatusByVendorId.get(row.vendor_id) ?? null,
@@ -2779,6 +2783,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             teamRowList.flatMap((r) => (r.action?.kind === 'pay' ? [[r.vendorId, r.action.href] as const] : [])),
           )
         : {},
+      noPriceVendorIds: new Set(teamRowList.filter((r) => r.noPrice).map((r) => r.vendorId)),
       partOfByVendorId: Object.fromEntries([...(packageParts ?? [])].map(([id, part]) => [id, partOfPackageLabel(part)])),
       // …and every booking with money still owed, from the one money reader (only a host pays).
       owedVendorIds: viewer.isCouple ? owedVendorIdsOf(toPay.money) : undefined,
@@ -2796,6 +2801,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       takenOnLabel: planPrecision === 'day' ? takenOnWords(planDate) : null,
       // A self-added supplier's claim link: sent · opened · declined · ran out · joined (owner 2026-10-10).
       inviteStatusByVendorId: inviteStatusRead ? await inviteStatusRead : undefined,
+      waitingRecordIds: waitingRecordsRead ? await waitingRecordsRead : undefined,
       ownCardVendorIds: new Set(Object.keys(photoMaps.serviceCardByVendorId ?? {})),
       askedPackages: await askedPackagesRead,
     });
@@ -2891,6 +2897,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             <MyList
               eventId={eventId}
               view={listView}
+              nobodyListed={(await findGridRead)?.noneListed === true && findTile === null}
               compareAtFirst={sp.compare ?? null}
               strip={{
                 filled: shellTally.filled,

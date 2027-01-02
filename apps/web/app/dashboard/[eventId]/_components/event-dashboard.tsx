@@ -67,6 +67,7 @@ import {
   type ScheduleBlockRow,
 } from '@/lib/schedule';
 import { chaptersStillToRun } from '@/lib/run-of-show';
+import { EVERY_MOMENT_DONE } from './day-of-mode/banner';
 import { blocksWithAClock } from '@/lib/supplier-schedule';
 import { isTimeTba, TIME_TBA } from '@/lib/schedule-chapters';
 import { isSetnayanAiActiveForEvent, setnayanAiOffered } from '@/lib/setnayan-ai';
@@ -2118,10 +2119,10 @@ export async function EventDashboard({
       >
         <span className="sn-eye">
           <CalendarClock aria-hidden strokeWidth={1.75} />
-          Schedule · next
+          {schedulePreview.allDone ? 'Schedule' : 'Schedule · next'}
         </span>
         <span className="mt-2.5 block space-y-1.5">
-          {schedulePreview.display.slice(0, 2).map((block) => (
+          {schedulePreview.allDone ? <span className="block text-sn-sm text-ink">{EVERY_MOMENT_DONE}</span> : schedulePreview.display.slice(0, 2).map((block) => (
             /* D-3 · THE NAME IS THE POINT OF THE ROW, SO IT WRAPS RATHER
                THAN TRUNCATES. These tiles sit two-up on a phone: with the date
                pill taking its fixed width there is room for about eleven

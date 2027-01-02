@@ -193,7 +193,7 @@ export function BookingFeeBody({
       <div className={setTwo.twoCol}>
         <div className={setTwo.col}>
           <PartTop kicker={<>Order {order.public_id}</>}>
-            <p className="mt-1 whitespace-pre-wrap">{feeOrderDescriptionNow(order.description, order.status, { mayaOpen })}</p>
+            <p className="mt-1 whitespace-pre-wrap">{feeOrderDescriptionNow(order.description, order.status, { mayaOpen, nothingSent: sent !== 'checking' })}</p>
             {foundLine ? (
               <p data-found-you="" className="mt-1.5 font-bold !text-sn-accent">
                 ★ {foundLine}

@@ -475,6 +475,12 @@ export function OpenShopWizard({
   const submitGate = (e: React.FormEvent<HTMLFormElement>) => {
     // Same portal rule: a submit inside the sign-in pane must not be gated here.
     if (e.target !== e.currentTarget) return;
+    // That email has an account: its sign-in stands above, and the boxes this would check are hidden. Take them to it.
+    if (taken) {
+      e.preventDefault();
+      document.querySelector<HTMLInputElement>('[data-open-shop-taken] input[name="password"]')?.focus();
+      return;
+    }
     for (const n of [1, ACCOUNT_STEP] as Step[]) {
       const err = validateStep(n);
       if (err) {

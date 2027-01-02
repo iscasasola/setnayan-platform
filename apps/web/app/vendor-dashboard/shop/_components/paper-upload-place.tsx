@@ -480,7 +480,7 @@ export function PaperUploadPlace({
           </p>
           <p className="text-sn-sm">We couldn&rsquo;t read papers just now. Nothing to upload again: press Read again in a few minutes.</p>
           {branch ? (
-            <p className="text-sn-sm">They count once they&rsquo;re read. Only what is read is sent. Slide a file left to remove it.</p>
+            <p className="text-sn-sm">We take this branch&rsquo;s address from its permit, so its papers are sent once we can read them. Slide a file left to remove it.</p>
           ) : (
             <p className="text-sn-sm">Or tell us which paper each file is, and a person at Setnayan checks it. Only papers in your list below are sent. Slide a file left to remove it.</p>
           )}

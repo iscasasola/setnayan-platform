@@ -32,6 +32,39 @@ export type CrewMealMode = 'included' | 'charge' | 'offset';
 /** Transport handling for a package line. */
 export type TransportMode = 'included' | 'flat' | 'distance';
 
+export type QuoteSeedCrew = {
+  mode: 'included' | 'charge' | 'offset';
+  /** `crew_size` when the card states one; null keeps the builder's value. */
+  size: number | null;
+  /** NOT on the card — always null. The builder keeps its own figure. */
+  perHeadPhp: null;
+};
+
+export type QuoteSeedTransport = {
+  mode: 'included' | 'flat' | 'distance';
+  flatPhp: number;
+};
+
+/**
+ * 🍽🚚 HOW A SERVICE CARD OPENS A QUOTE'S CREW MEAL AND TRANSPORT — the one rule for the full quotation and the chat's own.
+ * Crew: included, or charged with the card's crew (its price per head is never on the card), or null = the card says
+ * nothing of it. Transport: included, the card's flat fee, or quoted after the site check.
+ */
+export function cardCrewAndTravel(card: {
+  crew_size?: number | null;
+  crew_meal_required?: boolean | null;
+  crew_meal_included?: boolean | null;
+  transport_included?: boolean | null;
+  transport_flat_fee_php?: number | null;
+}): { crew: QuoteSeedCrew | null; transport: QuoteSeedTransport } {
+  const fee = num(card.transport_flat_fee_php);
+  const crew = (mode: 'included' | 'charge'): QuoteSeedCrew => ({ mode, size: card.crew_size ?? null, perHeadPhp: null });
+  return {
+    crew: card.crew_meal_included ? crew('included') : card.crew_meal_required ? crew('charge') : null,
+    transport: card.transport_included ? { mode: 'included', flatPhp: 0 } : fee > 0 ? { mode: 'flat', flatPhp: fee } : { mode: 'distance', flatPhp: 0 },
+  };
+}
+
 /**
  * The pricing-relevant shape of a vendor_package_items row. Kept local + minimal
  * (structural) so this pure module stays decoupled from the fuller

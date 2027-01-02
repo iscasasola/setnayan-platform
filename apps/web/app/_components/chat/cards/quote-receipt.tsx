@@ -21,6 +21,7 @@
 import { useState } from 'react';
 import { ChevronDown, Minus, Plus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import type { CrewMealMode, TransportMode } from '@/lib/package-line-pricing';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
@@ -38,12 +39,12 @@ const pesos = (centavos: number) => formatCentavosPhp(centavos);
 const php = typedPesos;
 const digits = (n: number) => (n > 0 ? String(n) : '');
 
-const CREW: readonly { key: ReceiptDraft['crew']['mode']; label: string }[] = [
+const CREW: readonly { key: CrewMealMode; label: string }[] = [
   { key: 'included', label: 'Included' },
   { key: 'charge', label: 'Charge' },
   { key: 'offset', label: 'Offset — client provides' },
 ];
-const TRANSPORT: readonly { key: ReceiptDraft['transport']['mode']; label: string }[] = [
+const TRANSPORT: readonly { key: TransportMode; label: string }[] = [
   { key: 'included', label: 'Included' },
   { key: 'flat', label: 'Flat fee' },
   { key: 'distance', label: 'Quoted after site check' },
@@ -168,14 +169,15 @@ export function QuoteReceipt({
           <Row label="Crew meal">
             <PickMenu
               label="Crew meal"
-              value={draft.crew.mode}
+              value={draft.crew.mode ?? ''}
+              buttonText={draft.crew.mode ? undefined : 'Choose'}
               // A stored credit already says "couple provides" — it is kept as it is, never added a second time.
               options={CREW.filter((o) => !(hasCredit && o.key === 'offset'))}
-              onPick={(k) => onDraft({ ...draft, crew: { ...draft.crew, mode: k as ReceiptDraft['crew']['mode'] } })}
+              onPick={(k) => onDraft({ ...draft, crew: { ...draft.crew, mode: k as CrewMealMode } })}
               dataAttr="data-receipt-crew"
             />
           </Row>
-          {draft.crew.mode === 'included' ? null : (
+          {!draft.crew.mode || draft.crew.mode === 'included' ? null : (
             <>
               <TypedRow
                 name="How many crew"
@@ -205,9 +207,10 @@ export function QuoteReceipt({
           <Row label="Transport">
             <PickMenu
               label="Transport"
-              value={draft.transport.mode}
+              value={draft.transport.mode ?? ''}
+              buttonText={draft.transport.mode ? undefined : 'Choose'}
               options={TRANSPORT}
-              onPick={(k) => onDraft({ ...draft, transport: { ...draft.transport, mode: k as ReceiptDraft['transport']['mode'] } })}
+              onPick={(k) => onDraft({ ...draft, transport: { ...draft.transport, mode: k as TransportMode } })}
               dataAttr="data-receipt-transport"
             />
           </Row>

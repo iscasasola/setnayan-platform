@@ -200,6 +200,8 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { ViewerBooksProvider } from './_components/viewer-books';
 import { WorkedOurEvent } from './_components/worked-our-event';
 import { readHostCredits } from '@/lib/work-credits.server';
+import { theDayClosed } from '@/lib/event-clock';
+import { eventClockOf } from '@/lib/event-clock.server';
 import { HelpTheHostsChoose } from './_components/help-the-hosts-choose';
 import { BOOKED_SCHEDULE_PART, YOUR_TEAM_BUDGET_PART, budgetPageHref, schedulePageHref } from '@/lib/pillar-parts';
 import { openDashboardEventRow } from '@/lib/event-row-once';
@@ -395,7 +397,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       // read path; same columns, same row shape, guests get zero rows.
       .from('events_host')
       .select(
-        'event_date, event_date_precision, event_end_date, event_days, estimated_budget_centavos, budget_band, mood_board_updated_at, venue_latitude, venue_longitude, ceremony_venue_latitude, ceremony_venue_longitude, event_type, ceremony_type, secondary_ceremony_type, venue_setting, region, estimated_pax, mood_feel_key, date_mode, date_candidates, date_window_start, date_window_end, date_months, planning_mode, setnayan_ai_active, style_preferences',
+        'event_date, event_date_precision, event_end_date, event_days, estimated_budget_centavos, budget_band, mood_board_updated_at, venue_latitude, venue_longitude, ceremony_venue_latitude, ceremony_venue_longitude, event_type, ceremony_type, secondary_ceremony_type, venue_setting, region, estimated_pax, mood_feel_key, date_mode, date_candidates, date_window_start, date_window_end, date_months, planning_mode, setnayan_ai_active, style_preferences, timezone',
       )
       // `event_id`, NOT `id`. The view carries BOTH: `id` is the hidden
       // bigserial (internal joins only) and `event_id` is the uuid every route
@@ -2790,6 +2792,11 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       ownPaidOwedPhp: viewer.isCouple
         ? new Map(vendors.filter((v) => v.own_paid).map((v) => [v.vendor_id, owedPhpOf(toPay.money, v.vendor_id)] as const))
         : undefined,
+      // 🗓 After the day a booking still unpaid says what is owed, for those who see the money (the hosts here).
+      owedAfterTheDayPhp:
+        viewer.isCouple && ev && theDayClosed(eventClockOf(ev))
+          ? new Map(vendors.map((v) => [v.vendor_id, owedPhpOf(toPay.money, v.vendor_id)] as const))
+          : undefined,
       // 🚪 Suppliers with no shop here whom the hosts left: what was paid, as far as this person's own read goes.
       leftPaidPhp: new Map(vendors.filter((v) => v.hosts_left).map((v) => [v.vendor_id, paidPhpOf(toPay.money, v.vendor_id)] as const)),
       // 🤝 Registered after the event: "Worked your event", and the review is what is next.

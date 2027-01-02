@@ -48,6 +48,14 @@ export type DayNowNext<T extends DayMomentRow> = {
 };
 
 /** A stored time is the venue's wall clock parked in UTC; its true instant is that wall clock read in the venue's zone. */
+/**
+ * May a guest be told the next part's planned time? Not once it has passed: on a day that runs late "Up next Dinner
+ * 6:00 PM" at 6:10 is a time nobody can keep. The name alone is said then (the program keeps its planned times).
+ */
+export function nextTimeIsAhead(startAt: string, eventTz: string, nowMs: number): boolean {
+  return venueInstant(startAt, eventTz) > nowMs;
+}
+
 export function venueInstant(iso: string, eventTz: string): number {
   const d = new Date(iso);
   const inst = wallClockToInstant(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), eventTz);
@@ -99,7 +107,7 @@ export function dayNowNext<T extends DayMomentRow>(input: {
   });
   let currentIndex = -1;
   let upNextIndex = -1;
-  const pick = nowTrigger ? pickTriggerNowNext(ordered) : null;
+  const pick = nowTrigger ? pickTriggerNowNext(ordered.filter(timed)) : null;
   if (pick) {
     currentIndex = pick.current ? ordered.findIndex((b) => b.block_id === pick.current!.block_id) : -1;
     upNextIndex = pick.next ? ordered.findIndex((b) => b.block_id === pick.next!.block_id) : -1;
@@ -220,3 +228,11 @@ export function menuCourseNow<M extends { title: string; dishes: readonly string
 
 /** 📋 The program's read FAILED — said where Now · Next stands, never an empty day (#8907 review 1). */
 export const PROGRAM_UNREADABLE_LINE = 'Couldn’t load the program';
+
+/** "4:10 PM" — a real instant on the venue's clock; null when it cannot be read. A plain space always: browsers and the
+ *  server disagree on the one before "PM", and the first paint must match. */
+export function venueTimeOf(iso: string, eventTz: string): string | null {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: eventTz }).replace(/\s/g, ' ');
+}

@@ -11,7 +11,7 @@ import { NikahEssentialsCard } from '../_components/nikah-essentials-card';
 import { PartControls } from '../_components/closed-controls';
 import { readNikahImam } from '../_components/nikah-imam';
 import { NotSharedWithYou } from '../_components/not-shared-with-you';
-import { NIKAH_NAME } from '@/lib/nikah-essentials';
+import { guestsWithRole, NIKAH_NAME } from '@/lib/nikah-essentials';
 
 import { InfoTip } from '@/app/_components/info-tip';
 export const dynamic = 'force-dynamic';
@@ -65,17 +65,20 @@ export default async function NikahEssentialsPage({ params }: { params: Promise<
     return <NotSharedWithYou title={NIKAH_NAME} thing="guest list" />;
   }
 
-  const [{ rows: guests, measured }, { nikahImamBooked, nikahImamNote }] = await Promise.all([
+  const [{ rows: guests, measured }, { nikahImamBooked, nikahImamNote, nikahImamUnread }] = await Promise.all([
     fetchGuestsByEventMeasured(supabase, eventId),
     readNikahImam(supabase, eventId, user.id),
   ]);
+
+  // The imam is ticked from the guest list or from the suppliers. Unread suppliers with no imam on the list = we cannot say.
+  const imamUnknown = nikahImamUnread && guestsWithRole(guests, 'imam') === 0;
 
   return (
     <section className="mx-auto w-full max-w-xl space-y-4">
       <PageMasthead title={NIKAH_NAME} />
       {/* A refused guest read is not "no wali and no witnesses yet" — the card
           would tick nothing and tell the couple to add people already there. */}
-      {measured ? (
+      {measured && !imamUnknown ? (
         <PartControls area={null} say>
         <NikahEssentialsCard
           eventId={eventId}
@@ -89,7 +92,7 @@ export default async function NikahEssentialsPage({ params }: { params: Promise<
         </PartControls>
       ) : (
         <div role="status">
-          <InfoTip labelAs="p" label="We couldn&rsquo;t load your guest list just now, so we can&rsquo;t say which essentials are in place." labelClassName="sn-tile text-sm text-ink/70" align="start">
+          <InfoTip labelAs="p" label={measured ? 'We couldn’t load your suppliers just now, so we can’t say which essentials are in place.' : 'We couldn’t load your guest list just now, so we can’t say which essentials are in place.'} labelClassName="sn-tile text-sm text-ink/70" align="start">
             Reload to try again.
           </InfoTip>
         </div>

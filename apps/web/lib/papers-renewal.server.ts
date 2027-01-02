@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readHeldDueAt } from '@/lib/papers-hold.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { handTypedSlots, type RenewalPageFacts } from '@/lib/papers-renewal';
@@ -53,7 +54,7 @@ function wantsNewCopy(uploads: unknown): boolean {
 
 export async function readRenewalView(supabase: SupabaseClient, vendorProfileId: string): Promise<RenewalView | null> {
   try {
-    const [self, app] = await Promise.all([
+    const [self, app, heldDueAt] = await Promise.all([
       supabase
         .from('vendor_profiles_self')
         .select('verification_state, next_renewal_due_at, papers_lapsed_at, last_verified_at')
@@ -66,7 +67,11 @@ export async function readRenewalView(supabase: SupabaseClient, vendorProfileId:
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle(),
+      // Service role, this shop's own id: whether its day was moved while its papers wait.
+      readHeldDueAt(vendorProfileId),
     ]);
+    // Not read: a day may be a moved one, so no day is said.
+    if (heldDueAt === undefined) return null;
     if (self.error) {
       logQueryError('papers-renewal: own row', self.error, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
       return null;
@@ -97,6 +102,7 @@ export async function readRenewalView(supabase: SupabaseClient, vendorProfileId:
     return {
       verified: row.verification_state === 'verified',
       dueAt: row.next_renewal_due_at ?? null,
+      held: Boolean(heldDueAt),
       lapsedAt: row.papers_lapsed_at ?? null,
       lastVerifiedAt: row.last_verified_at ?? null,
       renewed: latest?.application_type === 'annual_renewal' && latest.status === 'approved',

@@ -50,6 +50,7 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { displayServiceLabel } from '@/lib/vendors';
 import { cardAnchorId } from '@/lib/service-card-view-model';
 import { cardStatusOf } from '@/lib/service-card-moderation';
+import { readHeldDueAt } from '@/lib/papers-hold.server';
 import { readRenewalRecord } from '@/lib/papers-renewal-admin.server';
 import { renewalDayWords, renewalStage } from '@/lib/papers-renewal';
 import { RenewalRecordFacts } from './_components/renewal-record';
@@ -393,10 +394,13 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
       );
 
   // 📄 Papers renewal §5 — only for a verified shop inside its renewal window or past it.
-  const renewalAt = renewalStage(
+  // 🕰 Papers sent in time and waiting on us: the TRUE day is shown, never the moved one. Not read → no renewal block.
+  const heldDueAt = await readHeldDueAt(shopId);
+  const renewalDueAt = heldDueAt ?? (shop.next_renewal_due_at as string | null) ?? null;
+  const renewalAt = heldDueAt === undefined ? null : renewalStage(
     {
       verified: shop.verification_state === 'verified',
-      dueAt: (shop.next_renewal_due_at as string | null) ?? null,
+      dueAt: renewalDueAt,
       lapsedAt: (shop.papers_lapsed_at as string | null) ?? null,
     },
     new Date(),
@@ -579,11 +583,12 @@ export default async function AdminSupplierPage({ params, searchParams }: Props)
             title="Renewal"
             anchor="renewal"
             defaultOpen
-            summary={renewalAt.stage === 'lapsed' ? 'Free · Unverified' : `Due ${shop.next_renewal_due_at ? renewalDayWords(shop.next_renewal_due_at as string) : ''}`}
+            summary={heldDueAt ? 'Waiting for our answer' : renewalAt.stage === 'lapsed' ? 'Free · Unverified' : `Due ${renewalDueAt ? renewalDayWords(renewalDueAt) : ''}`}
           >
             <RenewalRecordFacts
               stage={renewalAt.stage}
-              dueAt={(shop.next_renewal_due_at as string | null) ?? null}
+              dueAt={renewalDueAt}
+              held={Boolean(heldDueAt)}
               lastVerifiedAt={(shop.last_verified_at as string | null) ?? null}
               record={renewal}
             />

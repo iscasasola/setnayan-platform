@@ -52,3 +52,7 @@ test('3 · one top slot per event page: Guests is the only page that draws its o
   const count = (SCREEN.match(/<NoticeSlot place="top"/g) ?? []).length;
   assert.equal(count, 1, 'Guests draws exactly one top slot');
 });
+
+test('4 · the full-screen plan has no line above it: its foot stays on the screen', () => {
+  assert.match(SCREEN, /\{fullView \? null : \(\s*<div data-guests-notice-top="">/);
+});

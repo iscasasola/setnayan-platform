@@ -2606,9 +2606,13 @@ export function GuestsScreen(props: GuestsScreenProps) {
         {/* 🔔 THIS PAGE'S TOP SLOT, under the pinned row — never above it, where the fixed row hid the question and
             left "Yes · Not now" orphaned over an empty gap (owner's phone, 2 Dec 2026). The layout's slot stands down
             on Guests (`event-notice-top.tsx`). */}
-        <div data-guests-notice-top="">
-          <NoticeSlot place="top" className="mb-3" />
-        </div>
+        {/* Not over the full-screen plan: it starts right under the top bar, and a line above it pushed its foot, with
+            what a tapped seat says, off the screen. The line waits on the list and on Home. */}
+        {fullView ? null : (
+          <div data-guests-notice-top="">
+            <NoticeSlot place="top" className="mb-3" />
+          </div>
+        )}
         {/* ✍️ THE EDITING BAR'S SEAT, under the pinned row too ("Claire is editing Guests." · Take over) — the gate drew
             it above this screen, where the fixed row covered it and the holder left the gap (owner's phone, 6 Dec 2026).
             Free, so Take over stays pressable while the list is read-only. */}

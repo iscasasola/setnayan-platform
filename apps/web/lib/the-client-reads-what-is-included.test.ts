@@ -78,3 +78,9 @@ test('it is no price: it cannot be countered, costs nothing, and alone it is not
   assert.match(receiptRefusal({ ...d, lines: [line] }, receiptMoney({ ...d, lines: [line] }))!, /Price every line/);
   assert.match(receiptRefusal(d, receiptMoney(d))!, /Add at least one line/);
 });
+
+test('a free line says "Complimentary" once; a detail of its own stays beside it', () => {
+  assert.equal(quoteLineDetailWords({ detail: 'Complimentary', amount_centavos: null }), null);
+  assert.equal(quoteLineDetailWords({ detail: 'Two trays', amount_centavos: null }), 'Two trays');
+  assert.equal(quoteLineDetailWords({ detail: 'Included', amount_centavos: 50000 }), 'Included');
+});

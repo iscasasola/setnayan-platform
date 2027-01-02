@@ -208,7 +208,7 @@ function readLines(raw: unknown): QuoteLine[] {
     if (o.amount_centavos == null) {
       const line = { detail, amount_centavos: null };
       const noAmount = quoteLinePriceWords(line);
-      out.push({ label, detail: detail === noAmount ? null : quoteLineDetailWords(line), amountCentavos: 0, noAmount });
+      out.push({ label, detail: quoteLineDetailWords(line), amountCentavos: 0, noAmount });
       continue;
     }
     // A counter or a discount takes money off: its line keeps its sign, so the lines add up to the quote's total.

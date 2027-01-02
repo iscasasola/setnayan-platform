@@ -41,7 +41,7 @@ export function quoteLinePriceWords(li: { detail?: string | null; amount_centavo
 export function quoteLineDetailWords(li: { detail?: string | null; amount_centavos: number | null }): string | null {
   const d = li.detail?.trim() || null;
   if (!d) return null;
-  return typeof li.amount_centavos !== 'number' && SAYS_ITSELF.includes(d) ? null : d;
+  return typeof li.amount_centavos !== 'number' && d === quoteLinePriceWords(li) ? null : d;
 }
 
 /**

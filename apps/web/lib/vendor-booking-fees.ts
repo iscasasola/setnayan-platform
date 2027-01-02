@@ -278,7 +278,16 @@ export function bookingFeeErrorCopy(code: string | undefined): string | null {
  * up for verification forever. The stored text is history and is never rewritten; the screen drops that clause once
  * the bill is no longer due (the status pill beside it says what it is now).
  */
-const WAITING_CLAUSE = /\s*—\s*up for verification, confirmation within 24 hrs\s*$/;
+const WAITING_CLAUSE = /(?:\s*—\s*up for verification, confirmation within 24 hrs|,\s*up for verification within 24 hrs)\s*$/;
+
+/**
+ * The title over a booking fee on the pay page (owner, 2 Jan 2027): "up for verification" is said once a payment was
+ * sent, never to somebody who has not paid yet. Any other bill keeps its own title.
+ */
+export function payTitle(bill: { title: string; isBookingFee: boolean }, sent: boolean): string {
+  return bill.isBookingFee && !sent ? bill.title.replace(WAITING_CLAUSE, '') : bill.title;
+}
+
 export function feeOrderDescriptionNow(
   description: string | null | undefined,
   status: OrderStatus,

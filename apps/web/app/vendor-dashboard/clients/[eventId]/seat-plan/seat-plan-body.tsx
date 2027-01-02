@@ -450,3 +450,11 @@ export function SeatPlanReadFailed({ eventId, eventName }: { eventId: string; ev
     </TheirEventPart>
   );
 }
+/** The hosts haven't shared the seats yet: the page stays where it is and says so. */
+export function SeatPlanNotShared({ eventId, eventName }: { eventId: string; eventName: string | null }) {
+  return (
+    <TheirEventPart column={COLUMN} mark="seat-plan" route={ROUTE} eventId={eventId} eventName={eventName} title="Seats">
+      <PartText>The hosts haven&rsquo;t shared the seats yet. They show here once they do.</PartText>
+    </TheirEventPart>
+  );
+}

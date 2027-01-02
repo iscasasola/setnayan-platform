@@ -27,3 +27,6 @@ export function partReadOutcome(error: { code?: string | null } | null | undefin
 
 /** What the brief, the seat plan and the food numbers say of a client of the shop that somebody else on the team works. */
 export const NOT_YOUR_CLIENT = 'not_your_client';
+
+/** What the seat plan says of a booked event whose hosts haven't shared the seats yet. */
+export const SEATS_NOT_SHARED = 'not_published';

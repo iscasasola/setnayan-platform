@@ -13,7 +13,7 @@ type Icon = ComponentType<SVGProps<SVGSVGElement> & { strokeWidth?: number | str
  * The rows are the coming guests' OWN RSVP answers — their meal pick and the dietary note they typed — read through
  * `vendor_event_dietary_list`, which answers only a supplier booked under a food category (DECISION_LOG 2026-10-28:
  * "shown to the booked caterer only, food needs only"). Nothing here is typed by the supplier and nothing is stored.
- * Three honest states: could not read · not yours to see (who it is for) · the list (or nobody wrote anything).
+ * Honest states: could not read · not open to your role · not yours to see (who it is for) · the list (or nobody wrote anything).
  */
 export function DietarySheet({ read, icon: Ic, title }: { read: DietaryRead; icon: Icon; title: string }) {
   const head = (end?: string) => (
@@ -29,6 +29,14 @@ export function DietarySheet({ read, icon: Ic, title }: { read: DietaryRead; ico
       <div data-hub-tool="dietary_and_allergies" data-hub-tool-state="unread">
         {head()}
         <ReadFailedNote mark="dietary">We couldn&rsquo;t load the guests&rsquo; dietary answers right now.</ReadFailedNote>
+      </div>
+    );
+  }
+  if (read.state === 'not_your_role') {
+    return (
+      <div data-hub-tool="dietary_and_allergies" data-hub-tool-state="not_your_role">
+        {head()}
+        <p>Not open to your role. Event Crew on this event, its Account Manager or a Shop Manager reads the guests&rsquo; answers.</p>
       </div>
     );
   }

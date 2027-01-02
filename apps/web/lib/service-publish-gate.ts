@@ -256,9 +256,9 @@ export function canPublishService(facts: PublishFacts): boolean {
   return unmetPublishRequirements(facts).length === 0;
 }
 
-/** What is left of a first card, short enough for a row: "Add a cover photo and what’s included". '' = nothing. */
-const TO_FINISH: Record<PublishRequirement, string> = { cover: 'a cover photo', price: 'a price', inclusions: 'what’s included' };
+/** What is left of a first card, short enough for a row at 360: "Needs a cover photo and inclusions". '' = nothing. */
+const TO_FINISH: Record<PublishRequirement, string> = { cover: 'a cover photo', price: 'a price', inclusions: 'inclusions' };
 export function toFinishWords(unmet: readonly PublishRequirement[]): string {
   const left = PUBLISH_REQUIREMENTS.filter((r) => unmet.includes(r)).map((r) => TO_FINISH[r]);
-  return left.length === 0 ? '' : `Add ${left.length < 2 ? left[0] : `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}`}`;
+  return left.length === 0 ? '' : `Needs ${left.length < 2 ? left[0] : `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}`}`;
 }

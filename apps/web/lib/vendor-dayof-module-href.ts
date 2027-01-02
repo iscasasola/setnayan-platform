@@ -90,7 +90,7 @@ export function liveToolHref(id: DayOfModuleId, eventId: string, clientPages: bo
     case 'run_of_show':
       return clientPages ? `${client}?tab=schedule` : null;
     case 'delivery_handover':
-      return clientPages ? `${client}?tab=details` : null;
+      return clientPages ? `${client}?tab=complete` : null;
     default:
       return dayOfModuleHref(id, eventId);
   }

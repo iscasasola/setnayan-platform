@@ -34,6 +34,7 @@ export function TimeRow({
   empty = 'Not set',
   clearable = false,
   onKeep,
+  onType,
   note,
   line,
   below,
@@ -53,6 +54,8 @@ export function TimeRow({
   clearable?: boolean;
   /** Keep this time ('' = none). It may answer `{ ok: false, error }` (or throw) when the save did not land. */
   onKeep: (hhmm: string) => KeepAnswer | Promise<KeepAnswer>;
+  /** The time in the box while it is still being picked, for a button beside it that waits for one. */
+  onType?: (hhmm: string) => void;
   note?: ReactNode;
   line?: ReactNode;
   below?: ReactNode;
@@ -162,7 +165,10 @@ export function TimeRow({
           aria-label={`${name}: ${words || 'not set yet'}. Tap to change`}
           data-form-row-time=""
           value={shown}
-          onChange={(e) => setShown(e.target.value)}
+          onChange={(e) => {
+            setShown(e.target.value);
+            onType?.(e.target.value);
+          }}
           onFocus={() => setTyping(true)}
           onBlur={(e) => {
             setTyping(false);

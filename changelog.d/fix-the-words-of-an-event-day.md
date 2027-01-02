@@ -14,5 +14,6 @@
 - "Book them soon" is no longer sent on the event day, after it, or while only the month is known.
 - A photographer's new shot list starts from the wedding's own shots only at a wedding. Any other event starts from a plain list: arrivals, family groupings, the main part of the program.
 - Lists that were saved before stay as they are.
+- Somebody on a shop's team who opens the event day of a client that isn't theirs reads that, also when they have a shop of their own.
 
 SPEC IMPACT: None.

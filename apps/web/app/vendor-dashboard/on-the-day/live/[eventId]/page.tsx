@@ -2,7 +2,7 @@ import { NotYourClient } from '@/app/vendor-dashboard/clients/[eventId]/_compone
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { getCurrentUser } from '@/lib/auth';
 import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, SCANS_ARE_FOR, SCAN_ROLE_NOT_READ } from '@/lib/vendor-duties';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientOpenAnswer, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 // 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
@@ -255,6 +255,10 @@ export default async function VendorOnTheDayLivePage({
   // The brief carries the couple, the headcount and the booked tiles: refused, the day's console would draw a
   // headcount and a tile set it never read. Said, with Try again — never a quiet zero.
   if (briefError?.message === NOT_YOUR_CLIENT) return <NotYourClient eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
+  // Somebody with a shop of their own is answered for that shop ("not booked"): this shop's client is asked by itself.
+  if (briefError?.message === 'not_booked' && profile === ownProfile && (await clientOpenAnswer(supabase, profile.vendor_profile_id, eventId)) === 'no') {
+    return <NotYourClient eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
+  }
   if (briefError) {
     logQueryError('vendorDayConsole.brief', briefError, { eventId }, 'graceful_degrade');
     return <DayReadFailed eventId={eventId} />;

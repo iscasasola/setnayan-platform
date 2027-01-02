@@ -128,7 +128,7 @@ export function eventTodayAsks(i: {
   } else {
     for (const r of i.receipts ?? []) {
       const href = routes.dashboard.vendors.review(e, r.eventVendorId);
-      asks.push({ key: `ask:received:${r.eventVendorId}`, title: receiptTitle(r.shop), line: RECEIPT_LINE, icon: 'shop', href, door: { label: 'Answer', href }, person: true });
+      asks.push({ key: `ask:received:${r.eventVendorId}`, title: receiptTitle(r.shop), line: RECEIPT_LINE, icon: 'shop', href, door: { label: 'Answer', href } });
     }
   }
 

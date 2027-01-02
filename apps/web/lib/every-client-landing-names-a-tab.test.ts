@@ -219,7 +219,8 @@ test('the notice each surface carries is rendered on the panel that surface name
     mounts.length,
     `${mounts.length} completion cards, ${noticed.length} of them told what happened`,
   );
-  assert.match(page, /notice === '1' \?/, 'the completion card never draws the success notice');
+  // Just marked and not answered yet, the card's own line says both; every other time the notice is drawn.
+  assert.match(page, /notice === '1' && stage !== 'waiting' \?/, 'the completion card never draws the success notice');
   assert.match(page, /notice === 'notyours' \?/, 'the completion card never draws the failure');
   console.log(
     `[client-landing] delivery notices confined to ScheduleTab; ` +

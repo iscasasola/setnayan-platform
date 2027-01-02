@@ -50,6 +50,8 @@ export type ChangeablePart = {
   run_state: RunState;
   /** ⏰ A Time-TBA part has no time yet (its 00:00 is a placeholder): never offered, never carried by a move. */
   time_tba?: boolean | null;
+  /** A part of an earlier day (`markPartsBefore`): it may be moved, but it is not the one the sheet opens on. */
+  before_event_day?: string | null;
 };
 
 /** A part that is over — it happened, or it was skipped. Neither is "next", and neither is left to do. */

@@ -199,7 +199,8 @@ export function sectionHeadingInTheirWords(label: string, names?: RoleNames | nu
 }
 
 export function roleGroupOf(role: GuestRole): RoleGroup | 'guest' {
-  return ROLE_TO_GROUP[role];
+  // A role this copy of the app does not know yet stands with the guests, never in a group that is not there.
+  return (ROLE_TO_GROUP as Record<string, RoleGroup | 'guest' | undefined>)[role] ?? 'other_roles';
 }
 
 // Curated wedding-importance order, most → least important (owner directive

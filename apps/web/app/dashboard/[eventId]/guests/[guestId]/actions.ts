@@ -18,6 +18,7 @@ import { unlinkSeatFromAccount } from '@/lib/seat-unlink';
 import { setGuestInvitationSent } from '../../invitation/actions';
 import {
   INVITED_TO_BLOCKS,
+  isKnownRole,
   SINGLETON_GUEST_ROLES,
   singletonRoleDuplicateMessage,
   singletonRoleFromIndexError,
@@ -633,6 +634,9 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
       role: GuestRole; group_category: GuestGroupCategory; rsvp_status: RsvpStatus; rsvp_responded_at: string | null;
       faceblock_enabled: boolean; photo_consent: boolean; face_recognition_excluded: boolean; passed_away: boolean; name_prefix: string | null;
     }>();
+
+  // 🧩 An extra role this copy of the app does not know yet was never on the card, so this save keeps it.
+  for (const r of (prevGuest?.extra_roles as string[] | null) ?? []) if (!isKnownRole(r)) extra_roles.push(r as GuestRole);
 
   /**
    * 👥 TWO HOSTS NEVER OVERWRITE EACH OTHER (owner 2026-10-18 — `lib/guest-card-merge.ts`). The card posts the card it

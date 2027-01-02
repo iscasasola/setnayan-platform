@@ -6,6 +6,8 @@ import { partReadOutcome, SEATS_NOT_SHARED } from '@/lib/vendor-part-read';
 import { readTheirEventName } from '@/app/vendor-dashboard/_components/set-two/their-event-line';
 import { SeatPlanBody, SeatPlanNotShared, SeatPlanReadFailed, type Plan } from './seat-plan-body';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientOfThisShop } from '@/lib/vendor-role';
+import { ClientNotOpen } from '../_components/not-your-client';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
 import { EventLockedPage } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
 import { vendorClientSurfaceHref } from '@/lib/vendor-client-return';
@@ -33,6 +35,9 @@ export default async function VendorSeatPlanPage({ params }: Props) {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // 🔑 Asked of the shop they stand in, before anything of the shop's is read.
+  const door = await clientOfThisShop(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (door !== 'open') return <ClientNotOpen door={door} eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
 
   // ── THE BOOKING FEE UNLOCKS THE EVENT (owner, 2026-09-20) ────────────────
   // A per-event workroom is item 1/5/6/7 of the ruling. Flag OFF ⇒ the stage is

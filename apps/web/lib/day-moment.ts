@@ -30,6 +30,7 @@ export type DayMomentRow = {
   time_tba?: boolean | null;
   chapter_heading?: true;
   run_state?: RunState | null;
+  before_event_day?: string | null;
 };
 
 export type DayNowNext<T extends DayMomentRow> = {
@@ -107,7 +108,7 @@ export function dayNowNext<T extends DayMomentRow>(input: {
   });
   let currentIndex = -1;
   let upNextIndex = -1;
-  const pick = nowTrigger ? pickTriggerNowNext(ordered.filter(timed)) : null;
+  const pick = nowTrigger ? pickTriggerNowNext(ordered.filter(timed), nowMs === null ? undefined : new Date(nowMs)) : null;
   if (pick) {
     currentIndex = pick.current ? ordered.findIndex((b) => b.block_id === pick.current!.block_id) : -1;
     upNextIndex = pick.next ? ordered.findIndex((b) => b.block_id === pick.next!.block_id) : -1;

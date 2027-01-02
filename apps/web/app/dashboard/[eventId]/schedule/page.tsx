@@ -75,7 +75,7 @@ import { TellTheHost } from './_components/tell-the-host';
 import { parseNoteFlash } from './_components/note-flash';
 import { PreparationAgendaView, preparationLegendWords } from './_components/preparation-agenda';
 import { RunOfShowHeader } from './_components/schedule-lazy';
-import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { markPartsBefore, type RunOfShowBlock } from '@/lib/run-of-show';
 import { blocksWithAClock } from '@/lib/supplier-schedule';
 // Coordinator P2 — filtered run-of-show. Gated by the Data Privacy board
 // control 'coordinator_run_of_show', NOT by an env var. This comment claimed
@@ -519,7 +519,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   // Run-of-show header rows (now/next/±N) off the shared run-state: the chapters AND their moments, as every desk and
   // the press itself (`advance_schedule_block`) read them. With the chapters alone the button could name another part.
   // ⏰ And only chapters with a clock: a chapter with no time yet is never "Up next · 12:00 AM" (its 00:00 is only its day).
-  const runOfShowBlocks: RunOfShowBlock[] = blocksWithAClock(scheduleBlocks)
+  const runOfShowBlocks: RunOfShowBlock[] = markPartsBefore(blocksWithAClock(scheduleBlocks), knownEventDay(eventDate, eventRow?.event_date_precision))
     .map((b) => ({
       block_id: b.block_id,
       label: b.label,
@@ -530,6 +530,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
       actual_start_at: b.actual_start_at,
       sort_order: b.sort_order,
       parent_block_id: b.parent_block_id,
+      before_event_day: b.before_event_day,
     }));
 
   // Vendor meetings on the schedule (negotiation → schedule integration).

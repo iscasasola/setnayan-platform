@@ -194,7 +194,7 @@ test('6 · Show & sort narrows by Service · Status · Client · Handled by — 
   // …and where the database says which clients open for them, that is the list, whatever the seat or the address says.
   assert.deepEqual(ids({ who: 'seatA' }, { ...ctx, agent: true, given: new Set(['b', 'c']) } as never), ['b', 'c']);
   assert.deepEqual(ids({}, { ...ctx, agent: true, given: new Set() } as never), [], 'somebody given nothing sees a client');
-  assert.match(PAGE, /if \(givenToMe === null\) return <ReadFailedBody/, 'a failed read of whose clients open is drawn as a list');
+  assert.match(PAGE, /if \(viewerRole === null \|\| givenToMe === null\) return <ReadFailedBody/, 'a failed read of whose clients open is drawn as a list');
   assert.equal(s.clientsChoiceApplied(s.clientsChoiceOf({ who: 'me' }), true), 0, 'an agent’s own seat counts as a choice');
   // Group by Day: days together, in date order, no date last; Sort Name inside.
   const key = s.groupKeyOf('day', ctx, (x: string) => x)!;

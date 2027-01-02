@@ -682,7 +682,15 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     const t = threadByEvent.get(r.eventId);
     if (t && (t.archived || t.archived_at != null)) archivedOff.add(r.eventId);
   }
-  const listed = derived.filter((r) => !archivedOff.has(r.eventId));
+  const shopListed = derived.filter((r) => !archivedOff.has(r.eventId));
+  const meRow = teamRead?.find((m) => m.user_id === user.id) ?? null;
+  const viewerRole = meRow?.role ?? (await standingRead)?.role ?? null;
+  const viewerIsAgent = viewerRole === 'agent';
+  const givenToMe = viewerIsAgent ? await givenToMeRead : 'before';
+  // A role that wasn't read is not "the whole shop's clients".
+  if (viewerRole === null || givenToMe === null) return <ReadFailedBody mark="clients">We couldn&rsquo;t load your clients right now.</ReadFailedBody>;
+  // 🔑 Somebody who works their own clients is given no other name, anywhere on this page (the filter's list included).
+  const listed = givenToMe === 'before' ? shopListed : shopListed.filter((r) => givenToMe.has(r.eventId));
   /* 👥 RW-08: this shop's claimed per-guest bookings — the figure and count the couple reads ("₱4,000 · 4 guests").
      A refused read leaves the rows as shipped ("no quote yet"), never a guessed figure. */
   const perGuest = !money ? null : await readShopPerGuest(rosterAdmin, vendorProfileId, listed.map((r) => r.eventId));
@@ -692,12 +700,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     counted and paged; Group by and Sort order each list (`clients-show-sort.ts`). The plain address is the shipped list.
   */
   const choice = clientsChoiceOf(search as Record<string, string | undefined>);
-  const meRow = teamRead?.find((m) => m.user_id === user.id) ?? null;
   // ➕ A booking from outside is saved for the shop's owner alone (`import_external_client`).
   const mayAddOutside = profile.user_id === user.id;
-  const viewerIsAgent = (meRow?.role ?? (await standingRead)?.role) === 'agent';
-  const givenToMe = viewerIsAgent ? await givenToMeRead : 'before';
-  if (givenToMe === null) return <ReadFailedBody mark="clients">We couldn&rsquo;t load your clients right now.</ReadFailedBody>;
   // A booking of somebody else's client keeps its place in the month without its name.
   const dayNotSet = bookedDayNotSet(bookedRowsWithDates, givenToMe === 'before' ? undefined : givenToMe);
   const handledBy = await handledByRead;
@@ -796,7 +800,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     filtering to a door must not make a date clash disappear. That is the
     difference between a warning and a decoration.
   */
-  const holdingPerDate = holdingByDate(listed);
+  const holdingPerDate = holdingByDate(shopListed);
 
   /*
     OUTSIDE CLIENTS — the shop's `external_client` blocks: dates sold outside

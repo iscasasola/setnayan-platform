@@ -161,7 +161,7 @@ export async function fetchVendorRoomEventsDetailed(
   client: SupabaseClient,
   vendorProfileId: string,
 ): Promise<{ events: VendorRoomEvent[]; complete: boolean }> {
-  // Event Crew have the days the shop gave them, and every list and door asks here. Not read = none, and said.
+  // Event Crew, Account and Branch Managers have the days this shop gave them; every list and door asks here. Not read = none, and said.
   const [room, crewDays] = await Promise.all([readRoomEvents(client, vendorProfileId), readCrewDaysOf(client, vendorProfileId)]);
   if (crewDays === 'all') return room;
   if (crewDays === 'unread') return { events: [], complete: false };

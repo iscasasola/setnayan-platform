@@ -127,7 +127,7 @@ export async function vendorMarkServiceComplete(formData: FormData) {
     redirect(
       vendorClientSurfaceHref(eventId, 'completion', {
         shellOn: isRelationshipWorkspaceEnabled(),
-        query: { completed: 'notyours' },
+        query: { completed: 'reads' },
       }),
     );
   }

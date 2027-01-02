@@ -187,7 +187,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
         postmark={mode === 'search' ? null : postmark}
         roomFooter={<RoomFooter links={roomLinks} />}
         names={names}
-        dayOver={theDayIsOverAt(theDayFor(event))}
+        dayOver={words.solemn || theDayIsOverAt(theDayFor(event))}
       >
         {mode === 'search' ? (
           <NameSearch
@@ -386,7 +386,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       roomFooter={<RoomFooter links={roomLinks} />}
       names={names}
       footer={!(dayOf && table)}
-      dayOver={theDayIsOverAt(theDayFor(event))}
+      dayOver={words.solemn || theDayIsOverAt(theDayFor(event))}
       notComing={guest.rsvp_status === 'declined'}
     >
       {/* 📶 R18 — saved for offline with the rest of this guest's Event Hub (the viewer's own copy only). */}

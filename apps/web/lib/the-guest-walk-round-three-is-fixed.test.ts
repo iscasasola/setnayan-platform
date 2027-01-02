@@ -86,7 +86,7 @@ test('J4 · after the day the plus-one’s door asks no meal, holds nobody, and 
   const page = read('app/[slug]/welcome/page.tsx');
   assert.ok(page.includes(`const dayOver = ${DAY_OVER};`));
   assert.match(page, /const ask = dayOver \? \{ \.\.\.askedNow, meal: false, dietary: false \} : askedNow;/);
-  assert.match(page, /eyebrow=\{dayOver \? null : 'You’re invited'\}/);
+  assert.match(page, /eyebrow=\{dayOver \|\| words\.solemn \? null : 'You’re invited'\}/);
   assert.match(page, /dayOver=\{dayOver\}/);
   const action = read('app/[slug]/welcome/actions.ts');
   assert.ok(action.includes(`const ask = ${DAY_OVER} ? { ...askedNow, meal: false, dietary: false } : askedNow;`), 'the writer takes none either');

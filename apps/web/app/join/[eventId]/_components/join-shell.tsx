@@ -25,6 +25,8 @@ export type JoinShellEvent = {
   /** Required, never optional — see lib/join-door-meta.ts for why. */
   event_date_precision: string | null;
   venue_name: string | null;
+  /** 🕊 A wake (the solemn register): nobody is told "You're invited". */
+  solemn?: boolean;
 } | null;
 
 /** Shared centered card chrome for every /join step (role, claim, verify, pending). */
@@ -49,12 +51,12 @@ export function JoinShell({
 }) {
   return (
     <DoorShell
-      eyebrow="You're invited"
+      skin={skin}
+      brand={brand}
+      eyebrow={event?.solemn ? null : "You're invited"}
       title={event?.display_name || 'Event invite'}
       meta={event ? joinDoorMeta(event) : undefined}
       steps={steps}
-      skin={skin}
-      brand={brand}
     >
       {children}
     </DoorShell>

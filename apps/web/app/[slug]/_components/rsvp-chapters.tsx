@@ -38,7 +38,10 @@ const ANSWER_WORDS: Partial<Record<ChapterAnswer, string>> = {
 export function RsvpChapterList({
   chapters,
   answers,
+  solemn = false,
 }: {
+  /** 🕊 A wake invites nobody: the parts are simply named. */
+  solemn?: boolean;
   chapters: readonly InvitationChapter[];
   answers: ReadonlyMap<string, ChapterAnswer>;
 }) {
@@ -46,7 +49,7 @@ export function RsvpChapterList({
   return (
     // `data-rsvp-context`: one question at a time folds it away after the first screen, with the invitation's facts.
     <div data-rsvp-chapters="" data-rsvp-context="" className="space-y-1">
-      <p className="text-sm text-ink/75">You’re invited to the {joinChapterNames(chapters.map((c) => c.label))}</p>
+      <p className="text-sm text-ink/75">{solemn ? 'The' : 'You’re invited to the'} {joinChapterNames(chapters.map((c) => c.label))}</p>
       {/* One short line per chapter, so the answers stay above the one-question screen's foot on a phone. */}
       <ul className="divide-y divide-ink/10 border-y border-ink/10">
         {chapters.map((c) => {
@@ -133,11 +136,13 @@ export function RsvpCantPick({
 export function RsvpGoingPick({
   chapters,
   answers,
+  solemn = false,
   className,
   questionClassName,
 }: {
   chapters: readonly InvitationChapter[];
   answers: ReadonlyMap<string, ChapterAnswer>;
+  solemn?: boolean;
   /** The card's yes reveal (`attending-reveal`), so this shows only after "Joyfully accepts". */
   className: string;
   questionClassName: string;
@@ -175,7 +180,7 @@ export function RsvpGoingPick({
         })}
       </div>
       <p className="text-xs text-ink/70">
-        Everything you’re invited to is ticked. Untick a part you can’t attend.
+        {solemn ? 'Every part is ticked.' : 'Everything you’re invited to is ticked.'} Untick a part you can’t attend.
         {anyRequired ? ' A part marked Required is asked of every guest, so it stays ticked.' : ''}
       </p>
     </div>

@@ -46,7 +46,7 @@ const draw = (blocks: ReturnType<typeof day>): RunOfShowDraw => {
   const rows = blocks as unknown as RunOfShowBlock[];
   const d = deriveRunOfShow(rows, undefined, 'Asia/Manila');
   return {
-    current: d.current, next: d.next, allDone: d.allDone, notStarted: d.notStarted, live: true, ahead: false, startsOnWords: null,
+    current: d.current, next: d.next, allDone: d.allDone, notStarted: d.notStarted, live: true, ahead: false, over: false, startsOnWords: null,
     drift: driftLabel(d.driftMinutes), driftMinutes: d.driftMinutes, empty: false, time: () => '10:00 AM', instant: () => '6:11 PM', later: partsAhead(rows), blocks: rows,
   };
 };

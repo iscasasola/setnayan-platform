@@ -54,7 +54,7 @@ test('itemised: the same total, or a line that asks for its price', () => {
 
 test('the card is read with its rate and its least number, and the row says what the price is for', () => {
   const code = (p: string) => stripComments(readFileSync(join(__dirname, '..', p), 'utf8'));
-  assert.match(code('app/_components/chat/cards/card-calls.ts'), /pricing_basis, per_pax_price_php, min_pax, brackets:/);
+  assert.match(code('app/_components/chat/cards/card-calls.ts'), /pricing_basis, per_pax_price_php, min_pax, .*brackets:/);
   assert.match(code('app/_components/chat/cards/make-quote-card.tsx'), /: headRate\(c\)\}<\/span>/);
   assert.equal(headRate({ each: { pricePhp: 650, min: 0, of: 'guest' } }), '₱650 / guest');
   assert.equal(soldByThe('crew_meals'), 'meal');

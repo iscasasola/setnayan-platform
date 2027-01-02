@@ -41,7 +41,7 @@ import {
   QUOTE_NOTE_MAX,
   headRate,
 } from '@/lib/make-a-quote';
-import { fitReceiptToTarget, receiptFromCards, receiptKey, receiptMoney, receiptPlanChoices, receiptRefusal, type ReceiptDraft } from '@/lib/quote-receipt';
+import { fitReceiptToTarget, followCards, receiptFromCards, receiptKey, receiptMoney, receiptPlanChoices, receiptRefusal, type ReceiptDraft } from '@/lib/quote-receipt';
 import type { AvailabilityStyle } from '@/lib/availability-styles';
 import { loadCardAvailability, loadCardsForMakeQuote } from './card-calls';
 import { CouldNotLoad, EditorShell, EmptyLine, Loading, Problem, type EditorFrame, type Read } from './card-bits';
@@ -262,14 +262,16 @@ function MakeQuoteForm({
   });
   /** A card picked or dropped while itemised adds or removes ITS line — the rest of the receipt is left alone. */
   const toggleCard = (c: MakeQuoteCardOption, on: boolean) => {
+    const after = on ? chosen.filter((x) => x.id !== c.id) : [...chosen, c];
     setPicked((p) => (on ? p.filter((x) => x !== c.id) : [...p, c.id]));
-    setDraft((d) =>
-      d == null
+    setDraft((was) => {
+      const d = was && followCards(was, chosen, after);
+      return d == null
         ? d
         : on
           ? { ...d, lines: d.lines.filter((l) => l.cardId !== c.id) }
-          : { ...d, lines: [...d.lines, { key: receiptKey(), label: c.name.trim(), pricePhp: Math.max(0, c.fromCentavos ?? 0) / 100, qty: 1, free: false, cardId: c.id, src: null }] },
-    );
+          : { ...d, lines: [...d.lines, { key: receiptKey(), label: c.name.trim(), pricePhp: Math.max(0, c.fromCentavos ?? 0) / 100, qty: 1, free: false, cardId: c.id, src: null }] };
+    });
   };
 
   return (

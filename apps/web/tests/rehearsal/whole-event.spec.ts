@@ -1263,7 +1263,7 @@ test('one whole event, both sides', async ({ browser }) => {
     const second = band.locator('[data-fold="activity"]').nth(1);
     await expect(second).toContainText('Garter game', LONG);
     await second.getByRole('button').first().click();
-    await button(band, 'Move earlier').click();
+    await second.getByRole('button', { name: 'Move earlier' }).click();
     await expect(band.locator('[data-fold="activity"]').first()).toContainText('Garter game', LONG);
     await again(band);
     await expect(band.locator('[data-fold="activity"]').first()).toContainText('Garter game', LONG);
@@ -1290,7 +1290,7 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(band.locator('[data-fold="question"]').first()).toContainText(ASKS, LONG);
     check('the question is on the band’s list');
     const theirs = lookUp(`SELECT vendor_id::text FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${PLAYERS.id}' AND archived_at IS NULL`);
-    await open(couple, `${event}/vendors/${theirs}/workspace?tab=forms`);
+    await open(couple, `${event}/vendors/${theirs}/workspace?tab=details`);
     await expect(couple.getByRole('heading', { name: `${PLAYERS.name} asks` }).filter({ visible: true }).first()).toBeVisible(LONG);
     await typeRow(couple, ASKS, ANSWERED);
     await button(couple, 'Save answers').click();

@@ -195,6 +195,10 @@ test('selectSchedulePreviewBlocks: once a part was started, the chapters that ru
   assert.deepEqual(shown(day({ cer: 'live' })), ['cer', 'rec', 'party']);
   assert.deepEqual(shown(day({ cer: 'done', rec: 'upcoming', toast: 'live' })), ['rec', 'party'], 'a moment that runs keeps its chapter');
   assert.deepEqual(shown(day({ cer: 'done' })), ['rec', 'party'], 'between two parts');
+  const last = day({ cer: 'done', rec: 'done', toast: 'done', party: 'done' });
+  const over = selectSchedulePreviewBlocks(last, late, chaptersStillToRun(last));
+  assert.equal(over.allDone, true, 'every part has run: none is "next"');
+  assert.equal(selectSchedulePreviewBlocks(day({}), new Date('2026-12-13T13:00:00.000Z'), null).allDone, false, 'the clock alone never says so');
 });
 
 test('selectSchedulePreviewBlocks: nested child blocks are excluded', () => {

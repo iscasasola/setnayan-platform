@@ -35,7 +35,11 @@ import {
   crewChargeCentavos,
   crewCreditCentavos,
   transportChargeCentavos,
+  wayLacksItsNumber,
+  waysFollowTheCards,
+  waysTheCardsAgreeOn,
   type PackageLinePricingRow,
+  type QuoteWays,
 } from '@/lib/package-line-pricing';
 import { formatCentavos, PROPOSAL_STATUS_LABEL, type ProposalLineItem } from '@/lib/vendor-proposals';
 import {
@@ -63,7 +67,7 @@ import {
   type SavedQuoteDraft,
 } from '@/lib/saved-quote';
 import { twoPricesLine } from '@/lib/price-brackets';
-import { applyCardSeedToDraft, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
+import { applyCardSeedToDraft, openingWays, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
 import type { QuoteEventBrief } from '@/lib/quote-event-brief';
 import { SITE_CHECK_TRANSPORT_DETAIL, type QuoteRevisionSeed } from '@/lib/quote-revision-seed';
 import { formatCount } from '@/lib/format-number';
@@ -121,8 +125,6 @@ import { NotThroughForm, NotThroughInBar } from '@/app/vendor-dashboard/_compone
  */
 
 type Basis = 'flat' | 'per_pax' | 'per_hour';
-type CrewMode = 'included' | 'charge' | 'offset';
-type TransportMode = 'included' | 'flat' | 'distance';
 
 type Line = {
   key: string;
@@ -144,8 +146,9 @@ type Line = {
   cardId?: string | null;
 };
 
-type Crew = { mode: CrewMode; size: number; perHeadPhp: number };
-type Transport = { mode: TransportMode; flatPhp: number };
+/** `mode: null` = nobody has said: the row reads "Choose" and the sent quote says nothing of it. */
+type Crew = QuoteWays['crew'];
+type Transport = QuoteWays['transport'];
 
 /** A vendor's published payment method, as the picker (§ 9) shows it. */
 export type ProposalPaymentMethodOption = {
@@ -566,6 +569,7 @@ export function ProposalMaker({
   const validRowRef = useRef<HTMLDivElement>(null);
   // 👥 The "Bill at least" row — an early Send on a per-guest quote with no count brings it into view (walk 24 Nov).
   const minPaxRowRef = useRef<HTMLDivElement>(null);
+  const waysRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<Line[]>(() =>
     revision && revision.lines.length > 0
       ? revision.lines.map((s) => ({ ...s, key: nextKey() }))
@@ -574,14 +578,23 @@ export function ProposalMaker({
   // CHAT-31 (walk 16 Nov 2026): "Update this quote" showed ₱10,500 for an ₱8,750 quote — the stored "Crew meal ₱1,750"
   // seeds as a line (lib/quote-revision-seed.ts) AND this default emitted it again. A revision already carries its crew
   // charge (or its "couple provides" credit) in its lines, so its crew mode starts 'included', as that seed promises.
+  // Otherwise nothing is said until a card or the supplier says it: the rows read "Choose" and no number is filled in.
+  const unsaidWays = openingWays(waysTheCardsAgreeOn([]), Boolean(coupleCrewProvider));
   const [crew, setCrew] = useState<Crew>({
-    mode: revision ? 'included' : coupleCrewProvider ? 'offset' : 'charge',
-    size: 5,
-    perHeadPhp: 350,
+    mode: revision ? 'included' : unsaidWays.crew.mode,
+    size: revision ? 0 : unsaidWays.crew.size,
+    perHeadPhp: revision ? 0 : unsaidWays.crew.perHeadPhp,
   });
   // 🚚 A revision of a quote whose transport was "Quoted after site check" reopens in distance mode, so the line is
   // written again on send — never seeded as a free line (lib/quote-revision-seed.ts).
-  const [transport, setTransport] = useState<Transport>({ mode: revision?.transportAfterSiteCheck ? 'distance' : 'included', flatPhp: 2000 });
+  const [transport, setTransport] = useState<Transport>({ mode: revision ? (revision.transportAfterSiteCheck ? 'distance' : 'included') : null, flatPhp: 0 });
+  /** How the picked cards opened the two rows last: a row that still reads so follows the cards, one set by hand stays. */
+  const openedWays = useRef<QuoteWays>({ crew, transport });
+  const openWays = (w: QuoteWays) => {
+    openedWays.current = w;
+    setCrew(w.crew);
+    setTransport(w.transport);
+  };
   // A revision's negative lines (discount, credit) arrive folded into this one
   // field — see lib/quote-revision-seed.ts for why they cannot seed as lines.
   const [discountPhp, setDiscountPhp] = useState(revision?.discountPhp ?? 0);
@@ -1126,7 +1139,7 @@ export function ProposalMaker({
    * sibling rows are read there, never trusted from here) and hands the seed
    * to `applyCardSeedToDraft`, which decides what the card overrides.
    */
-  function reseedFromCards(nextPicked: Record<string, boolean>, nextAddons: Record<number, boolean>) {
+  function reseedFromCards(nextPicked: Record<string, boolean>, nextAddons: Record<number, boolean>, fresh = false) {
     const ids = cards.filter((c) => nextPicked[c.id]).map((c) => c.id);
     if (ids.length === 0) {
       setDiscountReason(null);
@@ -1134,6 +1147,8 @@ export function ProposalMaker({
       setCardTerms(null);
       setCardWarnings([]);
       setCardTitle('');
+      openWays(waysFollowTheCards({ crew, transport }, openedWays.current, unsaidWays));
+      openedWays.current = unsaidWays;
       return;
     }
     startSeed(async () => {
@@ -1148,16 +1163,16 @@ export function ProposalMaker({
       });
       if (!seed) return;
       const after = applyCardSeedToDraft(seed, {
-        crew,
-        transport,
+        ways: fresh ? openedWays.current : { crew, transport },
+        opened: openedWays.current,
         discountPhp,
         coupleProvidesCrewMeal: Boolean(coupleCrewProvider),
       });
       takeSeedMin(after.lines);
       setFold(FIRST_OPEN);
       setItems(after.lines.map((l) => ({ ...l, minPax: 0, key: nextKey() })));
-      setCrew(after.crew);
-      setTransport(after.transport);
+      openWays(after.ways);
+      openedWays.current = after.opened;
       setDiscountPhp(after.discountPhp);
       setDiscountReason(after.discountReason);
       setReasonFromCard(after.discountReason != null);
@@ -1192,6 +1207,8 @@ export function ProposalMaker({
     setItems(d.lines.map((l) => ({ ...l, minPax: 0, key: nextKey() })));
     setCrew(d.crew);
     setTransport(d.transport);
+    // What the saved quote names stays when a card is picked next; what it leaves unsaid follows the card.
+    openedWays.current = unsaidWays;
     setDiscountPhp(d.discountPhp);
     setDiscountReason(d.discountReason);
     setReasonFromCard(false);
@@ -1213,9 +1230,10 @@ export function ProposalMaker({
       const nextPicked = { [id]: true };
       setPickedCards(nextPicked);
       setChosenAddons({});
-      reseedFromCards(nextPicked, {});
+      reseedFromCards(nextPicked, {}, true);
       return;
     }
+    openWays(unsaidWays);
     setPickedCards({});
     setChosenAddons({});
     setCardTerms(null);
@@ -1384,6 +1402,7 @@ export function ProposalMaker({
       }
       const lines = seed.lines.map((l) => ({ ...l, minPax: 0, key: nextKey() }));
       setItems((prev) => (draft ? [...prev, ...lines] : lines));
+      if (!draft) openWays(openingWays(seed.ways, Boolean(coupleCrewProvider), seed.crewSize));
       setDoorNote(`${seed.title || 'Your new card'} is on the quote · every line stays editable`);
     });
   }
@@ -1544,6 +1563,8 @@ export function ProposalMaker({
   };
   /** 👥 Per-guest lines with no count and no minimum — Send waits (the send core refuses it too). */
   const guestCountMissing = needsGuestCount(lineItems, pax);
+  /** 🍽🚚 "Charge" or "Flat fee" chosen with no number: Send waits, and says which number — the chat's own quote's rule. */
+  const wayUnsaid = wayLacksItsNumber({ crew, transport });
 
   /** The couple's card for this draft once sent — the same rule their conversation reads. */
   const coupleCard = quoteCardState({ status: 'sent', isLatest: true, viewer: 'couple' });
@@ -2357,7 +2378,8 @@ export function ProposalMaker({
       {/* ── 6 · TRAVEL AND CREW MEAL ── */}
       <QuoteSection id="travel" title="Travel and crew meal">
       {/* Crew meal & transportation */}
-      <div className="space-y-2 border-b border-ink/10 p-4">
+      <div ref={waysRef} className="space-y-2 border-b border-ink/10 p-4">
+        {wayUnsaid ? <p className="text-sm text-ink">{wayUnsaid}</p> : null}
         {coupleCrewProvider ? (
           <div className="flex items-center gap-2 rounded-lg border border-success-300/60 bg-success-100/40 px-3 py-2 text-xs text-success-700">
             ✓ The hosts booked <strong>{coupleCrewProvider}</strong> — your crew is covered.
@@ -2369,11 +2391,12 @@ export function ProposalMaker({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-ink/70">Crew meal</span>
             <select
-              value={crew.mode}
-              onChange={(e) => setCrew({ ...crew, mode: e.target.value as CrewMode })}
+              value={crew.mode ?? ''}
+              onChange={(e) => setCrew({ ...crew, mode: e.target.value as Crew['mode'] })}
               aria-label="Crew meal handling"
               className={`${selectField} ml-auto`}
             >
+              {crew.mode ? null : <option value="" disabled>Choose</option>}
               <option value="included">Included</option>
               <option value="charge">Charge</option>
               <option value="offset">Offset — client provides</option>
@@ -2381,12 +2404,12 @@ export function ProposalMaker({
           </div>
           {crew.mode === 'included' ? (
             <p className="mt-2 pl-1 text-xs text-ink/45">In the line price.</p>
-          ) : (
+          ) : !crew.mode ? null : (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink/60">
               <input
                 type="number"
                 min={0}
-                value={crew.size}
+                value={crew.size || ''}
                 onChange={(e) => setCrew({ ...crew, size: Number(e.target.value) || 0 })}
                 aria-label="Crew size"
                 className={`${numField} w-14`}
@@ -2395,7 +2418,7 @@ export function ProposalMaker({
               <input
                 type="number"
                 min={0}
-                value={crew.perHeadPhp}
+                value={crew.perHeadPhp || ''}
                 onChange={(e) => setCrew({ ...crew, perHeadPhp: Number(e.target.value) || 0 })}
                 aria-label="Per head"
                 className={`${numField} w-20`}
@@ -2415,11 +2438,12 @@ export function ProposalMaker({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-ink/70">Transportation</span>
             <select
-              value={transport.mode}
-              onChange={(e) => setTransport({ ...transport, mode: e.target.value as TransportMode })}
+              value={transport.mode ?? ''}
+              onChange={(e) => setTransport({ ...transport, mode: e.target.value as Transport['mode'] })}
               aria-label="Transportation handling"
               className={`${selectField} ml-auto`}
             >
+              {transport.mode ? null : <option value="" disabled>Choose</option>}
               <option value="included">Included</option>
               <option value="flat">Flat fee</option>
               <option value="distance">By distance</option>
@@ -2431,7 +2455,7 @@ export function ProposalMaker({
               <input
                 type="number"
                 min={0}
-                value={transport.flatPhp}
+                value={transport.flatPhp || ''}
                 onChange={(e) => setTransport({ ...transport, flatPhp: Number(e.target.value) || 0 })}
                 aria-label="Transport flat fee"
                 className={`${numField} w-24`}
@@ -2442,7 +2466,7 @@ export function ProposalMaker({
             </div>
           ) : transport.mode === 'distance' ? (
             <p className="mt-2 pl-1 text-xs text-ink/45">Quoted after site check.</p>
-          ) : (
+          ) : !transport.mode ? null : (
             <p className="mt-2 pl-1 text-xs text-ink/45">In the line price.</p>
           )}
         </div>
@@ -3117,6 +3141,20 @@ export function ProposalMaker({
               Send quote
               <span id={`${formId}-pax-why`} className="sr-only">
                 No guest count yet — set Bill at least first
+              </span>
+            </button>
+          ) : wayUnsaid ? (
+            <button
+              type="button"
+              form={formId}
+              onClick={() => waysRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+              aria-describedby={`${formId}-ways-why`}
+              data-quote-send="needs-a-number"
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-mulberry px-5 text-sm font-semibold text-cream opacity-45"
+            >
+              Send quote
+              <span id={`${formId}-ways-why`} className="sr-only">
+                {wayUnsaid}
               </span>
             </button>
           ) : sendGate(validUntil).ready ? (

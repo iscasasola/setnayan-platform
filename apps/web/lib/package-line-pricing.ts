@@ -34,9 +34,9 @@ export type TransportMode = 'included' | 'flat' | 'distance';
 
 export type QuoteSeedCrew = {
   mode: 'included' | 'charge' | 'offset';
-  /** `crew_size` when the card states one; null keeps the builder's value. */
+  /** `crew_size` when the card states one; null = not stated. */
   size: number | null;
-  /** NOT on the card — always null. The builder keeps its own figure. */
+  /** NOT on the card — always null. The supplier types it. */
   perHeadPhp: null;
 };
 
@@ -63,6 +63,42 @@ export function cardCrewAndTravel(card: {
     crew: card.crew_meal_included ? crew('included') : card.crew_meal_required ? crew('charge') : null,
     transport: card.transport_included ? { mode: 'included', flatPhp: 0 } : fee > 0 ? { mode: 'flat', flatPhp: fee } : { mode: 'distance', flatPhp: 0 },
   };
+}
+
+/** How a quote's two travel lines open. `mode: null` = nobody has said: the row reads "Choose", the sent quote says nothing. */
+export type QuoteWays = {
+  crew: { mode: CrewMealMode | null; size: number; perHeadPhp: number };
+  transport: { mode: TransportMode | null; flatPhp: number };
+};
+
+/**
+ * 🍽🚚 WHAT THE PICKED CARDS SAY TOGETHER — the one rule for the full quotation and the chat's own. Cards that say the same
+ * open the line so; no card, a card that says nothing, or two that disagree leave it to the supplier. No number is made up:
+ * the crew count only where the cards charge it and state one, the price per head never (no card holds one).
+ */
+export function waysTheCardsAgreeOn(cards: ReadonlyArray<{ crew: QuoteSeedCrew | null; transport: QuoteSeedTransport | null } | null | undefined>): QuoteWays {
+  const opened = cards.map((w): QuoteWays => ({
+    crew: { mode: w?.crew?.mode ?? null, size: w?.crew?.mode === 'charge' ? (w.crew.size ?? 0) : 0, perHeadPhp: 0 },
+    transport: { mode: w?.transport?.mode ?? null, flatPhp: w?.transport?.flatPhp ?? 0 },
+  }));
+  const [first] = opened;
+  const unsaid: QuoteWays = { crew: { mode: null, size: 0, perHeadPhp: 0 }, transport: { mode: null, flatPhp: 0 } };
+  if (!first) return unsaid;
+  const same = (k: keyof QuoteWays) => opened.every((w) => JSON.stringify(w[k]) === JSON.stringify(first[k]));
+  return { crew: same('crew') ? first.crew : unsaid.crew, transport: same('transport') ? first.transport : unsaid.transport };
+}
+
+/** The picked cards changed: what the supplier set by hand stays, what still reads as the cards opened it follows them. */
+export function waysFollowTheCards(now: QuoteWays, before: QuoteWays, after: QuoteWays): QuoteWays {
+  const untouched = (k: keyof QuoteWays) => JSON.stringify(now[k]) === JSON.stringify(before[k]);
+  return { crew: untouched('crew') ? after.crew : now.crew, transport: untouched('transport') ? after.transport : now.transport };
+}
+
+/** A way was chosen that needs a number nobody typed: the one sentence to show, or null. */
+export function wayLacksItsNumber(w: QuoteWays): string | null {
+  if (w.crew.mode && w.crew.mode !== 'included' && !(w.crew.size > 0 && w.crew.perHeadPhp > 0)) return 'Crew meal: type how many crew and how much per head.';
+  if (w.transport.mode === 'flat' && !(w.transport.flatPhp > 0)) return 'Transport: type the fee.';
+  return null;
 }
 
 /**

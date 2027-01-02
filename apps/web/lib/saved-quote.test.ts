@@ -69,3 +69,11 @@ test('"Good for N days" is counted in PH civil days, both ways', () => {
   assert.equal(validDaysOf('2026-10-14', '2026-10-14'), null);
   assert.equal(validDaysOf('2026-10-14', ''), null);
 });
+
+test('a quote saved with crew meal and transport unsaid comes back unsaid; one that names a way keeps it', () => {
+  const back = (crew: unknown, transport: unknown) => parseSavedQuoteDraft(JSON.parse(JSON.stringify({ ...DRAFT, crew, transport })))!;
+  const open = back({ mode: null, size: 0, perHeadPhp: 0 }, { mode: null, flatPhp: 0 });
+  assert.deepEqual([open.crew.mode, open.transport.mode], [null, null]);
+  const named = back({ mode: 'charge', size: 5, perHeadPhp: 350 }, { mode: 'included', flatPhp: 0 });
+  assert.deepEqual([named.crew, named.transport.mode], [{ mode: 'charge', size: 5, perHeadPhp: 350 }, 'included']);
+});

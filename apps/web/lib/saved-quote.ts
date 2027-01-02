@@ -17,6 +17,7 @@
  * keeps what it had (the same rule as a card or package seed that fails).
  */
 import type { QuoteSeedLine } from './quote-from-service-card';
+import type { QuoteWays } from './package-line-pricing';
 import { MAX_INSTALLMENTS, type AutoBalanceMeta, type InstallmentDraft } from './proposal-payment-schedule';
 
 export const SAVED_QUOTE_VERSION = 1;
@@ -26,8 +27,9 @@ export const SAVED_QUOTE_MAX_LINES = 60;
 export type SavedQuoteDraft = {
   v: typeof SAVED_QUOTE_VERSION;
   lines: QuoteSeedLine[];
-  crew: { mode: 'included' | 'charge' | 'offset'; size: number; perHeadPhp: number };
-  transport: { mode: 'included' | 'flat' | 'distance'; flatPhp: number };
+  /** `mode: null` = not said yet; a quote saved before that existed always names one and keeps it. */
+  crew: QuoteWays['crew'];
+  transport: QuoteWays['transport'];
   discountPhp: number;
   discountReason: string | null;
   schedule: { manual: InstallmentDraft[]; autoBalance: AutoBalanceMeta };
@@ -98,12 +100,12 @@ export function parseSavedQuoteDraft(raw: unknown): SavedQuoteDraft | null {
     v: SAVED_QUOTE_VERSION,
     lines,
     crew: {
-      mode: oneOf(crewRaw.mode, ['included', 'charge', 'offset'] as const, 'included'),
+      mode: crewRaw.mode === null ? null : oneOf(crewRaw.mode, ['included', 'charge', 'offset'] as const, 'included'),
       size: Math.round(num(crewRaw.size, 0, 500)),
       perHeadPhp: num(crewRaw.perHeadPhp, 0, 100_000),
     },
     transport: {
-      mode: oneOf(transportRaw.mode, ['included', 'flat', 'distance'] as const, 'included'),
+      mode: transportRaw.mode === null ? null : oneOf(transportRaw.mode, ['included', 'flat', 'distance'] as const, 'included'),
       flatPhp: num(transportRaw.flatPhp, 0, 10_000_000),
     },
     discountPhp: num(r.discountPhp, 0, 100_000_000),

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { Check, Clock, Minus, RotateCw, UserRound } from 'lucide-react';
+import { Check, Clock, FileText, Minus, RotateCw, UserRound } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { FileUpload } from '@/app/_components/file-upload';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
@@ -319,6 +319,20 @@ export function PaperUploadPlace({
     });
   };
 
+  /** 📥 "It's my Business Permit": a waiting file goes under that paper unread, for a person to check. */
+  const sendUnread = (ref: string, slot: ReadableSlotKey) => {
+    start(async () => {
+      const fd = new FormData();
+      fd.set('intent', 'intake');
+      fd.set('waiting_ref', ref);
+      fd.set('slot_key', slot);
+      const res = await act(fd).catch(notThrough);
+      if (!res.ok) toast.error(res.error);
+      else setReports((rs) => rs.filter((r) => r.r2Key !== ref));
+      onSaved(); // what is on screen is read again either way: another phone may have answered first
+    });
+  };
+
   // 📎 FOUR PICKED AT ONCE ARE SENT ONCE. The picker names each file as it lands; checking on the first one drew the
   // picker again while the others were still on their way, and they were lost (shop walk, 25 Dec 2026). So the landed
   // files wait here until nothing is on its way.
@@ -465,7 +479,11 @@ export function PaperUploadPlace({
             {waiting.length === 1 ? 'One file is kept, not read yet' : `${formatCount(waiting.length)} files are kept, not read yet`}
           </p>
           <p className="text-sn-sm">We couldn&rsquo;t read papers just now. Nothing to upload again: press Read again in a few minutes.</p>
-          <p className="text-sn-sm">They count once they&rsquo;re read. Only what is read is sent. Slide a file left to remove it.</p>
+          {branch ? (
+            <p className="text-sn-sm">We take this branch&rsquo;s address from its permit, so its papers are sent once we can read them. Slide a file left to remove it.</p>
+          ) : (
+            <p className="text-sn-sm">Or tell us which paper each file is, and a person at Setnayan checks it. Only papers in your list below are sent. Slide a file left to remove it.</p>
+          )}
           <ul>
             {waiting.map((w) => (
               <li key={w.r2_key}>
@@ -481,6 +499,11 @@ export function PaperUploadPlace({
                     <span className="min-w-0 truncate text-sn-sm">{fileName(w.r2_key)}</span>
                   </span>
                 </SwipeToDelete>
+                {branch ? null : <span className="flex flex-wrap gap-2 pb-2" role="group" aria-label={`Which paper is ${fileName(w.r2_key)}?`} data-paper-which="" style={{ '--sn-btn-secondary-bg': 'var(--m-paper)' } as React.CSSProperties /* the panel has the buttons' own colour */}>
+                  {ROWS.filter((r) => !states[r.slot].isIn).map((r) => (
+                    <ActionButton key={r.slot} tone="neutral" icon={FileText} label={r.title} name={`${fileName(w.r2_key)} is my ${r.title}`} disabled={pending || removing} onClick={() => sendUnread(w.r2_key, r.slot)} />
+                  ))}
+                </span>}
               </li>
             ))}
           </ul>

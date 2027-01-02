@@ -568,7 +568,10 @@ async function paperIntakeIntent(
       refs = [];
     }
     const waiting = formData.get('waiting') === '1';
-    if (refs.length === 0 && !waiting) return { ok: false, error: 'Choose a paper to upload.' };
+    // 📥 "It's my Business Permit": a waiting file is filed unread, for a person (`fileUnread`).
+    const unreadRef = String(formData.get('waiting_ref') ?? '').trim();
+    const unreadAs = unreadRef ? { ref: unreadRef, slot: String(formData.get('slot_key') ?? '').trim() } : undefined;
+    if (refs.length === 0 && !waiting && !unreadAs) return { ok: false, error: 'Choose a paper to upload.' };
     if (refs.length > MAX_FILES_PER_INTAKE) return { ok: false, error: 'Upload up to four papers at a time.' };
     const res = await intakePapers({
       admin,
@@ -576,6 +579,7 @@ async function paperIntakeIntent(
       vendorProfileId: auth.vendorProfileId,
       r2Refs: refs,
       waiting,
+      unreadAs,
     });
     if (!res.ok) return { ok: false, error: res.error };
     return { ...(await countsFor(admin, draft.applicationId)), ok: true, reports: res.reports };

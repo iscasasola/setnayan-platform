@@ -40,7 +40,14 @@ export type FindGridRead = {
   days: string[];
   /** More shops matched than one page holds. */
   more: boolean;
+  /** MEASURED: no shop at all is listed here, for any date. A shop that is listed but not free is `false`, and so is a search by name. */
+  noneListed?: boolean;
 };
+
+/** Opens the add walk on Find from elsewhere: the event inside the page, `?add=own` from another page. */
+export const ADD_OWN_EVENT = 'setnayan:add-own';
+export const ADD_OWN_PARAM = 'add';
+export const ADD_OWN_VALUE = 'own';
 
 /** The words of a search, as the bench's whole-market search splits them (2+ letters, at most 4). */
 export function findQueryTokens(raw: string): string[] {
@@ -105,6 +112,11 @@ export function findCountWords(read: Pick<FindGridRead, 'items' | 'availability'
 export function addYourselfWords(query: string): string {
   const q = query.trim();
   return q ? `Add “${q}” yourself` : 'Add a supplier yourself';
+}
+
+/** The same row when the typed word IS a category: nobody is called "cake". */
+export function addToCategoryWords(label: string): string {
+  return `Add your own ${label} supplier`;
 }
 
 /** The room a search placeholder has on a 320 px phone (`the-search-words-fit-a-phone`: 235 px ÷ 7.39 px). */

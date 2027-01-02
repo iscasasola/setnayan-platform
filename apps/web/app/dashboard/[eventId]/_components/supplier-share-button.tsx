@@ -76,6 +76,7 @@ export function SupplierShareButton({
   iconOnly = false,
   prepareOnMount = false,
   label,
+  main = false,
 }: {
   eventId: string;
   vendorId: string;
@@ -90,6 +91,8 @@ export function SupplierShareButton({
    * again"*). The press is the same either way: the SAME live link, through the one writer.
    */
   label?: string;
+  /** The one filled press of its foot (the add walk's last step). */
+  main?: boolean;
 }) {
   const standIn = useContext(SupplierShareStandInCtx);
   const [ready, setReady] = useState<Ready | null>(null);
@@ -167,7 +170,9 @@ export function SupplierShareButton({
     <span className="contents" data-supplier-share="">
       <span className="contents" onPointerDown={() => void prepare()} onFocus={() => void prepare()}>
         <ActionButton
-          tone="neutral"
+          tone={main ? 'brand' : 'neutral'}
+          main={main}
+          className={main ? 'flex-1' : undefined}
           iconOnly={iconOnly}
           // ✉ SEND, NOT A SECOND "SHARE" ICON (supplier growth walk, 13 Dec 2026): on the record card's head it sat beside
           // Download, which wears `Share` (save to the phone) — two identical icons, and the couple could not tell which

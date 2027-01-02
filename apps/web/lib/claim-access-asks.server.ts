@@ -46,6 +46,7 @@ export async function readClaimAccessAsks(
   type Row = {
     request_id: string;
     created_at: string;
+    event_vendor_id: string | null;
     shop: { business_name: string | null } | null;
     record: { vendor_name: string | null; category: string | null; category_key?: string | null } | null;
   };
@@ -55,6 +56,7 @@ export async function readClaimAccessAsks(
     const category = (r.record?.category ?? null) as VendorCategory | null;
     return {
       requestId: r.request_id,
+      recordId: r.event_vendor_id,
       name: (r.shop?.business_name ?? '').trim() || (r.record?.vendor_name ?? '').trim() || 'Your supplier',
       categoryLabel: claimAskCategoryLabel(category, r.record?.category_key ?? null, tileLabel),
       coordinator: category ? isCoordinatorTrade([category]) : false,
@@ -62,4 +64,13 @@ export async function readClaimAccessAsks(
     };
   });
   return { measured: true, asks };
+}
+
+/**
+ * The records that wait for the hosts' yes, from the asks above and never from the link: My list and the record card say
+ * "waiting" only of these. `undefined` = not read; the caller then claims nothing.
+ */
+export async function readWaitingRecordIds(supabase: SupabaseClient, eventId: string): Promise<ReadonlySet<string> | undefined> {
+  const read = await readClaimAccessAsks(supabase, eventId);
+  return read.measured ? new Set(read.asks.flatMap((a) => (a.recordId ? [a.recordId] : []))) : undefined;
 }

@@ -140,7 +140,7 @@ test('the walk saves with ONE contact; the eight-field sheet still asks for both
 test('the first add opens the walk in the one-screen shape; editing stays the one form', () => {
   // Owner 3 Dec 2026: retire the old bench — Find's last row opens the walk; the record opens in edit mode.
   const find = code(FIND);
-  assert.match(find, /\{walk \? \(\s*<AddYourOwnWalk/, 'Find no longer opens the walk for a first add');
+  assert.match(find, /\{walk && mayAdd \? \(\s*<AddYourOwnWalk/, 'Find no longer opens the walk for a first add');
   assert.ok(!find.includes('<NewManualVendorModal'), 'a first add must not open the eight-field sheet');
   assert.match(code(BOOKED_ROW), /<NewManualVendorModal[\s\S]{0,200}edit=\{record\}/, 'the record no longer opens the form in edit mode');
   // The record carries the pill and their claim link.
@@ -155,8 +155,8 @@ test('the first add opens the walk in the one-screen shape; editing stays the on
 test('a name typed in the search rides into the walk', () => {
   // Owner 3 Dec 2026: retire the old bench — Find's search is the field; its last row says the name and hands it on.
   const find = code(FIND);
-  assert.ok(find.includes('{addYourselfWords(query)}'), 'the last row no longer names what was typed');
-  assert.match(find, /<AddYourOwnWalk[\s\S]{0,800}initialName=\{query\}/, 'the typed name no longer rides into the walk');
+  assert.ok(find.includes('addYourselfWords(query)}'), 'the last row no longer names what was typed');
+  assert.match(find, /<AddYourOwnWalk[\s\S]{0,800}initialName=\{wordCategory \? '' : query\}/, 'the typed name no longer rides into the walk');
 });
 
 test('their link: the prototype’s words, Download and Copy link — and no NFC strip', () => {
@@ -170,7 +170,7 @@ test('their link: the prototype’s words, Download and Copy link — and no NFC
 test('the couple’s row says the record is theirs and where the link stands', () => {
   // Owner 3 Dec 2026 — the bench retired; My list's rows carry the same two lines from the same words and read.
   const list = code('lib/my-list.ts');
-  assert.ok(list.includes("v.marketplaceVendorId == null && !left ? ownRecordLine(state === 'booked' || ownPaid) : null"));
+  assert.ok(list.includes("v.marketplaceVendorId == null && !left && !atTheDoor ? ownRecordLine(state === 'booked' || ownPaid) : null"));
   assert.match(list, /if \(statuses === null\) return v\.marketplaceVendorId == null \? 'unread' : null;/);
   const row = code('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
   assert.ok(row.includes('{r.ownRecord}'));

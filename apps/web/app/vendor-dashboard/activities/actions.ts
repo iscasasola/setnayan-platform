@@ -143,12 +143,14 @@ export async function reorderActivity(formData: FormData) {
   const dir = String(formData.get('direction') ?? '');
   if (!activityId || (dir !== 'up' && dir !== 'down')) back({ error: 'Missing move.' });
 
-  const { data } = await supabase
+  const { data, error: orderError } = await supabase
     .from('vendor_activities')
     .select('activity_id, display_order')
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .order('display_order', { ascending: true });
 
+  // A refused read moved nothing: said, never a silent return to the list (walk round 18).
+  if (orderError) back({ error: 'Could not move that segment. Please try again.' });
   const rows = (data ?? []) as { activity_id: string; display_order: number }[];
   const i = rows.findIndex((r) => r.activity_id === activityId);
   if (i < 0) back();

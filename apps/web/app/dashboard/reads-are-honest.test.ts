@@ -714,7 +714,7 @@ const MUST_GATE: Array<{ file: string; why: string; gates: RegExp[] }> = [
   {
     file: '[eventId]/schedule/_components/emcee-picks.tsx',
     why: 'the host block removed from the schedule without a word',
-    gates: [/if \(bookedError\) \{/, /if \(profilesError\) \{/, /function EmceePicksUnread\(\)/],
+    gates: [/lookup\.state === 'unread'\) return <EmceePicksUnread \/>/, /if \(catRes\.error \|\| pickRes\.error\) \{/, /function EmceePicksUnread\(\)/],
   },
 ];
 

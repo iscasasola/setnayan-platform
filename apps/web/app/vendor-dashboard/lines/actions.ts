@@ -111,12 +111,14 @@ export async function attachLineToActivity(formData: FormData): Promise<void> {
   // Detach is always allowed; attach must prove the segment is HIS, or a
   // stray id could bind his line to someone else's segment.
   if (activityId) {
-    const { data: owned } = await supabase
+    const { data: owned, error: ownedError } = await supabase
       .from('vendor_activities')
       .select('activity_id')
       .eq('activity_id', activityId)
       .eq('vendor_profile_id', profile.vendor_profile_id)
       .maybeSingle();
+    // A refused read is not "not yours", and below only a real duplicate is "already have a line" (walk round 18).
+    if (ownedError) back('We couldn’t check that segment just now. Please try again.');
     if (!owned) back('That segment is not one of yours.');
   }
 
@@ -134,6 +136,7 @@ export async function attachLineToActivity(formData: FormData): Promise<void> {
   // The partial uniques mean one line per (vendor, activity): attaching a
   // second line to a segment that already has one collides rather than
   // silently replacing his earlier words.
+  if (error && error.code !== '23505') back('Could not save that line. Please try again.');
   if (error) {
     back('You already have a line on that segment — edit that one instead.');
   }

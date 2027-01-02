@@ -1,7 +1,7 @@
 import { CalendarPlus, Check, Clock, Mic } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { HOST_TILE } from '@/lib/booked-host';
+import { findBookedHost } from '@/lib/booked-host';
 import {
   offeredCatalogue,
   totalMinutes,
@@ -51,42 +51,11 @@ export async function EmceePicks({
   supabase: SupabaseClient;
   eventId: string;
 }) {
-  // Which booked vendor on this event is the host/MC? `event_vendors` links a
-  // booking to a marketplace profile; the tile lives on the profile.
-  // ⚠ BOTH READS BELOW END IN `return null`, so a refusal and "you have no
-  // ⚠ host/MC" are the same silence. Supabase RESOLVES with { error } rather
-  // ⚠ than throwing, so neither was ever noticed. A refused read now says so
-  // ⚠ instead of quietly removing the block from the couple's schedule.
-  const { data: booked, error: bookedError } = await supabase
-    .from('event_vendors')
-    .select('marketplace_vendor_id')
-    .eq('event_id', eventId)
-    .not('marketplace_vendor_id', 'is', null);
-  if (bookedError) {
-    logQueryError('EmceePicks.booked', bookedError, { event_id: eventId }, 'graceful_degrade');
-    return <EmceePicksUnread />;
-  }
-
-  const vendorIds = ((booked ?? []) as { marketplace_vendor_id: string | null }[])
-    .map((r) => r.marketplace_vendor_id)
-    .filter((v): v is string => Boolean(v));
-  if (vendorIds.length === 0) return null;
-
-  const { data: profiles, error: profilesError } = await supabase
-    .from('vendor_profiles')
-    .select('vendor_profile_id, business_name, services')
-    .in('vendor_profile_id', vendorIds);
-  if (profilesError) {
-    logQueryError('EmceePicks.profiles', profilesError, { event_id: eventId }, 'graceful_degrade');
-    return <EmceePicksUnread />;
-  }
-
-  const host = ((profiles ?? []) as {
-    vendor_profile_id: string;
-    business_name: string | null;
-    services: string[] | null;
-  }[]).find((p) => (p.services ?? []).includes(HOST_TILE));
-  if (!host) return null;
+  // The one lookup the questions card below uses: a saved emcee is not theirs yet, only a booked one is (walk round 18).
+  const lookup = await findBookedHost(supabase, eventId, 'EmceePicks');
+  if (lookup.state === 'unread') return <EmceePicksUnread />;
+  if (lookup.state === 'none') return null;
+  const host = lookup.host;
 
   const [catRes, pickRes] = await Promise.all([
     supabase
@@ -101,6 +70,11 @@ export async function EmceePicks({
       .select('event_id, activity_id, scheduled_block_id')
       .eq('event_id', eventId),
   ]);
+
+  if (catRes.error || pickRes.error) {
+    logQueryError('EmceePicks.read', catRes.error ?? pickRes.error, { event_id: eventId }, 'graceful_degrade');
+    return <EmceePicksUnread />;
+  }
 
   const catalogue = offeredCatalogue((catRes.data ?? []) as VendorActivity[]);
   const picks = (pickRes.data ?? []) as ActivityPick[];

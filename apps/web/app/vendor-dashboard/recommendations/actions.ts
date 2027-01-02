@@ -20,6 +20,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
  */
 
 const PANEL_PATH = '/vendor-dashboard/recommendations';
+const NOT_SAVED = 'That didn’t save just now. Please try again.';
 
 /** Resolve the current user → their own vendor_profile_id, or bounce. */
 async function ensureProfile() {
@@ -57,7 +58,7 @@ export async function setOptIn(formData: FormData) {
 
   // Validate the pairing is a real, active OPT-IN recommendation. (Non-opt-in
   // recs are always-on and have no toggle, so they must never land here.)
-  const { data: rec } = await supabase
+  const { data: rec, error: recError } = await supabase
     .from('vendor_service_recommendations')
     .select('id')
     .eq('tile_id', tileId)
@@ -65,6 +66,8 @@ export async function setOptIn(formData: FormData) {
     .eq('is_opt_in', true)
     .eq('is_active', true)
     .maybeSingle();
+  // A refused read is not "no longer available", and the database's own words are never shown (walk round 18).
+  if (recError) back(NOT_SAVED);
   if (!rec) back('That recommendation is no longer available.');
 
   const { error } = await supabase.from('vendor_recommendation_optins').upsert(
@@ -77,7 +80,7 @@ export async function setOptIn(formData: FormData) {
     },
     { onConflict: 'vendor_profile_id,tile_id,service_code' },
   );
-  if (error) back(error.message);
+  if (error) back(NOT_SAVED);
 
   revalidatePath(PANEL_PATH);
   redirect(`${PANEL_PATH}?saved=1`);
@@ -120,13 +123,14 @@ export async function flagFeedback(formData: FormData) {
 
   // Validate the tile is one this vendor actually has recommendations for —
   // a flag must reference a real leaf in the map, not an arbitrary tile.
-  const { data: tileRec } = await supabase
+  const { data: tileRec, error: tileError } = await supabase
     .from('vendor_service_recommendations')
     .select('id')
     .eq('tile_id', tileId)
     .eq('is_active', true)
     .limit(1)
     .maybeSingle();
+  if (tileError) back(NOT_SAVED);
   if (!tileRec) back('That category is no longer available to flag.');
 
   const { error } = await supabase.from('vendor_recommendation_feedback').insert({
@@ -140,7 +144,7 @@ export async function flagFeedback(formData: FormData) {
   // 23505 = unique_violation → already flagged this exact pairing. Idempotent:
   // treat as success so the UI just shows "pending review" (no scary error).
   if (error && error.code !== '23505') {
-    back(error.message);
+    back(NOT_SAVED);
   }
 
   revalidatePath(PANEL_PATH);

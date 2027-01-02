@@ -75,7 +75,8 @@ function humanizeOfferError(message: string): string {
     return 'Add the creator-rate discount you’re offering.';
   if (message.includes('FORBIDDEN'))
     return 'You don’t have permission to send offers for this shop.';
-  return message;
+  // Never the database's own words (walk round 18).
+  return 'That offer could not be sent right now. Please try again.';
 }
 
 export async function sendCreatorOffer(formData: FormData) {

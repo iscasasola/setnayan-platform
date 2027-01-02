@@ -30,6 +30,11 @@ function scheduleHref(eventId: string): string {
   return `/dashboard/${eventId}/schedule`;
 }
 
+/** The press did not land: the Schedule's door says it in words (`stay-registry/schedule.ts`). */
+function picksRefused(eventId: string, what: 'error' | 'some'): string {
+  return `${scheduleHref(eventId)}?picks=${what}#emcee-picks`;
+}
+
 async function client() {
   const supabase = await createClient();
   const {
@@ -51,24 +56,26 @@ export async function toggleActivityPick(formData: FormData) {
 
   const supabase = await client();
 
+  let refused: unknown;
   if (picked) {
-    await supabase
+    ({ error: refused } = await supabase
       .from('event_activity_picks')
       .upsert(
         { event_id: eventId, activity_id: activityId },
         { onConflict: 'event_id,activity_id', ignoreDuplicates: true },
-      );
+      ));
   } else {
     // Only remove a pick that has NOT been placed. A placed one is a real block
     // the couple may have moved or renamed; unpicking must not reach into their
     // timeline behind their back.
-    await supabase
+    ({ error: refused } = await supabase
       .from('event_activity_picks')
       .delete()
       .eq('event_id', eventId)
       .eq('activity_id', activityId)
-      .is('scheduled_block_id', null);
+      .is('scheduled_block_id', null));
   }
+  if (refused) redirect(picksRefused(eventId, 'error'));
 
   revalidatePath(scheduleHref(eventId));
   redirect(`${scheduleHref(eventId)}#emcee-picks`);
@@ -99,6 +106,8 @@ export async function applyActivityPicks(formData: FormData) {
     supabase.from('events').select('event_date').eq('event_id', eventId).maybeSingle(),
   ]);
 
+  // A refused read is not "nothing picked" or an empty day to start from (walk round 18).
+  if (picksRes.error || blocksRes.error || eventRes.error) redirect(picksRefused(eventId, 'error'));
   const picks = (picksRes.data ?? []) as ActivityPick[];
   const timeline = (blocksRes.data ?? []) as TimelineBlock[];
   const unplaced = picks.filter((p) => !p.scheduled_block_id).map((p) => p.activity_id);
@@ -107,12 +116,13 @@ export async function applyActivityPicks(formData: FormData) {
   }
 
   // Only the activities actually picked — the catalogue read is scoped to them.
-  const { data: actData } = await supabase
+  const { data: actData, error: actError } = await supabase
     .from('vendor_activities')
     .select(
       'activity_id, vendor_profile_id, label, blurb, duration_minutes, block_type, is_offered, display_order',
     )
     .in('activity_id', unplaced);
+  if (actError) redirect(picksRefused(eventId, 'error'));
   const catalogue = (actData ?? []) as VendorActivity[];
 
   // An empty timeline has nothing to append to, so fall back to the event date
@@ -135,6 +145,7 @@ export async function applyActivityPicks(formData: FormData) {
   // transaction — PostgREST has no multi-statement one here — so the stamp is
   // per-row and a partial failure leaves the rest correctly linked rather than
   // orphaning everything.
+  let missed = 0;
   for (const b of plan.blocks) {
     const { data: inserted, error } = await supabase
       .from('event_schedule_blocks')
@@ -150,15 +161,25 @@ export async function applyActivityPicks(formData: FormData) {
       .select('block_id')
       .maybeSingle();
     if (error) console.error('[supabase-error] app/dashboard/[eventId]/schedule/activity-picks-actions.ts · from:event_schedule_blocks.insert', error);
-    if (error || !inserted) continue;
+    if (error || !inserted) {
+      missed += 1;
+      continue;
+    }
 
-    await supabase
+    const linked = await supabase
       .from('event_activity_picks')
       .update({ scheduled_block_id: (inserted as { block_id: string }).block_id })
       .eq('event_id', eventId)
-      .eq('activity_id', b.activity_id);
+      .eq('activity_id', b.activity_id)
+      .select('activity_id');
+    if (linked.error || !linked.data?.length) {
+      // Not tied to its pick, the next press would place it twice: take the new moment off again.
+      missed += 1;
+      await supabase.from('event_schedule_blocks').delete().eq('event_id', eventId).eq('block_id', (inserted as { block_id: string }).block_id);
+    }
   }
 
   revalidatePath(scheduleHref(eventId), 'layout');
+  if (missed > 0) redirect(picksRefused(eventId, missed === plan.blocks.length ? 'error' : 'some'));
   redirect(`${scheduleHref(eventId)}#emcee-picks`);
 }

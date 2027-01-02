@@ -7,10 +7,8 @@ import { readCoupleBookingStandings } from '@/lib/couple-booked-and-settled.serv
  * WHICH BOOKED SUPPLIER ON THIS EVENT IS THE HOST/MC?
  *
  * Written for the emcee's questions (DAY-7), which need the same answer
- * `EmceePicks` computes on the same page. `EmceePicks` keeps its own inline
- * copy of these two reads because `app/dashboard/reads-are-honest.test.ts`
- * pins its `bookedError` / `profilesError` gates in that file; both import the
- * one {@link HOST_TILE}, so they cannot disagree about which tile is the host.
+ * `EmceePicks` needs on the same page. Both ask here (walk round 18, 2 Jan 2027):
+ * `EmceePicks` kept its own copy, which also counted an emcee only saved.
  *
  * THREE OUTCOMES, NOT TWO. Supabase resolves a refused read with `{ error }`
  * rather than throwing, so "no host booked" and "we could not look" used to be

@@ -1238,6 +1238,120 @@ test('one whole event, both sides', async ({ browser }) => {
     check('and the client opens');
   });
 
+  // ── G10 · THE LISTS A SHOP KEEPS ────────────────────────────────────────
+  const KEPT = 'G10 · The lists a shop keeps';
+  const ASKS = 'How do you say your names?';
+  const ANSWERED = 'Eh-LEH-nah and MAR-ko';
+  /** A typed row: tap its pill when its box is not open yet, then type. */
+  const typeRow = async (page: Page, name: string, words: string) => {
+    const box = page.getByRole('textbox', { name }).filter({ visible: true }).first();
+    if (await box.count()) return box.fill(words);
+    await page.getByRole('button', { name: new RegExp(`^${name.replace(/[?]/g, '\\?')}: `) }).filter({ visible: true }).first().click();
+    await page.locator('input:focus, textarea:focus').first().fill(words);
+  };
+  await walk.step(KEPT, 'The band writes its segments, and puts them in order', () => band, async (check) => {
+    for (const [n, name] of ['Grand entrance', 'Garter game'].entries()) {
+      await open(band, '/vendor-dashboard/activities');
+      await button(band, 'Add a segment').click();
+      await expect(band.getByRole('heading', { name: 'Add a segment' }).filter({ visible: true }).first()).toBeVisible(LONG);
+      await typeRow(band, 'Segment name', name);
+      await button(band, 'Add segment').click();
+      await expect(band.locator('[data-fold="activity"]')).toHaveCount(n + 1, LONG);
+    }
+    check('two segments on the menu');
+    const second = band.locator('[data-fold="activity"]').nth(1);
+    await expect(second).toContainText('Garter game', LONG);
+    await second.getByRole('button').first().click();
+    await button(band, 'Move earlier').click();
+    await expect(band.locator('[data-fold="activity"]').first()).toContainText('Garter game', LONG);
+    await again(band);
+    await expect(band.locator('[data-fold="activity"]').first()).toContainText('Garter game', LONG);
+    check('moved earlier, and it stays there after a reload');
+  }, [BAND]);
+  await walk.step(KEPT, 'A line it says is tied to a segment', () => band, async (check) => {
+    lookUp(`WITH l AS (INSERT INTO public.vendor_lines (vendor_profile_id, body, block_type) VALUES ('${PLAYERS.id}', 'Please welcome the two of them', 'program') RETURNING line_id) SELECT line_id::text FROM l`);
+    await open(band, '/vendor-dashboard/lines');
+    const line = band.locator('[data-fold="line"]').first();
+    await expect(line).toContainText('Please welcome the two of them', LONG);
+    await line.getByRole('button').first().click();
+    await button(band, /^Attach to one of your segments/).click();
+    await band.getByRole('option', { name: 'Grand entrance' }).filter({ visible: true }).first().click();
+    await button(band, 'Update match').click();
+    await expect(line).toContainText('Your segment · Grand entrance', LONG);
+    await again(band);
+    await expect(band.locator('[data-fold="line"]').first()).toContainText('Your segment · Grand entrance', LONG);
+    check('tied, and still tied after a reload');
+  });
+  await walk.step(KEPT, 'The band writes a question, and the couple answers it', () => couple, async (check) => {
+    await open(band, '/vendor-dashboard/activities');
+    await band.getByLabel('Your question', { exact: true }).filter({ visible: true }).first().fill(ASKS);
+    await button(band, 'Add question').click();
+    await expect(band.locator('[data-fold="question"]').first()).toContainText(ASKS, LONG);
+    check('the question is on the band’s list');
+    const theirs = lookUp(`SELECT vendor_id::text FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${PLAYERS.id}' AND archived_at IS NULL`);
+    await open(couple, `${event}/vendors/${theirs}/workspace?tab=forms`);
+    await expect(couple.getByRole('heading', { name: `${PLAYERS.name} asks` }).filter({ visible: true }).first()).toBeVisible(LONG);
+    await typeRow(couple, ASKS, ANSWERED);
+    await button(couple, 'Save answers').click();
+    await expect(couple.getByText(`Saved — ${PLAYERS.name} can read your answers now.`).filter({ visible: true }).first()).toBeVisible(LONG);
+    await again(couple);
+    await expect(couple.getByText(ANSWERED).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('answered, and kept after a reload');
+  });
+  await walk.step(KEPT, 'The band reads the answer', () => band, async (check) => {
+    await open(band, `${client}?tab=forms`);
+    await expect(band.getByText('1 of 1 answered').filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(band.getByText(ANSWERED).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('1 of 1 answered, in the couple’s words');
+  });
+  await walk.step(KEPT, 'The couple picks a segment, and it lands on their timeline', () => couple, async (check) => {
+    // The same shop also hosts for this one step; the segment and the trade are put back after it.
+    lookUp(`WITH v AS (UPDATE public.vendor_profiles SET services = array_append(services, 'host_mc') WHERE vendor_profile_id = '${PLAYERS.id}' RETURNING 1) SELECT count(*) FROM v`);
+    const placed = `SELECT count(*) FROM public.event_schedule_blocks WHERE event_id = '${E.eventId}' AND label = 'Grand entrance'`;
+    try {
+      await open(couple, `${event}/schedule`);
+      await button(couple, 'Schedule settings').click();
+      await button(couple, 'Host / MC — segments, questions, a note').click();
+      const menu = couple.locator('#emcee-picks:visible').first();
+      await expect(menu).toContainText(`From ${PLAYERS.name}`, LONG);
+      await menu.getByRole('button', { name: /^Grand entrance/ }).click();
+      await expect(menu.getByRole('button', { name: /^Grand entrance/ })).toHaveAttribute('aria-pressed', 'true', LONG);
+      await menu.getByRole('button', { name: 'Add 1 to my timeline' }).click();
+      await expect(menu.getByRole('button', { name: /^Grand entrance/ })).toContainText('on your timeline', LONG);
+      expect(lookUp(placed), 'times it was placed').toBe('1');
+      check('ticked, added once, and it says so');
+      await again(couple);
+      await expect(couple.getByText('Grand entrance').filter({ visible: true }).first()).toBeVisible(LONG);
+      check('the timeline shows it after a reload');
+    } finally {
+      lookUp(`WITH d AS (DELETE FROM public.event_schedule_blocks WHERE event_id = '${E.eventId}' AND label = 'Grand entrance' RETURNING 1) SELECT count(*) FROM d`);
+      lookUp(`WITH v AS (UPDATE public.vendor_profiles SET services = array_remove(services, 'host_mc') WHERE vendor_profile_id = '${PLAYERS.id}' RETURNING 1) SELECT count(*) FROM v`);
+    }
+  });
+  await walk.step(KEPT, 'The band invites somebody to its team, and they say no', () => caterer, async (check) => {
+    const mail = E.accounts.caterer.email;
+    await open(band, '/vendor-dashboard/team');
+    await button(band, 'Invite to your team').click();
+    const sheet = band.locator('[data-helpers-invite-sheet]:visible').first();
+    await expect(sheet).toBeVisible(LONG);
+    await typeRow(band, 'Their email', mail);
+    await sheet.getByRole('button', { name: /^Role: / }).click();
+    await band.getByRole('option', { name: /Helper/ }).filter({ visible: true }).first().click();
+    await sheet.getByRole('button', { name: 'Send the invite' }).click();
+    await expect(band.locator('[data-team-invites]:visible').first()).toContainText(mail, LONG);
+    await expect(button(band, 'Take back')).toBeVisible(LONG);
+    check('the invite is waiting, and can be taken back');
+    const invite = lookUp(`SELECT invite_id::text FROM public.vendor_team_invites WHERE vendor_profile_id = '${PLAYERS.id}' ORDER BY created_at DESC LIMIT 1`);
+    await open(caterer, `/claim/team/${invite}`);
+    await expect(caterer.getByRole('heading', { name: `${PLAYERS.name} asks you to join their team` })).toBeVisible(LONG);
+    await button(caterer, 'No, thank you').click();
+    await expect.poll(() => lookUp(`SELECT status FROM public.vendor_team_invites WHERE invite_id = '${invite}'`), LONG).not.toBe('waiting');
+    check('they read who asks, and say no');
+    await again(band);
+    await expect(band.locator('[data-team-invites]:visible').first()).toContainText('Said no', LONG);
+    check('the band reads "Said no"');
+  });
+
   // ── G9 · THE SHOP'S OWN CODES ───────────────────────────────────────────
   const CODES = 'G9 · The shop’s QR codes';
   for (const [which, what] of [['page', 'Your page'], ['reviews', 'Reviews'], ['shortlist', 'Shortlist'], ['dates', 'Check a date']] as const) {

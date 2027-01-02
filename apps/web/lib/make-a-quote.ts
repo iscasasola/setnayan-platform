@@ -43,7 +43,7 @@ export type MakeQuoteCardOption = {
 };
 
 /** What a card sold by the head costs, as its row reads: "₱650 / guest". */
-export const headRate = (c: Pick<MakeQuoteCardOption, 'each'>): string => (c.each ? `${formatPhp(c.each.pricePhp)} / ${c.each.of}` : '');
+export const headRate = (c: Pick<MakeQuoteCardOption, 'each'>): string => (c.each ? `${formatPhp(c.each.pricePhp)}${c.each.of === 'meal' ? ' / meal' : ' / guest'}` : '');
 
 /** The event's guest count as the chat's page read it. null = nobody gave one yet. */
 export type QuoteGuestCount = number | 'unread' | null;

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withoutWhoSaidNo } from '@/lib/said-no.server';
 import { yourEventDateDisplay, yourEventDateLabel } from '@/lib/details-your-event';
-import { VENUE_ROLE_LABEL, standingVenueBookings, type VenueSlotKey } from '@/lib/event-venues';
+import { VENUE_ROLE_LABEL, setsTwoPlaces, standingVenueBookings, type VenueSlotKey } from '@/lib/event-venues';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { siteMediaServeRef } from '@/lib/site-media-ref';
 import { getConfirmedVendorCount } from '@/lib/events';
@@ -143,7 +143,7 @@ export async function loadYourEvent({
       photoUrls,
     };
   };
-  const slots: VenueSlot[] = words.twoPeople
+  const slots: VenueSlot[] = setsTwoPlaces(row.event_type, words.twoPeople)
     ? await Promise.all([
         slotFor('ceremony', {
           label: VENUE_ROLE_LABEL.ceremony,

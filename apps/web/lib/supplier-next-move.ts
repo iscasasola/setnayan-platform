@@ -43,6 +43,8 @@ export type SupplierNextMoveFacts = {
   isAccepted: boolean;
   /** A proposal is out (any status but draft). */
   isQuoted: boolean;
+  /** What is still to be received, as the Balance tile prints it ("₱32,500"); null = nothing; 'unread' = it wasn't read. */
+  balance?: string | 'unread' | null;
 };
 
 export type SupplierNextMove = {
@@ -74,13 +76,19 @@ export function supplierNextMove(
     };
   }
   if (facts.isDelivered) {
+    const open =
+      facts.balance === 'unread'
+        ? ' We couldn’t load what is still to be received.'
+        : facts.balance
+          ? ` ${facts.balance} is still to be received.`
+          : '';
     return facts.hasReview
-      ? { title: 'All wrapped up', body: `${eventName} confirmed delivery and left a review.` }
+      ? { title: open ? 'Delivered and reviewed' : 'All wrapped up', body: `${eventName} confirmed delivery and left a review.${open}` }
       : {
           // 🧾 Supplier walk, 20 Dec 2026: this rung is reached only AFTER the couple confirmed (`isDelivered`), and it
           // still said "Awaiting confirmation … (auto-confirms after 7 days)". It says what is true: confirmed, no review yet.
           title: 'Delivery confirmed',
-          body: `${eventName} confirmed they received everything. Their review is open and shows here once they write it.`,
+          body: `${eventName} confirmed they received everything. Their review is open and shows here once they write it.${open}`,
         };
   }
   if (facts.isBooked) {

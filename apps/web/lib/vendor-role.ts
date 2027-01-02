@@ -363,7 +363,7 @@ export async function shopListRefusal(supabase: SupabaseClient, userId: string, 
 }
 
 /** One client of one shop, asked of the database for the person signed in. */
-async function clientOpenAnswer(supabase: SupabaseClient, vendorProfileId: string, eventId: string): Promise<'yes' | 'no' | 'unread'> {
+export async function clientOpenAnswer(supabase: SupabaseClient, vendorProfileId: string, eventId: string): Promise<'yes' | 'no' | 'unread'> {
   const { data, error } = await supabase.rpc('client_is_open_to_me', {
     p_vendor_profile_id: vendorProfileId,
     p_event_id: eventId,
@@ -373,6 +373,32 @@ async function clientOpenAnswer(supabase: SupabaseClient, vendorProfileId: strin
     return 'unread';
   }
   return data === true ? 'yes' : 'no';
+}
+
+/** Does this seat open the clients and days it was given, and no other: an Account or Branch Manager, Event Crew. */
+function worksGivenClients(standing: VendorStanding): boolean {
+  return standing.role === 'agent' || standing.duty === 'event_crew';
+}
+
+/**
+ * IS THIS CLIENT OPEN TO THIS PERSON, IN THIS SHOP — the one question every page, download and action of a client asks
+ * before it reads anything of the shop's with the server's rights. `get_vendor_event_brief` answers for the PERSON, over
+ * all their shops; what a page then reads is ONE shop's, so the shop they stand in is asked by name.
+ * `'not_theirs'` = a teammate's client (`ClientNotOpen` says who can open it); `'unread'` = it could not be told, and is
+ * said as that, never as "not your client".
+ */
+export async function clientOfThisShop(
+  supabase: SupabaseClient,
+  userId: string,
+  vendorProfileId: string,
+  eventId: string,
+): Promise<'open' | 'not_theirs' | 'unread'> {
+  const standing = await standingOnce(supabase, userId, vendorProfileId);
+  if (standing === 'unread') return 'unread';
+  if (!standing) return 'not_theirs';
+  if (!worksGivenClients(standing)) return 'open';
+  const open = await clientOpenAnswer(supabase, vendorProfileId, eventId);
+  return open === 'yes' ? 'open' : open === 'no' ? 'not_theirs' : 'unread';
 }
 
 /**

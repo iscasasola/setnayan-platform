@@ -161,6 +161,7 @@ test('Set list: ▲ ▼ swaps a song with its neighbour, and does nothing at eit
 
 test('Dietary & allergies: the RSVP answers, honestly — unread, not yours, or the list', () => {
   assert.deepEqual(dietaryFromRpc(null, { message: 'boom' }), { state: 'unread' });
+  assert.deepEqual(dietaryFromRpc(null, { code: '42501', message: 'not_a_vendor' }), { state: 'not_your_role' });
   assert.deepEqual(dietaryFromRpc(null, null), { state: 'unread' }, 'no answer is not an empty list');
   assert.deepEqual(dietaryFromRpc({ guests: [] }, null), { state: 'unread' }, 'a shape without `allowed` is not a yes');
   assert.deepEqual(dietaryFromRpc({ allowed: false, guests: [] }, null), { state: 'not_food' });

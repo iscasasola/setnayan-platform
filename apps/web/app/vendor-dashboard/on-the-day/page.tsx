@@ -101,7 +101,8 @@ import { isCoordinatorTrade, onlyCoordinates, shopCoordinatesEvent } from '@/lib
 import { CREW_DAY_NOT_GIVEN, CREW_NO_DAY_YET } from '@/lib/crew-days';
 import { chatRoleOf, DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, TOOLS_ARE_CHOSEN_BY } from '@/lib/vendor-duties';
 import { seatsWithThisClient, worksGivenClients } from '@/lib/seats-with-this-client.server';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, isEventCrewHere, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
+import { ClientNotOpen } from '../clients/[eventId]/_components/not-your-client';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientOfThisShop, clientsAreClosed, isEventCrewHere, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -294,6 +295,12 @@ export default async function VendorOnTheDayPage({
     today,
   });
   let selected = pickHubEvent(hub, configureId);
+  // 🔑 An event that isn't in this person's Hub is asked of the shop they stand in: a teammate's client is said as that,
+  // never another event drawn in its place. Event Crew have their own line below.
+  if (configureId && !crewHere && selected?.eventId !== configureId) {
+    const door = await clientOfThisShop(supabase, user.id, profile.vendor_profile_id, configureId);
+    if (door !== 'open') return <ClientNotOpen door={door} eventId={configureId} vendorProfileId={profile.vendor_profile_id} />;
+  }
 
   // The client's Hub page asks for ONE event. `pickHubEvent` falls back to another event when this one is not in the
   // Hub (not booked, not run) — inside the client that would draw a different couple's Hub, so it says so instead.
@@ -1137,7 +1144,7 @@ const BOOKED_PAGE_ICON: Record<string, typeof Users> = {
 };
 
 /** Section 4 wrapper — the shot list only makes sense with an event. */
-function ShotListSection({
+async function ShotListSection({
   eventId,
   eventName,
   look,
@@ -1164,12 +1171,16 @@ function ShotListSection({
       </div>
     );
   }
+  // What a new list starts from follows the event's kind; a refused read starts the plain one, never a wedding's.
+  const { data: kindRow, error: kindError } = await createAdminClient().from('events').select('event_type').eq('event_id', eventId).maybeSingle();
+  if (kindError) logQueryError('VendorOnTheDay.shotListKind', kindError, { eventId }, 'graceful_degrade');
+  const eventType = (kindRow as { event_type?: string | null } | null)?.event_type ?? null;
   // Saved to the DB; localStorage is only its offline cache.
   return (
     <div>
       <h2 className="sn-sec">Shot list · the hosts can follow along</h2>
       <div className="mt-3">
-        <ShotList eventId={eventId} eventName={eventName ?? 'this event'} look={look} />
+        <ShotList eventId={eventId} eventName={eventName ?? 'this event'} eventType={eventType} look={look} />
       </div>
     </div>
   );

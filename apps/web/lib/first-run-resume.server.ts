@@ -48,12 +48,14 @@ export async function readFirstRunResume(
   }
 }
 
-/** Where a sign-in that named nowhere goes for a customer account: the saved step (with the strip), else `landing`. */
+/** Where a sign-in that named nowhere goes for a customer account: the saved step (with the strip), else `landing`.
+ *  No strip at step 1: nothing was answered yet, so a first sign-in has nowhere it "left off". */
 export async function firstRunResumeLanding(
   supabase: SupabaseClient,
   account: FirstRunResumeAccount,
   landing: string,
 ): Promise<string> {
   const resume = await readFirstRunResume(supabase, account);
-  return resume ? `${resume.href}?${FIRST_RUN_RESUME_PARAM}=1` : landing;
+  if (!resume) return landing;
+  return resume.step > 1 ? `${resume.href}?${FIRST_RUN_RESUME_PARAM}=1` : resume.href;
 }

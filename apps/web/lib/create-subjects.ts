@@ -172,6 +172,15 @@ export function forWhomHiddenTypes(
     .map((t) => t.key);
 }
 
+/**
+ * "For · You" makes the account holder the celebrant — of a type that can be theirs. One that is never for yourself (its
+ * `for_whom` leaves `self` out: a christening, a wake), reached through "Show all event types", is somebody else's: its
+ * wizard asks whose, instead of saying "This one's yours".
+ */
+export function isForYourself(type: { forWhom?: readonly string[] | null }, subject: CreateSubject | null): boolean {
+  return subject?.kind === 'self' && !(Array.isArray(type.forWhom) && !type.forWhom.includes('self'));
+}
+
 /** "Just the two of you" is no group's event (walk 31 Dec 2026): the group's tiles leave it out. */
 export const FOR_TWO_TYPE = 'date';
 

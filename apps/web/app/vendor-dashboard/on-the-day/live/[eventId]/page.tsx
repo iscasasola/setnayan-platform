@@ -2,7 +2,7 @@ import { NotYourClient } from '@/app/vendor-dashboard/clients/[eventId]/_compone
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { getCurrentUser } from '@/lib/auth';
 import { DAY_ONLY_LOOKS, DAY_ROLE_NOT_READ, SCANS_ARE_FOR, SCAN_ROLE_NOT_READ } from '@/lib/vendor-duties';
-import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientOfThisShop, clientsAreClosed, isEventCrewHere, readDayReach, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 // 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
@@ -193,6 +193,16 @@ export default async function VendorOnTheDayLivePage({
     const runs = await readEventsYouRun(supabase, user.id).catch(() => null);
     if (!runs || !runs.measured) return <DayReadFailed eventId={eventId} />;
     if (!runs.events.some((e) => e.eventId === eventId)) redirect(CLIENTS_CLOSED_HREF);
+  }
+
+  // 🔑 Their own shop's event is asked of that shop before anything of it is read. Somebody let in for this one day by
+  // another shop came through that shop's permission above. Event Crew read on the Hub who switches the day on.
+  if (profile === ownProfile) {
+    const door = await clientOfThisShop(supabase, user.id, profile.vendor_profile_id, eventId);
+    if (door === 'unread') return <DayReadFailed eventId={eventId} />;
+    if (door === 'not_theirs' && !(await isEventCrewHere(supabase, user.id, profile.vendor_profile_id))) {
+      return <NotYourClient eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
+    }
   }
 
   if (!booking && ownRoomUnread) return <DayReadFailed eventId={eventId} />;

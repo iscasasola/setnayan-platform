@@ -112,7 +112,7 @@ test('a part started on another phone asks for the page again, so the figure the
 
 test('Home hands the grid the parts with a clock, only while The Day is open, through the Schedule’s own header', () => {
   const at = (...p: string[]) => stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', ...p), 'utf8'));
-  assert.match(at('page.tsx'), /run=\{\s*todayReads\.theDayOpen\s*\?\s*blocksWithAClock\(dayOfBlocks\)/);
+  assert.match(at('page.tsx'), /run=\{\s*todayReads\.theDayOpen\s*\?\s*markPartsBefore\(blocksWithAClock\(dayOfBlocks\), knownDay\)/);
   const grid = at('_components', 'day-of-mode', 'grid.tsx');
   assert.match(grid, /<RunOfShowHeader\s[^>]*initial=\{run\}\s+draw=/);
   for (const c of ['<DayOfModeBanner', '<WhatsHappeningCard', '<LiveScheduleCard']) assert.match(grid, new RegExp(`${c}[^>]*started=\\{started\\}`), c);

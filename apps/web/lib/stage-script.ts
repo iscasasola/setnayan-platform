@@ -105,6 +105,7 @@ export type StageScriptBlock = {
   parent_block_id: string | null;
   run_state: RunState;
   actual_start_at: string | null;
+  before_event_day?: string | null;
 };
 
 /** Where the show is, as a whole. Drives the headline and the card order. */

@@ -161,6 +161,9 @@ export function deriveRunOfShow(
   };
 }
 
+/** The part the day is at, as one word to compare: what a page was drawn with against what the live read says now. */
+export const partOn = (d: Pick<RunOfShowState, 'current' | 'next' | 'notStarted'>): string => (d.notStarted ? 'not started' : `${d.current?.block_id ?? ''}>${d.next?.block_id ?? ''}`);
+
 /** What is still to come, in program order: after the part that runs, or all of it when none does. Its first is `next`. */
 export function partsAhead(blocks: ReadonlyArray<RunOfShowBlock>): RunOfShowBlock[] {
   const ordered = [...blocks].sort(byProgramOrder);

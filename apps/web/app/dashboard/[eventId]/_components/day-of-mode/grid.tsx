@@ -1,7 +1,8 @@
 'use client';
 
 import { ActionButton } from '@/components/action-button';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import type { EventTableRow } from '@/lib/seating';
 import { DayOfModeBanner } from './banner';
@@ -17,7 +18,7 @@ import { GuestMessagesCard } from './guest-messages-card';
 import type { DayRequestRow } from '@/lib/day-requests';
 import type { SameDayVendor } from '@/lib/same-day-vendors';
 import { RunOfShowHeader, type RunOfShowDraw } from '@/app/_components/run-of-show-header';
-import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { deriveRunOfShow, partOn, type RunOfShowBlock } from '@/lib/run-of-show';
 import { DoorWhenOpen } from '../closed-controls';
 
 type Block = {
@@ -76,8 +77,32 @@ export function DayOfModeGrid({ run = null, ...rest }: Props) {
   if (!run || run.length === 0) return <DayGrid {...rest} started={null} />;
   // The header's own read, its live channel and its words: one reader for Schedule and Home.
   return (
-    <RunOfShowHeader eventId={rest.eventId} initial={run} draw={(d) => <DayGrid {...rest} started={d.empty || d.notStarted ? null : d} />} />
+    <RunOfShowHeader
+      eventId={rest.eventId}
+      initial={run}
+      draw={(d) => (
+        <>
+          <RestOfThePageFollows drawn={partOn(deriveRunOfShow(run))} live={partOn(d)} />
+          <DayGrid {...rest} started={d.empty || d.notStarted ? null : d} />
+        </>
+      )}
+    />
   );
+}
+
+/**
+ * 🔁 The "on now" figure at the top of Home is drawn by the server. When a part is started on another phone this page's
+ * live read hears it, and the page is asked for once more, so the figure and the cards never name two parts. Once per part.
+ */
+function RestOfThePageFollows({ drawn, live }: { drawn: string; live: string }) {
+  const router = useRouter();
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (live === drawn || asked.current === live) return;
+    asked.current = live;
+    router.refresh();
+  }, [drawn, live, router]);
+  return null;
 }
 
 function DayGrid({

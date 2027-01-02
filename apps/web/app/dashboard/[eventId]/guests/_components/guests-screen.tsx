@@ -87,7 +87,7 @@ import {
   guestInitials,
   guestRoleLabel,
   RSVP_LIST_WORDS,
-  GUEST_STATUS_WORDS,
+  guestStatusWords,
   guestStatusOption,
   RSVP_ROW_WORDS,
   SIDE_LABELS,
@@ -633,6 +633,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     () => ({
       roleNames,
       hasSides,
+      finished,
       groupsOf: (id) => groupsByGuest[id] ?? [],
       tableOf: (id) => tableByGuest[id] ?? null,
       songsOf: (id) => songsByGuest[id] ?? [],
@@ -643,7 +644,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       },
       guestById: (id) => rosterById.get(id),
     }),
-    [roleNames, hasSides, groupsByGuest, tableByGuest, songsByGuest, companions, rosterById, standIns, standingIn],
+    [roleNames, hasSides, finished, groupsByGuest, tableByGuest, songsByGuest, companions, rosterById, standIns, standingIn],
   );
 
   // ── The query: typed into an UNCONTROLLED box, read 250 ms after the last key.
@@ -1372,7 +1373,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     ] as const
   )
     .filter((h) => h.value > 0)
-    .map((h) => ({ ...h, word: finished && h.f === 'toinvite' ? 'not invited' : GUEST_STATUS_WORDS[h.f] }));
+    .map((h) => ({ ...h, word: guestStatusWords(finished)[h.f] }));
   /** 🔢 What each Show option leaves, said beside it (item 7) — the headline's counts (`rosterStats` of the picked part)
       and "No seat yet" by its own filter rule, so the option and the headline can never disagree. */
   const partRoster = invitedKey && invitedModel ? roster.filter((g) => invitedKeyMatches(g, invitedKey, invitedModel)) : roster;
@@ -1745,6 +1746,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       onFilter={pickFilter}
       hasSides={hasSides}
       seats={tables.length > 0}
+      finished={finished}
       showCounts={showCounts}
       plus={
         plusTally.named + plusTally.unnamed > 0
@@ -1783,6 +1785,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     filter,
     onFilter: setFilter,
     hasSides,
+    finished,
     mark: 'data-thumb-arrange',
     word: true,
     label: 'Show, group or add',

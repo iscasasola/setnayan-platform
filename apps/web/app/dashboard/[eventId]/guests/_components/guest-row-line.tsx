@@ -15,6 +15,7 @@ import {
   guestDisplayName,
   guestNameWithNick,
   guestInitials,
+  guestStatusOption,
   plusOneSeats,
   replyMarkedByHost,
   RSVP_LIST_WORDS,
@@ -149,7 +150,7 @@ export function GuestRowLine({
   const notAdded = Math.max(0, plus - seatsOnList);
   const toInvite = isToInvite(g) && g.rsvp_status === 'pending';
   // After the celebration nobody is still to invite: the same row, said as it stood.
-  const pill = toInvite ? (finished ? { ...PILL.toinvite, word: 'Not invited' } : PILL.toinvite) : PILL[g.rsvp_status];
+  const pill = toInvite ? (finished ? { ...PILL.toinvite, word: guestStatusOption('toinvite', true) } : PILL.toinvite) : PILL[g.rsvp_status];
   // 🪑 A +1 with no name yet travels on their guest's invitation (the send run skips them): the row says whose, instead
   // of a To invite of its own on every seat. The COUNT rule (`isToInvite`) is untouched — only the drawing.
   const rides = plusWords?.name ? plusWords.host : null;

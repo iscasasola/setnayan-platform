@@ -27,6 +27,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import { switchOnRows } from '@/lib/event-needs';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
+import { viewerAreaLevel } from '@/lib/event-viewer';
+import { DELEGATE_AREAS, type DelegateArea } from '@/lib/delegate-areas';
 import { maySendInvitations } from '@/lib/host-gate';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { readHomeChecklist, readHomeHub, readHomeSuppliers } from '@/lib/home-control.server';
@@ -71,7 +73,7 @@ import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { withPickedDate } from '@/lib/event-anchor';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
-import { NOTHING_HELD, buildEventToday, eventDayRows, eventTodayNeedYou, type EventToday } from '@/lib/event-today';
+import { NOTHING_HELD, buildEventToday, checklistForViewer, eventDayRows, eventTodayNeedYou, type EventToday } from '@/lib/event-today';
 import { accessAsksWaiting, readAccessAsks, type AccessAsksRead } from '@/app/dashboard/[eventId]/_components/access-requests-doorway';
 import { readMoodBoardAsks, type MoodBoardAsksRead } from '@/app/dashboard/[eventId]/_components/mood-board-asks-doorway';
 import { readDateChange, type DateChangeRead } from '@/app/dashboard/[eventId]/_components/date-change-doorway';
@@ -325,6 +327,8 @@ export function startEventTodayReads(
                 event_date: str('event_date'),
                 date_candidates: (event.date_candidates as string[] | null | undefined) ?? null,
                 date_window_start: str('date_window_start'),
+                date_mode: str('date_mode'),
+                date_months: (event.date_months as string[] | null | undefined) ?? null,
                 created_at: str('created_at'),
               },
             })
@@ -385,8 +389,10 @@ export function startEventTodayReads(
       invites: !v.isCouple && v.delegatePermissions !== null && !(await maySendInvitations(eventId)),
       // 💳 Recording a payment is the hosts' own (`recordDeposit`, the payments log): no row says anybody else did it.
       payments: !v.isCouple && v.delegatePermissions !== null,
+      // 🚪 The parts a task may send this person to: null = a host, every part. Unread → none, a task keeps the plan's address.
+      open: v.isCouple ? null : DELEGATE_AREAS.filter((a) => viewerAreaLevel(v, a) !== null),
     }))
-    .catch(() => ({ guests: false, schedule: false, invites: false, payments: false }));
+    .catch(() => ({ guests: false, schedule: false, invites: false, payments: false, open: [] as DelegateArea[] | null }));
 
   const reads = {
     needs: early.needs,
@@ -619,7 +625,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     ledger: guardMoney ? { allOk: moneyReadsAllOk(guardMoney), lines: guardMoney.lines } : null,
     hub: homeHub,
     suppliers: homeSuppliers,
-    checklist: homeChecklist,
+    checklist: homeChecklist && homeChecklist !== 'unread' ? checklistForViewer(homeChecklist, raw.closed.open) : homeChecklist,
     // 📅 The Schedule widget — Release wears ◆ PRO unless the event owns Pro (an unlock belongs to the event).
     schedule:
       homeSchedule && homeSchedule !== 'unread'

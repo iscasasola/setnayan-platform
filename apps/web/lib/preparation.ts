@@ -794,6 +794,8 @@ export type PlanningTaskEvent = {
   event_date: string | null;
   date_candidates?: string[] | null;
   date_window_start?: string | null;
+  date_mode?: string | null;
+  date_months?: string[] | null;
   created_at?: string | null;
 };
 
@@ -813,6 +815,8 @@ export function taskItemsFrom(
     event_date: opts.event.event_date,
     date_candidates: opts.event.date_candidates ?? null,
     date_window_start: opts.event.date_window_start ?? null,
+    date_mode: opts.event.date_mode ?? null,
+    date_months: opts.event.date_months ?? null,
   });
   // Measured over ALL rows (as the Checklist did): the span is a property of the plan, not of what is left open.
   const runway = checklistRunwayFor(rows, anchor, opts.event.created_at ?? null);
@@ -827,7 +831,8 @@ export function taskItemsFrom(
       source: 'task' as const,
       date: date && !Number.isNaN(date.getTime()) ? date : null,
       daysFromNow: date && !Number.isNaN(date.getTime()) ? daysBetween(date, opts.now) : null,
-      title: r.title,
+      // A budget step seeded before 2 Jan 2027 told of an estimate; it is open only while no budget is set.
+      title: r.title.replace(/^(?:Set|Review) your budget — Setnayan estimated one .*/, 'Set your budget'),
       // A task saved from Articles leads back to the post it came from (Stage 5b, "tap there to come back").
       subtitle: r.source_href ? 'From Articles' : category,
       sourceLabel: category,

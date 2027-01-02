@@ -84,6 +84,7 @@ export function GuestRowLine({
   standingInFor = null,
   seatsOnList,
   joined,
+  finished = false,
   selectMode,
   picked,
   face,
@@ -114,6 +115,7 @@ export function GuestRowLine({
   /** This guest's seats that are rows on the list (`seatRowsByGuest`). */
   seatsOnList: number;
   joined: boolean;
+  finished?: boolean;
   selectMode: boolean;
   picked: boolean;
   face?: string;
@@ -145,7 +147,9 @@ export function GuestRowLine({
   const plus = plusOneSeats(g);
   // 🪑 A "+N" with fewer seat rows than N says so — never a +1 the list cannot show (`seatRowsByGuest`).
   const notAdded = Math.max(0, plus - seatsOnList);
-  const pill = isToInvite(g) && g.rsvp_status === 'pending' ? PILL.toinvite : PILL[g.rsvp_status];
+  const toInvite = isToInvite(g) && g.rsvp_status === 'pending';
+  // After the celebration nobody is still to invite: the same row, said as it stood.
+  const pill = toInvite ? (finished ? { ...PILL.toinvite, word: 'Not invited' } : PILL.toinvite) : PILL[g.rsvp_status];
   // 🪑 A +1 with no name yet travels on their guest's invitation (the send run skips them): the row says whose, instead
   // of a To invite of its own on every seat. The COUNT rule (`isToInvite`) is untouched — only the drawing.
   const rides = plusWords?.name ? plusWords.host : null;
@@ -282,7 +286,7 @@ export function GuestRowLine({
               <Check aria-hidden strokeWidth={2.2} />
             </span>
           ) : (
-            <span className={`${styles.pill} ${styles[pill.cls]}`} data-reply-pill="" data-reply={pill === PILL.toinvite ? 'toinvite' : g.rsvp_status}>
+            <span className={`${styles.pill} ${styles[pill.cls]}`} data-reply-pill="" data-reply={toInvite ? 'toinvite' : g.rsvp_status}>
               {pill.word}
             </span>
           )}

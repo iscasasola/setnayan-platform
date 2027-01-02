@@ -145,7 +145,7 @@ test('⛔ a refused read is said — never “nothing needs you”', () => {
 
 test('the row carries the event’s date fields for the overdue count', () => {
   const [e] = eventsYouRun([seat({}, { date_candidates: ['2026-12-12'], created_at: '2026-06-01T00:00:00Z' })], NOW, TODAY, SERVED);
-  assert.deepEqual(e!.anchor, { event_type: 'wedding', event_date: '2026-12-12', date_candidates: ['2026-12-12'], date_window_start: null, created_at: '2026-06-01T00:00:00Z' });
+  assert.deepEqual(e!.anchor, { event_type: 'wedding', event_date: '2026-12-12', date_candidates: ['2026-12-12'], date_window_start: null, date_mode: null, date_months: null, created_at: '2026-06-01T00:00:00Z' });
 });
 
 /* ── 👥 A LIVE CO-HOST SEAT RUNS THE EVENT TOO (owner 2026-10-29: "This is similar to adding them as a cohost which

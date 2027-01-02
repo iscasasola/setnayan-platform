@@ -24,10 +24,12 @@
  *      shaped `kind:key` is a marker for the page: no toast, and it stays in the address.
  *   5. A CODE IS NOT WORDS. `?saved=guest_qr_reissued` drew "Saved — guest_qr_reissued". A snake_case code says
  *      which thing was saved to the PAGE; the toast says the plain word ("Saved.").
+ *   6. A REFUSAL IS NOT A SUCCESS. `?completed=reads` is a press that marked nothing: the page says why, and no toast
+ *      says "Done." over it.
  */
 
 /** The flags this bridge reads — and removes from the address. */
-export const SUCCESS_PARAMS: ReadonlyArray<readonly [string, (v: string) => string]> = [
+export const SUCCESS_PARAMS: ReadonlyArray<readonly [string, (v: string) => string | null]> = [
   ['saved', (v) => (v && v !== '1' ? `Saved — ${dec(v)}` : 'Saved.')],
   ['created', (v) => (v && v !== '1' ? `Created — ${dec(v)}` : 'Created.')],
   ['updated', (v) => (v && v !== '1' ? `Updated — ${dec(v)}` : 'Updated.')],
@@ -35,7 +37,8 @@ export const SUCCESS_PARAMS: ReadonlyArray<readonly [string, (v: string) => stri
   ['sent', () => 'Sent.'],
   ['removed', () => 'Removed.'],
   ['deleted', () => 'Deleted.'],
-  ['completed', () => 'Done.'],
+  // Only `1` is a done mark: any other value is the page's reason why nothing was marked (rule 6).
+  ['completed', (v) => (v === '1' ? 'Done.' : null)],
   ['done', (v) => (v === 'approved' ? 'Approved.' : v === 'rejected' ? 'Rejected.' : 'Done.')],
 ];
 
@@ -103,7 +106,8 @@ export function planParamToast(params: URLSearchParams, pageShowsError: boolean)
       const v = params.get(key);
       if (v === null || kept.has(key)) continue;
       handled = true;
-      toast = { tone: 'success', message: msg ?? build(isCode(v) ? '1' : v) };
+      const said = build(isCode(v) ? '1' : v);
+      toast = said === null ? null : { tone: 'success', message: msg ?? said };
       break;
     }
   }

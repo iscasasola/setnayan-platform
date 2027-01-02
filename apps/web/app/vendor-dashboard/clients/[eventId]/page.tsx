@@ -3287,6 +3287,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
                   stage={completionStage}
                   reported={reportedProblem}
                   notice={completedNotice}
+                  mayMark={mayAnswer}
                 />
               </div>
             ) : null}
@@ -3565,13 +3566,19 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 // ===========================================================================
 type ReportedProblemForShop = { said: string; words: string; open: boolean } | 'unread' | null;
 
+/** Said to a seat that only looks at this client. */
+const WHO_MARKS_IT = 'The Account Manager who has this client, or a Shop Manager, marks it complete.';
+
 async function VendorCompletionCard({
   eventId,
   stage,
   reported = null,
   notice,
+  mayMark,
 }: {
   eventId: string;
+  /** This reader may change the client (`mayChangeClient`, the action's own question); others read who marks it. */
+  mayMark: boolean;
   /** What the hosts reported about this booking, in their words (they were told the shop reads it). `unread` = refused. */
   reported?: ReportedProblemForShop;
   /** Where the handshake stands (lib/supplier-completion-card.ts). Null = the booking row could not be read. */
@@ -3616,6 +3623,11 @@ async function VendorCompletionCard({
       {notice === 'error' ? (
         <p role="alert" className="mb-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900" data-completion-notice="error">
           We couldn&rsquo;t save that just now, so nothing was marked. Try again in a moment.
+        </p>
+      ) : null}
+      {notice === 'reads' ? (
+        <p role="alert" className="mb-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900" data-completion-notice="reads">
+          Nothing was marked. {WHO_MARKS_IT}
         </p>
       ) : null}
       {notice === 'notyours' ? (
@@ -3682,23 +3694,23 @@ async function VendorCompletionCard({
           <Clock3 aria-hidden className="h-5 w-5 shrink-0 text-ink/40" strokeWidth={1.75} />
           <span className="text-ink/75">
             <span className="font-medium text-ink">Service complete comes after the {eventWord}.</span>{' '}
-            {SUPPLIER_COMPLETION_WORDS.before_day}
+            {mayMark ? SUPPLIER_COMPLETION_WORDS.before_day : WHO_MARKS_IT}
           </span>
         </div>
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-completion-stage={stage}>
           <div className="text-sm text-ink/70">
             <span className="font-medium text-ink">Wrapped up this {eventWord}?</span>{' '}
-            {stage === 'review_open'
+            {!mayMark ? WHO_MARKS_IT : stage === 'review_open'
               ? SUPPLIER_COMPLETION_WORDS.review_open
               : 'Mark your service complete — the hosts confirm they got everything, then their review opens.'}
           </div>
-          <NotThroughForm action={vendorMarkServiceComplete}>
+          {!mayMark ? null : <NotThroughForm action={vendorMarkServiceComplete}>
             <input type="hidden" name="event_id" value={eventId} />
             <SubmitButton className="button-primary shrink-0" pendingLabel="Marking…">
               Mark service complete
             </SubmitButton>
-          </NotThroughForm>
+          </NotThroughForm>}
         </div>
       )}
     </Card>
@@ -4395,6 +4407,7 @@ function OverviewTab(props: {
           stage={completionStage}
           reported={reportedProblem}
           notice={typeof search.completed === 'string' ? search.completed : null}
+          mayMark={mayChange}
         />
       ) : null}
 

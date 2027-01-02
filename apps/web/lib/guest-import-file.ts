@@ -23,6 +23,7 @@ import type { RoleNames } from './role-names';
 import { SIDELESS_SIDE } from './guest-side-question';
 import {
   A_PLUS_ONE_BRINGS_NO_ONE,
+  EIGHTEENS,
   GROUP_CATEGORY_LABELS,
   guestRoleLabel,
   isAPlusOne,
@@ -216,6 +217,9 @@ function groupFromCell(v: string): GuestGroupCategory | null {
 function roleFromCell(v: string, offered: readonly string[], names?: RoleNames | null): GuestRole | null {
   const n = norm(v);
   for (const role of offered as readonly GuestRole[]) {
+    // "Rose", "Roses" — one of the 18 Roses.
+    const eighteen = EIGHTEENS[role];
+    if (eighteen && (norm(eighteen.one) === n || norm(eighteen.many) === n)) return role;
     if (norm(role) === n || norm(guestRoleLabel(role)) === n || norm(guestRoleLabel(role, names)) === n) return role;
   }
   return null;

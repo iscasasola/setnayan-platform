@@ -125,7 +125,10 @@ test('B · every role has an importance rank, a group, a colour slot and a role 
 
 /** The roles the entourage never prints — the couple, the celebrant, a plain guest and the generic party roles. A new
  *  role is printed unless it is added here, on purpose. */
-const NOT_PRINTED: ReadonlySet<string> = new Set(['guest', 'celebrant', 'bride', 'groom', 'host', 'vip', 'family', 'helper']);
+const NOT_PRINTED: ReadonlySet<string> = new Set(['guest', 'celebrant', 'bride', 'groom', 'host', 'vip', 'family', 'helper',
+  /* 2 Jan 2027, on purpose: a debut's court and a christening's godparents are on the guest list only. The entourage page
+     and the march are a wedding's, and the two are dressed with the guests. */
+  'debut_rose', 'debut_candle', 'debut_treasure', 'debut_escort', 'ninong', 'ninang']);
 
 /** The emcee's billing order (lib/emcee-script.ts `ROLE_ORDER`) — a role absent from it is not in the party roster. */
 function emceeBilling(): string[] {

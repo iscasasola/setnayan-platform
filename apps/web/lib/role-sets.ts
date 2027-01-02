@@ -341,6 +341,26 @@ export const BIRTHDAY_ROLE_SET: RoleSet = {
   tier1Roles: new Set<string>(['celebrant', 'host']),
 };
 
+// --- Debut (owner 1 Oct 2026, answer 7) --------------------------------------
+// Everything a debut offered before, plus its court. A guest who joins by the link never picks a court role: the hosts
+// give them. Keyed onto the profile by migration 20271417500494.
+export const DEBUT_ROLE_SET: RoleSet = {
+  ...GENERIC_ROLE_SET,
+  key: 'debut',
+  offeredRoles: ['celebrant', 'debut_escort', 'debut_rose', 'debut_candle', 'debut_treasure', 'guest', 'host', 'vip', 'family', 'helper'],
+  tier2Roles: new Set<string>(['debut_escort', 'debut_rose', 'debut_candle', 'debut_treasure']),
+  tierLabels: { ...GENERIC_ROLE_SET.tierLabels, 2: 'The court' },
+};
+
+// --- Christening (same answer 7) ---------------------------------------------
+// Its godparents, Ninong and Ninang — never a wedding's principal sponsors. Given by the hosts, never picked at the link.
+export const CHRISTENING_ROLE_SET: RoleSet = {
+  ...GENERIC_ROLE_SET,
+  key: 'christening',
+  offeredRoles: ['celebrant', 'ninong', 'ninang', 'guest', 'host', 'vip', 'family', 'helper'],
+  tier1Roles: new Set<string>(['celebrant', 'host', 'vip', 'ninong', 'ninang']),
+};
+
 export const HANGOUT_ROLE_SET: RoleSet = {
   ...GENERIC_ROLE_SET,
   key: 'hangout',
@@ -357,6 +377,8 @@ export const ROLE_SETS: Record<string, RoleSet> = {
   simple: SIMPLE_ROLE_SET,
   birthday: BIRTHDAY_ROLE_SET,
   hangout: HANGOUT_ROLE_SET,
+  debut: DEBUT_ROLE_SET,
+  christening: CHRISTENING_ROLE_SET,
 };
 
 /**

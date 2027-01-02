@@ -18,6 +18,7 @@
  * NOT `server-only`: it reads fonts with node:fs, which the Node test runner can
  * do, so the tests measure real layouts instead of flags.
  */
+import { parentNamesHeading } from './parent-names';
 import { entourageWord } from '@/lib/entourage-word';
 import { fitName } from '@/lib/print-name-fit';
 import { loadOtFont, pathData, type OtFont, type PathCmd } from '@/lib/glyph-path';
@@ -837,6 +838,18 @@ function drawInvitation(ctx: Ctx, k: number, band: number): { doc: PrintDoc; end
       for (let j = 0; j < Math.max(gl.length, bl.length); j += 1) {
         if (gl[j]) text(ops, gl[j]!, cx - 6, y, { font: look.bodyFont, size: 8 * k, color: look.ink, align: 'right', maxWidth: colW });
         if (bl[j]) text(ops, bl[j]!, cx + 6, y, { font: look.bodyFont, size: 8 * k, color: look.ink, align: 'left', maxWidth: colW });
+        y += 10.5 * k;
+      }
+    }
+    y += 6 * k;
+  }
+  // 👪 A christening's parents: the heading, then each name as typed, wrapped.
+  if (d.parentNames) {
+    eyebrow(ops, look, parentNamesHeading(d.parentNames), cx, y, 7.2 * k);
+    y += 11 * k;
+    for (const name of d.parentNames.names) {
+      for (const line of wrap(name, look.bodyFont, 8 * k, inner)) {
+        text(ops, line, cx, y, { font: look.bodyFont, size: 8 * k, color: look.ink, align: 'center', maxWidth: inner });
         y += 10.5 * k;
       }
     }

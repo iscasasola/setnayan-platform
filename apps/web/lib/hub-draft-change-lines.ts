@@ -273,8 +273,9 @@ export function hubDraftChangePlace(item: HubDraftItem, live: HubLiveState, stag
         const keys = printDetailsKeysChanged(live.events.print_details, item.value);
         if (keys.length === 1 && keys[0] === 'opening_line') return { place: 'Prints', what: 'Opening line' };
         if (keys.length === 1 && keys[0] === 'pass_design') return { place: "Guest's ticket", what: PASS_CARD_WORDS.style };
+        if (keys.length === 1 && keys[0] === 'parent_names') return { place: DETAILS, what: 'Parents' };
         if (keys.length >= 2) {
-          const words = { name_style: 'Name style', pass_design: PASS_CARD_WORDS.style, opening_line: 'Opening line' } as const;
+          const words = { parent_names: 'Parents', name_style: 'Name style', pass_design: PASS_CARD_WORDS.style, opening_line: 'Opening line' } as const;
           return { place: DETAILS, what: keys.map((k) => words[k]).join(', ') };
         }
       }

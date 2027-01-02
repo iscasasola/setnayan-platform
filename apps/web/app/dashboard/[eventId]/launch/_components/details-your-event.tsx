@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
-import { MapPin } from 'lucide-react';
+import { MapPin, Plus } from 'lucide-react';
 import { sanitizeName } from '@/lib/match-criteria';
 import { makerSave, requestMakerRefresh } from '@/lib/maker-refresh';
 import type { ScheduleMatrix } from '@/lib/schedule-matrix';
@@ -13,6 +13,7 @@ import type { LatLng } from '@/app/vendor-dashboard/_components/branch-pin-map';
 import { CityPick, nearestCity } from './details-city-pick';
 import { GovernedFields } from '../../details/_components/governed-fields';
 import { FindDateCandidates, FindDatePicked, useDateState } from './details-date-finder';
+import { ActionButton } from '@/components/action-button';
 import { PickMenu, type PickOption } from '../../website/editor/_components/pick-menu';
 import { PickSheetContext, pickOpensAsSheet } from '../../website/editor/_components/pick-menu-place';
 import { SP_ROWS_ROW } from '@/lib/maker-stage-room';
@@ -34,6 +35,7 @@ import {
   venuePictureOptions,
 } from '@/lib/venue-picture-choice';
 import { NAME_STYLE_CHOICES, type NameStyle } from '@/lib/name-style';
+import { PARENT_NAME_MAX_LENGTH, PARENT_NAMES_KEY, PARENT_NAMES_MAX, parentNamesFrom, type ParentNames, type ParentNamesAs } from '@/lib/parent-names';
 import { nameStyleDraftPatch } from '@/lib/name-style-save';
 import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
 import { splitStoredName } from '@/lib/details-your-event';
@@ -339,6 +341,62 @@ export function OneNameEditor({ eventId, initial }: { eventId: string; initial: 
         />
       </label>
       <AutoDraft watch={name} pending={pending} error={error} onSave={save} />
+    </section>
+  );
+}
+
+/**
+ * 👪 PARENTS — the names on a christening's invitation (owner 2 Jan 2027). Optional and typed: no guest, no host, no access.
+ * One choice for the whole part, Parents or Guardians. A DRAFT like the Name above it; emptied boxes take the part off.
+ */
+export function ParentNamesEditor({ eventId, saved }: { eventId: string; saved: ParentNames | null }) {
+  const [as, setAs] = useState<ParentNamesAs>(saved?.as ?? 'parents');
+  const [names, setNames] = useState<string[]>(() => [...(saved?.names ?? []), '', ''].slice(0, Math.max(2, saved?.names.length ?? 0)));
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const save = () => {
+    setError(null);
+    start(async () => {
+      try {
+        const refused = await draftFacts(eventId, { print_details: { [PARENT_NAMES_KEY]: parentNamesFrom({ as, names }) } });
+        if (refused) setError(refused);
+      } catch {
+        setError('That did not save. Nothing changed — please try again.');
+      }
+    });
+  };
+  const one = as === 'guardians' ? 'Guardian' : 'Parent';
+  return (
+    <section data-parent-names={as} className="flex flex-col gap-3 border-t border-ink/10 pt-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-[13px] font-semibold text-ink">On the invitation</span>
+        <PickMenu
+          label="Parents or guardians"
+          value={as}
+          options={[
+            { key: 'parents', label: 'Parents' },
+            { key: 'guardians', label: 'Guardians' },
+          ]}
+          onPick={(key) => setAs(key === 'guardians' ? 'guardians' : 'parents')}
+          dataAttr="data-parent-names-pick"
+        />
+      </div>
+      {names.map((name, i) => (
+        <input
+          key={i}
+          value={name}
+          onChange={(e) => setNames(names.map((n, j) => (j === i ? e.target.value : n)))}
+          maxLength={PARENT_NAME_MAX_LENGTH}
+          autoCapitalize="words"
+          placeholder={`${one}’s full name (optional)`}
+          aria-label={`${one} ${i + 1}, full name`}
+          className="min-h-11 rounded-md border border-ink/15 bg-raised px-3 text-[16px] text-ink"
+        />
+      ))}
+      {names.length < PARENT_NAMES_MAX ? (
+        <ActionButton type="button" tone="neutral" icon={Plus} label="Add a name" onClick={() => setNames([...names, ''])} className="self-start" />
+      ) : null}
+      <AutoDraft watch={JSON.stringify([as, names])} pending={pending} error={error} onSave={save} />
     </section>
   );
 }

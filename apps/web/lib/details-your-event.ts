@@ -46,6 +46,11 @@ export function parentsOffered(kind: Pick<YourEventKind, 'offeredRoles'>): boole
   return kind.offeredRoles.some((r) => entourageGroupOfRole(r) === 'parents');
 }
 
+/** A Ninong and a Ninang and no parent role of its own (a christening, never a wedding): the parents are typed names (`lib/parent-names.ts`). */
+export function parentNamesOffered(kind: Pick<YourEventKind, 'offeredRoles'>): boolean {
+  return !parentsOffered(kind) && kind.offeredRoles.some((r) => r === 'ninong' || r === 'ninang');
+}
+
 /** Does the event's role set offer any role the entourage prints? */
 export function marchOffered(kind: Pick<YourEventKind, 'offeredRoles'>): boolean {
   const printed = new Set<string>(ENTOURAGE_ROLES);

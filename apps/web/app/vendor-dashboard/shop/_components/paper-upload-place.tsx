@@ -23,6 +23,7 @@ import {
   paperStanding,
   renewalButtonLabel,
   renewalCountLine,
+  renewalEndedOn,
   renewalReadyToSend,
   type RenewalSlotKey,
 } from '@/lib/papers-renewal';
@@ -611,12 +612,14 @@ export function PaperUploadPlace({
           const mainTin = branch && row.slot === 'bir_2303' && st.kind === 'in' ? mainShopTinLine(payload.docMap, 'shop') : null;
           // 🗓 Last year's permit, taken in January: the shop reads when the new one is due. Asked before one is sent, too.
           const filedPermit = row.slot === 'mayors_permit' && st.isIn ? permitOnFile(s) : null;
+          // A renewal that asks for the one after it (sent back or not) isn't answered by last year's.
+          const asksForNew = renewalEndedOn(payload.docMap[row.slot]) !== null;
           const lastYears =
             filedPermit && lastYearsPermitTaken(filedPermit.endsOn, { sentOn: filedPermit.sentOn ?? today, today })
               ? branch
                 ? LAST_YEARS_PERMIT.until
                 : LAST_YEARS_PERMIT.shop
-              : row.slot === 'mayors_permit' && !st.isIn && !standing && !locked && lastYearsPermitMonth(today)
+              : row.slot === 'mayors_permit' && !st.isIn && !standing && !asksForNew && !locked && lastYearsPermitMonth(today)
                 ? LAST_YEARS_PERMIT.until
                 : null;
           const tip =

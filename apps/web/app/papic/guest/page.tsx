@@ -1,4 +1,4 @@
-import { storyExampleFor } from '@/lib/kwento-invite';
+import { hostsSaidFor, storyExampleFor } from '@/lib/kwento-invite';
 import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
 import { papicOwnerTag } from '@/lib/papic-upload/owner-tag.server';
 import { readPoolSoftStopPct } from '@/lib/papic-event-pool';
@@ -524,6 +524,7 @@ export default async function PapicGuestPage({
       faceTaggingWish={faceTaggingWish}
       canKwento={canKwento}
       storyExample={storyExampleFor(storyWords)}
+      hostsSaid={hostsSaidFor(storyWords)}
       capApplies={quota.capApplies}
       poolLow={quota.poolLow}
       poolEmpty={quota.poolEmpty}

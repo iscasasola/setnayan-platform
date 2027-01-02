@@ -74,6 +74,8 @@ export async function PrivateLanding({
       hubTheme={hubLook.theme}
       hideWatermark={proWatermarkHidden}
       setnayanMark={setnayanMark}
+      /* 🕊 "See you soon." is never said beside the name of the one who died. */
+      closingDayOver={words.solemn}
     >
       <div className="space-y-8 text-center">
         <div className="flex justify-center">
@@ -113,7 +115,7 @@ export async function PrivateLanding({
               ? 'The hosts have invited you.'
               : waitingRequest
               ? 'A request for you to join is waiting for the hosts to answer.'
-              : 'If you should have access, please ask your hosts to add you to the guest list.'}
+              : `If you should have access, please ask ${words.solemn ? words.theOrganizer : 'your hosts'} to add you to the guest list.`}
           </p>
           {invited ? (
             <p className="text-sm">

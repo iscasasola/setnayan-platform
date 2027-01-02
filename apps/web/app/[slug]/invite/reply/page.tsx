@@ -247,7 +247,8 @@ async function inviteReplyPage({ params, searchParams }: Props) {
      unmoved, so its history and the guards that read it stay true.) */
   // The look the guest layout already asked for on this request (`cache()`d) —
   // best-effort, like the layout's own: unread, the fallback is the house door.
-  const loadingLook = await loadGuestLook(slug).catch(() => null);
+  // …and whether this is a wake, which invites nobody: the door must not say it first and take it back (`cache()`d).
+  const [loadingLook, doorWords] = await Promise.all([loadGuestLook(slug).catch(() => null), eventWordsFor(event.event_type as string)]);
   const InviteReplyBody = async () => {
   const [words, faceTagging, supabase, hub, seats, animationOwned, replyStyle, replyChapters, song] = await Promise.all([
     eventWordsFor(event.event_type as string),
@@ -426,7 +427,8 @@ async function inviteReplyPage({ params, searchParams }: Props) {
       {hub.ground}
       <DoorShell
         brand="foot"
-        eyebrow="You’re invited"
+        /* 🕊 A wake invites nobody — the cover withholds these words too (`mastheadEyebrow`). */
+        eyebrow={words.solemn ? null : 'You’re invited'}
         title={(event.display_name as string | null) || guestName || 'Your invitation'}
         /* 🔤 The couple's names — they wear the Names font where one was chosen. (A guest's own name is not theirs.) */
         titleIsNames={Boolean(event.display_name)}
@@ -601,7 +603,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
         <ArrivalLoading
           look={loadingLook}
           door={{
-            eyebrow: 'You’re invited',
+            eyebrow: doorWords.solemn ? null : 'You’re invited',
             title: (event.display_name as string | null) ?? '',
             titleIsNames: Boolean(event.display_name),
             // The same words the page writes. (On the Maker's canvas the page

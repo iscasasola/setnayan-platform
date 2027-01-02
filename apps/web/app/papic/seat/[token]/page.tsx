@@ -215,6 +215,7 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
     fetchPauseState(admin, seat.event_id as string),
     cameraPhotoMoments(admin, seat.event_id as string),
   ]);
+  const { solemn } = await eventWordsForEvent(seat.event_id as string);
   const seatChallenges = board.measured ? { missions: board.missions, paused: isPaused(pause) } : null;
 
   return (
@@ -224,6 +225,7 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
         embedded={false}
         guestName=""
         eventName={eventName}
+        solemn={solemn}
         eventId={(seat.event_id as string) ?? ''}
         /* A seat's shots carry the seat token (the seat lane), never a guest's owner tag. */
         uploadOwner={null}

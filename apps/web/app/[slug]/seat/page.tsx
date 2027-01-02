@@ -186,7 +186,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
   const owns = await ownsAhead;
   if (!owns) {
     return (
-      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
+      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} eventType={event.event_type}>
         <PromptCard
           title={`No seat pass for this ${noun} yet`}
           body={`The host hasn’t added the Custom QR seat pass for this ${noun}. You’ll find your table on the printed seating signs at the venue.`}
@@ -229,7 +229,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     // moment it was replaced, and only the current QR gets you in.
     if (!guestRow && !tableRow) {
       return (
-        <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
+        <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} eventType={event.event_type}>
           <PromptCard
             title="This QR code isn’t active"
             body="It may have been replaced with a new one. If it’s a guest’s personal QR, ask the guest for their current QR — hosts can also reprint it from their dashboard. At the door, the check-in desk can always find guests by name."
@@ -260,7 +260,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     if (tablesFailed) return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
     if (!(await publishedAhead) || !seatedAhead) {
       return (
-        <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
+        <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} eventType={event.event_type}>
           <SeatsShowOnTheDay eventDate={knownEventDay(event.event_date, event.event_date_precision)} />
         </SeatPassShell>
       );
@@ -289,7 +289,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
   const session = await sessionAhead;
   if (!session || session.event_id !== event.event_id) {
     return (
-      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
+      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} eventType={event.event_type}>
         <PromptCard
           title="Open this from your invitation"
           body="Your seat pass is part of your personal invitation. Open your invitation link (or scan your personal QR), then tap your seat pass."
@@ -323,7 +323,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
 
   if (!guestRow) {
     return (
-      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
+      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} eventType={event.event_type}>
         <PromptCard
           title="Open this from your invitation"
           body="Your seat pass is part of your personal invitation. Open your invitation link (or scan your personal QR), then tap your seat pass."
@@ -422,7 +422,7 @@ function SeatCouldNotLoad({
   slug,
   roomLinks,
 }: {
-  event: { event_id?: string | null; display_name: string; event_date: string | null; event_date_precision?: string | null };
+  event: { event_id?: string | null; display_name: string; event_date: string | null; event_date_precision?: string | null; event_type: string | null };
   slug: string;
   roomLinks: React.ComponentProps<typeof SeatPassShell>['roomLinks'];
 }) {
@@ -432,7 +432,7 @@ function SeatCouldNotLoad({
       roomLinks={roomLinks}
       displayName={event.display_name}
       slug={slug}
-      eventDate={theDayFor(event)}
+      eventDate={theDayFor(event)} eventType={event.event_type}
     >
       <PromptCard
         title="We couldn't load your seat pass"
@@ -521,7 +521,7 @@ async function PersonalPass({
     // 🪑 The one waiting state, for a named guest too (owner 2026-10-11) — this branch had a card of its own, with
     // no word that an event with no date has no day yet.
     return (
-      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} notComing={guest.rsvp_status === 'declined'}>
+      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} eventType={event.event_type} notComing={guest.rsvp_status === 'declined'}>
         <SeatsShowOnTheDay eventDate={knownEventDay(event.event_date, event.event_date_precision)} />
       </SeatPassShell>
     );
@@ -536,7 +536,7 @@ async function PersonalPass({
 
   if (tables.length === 0) {
     return (
-      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} notComing={guest.rsvp_status === 'declined'}>
+      <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} eventType={event.event_type} notComing={guest.rsvp_status === 'declined'}>
         <PromptCard
           title="The floor plan is on its way"
           body={`${words.TheHost} is still arranging the venue layout. Check back closer to the day — your seat pass will appear here.`}
@@ -546,7 +546,7 @@ async function PersonalPass({
   }
 
   return (
-    <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} notComing={guest.rsvp_status === 'declined'} pulseGuest={{ eventId: event.event_id, guestId: guest.guest_id }}>
+    <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} eventType={event.event_type} notComing={guest.rsvp_status === 'declined'} pulseGuest={{ eventId: event.event_id, guestId: guest.guest_id }}>
       <div className="space-y-6">
         <ArrivalBloom
           firstName={firstName}
@@ -685,7 +685,7 @@ function PublicTableView({
   const mono = resolveMonogram(event);
 
   return (
-    <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} avatarHref={guestAvatarsEnabled() ? `/${slug}/avatar` : null}>
+    <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} eventType={event.event_type} avatarHref={guestAvatarsEnabled() ? `/${slug}/avatar` : null}>
       <div className="space-y-6">
         <div className="flex flex-col items-center gap-3 text-center">
           <EventMonogramBadge
@@ -784,11 +784,12 @@ function EventMonogramBadge({
 // [slug] page, mirroring find-my-table's Shell to stay decoupled).
 // ─────────────────────────────────────────────────────────────────────────
 
-function SeatPassShell({
+async function SeatPassShell({
   eventId = null,
   displayName,
   slug,
   eventDate,
+  eventType,
   roomLinks,
   avatarHref = null,
   pulseGuest = null,
@@ -801,6 +802,8 @@ function SeatPassShell({
   slug: string;
   /** ⏱ The Day's two instants from the one clock (`theDayFor(event)`) — the live re-draw runs while The Day is open. */
   eventDate: TheDayWhen;
+  /** 🕊 A wake never says "See you soon." beside the name of the one who died. */
+  eventType: string | null;
   /** The seated guest, when this state shows their pass — their own arrival re-draws it (live-day polling). */
   pulseGuest?: { eventId: string; guestId: string } | null;
   /** This guest said they cannot come — "See you soon." is not said to them. */
@@ -816,6 +819,7 @@ function SeatPassShell({
   children: React.ReactNode;
 }) {
   const dayOver = theDayIsOverAt(eventDate);
+  const { solemn } = await eventWordsFor(eventType);
   return (
     <main className="min-h-dvh bg-cream text-ink">
       {/* Day-of: when a coordinator reseats a guest during the reception, poll for
@@ -837,7 +841,7 @@ function SeatPassShell({
       <footer className="border-t border-ink/10 px-4 py-8 text-center">
         {/* 🕯 "See you soon." is a promise of a day still ahead — hidden once The Day has closed (owner 20 Dec 2026:
             "hide it"), and never said to a guest who is not coming. */}
-        {dayOver || notComing ? null : <p className="font-serif text-lg italic text-terracotta-700">See you soon.</p>}
+        {dayOver || notComing || solemn ? null : <p className="font-serif text-lg italic text-terracotta-700">See you soon.</p>}
         <EventSetnayanMarkLine eventId={eventId} className={`${dayOver || notComing ? '' : 'mt-3 '}text-xs text-ink/70`} />
       </footer>
       {avatarHref ? (

@@ -103,7 +103,7 @@ test('2 · "See you soon." is not said to a guest who declined; the couple’s o
   const pass = read('../seat/page.tsx');
   const personal = pass.slice(pass.indexOf('async function PersonalPass('), pass.indexOf('async function ', pass.indexOf('async function PersonalPass(') + 10));
   assert.equal(personal.match(/<SeatPassShell /g)?.length, personal.match(/notComing=\{guest\.rsvp_status === 'declined'\}/g)?.length);
-  assert.match(pass, /\{dayOver \|\| notComing \? null : <p [^>]*>See you soon\.<\/p>\}/);
+  assert.match(pass, /\{dayOver \|\| notComing \|\| solemn \? null : <p [^>]*>See you soon\.<\/p>\}/);
 });
 
 test('3 · the gallery lines say "event"; a funeral keeps "gathering"', async () => {

@@ -151,7 +151,8 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
   */
   const profile = await resolveProfileByEvent(event.event_id);
   // 🕯 A wake's role-holders are its pallbearers (`entourageWord`, keyed on the solemn register).
-  const word = entourageWord(profile.terminology.register === 'solemn');
+  const solemn = profile.terminology.register === 'solemn';
+  const word = entourageWord(solemn);
   if (!surfaceEnabled(profile, 'website')) {
     notFound();
   }
@@ -258,7 +259,9 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink/65">
           {!hasEntourage
             ? dayOver
-              ? `For invited guests: everyone who said yes to ${name}.`
+              ? `For invited guests: everyone who said yes${solemn ? '' : ` to ${name}`}.`
+              : solemn
+              ? 'For invited guests: everyone who is coming.'
               : `For invited guests: everyone coming to ${name}.`
             : dayOver
             ? `The people who stood with ${name}, and — for invited guests — everyone else who said yes.`

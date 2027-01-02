@@ -250,6 +250,8 @@ type Props = {
   storyExample?: StoryExample;
   /** 🏢 "the hosts" when the event's name is nobody's (`hostsSaidFor`); null = the name speaks for them. */
   hostsSaid?: string | null;
+  /** 🕊 A wake: the used-up camera thanks the guest quietly (`EventWords.solemn`). */
+  solemn?: boolean;
   /** Carried, never printed: no casual greetings on a guest's screen (owner, DECISION_LOG 2026-09-30). */
   guestName: string;
   eventName: string;
@@ -501,6 +503,7 @@ export function PapicGuestCapture({
   canKwento = false,
   storyExample = 'dance',
   hostsSaid = null,
+  solemn = false,
   capApplies: capAppliesAtOpen,
   poolLow: poolLowAtOpen = false,
   poolEmpty: poolEmptyAtOpen = false,
@@ -2737,9 +2740,9 @@ export function PapicGuestCapture({
             ) : (
               <>
                 <Check aria-hidden className="h-8 w-8 text-cream" strokeWidth={2} />
-                <p className="text-base font-semibold">That&rsquo;s all {formatCount(total)} photos!</p>
+                <p className="text-base font-semibold">{solemn ? <>That&rsquo;s all {formatCount(total)} photos.</> : <>That&rsquo;s all {formatCount(total)} photos!</>}</p>
                 <p className="text-sm text-cream/70">
-                  Thank you for helping capture {eventName}. They’ll treasure these.
+                  {solemn ? 'Thank you for your photos. The family will keep them.' : `Thank you for helping capture ${eventName}. They’ll treasure these.`}
                 </p>
                 {/* THE ONE SENTENCE OF DIFFERENCE (S4, per owner ruling relayed
                     2026-08-30): a ceiling the COUPLE set has a remedy the
@@ -2973,7 +2976,7 @@ export function PapicGuestCapture({
             shutter would be — the caption no longer repeats it. First open: how the shutter works, for 6 s. */}
         {exhausted && (poolEmpty || notOpened) ? null : (
           <p className="pc-hint" aria-live="polite" style={{ opacity: exhausted || (hintOn && !recording && !live && !tagging) ? 1 : 0 }}>
-            {exhausted ? 'Your camera is all used up — enjoy the event.' : seat ? 'Tap for a photo · hold for a clip · double-tap the view to flip' : '\u00a0'}
+            {exhausted ? (solemn ? 'Your camera is all used up.' : 'Your camera is all used up — enjoy the event.') : seat ? 'Tap for a photo · hold for a clip · double-tap the view to flip' : '\u00a0'}
           </p>
         )}
       </div>

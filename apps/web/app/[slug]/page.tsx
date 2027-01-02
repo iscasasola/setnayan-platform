@@ -354,12 +354,13 @@ async function invitationMetadata({ params, searchParams }: Props) {
       ? await readStoryShareState(event.event_id)
       : { versionAt: null, published: false };
   const preview = linkPreviewFor(visibility, shareState.published);
+  const words = await eventWordsFor(event.event_type);
   if (!preview.namesTheCouple) {
     return {
       // The event type's own word, capitalised — "Wedding invitation" on a
     // wedding (byte-identical), "Birthday invitation" on a birthday. Was a
     // two-way patch that flattened all 15 other types to "Event".
-    title: `${(await eventWordsFor(event.event_type)).eventWord.replace(/^./, (c) => c.toUpperCase())} invitation`,
+    title: `${words.eventWord.replace(/^./, (c) => c.toUpperCase())}${words.solemn ? '' : ' invitation'}`,
       robots: { index: false, follow: false },
     };
   }
@@ -421,7 +422,7 @@ async function invitationMetadata({ params, searchParams }: Props) {
     }),
   );
   const dateSaid = eventDateWords(event.event_date, event.event_date_precision);
-  const description = `You're invited — ${event.display_name}${
+  const description = `${words.solemn ? '' : "You're invited — "}${event.display_name}${
     dateSaid ? `, ${dateSaid}` : ''
   }. RSVP on Setnayan.`;
   // 🖼 The Maker's "Preview the whole stage" tab names itself, so a couple with

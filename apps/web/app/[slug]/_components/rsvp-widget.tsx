@@ -247,7 +247,7 @@ export function RsvpWidget({
     [...answersByChapter.values()].some((a) => a === 'no') &&
     [...answersByChapter.values()].some((a) => a === 'yes');
   const shownAnswer = comingToSome ? 'declined' : guest.rsvp_status;
-  const chapterList = inviteChapters.length > 0 ? <RsvpChapterList chapters={inviteChapters} answers={answersByChapter} /> : null;
+  const chapterList = inviteChapters.length > 0 ? <RsvpChapterList chapters={inviteChapters} answers={answersByChapter} solemn={words.solemn} /> : null;
 
   // The answer is on record and only details are missing → ask ONLY those.
   if (gate && gate.missing.length > 0 && !gate.missing.includes('attending') && !replyLocked) {
@@ -337,6 +337,7 @@ export function RsvpWidget({
   const goingPick =
     replyLocked || inviteChapters.length < 2 ? null : (
       <RsvpGoingPick
+        solemn={words.solemn}
         chapters={inviteChapters}
         answers={answersByChapter}
         className={revealAll ? '' : 'attending-reveal '}

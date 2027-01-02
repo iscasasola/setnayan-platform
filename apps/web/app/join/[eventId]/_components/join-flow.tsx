@@ -77,13 +77,6 @@ export async function JoinFlow({
   brand?: 'top' | 'foot';
 }) {
   const eventId = event.event_id;
-  // JoinShell wants a non-null display_name; coerce once (renders nothing if blank).
-  const shellEvent = {
-    display_name: event.display_name ?? '',
-    event_date: event.event_date,
-    event_date_precision: event.event_date_precision,
-    venue_name: event.venue_name,
-  };
   // 🔒 NO ROLE IS OFFERED ON THIS DOOR (owner-locked 2026-06-25, built
   // 2026-09-10): role is the HOST's field. A matched guest inherits the role the
   // couple assigned; an unlisted one joins as `guest` and the couple refines it.
@@ -106,6 +99,14 @@ export async function JoinFlow({
   // 🔑 A RESOLVER THAT IS CALLED IS NOT A RESOLVER THAT CAN ANSWER — the guard
   // written for this counted the CALL, and the call was there the whole time.
   const w = await eventWordsForEvent(eventId);
+  // JoinShell wants a non-null display_name; coerce once (renders nothing if blank).
+  const shellEvent = {
+    display_name: event.display_name ?? '',
+    event_date: event.event_date,
+    event_date_precision: event.event_date_precision,
+    venue_name: event.venue_name,
+    solemn: w.solemn,
+  };
   const loginHref = `/login?next=${encodeURIComponent(returnPath)}`;
   const signupHref = `/signup?next=${encodeURIComponent(returnPath)}`;
 

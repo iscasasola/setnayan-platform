@@ -234,7 +234,7 @@ export default async function WelcomePage({ params, searchParams }: Props) {
     <DoorShell
       brand="foot"
       skin={hubDoorSkin(doorMarkFor(event as unknown as InviteLookEvent))}
-      eyebrow={dayOver ? null : 'You’re invited'}
+      eyebrow={dayOver || words.solemn ? null : 'You’re invited'}
       title={formalName ?? `You are the +1 of ${primaryName}`}
       sub={<>{dayOver ? `${primaryName} brought you as their guest.` : `${primaryName} is bringing you as their guest.`}</>}
       /* 📅 No date yet → the name alone, never "Marco & Marga · " with nothing after the dot. */

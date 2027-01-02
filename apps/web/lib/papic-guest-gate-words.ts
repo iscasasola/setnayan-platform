@@ -35,7 +35,7 @@ export function guestGateWords(
   }
   return {
     title: 'Guest cameras have closed',
-    sub: `Thanks for shooting at ${eventName} — the cameras are closed now. Your photos are still in your Memories.`,
+    sub: 'Thank you for your photos — the cameras are closed now. Your photos are still in your Memories.',
   };
 }
 
@@ -53,7 +53,7 @@ export function seatGateWords(
   if (state === 'not_started') {
     return {
       title: 'This camera isn’t open yet',
-      sub: `Your camera for ${eventName} switches on ${formatPapicDayInWords(validFrom) ?? 'the day it opens'}. Come back then and shoot away.`,
+      sub: `Your camera for ${eventName} switches on ${formatPapicDayInWords(validFrom) ?? 'the day it opens'}. Come back then.`,
     };
   }
   if (state === 'put_away') {
@@ -64,6 +64,6 @@ export function seatGateWords(
   }
   return {
     title: 'This camera has closed',
-    sub: `Thanks for shooting at ${eventName} — this camera is closed now. Every photo it sent is in Memories.`,
+    sub: 'Thank you for your photos — this camera is closed now. Every photo it sent is in Memories.',
   };
 }

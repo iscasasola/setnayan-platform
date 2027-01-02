@@ -1,6 +1,8 @@
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientOfThisShop } from '@/lib/vendor-role';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { blockRelevance } from '@/lib/vendor-timeline';
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
@@ -45,6 +47,13 @@ const VTIMEZONE = [
 
 type Params = { params: Promise<{ eventId: string }> };
 
+const NOT_GIVEN_NO_FILE = 'This client wasn’t given to you, so no file was made.';
+
+/** Why there is no file, in words the browser shows. */
+function fileNotMade(words: string, status: 403 | 503): NextResponse {
+  return new NextResponse(words, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
 export async function GET(req: Request, { params }: Params) {
   const { eventId } = await params;
   const supabase = await createClient();
@@ -52,14 +61,16 @@ export async function GET(req: Request, { params }: Params) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new NextResponse('Unauthorized', { status: 401 });
+  // 🔑 Asked of the shop they stand in, before the fee: a teammate's client gives neither its timeline nor its amount.
+  const shop = await fetchOwnVendorProfile(supabase, user.id);
+  const door = shop ? await clientOfThisShop(supabase, user.id, shop.vendor_profile_id, eventId) : 'open';
+  if (door === 'unread') return fileNotMade('We couldn’t load this just now, so no file was made. Please try again.', 503);
+  if (door === 'not_theirs') return fileNotMade(NOT_GIVEN_NO_FILE, 403);
   // The booking fee unlocks the event (owner, 2026-09-20). Hiding the link is not a gate: the timeline is an operating
   // detail, so a booked shop with its fee unsettled gets the fee's words, never the file.
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) {
-    return new NextResponse(feeBlocked, {
-      status: 403,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
-    });
+    return fileNotMade(feeBlocked, 403);
   }
 
   const { data, error } = await supabase
@@ -70,10 +81,7 @@ export async function GET(req: Request, { params }: Params) {
     .order('start_at', { ascending: true });
   // A refused or failed read is not "this event has no timeline" — say it, never the 404 an empty one gets.
   if (error) {
-    return new NextResponse('The timeline could not be read just now, so no file was made. Please try again.', {
-      status: 503,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
-    });
+    return fileNotMade('The timeline could not be read just now, so no file was made. Please try again.', 503);
   }
 
   // `time_tba` travels so a Time-TBA chapter is written as an all-day item, never at 12:00 AM (lib/supplier-timeline-ics.ts).
@@ -86,10 +94,7 @@ export async function GET(req: Request, { params }: Params) {
       p_event_id: eventId,
     });
     if (briefError?.message === NOT_YOUR_CLIENT) {
-      return new NextResponse('This client wasn’t given to you, so no file was made.', {
-        status: 403,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
-      });
+      return fileNotMade(NOT_GIVEN_NO_FILE, 403);
     }
     if (briefError) console.error('[calendar.ics] brief refused; writing the whole timeline:', briefError.message);
     const categories = ((brief as { booked_categories?: string[] } | null)?.booked_categories ??

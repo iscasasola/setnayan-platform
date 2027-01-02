@@ -3691,7 +3691,7 @@ async function VendorCompletionCard({
           <Clock3 aria-hidden className="h-5 w-5 shrink-0 text-ink/40" strokeWidth={1.75} />
           <span className="text-ink/75">
             <span className="font-medium text-ink">Service complete comes after the {eventWord}.</span>{' '}
-            {SUPPLIER_COMPLETION_WORDS.before_day}
+            {mayMark ? SUPPLIER_COMPLETION_WORDS.before_day : WHO_MARKS_IT}
           </span>
         </div>
       ) : (

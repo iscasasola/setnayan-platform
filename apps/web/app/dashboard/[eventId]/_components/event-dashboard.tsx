@@ -66,8 +66,7 @@ import {
   scheduleBlockLabelFor,
   type ScheduleBlockRow,
 } from '@/lib/schedule';
-import { chaptersStillToRun } from '@/lib/run-of-show';
-import { EVERY_MOMENT_DONE } from './day-of-mode/banner';
+import { EVERY_MOMENT_DONE, chaptersStillToRun } from '@/lib/run-of-show';
 import { blocksWithAClock } from '@/lib/supplier-schedule';
 import { isTimeTba, TIME_TBA } from '@/lib/schedule-chapters';
 import { isSetnayanAiActiveForEvent, setnayanAiOffered } from '@/lib/setnayan-ai';

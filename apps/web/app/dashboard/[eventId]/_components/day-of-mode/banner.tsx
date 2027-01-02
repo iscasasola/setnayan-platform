@@ -4,6 +4,7 @@ import type { RunOfShowDraw } from '@/app/_components/run-of-show-header';
 import { useEffect, useMemo, useState } from 'react';
 import { Notice } from '@/app/_components/notices/notices';
 import { formatRelativeMs } from '@/lib/day-of-mode';
+import { EVERY_MOMENT_DONE } from '@/lib/run-of-show';
 import { venueNowMs } from '@/lib/schedule';
 import { todayInManila } from '@/lib/schedule-shift-notice';
 import { isTimeTba } from '@/lib/schedule-chapters';
@@ -25,9 +26,6 @@ type Props = {
   failed?: boolean;
   started?: RunOfShowDraw | null;
 };
-
-/** The Schedule strip's own words, when every part has run. */
-export const EVERY_MOMENT_DONE = 'Every moment is done.';
 
 type Position = {
   current: Block | null;

@@ -83,8 +83,8 @@ function input(c: Partial<CardForQuoteInput> = {}): CardForQuoteInput {
   };
 }
 
-const run = (cards: CardForQuoteInput[], over: Partial<{ pax: number; hours: number; eventDate: string | null }> = {}) =>
-  quoteFromServiceCards({ cards, pax: 200, hours: 8, eventDate: EVENT, now: NOW, ...over });
+const run = (cards: CardForQuoteInput[], over: Partial<{ pax: number; hours: number; eventDate: string | null; eventDatePrecision: string | null }> = {}) =>
+  quoteFromServiceCards({ cards, pax: 200, hours: 8, eventDate: EVENT, eventDatePrecision: 'day', now: NOW, ...over });
 
 /** Price a seeded line exactly the way the builder does (through the shared resolver). */
 const linePhp = (l: { basis: string; free: boolean; flatPhp: number; ratePhp: number; minPax: number; basePhp: number; inclHours: number; extraPhp: number }, pax = 200, hours = 8) =>
@@ -378,4 +378,43 @@ test('7e · the schedule and terms come only from a card that has them; otherwis
   assert.equal(withRows.terms, 'Reservation non-refundable');
   assert.equal(withRows.title, 'Live band');
   // sabotage: return `schedule: seed.schedule?.manual ?? []` → RED on `none`
+});
+
+test('📅 a month is not a day: no rung is applied, the supplier is told, the other discount still comes in, and the last-minute line stays', () => {
+  const promo = { vendor_service_id: 'svc_live_band', discount_type: 'promo' as const, rate: 2000, unit: 'php' as const, min_lead_months: null, expires_at: null, conditions_md: null, sort_order: 9 };
+  const month = run([input({ discounts: [...earlyBooking, promo] })], { eventDatePrecision: 'month' });
+  assert.equal(month.discount?.php, 2000);
+  assert.deepEqual(month.warnings.filter((w) => w.kind === 'day_not_picked').length, 1);
+  const day = run([input({ discounts: [...earlyBooking, promo] })]);
+  assert.ok((day.discount?.php ?? 0) > 2000);
+  assert.equal(day.warnings.some((w) => w.kind === 'day_not_picked'), false);
+});
+
+test('📅 the last-minute charge waits for the exact day and the shop is told; only a card that has one says so', () => {
+  const late = { ...input({}), card: { ...input({}).card, last_minute_end_months: 600, last_minute_surcharge_pct: 10 } };
+  const plain = { ...input({}), card: { ...input({}).card, last_minute_end_months: null, last_minute_surcharge_pct: null } };
+  const charge = (s: ReturnType<typeof run>) => s.lines.filter((l) => /Last-minute/.test(l.label)).length;
+  const kinds = (s: ReturnType<typeof run>) => s.warnings.map((w) => w.kind);
+  for (const over of [{ eventDatePrecision: 'month' }, { eventDate: null, eventDatePrecision: null }]) {
+    assert.equal(charge(run([late], over)), 0);
+    assert.ok(kinds(run([late], over)).includes('last_minute_waits'));
+    assert.equal(kinds(run([plain], over)).includes('last_minute_waits'), false);
+  }
+  // the day is picked: the next seed reads it, as its own line, and says so
+  assert.equal(charge(run([late])), 1);
+  assert.ok(kinds(run([late])).includes('last_minute'));
+  assert.equal(kinds(run([late])).includes('last_minute_waits'), false);
+});
+
+test('📅 "recommends N months" from a month: only when even its last day is too near', () => {
+  const now = new Date('2027-01-02T04:00:00Z');
+  const seedFor = (months: number, over: object) =>
+    quoteFromServiceCards({ cards: [{ ...input({}), card: { ...input({}).card, recommended_lead_time_months: months } }], pax: 200, hours: 8, eventDate: '2027-03-01', eventDatePrecision: 'month', now, ...over }).warnings.filter((w) => w.kind === 'lead_time');
+  const atMost = monthsUntil('2027-03-31', now)!;
+  assert.ok(monthsUntil('2027-03-01', now)! < atMost);
+  assert.deepEqual(seedFor(atMost, {}), [], 'the last of the month is far enough');
+  const [w] = seedFor(atMost + 1, {});
+  assert.ok(w?.kind === 'lead_time' && w.dayPicked === false && w.monthsAway === atMost);
+  assert.equal(seedFor(atMost, { eventDatePrecision: 'day' }).length, 1, 'the 1st, picked, is too near');
+  assert.deepEqual(seedFor(100, { eventDate: null, eventDatePrecision: null }), [], 'no date says nothing');
 });

@@ -25,6 +25,7 @@
  * Verified vendor's real name stays hidden until first reply.
  */
 
+import { knownEventDay, lastPossibleEventDay } from '@/lib/event-date-words';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { savedGoesFirst } from '@/lib/saved-first';
@@ -600,9 +601,12 @@ export async function searchCategoryVendors(input: {
   // No rows → dormant: every zone resolves to 'normal', nothing is filtered or
   // badged. The vendor's per-service END/surcharge is read later from
   // vendor_services.
-  const monthsRemaining = monthsToWedding(
-    (ev.event_date as string | null) ?? null,
-  );
+  // 📅 With a month or a year alone the LAST day it can still be is asked, so nobody is called last-minute, or left out,
+  // from a stand-in first day; the extra charge itself is named only for a picked day (owner 2 Jan 2027).
+  const eventDate = (ev.event_date as string | null) ?? null;
+  const eventPrecision = (ev.event_date_precision as string | null) ?? null;
+  const dayPicked = knownEventDay(eventDate, eventPrecision) != null;
+  const monthsRemaining = monthsToWedding(lastPossibleEventDay(eventDate, eventPrecision));
   const admin = createAdminClient();
   const leafStartByCanonical = new Map<string, number>();
   let groupStartMonths: number | null = null;
@@ -1066,7 +1070,7 @@ export async function searchCategoryVendors(input: {
           startMonths: start,
           endMonths: c.end,
         });
-        const pick = { zone, surchargePct: zone === 'last_minute' ? c.pct : null };
+        const pick = { zone, surchargePct: dayPicked && zone === 'last_minute' ? c.pct : null };
         if (!best || ZONE_RANK[zone] < ZONE_RANK[best.zone]) best = pick;
       }
       lmByVendor.set(id, best ?? { zone: 'normal', surchargePct: null });

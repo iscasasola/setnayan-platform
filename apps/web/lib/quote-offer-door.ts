@@ -32,6 +32,7 @@ import {
   hasFirstPayment,
   hasPrice,
   offerCandidatesFor,
+  offerStatus,
   priceWords,
   reaches,
   type Offer,
@@ -95,6 +96,32 @@ function whoAllows(o: Offer, cardId: string, input: QuoteOfferInput): boolean {
   if (!probe) return false;
   const best = pickBestDiscount([probe], 100, { eventDate: input.eventDate, now: input.now });
   return Boolean(best && best.savingsPhp > 0 && best.leadTier !== 'up-to' && !(best.eventWindow && !input.eventDate));
+}
+
+/** 📅 The words both sides read beside an offer that waits (owner 2 Jan 2027: "wait until the hosts pick the exact day"). */
+export const OFFER_WAITS_FOR_THE_DAY = 'This offer counts once the exact day is picked.';
+
+/** Does this offer count only for some event days ("Early bird", "Event date in a season")? */
+export const offerNeedsTheDay = (o: Pick<Offer, 'who'>): boolean => o.who === 'early_bird' || o.who === 'season';
+
+/** The day alone: may an event on this exact day have the offer? No day → no. Whether it still runs is not asked here. */
+export function theDayAllows(o: Offer, eventDay: string | null, now: Date): boolean {
+  if (!offerNeedsTheDay(o)) return true;
+  if (!eventDay) return false;
+  const today = now.toISOString().slice(0, 10);
+  return whoAllows({ ...o, reachesAll: true, isOn: true, untilDate: null }, '', { offers: [], lines: [], today, eventDate: eventDay, now });
+}
+
+/** The running offers that reach this quote and only wait for the exact day. */
+export function offersWaitingForTheDay(input: QuoteOfferInput): Offer[] {
+  if (input.eventDate) return [];
+  return input.offers.filter(
+    (o) =>
+      offerNeedsTheDay(o) &&
+      o.id !== input.alreadyInDiscount &&
+      reachedLines(o, input.lines).length > 0 &&
+      offerStatus(o, input.today).k === 'run',
+  );
 }
 
 /** The shop's offers that fit this quote, most pesos off first. */

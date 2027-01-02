@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/app/_components/info-tip';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { Check, Clock, FileText, Minus, RotateCw, UserRound } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -481,9 +482,13 @@ export function PaperUploadPlace({
           </p>
           <p className="text-sn-sm">We couldn&rsquo;t read papers just now. Nothing to upload again: press Read again in a few minutes.</p>
           {branch ? (
-            <p className="text-sn-sm">We take this branch&rsquo;s address from its permit, so its papers are sent once we can read them. Slide a file left to remove it.</p>
+            <div className="text-sn-sm">
+              This branch&rsquo;s papers are sent once we can read them. Slide a file left to remove it. <InfoTip label="" ariaLabel="Why this branch waits">We take a branch&rsquo;s address from its permit.</InfoTip>
+            </div>
           ) : (
-            <p className="text-sn-sm">Or tell us which paper each file is, and a person at Setnayan checks it. Only papers in your list below are sent. Slide a file left to remove it.</p>
+            <div className="text-sn-sm">
+              Or tell us which paper each file is, and a person checks it. Slide a file left to remove it. <InfoTip label="" ariaLabel="What gets sent">Only papers in your list below are sent.</InfoTip>
+            </div>
           )}
           <ul>
             {waiting.map((w) => (

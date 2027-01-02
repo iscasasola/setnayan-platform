@@ -12,6 +12,7 @@
  * when PR-3's (+) lands — see the PR body). Prices nothing itself: the preview is `offerVersion` → `offersForQuote`,
  * and the Apply is priced again on the server.
  */
+import { OFFER_WAITS_FOR_THE_DAY, offerNeedsTheDay } from '@/lib/quote-offer-door';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -37,6 +38,7 @@ function addDays(day: string, n: number): string {
 
 export function OfferDropCard({
   threadId,
+  eventDay = null,
   onClose,
   onDropped,
   seed,
@@ -45,6 +47,8 @@ export function OfferDropCard({
   startStep = 0,
 }: {
   threadId: string;
+  /** The exact day the page already read, or null. A shop cannot read the event row from the browser. */
+  eventDay?: string | null;
   onClose: () => void;
   onDropped?: () => void;
   /** The shop's offers already in hand (the dev lab) — skips the first fetch. */
@@ -85,7 +89,7 @@ export function OfferDropCard({
     );
   }
   // 🔒 Owner 13 Nov: "Grey out the offers that are worse instead. We do not hide them, we just cannot pick them."
-  const picks = dropPicks({ offers: read.data.map((o) => o.offer), quote: ctx?.quote ?? null, today, eventDate: ctx?.eventDate ?? null, now: new Date() });
+  const picks = dropPicks({ offers: read.data.map((o) => o.offer), quote: ctx?.quote ?? null, today, eventDate: ctx?.eventDate ?? eventDay, now: new Date() });
   const pickOf = (offerId: string) => picks.find((p) => p.offerId === offerId) ?? null;
   const chosenRow = read.data.find((o) => o.offer.id === pick) ?? null;
   const chosenPick = chosenRow ? pickOf(chosenRow.offer.id) : null;
@@ -105,7 +109,7 @@ export function OfferDropCard({
             options={read.data.map((o) => ({
               key: o.offer.id,
               label: `${o.offer.name.trim() || 'Your offer'} · ${priceWordsFor(o.offer)}`,
-              disabledNote: pickOf(o.offer.id)?.pickable ? undefined : 'Saves no more than the current quotation',
+              disabledNote: pickOf(o.offer.id)?.pickable ? undefined : pickOf(o.offer.id)?.waitsForTheDay ? 'Counts once the exact day is picked' : 'Saves no more than the current quotation',
             }))}
             onPick={(k) => {
               if (pickOf(k)?.pickable) setPick(k);
@@ -162,6 +166,7 @@ export function DroppedOfferCard({
   messageId,
   viewer,
   kicker,
+  eventDay = null,
   seed,
 }: {
   messageId: string;
@@ -169,6 +174,8 @@ export function DroppedOfferCard({
   viewer: 'couple' | 'supplier';
   /** "You · 14:02" / "Rosa · 14:02" — the stream's own sender line. */
   kicker: string;
+  /** The exact day the page already read, or null. A shop cannot read the event row from the browser. */
+  eventDay?: string | null;
   /** A read already in hand (the dev lab, a test) — skips the first fetch. */
   seed?: DroppedOffer;
 }) {
@@ -195,6 +202,7 @@ export function DroppedOfferCard({
     );
   }
   const d = read.data;
+  const day = d.eventDate ?? eventDay;
   const st = dropState({ markerPresent: d.markerPresent, offer: d.offer, goodUntil: d.goodUntil, today, appliedIn: d.appliedIn });
   const name = d.offer?.name.trim() || 'Your offer';
   const preview =
@@ -207,12 +215,14 @@ export function DroppedOfferCard({
           paymentSchedule: d.quote.schedule,
           paidSeqs: new Set(),
           today,
-          eventDate: d.eventDate,
+          eventDate: day,
           now: new Date(),
         })
       : null;
   // 🔒 Owner 13 Nov: the couple sees only an ACTIVE drop that saves MORE than the quote's current offer.
   if (viewer === 'couple' && !coupleSeesDrop(st, preview)) return null;
+  // 📅 An offer that depends on the event day: shown to both sides, applied once the hosts have picked the exact one.
+  const waitsForTheDay = st.k === 'open' && d.offer != null && !day && offerNeedsTheDay(d.offer);
   const reachedLabels = d.offer && d.quote ? reachedLines(d.quote.lines, d.offer, d.quote.cardIds).map((l) => String(l.label)) : [];
 
   const apply = async () => {
@@ -258,6 +268,7 @@ export function DroppedOfferCard({
             {offerTakesWords(preview.version.fit, reachedLabels)}
           </p>
         ) : null}
+        {waitsForTheDay ? <p className="text-sn-base text-ink/70" data-offer-card-waits="">{OFFER_WAITS_FOR_THE_DAY}</p> : null}
         {st.k === 'open' && d.goodUntil ? <p className="text-[13px] text-ink/60">{goodUntilWords(d.goodUntil, today)}</p> : null}
 
         {st.k === 'applied' ? (
@@ -274,10 +285,10 @@ export function DroppedOfferCard({
           <p role="status" className="text-[14px] text-ink/70">Kept in the chat · apply it any time{d.goodUntil ? ` until ${dayWords(d.goodUntil)}` : ''}</p>
         ) : (
           <>
-            {preview && !preview.ok ? <Problem text={preview.reason} /> : null}
+            {preview && !preview.ok && !waitsForTheDay ? <Problem text={preview.reason} /> : null}
             <EqualRow data="data-offer-card-actions">
               <ActionButton tone="neutral" icon={X} label="Not now" onClick={() => setLater(true)} />
-              <ActionButton tone="ok" main icon={Check} label={busy ? 'Applying…' : 'Apply to my quote'} disabled={busy || (preview != null && !preview.ok)} onClick={() => void apply()} />
+              <ActionButton tone="ok" main icon={Check} label={busy ? 'Applying…' : 'Apply to my quote'} disabled={busy || waitsForTheDay || (preview != null && !preview.ok)} onClick={() => void apply()} />
             </EqualRow>
           </>
         )}

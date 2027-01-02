@@ -42,7 +42,7 @@ test('"from ₱…" is the lowest price the page SHOWS, with that card’s best 
   assert.equal(line?.offer, '₱5,000 off · limited-time');
   assert.equal(sideCardPrice(rows, true, discounts), null, 'a hidden price showed');
   assert.equal(sideCardPrice([{ vendor_service_id: 'c', starting_price_php: null }], false, new Map()), null, 'an unset price became ₱0');
-  assert.match(PAGE, /price=\{sideCardPrice\(activeServices, hidePricesPublicly, discountsByService, \{ eventDate: coupleEventDate \}\)\}/);
+  assert.match(PAGE, /price=\{sideCardPrice\(activeServices, hidePricesPublicly, discountsByService, \{ eventDate: coupleEventDay, dayNotPicked \}\)\}/);
 });
 
 // Sabotage: show stars past the Free-tier gate / from the raw stat → red.

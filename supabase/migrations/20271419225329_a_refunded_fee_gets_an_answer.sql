@@ -33,7 +33,8 @@ AS $function$
   SELECT EXISTS (
     SELECT 1 FROM public.booking_fee_charges c JOIN public.event_vendors ev ON ev.vendor_id = c.event_vendor_id
      WHERE c.charge_id = p_charge_id AND c.booking_ended_at IS NULL AND c.carried_over_at IS NULL
-       AND ev.archived_at IS NULL AND ev.status IN ('contracted', 'deposit_paid', 'delivered', 'complete'));
+       AND (c.off_check_answer IS NOT DISTINCT FROM 'not_off'   -- Setnayan said the booking is not off
+            OR (ev.archived_at IS NULL AND ev.status IN ('contracted', 'deposit_paid', 'delivered', 'complete'))));
 $function$;
 
 
@@ -109,7 +110,9 @@ BEGIN
                     OR (v_charge.off_check_at IS NOT NULL AND v_charge.off_check_answer IS NULL AND v_charge.carried_over_at IS NULL))
                THEN 'pending' ELSE 'cancelled_unbilled' END;
   -- ⟵ GIVEN BACK: the whole fee was refunded and the booking goes on. Nothing is owed until an admin answers.
+  -- While "is the booking off?" is open the bill waits for that answer first, as today.
   v_waits := v_to = 'pending' AND public.booking_fee_booking_goes_on(p_charge_id)
+             AND (v_charge.off_check_at IS NULL OR v_charge.off_check_answer IS NOT NULL)
              AND EXISTS (SELECT 1 FROM public.orders o
                           WHERE o.service_key = 'vendor_booking_fee__' || p_charge_id::text AND o.status = 'refunded');
   IF v_waits THEN v_to := 'waived_import'; END IF;
@@ -300,6 +303,169 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.booking_fee_confirm_not_off(p_charge_id uuid, p_new_bill boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_shop UUID;
+  v_n    INTEGER;
+  v_ids  UUID[];
+  v_back UUID[];   -- ⟵ GIVEN BACK
+  v_r    INTEGER;
+  v_due  TIMESTAMPTZ := public.booking_fee_off_check_due();
+BEGIN
+  SELECT vendor_profile_id INTO v_shop FROM public.booking_fee_charges WHERE charge_id = p_charge_id;
+  IF NOT FOUND THEN RETURN jsonb_build_object('result', 'not_found'); END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_shop::text, 0));   -- as "Booking is off": the two answers stand in a row
+  SELECT array_agg(w.charge_id) INTO v_ids FROM public.booking_fee_waits_for_off(p_charge_id) w;
+  IF v_ids IS NULL THEN RETURN jsonb_build_object('result', 'not_waiting'); END IF;
+  IF EXISTS (SELECT 1 FROM unnest(v_ids) x WHERE public.booking_fee_money_was_sent(x)) THEN
+    RETURN jsonb_build_object('result', 'payment_being_checked');
+  END IF;
+  -- ⟵ GIVEN BACK: a fee whose whole payment was refunded is not due by this answer: "Forgive it" or "Bill it again" comes first.
+  IF NOT p_new_bill THEN
+    SELECT array_agg(x) FILTER (WHERE o.order_id IS NOT NULL), array_agg(x) FILTER (WHERE o.order_id IS NULL) INTO v_back, v_ids
+      FROM unnest(v_ids) x LEFT JOIN public.orders o ON o.service_key = 'vendor_booking_fee__' || x::text AND o.status = 'refunded';
+  END IF;
+  -- Every bill is asked first, so that one that can't be paid leaves all of them as they are.
+  IF EXISTS (SELECT 1 FROM public.orders o JOIN unnest(v_ids) x ON o.service_key = 'vendor_booking_fee__' || x::text
+              WHERE o.status IN ('refunded', 'cancelled')) AND NOT (p_new_bill AND EXISTS (
+       SELECT 1 FROM public.vendor_profiles v WHERE v.vendor_profile_id = v_shop AND v.user_id IS NOT NULL)) THEN
+    RETURN jsonb_build_object('result', 'order_closed');
+  END IF;
+  PERFORM public.booking_fee_bill_can_be_paid(x, p_new_bill) FROM unnest(v_ids) x;
+  UPDATE public.booking_fee_charges
+     SET off_check_answer = 'not_off', off_check_answered_at = NOW(), booking_ended_at = NULL, expires_at = v_due, updated_at = NOW()
+   WHERE charge_id = ANY (v_ids);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  UPDATE public.booking_fee_charges
+     SET off_check_answer = 'not_off', off_check_answered_at = NOW(), booking_ended_at = NULL, expires_at = NULL, status = 'waived_import',
+         given_back_at = NOW(), given_back_choice = NULL, given_back_choice_at = NULL, given_back_choice_by = NULL,
+         given_back_credit_centavos = 0, updated_at = NOW()
+   WHERE charge_id = ANY (v_back);
+  GET DIAGNOSTICS v_r = ROW_COUNT;
+  RETURN jsonb_build_object('result', CASE WHEN v_n > 0 THEN 'due_again' ELSE 'refund_waits' END,
+                            'due_at', CASE WHEN v_n > 0 THEN v_due END, 'bills', v_n, 'refunds', v_r);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.setnayan_gift_quote_applies(p_event_id uuid, p_vendor_profile_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_ev          RECORD;
+  v_ledger      RECORD;
+  v_charge      RECORD;
+  v_attribution TEXT;
+  v_ordinal     INTEGER;
+BEGIN
+  SELECT vendor_id, package_role INTO v_ev
+    FROM public.event_vendors
+   WHERE event_id = p_event_id
+     AND marketplace_vendor_id = p_vendor_profile_id
+     AND archived_at IS NULL
+     AND package_role IS DISTINCT FROM 'covered'
+   ORDER BY created_at
+   LIMIT 1;
+  IF NOT FOUND THEN RETURN 'no_booking'; END IF;
+
+  SELECT ledger_id, attribution, booking_ordinal, is_free_booking, created_at, source
+    INTO v_ledger
+    FROM public.booking_fee_ledger
+   WHERE vendor_profile_id = p_vendor_profile_id AND event_id = p_event_id;
+
+  v_attribution := COALESCE(v_ledger.attribution,
+                            public.booking_fee_attribution_for(p_vendor_profile_id, p_event_id));
+  IF v_attribution = 'import' THEN RETURN 'not_sourced'; END IF;
+
+  -- ⟵ NEW: the booking's own live primary charge, when one already exists,
+  -- is the answer — it is what the bill (and so the gift) will actually be.
+  SELECT status, amount_charged_centavos, badge_reward_id, given_back_at INTO v_charge   -- ⟵ BADGE, GIVEN BACK
+    FROM public.booking_fee_charges
+   WHERE event_vendor_id = v_ev.vendor_id
+     AND kind = 'primary'
+     AND status NOT IN ('failed', 'expired', 'cancelled_unbilled')
+   ORDER BY created_at DESC
+   LIMIT 1;
+  IF FOUND THEN
+    -- ⟵ BADGE (owner 2026-11-05): a free booking fee paid this one, and the
+    -- couple still gets the gift it promised — Setnayan covers it, no bill.
+    IF v_charge.badge_reward_id IS NOT NULL THEN
+      IF NOT public.setnayan_gift_offered_on(v_ev.vendor_id) THEN RETURN 'badge_reward_card_says_no'; END IF;
+      RETURN 'badge_reward';
+    END IF;
+    IF v_charge.status = 'waived_free5' THEN RETURN 'free_booking'; END IF;
+    -- ⟵ GIVEN BACK: a refunded fee is settled, and never reads as a client the shop brought.
+    IF v_charge.status = 'waived_import' AND v_charge.given_back_at IS NULL THEN RETURN 'not_sourced'; END IF;
+    IF v_charge.status LIKE 'waived\_%' THEN RETURN 'fee_waived'; END IF;
+    IF COALESCE(v_charge.amount_charged_centavos, 0) <= 0 THEN RETURN 'fee_waived'; END IF;
+    IF NOT public.setnayan_gift_offered_on(v_ev.vendor_id) THEN RETURN 'card_says_no'; END IF;
+    RETURN 'applies';
+  END IF;
+
+  -- ⟵ NEW: the launch offer sits ABOVE free-5, exactly as the lock RPC takes it.
+  -- A booking made now, with no frozen place, would be waived by the offer.
+  IF v_ledger.booking_ordinal IS NULL AND public.booking_fee_launch_offer_open() THEN
+    RETURN 'fee_waived';
+  END IF;
+
+  IF v_ledger.booking_ordinal IS NOT NULL THEN
+    IF v_ledger.is_free_booking THEN RETURN 'free_booking'; END IF;
+  ELSE
+    IF v_ledger.ledger_id IS NOT NULL AND v_ledger.source = 'lock' THEN
+      SELECT count(*) INTO v_ordinal
+        FROM public.booking_fee_ledger l2
+       WHERE l2.vendor_profile_id = p_vendor_profile_id
+         AND l2.source = 'lock'
+         AND l2.attribution = 'sourced'   -- ⟵ CHANGED (owner #2)
+         AND NOT l2.launch_offer           -- ⟵ NEW (#4)
+         AND (l2.created_at, l2.ledger_id) <= (v_ledger.created_at, v_ledger.ledger_id);
+    ELSE
+      SELECT count(*) + 1 INTO v_ordinal
+        FROM public.booking_fee_ledger l2
+       WHERE l2.vendor_profile_id = p_vendor_profile_id
+         AND l2.source = 'lock'
+         AND l2.attribution = 'sourced'   -- ⟵ CHANGED (owner #2)
+         AND NOT l2.launch_offer;          -- ⟵ NEW (#4)
+    END IF;
+    -- ⟵ CHANGED (owner 2026-11-06): the same per-BUSINESS test the lock RPC
+    -- takes. Not 'available' (used by another shop, or unreadable) → not free.
+    IF GREATEST(v_ordinal, 1) <= public.booking_fee_free_booking_limit()
+       AND public.booking_fee_business_free_standing(p_vendor_profile_id) = 'available' THEN
+      RETURN 'free_booking';
+    END IF;
+  END IF;
+
+  -- ⟵ NEW (audit C14): the same arm `booking_fee_open_lock_charge` takes,
+  -- below free-5 — a booking made now would be waived by the window.
+  IF public.booking_fee_free_window_active() THEN RETURN 'fee_waived'; END IF;
+
+  -- ⟵ BADGE: a free booking fee is waiting, so a booking agreed now would be
+  -- paid by it (`booking_fee_open_lock_charge` takes it at exactly this rung) —
+  -- and still carries the gift, at no bill.
+  IF EXISTS (
+    SELECT 1 FROM public.shop_badge_rewards r
+     WHERE r.vendor_profile_id = p_vendor_profile_id
+       AND r.reward_kind = 'fee_waiver'
+       AND r.revoked_at IS NULL
+       AND r.used_on_charge_id IS NULL
+  ) THEN
+    IF NOT public.setnayan_gift_offered_on(v_ev.vendor_id) THEN RETURN 'badge_reward_card_says_no'; END IF;
+    RETURN 'badge_reward';
+  END IF;
+
+  -- ⟵ MOVED: the card is asked only once a fee is actually coming.
+  IF NOT public.setnayan_gift_offered_on(v_ev.vendor_id) THEN RETURN 'card_says_no'; END IF;
+  RETURN 'applies';
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.booking_fee_paid_for_the_booking_of(p_charge_id uuid)
  RETURNS TABLE(charge_id uuid, paid_centavos bigint)
  LANGUAGE sql
@@ -446,7 +612,7 @@ BEGIN
       'amount_charged_centavos', v_new_fee - v_primary.carried_in_centavos);
   END IF;
 
-  SELECT COALESCE(SUM(amount_charged_centavos + carried_in_centavos), 0) INTO v_paid_total   -- ⟵ CARRY
+  SELECT COALESCE(SUM(amount_charged_centavos + carried_in_centavos + given_back_credit_centavos), 0) INTO v_paid_total   -- ⟵ CARRY, GIVEN BACK
     FROM public.booking_fee_charges
     WHERE event_vendor_id = p_event_vendor_id
       -- ⟵ GIVEN BACK: a top-up that was refunded and is not billed again is over: a new price never bills it once more.
@@ -632,6 +798,7 @@ BEGIN
   IF NOT FOUND THEN RETURN jsonb_build_object('result', 'not_found'); END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(c.vendor_profile_id::text, 0));   -- two answers stand in a row
   SELECT * INTO c FROM public.booking_fee_charges WHERE charge_id = p_charge_id FOR UPDATE;
+  IF c.off_check_at IS NOT NULL AND c.off_check_answer IS NULL THEN RETURN jsonb_build_object('result', 'off_check_open'); END IF;
   IF c.given_back_at IS NULL THEN RETURN jsonb_build_object('result', 'not_given_back'); END IF;
   v_waits := c.status = 'waived_import' AND c.given_back_choice IS NULL;
   IF NOT public.booking_fee_booking_goes_on(p_charge_id) THEN

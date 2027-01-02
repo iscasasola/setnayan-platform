@@ -7,6 +7,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
+import { asRaisedBeforeTheRetirement } from './a-charge-from-before-the-photo-gift-retired';
 import { createReplayedDb, setAuthUid } from './replay-migrations';
 
 let db: PGlite;
@@ -228,6 +229,103 @@ test('refunded once more after the new bill was paid: it asks again', async () =
   const { id } = await paidFee(); await refund(id); await answer(id, 'billed_again'); await pay(id);
   assert.equal(await refund(id), 'choose'); assert.equal((await fee(id)).choice, null);
   assert.equal((await answer(id, 'forgiven')).result, 'forgiven');
+});
+const billsOpen = async (id: string) => (await orders(id)).filter((o) => o.status === 'submitted').length;
+const oldBills = async (id: string) =>
+  (await one<{ n: number }>(`SELECT count(*)::int n FROM public.orders o JOIN public.order_refunds r USING (order_id) WHERE o.service_key = 'vendor_booking_fee_returned__' || $1::text`, [id])).n;
+test('forgiven, billed, forgiven, billed: one open bill each time, the old one stays, and the credit ends the same', async () => {
+  const a = await withCredit(30000); await refund(a.id);
+  for (let round = 0; round < 2; round++) {
+    assert.equal((await answer(a.id, 'forgiven')).result, 'forgiven');
+    assert.deepEqual([await billsOpen(a.id), (await fee(a.id)).waiting], [0, 30000]);
+    assert.equal((await answer(a.id, 'billed_again')).result, 'billed_again');
+    const f = await fee(a.id);
+    assert.deepEqual([f.amount, f.credit, f.waiting, await billsOpen(a.id)], [a.cash, 30000, 0, 1]);
+    assert.equal((await orders(a.id)).find((o) => o.status === 'submitted')!.asks * 100, a.cash);
+    assert.equal(await oldBills(a.id), 1);
+  }
+  assert.equal(await logged(a.id), 4);
+});
+test('the price goes up while it waits, after "Forgive it", and after "Bill it again"', async () => {
+  const price = async (b: Booking, php: number) => {
+    await db.query(`UPDATE public.event_vendors SET total_cost_php = $2 WHERE vendor_id=$1`, [b.id, php]);
+    await db.query(`SELECT public.booking_fee_rederive_lock_fee($1)`, [b.id]);
+  };
+  const pending = async (b: Booking) =>
+    (await db.query<{ kind: string; c: number }>(`SELECT kind, amount_charged_centavos::int c FROM public.booking_fee_charges WHERE event_vendor_id=$1 AND status='pending'`, [b.id])).rows;
+  const { b, id, amount } = await paidFee(); await refund(id);
+  await price(b, 45000); assert.deepEqual(await pending(b), [], 'nothing is billed while it waits');
+  await answer(id, 'forgiven');
+  await price(b, 50000); assert.deepEqual(await pending(b), [], 'nor after it was forgiven');
+  await answer(id, 'billed_again');
+  assert.deepEqual(await pending(b), [{ kind: 'primary', c: amount }], 'the bill is for what was given back');
+  const before = (await orders(id)).length;
+  await price(b, 60000);
+  const open = await pending(b);
+  assert.equal(open.length, 1, 'one open bill'); assert.equal(open[0]!.kind, 'primary'); assert.ok(open[0]!.c >= amount);
+  assert.equal((await orders(id)).length, before); assert.equal((await orders(id))[0]!.asks * 100, open[0]!.c, 'the bill asks for what the fee says');
+});
+test('a refunded top-up that is forgiven is not billed again by a new price, also when a credit paid part of it', async () => {
+  const { b, id } = await paidFee();
+  await db.query(`UPDATE public.event_vendors SET total_cost_php = 50000 WHERE vendor_id=$1`, [b.id]);
+  await db.query(`SELECT public.booking_fee_rederive_lock_fee($1)`, [b.id]);
+  const up = (await one<{ id: string; c: number }>(`SELECT charge_id id, amount_charged_centavos::int c FROM public.booking_fee_charges WHERE event_vendor_id=$1 AND kind='amendment_delta'`, [b.id]));
+  assert.ok(up.c > 1000); assert.notEqual(up.id, id);
+  await db.query(`UPDATE public.booking_fee_charges SET amount_charged_centavos = amount_charged_centavos - 1000, carried_in_centavos = 1000 WHERE charge_id=$1`, [up.id]);
+  await db.query(`SELECT public.booking_fee_upsert_vendor_order($1)`, [up.id]);
+  await pay(up.id); assert.equal(await refund(up.id), 'choose'); await answer(up.id, 'forgiven');
+  const again = async () => {
+    await db.query(`SELECT public.booking_fee_rederive_lock_fee($1)`, [b.id]);
+    return (await one<{ n: number }>(`SELECT count(*)::int n FROM public.booking_fee_charges WHERE event_vendor_id=$1 AND status='pending'`, [b.id])).n;
+  };
+  assert.equal(await again(), 0); assert.equal(await again(), 0);
+});
+test('a fee with a gift: refunded it reads as a waived fee, never as a client the shop brought; billed again it is the same bill with the same gift', async () => {
+  const b = await booking();
+  const shop = (await one<{ s: string }>(`SELECT marketplace_vendor_id s FROM public.event_vendors WHERE vendor_id=$1`, [b.id])).s;
+  const card = (await one<{ id: string }>(
+    `INSERT INTO public.vendor_services (vendor_profile_id, category, includes_setnayan_gift, is_active) VALUES ($1,'photographer',TRUE,FALSE) RETURNING vendor_service_id id`, [shop])).id;
+  await db.query(`UPDATE public.event_vendors SET service_id=$2 WHERE vendor_id=$1`, [b.id, card]);
+  const id = await mint(b);
+  await asRaisedBeforeTheRetirement(db, id);
+  await db.query(`SELECT public.booking_fee_upsert_vendor_order($1)`, [id]);
+  const size = () => one<{ n: number; c: number; a: number }>(`SELECT gift_credits::int n, gift_centavos::int c, amount_charged_centavos::int a FROM public.booking_fee_charges WHERE charge_id=$1`, [id]);
+  const gift = async () => (await one<{ g: string }>(`SELECT public.setnayan_gift_quote_applies($1,$2) g`, [b.event, shop])).g;
+  const was = await size(); assert.ok(was.n > 0);
+  const asked = (await orders(id))[0]!.asks;
+  assert.equal(await gift(), 'applies');
+  await pay(id); assert.equal(await refund(id), 'choose'); assert.equal(await gift(), 'fee_waived');
+  await answer(id, 'forgiven'); assert.equal(await gift(), 'fee_waived');
+  await answer(id, 'billed_again'); assert.equal(await gift(), 'applies');
+  assert.deepEqual(await size(), was); assert.equal((await orders(id))[0]!.asks, asked);
+});
+/** "Is the booking off?" is open on a fee that was paid while it waited, as `booking_end_release` leaves it. */
+const offCheck = (id: string) => db.query(`UPDATE public.booking_fee_charges SET off_check_at = NOW(), off_check_answer = NULL WHERE charge_id=$1`, [id]);
+test('while "is the booking off?" is open the refund asks nothing; "it is off" closes it', async () => {
+  const { id } = await paidFee(); await offCheck(id);
+  assert.equal(await refund(id), 'no_question');
+  assert.deepEqual([(await fee(id)).status, (await fee(id)).given], ['pending', false]);
+  for (const c of ['forgiven', 'billed_again']) assert.equal((await answer(id, c)).result, 'off_check_open');
+  assert.equal((await fee(id)).status, 'pending'); assert.equal(await logged(id), 0);
+  assert.equal((await one<{ r: Said }>(`SELECT public.booking_fee_confirm_booking_off($1) r`, [id])).r.result, 'closed');
+});
+test('"it is not off" on a refunded fee bills nothing yet: it asks "Forgive it" or "Bill it again", also when the line is not booked', async () => {
+  for (const booked of [true, false]) {
+    const { b, id, amount } = await paidFee(); await offCheck(id); await refund(id);
+    if (!booked) {
+      // As an agreed ending leaves it: the line is not booked, and the fee waits for Setnayan.
+      await db.exec(`SET session_replication_role = replica`);
+      await db.query(`UPDATE public.event_vendors SET status='considering' WHERE vendor_id=$1`, [b.id]);
+      await db.exec(`SET session_replication_role = origin`);
+      await db.query(`UPDATE public.booking_fee_charges SET booking_ended_at = NOW() WHERE charge_id=$1`, [id]);
+    }
+    const said = (await one<{ r: Said & { bills: number; refunds: number } }>(`SELECT public.booking_fee_confirm_not_off($1) r`, [id])).r;
+    assert.deepEqual([said.result, said.bills, said.refunds], ['refund_waits', 0, 1]);
+    const f = await fee(id); assert.deepEqual([f.status, f.given, f.choice, f.ended], ['waived_import', true, null, false]); assert.equal(await due(b), null);
+    const again = await answer(id, 'billed_again'); assert.deepEqual([again.result, again.amount_centavos], ['billed_again', amount]);
+    assert.deepEqual([await billsOpen(id), await due(b)], [1, 7]);
+    assert.equal((await answer(id, 'forgiven')).result, 'forgiven'); assert.equal(await billsOpen(id), 0);
+  }
 });
 test('only an admin door answers, with a name on it; a shop reads none of it', async () => {
   const { b, id } = await paidFee(); await refund(id);

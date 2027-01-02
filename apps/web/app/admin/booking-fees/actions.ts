@@ -221,17 +221,18 @@ async function bookingIsNotOff(admin: SupabaseClient, chargeId: string, newBill:
     logQueryError('admin/booking-fees.bookingIsNotOff', error, { chargeId });
     return { ok: false, message: 'That didn’t go through. Nothing was changed. Please try again.' };
   }
-  const res = (data ?? {}) as { result?: string; due_at?: string; bills?: number };
+  const res = (data ?? {}) as { result?: string; due_at?: string; bills?: number; refunds?: number };
   if (res.result === 'order_closed') return { ...notOffConfirmed(res.result, null), ...(newBill ? {} : { needsNewBill: true as const }) };
-  if (res.result === 'due_again') {
+  // A fee that was refunded meanwhile waits for "Forgive it" or "Bill it again": nothing is due, so the supplier is not told.
+  if (res.result === 'due_again' || res.result === 'refund_waits') {
     const { error: auditErr } = await admin.from('admin_audit_log').insert({
       action: 'booking_fee_due_again_booking_not_off',
       target_id: chargeId,
       actor_user_id: adminUserId,
-      metadata: { table: 'booking_fee_charges', due_at: res.due_at ?? null, bills: res.bills ?? null, new_bill: newBill },
+      metadata: { table: 'booking_fee_charges', due_at: res.due_at ?? null, bills: res.bills ?? null, refunds: res.refunds ?? null, new_bill: newBill },
     });
     if (auditErr) logQueryError('admin/booking-fees.bookingIsNotOff.audit', auditErr);
-    await tellShopFeeIsDueAgain(admin, chargeId);
+    if (res.result === 'due_again') await tellShopFeeIsDueAgain(admin, chargeId);
   }
   revalidatePath('/admin/booking-fees');
   return notOffConfirmed(res.result, res.due_at ?? null);

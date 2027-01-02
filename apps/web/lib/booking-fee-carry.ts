@@ -123,6 +123,8 @@ export function notOffConfirmed(result: string | undefined, dueAt: string | null
   switch (result) {
     case 'due_again':
       return { ok: true, message: `Done. The fee is due again${dueAt ? ` by ${manilaDay(dueAt)}` : ''}, and the supplier was told.` };
+    case 'refund_waits':
+      return { ok: true, message: 'Done. This fee was refunded, so nothing is due yet. Pick “Forgive it” or “Bill it again” under Refunded.' };
     case 'not_waiting':
       return { ok: false, message: 'This fee is not on hold any more. Reload the page.' };
     case 'payment_being_checked':

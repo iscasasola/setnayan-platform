@@ -64,6 +64,8 @@ export function answerSaid(result: string | undefined, dueAt: string | null): { 
       return { ok: false, message: 'A payment was sent for the new bill and is not checked yet. Confirm or refuse it on Payments first.' };
     case 'booking_off':
       return { ok: false, message: 'This booking was cancelled, so there is nothing to bill.' };
+    case 'off_check_open':
+      return { ok: false, message: 'First say whether this booking is off. Nothing was changed.' };
     case 'part_refund':
       return { ok: false, message: 'Only part of this fee was given back, so it can’t be billed again in full. Nothing was changed.' };
     case 'nobody_to_bill':

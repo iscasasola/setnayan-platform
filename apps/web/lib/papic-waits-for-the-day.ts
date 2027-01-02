@@ -18,5 +18,6 @@ export function papicWaitsForTheDayWords(ev: Record<string, unknown>, guestCamer
   });
   // "in Feb · Apr 2027" reads as "considering Feb · Apr 2027" after "considering".
   const said = ev.date_mode === 'months' && open?.startsWith('in ') ? open.slice(3) : open;
-  return said ? `${guestCamerasLine} · you’re considering ${said}` : guestCamerasLine;
+  if (!said) return guestCamerasLine;
+  return guestCamerasLine.endsWith('.') ? `${guestCamerasLine} You’re considering ${said}.` : `${guestCamerasLine} · you’re considering ${said}`;
 }

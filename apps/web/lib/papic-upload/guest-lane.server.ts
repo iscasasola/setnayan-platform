@@ -15,7 +15,7 @@ import {
   PAPIC_SEAT_BURST_WINDOW_S,
 } from '@/lib/papic-capture-ceiling';
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
-import { beforePapicFloor, papicCaptureFloor } from '@/lib/papic-window';
+import { beforePapicFloor, papicCaptureFloor, papicMonthsSpan } from '@/lib/papic-window';
 import { ingestToWall } from '@/lib/live-wall';
 import { completeMissionWithShot, readMissionId } from '@/lib/papic-games';
 import { papicCaptureCost } from '@/lib/papic-cameras';
@@ -140,9 +140,9 @@ async function windowRefusal(session: GuestSession, admin: Admin, shotAtMs: numb
 
 /** 📅 Refuse a shot taken before the six-month floor (`papicCaptureFloor`, the ONE resolver). null = let it through. */
 async function floorRefusal(session: GuestSession, admin: Admin, shotAtMs: number): Promise<NextResponse | null> {
-  const { data: row, error } = await admin.from('events').select('event_date').eq('event_id', session.event_id).maybeSingle();
+  const { data: row, error } = await admin.from('events').select('event_date, date_mode, date_months').eq('event_id', session.event_id).maybeSingle();
   if (error) console.error('[supabase-error] lib/papic-upload/guest-lane.server.ts · from:events.select(floor)', error);
-  const eventDate = (row as { event_date?: string | null } | null)?.event_date ?? null;
+  const eventDate = row?.event_date ?? papicMonthsSpan({ eventDate: null, dateMode: row?.date_mode, dateMonths: row?.date_months })?.first ?? null;
   if (error || !beforePapicFloor(eventDate, shotAtMs)) return null;
   return json({ error: 'guest_capture_not_open_yet', eventDay: papicCaptureFloor(eventDate)?.day ?? null }, 403);
 }

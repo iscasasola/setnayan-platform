@@ -71,12 +71,23 @@ function gateLine(early: boolean, d: CamerasGateDates, nowMs: number): string {
   return opens ? `Guests’ cameras open ${opens}` : 'Guests’ cameras open on your event day';
 }
 
+/**
+ * 🗝 NO DAY PICKED, AND THE CAMERAS WAIT FOR ONE: what the host can do about it (2 Jan 2027). "On — everyone, now" is
+ * named only where it opens them: before the six-month floor it would not.
+ */
+function wayOut(d: CamerasGateDates, nowMs: number): string {
+  const gate = (earlyAllowed: boolean) => guestCaptureGate({ ...d, earlyAllowed, nowMs });
+  const shut = gate(false);
+  if (shut.state !== 'not_open_yet' || shut.opensDay) return '';
+  return gate(true).state === 'open' ? '. Pick the day, or choose “On — everyone, now”.' : '. Pick the day first.';
+}
+
 /** The line for the head's facts — what guests have now. */
 export function papicGuestCamerasLine(f: PapicHeadFacts, d: CamerasGateDates, nowMs: number): string {
   const at = papicHeadPosition(f);
   if (at === null) return CAMERAS_UNREAD;
   if (at === 'off') return 'Guests’ cameras are off';
-  return gateLine(at === 'now', d, nowMs);
+  return `${gateLine(at === 'now', d, nowMs)}${at === 'eventday' ? wayOut(d, nowMs) : ''}`;
 }
 
 /**

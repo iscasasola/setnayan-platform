@@ -32,9 +32,24 @@ test('months picked answer as a month kept in the date does: far off, in the mon
   assert.equal(gate(MONTHS, '2027-12-01').state, 'closed');
 });
 
-test('hosts who opened the cameras by hand keep them open; an event with no date at all stays open', () => {
-  assert.equal(gate(MONTHS, '2027-01-02', true).state, 'open');
+test('opened by hand: from six months before the first month, as for a month kept in the date', () => {
+  const EARLY = { ...MONTHS, dateMonths: ['2027-08-01'] };
+  const KEPT = { ...SAVED, eventDate: '2027-08-01' };
+  for (const day of ['2027-01-02', '2027-01-31', '2027-02-01', '2027-08-15', '2027-10-02']) {
+    assert.deepEqual(gate(EARLY, day, true), gate(KEPT, day, true), day);
+  }
+  assert.deepEqual(gate(MONTHS, '2027-01-31', true), { state: 'not_open_yet', eventDay: null, opensDay: '2027-02-01' }, 'the earliest month counts');
+  assert.equal(gate(MONTHS, '2027-02-01', true).state, 'open');
+  assert.equal(gate(MONTHS, '2027-10-20', true).state, 'open', 'and the latest month closes them');
+  assert.equal(gate(MONTHS, '2027-11-02', true).state, 'closed');
+  // A chapter that opens the camera by itself asks the same floor.
+  const lane = stripComments(readFileSync(join(WEB, 'lib/papic-upload/guest-lane.server.ts'), 'utf8'));
+  assert.match(lane, /row\?\.event_date \?\? papicMonthsSpan\(\{ eventDate: null, dateMode: row\?\.date_mode, dateMonths: row\?\.date_months \}\)\?\.first/);
+});
+
+test('an event with no date at all stays open', () => {
   assert.equal(gate(NOTHING, '2027-01-02').state, 'open');
+  assert.equal(gate(NOTHING, '2027-01-02', true).state, 'open');
   // Months left over from a mode the hosts moved away from, and an empty list, say nothing.
   assert.equal(gate({ ...MONTHS, dateMode: 'specific' }, '2027-01-02').state, 'open');
   assert.equal(gate({ ...MONTHS, dateMonths: [] }, '2027-01-02').state, 'open');
@@ -46,9 +61,14 @@ test('Memories and the Papic settings say the one line', () => {
   const facts = { live: true, early: false };
   const now = at('2027-01-02');
   const line = (d: CamerasGateDates, f = facts) => papicGuestCamerasLine(f, d, now);
-  assert.equal(line(MONTHS), 'Guests’ cameras open on your event day');
+  // The way out is said, and "everyone, now" only once it would open them.
+  const WAIT = 'Guests’ cameras open on your event day';
+  assert.equal(line(MONTHS), `${WAIT}. Pick the day first.`);
+  assert.equal(line({ ...MONTHS, dateMonths: ['2027-01-01'] }), `${WAIT}. Pick the day, or choose “On — everyone, now”.`);
+  assert.equal(line(SAVED), line(MONTHS));
+  assert.equal(line(MONTHS, { live: true, early: true }), 'Cameras can open from Mon 1 Feb, 6 months before your event. Older photos? Add them in Memories.');
   assert.equal(line(NOTHING), 'Guests’ cameras are open now');
-  assert.equal(papicWaitsForTheDayWords({ date_mode: 'months', date_months: ['2027-08-01'] }, line(MONTHS)), 'Guests’ cameras open on your event day · you’re considering Aug 2027');
+  assert.equal(papicWaitsForTheDayWords({ date_mode: 'months', date_months: ['2027-08-01'] }, line(MONTHS)), 'Guests’ cameras open on your event day. Pick the day first. You’re considering Aug 2027.');
   assert.equal(papicWaitsForTheDayWords({}, line(NOTHING)), 'Guests’ cameras are open now');
   const row = { event_date: null, event_date_precision: null, event_end_date: null, papic_window_end: null };
   assert.match(shootNowDetail(false, row), /are open now/);

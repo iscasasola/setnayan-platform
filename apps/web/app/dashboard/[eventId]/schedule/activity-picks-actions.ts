@@ -31,7 +31,7 @@ function scheduleHref(eventId: string): string {
 }
 
 /** The press did not land: the Schedule's door says it in words (`stay-registry/schedule.ts`). */
-function picksRefused(eventId: string, what: 'error' | 'some'): string {
+function picksRefused(eventId: string, what: 'error' | 'some' | 'check'): string {
   return `${scheduleHref(eventId)}?picks=${what}#emcee-picks`;
 }
 
@@ -146,6 +146,7 @@ export async function applyActivityPicks(formData: FormData) {
   // per-row and a partial failure leaves the rest correctly linked rather than
   // orphaning everything.
   let missed = 0;
+  let leftOn = false;
   for (const b of plan.blocks) {
     const { data: inserted, error } = await supabase
       .from('event_schedule_blocks')
@@ -175,11 +176,13 @@ export async function applyActivityPicks(formData: FormData) {
     if (linked.error || !linked.data?.length) {
       // Not tied to its pick, the next press would place it twice: take the new moment off again.
       missed += 1;
-      await supabase.from('event_schedule_blocks').delete().eq('event_id', eventId).eq('block_id', (inserted as { block_id: string }).block_id);
+      const undone = await supabase.from('event_schedule_blocks').delete().eq('event_id', eventId).eq('block_id', (inserted as { block_id: string }).block_id).select('block_id');
+      if (undone.error || !undone.data?.length) leftOn = true;
     }
   }
 
   revalidatePath(scheduleHref(eventId), 'layout');
+  if (leftOn) redirect(picksRefused(eventId, 'check'));
   if (missed > 0) redirect(picksRefused(eventId, missed === plan.blocks.length ? 'error' : 'some'));
   redirect(`${scheduleHref(eventId)}#emcee-picks`);
 }

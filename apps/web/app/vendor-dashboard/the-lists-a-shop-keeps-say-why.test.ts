@@ -32,7 +32,8 @@ test('the hosts’ picks: every refusal reaches the door, and a moment not tied 
   const s = src('dashboard/[eventId]/schedule/activity-picks-actions.ts');
   assert.match(s, /if \(refused\) redirect\(picksRefused\(eventId, 'error'\)\)/);
   assert.match(s, /if \(picksRes\.error \|\| blocksRes\.error \|\| eventRes\.error\) redirect/);
-  assert.match(s, /if \(linked\.error \|\| !linked\.data\?\.length\) \{ missed \+= 1; await supabase\.from\('event_schedule_blocks'\)\.delete\(\)/);
+  assert.match(s, /if \(linked\.error \|\| !linked\.data\?\.length\) \{ missed \+= 1; const undone = await supabase\.from\('event_schedule_blocks'\)\.delete\(\)/);
+  assert.match(s, /if \(leftOn\) redirect\(picksRefused\(eventId, 'check'\)\)/);
   assert.match(s, /if \(missed > 0\) redirect\(picksRefused/);
   const words = src('_actions/stay-registry/schedule.ts');
   assert.match(words, /q\.get\('picks'\) === 'some'/);

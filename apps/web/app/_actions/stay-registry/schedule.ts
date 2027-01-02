@@ -16,6 +16,8 @@ const SCHEDULE_WORDS: StayWords = {
       ? 'We couldn’t save every answer. Nothing you typed before was lost — please try again.'
       : q.get('note') === 'error'
         ? STAGE_NOTE_SAID.error
+        : q.get('picks') === 'check'
+          ? 'Something went wrong while adding those. Check your timeline before you press again, so nothing is on it twice.'
         : q.get('picks') === 'some'
           ? 'We couldn’t add every segment. The ones that did are on your timeline — press again for the rest.'
           : q.get('picks') === 'error'

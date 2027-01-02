@@ -1,8 +1,6 @@
 # LAU-31 · Supabase calls whose `error` is never read — inherited on 2026-09-18.
 # Read by lib/a-database-error-is-never-ignored.test.ts. file<TAB>kind<TAB>target<TAB>count.
 # This is DEBT, not permission: fix an entry and lower its count; never add one.
-app/_components/appointments-actions.ts	write-error-dropped	from:event_appointments.update	2
-app/_components/negotiation-actions.ts	discarded	from:proposal_amendment_items.update	1
 app/_components/negotiation-actions.ts	discarded	from:proposal_amendments.update	1
 app/(shell)/explore/actions.ts	discarded	from:event_vendors.update	1
 app/[slug]/actions.ts	discarded	from:guest_face_enrollments.update	1
@@ -95,9 +93,6 @@ app/dashboard/[eventId]/guests/inline-actions.ts	discarded	from:guests.update	1
 app/dashboard/[eventId]/guests/quick-add-actions.ts	discarded	from:guest_group_memberships.upsert	1
 app/dashboard/[eventId]/hosts/actions.ts	discarded	from:event_members.delete	1
 app/dashboard/[eventId]/hosts/actions.ts	discarded	from:event_moderators.update	1
-app/dashboard/[eventId]/schedule/activity-picks-actions.ts	discarded	from:event_activity_picks.delete	1
-app/dashboard/[eventId]/schedule/activity-picks-actions.ts	discarded	from:event_activity_picks.update	1
-app/dashboard/[eventId]/schedule/activity-picks-actions.ts	discarded	from:event_activity_picks.upsert	1
 app/dashboard/[eventId]/seating/actions.ts	discarded	from:event_tables.update	1
 app/dashboard/[eventId]/seating/actions.ts	discarded	from:events.update	2
 app/dashboard/[eventId]/seating/actions.ts	discarded-in-try	rpc:refresh_seating_editor_lock	1
@@ -114,9 +109,7 @@ app/dashboard/[eventId]/studio/recommend-actions.ts	discarded	from:vendor_featur
 app/dashboard/[eventId]/studio/save-the-date/actions.ts	discarded	from:events.update	1
 app/dashboard/[eventId]/vendors/_actions/unlock-category.ts	discarded-in-try	from:chat_threads.update	1
 app/dashboard/[eventId]/vendors/_actions/unlock-category.ts	write-error-dropped	from:chat_threads.upsert	1
-app/dashboard/[eventId]/vendors/[vendorId]/review/actions.ts	discarded	from:event_vendors.update	1
 app/dashboard/[eventId]/vendors/[vendorId]/review/actions.ts	discarded	from:vendor_recommendations.delete	1
-app/dashboard/[eventId]/vendors/[vendorId]/review/actions.ts	write-error-dropped	from:event_vendors.update	1
 app/dashboard/[eventId]/vendors/actions.ts	discarded	from:event_category_decisions.delete	1
 app/dashboard/[eventId]/vendors/actions.ts	discarded	from:vendor_lock_proposals.insert	1
 app/dashboard/[eventId]/vendors/actions.ts	discarded	from:vendor_lock_proposals.update	1
@@ -125,11 +118,8 @@ app/dashboard/[eventId]/vendors/actions.ts	discarded-in-try	from:vendor_lock_pro
 app/dashboard/[eventId]/vendors/actions.ts	discarded-in-try	rpc:stamp_setnayan_gift_at_lock	1
 app/dashboard/[eventId]/vendors/actions.ts	write-error-dropped	from:event_vendors.update	1
 app/dashboard/[eventId]/vendors/category-decision-actions.ts	discarded	from:chat_threads.update	2
-app/dashboard/[eventId]/vendors/packages/actions.ts	discarded	from:event_vendor_packages.delete	1
-app/dashboard/[eventId]/vendors/packages/actions.ts	discarded	from:event_vendor_packages.update	1
 app/dashboard/[eventId]/wizard-actions.ts	discarded	from:event_inspiration_assets.update	1
 app/dashboard/[eventId]/wizard-actions.ts	discarded	from:events.update	1
-app/host/accept/[token]/actions.ts	discarded	from:event_moderators.update	1
 app/join/[eventId]/actions.ts	discarded	from:guests.update	1
 app/open-shop/actions.ts	discarded	from:users.update	2
 app/panood/actions.ts	discarded-in-try	rpc:panood_camera_heartbeat	1
@@ -140,7 +130,6 @@ app/papic/face-enroll-actions.ts	discarded-in-try	from:guests.update	1
 app/v/[slug]/inquiry-actions.ts	discarded	from:chat_threads.update	1
 app/vendor-dashboard/actions.ts	discarded	from:users.update	1
 app/vendor-dashboard/actions.ts	discarded	from:vendor_profiles.update	1
-app/vendor-dashboard/activities/actions.ts	discarded	from:vendor_activities.update	2
 app/vendor-dashboard/branches/actions.ts	discarded	from:orders.delete	1
 app/vendor-dashboard/branches/actions.ts	discarded	from:vendor_branches.delete	1
 app/vendor-dashboard/calendar/actions.ts	discarded	from:vendor_schedule_pools.update	1
@@ -152,9 +141,6 @@ app/vendor-dashboard/instagram-actions.ts	discarded	from:vendor_ig_connections.u
 app/vendor-dashboard/instagram-actions.ts	discarded	from:vendor_ig_media.delete	1
 app/vendor-dashboard/instagram-actions.ts	discarded	from:vendor_ig_media.update	1
 app/vendor-dashboard/instagram-actions.ts	discarded-in-try	from:vendor_ig_connections.update	1
-app/vendor-dashboard/messages/[threadId]/pax-actions.ts	discarded-in-try	from:pax_change_audit.insert	1
-app/vendor-dashboard/on-the-day/live/[eventId]/_components/stage-notes-actions.ts	discarded	from:event_stage_notes.update	1
-app/vendor-dashboard/packages/actions.ts	discarded	from:vendor_packages.delete	1
 app/vendor-dashboard/proposals/actions.ts	discarded	from:vendor_proposals.delete	1
 app/vendor-dashboard/services/actions.ts	discarded	from:vendor_service_discounts.delete	1
 app/vendor-dashboard/services/actions.ts	discarded	from:vendor_service_discounts.insert	1

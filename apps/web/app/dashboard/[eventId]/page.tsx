@@ -578,7 +578,6 @@ export default async function EventHomePage({
     // Off for, a coordinator switched off, a supplier's seat). Asked for nobody who hosts.
     partIsClosed(eventId, 'papers'),
   ]);
-  const todoClosed = planClosed || todayRaw.closed.schedule;
   const { rows: guests, measured: guestsMeasured, stats: guestStats } = todayRaw.guests;
   const { nikahImamBooked } = todayRaw.nikah;
   const { canViewPapicCounts, viewerMemberType } = todayRaw.viewer;
@@ -691,7 +690,8 @@ export default async function EventHomePage({
       cover={homeCover0}
       /* 🪪 The logo tile — the couple's and their helpers' Home; it opens "Your logo" (download · send to suppliers). */
       logo={viewerMemberType === 'couple' || viewerMemberType === 'coordinator' ? logoTile : null}
-      todayList={{ asks: todayRows.asks, bodies: todayRows.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames(guests), done: todayDone, closed: todoClosed }}
+      todayList={{ asks: todayRows.asks, bodies: todayRows.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames(guests), done: todayDone, closed: planClosed }}
+      scheduleClosed={todayRaw.closed.schedule}
       /* ☀ The one Today list — composed by the Today reader, the figure My Home's "N need you" shows. */
       today={eventToday}
       /* ⭐ YOUR PLAN, the band panel's last fact (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY"): the plan held, from the very

@@ -22,5 +22,6 @@ test('the offline lines leave out a part that is not shared, never "0"', () => {
 
 test('the plan stays out of Home where Schedule is closed, and the list says it is not open', () => {
   assert.match(TODAY, /const homeChecklist = raw\.closed\.schedule \? null : raw\.checklist;/);
-  assert.match(PAGE, /const todoClosed = planClosed \|\| todayRaw\.closed\.schedule;/);
+  assert.match(PAGE, /scheduleClosed=\{todayRaw\.closed\.schedule\}/);
+  assert.match(src('app/dashboard/[eventId]/_components/home-first-screen.tsx'), /closed=\{todayList\?\.closed \|\| scheduleClosed\}/);
 });

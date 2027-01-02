@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { hubDayWords } from '@/lib/hub-events';
-import { byProgramOrder, type RunOfShowBlock } from '@/lib/run-of-show';
+import { byProgramOrder, markPartsBefore, type RunOfShowBlock } from '@/lib/run-of-show';
 import { onlyWhatABookedShopMaySee } from '@/lib/schedule';
 import { shopCoordinatesEvent } from '@/lib/coordinator-trade';
 import { CREW_STATUS_WORDS, crewRequestStatusOf, crewRoleOf, crewRoleReadsRunOfShow, isCrewToken } from '@/lib/crew-pass';
@@ -130,7 +130,7 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
   // A refused read keeps the scanner: it is only a hint here — the scanner's own door is the boundary and says
   // its own refusal — while hiding it would take a coordinator crew's one tool away on a blip.
   const coordinator = coordinates ?? true;
-  const blocks = blocksRes.error ? null : ((blocksRes.data ?? []) as RunOfShowBlock[]).sort(byProgramOrder);
+  const blocks = blocksRes.error ? null : markPartsBefore((blocksRes.data ?? []) as RunOfShowBlock[], knownEventDay(ev?.event_date, ev?.event_date_precision)).sort(byProgramOrder);
   /* 🗓 ASK TO SKIP (owner 2026-11-05, "yes they can request"): which parts a LOCKED supplier is on — the sheet says the
      lock's line there and offers no ask (the database refuses the ask the same way) — and which parts already wait on
      an ask. Read only for a phone that may ask; a refused read offers the ask, and the database still refuses it. */

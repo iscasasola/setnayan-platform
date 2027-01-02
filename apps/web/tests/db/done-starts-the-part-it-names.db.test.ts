@@ -8,7 +8,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { byProgramOrder, deriveRunOfShow, type RunOfShowBlock } from '@/lib/run-of-show';
+import { byProgramOrder, deriveRunOfShow, markPartsBefore, type RunOfShowBlock } from '@/lib/run-of-show';
 import { buildDefaultChapters } from '@/lib/schedule';
 
 let replay: ReplayResult;
@@ -150,4 +150,66 @@ test('the program’s order is one list: sorting the rows gives what the presses
   const sorted = (await rows(eventId)).sort(byProgramOrder).map((r) => r.label);
   assert.deepEqual(sorted, ['A', 'B', 'a moment']);
   assert.deepEqual(await pressThrough(eventId), sorted);
+});
+
+/** A day by its distance from today in Manila, and the program of an event on a chosen day (or a month). */
+const dayAt = (n: number) => new Date(Date.now() + (8 + 24 * n) * 3_600_000).toISOString().slice(0, 10);
+async function dated(first: number, last: number | null, parts: readonly (readonly [string, number, string])[], precision = 'day') {
+  const eventId = await event(parts.map(([label, day, clock], n) => ({ label, at: `${dayAt(day)}T${clock}:00Z`, n })));
+  await db.exec(`RESET ROLE`);
+  await setAuthUid(db, null);
+  await db.query(`UPDATE public.events SET event_date = $2, event_date_precision = $3, event_end_date = $4 WHERE event_id = $1`, [eventId, dayAt(first), precision, last === null ? null : dayAt(last)]);
+  await setAuthUid(db, host);
+  await db.exec(`SET ROLE authenticated`);
+  const seen = async () => deriveRunOfShow(markPartsBefore(await rows(eventId), precision === 'month' ? null : dayAt(first)));
+  /** Presses what the button offers; what it named next is what runs then. */
+  const press = async () => {
+    const was = await seen();
+    await db.query(`SELECT public.advance_schedule_block($1)`, [(was.current ?? was.next)!.block_id]);
+    const is = await seen();
+    assert.equal(is.current?.label, was.next?.label, 'the part that started is the part the button named');
+    return is.current?.label ?? null;
+  };
+  return { seen, press };
+}
+
+test('once the event’s day has come, a rehearsal nobody started is not next', async () => {
+  const e = await dated(0, null, [['Rehearsal', -1, '15:00'], ['Rehearsal dinner', -1, '18:00'], ['Ceremony', 0, '15:00'], ['Dinner', 0, '18:00']]);
+  assert.equal(await e.press(), 'Ceremony');
+  assert.equal(await e.press(), 'Dinner');
+  assert.equal(await e.press(), null);
+  assert.equal((await e.seen()).allDone, true);
+});
+
+test('a rehearsal that was started and never ended still runs; the part after it is the day’s own', async () => {
+  const e = await dated(0, null, [['Rehearsal', -1, '15:00'], ['Rehearsal dinner', -1, '18:00'], ['Ceremony', 0, '15:00']]);
+  const first = (await e.seen()).next!;
+  assert.equal(first.label, 'Ceremony');
+  const rehearsal = (await db.query<{ block_id: string }>(`SELECT block_id FROM public.event_schedule_blocks WHERE label = 'Rehearsal' AND event_id = (SELECT event_id FROM public.event_schedule_blocks WHERE block_id = $1)`, [first.block_id])).rows[0]!;
+  await db.query(`SELECT public.advance_schedule_block($1)`, [rehearsal.block_id]);
+  const now = await e.seen();
+  assert.deepEqual([now.current?.label, now.next?.label], ['Rehearsal', 'Ceremony']);
+  assert.equal(await e.press(), 'Ceremony');
+});
+
+test('after midnight, last night’s parts are still next', async () => {
+  const e = await dated(-1, null, [['Rehearsal', -2, '15:00'], ['Reception', -1, '18:00'], ['Last dance', -1, '23:30'], ['Send-off', 0, '00:30']]);
+  assert.equal(await e.press(), 'Reception');
+  assert.equal(await e.press(), 'Last dance');
+  assert.equal(await e.press(), 'Send-off');
+});
+
+test('a two-day event: the first day’s parts stay next on the second', async () => {
+  const e = await dated(-1, 0, [['Walk-through', -2, '15:00'], ['Welcome night', -1, '18:00'], ['Ceremony', 0, '15:00']]);
+  assert.equal(await e.press(), 'Welcome night');
+  assert.equal(await e.press(), 'Ceremony');
+});
+
+test('before the event’s day a rehearsal runs, and with only a month chosen nothing is left out', async () => {
+  const parts = [['Rehearsal', -1, '15:00'], ['Rehearsal dinner', -1, '18:00'], ['Ceremony', 1, '15:00']] as const;
+  for (const e of [await dated(1, null, parts), await dated(0, null, parts, 'month')]) {
+    assert.equal(await e.press(), 'Rehearsal');
+    assert.equal(await e.press(), 'Rehearsal dinner');
+    assert.equal(await e.press(), 'Ceremony');
+  }
 });

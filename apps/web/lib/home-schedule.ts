@@ -101,12 +101,12 @@ function placeOf(b: { location: string | null; spot: string | null }): string | 
 }
 
 /** The day as it is run: null until a part was started, then the running part and the parts after it. */
-function startedDay(blocks: readonly HomeScheduleBlock[]): { current: RunOfShowBlock | null; ahead: RunOfShowBlock[] } | null {
+function startedDay(blocks: readonly HomeScheduleBlock[], now: Date): { current: RunOfShowBlock | null; ahead: RunOfShowBlock[] } | null {
   const parts = blocksWithAClock(blocks)
     .filter((b): b is HomeScheduleBlock & { start_at: string } => b.start_at !== null)
     .map((b): RunOfShowBlock => ({ ...b, run_state: b.run_state ?? 'upcoming', actual_start_at: b.actual_start_at ?? null, block_type: undefined }));
-  const day = deriveRunOfShow(parts);
-  return parts.length === 0 || day.notStarted ? null : { current: day.current, ahead: partsAhead(parts) };
+  const day = deriveRunOfShow(parts, now);
+  return parts.length === 0 || day.notStarted ? null : { current: day.current, ahead: partsAhead(parts, now) };
 }
 
 /**
@@ -146,7 +146,7 @@ export function homeScheduleFrom(i: {
     return wallDay(iso) === i.today ? clock : [dayWords(iso), clock].filter(Boolean).join(' · ');
   };
 
-  const run = i.dayOpen ? startedDay(i.blocks) : null;
+  const run = i.dayOpen ? startedDay(i.blocks, new Date(i.nowMs)) : null;
   const now: HomeScheduleLine[] = [];
   const upcoming: Array<{ at: number; line: HomeScheduleLine }> = [];
   for (const c of chapters) {

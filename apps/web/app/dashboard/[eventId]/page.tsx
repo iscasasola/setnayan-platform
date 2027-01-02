@@ -54,6 +54,7 @@ import { pinHeldAfterTheDay } from '@/lib/lifecycle-stage';
 import { HubPickButton } from './_components/home-cards/hub-pick-button';
 import { eventSkuActive } from '@/lib/entitlements';
 import { fetchScheduleBlocks } from '@/lib/schedule';
+import { markPartsBefore } from '@/lib/run-of-show';
 import { blocksWithAClock } from '@/lib/supplier-schedule';
 import { fetchBlockRosMeta } from '@/lib/schedule-ros';
 import {
@@ -968,7 +969,7 @@ export default async function EventHomePage({
               }))}
               run={
                 todayReads.theDayOpen
-                  ? blocksWithAClock(dayOfBlocks).map((b) => ({
+                  ? markPartsBefore(blocksWithAClock(dayOfBlocks), knownDay).map((b) => ({
                       block_id: b.block_id,
                       label: b.label,
                       start_at: b.start_at,
@@ -978,6 +979,7 @@ export default async function EventHomePage({
                       actual_start_at: b.actual_start_at,
                       sort_order: b.sort_order,
                       parent_block_id: b.parent_block_id,
+                      before_event_day: b.before_event_day,
                     }))
                   : null
               }

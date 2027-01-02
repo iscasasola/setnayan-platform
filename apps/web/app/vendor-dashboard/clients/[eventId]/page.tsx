@@ -119,7 +119,7 @@ import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { callTimeStillAhead } from '@/lib/call-time-still-ahead';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
-import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { markPartsBefore, type RunOfShowBlock } from '@/lib/run-of-show';
 import {
   CardTabs,
   PipelineStrip,
@@ -2017,7 +2017,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const posterDisplayUrl = posterRef ? await displayUrlForStoredAsset(posterRef) : null;
 
 
-  const runOfShowBlocks: RunOfShowBlock[] = allBlocks
+  const runOfShowBlocks: RunOfShowBlock[] = markPartsBefore(allBlocks
     .filter((b) => b.start_at)
     .map((b) => ({
       block_id: b.block_id,
@@ -2029,7 +2029,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       actual_start_at: b.actual_start_at ?? null,
       sort_order: b.sort_order ?? null,
       parent_block_id: b.parent_block_id,
-    }));
+    })), factsRow ? knownEventDay(factsRow.event_date, factsRow.event_date_precision) : null);
 
   // The old "Full timeline / My slots only" lens and its per-moment forms moved into the Schedule view (Step 4b):
   // which moments are this supplier's own is read there from `responsible_vendor_ids`, the column the database's

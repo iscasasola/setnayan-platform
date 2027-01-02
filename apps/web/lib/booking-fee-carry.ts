@@ -108,7 +108,7 @@ export function notOffWords(supplier: string, centavos: number, newBill = false)
   return newBill
     ? {
         title: 'Make a new bill?',
-        body: `The old bill was given back or cancelled, so it can’t be paid. The old payment and its refund stay on record. ${supplier} gets a new bill of ${php(centavos)}, due 7 days from now.`,
+        body: `The old bill was cancelled, so it can’t be paid. It stays on record. ${supplier} gets a new bill of ${php(centavos)}, due 7 days from now.`,
         confirmLabel: 'Make a new bill and set it due',
       }
     : {
@@ -118,11 +118,13 @@ export function notOffWords(supplier: string, centavos: number, newBill = false)
       };
 }
 
-/** What the admin is told after that answer. */
-export function notOffConfirmed(result: string | undefined, dueAt: string | null): { ok: boolean; message: string } {
+/** What the admin is told after that answer. `refunds`: bills of the same answer that were refunded; they wait for their own. */
+export function notOffConfirmed(result: string | undefined, dueAt: string | null, refunds = 0): { ok: boolean; message: string } {
   switch (result) {
     case 'due_again':
-      return { ok: true, message: `Done. The fee is due again${dueAt ? ` by ${manilaDay(dueAt)}` : ''}, and the supplier was told.` };
+      return { ok: true, message: `Done. The fee is due again${dueAt ? ` by ${manilaDay(dueAt)}` : ''}, and the supplier was told.${refunds > 0 ? ' A refunded fee waits for your answer under Refunded.' : ''}` };
+    case 'refund_waits':
+      return { ok: true, message: 'Done. This fee was refunded, so nothing is due yet. Pick “Forgive it” or “Bill it again” under Refunded.' };
     case 'not_waiting':
       return { ok: false, message: 'This fee is not on hold any more. Reload the page.' };
     case 'payment_being_checked':

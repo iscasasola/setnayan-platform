@@ -52,7 +52,9 @@ test('only a debut offers the court, only a christening the godparents, and a gu
   assert.doesNotMatch(join_, /formData\.get\('role'\)/);
   // 🔒 Every door a host uses asks the event's own list.
   for (const rel of ['guests/new/actions.ts', 'guests/[guestId]/actions.ts', 'guests/quick-add-actions.ts']) {
-    assert.match(src(`app/dashboard/[eventId]/${rel}`), /if \(!roleSet\.offeredRoles\.includes\(role\)\)/, rel);
+    // The card alone also lets a role through that this copy of the app does not know, and only for the guest who has it.
+    const card = rel === 'guests/[guestId]/actions.ts';
+    assert.match(src(`app/dashboard/[eventId]/${rel}`), card ? /if \(!keepsUnknownRole && !roleSet\.offeredRoles\.includes\(role\)\) \{\s*return refuse\('invalid_role'\);/ : /if \(!roleSet\.offeredRoles\.includes\(role\)\)/, rel);
   }
 });
 

@@ -229,6 +229,9 @@ export function buildMyList(args: {
   /** 🧾 Suppliers with no shop on Setnayan and a payment the hosts logged (`own_paid`) → what is still owed; null = the
    *  money could not be read. Their row says that, never "Pay the reservation fee", and opens the hosts' own record. */
   ownPaidOwedPhp?: ReadonlyMap<string, number | null>;
+  /** 🗓 Only once the celebration is over, and only for who sees the money: what each booking still owes (null = unread).
+   *  "Pay the reservation fee" is a step before the day; after it the row says the sum. The press is the same. */
+  owedAfterTheDayPhp?: ReadonlyMap<string, number | null>;
   /** 🚪 Suppliers with no shop here whom the hosts left → what was paid; null = this person doesn't see payments, or unread.
    *  "You left · ₱10,000 paid", and the row opens the hosts' own record, where "We still have them" stands. */
   leftPaidPhp?: ReadonlyMap<string, number | null>;
@@ -272,6 +275,7 @@ export function buildMyList(args: {
         const state = listStateOf({ v, standing, inAskedPackage: pack !== undefined, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) || args.ownPaidOwedPhp?.get(v.vendorId) === null });
         const owedPhp = args.ownPaidOwedPhp?.get(v.vendorId);
         const ownPaid = owedPhp !== undefined;
+        const owedLate = state === 'to_pay' && !ownPaid ? args.owedAfterTheDayPhp?.get(v.vendorId) : undefined;
         const left = args.leftPaidPhp?.has(v.vendorId) === true;
         const locked = state === 'booked' || state === 'to_pay';
         const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
@@ -292,6 +296,7 @@ export function buildMyList(args: {
           ...(inAsk && v.lockRequestState !== 'requested' ? { line: LIST_WORDS.askedInPackage(inAsk.name) } : {}),
           ...(state === 'to_pay' && payHref === null ? { line: LIST_WORDS.stillToPay } : {}),
           ...(ownPaid && state === 'to_pay' ? { line: owedPhp === null ? TO_PAY_UNREAD : `${formatPhp(owedPhp)} still to pay` } : {}),
+          ...(owedLate === null ? { line: TO_PAY_UNREAD } : owedLate ? { line: `${formatPhp(owedLate)} still to pay` } : {}),
           ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
           ...(state === 'booked' && args.noPriceVendorIds?.has(v.vendorId) ? { line: LIST_WORDS.bookedNoPrice } : {}),

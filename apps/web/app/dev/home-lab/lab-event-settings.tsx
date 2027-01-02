@@ -1,6 +1,7 @@
 import { eventWordsFromProfile } from '@/app/[slug]/_lib/event-words';
 import { WEDDING_PROFILE } from '@/lib/event-type-profile';
 import { ceremonyTimeLabel } from '@/lib/ceremony-time-label';
+import { setsTwoPlaces } from '@/lib/event-venues';
 import { resolveRoleSet } from '@/lib/role-sets';
 import { hasTwoNamedPeople } from '@/lib/two-named-people';
 import { EventSettingsRows } from '@/app/dashboard/[eventId]/_components/event-settings-rows';
@@ -164,7 +165,7 @@ function labTypedYourEvent(typed: LabTypedEvent): YourEventInput {
     },
     venues: {
       resolved: [],
-      slots: words.twoPeople
+      slots: setsTwoPlaces(profile.eventType, words.twoPeople)
         ? [
             { ...reception, label: 'Ceremony', slot: 'ceremony' as const, columns: { name: 'std_film_ceremony_name', address: 'ceremony_venue_address', lat: 'ceremony_venue_latitude', lng: 'ceremony_venue_longitude' } as const, typed: '' },
             { ...reception, label: 'Reception' },

@@ -22,10 +22,10 @@ const row = (serviceCount: number, unfinishedCard: UnfinishedCard | null, hold: 
 
 test('1 · a card that lacks something stays open, says what, and opens itself', () => {
   const r = row(1, { id: 'c1', unmet: ['cover', 'inclusions'] });
-  assert.deepEqual([r.done, r.label, r.line, r.href], [false, 'Finish your first service card', 'Add a cover photo and what’s included', '/vendor-dashboard/services/c1']);
-  assert.equal(row(1, { id: 'c1', unmet: ['cover'] }).line, 'Add a cover photo');
+  assert.deepEqual([r.done, r.label, r.line, r.href], [false, 'Finish your first service card', 'Needs a cover photo and inclusions', '/vendor-dashboard/services/c1']);
+  assert.equal(row(1, { id: 'c1', unmet: ['cover'] }).line, 'Needs a cover photo');
   assert.equal(row(1, { id: 'c1', unmet: null }).line, 'Open it to see what is left', 'a failed read named something');
-  assert.equal(toFinishWords(['inclusions', 'cover', 'price']), 'Add a cover photo, a price and what’s included');
+  assert.equal(toFinishWords(['inclusions', 'cover', 'price']), 'Needs a cover photo, a price and inclusions');
 });
 
 test('2 · no card, and a card that counts, read as before', () => {

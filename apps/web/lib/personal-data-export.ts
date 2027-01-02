@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { displayUrlsForStoredAssets } from '@/lib/uploads';
 import { listOutcome, singleOutcome, collectIncomplete } from '@/lib/export-integrity';
-import { VENDOR_PROFILE_EXPORT_SELECT, vendorProfileForExport } from '@/lib/export-vendor-profile-columns';
+import { VENDOR_PROFILE_EXPORT_SELECT, VENDOR_PROFILE_EXPORT_SELECT_BEFORE, newestColumnIsMissing, vendorProfileForExport } from '@/lib/export-vendor-profile-columns';
 import { readOwnFaceEnrollments } from '@/lib/export-own-face-enrollments';
 import { readOwnGiftRecords } from '@/lib/export-own-gift-records';
 import { readOwnHubViews } from '@/lib/export-own-hub-views';
@@ -418,6 +418,11 @@ export async function buildPersonalDataExport(
           .select(VENDOR_PROFILE_EXPORT_SELECT)
           .eq('user_id', user.id)
           .maybeSingle()
+          .then((read) =>
+            newestColumnIsMissing(read.error)
+              ? admin.from('vendor_profiles').select(VENDOR_PROFILE_EXPORT_SELECT_BEFORE).eq('user_id', user.id).maybeSingle()
+              : read,
+          )
       : Promise.resolve(null),
     supabase
       .from('chat_messages')

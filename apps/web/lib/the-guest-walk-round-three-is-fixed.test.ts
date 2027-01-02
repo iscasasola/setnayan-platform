@@ -105,6 +105,7 @@ test('J5 · /everyone speaks in the past once the day has closed', () => {
   for (const [after, before] of [
     ['Everyone who was there', 'Everyone who will be there'],
     ['Also said yes', 'Also coming'],
+    ['Said yes', 'Coming'],
     ['No one else said yes.', 'No one else has said yes yet.'],
   ] as const) {
     assert.ok(page.includes(`{dayOver ? '${after}' : '${before}'}`), `"${before}" is said after the day`);

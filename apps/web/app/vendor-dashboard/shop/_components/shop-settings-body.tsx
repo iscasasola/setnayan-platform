@@ -12,6 +12,7 @@ import { planWord } from '@/lib/vendor-plan-change-words';
 import { PlanScreen, fmtDate, type PlanSearch } from '../../subscription/_components/plan-screen';
 import { ApplePlanDoor, type ApplePlanDoorState } from '../../subscription/_components/apple-plan-door';
 import { getIapGate } from '@/lib/request-platform';
+import { readHeldDueAt } from '@/lib/papers-hold.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readAppleShopPlan, type AppleShopPlanRead } from '@/lib/iap/supplier-subscription.server';
 import { papersProgress } from '@/lib/locks';
@@ -60,7 +61,7 @@ export async function ShopSettingsBody({ search }: { search: Record<string, stri
     return typeof v === 'string' ? v : undefined;
   };
 
-  const [d, wallet, tierRow, permitRow, appleDoor] = await Promise.all([
+  const [d, wallet, tierRow, permitRow, appleDoor, heldDueAt] = await Promise.all([
     loadDetailsData(supabase, profile),
     fetchShopWallet(supabase, profile.vendor_profile_id),
     supabase.from('vendor_profiles').select('tier_state, tier_expires_at').eq('vendor_profile_id', profile.vendor_profile_id).maybeSingle(),
@@ -76,12 +77,18 @@ export async function ShopSettingsBody({ search }: { search: Record<string, stri
           gate.iapSubscriptions ? readAppleShopPlan(createAdminClient(), profile.vendor_profile_id) : null,
         )
       : Promise.resolve(null),
+    readHeldDueAt(profile.vendor_profile_id),
   ]);
   const tier = (tierRow.data as { tier_state?: string | null } | null)?.tier_state ?? null;
   const tierExpiresAt = (tierRow.data as { tier_expires_at?: string | null } | null)?.tier_expires_at ?? null;
   if (permitRow.error) logQueryError('ShopSettingsBody.permit', permitRow.error, { vendorId: profile.vendor_profile_id }, 'graceful_degrade');
   const permitFacts = permitRow.error ? null : ((permitRow.data as { verification_state?: string | null; next_renewal_due_at?: string | null } | null) ?? null);
-  const permit = shopPermitLine(permitFacts ? { verification_state: permitFacts.verification_state, next_renewal_due_at: permitFacts.next_renewal_due_at } : null);
+  // Whether the day is held was not read → the day itself is not known either.
+  const permit = shopPermitLine(
+    permitFacts && heldDueAt !== undefined ? { verification_state: permitFacts.verification_state, next_renewal_due_at: permitFacts.next_renewal_due_at } : null,
+    new Date(),
+    Boolean(heldDueAt),
+  );
   const planSearch: PlanSearch = { ordered: one('ordered'), error: one('gsec') === 'plan' ? one('error') : undefined, cycle: one('cycle'), applied: one('applied'), kept: one('kept') };
   const teamSearch: TeamSearch = {
     saved: one('gsec') === 'team' ? one('saved') : undefined,

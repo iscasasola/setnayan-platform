@@ -1,8 +1,10 @@
 import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
+import { HOLD_DAYS } from '@/lib/papers-hold';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { PAPERS_LAPSED_AUDIT_ACTION } from '@/lib/papers-lapse';
+import { readHeldShops } from '@/lib/papers-hold.server';
 import { BADGE_REMINDER_DAYS, manilaDateKey } from '@/lib/verified-badge';
 import { RENEWAL_WEEK_DAYS, RENEWED_NEWS_DAYS, adminPaperLines, renewalBucket, type RenewalBucket } from '@/lib/papers-renewal';
 import { countAsksBefore } from '@/lib/papers-renewal.server';
@@ -27,6 +29,8 @@ export type RenewalListRow = {
   dueAt: string | null;
   lapsedAt: string | null;
   lastVerifiedAt: string | null;
+  /** When the papers it waits with were sent; null = not held, or not known. */
+  waitingSince?: string | null;
   papers: ReturnType<typeof adminPaperLines> | null;
 };
 
@@ -46,7 +50,8 @@ export async function readRenewalsList(now: Date = new Date()): Promise<Renewals
   // The windows are the chips' own: "Due in N days" is the last reminder window, "Renewed" the news line's two weeks.
   // +1 day: the band counts MANILA CALENDAR days (`renewalStage`), so a shop 7 calendar days out can be due up to ~8×24 h
   // from now. Query wide; `renewalBucket` decides which chip it lands on.
-  const weekAhead = new Date(now.getTime() + (RENEWAL_WEEK_DAYS + 1) * 86_400_000).toISOString();
+  // A held shop's day stands at most HOLD_DAYS ahead, so the same wide read finds it.
+  const weekAhead = new Date(now.getTime() + Math.max((RENEWAL_WEEK_DAYS + 1) * 86_400_000, (HOLD_DAYS + 1) * 86_400_000)).toISOString();
   const twoWeeksAgo = new Date(now.getTime() - RENEWED_NEWS_DAYS * 86_400_000).toISOString();
   const shops = await admin
     .from('vendor_profiles')
@@ -68,7 +73,10 @@ export async function readRenewalsList(now: Date = new Date()): Promise<Renewals
     papers_lapsed_at: string | null;
     last_verified_at: string | null;
   };
+  // 🕰 The held shops: papers sent in time, waiting on us. Not read → the chips cannot be counted honestly either.
   const all = (shops.data ?? []) as Shop[];
+  const held = await readHeldShops(all.map((r) => r.vendor_profile_id));
+  if (held === null) return null;
   const more = all.length > RENEWALS_LIST_CAP;
   const rows = all.slice(0, RENEWALS_LIST_CAP);
   if (rows.length === 0) return { rows: [], more: false };
@@ -92,14 +100,16 @@ export async function readRenewalsList(now: Date = new Date()): Promise<Renewals
   const out: RenewalListRow[] = [];
   for (const r of rows) {
     const app = latest.get(r.vendor_profile_id) ?? null;
-    const bucket = renewalBucket({ ...r, renewed: app?.application_type === 'annual_renewal' }, now);
+    const wait = held.get(r.vendor_profile_id) ?? null;
+    const bucket = renewalBucket({ ...r, renewed: app?.application_type === 'annual_renewal', held: wait !== null }, now);
     if (!bucket) continue;
     out.push({
       vendorProfileId: r.vendor_profile_id,
       name: r.business_name?.trim() || 'Supplier without a name',
       city: r.location_city,
       bucket,
-      dueAt: r.next_renewal_due_at,
+      dueAt: wait?.trueDueAt ?? r.next_renewal_due_at,
+      waitingSince: wait?.waitingSince ?? null,
       lapsedAt: r.papers_lapsed_at,
       lastVerifiedAt: r.last_verified_at,
       papers: adminPaperLines(app?.doc_uploads ?? null, today),

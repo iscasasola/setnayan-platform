@@ -364,7 +364,8 @@ function verdictFor(row: InvitationWidgetRow, input: GuestsSeeInput): Omit<Scene
   const meets = sceneMeetsGuestsOn(row, stage);
   const shownToday = meets && shownBeforeStages(row, facts);
   // In the stage's list — what the plan hands the page. The scene's own component may still refuse to draw (`refusal`).
-  const inList = meets && (phasesEnabled ? sceneInStageList(row, shownToday, facts) : shownToday);
+  // A love story this event type never has is dropped by the plan itself (`offThePage`, lib/site-body-plan.ts).
+  const inList = meets && refusal !== 'weddingOnlyParts.love_story' && (phasesEnabled ? sceneInStageList(row, shownToday, facts) : shownToday);
 
   // ── The places off the list (each: the stage's choice, else what it did before).
   const eyeOn = row.is_visible; // `widgetShouldRender` — the Day's Welcome reads the eye, never the mode

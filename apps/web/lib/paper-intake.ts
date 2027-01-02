@@ -503,7 +503,8 @@ export function mergeIntake(
       continue;
     }
     const cur = slotNow(slot);
-    // 🔁 A renewal's ask for this paper ("Ended 31 Dec 2026") stands until a new one is filed, an unclear copy included.
+    // 🔁 A renewal's ask for this paper ("Ended 31 Dec 2026") stays with its place, an unclear copy and a filed one
+    // included: taken out again, or sent back, the row asks for the same paper with the same words.
     const askedAgain = renewalAsk(base[slot]);
 
     // 🪪 THE OWNER'S ID — only a National ID, a Driver's License or a Passport (owner 2 Dec 2026). Any other ID is
@@ -591,6 +592,7 @@ export function mergeIntake(
         manual: true,
         evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}), ...(p.sentAt ? { sent_at: p.sentAt } : {}) },
         read: toPaperRead(slot, p.model, ctx.nowIso),
+        ...(askedAgain ? { renewal: askedAgain } : {}),
       } satisfies IntakeSlot;
       touched.add(slot);
       keep.add(p.r2Key);
@@ -623,6 +625,7 @@ export function mergeIntake(
       attempts: cur.attempts,
       evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}), ...(p.sentAt ? { sent_at: p.sentAt } : {}) },
       read: { ...toPaperRead(slot, p.model, ctx.nowIso), qrText: p.qrTexts[0] ?? null, qrUnreadable: p.qrTexts.length === 0 },
+      ...(askedAgain ? { renewal: askedAgain } : {}),
     } satisfies IntakeSlot;
     touched.add(slot);
     keep.add(p.r2Key);
@@ -800,6 +803,7 @@ export function fileUnread(
   const reading = Date.parse(args.nowIso) - Date.parse(before.reading_at ?? '');
   if (reading >= 0 && reading < CLAIM_MS) return { ok: false, error: 'We’re reading that file now. Look again in a minute.' };
   const filed = asSlot(asRow(current)[args.slot]);
+  const askedAgain = renewalAsk(filed);
   if (filed?.r2_key) return { ok: false, error: `Your ${PAPER_WORD[args.slot]} is already in. Remove it first to send this one.` };
   const { next } = dropWaiting(current, args.ref);
   next[args.slot] = sealSlot(
@@ -810,6 +814,7 @@ export function fileUnread(
       page: null,
       attempts: filed?.attempts ?? 0,
       not_read: true,
+      ...(askedAgain ? { renewal: askedAgain } : {}),
       evidence: { model: null, qrTexts: [], read_at: args.nowIso, sent_at: before.kept_at, ...(before.sha256 ? { sha256: before.sha256 } : {}) },
     },
     args.key,

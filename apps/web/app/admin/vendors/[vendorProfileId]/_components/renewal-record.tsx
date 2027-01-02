@@ -19,16 +19,19 @@ const COULD_NOT_LOAD = "Couldn't load";
 export function RenewalRecordFacts({
   stage,
   dueAt,
+  held = false,
   lastVerifiedAt,
   record,
 }: {
+  /** Papers sent in time, waiting on us: nothing lapsed, whatever the day. */
+  held?: boolean;
   stage: RenewalStage;
   dueAt: string | null;
   lastVerifiedAt: string | null;
   record: RenewalRecord;
 }) {
   const day = dueAt ? `${renewalDayWords(dueAt)} ${manilaDateKey(new Date(dueAt)).slice(0, 4)}` : '—';
-  const lapsed = stage === 'lapsed';
+  const lapsed = stage === 'lapsed' && !held;
   const bookings = record.bookings === null ? COULD_NOT_LOAD : `${formatCount(record.bookings)} carry on`;
   const asks =
     record.asksBefore === null
@@ -42,8 +45,8 @@ export function RenewalRecordFacts({
     <>
       <RecordFacts
         items={[
-          ['Why', lapsed ? `Papers not renewed by ${day}` : `Papers due by ${day}`],
-          ['Verified', `${lastVerifiedAt ? paperDay(manilaDateKey(new Date(lastVerifiedAt))) : '—'} – ${day}`],
+          ['Why', held ? `Papers sent before ${day}, waiting for our answer` : lapsed ? `Papers not renewed by ${day}` : `Papers due by ${day}`],
+          ['Verified', held ? 'Stays while the papers wait' : `${lastVerifiedAt ? paperDay(manilaDateKey(new Date(lastVerifiedAt))) : '—'} – ${day}`],
           ['Bookings', bookings],
           ...(asks ? [['Asks from before', asks] as const] : []),
           ['New couples', lapsed ? 'Out of Find and Discover' : 'Can find and book the shop'],

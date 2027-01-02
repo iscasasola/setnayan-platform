@@ -207,7 +207,7 @@ test('no event-type key is written into the rule’s code', () => {
 // SABOTAGE: drop `if (carried.forSelf) setMomentForSelf(true);` → RED.
 test('"For you" reaches the wizard as the settled "This one’s yours", by name', () => {
   const picker = read('app/dashboard/(account)/create-event/_components/event-type-picker.tsx');
-  assert.match(picker, /forSelf: subject\?\.kind === 'self',/);
+  assert.match(picker, /forSelf: isForYourself\(type, subject\),/);
   const wizard = read('app/onboarding/[type]/_components/generic-onboarding.tsx');
   assert.match(wizard, /if \(carried\.forSelf\) setMomentForSelf\(true\);/);
   // Their own name, in the celebrant field, locked (owner 2026-11-08) — on the wizard AND the grid's form.

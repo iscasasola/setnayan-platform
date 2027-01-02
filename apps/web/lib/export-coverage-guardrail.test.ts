@@ -83,6 +83,8 @@ import { readSchema, type TableSchema } from './security/migration-schema';
 import { LEDGER_EXPORT_FIELDS, LEDGER_EXPORT_OMITTED, REFUND_EXPORT_FIELDS, REFUND_EXPORT_OMITTED } from './export-payment-ledger';
 import {
   VENDOR_PROFILE_EXPORT_COLUMNS,
+  VENDOR_PROFILE_EXPORT_SELECT_BEFORE,
+  newestColumnIsMissing,
   VENDOR_PROFILE_EXPORT_OMITTED,
   VENDOR_PROFILE_EXPORT_STAFF_LABELS,
   vendorProfileForExport,
@@ -1216,4 +1218,16 @@ test('T6 · the privileged reads stay IDENTITY-scoped, never event- or profile-s
     "vendor_profiles must be filtered by .eq('user_id', user.id). It is read service-role, so RLS is NOT " +
       'a second line of defence here — the filter is the only bound on the row set.',
   );
+});
+
+test('T12c · while the newest column is not in the database yet, the shop is read without it, and only then', () => {
+  const before = VENDOR_PROFILE_EXPORT_SELECT_BEFORE.split(',').map((c) => c.trim());
+  assert.deepEqual(VENDOR_PROFILE_EXPORT_COLUMNS.filter((c) => !before.includes(c)), ['renewal_held_due_at']);
+  assert.equal(before.length, VENDOR_PROFILE_EXPORT_COLUMNS.length - 1);
+  assert.equal(newestColumnIsMissing({ code: '42703', message: 'column vendor_profiles.renewal_held_due_at does not exist' }), true);
+  for (const other of [null, { code: '42703', message: 'column vendor_profiles.tin_number does not exist' }, { code: '42501', message: 'renewal_held_due_at' }, { message: 'timeout' }]) {
+    assert.equal(newestColumnIsMissing(other), false);
+  }
+  const code = fs.readFileSync(ROUTE, 'utf8');
+  assert.match(code, /newestColumnIsMissing\(read\.error\)\s*\? admin\.from\('vendor_profiles'\)\.select\(VENDOR_PROFILE_EXPORT_SELECT_BEFORE\)\.eq\('user_id', user\.id\)/);
 });

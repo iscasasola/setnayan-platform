@@ -57,8 +57,8 @@ test('1 · the wedding run is nine steps: five before Home, four counted stops o
   assert.equal(FIRST.filter((s) => s.welcome).length, 1, 'the welcome is once, and not counted');
   // The spotlight counts on from the lead; the run's screens read their numbers from first-run-path, never typed.
   assert.match(read('app/_components/spotlight-mount.tsx'), /lead=\{[^}]*FIRST_RUN_LEAD_STEPS/);
-  assert.match(read('app/signup/you/_components/you-card.tsx'), /<FirstRunStepLine step=\{firstRunStepNumber\(\{ at: 'you' \}\)\} total=\{WEDDING_RUN_TOTAL\}/);
-  assert.match(read('app/dashboard/(account)/create-event/_components/new-event-head.tsx'), /<FirstRunStepLine step=\{firstRunStepNumber\(\{ at: 'type' \}\)\}/);
+  assert.match(read('app/signup/you/_components/you-card.tsx'), /<FirstRunStepLine step=\{firstRunStepNumber\(\{ at: 'you' \}\)\} total=\{null\}/);
+  assert.match(read('app/dashboard/(account)/create-event/_components/new-event-head.tsx'), /<FirstRunStepLine step=\{firstRunStepNumber\(\{ at: 'type' \}\)\} total=\{null\}/);
   assert.match(read('app/onboarding/wedding/_components/onboarding-shell.tsx'), /weddingRunStep\(activeId\)/);
   // One counter (drawing § The run): on the run's questions the wizard's own top bar is not drawn beside the line.
   assert.match(read('app/onboarding/wedding/_components/onboarding-shell.tsx'), /className="bar" hidden=\{runPlace !== null\}/);

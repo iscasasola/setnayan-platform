@@ -266,7 +266,7 @@ export function EventDayBody({
               {toolsUnread ? (
                 <ReadFailedNote mark="tools">We couldn&rsquo;t load the tools the shop chose for this event. These are the usual ones.</ReadFailedNote>
               ) : null}
-              {noTools ? <PartCard><PartText>No tools are on for this event.</PartText></PartCard> : null}
+              {noTools ? <PartCard><PartText>No tools are on for this event. They&rsquo;re turned on under Set up.</PartText></PartCard> : null}
               {workToolsOnly ? <PartCard><PartText>The tools on for this event are for the people who work the day.</PartText></PartCard> : null}
 
               {lookLine ? (

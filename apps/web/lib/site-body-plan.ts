@@ -517,8 +517,12 @@ export function resolveSiteBodyPlan(input: {
      picked for it — so no stage and no style can bring it back. With stages on, the stage list already refused it
      (`OFF_THE_PAGE`, `lib/what-guests-see.ts`); this holds the page with no stages too. Held by
      `the-details-tab-repeats-nothing.test.ts`. */
-  hideableInOrder = hideableInOrder.filter((w) => !OFF_THE_PAGE.has(w.widget_type));
-  publicSafeWidgets = publicSafeWidgets.filter((w) => !OFF_THE_PAGE.has(w.widget_type));
+  /* 📖 …and no love story where the event type has none (a christening walked from nothing, 2 Jan 2027): a guest never met
+     it, but the Maker keeps an empty scene's place, so its canvas drew "Our Love Story" on a baby's page. */
+  const offThePage = (w: InvitationWidgetRow) =>
+    OFF_THE_PAGE.has(w.widget_type) || (w.widget_type === 'our_love_story' && weddingOnlyParts?.love_story === false);
+  hideableInOrder = hideableInOrder.filter((w) => !offThePage(w));
+  publicSafeWidgets = publicSafeWidgets.filter((w) => !offThePage(w));
 
   return {
     body,

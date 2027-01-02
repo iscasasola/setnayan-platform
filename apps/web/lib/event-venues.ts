@@ -114,6 +114,14 @@ export function loneVenueLabel(eventType: string | null | undefined): string | u
   return RECEPTION_IN_PROGRAM.includes(eventType ?? 'wedding') ? undefined : ONE_PLACE_LABEL;
 }
 
+/**
+ * ⛪🍽 DO THE HOSTS SET TWO PLACES? Two people's day has a ceremony and a reception; so has a christening (the church, then
+ * the handaan — the same list that gives it a reception row). Every other type sets one place.
+ */
+export function setsTwoPlaces(eventType: string | null | undefined, twoPeople: boolean): boolean {
+  return twoPeople || RECEPTION_IN_PROGRAM.includes(eventType ?? 'wedding');
+}
+
 /** What a guest reads above this venue. */
 export function venueLabelOf(venue: Pick<EventVenue, 'role' | 'label'>): string {
   return venue.label ?? VENUE_ROLE_LABEL[venue.role];

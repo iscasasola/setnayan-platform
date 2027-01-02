@@ -18,6 +18,7 @@
  * taken-date to the event day. The prices shown here come from that same function; none is typed.
  */
 
+import { openingASentence, possessiveName } from '@/lib/person-in-event-name';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ImagePlus, Scissors, X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
@@ -242,14 +243,14 @@ export function AddFromPhoneSheet({
   const head = (
     <div className="space-y-1">
       <p className="text-[14px] text-ink/70" data-phone-upload-cost="">
-        {credits(papicCaptureCost('photo', null, 'upload'))} a photo, from {hosts}’s Papic credits
+        {credits(papicCaptureCost('photo', null, 'upload'))} a photo, from {possessiveName(hosts)} Papic credits
       </p>
       <InfoTip label={`Only photos taken on ${day}`} labelClassName="text-[13px] text-ink/60" align="start">
         Your phone’s picker can’t pick by day, so choose freely — the date each photo was taken is read on your phone
         and only the ones from {day} go in. Screenshots and photos sent over chat carry no date, so they can’t go. A
         video goes up at {MIN_S} to {MAX_S} seconds — trim a longer one; one under {MIN_S} seconds can’t go. Tap a
-        photo to leave it out. {config?.held ? `${hosts} check them before they show.` : 'They show in the event’s Memories right away.'}{' '}
-        Each one uses {hosts}’s credits, the same as a shot from your camera — a snippet by its length — and a
+        photo to leave it out. {config?.held ? `${openingASentence(hosts)} check them before they show.` : 'They show in the event’s Memories right away.'}{' '}
+        Each one uses {possessiveName(hosts)} credits, the same as a shot from your camera — a snippet by its length — and a
         photo that is not used is never charged.
       </InfoTip>
     </div>
@@ -268,13 +269,13 @@ export function AddFromPhoneSheet({
     body = <p className="py-6 text-[14px] text-ink/70" role="alert">Couldn’t check this event just now. Close this and try again in a moment.</p>;
   } else if (phase === 'closed') {
     // 📅 Thirty days after the day the door closes (owner 20 Dec 2026) — said as that, never as the hosts' choice.
-    body = <p className="py-6 text-[14px] text-ink/70">{config?.closedWords ?? `${hosts} aren’t taking photos from phones for this event.`}</p>;
+    body = <p className="py-6 text-[14px] text-ink/70">{config?.closedWords ?? `${openingASentence(hosts)} aren’t taking photos from phones for this event.`}</p>;
   } else if (phase === 'out') {
     // RULING 1 (14 Nov): when the couple's credits run out the guest sees "Out of Credits".
     body = (
       <div className="space-y-2 py-4" data-phone-upload-out="" role="alert">
         <p className="text-[20px] font-semibold text-ink">Out of Credits</p>
-        <p className="text-[14px] text-ink/70">{hosts}’s Papic credits have run out, so nothing can be added right now. Nothing was sent.</p>
+        <p className="text-[14px] text-ink/70">{openingASentence(possessiveName(hosts))} Papic credits have run out, so nothing can be added right now. Nothing was sent.</p>
       </div>
     );
     foot = <ActionButton tone="neutral" icon={X} label="Not now" onClick={close} />;
@@ -393,10 +394,10 @@ export function AddFromPhoneSheet({
       <div className="space-y-2 py-4" role="status" data-phone-upload-done="">
         {/* 📤 They are in this phone's queue, not in Memories yet: with no signal or a failed send, "added" stood over
             the camera's own "Not sent · 1 on this phone" (guest walk, 24 Dec 2026). And nothing kept is not "0 added". */}
-        <p className="text-sn-lg font-semibold text-ink">{ok > 0 ? `${formatCount(ok)} going to ${hosts}’s Memories.` : 'Nothing was added.'}</p>
+        <p className="text-sn-lg font-semibold text-ink">{ok > 0 ? `${formatCount(ok)} going to ${possessiveName(hosts)} Memories.` : 'Nothing was added.'}</p>
         {ok > 0 ? (
           <p className="text-sn-base text-ink/70">
-            {config?.held ? `${hosts} will check them before they show.` : 'They show in the event’s Memories as each one sends.'}
+            {config?.held ? `${openingASentence(hosts)} will check them before they show.` : 'They show in the event’s Memories as each one sends.'}
           </p>
         ) : null}
         {sent.photos ? <p className="text-sn-base text-danger-700">{countNoun(sent.photos, 'photo', 'photos')} couldn’t be kept on this phone — not sent. Try {sent.photos === 1 ? 'it' : 'them'} again.</p> : null}

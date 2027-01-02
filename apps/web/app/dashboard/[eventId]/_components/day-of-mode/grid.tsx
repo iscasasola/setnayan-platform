@@ -100,6 +100,7 @@ function RestOfThePageFollows({ drawn, live }: { drawn: string; live: string }) 
   useEffect(() => {
     if (live === drawn || asked.current === live) return;
     asked.current = live;
+    // one-render: keep (realtime) — a part started on another phone, heard by the header's live read; nothing was saved here.
     router.refresh();
   }, [drawn, live, router]);
   return null;

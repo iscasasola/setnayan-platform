@@ -30,6 +30,7 @@ test('the closed page names who can open it, and reads nothing of the event', ()
 
 test('the Hub: somebody who also has a shop of their own reads that this client isn’t theirs; a failed read still says it failed', () => {
   const hub = readFileSync(join(HERE, '..', '..', 'on-the-day', 'live', '[eventId]', 'page.tsx'), 'utf8');
-  const own = hub.indexOf("briefError?.message === 'not_booked' && profile === ownProfile && (await clientOpenAnswer(supabase, profile.vendor_profile_id, eventId)) === 'no'");
-  assert.ok(own > 0 && own < hub.indexOf("logQueryError('vendorDayConsole.brief'"), 'the read-failed page comes first');
+  const own = hub.indexOf('const door = await clientOfThisShop(supabase, user.id, profile.vendor_profile_id, eventId)');
+  assert.ok(own > hub.indexOf('if (profile === ownProfile) {') && own < hub.indexOf('resolveEventFeeGate('), 'asked before anything of the shop is read');
+  assert.match(hub.slice(own, own + 400), /door === 'unread'\) return <DayReadFailed[\s\S]*door === 'not_theirs'[\s\S]*return <NotYourClient/);
 });

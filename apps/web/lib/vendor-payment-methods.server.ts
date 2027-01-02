@@ -5,8 +5,9 @@
  * (presigned display URLs → AWS SDK). Importing this module from a client
  * component is a build error by design — keep it server-side only.
  */
-import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
+import { coupleMoneyNotYet, readCoupleBookingStandings } from '@/lib/couple-booked-and-settled.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import 'server-only';
 import { vendorPaywallApplies } from '@/lib/vendor-feature-gate';
 import { decodeQrPayloadFromImage } from '@/lib/qr-decode';
@@ -19,6 +20,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   isVendorProActive,
   payMethodName,
+  payMethodNameOnly,
   type CoupleFacingMethod,
   type VendorPaymentMethodRow,
 } from '@/lib/vendor-payment-methods';
@@ -170,6 +172,31 @@ export async function readSupplierPayoutReadiness(opts: {
 }
 
 /**
+ * Does a quote show HOW to pay in full, or the names of the ways only? The same answer the hosts' supplier page gives
+ * (`coupleMoneyNotYet`, owner 2026-10-07: no handshake, no record): in full once the shop's booking on that event is
+ * confirmed. Here a read that fails, a quote without an event or a shop not on the event keeps the details back.
+ */
+export async function quoteShowsPayDetails(
+  adminClient: SupabaseClient,
+  at: { eventId: string | null; vendorProfileId: string },
+): Promise<boolean> {
+  if (!at.eventId) return false;
+  if (!isLockHandshakeEnabled()) return true;
+  try {
+    const { row, error } = await readShopsMainLine<{ vendor_id: string }>(
+      adminClient,
+      { eventId: at.eventId, vendorProfileId: at.vendorProfileId },
+      'vendor_id',
+    );
+    if (error || !row) return false;
+    const read = (await readCoupleBookingStandings(adminClient, [row.vendor_id])).get(row.vendor_id);
+    return read?.onPlatform === true && (read.standing === 'booked' || read.heardYes);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A vendor's payment methods to show on a PROPOSAL (Vendor Proposal Maker § 9).
  *
  * Unlike fetchPublishedMethodsForCouple, this does NOT re-prove event_vendor
@@ -185,8 +212,10 @@ export async function fetchProposalPaymentMethods(opts: {
   adminClient: SupabaseClient;
   vendorProfileId: string;
   methodIds: string[];
+  /** `quoteShowsPayDetails`. False = the names only leave this function. */
+  detailsOpen: boolean;
 }): Promise<CoupleFacingMethod[]> {
-  const { adminClient, vendorProfileId, methodIds } = opts;
+  const { adminClient, vendorProfileId, methodIds, detailsOpen } = opts;
   try {
     const { data: vp } = await adminClient
       .from('vendor_profiles')
@@ -221,6 +250,23 @@ export async function fetchProposalPaymentMethods(opts: {
         if (picked.size === 0) return 0;
         return (methodIds.indexOf(a.payment_method_id)) - (methodIds.indexOf(b.payment_method_id));
       });
+
+    if (!detailsOpen) {
+      return list.map((m) => ({
+        payment_method_id: m.payment_method_id,
+        method_type: m.method_type,
+        label: payMethodNameOnly(m),
+        provider: null,
+        account_name: null,
+        account_number: null,
+        decoded_destination: null,
+        link_url: null,
+        link_domain: null,
+        note: null,
+        is_primary: m.is_primary,
+        qr_display_url: null,
+      }));
+    }
 
     const out: CoupleFacingMethod[] = [];
     for (const m of list) {

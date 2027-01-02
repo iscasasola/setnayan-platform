@@ -13,6 +13,7 @@ import { partDateWords } from './format-date';
 import { onePickedDay } from './event-anchor';
 import { dateMonthsWords } from './event-date-options';
 import { changesFor, type BookingChange } from './booking-changes';
+import { lockedCountWords } from './headcount-words';
 import { formatPhp } from './php';
 import { shopPerGuestNote } from './claimed-per-guest-follow';
 import type { QuoteVersion } from './quote-versions';
@@ -47,6 +48,8 @@ export type AgreedInputs = {
     eventDate: string | null;
     estimatedPax: number | null;
     finalPax: number | null;
+    /** How many said yes, as the production sheet counts them for this shop; absent = this reader has no such count. */
+    saidYes?: number | null;
     /**
      * 📅 The couple's date while it is still options (walk 16 Nov 2026, EB-286). `events.event_date` is the LOCKED
      * day and stays empty until it locks, while the couple's own screens already show their picked date(s) from
@@ -210,8 +213,8 @@ export function agreedRows(i: AgreedInputs): AgreedRow[] {
   rows.push({
     key: 'guest_count',
     topic: 'details',
-    label: finalSet ? 'Guest count · final' : listed != null ? 'Guest count · billed' : 'Guest count · estimate',
-    value: paxWords(finalSet ? i.event.finalPax : (listed ?? i.event.estimatedPax)) ?? 'No count yet',
+    label: finalSet ? 'Guest count · locked' : listed != null ? 'Guest count · billed' : 'Guest count · estimate',
+    value: finalSet ? lockedCountWords(i.event.finalPax!, i.event.saidYes ?? null) : (paxWords(listed ?? i.event.estimatedPax) ?? 'No count yet'),
     history: historyOf(
       [...changesFor(changes, 'guest_count_final'), ...changesFor(changes, 'guest_estimate')].sort(
         (a, b) => Date.parse(b.changedAt) - Date.parse(a.changedAt) || b.changeId - a.changeId,

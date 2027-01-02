@@ -24,6 +24,7 @@ import {
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { checkShopNameHold } from '@/lib/shop-name-hold';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { readAskers } from '@/lib/correction-request.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { ReadFailed } from '../_components/read-failed';
 export const metadata = { title: 'Profile corrections · Admin' };
@@ -103,6 +104,16 @@ export default async function AdminCorrectionsPage({
         (v.business_name as string | null) || 'Unnamed supplier',
       ]),
     );
+  }
+
+  // Who asked for the shop, by name: the owner or a Shop Manager. An older request names nobody.
+  const askers = await readAskers(admin, rows.map((r) => r.id));
+  const askerIds = [...new Set(askers.values())];
+  const askerNames = new Map<string, string>();
+  if (askerIds.length > 0) {
+    const { data: people, error: peopleError } = await admin.from('users').select('user_id, display_name').in('user_id', askerIds);
+    if (peopleError) logQueryError('AdminCorrectionsPage (who asked)', peopleError, {}, 'graceful_degrade');
+    for (const p of (people ?? []) as Array<{ user_id: string; display_name: string | null }>) if (p.display_name?.trim()) askerNames.set(p.user_id, p.display_name.trim());
   }
 
   // ── HELD NAMES (owner 2026-11-06, "A HELD SHOP NAME HOLDS ITS CORE") ──────
@@ -194,6 +205,7 @@ export default async function AdminCorrectionsPage({
               <RequestCard
                 request={r}
                 heldBy={heldBy[r.id] ?? null}
+                askedBy={askerNames.get(askers.get(r.id) ?? '') ?? null}
                 vendorName={vendorNames[r.vendor_profile_id] ?? (vendorNamesFailed ? 'Name couldn’t load' : 'Unnamed supplier')}
               />
             </li>
@@ -215,10 +227,12 @@ function RequestCard({
   request,
   vendorName,
   heldBy,
+  askedBy,
 }: {
   request: VendorCorrectionRequestRow;
   vendorName: string;
   heldBy: HeldBy | null;
+  askedBy: string | null;
 }) {
   const fieldLabel = LOCKED_FIELD_LABEL[request.field_key] ?? request.field_key;
   return (
@@ -232,6 +246,12 @@ function RequestCard({
             <span>{fieldLabel}</span>
             <span aria-hidden>·</span>
             <span>{relativeTime(request.created_at)}</span>
+            {askedBy ? (
+              <>
+                <span aria-hidden>·</span>
+                <span>asked by {askedBy}</span>
+              </>
+            ) : null}
           </p>
         </div>
         <span

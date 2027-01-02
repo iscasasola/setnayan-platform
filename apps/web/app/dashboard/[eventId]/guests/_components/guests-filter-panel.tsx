@@ -34,7 +34,7 @@ const SHOW_AS_FACE = {
   map: { Icon: Network, word: 'Map' },
   march: { Icon: Footprints, word: 'March' },
 } as const;
-const SORT_ABOUT = 'Importance is the page’s own order — the couple first, then the entourage. A +1 always stays beside their guest.';
+const SORT_ABOUT = 'Importance is the page’s own order — the hosts first, then the people with a part to play. A +1 always stays beside their guest.';
 
 const PLUS_ALL = 'plus:all';
 

@@ -18,6 +18,7 @@ import {
   type MealPreference,
   type RsvpStatus,
   PLUS_ONE_CHOICES,
+  defaultInvitedToForRole,
   singletonRoleDuplicateMessage,
 } from '@/lib/guests';
 import { createClient } from '@/lib/supabase/server';
@@ -27,6 +28,7 @@ import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { guestGroupsFor } from '@/lib/role-sets';
 import { eventHasSides } from '@/lib/guest-side-question';
 import { isChineseWedding } from '@/lib/chinese-wedding';
+import { isHostOfEvent } from '@/lib/guest-private-note.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { InvitedToChips } from '../_components/invited-to-chips';
@@ -91,6 +93,7 @@ export default async function NewGuestPage({ params, searchParams }: Props) {
       'graceful_degrade',
     );
   }
+  const host = await isHostOfEvent(eventId);
   const showTeaCeremony = isChineseWedding(ceremonyRow);
   // Sides are a wedding idea (Bride's side / Groom's side). The role set is
   // what knows — it names the side principals — so a birthday, a wake, a
@@ -230,22 +233,27 @@ export default async function NewGuestPage({ params, searchParams }: Props) {
           ) : null}
         </div>
 
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-ink">Invited to</label>
-          {/*
-            Smart defaults by role · locked 2026-05-23 PM. Inner-circle
-            roles (couple, parents, immediate family, primary wedding
-            party, principal sponsors) populate all 5 blocks; the rest
-            populate ceremony + reception + cocktails. Snaps when the
-            host changes the Role dropdown above — the client island
-            listens to the role <select id="role"> on this page.
-          */}
-          <InvitedToChips roleSelectId="role" initialRole="guest" />
-          <p className="text-xs text-ink/50">
-            Picks smart defaults from the Role above. Toggle any block the guest
-            isn&rsquo;t invited to.
-          </p>
-        </div>
+        {/* The five words are a wedding's: no other event asks them. Posted as the form's own defaults. */}
+        {hasSides ? (
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-ink">Invited to</label>
+            {/*
+              Smart defaults by role · locked 2026-05-23 PM. Inner-circle
+              roles (couple, parents, immediate family, primary wedding
+              party, principal sponsors) populate all 5 blocks; the rest
+              populate ceremony + reception + cocktails. Snaps when the
+              host changes the Role dropdown above — the client island
+              listens to the role <select id="role"> on this page.
+            */}
+            <InvitedToChips roleSelectId="role" initialRole="guest" />
+            <p className="text-xs text-ink/50">
+              Picks smart defaults from the Role above. Toggle any block the guest
+              isn&rsquo;t invited to.
+            </p>
+          </div>
+        ) : (
+          defaultInvitedToForRole('guest').map((b) => <input key={b} type="hidden" name={`invited_${b}`} value="on" />)
+        )}
 
         <PlusOneToggle />
 
@@ -275,18 +283,21 @@ export default async function NewGuestPage({ params, searchParams }: Props) {
           </label>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="notes" className="block text-sm font-medium text-ink">
-            Notes
-          </label>
-          <textarea
-            id="notes"
-            name="notes"
-            rows={3}
-            placeholder="Private to you — dietary notes, mobility needs, anything else."
-            className="input-field min-h-[88px] resize-y py-2"
-          />
-        </div>
+        {/* 🔒 The hosts' own note: drawn for a host only (`lib/guest-private-note.server.ts`). */}
+        {host ? (
+          <div className="space-y-1.5">
+            <label htmlFor="notes" className="block text-sm font-medium text-ink">
+              Notes
+            </label>
+            <textarea
+              id="notes"
+              name="notes"
+              rows={3}
+              placeholder="Private to you — dietary notes, mobility needs, anything else."
+              className="input-field min-h-[88px] resize-y py-2"
+            />
+          </div>
+        ) : null}
 
         {/* 💌 The hosts' note TO this guest (owner 2026-10-20) — the same field as the card's "Note for them · they see
             it": shown on their own invitation, under their role, and to no other guest. */}

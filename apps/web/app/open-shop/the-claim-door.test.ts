@@ -311,7 +311,7 @@ test('4 · P4 (drawing v4): the couple’s first card is DRAFTED — the card, t
   // The claim door's draft: only the couple's own first card, its lines read-only on the face, and where each part came from.
   assert.match(DOOR, /const drafted = i === 0 && !team && !added && !inBundle;/);
   assert.match(DOOR, /sourceHead=\{`Built from what \$\{record\.inviterName\} recorded`\}/);
-  for (const why of ['they picked it', 'they booked you for', 'they logged it', 'add yours']) assert.ok(DOOR.includes(`'${why}'`), `the "${why}" source is gone`);
+  for (const why of ['they picked it', 'as they wrote it', 'they logged it', 'add yours']) assert.ok(DOOR.includes(`'${why}'`), `the "${why}" source is gone`);
   // No price is guessed: an unlogged price reads "Not logged" and the box asks for it; Approve still needs a price.
   assert.match(DOOR, /cardPriceNum \? peso\(c\.price\) : 'Not logged'/);
   assert.match(DOOR, /drafted \? 'From \(PHP\)' : 'Price'/);

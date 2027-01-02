@@ -45,7 +45,7 @@ const EVENT_DATE = '2026-08-12';
 const NOW = new Date('2026-06-13T09:00:00'); // ~60 days out
 
 test('daysUntilEvent: whole-day diff, null when no date', () => {
-  assert.equal(daysUntilEvent('2026-06-20', new Date('2026-06-13T23:00:00')), 7);
+  assert.equal(daysUntilEvent('2026-06-20', new Date('2026-06-13T23:00:00+08:00')), 7);
   assert.equal(daysUntilEvent(null), null);
 });
 

@@ -54,9 +54,9 @@ const SUP_CLIENT_CARD_WORDS: StayWords = {
     const handover = q.get('handover');
     if (handover && handover !== 'sent') return HANDOVER_REFUSED[handover] ?? 'That didn’t send — try again.';
     const asked = q.get('change_order');
-    if (asked && asked !== 'sent') return floorFlagWords(asked, 'ask', 'shop') ?? repeatFlagWords(asked) ?? CHANGE_ORDER_REFUSED;
+    if (asked && asked !== 'sent') return floorFlagWords(asked, 'ask') ?? repeatFlagWords(asked) ?? CHANGE_ORDER_REFUSED;
     const resp = q.get('change_order_resp');
-    if (resp && resp !== 'ok') return floorFlagWords(resp, 'accept', 'shop') ?? CHANGE_ORDER_REFUSED;
+    if (resp && resp !== 'ok') return floorFlagWords(resp, 'accept') ?? CHANGE_ORDER_REFUSED;
     const ask = q.get('ask');
     if (ask) return ASK_REFUSED[ask] ?? repeatFlagWords(ask);
     return null;

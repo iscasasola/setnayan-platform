@@ -426,7 +426,7 @@ test('e · the Nikah essentials moved to their own page and the services row kee
   assert.equal(nikahStatus(null), '—', 'a refused guest read is "—", never "0 of 4"');
   // Free, so it is in the store shell too — the paid two are not.
   assert.deepEqual(homeServices({ next: 'plan', storeShell: true, papic: 'x', ai: 'y', nikah: nikahStatus(1) }).map((x) => x.key), ['nikah']);
-  assert.match(PAGE, /nikah:\s*isNikahEvent\s*\?\s*nikahStatus\(\s*guestsMeasured\s*\?\s*nikahTrackedDone\(/, 'the Home must feed the row from the same count as the card, "—" when the guest read failed');
+  assert.match(PAGE, /nikah:\s*isNikahEvent\s*\?\s*nikahStatus\(\s*guestsMeasured && !nikahImamUnread\s*\?\s*nikahTrackedDone\(/, 'the Home must feed the row from the same count as the card, "—" when the guest or supplier read failed');
 });
 
 test('e · the count the Home states is the count the card ticks', async () => {

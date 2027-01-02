@@ -73,9 +73,11 @@ type Props = {
    *  it, never re-asks it. Undefined when it can't be honestly asserted
    *  (unrecognised or never-chosen `venue_setting`). */
   venueLabel?: string;
+  /** "Reception" on a wedding or a christening, "Venue" on every other type (`moodBoardRoomWord`). */
+  roomWord?: 'Reception' | 'Venue';
 };
 
-export function PaletteSection({ visibleKeys, venueLabel }: Props) {
+export function PaletteSection({ visibleKeys, venueLabel, roomWord = 'Reception' }: Props) {
   const board = usePaletteBoard();
   if (!board) return null;
 
@@ -123,12 +125,12 @@ export function PaletteSection({ visibleKeys, venueLabel }: Props) {
         title="Venue"
         note={
           venueLabel
-            ? `Reception venue — ${venueLabel} · from your event, correct it on Details if it's wrong`
+            ? `${roomWord === 'Reception' ? 'Reception venue' : 'Venue'} — ${venueLabel} · from your event, correct it on Details if it's wrong`
             : undefined
         }
       >
         {hasCeremony ? <RoleCard paletteKey="ceremony" label={PALETTE_LIMITS.ceremony.label} /> : null}
-        <ReceptionMirror />
+        <ReceptionMirror word={roomWord} />
       </PaletteGroup>
 
       <PaletteGroup title="Couple">
@@ -231,7 +233,7 @@ function PaletteGroup({
  * to it — the one-directional rule enforced by construction here, and by
  * `mood-board-board-ops.ts`'s own guards underneath.
  */
-function ReceptionMirror() {
+function ReceptionMirror({ word }: { word: 'Reception' | 'Venue' }) {
   const board = usePaletteBoard()!;
   const colors = board.palette.reception ?? [];
   return (
@@ -245,7 +247,7 @@ function ReceptionMirror() {
       ) : null}
       <div className="space-y-1">
         <p className="text-sm font-semibold text-ink">
-          Reception{' '}
+          {word}{' '}
           <span className="rounded-full bg-terracotta/10 px-1.5 py-0.5 text-[12px] uppercase tracking-[0.15em] text-terracotta-700">
             your main colours
           </span>

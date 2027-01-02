@@ -1119,9 +1119,10 @@ async function controlRoom({ params, searchParams }: Props) {
               aria-hidden
               className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.12),transparent_70%)]"
             />
-            <div className="absolute inset-0 flex flex-col items-center justify-center px-6 pb-9 pt-8 text-center">
-              <Tv aria-hidden className="h-8 w-8 text-cream/55" strokeWidth={1.5} />
-              <p className="mt-2 text-sm font-medium text-cream">{programCaption}</p>
+            {/* On a phone the channel's tag and the bar stand over the lower part, so the words stay above them. */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center px-6 pb-[5.5rem] pt-8 text-center sm:pb-9">
+              <Tv aria-hidden className="h-8 w-8 text-cream/55 max-sm:hidden" strokeWidth={1.5} />
+              <p className="text-sm font-medium text-cream sm:mt-2">{programCaption}</p>
               <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-cream/50 sm:tracking-[0.2em]">
                 {streamingOn
                   ? programSlot
@@ -1638,11 +1639,11 @@ async function controlRoom({ params, searchParams }: Props) {
               once per render and this page has no timer of its own, so without this
               the honest status freezes at page load — which is how a card was seen
               reading "Camera connected" over a heartbeat 140 seconds stale. Renders
-              nothing; installs no timer at all when no seat is bound. It sits here,
+              nothing; watches with a camera or without (two people can have it open). It sits here,
               beside ProgramBridgeHost and OUTSIDE the setup sheet, for the same
               reason that one does: a component the sheet can unmount is a component
               that stops working the moment the host closes the sheet. */}
-          <ChannelFreshness eventId={eventId} channels={zones.map((z) => ({ hasSeat: Boolean(z.camera) }))} />
+          <ChannelFreshness eventId={eventId} />
 
           {/* THE CUT THAT DID NOT REACH AIR — stated on the controller, in plain
               words, rather than left for the host to discover from their own

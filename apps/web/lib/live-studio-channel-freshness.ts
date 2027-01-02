@@ -24,29 +24,10 @@ import { CHANNEL_HEARTBEAT_MS, CHANNEL_STALE_MS } from '@/lib/live-studio-channe
  */
 
 /**
- * Is there anything on this control room whose caption can change WITHOUT the host
- * touching it?
- *
- * Precisely: a channel with a bound seat. That single condition covers both
- * directions of the lie — a bound-but-unclaimed seat is one QR scan away from
- * "Camera connected", and a claimed one is one dropped phone away from "Camera
- * dropped out". Nothing else on the surface moves on its own: the window and
- * archive strips carry their own clock (broadcast-window-strip.tsx) and re-derive
- * from data they already hold.
- *
- * So a control room with no seats bound polls NOTHING, however long it is left
- * open — and it cannot get stuck there, because binding a seat is itself a host
- * action that re-renders the page and flips this to true.
- *
- * Pure, and deliberately not a hook: the gate is the part worth testing, and a
- * decision wrapped in `useEffect` is a decision nobody can assert on.
+ * IT WATCHES FROM THE MOMENT THE ROOM IS OPEN, with a camera or without (1 Jan 2027). It used to wait for a bound seat,
+ * because "nothing else moves without the host's own press". A host and a coordinator can each have the room open: one
+ * presses "We're on air" or adds a camera, and the other's page is told by nobody. So every open, visible room re-asks.
  */
-export function shouldWatchChannels(input: {
-  /** One entry per channel: does it have a camera seat bound to it at all? */
-  channels: readonly { hasSeat: boolean }[];
-}): boolean {
-  return input.channels.some((c) => c.hasSeat);
-}
 
 /**
  * How often the open control room re-asks the server.

@@ -4,14 +4,11 @@ import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { NEWER_VERSION_WAITS, THIS_BUILD, pageIsKept } from '@/lib/build-version';
 import { noteRoomChecked } from '@/lib/live-studio-room-checks';
-import {
-  CHANNEL_REFRESH_MS,
-  shouldWatchChannels,
-} from '@/lib/live-studio-channel-freshness';
+import { CHANNEL_REFRESH_MS } from '@/lib/live-studio-channel-freshness';
 import { useVisibleTick } from '@/lib/use-day-of-live-refresh';
 
 /**
- * Render-nothing companion that keeps the control room's camera cards current.
+ * Render-nothing companion that keeps the control room current: its camera cards, and what another open room pressed.
  *
  * The controller resolves each channel's honest status on the SERVER
  * (`resolveChannelStatus`) and then never re-renders on its own — see the module
@@ -31,14 +28,7 @@ import { useVisibleTick } from '@/lib/use-day-of-live-refresh';
  * scan the join card, walk back to the laptop — and that is the direction of the
  * lie a live-only refresh would leave in place.
  */
-export function ChannelFreshness({
-  eventId,
-  channels,
-}: {
-  eventId: string;
-  /** One entry per channel: does it have a camera seat bound to it at all? */
-  channels: readonly { hasSeat: boolean }[];
-}) {
+export function ChannelFreshness({ eventId }: { eventId: string }) {
   const router = useRouter();
   const asking = useRef(false);
   const refreshIfReachable = async () => {
@@ -55,8 +45,6 @@ export function ChannelFreshness({
   };
   useVisibleTick(() => true, () => void refreshIfReachable(), {
     intervalMs: CHANNEL_REFRESH_MS,
-    // Nothing bound → nothing can change without a host action → no timer at all.
-    enabled: shouldWatchChannels({ channels }),
   });
   return null;
 }

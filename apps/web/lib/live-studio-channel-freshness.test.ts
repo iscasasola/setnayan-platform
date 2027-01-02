@@ -13,7 +13,6 @@ import { stripComments } from '@/lib/strip-comments';
 import {
   CHANNEL_REFRESH_MS,
   WORST_CASE_CARD_AGE_MS,
-  shouldWatchChannels,
 } from '@/lib/live-studio-channel-freshness';
 
 /**
@@ -22,35 +21,8 @@ import {
  * The controller's honest status was already correct and already rendered — and a
  * card was still seen reading "Camera connected" over a heartbeat 140 seconds
  * stale, because the server component that computed it never ran again. These
- * hold the second half of that fix: the gate that decides whether to re-ask, the
- * cadence, and the wiring that carries it onto the page.
+ * hold the second half of that fix: the cadence, and the wiring that carries it onto the page.
  */
-
-/* ── THE GATE ──────────────────────────────────────────────────────────────── */
-
-test('a control room with no seats bound watches nothing', () => {
-  assert.equal(shouldWatchChannels({ channels: [] }), false);
-  assert.equal(
-    shouldWatchChannels({ channels: [{ hasSeat: false }, { hasSeat: false }] }),
-    false,
-  );
-});
-
-test('a bound seat is watched BEFORE anyone claims it — the waiting-host case', () => {
-  // The direction of the lie a live-only or claimed-only gate would leave in
-  // place: the host printed a card, scanned it on the phone, and is standing at
-  // the laptop watching "Waiting for a camera" that nothing will ever update.
-  assert.equal(shouldWatchChannels({ channels: [{ hasSeat: true }] }), true);
-});
-
-test('one bound seat among many unbound is enough', () => {
-  assert.equal(
-    shouldWatchChannels({
-      channels: [{ hasSeat: false }, { hasSeat: true }, { hasSeat: false }],
-    }),
-    true,
-  );
-});
 
 /* ── THE CADENCE ───────────────────────────────────────────────────────────── */
 
@@ -102,13 +74,9 @@ test('the controller actually mounts it, and outside the setup sheet', () => {
   );
 });
 
-test('it is fed hasSeat, so an unbound control room installs no timer', () => {
-  const src = code('app/panood/control/[eventId]/page.tsx');
-  assert.match(
-    src,
-    /<ChannelFreshness eventId=\{eventId\} channels=\{zones\.map\(\(z\) => \(\{ hasSeat: Boolean\(z\.camera\) \}\)\)\}/,
-    'ChannelFreshness must be fed the real per-channel seat binding',
-  );
+test('every open room watches, with a camera or without: two people can have it open', () => {
+  assert.match(code('app/panood/control/[eventId]/page.tsx'), /<ChannelFreshness eventId=\{eventId\} \/>/);
+  assert.doesNotMatch(code('app/panood/control/[eventId]/_components/channel-freshness.tsx'), /enabled:|hasSeat/);
 });
 
 test('the refresher reuses the shipped tick machinery rather than a second copy', () => {

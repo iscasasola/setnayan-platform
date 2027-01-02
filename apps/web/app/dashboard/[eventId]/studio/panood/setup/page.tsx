@@ -325,7 +325,7 @@ export default async function PanoodSetupPage({ params, searchParams }: Props) {
         titleNode={
           <span>
             <Tv aria-hidden className="h-7 w-7 text-terracotta" strokeWidth={1.75} />
-            Broadcast your wedding live
+            Broadcast your event live
           </span>
         }
       />

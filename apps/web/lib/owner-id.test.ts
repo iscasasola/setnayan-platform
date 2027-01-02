@@ -223,12 +223,12 @@ test('the fingerprint: a file already on file is "already in"; one refused befor
   const onFile = filedFingerprints(filed);
   assert.equal(onFile.get('aaa#x'), 'government_id');
   const prior = new Map([['bbb#x', { outcome: 'unreadable', message: 'This copy isn’t clear enough', slot: 'bir_2303' }]]);
-  assert.match(sameFileAnswer({ sha256: 'aaa', page: null }, onFile, prior)!.message, /already in as your owner’s ID/);
-  assert.match(sameFileAnswer({ sha256: 'bbb', page: null }, onFile, prior)!.message, /sent this exact file before/);
-  assert.equal(sameFileAnswer({ sha256: 'ccc', page: null }, onFile, prior), null);
+  assert.match(sameFileAnswer({ sha256: 'aaa', page: null }, onFile, prior, '2026-12-08')!.message, /already in as your owner’s ID/);
+  assert.match(sameFileAnswer({ sha256: 'bbb', page: null }, onFile, prior, '2026-12-08')!.message, /sent this exact file before/);
+  assert.equal(sameFileAnswer({ sha256: 'ccc', page: null }, onFile, prior, '2026-12-08'), null);
   // A read that failed on OUR side (the checker was busy) is tried again, not repeated back.
   const busy = new Map([['ddd#x', { outcome: 'reader_unavailable', message: null, slot: null }]]);
-  assert.equal(sameFileAnswer({ sha256: 'ddd', page: null }, onFile, busy), null);
+  assert.equal(sameFileAnswer({ sha256: 'ddd', page: null }, onFile, busy, '2026-12-08'), null);
   // The fingerprint is stored with the read — never the bytes.
   assert.equal(slot(filed, 'government_id')?.evidence?.sha256, 'aaa');
 });

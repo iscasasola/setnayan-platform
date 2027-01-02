@@ -12,6 +12,7 @@ import { transcribe } from '@/lib/verification-paper-read.server';
 import { parseModelPaperJson } from '@/lib/verification-paper-read';
 import { BRANCH_PAPER_SLOTS } from '@/lib/vendor-branch-papers';
 import {
+  openSealedSlot,
   INTAKE_MESSAGE,
   PAPER_PAGES_PER_DAY,
   PAPER_REFUSED_AUDIT_ACTION,
@@ -46,7 +47,7 @@ const INTAKE_BUDGET_MS = 18_000;
 /** A PDF is split page by page; past this many pages the rest are not read. */
 const MAX_PDF_PAGES = 4;
 /** Files per request — the three business papers and the owner's ID (`lib/paper-intake-shared.ts`). */
-import { MAX_FILES_PER_INTAKE } from '@/lib/paper-intake-shared';
+import { MAX_FILES_PER_INTAKE, permitOnFile } from '@/lib/paper-intake-shared';
 import { PAPER_ASKS_PER_DAY } from '@/lib/paper-limits';
 export { MAX_FILES_PER_INTAKE };
 
@@ -60,6 +61,13 @@ export function paperSealKey(): Buffer | null {
 /** Today in Manila, `YYYY-MM-DD`. */
 export function todayManila(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/** An application's or a branch's own permit, opened through its seal (`permitOnFile`). */
+export function permitFiled(docUploads: unknown, submittedAt: string | null): ReturnType<typeof permitOnFile> {
+  const key = paperSealKey();
+  const raw = docUploads && typeof docUploads === 'object' ? (docUploads as Record<string, unknown>).mayors_permit : null;
+  return permitOnFile(key ? openSealedSlot('mayors_permit', raw, key) : null, submittedAt);
 }
 
 /** Each page of a PDF as its own one-page PDF (so one PDF can hold two papers). */
@@ -179,14 +187,20 @@ async function priorReads(admin: SupabaseClient, vendorProfileId: string, hashes
       console.error('[intakePapers] fingerprint lookup failed', error.message);
       return out;
     }
-    for (const row of (data ?? []) as Array<{ metadata: Record<string, unknown> | null }>) {
+    for (const row of (data ?? []) as Array<{ metadata: Record<string, unknown> | null; created_at: string }>) {
       const m = row.metadata ?? {};
       const k = `${String(m.sha256)}#${m.page ?? 'x'}`;
-      if (out.has(k)) continue; // newest first
+      const known = out.get(k);
+      if (known) {
+        // Newest first: an older line adds only the day the file was first sent while the reader was away.
+        if (known.outcome === 'reader_unavailable' && m.outcome === 'reader_unavailable') known.sentAt = row.created_at;
+        continue;
+      }
       out.set(k, {
         outcome: typeof m.outcome === 'string' ? m.outcome : '',
         message: typeof m.message === 'string' ? m.message : null,
         slot: typeof m.slot === 'string' ? m.slot : null,
+        ...(m.outcome === 'reader_unavailable' ? { sentAt: row.created_at } : {}),
       });
     }
   } catch {
@@ -341,9 +355,10 @@ export async function intakePapers(args: {
   const sentToReader: PreparedPage[] = [];
   const pages = await Promise.all(
     prepared.map((p): Promise<PageRead> => {
-      const base = { r2Key: p.r2Key, page: p.page, sha256: p.sha256 || undefined, model: null, qrTexts: [] as string[] };
+      const sentAt = p.sha256 ? prior.get(`${p.sha256}#${p.page ?? 'x'}`)?.sentAt : undefined;
+      const base = { r2Key: p.r2Key, page: p.page, sha256: p.sha256 || undefined, model: null, qrTexts: [] as string[], ...(sentAt ? { sentAt } : {}) };
       if (p.fileProblem) return Promise.resolve({ ...base, fileProblem: p.fileProblem });
-      const same = p.sha256 ? sameFileAnswer({ sha256: p.sha256, page: p.page }, onFile, prior) : null;
+      const same = p.sha256 ? sameFileAnswer({ sha256: p.sha256, page: p.page }, onFile, prior, todayManila()) : null;
       if (same) return Promise.resolve({ ...base, fileProblem: null, skip: same });
       // 🏬 The main shop's own paper sent for a branch: turned back by name, never read (owner 8 Dec 2026, Q2).
       const shopPaper = store.kind === 'branch' && p.sha256 ? store.shopFiled.get(`${p.sha256}#${p.page ?? 'x'}`) : undefined;
@@ -357,7 +372,7 @@ export async function intakePapers(args: {
       if (budget <= 0) return Promise.resolve({ ...base, fileProblem: null, skip: { outcome: 'daily_limit', message: INTAKE_MESSAGE.dailyLimit } });
       budget -= 1;
       sentToReader.push(p);
-      return readPage(p, INTAKE_BUDGET_MS);
+      return readPage(p, INTAKE_BUDGET_MS).then((r) => (sentAt ? { ...r, sentAt } : r));
     }),
   );
 

@@ -43,6 +43,7 @@ import {
   type ReadableSlotKey,
 } from '@/lib/verification-paper-read';
 import type { LivePageResult } from '@/lib/qr-live-check';
+import { lastYearsPermitTaken, permitEndedOn } from '@/lib/papers-due';
 import { notRecognisedBecause } from '@/lib/paper-recognised';
 
 export type PaperEvidence = {
@@ -59,6 +60,8 @@ export type PaperEvidence = {
    * Typed values are never evidence: a manual slot always goes to a person.
    */
   manual?: boolean;
+  /** The Manila day the shop sent it — asked of the Mayor's Permit only (`permitEndedOn`). Unset = today. */
+  sentOn?: string | null;
 };
 
 export type AutoVerifyInput = {
@@ -431,19 +434,19 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
   // ── 3 · Nothing expired ──────────────────────────────────────────────────
   {
     const today = input.todayManila;
-    const year = today.slice(0, 4);
     const bits: string[] = [];
     const problems: string[] = [];
     if (dti?.expirationDate) {
       if (dti.expirationDate < today) problems.push(`the ${dti.registry === 'sec' ? 'SEC' : 'DTI'} certificate ran out on ${dti.expirationDate}`);
       else bits.push(`${dti.registry === 'sec' ? 'SEC' : 'DTI'} valid until ${dti.expirationDate}`);
     }
+    const sentOn = bySlot.get('mayors_permit')?.sentOn ?? today;
     if (!permit?.expirationDate) {
       problems.push("the Mayor's Permit shows no valid-until date for this year");
-    } else if (permit.expirationDate < today) {
+    } else if (permitEndedOn(permit.expirationDate, { sentOn, today })) {
       problems.push(`the Mayor's Permit ran out on ${permit.expirationDate}`);
-    } else if (permit.expirationDate.slice(0, 4) < year) {
-      problems.push(`the Mayor's Permit is not this year's`);
+    } else if (lastYearsPermitTaken(permit.expirationDate, { sentOn, today })) {
+      bits.push(`permit until ${permit.expirationDate}, last year's, accepted until January 31`);
     } else {
       bits.push(`permit until ${permit.expirationDate}`);
     }

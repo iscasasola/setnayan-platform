@@ -247,7 +247,7 @@ test('the seven steps a supplier can do, in the prototype’s words — and the 
       [4, 'Send your documents', 'Send documents'],
       [5, 'Mark the days you are not available', 'Mark days'],
       [6, 'Add the bookings you already have', 'Add a booking'],
-      [7, 'Show your QR to the next couple', 'Open QR'],
+      [7, 'Show your QR to the next client', 'Open QR'],
     ],
   );
   assert.equal(rail.current?.n, 1);

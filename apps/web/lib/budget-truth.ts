@@ -104,6 +104,7 @@ import {
 } from './setnayan-ai-triggers';
 import { OTHER_BUCKET, SETNAYAN_BUCKET, bucketLabel } from './budget-buckets';
 import { PLAN_GROUPS } from './wedding-plan-groups';
+import { homeTileForRow } from './shortlist-taxonomy';
 import type { EventVendorRow, VendorCategory } from './vendors';
 import { formatCentavosPhp, formatPhp } from './php';
 import { logQueryError } from './supabase/error-detect';
@@ -401,6 +402,9 @@ export type EventMoney = {
   warnings: MoneyWarning[];
   /** What a booked supplier gave back, by its `vendorId`: it is in neither `paid` nor `overpaid`. Absent = none did. */
   givenBackPhp?: Record<string, number>;
+  /** The Suppliers-page category each supplier is filed under (`homeTileForRow`), by `vendorId`: Budget names a supplier's
+   *  service as My list does. The money's own buckets are untouched. */
+  homeTiles?: Record<string, string>;
 };
 
 // ── Inputs to the pure core ──────────────────────────────────────────────────
@@ -409,6 +413,7 @@ export type VendorMoneyRow = Pick<
   EventVendorRow,
   'vendor_id' | 'event_id' | 'category' | 'vendor_name' | 'status' | 'total_cost_php'
 > & {
+  category_key?: string | null;
   transport_php?: number | null;
   food_allowance_php?: number | null;
   deposit_paid_php?: number | null;
@@ -1787,7 +1792,7 @@ const VENDOR_BASE_SELECT =
   // 🔒 total_cost_php · transport_php · food_allowance_php · deposit_paid_php are NOT selectable on a user session
   //    (#5936) — they are merged in from event_vendor_money_read (readBookingMoney) below.
   'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,' +
-  'covers_plan_groups,' +
+  'category_key,covers_plan_groups,' +
   'archived_at,voided_by_fraud,package_role,notes,created_at,marketplace_vendor_id,manual_vendor_id,' +
   'event_vendor_package_id';
 const VENDOR_SELECT = `${VENDOR_BASE_SELECT},${BOOKING_ENDS_EMBED}`;
@@ -2028,7 +2033,11 @@ export async function resolveEventMoney(
     (eventRes.data as { estimated_budget_centavos?: number | null } | null)
       ?.estimated_budget_centavos ?? null;
 
-  return computeEventMoney({
+  const homeTiles = Object.fromEntries((suppliersOk ? (vendorRows ?? []) : []).flatMap((v) => {
+    const tile = homeTileForRow(v);
+    return tile ? [[v.vendor_id, tile]] : [];
+  }));
+  const money = computeEventMoney({
     targetCentavos: targetCentavos === null ? null : Number(targetCentavos),
     // Unknown renders as none — and `reads` is what says it is unknown.
     vendors: suppliersOk ? (vendorRows ?? noRows()) : noRows(),
@@ -2044,6 +2053,7 @@ export async function resolveEventMoney(
     // The clock enters here and nowhere else — the core stays deterministic.
     now: new Date(),
   });
+  return { ...money, homeTiles };
 }
 
 /**

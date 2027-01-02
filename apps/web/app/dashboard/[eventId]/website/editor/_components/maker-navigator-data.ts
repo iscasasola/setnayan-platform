@@ -232,6 +232,7 @@ export function buildMakerNavigatorData(input: {
     countdownPast: input.plan.countdownPast,
     hasEntourage: input.plan.hasEntourage,
     giftsOff: input.plan.giftsOff === true,
+    giftsMode: input.plan.giftsMode,
   };
   return {
     hasStory: input.plan.weddingOnlyParts?.love_story !== false,

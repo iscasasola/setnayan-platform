@@ -49,7 +49,8 @@ export function RefinementsEditor({
         <input type="hidden" name="refinement_keys" value={keys.join(',')} />
         <p className="text-[13px] text-[color:var(--m-slate-2)]">Shared by every {leafLabel} card · clients filter by these.</p>
         {Object.entries(refinements.fields).map(([k, def]) => (
-          <AttributeFieldRenderer key={k} fieldKey={k} def={def} initial={initial[k]} isFacet={facetSet.has(k)} />
+          // A card is made without them, so none of them says "Required" here (More details does, where it is asked).
+          <AttributeFieldRenderer key={k} fieldKey={k} def={{ ...def, required: false }} initial={initial[k]} isFacet={facetSet.has(k)} />
         ))}
         <Link
           href={`/vendor-dashboard/attributes#${encodeURIComponent(canonicalService)}`}

@@ -190,3 +190,21 @@ test('a role that cannot read the shop’s list is told so, never "No disputes"'
   assert.ok(gate < page.indexOf('readOpenReports(createAdminClient()'), 'and before the open reports are counted');
   assert.match(page, /data-disputes-closed/);
 });
+
+test('a delivery report Setnayan settles is heard by the shop too, in the words of its own Disputes page', () => {
+  const settle = file('app/admin/disputes/actions.ts');
+  const shop = /await tellShopReportSettled\(\{([^}]*)\}\)/.exec(settle);
+  assert.ok(shop, 'the shop is never told how the report about it was settled');
+  assert.match(shop![1]!, /outcome: SHOP_READS\[resolution\],/);
+  assert.match(shop![1]!, /note: notes,/, 'the two sides read different words');
+  assert.ok(shop!.index > settle.indexOf(".eq('status', 'open')"), 'the shop is told before the report is settled');
+  // One outcome, one wording: the notice and the page differ only by the page's "·".
+  const own = file('app/vendor-dashboard/disputes/_components/disputes-view.tsx');
+  for (const [key, words] of [['resolved_for_vendor', 'Resolved in your favor'], ['resolved_for_couple', 'Resolved for the hosts'], ['withdrawn', 'Withdrawn']] as const) {
+    assert.ok(settle.includes(`${key}: '${words}'`), key);
+    assert.ok(own.includes(`${key}: '${words.replace('Resolved ', 'Resolved · ')}'`), `the Disputes page words ${key} another way`);
+  }
+  const desk = file('app/admin/disputes/page.tsx');
+  const says = desk.indexOf('{REPORT_NOTE_IS_READ_BY}');
+  assert.ok(says > 0 && says < desk.indexOf('name="resolution_notes"'), 'whoever writes the note is not told who reads it');
+});

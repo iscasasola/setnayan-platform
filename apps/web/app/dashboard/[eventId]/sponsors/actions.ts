@@ -11,6 +11,8 @@ import { SPONSOR_ROLE_BY_TIER, sponsorBoxTooLong, sponsorEdit, sponsorTierOfRole
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { generateEventConnections } from '@/app/dashboard/(account)/people/actions';
 import { refuseLimitedHelper, requireActingSeatOrThrow } from '@/lib/host-gate';
+import { readGuestNotes, saveGuestNote } from '@/lib/guest-private-note.server';
+import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 /**
@@ -108,7 +110,7 @@ export async function addSponsor(formData: FormData): Promise<void> {
 
     const [firstName, ...rest] = fullName.split(/\s+/).filter(Boolean);
     const admin = createAdminClient();
-    const { error } = await admin.from('guests').insert({
+    const { data: added, error } = await admin.from('guests').insert({
       event_id: eventId,
       first_name: firstName ?? fullName,
       last_name: rest.length > 0 ? rest.join(' ') : '—',
@@ -117,17 +119,20 @@ export async function addSponsor(formData: FormData): Promise<void> {
       role: SPONSOR_ROLE_BY_TIER[tier],
       email,
       mobile: phone,
-      notes: relationshipNote,
       entourage_order: pairIndex,
       photo_consent: true,
       invited_to_blocks: ['ceremony', 'reception'],
-    });
-    if (error) {
+    }).select('guest_id').single();
+    if (error || !added) {
       logQueryError('addSponsor (guests insert)', error, { event_id: eventId });
       throw new Error('insert refused');
     }
 
     revalidateSponsors(eventId);
+    // 🔒 "Relationship" is the hosts' private note: kept for a host's own form; nobody else's has a box for it.
+    if (relationshipNote && (await saveGuestNote(eventId, added.guest_id as string, relationshipNote)) === 'not_saved') {
+      throw new Error(SPONSOR_ERROR_COPY.relationship_missed);
+    }
     back(eventId, `added=1#tier-${tier}`);
   } catch (e) {
     refused(eventId, e);
@@ -174,7 +179,7 @@ export async function updateSponsor(formData: FormData): Promise<void> {
     const admin = createAdminClient();
     const { data: held, error: heldErr } = await admin
       .from('guests')
-      .select('first_name, last_name, display_name, notes, email, mobile')
+      .select(`${ENTOURAGE_COLUMNS}, email, mobile`)
       .eq('guest_id', guestId)
       .eq('event_id', eventId)
       .is('deleted_at', null)
@@ -183,12 +188,20 @@ export async function updateSponsor(formData: FormData): Promise<void> {
       if (heldErr) logQueryError('updateSponsor (guests read)', heldErr, { event_id: eventId });
       throw new Error('read refused');
     }
-    const edit = sponsorEdit(formData, held);
+    // 🔒 "Relationship" is the hosts' private note: read and written for a host only, and otherwise left as it is.
+    const noteRead = formData.has('relationship_note') ? await readGuestNotes(eventId, [guestId]) : null;
+    if (noteRead?.state === 'not_yours') formData.delete('relationship_note');
+    if (noteRead?.state === 'unread') throw new Error('read refused');
+    const edit = sponsorEdit(formData, { ...held, notes: noteRead?.state === 'read' ? (noteRead.notes.get(guestId) ?? null) : null });
     if (edit === 'reload') throw new Error(SPONSOR_ERROR_COPY.reload);
     if ('tooLong' in edit) throw new Error(SPONSOR_ERROR_COPY[`${edit.tooLong}_too_long`]);
-    const { write, over } = edit;
+    const { write: { notes, ...write }, over } = edit;
     if (write.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(write.email)) throw new Error(SPONSOR_ERROR_COPY.email_invalid);
-    if (Object.keys(write).length === 0) back(eventId, 'updated=1');
+    if (notes !== undefined && (await saveGuestNote(eventId, guestId, notes)) === 'not_saved') throw new Error('update refused');
+    if (Object.keys(write).length === 0) {
+      revalidateSponsors(eventId);
+      back(eventId, `updated=1${over.length ? `&over=${over.join('.')}` : ''}`);
+    }
 
     const { data, error } = await admin
       .from('guests')

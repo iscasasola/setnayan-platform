@@ -42,7 +42,7 @@ const borrowsOuterLoader = (code: string) => /^export \{ default \} from '(?:\.\
 
 test('1 · the layout carries the slot and the doors; the slot draws the panel its query names', () => {
   const layout = src(join(VD, 'layout.tsx'));
-  assert.match(layout, /<BasicSetupHold hold=\{setupHold\}>\{children\}<\/BasicSetupHold>\s*(?:\{\s*\}\s*)?<Arriving>\{rise\}<\/Arriving>\s*(?:\{\s*\}\s*)?<SupplierPanelDoors \/>/);
+  assert.match(layout, /<BasicSetupHold hold=\{setupHold\} fields=\{[^}]*\}>\{children\}<\/BasicSetupHold>\s*(?:\{\s*\}\s*)?<Arriving>\{rise\}<\/Arriving>\s*(?:\{\s*\}\s*)?<SupplierPanelDoors \/>/);
   // Whom an Account Manager checks with reaches the panel as it reaches the page under it.
   const around = layout.slice(layout.indexOf('<MoneyCheck who={moneyCheckWith}>'), layout.indexOf('</MoneyCheck>'));
   for (const inside of ['{children}', '{rise}']) assert.ok(around.includes(inside), `${inside} stands outside MoneyCheck`);

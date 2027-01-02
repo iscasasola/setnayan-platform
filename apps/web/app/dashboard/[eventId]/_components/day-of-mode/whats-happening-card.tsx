@@ -162,14 +162,14 @@ function AsItIsRun({ run }: { run: RunOfShowDraw }) {
             {[run.time(current.start_at), current.actual_start_at ? `started ${run.instant(current.actual_start_at)}` : null].filter(Boolean).join(' · ')}
           </p>
         ) : null}
-        {current && run.drift ? <p className="text-[13px] font-semibold text-ink">{run.drift}</p> : null}
+        {current && run.drift ? <p className="text-sn-md font-semibold text-ink">{run.drift}</p> : null}
         {current && place ? (
           <p className="inline-flex items-center gap-1.5">
             <MapPin aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
             {place}
           </p>
         ) : null}
-        <p className="pt-1 text-[13px] font-semibold text-ink">{next ? `Up next: ${next.label} · ${run.time(next.start_at)}` : 'Nothing after this'}</p>
+        <p className="pt-1 text-sn-md font-semibold text-ink">{next ? `Up next: ${next.label} · ${run.time(next.start_at)}` : 'Nothing after this'}</p>
       </div>
     </>
   );

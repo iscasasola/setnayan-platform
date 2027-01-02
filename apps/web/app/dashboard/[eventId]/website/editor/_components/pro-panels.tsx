@@ -9,7 +9,7 @@ import { FontsLookRows } from './scene-styles-lazy';
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { WEBSITE_PRO_ITEMS } from '@/lib/website-pro-items';
+import { websiteProItemsFor } from '@/lib/website-pro-items';
 import { formatCount } from '@/lib/format-number';
 import { INVITE_THEMES, LEGACY_THEME_ALIASES, type InviteThemeId, isInviteThemeId } from '@/lib/invite-themes';
 import {
@@ -68,12 +68,16 @@ export function ProLockPanel({
   featureName,
   unlockHref,
   priceLabel,
+  weddingOnlyParts,
 }: {
   featureName: string;
   unlockHref: string;
   /** The live catalogue price, formatted — null when the catalogue did not answer. */
   priceLabel: string | null;
+  /** 🎂 The event type's wedding-only parts — a debut's list names no Save-the-Date video or Love Story (`websiteProItemsFor`). */
+  weddingOnlyParts?: Partial<Record<'save_the_date_film' | 'love_story', boolean>> | null;
 }) {
+  const items = websiteProItemsFor(weddingOnlyParts);
   return (
     <div className="border-t border-dashed border-warn-300/60 bg-warn-50 p-3">
       <p className="flex items-center gap-1.5 text-sn-sm font-semibold text-warn-900">
@@ -82,7 +86,7 @@ export function ProLockPanel({
         {featureName} is part of Event Pro
       </p>
       <p className="mt-1 text-[12px] leading-relaxed text-ink/75">
-        One unlock covers all {formatCount(WEBSITE_PRO_ITEMS.length)}: {WEBSITE_PRO_ITEMS.join(' · ')}. It also removes the
+        One unlock covers all {formatCount(items.length)}: {items.join(' · ')}. It also removes the
         “Powered by Setnayan” mark from your page.
       </p>
       <Link

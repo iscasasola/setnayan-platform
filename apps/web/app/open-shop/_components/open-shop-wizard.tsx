@@ -857,6 +857,10 @@ export function OpenShopWizard({
             ref={formRef}
             action={becomeVendor}
             onSubmit={submitGate}
+            // The red line under a box goes as soon as that box is answered: "Give your shop a name." never stands under a name.
+            onInput={(e: React.FormEvent<HTMLFormElement>) => {
+              if (errorField && (e.target as HTMLElement).getAttribute('aria-invalid') === 'true') setBanner(null);
+            }}
             onKeyDown={onFormKeyDown}
             className="flex flex-1 flex-col gap-[18px] md:grid md:flex-none"
             noValidate

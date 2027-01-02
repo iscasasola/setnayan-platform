@@ -2,8 +2,9 @@
 
 import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { resolveShopPageEditor, writeShopPage } from '@/lib/shop-page-edit.server';
+import { fileCorrectionRequest } from '@/lib/correction-request.server';
 import { commitPortfolio } from '@/lib/shop-portfolio-commit.server';
-import { DRAWN_FOR_SHOP, SHOP_PAGE_NOT_YOURS } from '@/lib/shop-page-editor';
+import { CORRECTIONS_ARE_ASKED_BY, DRAWN_FOR_SHOP, SHOP_PAGE_NOT_YOURS } from '@/lib/shop-page-editor';
 import { parseVenueSize } from '@/lib/venue-size';
 import { shopPath } from '@/lib/shop-address';
 import { DEFAULT_LOGO_FRAME, formCarriesLogoFrame, logoFrameColumns, logoNeedsQrScan, readLogoFrameFromForm } from '@/lib/open-shop-logo';
@@ -868,10 +869,12 @@ export async function requestProfileCorrection(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Please sign in again.' };
   // 🔀 THE SHOP IS THE ACTIVE ONE (lib/active-shop.ts) — never "the shop whose owner I am": an account that
-  // switched shops in the avatar sheet must save to the shop on screen. Owner-only, as the write policy is.
-  const shopAuth = await resolveOwnedActiveShop(supabase, user.id);
-  if (!shopAuth.ok) return { ok: false, error: shopAuth.error };
-  const shopId = shopAuth.vendorProfileId;
+  // switched shops in the avatar sheet must save to the shop on screen. The owner and a Shop Manager ask; Marketing,
+  // who edits the page, does not.
+  const by = await resolveShopPageEditor(supabase, user.id);
+  if (!by.ok) return { ok: false, error: by.error === SHOP_PAGE_NOT_YOURS ? CORRECTIONS_ARE_ASKED_BY : by.error };
+  if (!by.manages) return { ok: false, error: CORRECTIONS_ARE_ASKED_BY };
+  const shopId = by.vendorProfileId;
 
   const fieldKey = formData.get('field_key');
   if (!isLockedIdentityFieldKey(fieldKey)) {
@@ -907,13 +910,14 @@ export async function requestProfileCorrection(
   }
 
   // Own profile + a display snapshot of the current value for the admin queue.
-  const { data: profRow, error: profErr } = await supabase
+  // The owner's own view opens for the owner alone; for a Shop Manager the server reads the gate's shop.
+  const { data: profRow, error: profErr } = await (by.owned ? supabase : createAdminClient())
     // `vendor_profiles_self` (migration 20271217955839), never the table: the
     // projection below names `business_owner_name`, which is off
     // `authenticated`'s column allowlist, and PostgREST refuses the WHOLE query
     // over one denied column — so on the table every correction request would
     // fail with "Vendor profile not found".
-    .from('vendor_profiles_self')
+    .from(by.owned ? 'vendor_profiles_self' : 'vendor_profiles')
     // ⚠ EVERY KEY IN `LOCKED_IDENTITY_FIELD_KEYS` MUST BE IN THIS SELECT. The
     // snapshot below reads `prof[fieldKey]`, so a key that is missing here
     // silently records `current_value = null` — the admin then reviews "change
@@ -948,14 +952,13 @@ export async function requestProfileCorrection(
     if (hold.state === 'held') filedNote = note ? `${ITS_MY_BUSINESS_NOTE}\n\n${note}` : ITS_MY_BUSINESS_NOTE;
   }
 
-  const { error } = await supabase.from('vendor_correction_requests').insert({
-    vendor_profile_id: prof.vendor_profile_id,
-    field_key: fieldKey,
-    current_value: currentValue,
-    requested_value: requestedValue ? requestedValue.slice(0, 2000) : null,
+  const filed = await fileCorrectionRequest(supabase, by, {
+    fieldKey,
+    currentValue,
+    requestedValue: requestedValue ? requestedValue.slice(0, 2000) : null,
     note: filedNote ? filedNote.slice(0, 1000) : null,
   });
-  if (error) {
+  if (!filed) {
     // Pre-migration table-missing lands here too — friendly, non-technical.
     return {
       ok: false,

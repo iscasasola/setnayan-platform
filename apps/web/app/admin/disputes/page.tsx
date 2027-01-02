@@ -5,6 +5,7 @@ import { Gavel, SlidersHorizontal, ShieldCheck, PackageCheck } from 'lucide-reac
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { relativeTime } from '@/lib/activity';
+import { REPORT_NOTE_IS_READ_BY } from '@/lib/force-majeure';
 import { resolveDispute } from './actions';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ConfirmForm } from '@/app/_components/confirm-form';
@@ -742,7 +743,7 @@ function DisputesTable({
                   action={resolveDispute}
                   title="Apply this resolution?"
                   confirmLabel="Apply resolution"
-                  message="This adjudicates the dispute — the decision is final, is recorded in the audit log, and notifies whoever opened it. It binds their next step (e.g. the agreed refund, reschedule, or substitute)."
+                  message="This adjudicates the dispute — the decision is final, is recorded in the audit log, and notifies whoever opened it and the supplier. It binds their next step (e.g. the agreed refund, reschedule, or substitute)."
                   className="mt-2 space-y-2"
                 >
                   <input type="hidden" name="dispute_id" value={r.dispute_id} />
@@ -757,6 +758,7 @@ function DisputesTable({
                       { key: 'withdrawn', label: 'Withdrawn' },
                     ]}
                   />
+                  <span className="block text-xs text-ink/70">{REPORT_NOTE_IS_READ_BY}</span>
                   <textarea
                     name="resolution_notes"
                     rows={2}

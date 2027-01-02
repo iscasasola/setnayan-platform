@@ -72,7 +72,9 @@ test('the guest-facing type carries guest_note and not notes', () => {
 
 test('the couple still receives BOTH — their own note and the guest\'s message', () => {
   const lib = read('lib/guests.ts');
-  assert.match(lib, /,rsvp_status,notes,guest_note,/, 'couple select needs both');
+  assert.match(lib, /,rsvp_status,guest_note,/, 'the list needs the guest’s message');
+  // Their own note comes beside it, from the one file that asks whether a host is looking.
+  assert.match(read('app/dashboard/[eventId]/guests/_components/guest-card-data.ts'), /readGuestNotes\(eventId, \[guestId\]\)/, 'the card lost the hosts’ own note');
   assert.match(lib, /guest_note: string \| null;/);
   const page = read('app/dashboard/[eventId]/guests/_components/guest-card-body.tsx');
   assert.match(page, /guest\.guest_note/, "the couple must be shown the guest's message");
@@ -123,7 +125,7 @@ test('each drawer row names what is actually behind it', () => {
      them" · "A private note"), and each box inside names its reader. A bare "Notes" with neither would be the old defect. */
   assert.ok(summaries.includes('Notes'), 'the Notes row is gone');
   assert.match(page, /const notesSummary = \[guest\.host_note_for_guest\?\.trim\(\) \? 'A note for them' : null, guest\.notes\?\.trim\(\) \? 'A private note' : null\]/, "the closed Notes row must say whose notes it holds — 'Notes' alone reads to a host as the guest's message");
-  assert.match(page, /<K\.Fold summary="Notes" handle="Note for them · Private note" value=\{notesSummary\}/, 'the Notes row does not wear that summary');
+  assert.match(page, /<K\.Fold summary="Notes" handle=\{noteIsTheirs \|\| noteUnread \? 'Note for them · Private note' : 'Note for them'\} value=\{notesSummary\}/, 'the Notes row does not wear that summary');
   assert.match(page, /label="Note for them · they see it"/, 'the box the guest reads does not say so');
   assert.match(page, /label="Private note · only you"/, 'the host’s own box does not say it is private');
   for (const t of summaries) {

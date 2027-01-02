@@ -58,8 +58,16 @@ test('a page that reads with the server’s rights asks which parts are open fir
     assert.ok(at > 0 && at < src.indexOf('= createAdminClient()'), `${where}: the server reads before the part is asked`);
   };
   before(page('sponsors'), "isDelegateWithoutArea(await fetchEventViewer(supabase, eventId, user.id), 'guest_list')", 'sponsors');
-  before(page('live'), "partIsClosed(eventId, 'photos')", 'live');
-  before(page('alaala'), "partIsClosed(eventId, 'photos')", 'alaala');
+  const photos = "if ((await partIsClosed(eventId, 'photos')) || !(await photosAreOpen(eventId))) return <PartClosed part=\"photos\" />;";
+  before(page('live'), photos, 'live');
+  before(page('alaala'), photos, 'alaala');
+});
+
+test('Memory lane asks who the photos are shared with, as Memories and Story do', () => {
+  const src = readFileSync(join(__dirname, 'part-closed.server.ts'), 'utf8');
+  assert.match(src, /return opensThePart\(createClient, eventId, await standingOnEvent\(createAdminClient\(\), user\.id, eventId\), 'photos'\);/);
+  const story = readFileSync(join(EVENT, 'story/_lib/host-authority.ts'), 'utf8');
+  assert.match(story, /opensThePart\(createClient, eventId, standing, part\)/, 'Story asks another way now: ask the same one here');
 });
 
 test('both control-room gates ask the database before they admit a seat', () => {

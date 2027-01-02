@@ -41,6 +41,7 @@ import {
   forWhomHiddenTypes,
   forWhomModeOf,
   groupHiddenTypes,
+  isForYourself,
   openingSubject,
   selfCelebrantName,
   subjectCommunityId,
@@ -248,7 +249,7 @@ export function EventTypePicker({
     // "For · You" carries the answer itself, so the wizard says "This one's yours"
     // with their name instead of asking (owner 2026-10-26).
     stashHonoree(subjectHonoreeLabel(subject), subjectHonoreeDependentId(subject), {
-      forSelf: subject?.kind === 'self',
+      forSelf: isForYourself(type, subject),
     });
     // Only a wedding has a slot for each of the two names; anything else clears.
     stashCouple(type.key === 'wedding' ? couple : null);
@@ -569,7 +570,7 @@ export function EventTypePicker({
           {/* "For · You": the celebrant IS the account holder (owner 2026-10-26, "if it is for you, the name of
               the celebrant should automatically be me … only time it needs to be identified is when you picked for
               someone else"). Said, not asked — and the posted label stays blank, the account holder's own slot. */}
-          {subject?.kind === 'self' && pickerAsksHonoree(selected.key, 'self') && !communityId ? (
+          {isForYourself(selected, subject) && pickerAsksHonoree(selected.key, 'self') && !communityId ? (
             /* 🔒 Locked to their own name (owner 2026-11-08) — the shared part every create path draws. The
                way out re-opens the For ▾ row above, the one control that names someone else or links a person. */
             <SelfCelebrantLock

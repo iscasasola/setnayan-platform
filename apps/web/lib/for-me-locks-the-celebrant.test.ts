@@ -47,7 +47,7 @@ test('every create path that knows it is "for you" draws the lock — and only t
   const picker = stripComments(read(PICKER));
   assert.match(
     picker,
-    /subject\?\.kind === 'self' && pickerAsksHonoree\(selected\.key, 'self'\) && !communityId \? \([\s\S]{0,600}?<SelfCelebrantLock/,
+    /isForYourself\(selected, subject\) && pickerAsksHonoree\(selected\.key, 'self'\) && !communityId \? \([\s\S]{0,600}?<SelfCelebrantLock/,
     'the grid’s inline form',
   );
   assert.match(picker, /onChange=\{openForMenu\}/, '"Change who it’s for" re-opens For ▾ on the same page');

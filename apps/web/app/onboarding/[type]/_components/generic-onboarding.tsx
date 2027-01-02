@@ -1537,6 +1537,7 @@ export function GenericOnboarding(props: Props) {
                     : `Their first name is enough. It keeps each ${noun} on its own plan, so you can have one for each person.`}
               </p>
               <input
+                aria-label={businessHonoree ? 'Which business is this for?' : 'Who are we celebrating?'}
                 // Focus the field only when it was OPENED on purpose or was
                 // always the question — never when it merely happens to render.
                 autoFocus={!momentForSelf}

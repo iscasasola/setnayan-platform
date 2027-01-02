@@ -4,7 +4,7 @@
  * Owner, 28 Dec 2026: "test all different parts of an event, on how suppliers and clients interact to the dashboard
  * rather than just waiting for the date" · "exclusively for the purpose of being able to test all the features".
  *
- * Six people on six phones (375×812): the couple, a photographer, a caterer, a coordinator, a guest and one of Setnayan's team. After each thing one of
+ * Seven people on seven phones (375×812): the couple, a photographer, a caterer, a band, a coordinator, a guest and one of Setnayan's team. After each thing one of
  * them does, the OTHER side's screen is opened to see it. Between chapters `day-jump.sql` moves the event: Planning →
  * Invitation → The Day → the morning after → a month after.
  *
@@ -100,9 +100,9 @@ test('one whole event, both sides', async ({ browser }) => {
   nameWalk({ file: 'whole-steps.json', prefix: 'whole-' });
 
   const walk = new Walk();
-  const contexts = await Promise.all(Array.from({ length: 6 }, () => phone(browser)));
+  const contexts = await Promise.all(Array.from({ length: 7 }, () => phone(browser)));
   await Promise.all(contexts.map(recordPresses));
-  const [couple, supplier, coordinator, guest, team, caterer] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page, Page, Page];
+  const [couple, supplier, coordinator, guest, team, caterer, band] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page, Page, Page, Page];
 
   const event = `/dashboard/${E.eventId}`;
   const client = `/vendor-dashboard/clients/${E.eventId}`;
@@ -690,8 +690,8 @@ test('one whole event, both sides', async ({ browser }) => {
     const words = await supplier.evaluate(() => (document.body.textContent ?? '').replace(/\s+/g, ' '));
     // The plan leaves out the year when it is this one; the quote always says it.
     const day = '([A-Z][a-z]{2} \\d{1,2})';
-    const onPlan = new RegExp(`₱21,750 · Due ${day}`).exec(words)?.[1];
-    const onQuote = new RegExp(`Final balance ₱21,750 due ${day}, \\d{4}`).exec(words)?.[1];
+    const onPlan = new RegExp(`₱20,000 · Due ${day}`).exec(words)?.[1];
+    const onQuote = new RegExp(`Final balance ₱20,000 due ${day}, \\d{4}`).exec(words)?.[1];
     expect(onPlan, 'the plan says when the balance is due').toBeTruthy();
     expect(onQuote, 'the quote card and the plan name one day').toBe(onPlan);
     check(`the balance is still due ${onPlan}, on the plan and on the quote`);
@@ -1173,6 +1173,126 @@ test('one whole event, both sides', async ({ browser }) => {
     if (await gift.first().waitFor({ timeout: 10_000 }).then(() => true, () => false)) await couple.keyboard.press('Escape');
   });
 
+  // ── G7 · A BAND, BOOKED BY ITS OWN CODE ─────────────────────────────────
+  const BAND = 'G7 · A band booked by its code';
+  const PLAYERS = E.shops.band;
+  const stage = `/vendor-dashboard/on-the-day/live/${E.eventId}`;
+  let code = '';
+  await walk.step(BAND, 'The band adds the songs it plays', () => band, async (check) => {
+    await signIn(band, E.accounts.band.email, '/vendor-dashboard');
+    for (const [n, song] of ['Ikaw', 'Macarena', 'Harana'].entries()) {
+      await open(band, '/vendor-dashboard/repertoire?own=1');
+      const row = band.locator('[data-form-row="repertoire-own-title"]:visible').first();
+      await expect(row).toBeVisible(LONG);
+      if (!(await row.locator('input:visible').count())) await row.locator('button').first().click();
+      await row.locator('input:visible').first().fill(song);
+      await button(band, 'Add to my set list').click();
+      await expect(band.locator('[data-set-list-song]')).toHaveCount(n + 1, LONG);
+    }
+    await again(band);
+    await expect(band.locator('[data-set-list-song]')).toHaveCount(3, LONG);
+    check('three songs, kept after a reload');
+  }, [SIGN]);
+  await walk.step(BAND, 'The band makes a one-use code for a deal already agreed', () => band, async (check) => {
+    const day = lookUp(`SELECT event_date::text FROM public.events WHERE event_id = '${E.eventId}'`);
+    await open(band, '/vendor-dashboard/invite?mode=locked&open=1');
+    await band.locator('#event_date:visible').fill(day);
+    await button(band, PLAYERS.cardTitle).click();
+    await expect(band.locator('[data-locked-qr-quote-total]:visible')).toHaveText('Total ₱25,000', LONG);
+    check('the picked service makes its own line, ₱25,000');
+    await band.locator('#initial_paid_php:visible').fill('10000');
+    await band.locator('#service_description:visible').fill('Three sets on the night');
+    await expect(band.getByLabel('Payment date')).toHaveCount(2, LONG);
+    await band.getByLabel('Payment date').nth(0).fill(lookUp(`SELECT (now() AT TIME ZONE 'Asia/Manila')::date::text`));
+    await band.getByLabel('Payment date').nth(1).fill(day);
+    await band.getByLabel('Payment amount').nth(1).fill('15000');
+    await expect(band.getByText('Fully scheduled ✓').filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the rest is asked for until the schedule adds up');
+    await band.locator('input[type="file"][accept="image/*,application/pdf"]').first().setInputFiles({ name: 'deposit-slip.png', mimeType: 'image/png', buffer: picture(600, 400, [220, 220, 200]) });
+    await expect(button(band, 'Generate Locked QR')).toBeEnabled(LONG);
+    await button(band, 'Generate Locked QR').click();
+    await band.waitForURL((u) => u.searchParams.has('issued'), LONG);
+    code = new URL(band.url()).searchParams.get('issued') ?? '';
+    await expect(band.locator('[data-qr-card="booked"]:visible').first()).toContainText('₱25,000', LONG);
+    check('the code is made, and says what it is for');
+  });
+  await walk.step(BAND, 'The couple scans it, and the band is booked', () => couple, async (check) => {
+    await open(couple, `/vendor/lock/${code}`);
+    await expect(couple.getByRole('heading', { name: PLAYERS.name })).toBeVisible(LONG);
+    for (const words of ['₱25,000', '₱10,000', '₱15,000', 'Three sets on the night', 'Event date']) await expect(couple.getByText(words).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the deal is all there: the total, what is paid, what is left and when');
+    await button(couple, 'Lock it in').click();
+    await couple.waitForURL(/\/vendors\?locked=1/, LONG);
+    await expect(couple.getByText(PLAYERS.name).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the band is on their Suppliers page');
+    await open(couple, `/vendor/lock/${code}`);
+    await expect(couple.getByRole('heading', { name: 'Already locked in' })).toBeVisible(LONG);
+    check('scanned again, the code says it was used');
+  });
+  await walk.step(BAND, 'The band’s own list says the code was used', () => band, async (check) => {
+    await open(band, '/vendor-dashboard/invite?mode=locked&ledger=1');
+    await expect(band.getByText(/0 waiting · 1 used · 0 deleted/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('0 waiting, 1 used');
+    await open(band, client);
+    await expect(band.getByText(E.eventName).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('and the client opens');
+  });
+
+  // ── G9 · THE SHOP'S OWN CODES ───────────────────────────────────────────
+  const CODES = 'G9 · The shop’s QR codes';
+  for (const [which, what] of [['page', 'Your page'], ['reviews', 'Reviews'], ['shortlist', 'Shortlist'], ['dates', 'Check a date']] as const) {
+    await walk.step(CODES, `The code "${what}" opens, and so does where it leads`, () => guest, async (check) => {
+      await open(band, '/vendor-dashboard/shop/qrs');
+      await band.locator(`a[href="/vendor-dashboard/shop/qrs/${which}"]:visible`).first().click();
+      const big = band.locator(`[data-my-qr="${which}"]:visible`).first();
+      await expect(big.locator('svg').first()).toBeVisible(LONG);
+      const shown = (await band.locator('[data-my-qr-address]:visible').first().innerText()).trim();
+      check(`the code is drawn, for ${shown.replace(/^[^/]*/, '')}`);
+      const leads = shown.replace(/^[^/]*/, '');
+      await open(guest, leads);
+      if (which === 'reviews') {
+        // The review door signs a stranger in first; a couple whose booking is not done yet lands on the reviews.
+        await expect(guest).toHaveURL(/\/login\?next=/, LONG);
+        check('somebody not signed in is asked to sign in');
+        await open(couple, leads);
+        await expect(couple.getByText(PLAYERS.name).filter({ visible: true }).first()).toBeVisible(LONG);
+        check('a couple still waiting for their day sees the shop');
+        return;
+      }
+      await expect(guest.getByText(PLAYERS.name).filter({ visible: true }).first()).toBeVisible(LONG);
+      check('its address opens the shop');
+    }, [BAND]);
+  }
+
+  // ── G8 · THE PLAYLIST ──────────────────────────────────────────────────
+  const SONGS = 'G8 · The playlist';
+  await walk.step(SONGS, 'The couple picks a first dance, its feel, and a song never to play', () => couple, async (check) => {
+    await open(couple, `${event}/studio/playlist`);
+    const part = (slot: string) => couple.locator(`section[aria-labelledby="playlist-slot-${slot}-heading"]`).first();
+    const add = async (slot: string, opener: string, song: string) => {
+      await part(slot).getByRole('button', { name: opener }).click();
+      await couple.locator(`#playlist-${slot}-song`).fill(song);
+      await part(slot).getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(part(slot).getByRole('button', { name: `Edit ${song}` })).toBeVisible(LONG);
+    };
+    await add('first_dance', 'Add a song', 'Ikaw');
+    await add('banned_songs', 'Add a no-play', 'Macarena');
+    check('both songs are on their lists');
+    const feel = part('first_dance').locator('button[aria-pressed]').first();
+    await feel.click();
+    await expect(feel).toHaveAttribute('aria-pressed', 'true', LONG);
+    await expect(feel).toBeEnabled(LONG);
+    await part('first_dance').getByRole('button', { name: 'Edit Ikaw' }).click();
+    await part('first_dance').getByPlaceholder('Note for the DJ (optional)').fill('The slow one');
+    await expect(part('first_dance').locator('[data-pick-save="saved"]')).toBeVisible(LONG);
+    await part('first_dance').getByRole('button', { name: 'Done', exact: true }).click();
+    await again(couple);
+    await expect(part('first_dance')).toContainText('The slow one', LONG);
+    await expect(part('first_dance').locator('button[aria-pressed="true"]')).toHaveCount(1);
+    await expect(part('banned_songs')).toContainText('Macarena');
+    check('the note, the feel and the no-play are kept after a reload');
+  });
+
   // ── H · THE DAY ─────────────────────────────────────────────────────────
   const DAY = 'H · The Day';
   await walk.step(DAY, 'The coordinator checks the guest in at the door', () => coordinator, async (check) => {
@@ -1255,6 +1375,70 @@ test('one whole event, both sides', async ({ browser }) => {
     await button(couple, 'Shift the day').click();
     await expect.poll(at, LONG).not.toBe(was);
     check('the send-off moved');
+  });
+
+  // ── J2 · THE SONG DESK ──────────────────────────────────────────────────
+  const DESK = 'J2 · The song desk';
+  const ASKED = 'Tadhana';
+  await walk.step(DESK, 'The band reads the couple’s songs on the day', () => band, async (check) => {
+    moveTo('the_day');
+    await open(band, stage);
+    const desk = band.locator('[data-event-hub-view]:visible').first();
+    await expect(desk.getByText('Nothing asked yet.', { exact: false }).first()).toBeVisible(LONG);
+    await expect(desk.getByText('The slow one').first()).toBeVisible(LONG);
+    check('the first dance is there, with the couple’s note');
+    await expect(desk.getByText('1 of these is in your repertoire', { exact: false }).first()).toBeVisible(LONG);
+    check('and the song never to play is flagged, because they play it');
+  }, [BAND, SONGS]);
+  const askForASong = async () => {
+    await open(guest, `/${E.slug}`);
+    await guest.locator('[data-day-door="song"]:visible').first().click();
+    return guest.locator('[data-song-request-card]:visible').first();
+  };
+  await walk.step(DESK, 'A guest asks the band for a song', () => guest, async (check) => {
+    const card = await askForASong();
+    await card.locator('#songreq-title').fill(ASKED);
+    await card.locator('#songreq-name').fill('Table 1');
+    await card.getByRole('button', { name: 'Send to the band' }).click();
+    await expect(card.getByRole('status')).toContainText('Sent to the band', LONG);
+    check('"Sent to the band"');
+  });
+  await walk.step(DESK, 'The band says yes to it', () => band, async (check) => {
+    await open(band, stage);
+    await expect(band.getByText('1 request waiting').filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(band.getByText('from Table 1').filter({ visible: true }).first()).toBeVisible(LONG);
+    check('it is waiting, from Table 1');
+    await button(band, `We’ll play it — ${ASKED}`).click();
+    await expect(band.getByText('You said yes to 1').filter({ visible: true }).first()).toBeVisible(LONG);
+    await again(band);
+    await expect(band.getByText('You said yes to 1').filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the yes is kept after a reload');
+  });
+  await walk.step(DESK, 'The band makes a set and puts a song in it', () => band, async (check) => {
+    await band.locator('summary:visible').filter({ hasText: 'Your sets' }).first().click();
+    await button(band, 'Add your first set').click();
+    await band.getByLabel('Set name').filter({ visible: true }).first().fill('Slow burn');
+    await button(band, /^Which moment the new set covers/).click();
+    await band.getByRole('option', { name: /first dance/i }).filter({ visible: true }).first().click();
+    await button(band, 'Add set').click();
+    await expect(band.getByText(/They asked for Ikaw/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the new set says which asked-for song is missing from it');
+    await button(band, /^Add a song to Slow burn/).click();
+    await band.getByRole('option', { name: /^Ikaw/ }).filter({ visible: true }).first().click();
+    await expect(band.locator('[data-set-song]:visible')).toHaveCount(1, LONG);
+    await expect(band.getByText(/They asked for Ikaw/)).toHaveCount(0);
+    check('placed, and the line goes');
+  });
+  await walk.step(DESK, 'The band pauses requests, and the guest is told', () => guest, async (check) => {
+    await button(band, 'Pause requests').click();
+    await expect(button(band, 'Resume requests')).toBeEnabled(LONG);
+    await again(band);
+    await expect(button(band, 'Resume requests')).toBeVisible(LONG);
+    check('paused, and still paused after a reload');
+    const card = await askForASong();
+    await expect(card).toContainText('The band has paused requests for now', LONG);
+    await expect(card.getByRole('button', { name: 'Send to the band' })).toHaveCount(0);
+    check('the guest reads that, and is not offered the form');
   });
 
   // ── K · AFTER ───────────────────────────────────────────────────────────
@@ -1693,35 +1877,6 @@ test('one whole event, both sides', async ({ browser }) => {
     await again(couple);
     await expect(couple.getByText(/^1$/).filter({ visible: true }).first()).toBeVisible(LONG);
     check('given again, and still counted after a reload');
-  });
-
-  // ── L11 · THE PLAYLIST ──────────────────────────────────────────────────
-  const SONGS = 'L11 · The playlist';
-  await walk.step(SONGS, 'The couple picks a first dance, its feel, and a song never to play', () => couple, async (check) => {
-    await open(couple, `${event}/studio/playlist`);
-    const part = (slot: string) => couple.locator(`section[aria-labelledby="playlist-slot-${slot}-heading"]`).first();
-    const add = async (slot: string, opener: string, song: string) => {
-      await part(slot).getByRole('button', { name: opener }).click();
-      await couple.locator(`#playlist-${slot}-song`).fill(song);
-      await part(slot).getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(part(slot).getByRole('button', { name: `Edit ${song}` })).toBeVisible(LONG);
-    };
-    await add('first_dance', 'Add a song', 'Ikaw');
-    await add('banned_songs', 'Add a no-play', 'Macarena');
-    check('both songs are on their lists');
-    const feel = part('first_dance').locator('button[aria-pressed]').first();
-    await feel.click();
-    await expect(feel).toHaveAttribute('aria-pressed', 'true', LONG);
-    await expect(feel).toBeEnabled(LONG);
-    await part('first_dance').getByRole('button', { name: 'Edit Ikaw' }).click();
-    await part('first_dance').getByPlaceholder('Note for the DJ (optional)').fill('The slow one');
-    await expect(part('first_dance').locator('[data-pick-save="saved"]')).toBeVisible(LONG);
-    await part('first_dance').getByRole('button', { name: 'Done', exact: true }).click();
-    await again(couple);
-    await expect(part('first_dance')).toContainText('The slow one', LONG);
-    await expect(part('first_dance').locator('button[aria-pressed="true"]')).toHaveCount(1);
-    await expect(part('banned_songs')).toContainText('Macarena');
-    check('the note, the feel and the no-play are kept after a reload');
   });
 
   // ── L12 · A PHOTO THE COUPLE HIDES ──────────────────────────────────────

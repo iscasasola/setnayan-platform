@@ -66,6 +66,9 @@ export const HOME_HELPER_SHEET = {
   tip: 'The hosts set what each helper can open. The event’s own facts stay with them.',
 } as const;
 
+/** 👪 The same sheet where the event's type names parents (a wedding's guests, a christening's typed names) — so its line does too. */
+export const HOME_PARENTS_LINE = 'Names, date, venues, parents and who has access.';
+
 export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
   /**
    * 🏠 HOME › EVENT SETTINGS (owner 2026-10-29, "keep it there"; DECISION_LOG 2026-10-27 "APPROVED — SETTINGS PER MENU":

@@ -377,7 +377,7 @@ function SetCard({
         </div>
       ) : (
         <p className="text-sm text-[color:var(--m-slate-2)]">
-          Every song you play is already in this set.
+          {repertoire.length === 0 ? 'Add the songs you play to your repertoire first, then place them here.' : 'Every song you play is already in this set.'}
         </p>
       )}
     </section>

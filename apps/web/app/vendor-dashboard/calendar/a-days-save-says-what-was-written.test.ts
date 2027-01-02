@@ -1,9 +1,8 @@
 /**
  * A save on the shop's days and waiting list says what was really written, and who may (2027-01-01).
  *
- * The schedules, how many a day, how far away and the waiting list's settings are the owner's rows; the days not
- * available and the waiting list's clients are also a Shop Manager's. Another person's update changes no row and gives
- * no error, so each save asks first and counts what came back.
+ * They are the owner's and a Shop Manager's to set. Another person's update changes no row and gives no error, so each
+ * save asks first and counts what came back.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,11 +17,22 @@ const body = (name: string) => {
   return src.slice(from, src.indexOf('\n}\n', from));
 };
 
-test('the owner’s rows are asked for before anything is written', () => {
+test('the shop’s numbers and schedules: the owner or a Shop Manager', () => {
   for (const n of ['updateWaitlistSettings', 'updatePoolCapacity', 'saveBookingWindow', 'reassignCategoryPool', 'createCalendar', 'editCalendar']) {
-    assert.match(body(n), /await requireShopOwner\(formData\)/, n);
+    assert.match(body(n), /await requireShopDays\(formData\)/, n);
   }
-  assert.match(body('requireShopOwner'), /profile\.user_id !== shop\.user\.id\) backToCalendar\(formData, 'owner_only'\)/);
+  assert.match(body('requireShopDays'), /await requireShopManager\(formData\)/);
+});
+
+test('the four settings of the shop’s row go through the one function that writes them', () => {
+  const save = body('saveBookingRules');
+  assert.match(save, /rpc\('set_shop_booking_rules', \{ p_vendor_profile_id: vendorProfileId, p_changes: changes \}\)/);
+  assert.match(save, /saved: data === true/, 'false is not a save');
+  assert.match(save, /error\.code !== 'PGRST202' && error\.code !== '42883'/, 'the older way only when the function isn’t there');
+  for (const n of ['updateWaitlistSettings', 'saveBookingWindow']) {
+    assert.match(body(n), /if \(!saved\) backToCalendar\(formData, lost\(error\)\)/, n);
+    assert.doesNotMatch(body(n), /\.update\(/, n);
+  }
 });
 
 test('the days not available and the waiting list’s clients: the owner or a Shop Manager', () => {
@@ -36,7 +46,7 @@ test('the days not available and the waiting list’s clients: the owner or a Sh
 });
 
 test('a save is said only when a row came back', () => {
-  for (const n of ['updateWaitlistSettings', 'updatePoolCapacity', 'editCalendar']) assert.match(body(n), /\|\| !saved\?\.length\) backToCalendar\(formData, 'save_failed'\)/, n);
+  for (const n of ['updatePoolCapacity', 'editCalendar']) assert.match(body(n), /\|\| !saved\?\.length\) backToCalendar\(formData, lost\(\w+\)\)/, n);
 });
 
 test('a picked client: the mark first, then the notice, and the shop reads what happened', () => {

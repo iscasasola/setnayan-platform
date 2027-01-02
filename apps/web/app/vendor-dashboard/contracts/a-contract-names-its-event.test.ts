@@ -22,7 +22,7 @@ test('only after the contract is known to be this shop’s', () => {
   const page = src('[contractId]/page.tsx');
   const owned = page.indexOf('contract.vendor_profile_id!==profile.vendor_profile_id');
   assert.ok(owned > 0 && owned < page.indexOf("createAdminClient().from('events')"));
-  assert.match(src('surface.tsx'), /fetchVendorContracts\(supabase,profile\.vendor_profile_id\)[\s\S]*contracts\.map\(\(c\)=>c\.event_id\)/);
+  assert.match(src('surface.tsx'), /readVendorContracts\(supabase,profile\.vendor_profile_id\)[\s\S]*contracts\.map\(\(c\)=>c\.event_id\)/);
 });
 
 test('a refused name read is said, never "Unknown event"', () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
-import { MapPin } from 'lucide-react';
+import { MapPin, Plus } from 'lucide-react';
 import { sanitizeName } from '@/lib/match-criteria';
 import { makerSave, requestMakerRefresh } from '@/lib/maker-refresh';
 import type { ScheduleMatrix } from '@/lib/schedule-matrix';
@@ -13,6 +13,8 @@ import type { LatLng } from '@/app/vendor-dashboard/_components/branch-pin-map';
 import { CityPick, nearestCity } from './details-city-pick';
 import { GovernedFields } from '../../details/_components/governed-fields';
 import { FindDateCandidates, FindDatePicked, useDateState } from './details-date-finder';
+import { ActionButton } from '@/components/action-button';
+import { ChosenRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { PickMenu, type PickOption } from '../../website/editor/_components/pick-menu';
 import { PickSheetContext, pickOpensAsSheet } from '../../website/editor/_components/pick-menu-place';
 import { SP_ROWS_ROW } from '@/lib/maker-stage-room';
@@ -34,9 +36,12 @@ import {
   venuePictureOptions,
 } from '@/lib/venue-picture-choice';
 import { NAME_STYLE_CHOICES, type NameStyle } from '@/lib/name-style';
+import { PARENT_NAME_MAX_LENGTH, PARENT_NAMES_KEY, PARENT_NAMES_MAX, parentNameBoxes, storedParentNames, storedParentNamesOf, type ParentNames, type ParentNamesAs } from '@/lib/parent-names';
 import { nameStyleDraftPatch } from '@/lib/name-style-save';
 import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
 import { splitStoredName } from '@/lib/details-your-event';
+import { TWO_SCREENS_NOTE } from '@/lib/merge-from-base';
+import { noteWithWhatWas } from '@/lib/parent-names-merge';
 import { peopleNow, placesToSend, sentFromBase, type FromElsewhere, type SentFromBase } from '@/lib/sent-from-base';
 import { coupleNameColumns, nameOrderOf, storedPersonName } from '@/lib/typed-names';
 import type { DateClash } from '@/lib/date-fits-booked';
@@ -340,6 +345,108 @@ export function OneNameEditor({ eventId, initial }: { eventId: string; initial: 
       </label>
       <AutoDraft watch={name} pending={pending} error={error} onSave={save} />
     </section>
+  );
+}
+
+/**
+ * 👪 PARENTS — the names on a christening's invitation (owner 2 Jan 2027). Optional and typed: no guest, no host, no access.
+ * One choice for the whole part, Parents or Guardians. A DRAFT like the Name above it; emptied boxes take the part off.
+ */
+export function ParentNamesEditor({ eventId, saved }: { eventId: string; saved: ParentNames | null }) {
+  const [as, setAs] = useState<ParentNamesAs>(saved?.as ?? 'parents');
+  const [names, setNames] = useState<string[]>(() => Array.from({ length: Math.max(2, saved?.names.length ?? 0) }, (_, i) => saved?.names[i] ?? ''));
+  /* 👥 The other host may type here meanwhile: a save says what it started from, and the boxes show what stands. */
+  const [from] = useState(() => sentFromBase({ print_details: { [PARENT_NAMES_KEY]: saved } }));
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
+  const shown = useRef(names);
+  const sends = useRef(0);
+  /* The box being typed in, when another host's name arrived in it: what it held, and what stands there now. */
+  const under = useRef<{ i: number; was: string; now: string } | null>(null);
+  const [again, setAgain] = useState({ i: -1, n: 0 });
+  const show = (next: string[]) => {
+    shown.current = next;
+    setNames(next);
+  };
+  const keep = async (nextAs: ParentNamesAs, nextNames: string[], over: string[] = []) => {
+    setAs(nextAs);
+    show(nextNames);
+    const mine = (sends.current += 1);
+    const events = { print_details: { [PARENT_NAMES_KEY]: storedParentNames({ as: nextAs, names: nextNames }) } };
+    const refused = await draftFacts(eventId, events, from, (e) => {
+      // A later save from here is on its way: its own answer says what stands.
+      if (mine !== sends.current) return;
+      setElsewhere(e?.note ?? (over.length > 0 ? noteWithWhatWas(TWO_SCREENS_NOTE, over) : null));
+      if (!e) return;
+      const stands = storedParentNamesOf(e.events.print_details);
+      setAs(stands?.as ?? 'parents');
+      const open = document.querySelector('[data-form-rows="parent-names"] [data-form-row-editing]')?.getAttribute('data-form-row');
+      const typing = open ? Number(open.replace('parent-name-', '')) - 1 : null;
+      const before = shown.current;
+      const next = parentNameBoxes(before, stands?.names ?? [], typing);
+      if (typing !== null && next[typing] !== before[typing]) under.current = { i: typing, was: before[typing] ?? '', now: next[typing] ?? '' };
+      show(next);
+    });
+    return refused ? ({ ok: false, error: refused } as const) : undefined;
+  };
+  const keepName = (i: number, next: string) => {
+    const u = under.current?.i === i ? under.current : null;
+    if (u) under.current = null;
+    // Opened and left as it was: the other host's name stays, and the box shows it.
+    if (u && next === u.was) return setAgain((a) => ({ i, n: a.n + 1 }));
+    return keep(as, shown.current.map((n, j) => (j === i ? next : n)), u?.now ? [u.now] : []);
+  };
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
+  const one = as === 'guardians' ? 'Guardian' : 'Parent';
+  return (
+    <FormRows data="parent-names" attrs={{ 'data-parent-names': as }}>
+      <ChosenRow
+        name="On the invitation"
+        value={as}
+        buttonText={as === 'guardians' ? 'Guardians' : 'Parents'}
+        dataAttr="data-parent-names-as"
+        options={[
+          { key: 'parents', label: 'Parents' },
+          { key: 'guardians', label: 'Guardians' },
+        ]}
+        onPick={async (key) => {
+          const before = as;
+          setPickProblem(null);
+          const r = await keep(key === 'guardians' ? 'guardians' : 'parents', names).catch(() => ({ ok: false, error: 'That did not save. Nothing changed — please try again.' }) as const);
+          if (!r) return;
+          setAs(before);
+          setPickProblem(r.error);
+        }}
+      />
+      {pickProblem ? (
+        <p role="alert" className="text-sn-sm text-danger-800">
+          {pickProblem}
+        </p>
+      ) : null}
+      {names.map((name, i) => (
+        <TypedRow
+          key={again.i === i ? `${i}-${again.n}` : i}
+          data={`parent-name-${i + 1}`}
+          name={`${one} ${i + 1}`}
+          value={name}
+          empty="Add a name"
+          placeholder="Full name (optional)"
+          maxLength={PARENT_NAME_MAX_LENGTH}
+          autoCapitalize="words"
+          onType={(t) => {
+            if (under.current?.i === i && t === under.current.now) under.current = null;
+          }}
+          onKeep={(next) => keepName(i, next)}
+        />
+      ))}
+      {names.length < PARENT_NAMES_MAX ? (
+        <ActionButton type="button" tone="neutral" icon={Plus} label="Add another name" onClick={() => show([...names, ''])} className="self-start" />
+      ) : null}
+      {elsewhere ? (
+        <p role="status" className="text-sn-sm text-ink/65">
+          {elsewhere}
+        </p>
+      ) : null}
+    </FormRows>
   );
 }
 

@@ -131,6 +131,10 @@ BEGIN
     SELECT v_shop, 'papic', p.points * 5, 'bought', p.service_code, 5 FROM public.shop_gift_smallest_papic_pack() p;
   END LOOP;
 
+  -- 4a · THE BAND'S SONG BANK, already bought in the Toolkit.
+  INSERT INTO public.orders (user_id, vendor_profile_id, service_key, description, requested_total_php, confirmed_total_php, status, reference_code)
+  VALUES ((v_people->>'band')::uuid, (c->'shops'->'band'->>'id')::uuid, 'vendor_tool_song_bank', 'Whole event: Song bank', 1, 1, 'paid', 'WHOLE-SONGBANK');
+
   -- 4b · THE CATERER'S PACKAGE: one price, two lines.
   INSERT INTO public.vendor_packages (package_id, vendor_profile_id, package_name, primary_canonical_service, is_active, total_price_centavos)
   VALUES ((c->'package'->>'id')::uuid, (c->'shops'->'caterer'->>'id')::uuid, c->'package'->>'name', 'catering', true, (c->'package'->>'pricePhp')::bigint * 100);

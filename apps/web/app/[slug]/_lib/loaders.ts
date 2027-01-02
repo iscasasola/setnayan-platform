@@ -87,7 +87,9 @@ import { dayOfFaceCatchShows, type FaceTaggingWish } from '@/lib/face-tagging-wi
 import { selfieUpdatePromptShows, type FaceReferenceSlot } from '@/lib/face-selfie-update';
 import { resolveGuestCamera } from '@/lib/papic-limited';
 import { seatRuleAndRoomFor } from '@/lib/guests-may-see-seats';
-import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
+import { resolveProfile, resolveRoleSetForEvent, surfaceEnabled } from '@/lib/event-type-profile';
+import { parentNamesOffered } from '@/lib/details-your-event';
+import { parentNamesOf, type ParentNames } from '@/lib/parent-names';
 import { fetchEgiftMethodsRead, isPabuyaPublicRouteEnabled } from '@/lib/egift';
 import { readOpenWishCount } from '@/lib/wish-list.server';
 import { DEFAULT_STUDIO_ANIM, heroMarkSvg } from '@/lib/hero-monogram-data';
@@ -2380,6 +2382,23 @@ export const loadEventNameStyle = cache(
   async (admin: AdminClient, eventId: string): Promise<NameStyle> =>
     loadNameStyle(admin, eventId, 'loadEventNameStyle'),
 );
+
+/**
+ * 👪 The parents' names typed for a christening (`lib/parent-names.ts`). Null = none, a type that has none to type (an event that
+ * changed its type keeps the names and draws nothing), or a read that failed. ⛔ Only for the event's own people: the caller
+ * asks who is looking first, and a passer-by's request never reads them. `drafted` — the host's canvas only.
+ */
+export const loadParentNames = cache(async (admin: AdminClient, eventId: string, drafted?: unknown): Promise<ParentNames | null> => {
+  const [roles, row] = await Promise.all([
+    resolveRoleSetForEvent(eventId),
+    eventRowOnce(admin, eventId, 'print_details', () => admin.from('events').select('print_details').eq('event_id', eventId).maybeSingle()),
+  ]);
+  if (row.error) {
+    logQueryError('loadParentNames', row.error, { event_id: eventId }, 'graceful_degrade');
+    return null;
+  }
+  return parentNamesOffered(roles) ? parentNamesOf(drafted ?? (row.data as { print_details?: unknown } | null)?.print_details) : null;
+});
 
 /**
  * 🍽 THE MENU, FOR A GUEST ON THE DAY (the day template, owner-approved 8 Dec 2026 — PR #8894 PLAN §5.2). The couple

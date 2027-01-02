@@ -757,7 +757,7 @@ test('5 · 🔗 `#site-details` keeps landing — on the Welcome’s scenes when
   // The guest: the page's sections carry it, unless they are empty and the Welcome's scenes are not.
   /* 🔁 RE-AIMED 2026-10-12 ("What guests see", pass 2): each mount now asks `entourageShownOn(pageStage)` — the same
      stage rule (`stageShowsEntourage`), or the couple's own choice for that stage when they made one. */
-  assert.match(GUEST, /const detailsMarkOnLead =\s*leadScenes\.length > 0 &&\s*hereScenes\.length === 0 &&\s*!\(entourageShownOn\(pageStage\) && entourage\.length > 0 && !marchOnWelcome && marchTab === hereTab\);/);
+  assert.match(GUEST, /const detailsMarkOnLead =\s*leadScenes\.length > 0 &&\s*hereScenes\.length === 0 &&\s*!\(entourageShownOn\(pageStage\) && \(entourage\.length > 0 \|\| parentNames\) && !marchOnWelcome && marchTab === hereTab\);/);
   assert.match(GUEST, /\{scenesOnTabs\(leadBefore, detailsMarkOnLead \? SITE_MENU_ANCHORS\.details : undefined\)\}/);
   assert.match(GUEST, /\{scenesOnTabs\(leadAfter, detailsMarkOnLead && leadBefore\.length === 0 \? SITE_MENU_ANCHORS\.details : undefined\)\}/);
   assert.match(GUEST, /id: pageStage === 'event' \|\| detailsMarkOnLead \? undefined : SITE_MENU_ANCHORS\.details \}\)\}/, 'one mark on the page — never two elements with one id');

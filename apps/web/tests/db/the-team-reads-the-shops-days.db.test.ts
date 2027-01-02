@@ -168,13 +168,15 @@ test('an owner who has no seat of their own on the team reads everything', async
   await db.query(`ROLLBACK`);
 });
 
-test('the open schedules of a shop not published yet are read by its team; one put away stays with the owner', async () => {
+test('the open schedules of a shop not published yet are read by its team; one put away stays with the owner and a Shop Manager', async () => {
   await db.query(`INSERT INTO public.vendor_schedule_pools (vendor_profile_id, pool_label, calendar_name, is_active) VALUES ($1,'Put away','Put away',FALSE)`, [shop]);
   await db.query(`UPDATE public.vendor_profiles SET public_visibility = 'hidden' WHERE vendor_profile_id = $1`, [shop]);
   await db.query(`UPDATE public.vendor_profiles SET is_published = FALSE WHERE vendor_profile_id = $1`, [shop]);
   const pools = (who: Who) => rows(who, `SELECT pool_id FROM public.vendor_schedule_pools WHERE vendor_profile_id = $1`);
-  for (const who of ['manager', 'agent', 'helper'] as const) assert.deepEqual(await pools(who), [{ pool_id: pool }], who);
+  for (const who of ['agent', 'helper'] as const) assert.deepEqual(await pools(who), [{ pool_id: pool }], who);
+  // Whoever sets the schedules reads the one put away too (migration 20271417500476).
   assert.equal((await pools('owner')).length, 2);
+  assert.deepEqual(await pools('manager'), await pools('owner'));
   for (const who of ['stranger', 'paused'] as const) assert.deepEqual(await pools(who), [], who);
 });
 

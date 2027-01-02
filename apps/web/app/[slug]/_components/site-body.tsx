@@ -282,6 +282,8 @@ import { artKitView, sceneAccentsFromPreferences } from '@/lib/art-kits';
 import { KitClosing, KitSeal, KitSlot, KitStyle } from './kit-piece';
 import { ArtKitMotion } from './art-kit-motion';
 import { EntourageSection } from './entourage-section';
+import { ParentNamesSection } from './parent-names-section';
+import type { ParentNames } from '@/lib/parent-names';
 import { GetInside } from './get-inside';
 import { NotYouSwitch } from './not-you-switch';
 import { GetTickets } from './get-tickets';
@@ -634,6 +636,8 @@ type SiteBodyProps = {
   chaptersOnThisDay?: ChapterOnThisDay[];
   /** The entourage, already grouped and ordered by `lib/entourage.ts`. */
   entourage?: EntourageGroup[];
+  /** 👪 The parents' names of a christening, for its own people (`loadParentNames`); they share the entourage's on/off. */
+  parentNames?: ParentNames | null;
   vendorCapability?: VendorCapability | null;
   /** THE SUPPLIER'S DESK — built only on the day, only for a booked supplier,
    *  and only from reads made under that supplier's OWN session. Null on every
@@ -748,6 +752,7 @@ export async function SiteBody({
   supplierDesk = null,
   chaptersOnThisDay = [],
   entourage = [],
+  parentNames = null,
   activeTab = null,
   shotsAdded = null,
   meSection = null,
@@ -775,7 +780,7 @@ export async function SiteBody({
       broadcastPlanned = false;
     }
     if (partsOff.has('camera')) hostCameraOpen = false;
-    if (partsOff.has('entourage')) entourage = [];
+    if (partsOff.has('entourage')) [entourage, parentNames] = [[], null];
     if (partsOff.has('gifts') && doorwayFacts) doorwayFacts = { ...doorwayFacts, enabledEgiftCount: 0 };
     // …and the seat finder's own door (the link in the body, the room walk in the menu) reads `seatingPublished`.
     if (partsOff.has('seat') && doorwayFacts) doorwayFacts = { ...doorwayFacts, seatingPublished: false };
@@ -1357,6 +1362,8 @@ export async function SiteBody({
   const welcomeLooks = { gifts: partLook('gifts'), wear: partLook('my_wear') };
   const meLooks = { role: partLook('my_role'), wear: partLook('my_wear'), arrive: partLook('my_arrive'), guests: partLook('my_guests') };
   const entourageStyle = fixedStyle('entourage');
+  /** 👪 Above the entourage in both trees, drawn only where the entourage is shown. */
+  const parentsBlock = (gapAbove = false) => (parentNames && entourageShownOn(pageStage) ? <ParentNamesSection parents={parentNames} gapAbove={gapAbove} /> : null);
   const liveHubStyle = fixedStyle('live_hub');
   /** A live hub arranged by the couple (not style A): player and wall drawn together. */
   const liveHubArranged = liveHubStyle === 'theatre' || liveHubStyle === 'wall-first';
@@ -2186,7 +2193,7 @@ export async function SiteBody({
           dayWelcome.length > 0 ||
           (readerFiled
             ? detailsSceneList.some((w) => sceneOwnPage(w) === 'home') ||
-              (entourageShownOn(pageStage) && entourage.length > 0 && ownPage('f:entourage', scenesTab) === 'home') ||
+              (entourageShownOn(pageStage) && (entourage.length > 0 || parentNames) && ownPage('f:entourage', scenesTab) === 'home') ||
               (findSeatShown && (ownPage('f:find_your_seat', 'home') === 'home' || !(ownerCapability || isEditorCanvas)))
             : findSeatShown),
         // 📱 Each tab its own page, on the Invitation and The Day.
@@ -2776,7 +2783,7 @@ export async function SiteBody({
                   mark={giftsBlockMark}
                   giftWishes={doorways.wishes}
                   giftContent={giftPage}
-                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} heading={entourageWord(clientWords.solemn).the} /> : null}</> : null}
+                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}{parentsBlock()}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} heading={entourageWord(clientWords.solemn).the} /> : null}</> : null}
                   venue={<DayDirections venues={dayVenues} />}
                 />
               </div>
@@ -2832,7 +2839,7 @@ export async function SiteBody({
             {/* 📏 A4-B05 (c), approved drawing § 01: 24 px between the block above (the venue) and "The entourage" eyebrow —
                 it sat flush. On the section itself (`gapAbove`; `group()` drops its own wrapper when the tabs are off), so
                 nothing is drawn when the entourage is empty; the guest tree's own wrapper already pads it, so this tree only. */}
-            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} heading={entourageWord(clientWords.solemn).the} gapAbove /> : null}</>)}
+            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{parentsBlock(true)}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} heading={entourageWord(clientWords.solemn).the} gapAbove /> : null}</>)}
             {stagesPages ? scenesByPage(stagesAround.after, 'mt-8') : detailsAround.after.length > 0 ? group(scenesTab, <div className="sn-hub-cards mt-8 space-y-4">{sceneNodes(detailsAround.after)}</div>) : null}
 
             {makerDayStandIns('last')}
@@ -3294,7 +3301,7 @@ export async function SiteBody({
     /* 🫵 THE GUEST SEES THEIR PLACE (owner 2026-10-17, `entourage-you.tsx`): every look marks this guest's own name.
        Never on the Maker's canvas — See as and View as a role draw a stand-in, and no real name is marked there (the
        same rule as "You walk 5th" below, `marchPlace`). */
-    const guestEntourage = entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={isMakerCanvas ? null : guest.guest_id} heading={entourageWord(clientWords.solemn).the} /> : null;
+    const guestEntourage = entourageShownOn(pageStage) ? <>{parentsBlock()}<EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={isMakerCanvas ? null : guest.guest_id} heading={entourageWord(clientWords.solemn).the} /></> : null;
     /* Same resolver, guest viewer. The camera destination keeps the shipped
        precedence — a guest's OWN roll first, then the couple's shared camera,
        the same order GuestHubBar already uses; neither open ⇒ the resolver
@@ -3655,7 +3662,7 @@ export async function SiteBody({
     const detailsMarkOnLead =
       leadScenes.length > 0 &&
       hereScenes.length === 0 &&
-      !(entourageShownOn(pageStage) && entourage.length > 0 && !marchOnWelcome && marchTab === hereTab);
+      !(entourageShownOn(pageStage) && (entourage.length > 0 || parentNames) && !marchOnWelcome && marchTab === hereTab);
     /** One of the couple's scenes, as this guest reads it — for Details, and on
      *  a tabbed page for the love story scene on its own tab. */
     const renderScene = (widget: (typeof detailsScenes)[number]) => (

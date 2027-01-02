@@ -4,10 +4,15 @@ import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { submitVendorReply, flagReviewAsFake } from '@/lib/reviews';
+import { submitVendorReply, flagReviewAsFake, VENDOR_REPLY_MAX_CHARS, type ReplyOutcome } from '@/lib/reviews';
+import { resolveShopPageEditor } from '@/lib/shop-page-edit.server';
+import { REPLY_NOT_POSTED, REVIEWS_ARE_ANSWERED_BY, SHOP_PAGE_NOT_YOURS, SHOP_PAGE_OTHER_SHOP } from '@/lib/shop-page-editor';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { emitNotification } from '@/lib/notification-emit';
 import { submitGuestReviewReply } from '@/lib/guest-reviews';
+
+type ReplyAnswer = { status: 'error'; message: string } | undefined;
+const no = (message: string): ReplyAnswer => ({ status: 'error', message });
 
 async function requireVendorProfile(supabase: Awaited<ReturnType<typeof createClient>>) {
   const {
@@ -21,15 +26,14 @@ async function requireVendorProfile(supabase: Awaited<ReturnType<typeof createCl
 }
 
 /**
- * Post or edit a vendor reply on a review.
- * The DB trigger stamps vendor_reply_at on first write and refreshes it on
- * subsequent edits. RLS enforces the vendor owns the review's vendor_profile.
+ * Post the shop's one reply to a review: the owner or a Shop Manager, for the shop they work in. The DB trigger stamps
+ * vendor_reply_at and locks the reply; the rule on the table holds who may.
  *
  * 💬 `kind=guest` — the reply to a GUEST review (owner, 6 Nov · prototype § 9): one public reply, final once posted,
  * the same rule as the hosts'. Folded into this one action (not a second export) to hold the server-action budget
  * (`scripts/lint-server-action-budget.mjs`); it goes through `vendor_guest_review_reply`, never vendor_reviews.
  */
-export async function postVendorReply(formData: FormData) {
+export async function postVendorReply(formData: FormData): Promise<ReplyAnswer> {
   const reviewId = formData.get('review_id');
   const reply = formData.get('reply');
   if (typeof reviewId !== 'string' || typeof reply !== 'string') {
@@ -37,7 +41,7 @@ export async function postVendorReply(formData: FormData) {
   }
   if (formData.get('kind') === 'guest') {
     await postGuestReviewReply(reviewId, reply);
-    return;
+    return undefined;
   }
   /*
     WHERE THE REPLY WAS WRITTEN. The Answers Desk (`/vendor-dashboard`) takes
@@ -49,32 +53,43 @@ export async function postVendorReply(formData: FormData) {
   */
   const answeredOnTheDesk = formData.get('return_to') === '/vendor-dashboard';
 
-  const supabase = await createClient();
-  const { profile } = await requireVendorProfile(supabase);
-  await submitVendorReply(supabase, reviewId, reply);
+  const text = reply.trim();
+  if (text.length === 0 || text.length > VENDOR_REPLY_MAX_CHARS) return no(`A reply is 1 to ${VENDOR_REPLY_MAX_CHARS} characters.`);
 
-  // Cross-account signal (Phase B · 2026-06-19): tell the couple the vendor
-  // replied to their review. Resolve the review's couple_user_id + event_id
-  // through the vendor's own session (RLS lets the vendor read reviews on their
-  // profile). Best-effort — never blocks the reply that already saved. Skip
-  // anonymized/deleted reviewers (couple_user_id NULL after ON DELETE SET NULL).
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  const by = await resolveShopPageEditor(supabase, user.id);
+  if (!by.ok) return no(by.error === SHOP_PAGE_NOT_YOURS ? REVIEWS_ARE_ANSWERED_BY : by.error);
+  if (!by.manages) return no(REVIEWS_ARE_ANSWERED_BY);
+
+  let outcome: ReplyOutcome;
   try {
-    const { data: review } = await supabase
-      .from('vendor_reviews')
-      .select('couple_user_id, event_id')
-      .eq('review_id', reviewId)
-      .maybeSingle();
-    const coupleUserId = (review as { couple_user_id?: string | null } | null)
-      ?.couple_user_id;
-    if (coupleUserId) {
-      const eventId = (review as { event_id?: string | null } | null)?.event_id;
-      const vendorName = profile.business_name?.trim() || 'A supplier';
+    outcome = await submitVendorReply(supabase, by.vendorProfileId, reviewId, text);
+  } catch (e) {
+    console.error('[vendor-reviews] reply failed:', e);
+    return no(REPLY_NOT_POSTED);
+  }
+  if (!outcome.posted) {
+    // The page isn't drawn again here: the sentence and what was typed stay where the press was.
+    if (outcome.otherShop) return no(SHOP_PAGE_OTHER_SHOP);
+    return no(outcome.standing ? `Already answered: “${outcome.standing}”` : REPLY_NOT_POSTED);
+  }
+
+  // Cross-account signal (Phase B · 2026-06-19): tell the client about the reply, once, from the row that changed.
+  // Best-effort — never blocks the reply that already saved. An anonymized reviewer (ON DELETE SET NULL) is skipped.
+  try {
+    if (outcome.coupleUserId) {
+      const { data: shop } = await supabase.from('vendor_profiles').select('business_name').eq('vendor_profile_id', by.vendorProfileId).maybeSingle();
+      const vendorName = (shop as { business_name?: string | null } | null)?.business_name?.trim() || 'A supplier';
       await emitNotification({
-        userId: coupleUserId,
+        userId: outcome.coupleUserId,
         type: 'vendor_review_reply',
         title: `${vendorName} replied to your review`,
         body: 'A supplier responded to the review you left. Open it to read their reply.',
-        relatedUrl: eventId ? `/dashboard/${eventId}/vendors` : '/dashboard',
+        relatedUrl: outcome.eventId ? `/dashboard/${outcome.eventId}/vendors` : '/dashboard',
       });
     }
   } catch (e) {
@@ -84,6 +99,7 @@ export async function postVendorReply(formData: FormData) {
   // 💬 Replies are written in place on Shop › Page › Reviews and stories (owner 2026-11-06) — `/reviews` only forwards.
   revalidatePath('/vendor-dashboard/website');
   if (answeredOnTheDesk) revalidatePath('/vendor-dashboard');
+  return undefined;
 }
 
 /**

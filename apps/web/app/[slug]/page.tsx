@@ -161,6 +161,7 @@ import {
   loadMedia,
   loadWidgets,
   loadEntourage,
+  loadParentNames,
   loadHostPreviewDraft,
   loadEventRoleNames,
   loadGuestMenu,
@@ -175,6 +176,7 @@ import {
   type HubDraft,
 } from '@/lib/hub-draft';
 import { holdDraftedRoleNames } from '@/lib/drafted-role-names';
+import { PARENT_NAMES_KEY } from '@/lib/parent-names';
 import { nameStyleOfPrintDetails } from '@/lib/name-style';
 import { HostDraftLook } from './_components/host-draft-look';
 import {
@@ -1576,6 +1578,7 @@ async function invitationBody({
      arguments and its `cache()` answers the second call.) */
   const draftedNameStyle =
     hostDraft && 'print_details' in hostDraft.events ? nameStyleOfPrintDetails(hostDraft.events.print_details) : undefined;
+  const draftedParentNames = hostDraft && 'print_details' in hostDraft.events && PARENT_NAMES_KEY in ((hostDraft.events.print_details as object | null) ?? {}) ? hostDraft.events.print_details : undefined;
   const draftedMarch = hostDraft?.march?.flat();
   startAhead(loadDoorwayFacts(admin, event.event_id, event.event_type ?? null));
   startAhead(loadEntourage(admin, event.event_id, draftedNameStyle, draftedMarch));
@@ -1974,6 +1977,12 @@ async function invitationBody({
       ownerCapability || vendorCapability || viewerHoldsASeat || session?.event_id === event.event_id
         ? await loadChaptersOnThisDay(event.event_id)
         : [],
+    /* 👪 The parents' names on a christening: for the hosts and for a guest who opened their own invitation, as the line above.
+       The public page before that never reads them (`loadParentNames`). */
+    parentNames:
+      ownerCapability || viewerHoldsASeat || session?.event_id === event.event_id
+        ? await loadParentNames(admin, event.event_id, draftedParentNames)
+        : null,
     /*
       THE ENTOURAGE — loaded for every viewer this page already admits, which
       is NOT the rule one line above.

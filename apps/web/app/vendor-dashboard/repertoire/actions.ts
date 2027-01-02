@@ -95,7 +95,8 @@ export async function addRepertoireSong(formData: FormData) {
       String(formData.get('artist') ?? ''),
     );
   }
-  if (!songId) back({ q, error: 'Add a song title.' });
+  // No song and a typed title = the library could not be read or written, not a missing title.
+  if (!songId) back({ q, error: String(formData.get('title') ?? '').trim() ? 'That song didn’t save. Try again.' : 'Add a song title.' });
 
   const { error } = await supabase
     .from('vendor_songs')

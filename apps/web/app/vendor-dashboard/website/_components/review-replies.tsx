@@ -10,7 +10,7 @@ import { TemplateEmpty } from '@/app/_components/template-rows';
 import { actionButtonClass } from '@/components/action-button-class';
 import { formatCount } from '@/lib/format-number';
 import { postVendorReply, submitFlagAsFake } from '../../reviews/actions';
-import { GUEST_REVIEWS_ARE_ANSWERED_BY, REVIEWS_ARE_ANSWERED_BY } from '@/lib/shop-page-editor';
+import { REVIEWS_ARE_ANSWERED_BY } from '@/lib/shop-page-editor';
 import { FlagReasonPick } from './flag-reason-pick';
 import { GUEST_REVIEW_REPLY_MAX, type GuestReviewRow, type GuestReviewsRead } from '@/lib/guest-reviews';
 import { GuestAtEventPill, ReviewGroupHead } from '@/app/v/[slug]/_components/review-groups';
@@ -49,23 +49,23 @@ export function ReviewReplies({
   vendorName: string;
   capped: boolean;
   guestReviews: GuestReviewsRead;
-  /** The reader owns the shop: answers a host's review, and flags one. */
+  /** The reader owns the shop: flags a host's review. */
   owned?: boolean;
-  /** The owner or a Shop Manager: answers a guest's review. */
+  /** The owner or a Shop Manager: answers a review. */
   manages?: boolean;
 }) {
   return (
     <div className="space-y-4 pt-2" data-review-groups>
       <div>
         <ReviewGroupHead>From the hosts</ReviewGroupHead>
-        <HostReplies reviews={reviews} vendorName={vendorName} capped={capped} mine={owned} />
+        <HostReplies reviews={reviews} vendorName={vendorName} capped={capped} mine={manages} flags={owned} />
       </div>
       <GuestReplies read={guestReviews} vendorName={vendorName} mine={manages} />
     </div>
   );
 }
 
-function HostReplies({ reviews, vendorName, capped, mine }: { reviews: ReviewWithCouple[] | null; vendorName: string; capped: boolean; mine: boolean }) {
+function HostReplies({ reviews, vendorName, capped, mine, flags }: { reviews: ReviewWithCouple[] | null; vendorName: string; capped: boolean; mine: boolean; flags: boolean }) {
   if (reviews === null) {
     return (
       <p role="alert" className="flex min-h-11 items-center pt-2 text-[14px] text-[rgb(var(--color-warn))]" data-review-replies="unread">
@@ -89,7 +89,7 @@ function HostReplies({ reviews, vendorName, capped, mine }: { reviews: ReviewWit
       <ul className="mt-1">
         {ordered.map((r) => (
           <li key={r.review_id} className="border-b border-[color:var(--m-line)] py-3 last:border-b-0">
-            <VendorReviewCard review={r} vendorName={vendorName} mine={mine} />
+            <VendorReviewCard review={r} vendorName={vendorName} mine={mine} flags={flags} />
           </li>
         ))}
       </ul>
@@ -153,7 +153,7 @@ function VendorGuestReviewCard({ row, vendorName, mine }: { row: GuestReviewRow;
           <p className="mt-2 text-xs text-[color:var(--m-slate-2)]">Your public reply is final — it can’t be edited once posted.</p>
         </div>
       ) : !mine ? (
-        <p className="text-sn-md text-ink/70" data-guest-review-reply="not-yours">{GUEST_REVIEWS_ARE_ANSWERED_BY}</p>
+        <p className="text-sn-md text-ink/70" data-guest-review-reply="not-yours">{REVIEWS_ARE_ANSWERED_BY}</p>
       ) : (
         <NotThroughForm action={postVendorReply} className="space-y-2 border-t border-[color:var(--m-line)] pt-3" data-guest-review-reply="form">
           <input type="hidden" name="kind" value="guest" />
@@ -187,7 +187,7 @@ function VendorGuestReviewCard({ row, vendorName, mine }: { row: GuestReviewRow;
   );
 }
 
-function VendorReviewCard({ review, vendorName, mine }: { review: ReviewWithCouple; vendorName: string; mine: boolean }) {
+function VendorReviewCard({ review, vendorName, mine, flags }: { review: ReviewWithCouple; vendorName: string; mine: boolean; flags: boolean }) {
   const author = review.couple_display_name && review.couple_display_name.trim().length > 0 ? review.couple_display_name : 'Verified couple';
   const dateLabel = new Date(review.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: MANILA_TZ });
   return (
@@ -203,7 +203,7 @@ function VendorReviewCard({ review, vendorName, mine }: { review: ReviewWithCoup
             right-0, 18 rem wide) opens inside the screen instead of off its left edge. */}
         <div className="ml-auto flex items-center gap-3">
           <time className="text-[13px] text-[color:var(--m-slate-2)]">{dateLabel}</time>
-          {mine ? <FlagForm reviewId={review.review_id} /> : null}
+          {flags ? <FlagForm reviewId={review.review_id} /> : null}
         </div>
       </header>
 

@@ -29,6 +29,8 @@
  */
 import type { EventWords } from '@/app/[slug]/_lib/event-words';
 import { ENTOURAGE_ROLES, entourageGroupOfRole } from '@/lib/entourage';
+import { parentNamesOf } from './parent-names';
+import { resolveRoleSet } from './role-sets';
 import type { EventItemKey } from '@/lib/maker-details-items';
 import { openDateWords } from './event-date-options';
 import { onePickedDay } from './event-anchor';
@@ -45,6 +47,17 @@ export type YourEventKind = {
 export function parentsOffered(kind: Pick<YourEventKind, 'offeredRoles'>): boolean {
   return kind.offeredRoles.some((r) => entourageGroupOfRole(r) === 'parents');
 }
+
+/** A Ninong and a Ninang and no parent role of its own (a christening, never a wedding): the parents are typed names (`lib/parent-names.ts`). */
+export function parentNamesOffered(kind: Pick<YourEventKind, 'offeredRoles'>): boolean {
+  return !parentsOffered(kind) && kind.offeredRoles.some((r) => r === 'ninong' || r === 'ninang');
+}
+
+/** The event has parents' names to draw (drafted ones too, when the drafted details are handed in). */
+export const hasParentNames = (roleSetKey: string | null | undefined, printDetails: unknown): boolean => parentNamesOffered(resolveRoleSet(roleSetKey)) && parentNamesOf(printDetails) !== null;
+
+/** Event settings holds the parents: a wedding's guests, a christening's typed names. */
+export const eventNamesParents = (kind: Pick<YourEventKind, 'offeredRoles'>): boolean => parentsOffered(kind) || parentNamesOffered(kind);
 
 /** Does the event's role set offer any role the entourage prints? */
 export function marchOffered(kind: Pick<YourEventKind, 'offeredRoles'>): boolean {

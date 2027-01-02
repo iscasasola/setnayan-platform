@@ -42,7 +42,7 @@ test('every create path that knows it is "for you" draws the lock — and only t
   assert.match(wizard, /\{knowsCelebrant \? \([\s\S]{0,900}?<SelfCelebrantLock/, 'the wizard’s celebrant screen');
   assert.match(wizard, /const knowsCelebrant = momentForSelf && !honoree && !blockedBy;/);
   // The way out is the For ▾ row, keeping where they were headed.
-  assert.match(wizard, /changeHref=\{[\s\S]{0,160}?'\/dashboard\/create-event'/);
+  assert.match(wizard, /changeHref=\{[\s\S]{0,180}?'\/dashboard\/create-event#who-for'/);
 
   const picker = stripComments(read(PICKER));
   assert.match(

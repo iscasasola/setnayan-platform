@@ -53,6 +53,8 @@ import {
   convertOrderToPapicCredits,
   moveOrderToNextEvent,
 } from '@/lib/admin/service-remedies.server';
+import { feeRefundMayGoOn } from '@/lib/booking-fee-given-back.server';
+import { feeChoiceInWords, readFeeChoice, type FeeChoice, type FeeRefundAsks } from '@/lib/booking-fee-given-back';
 import { notifyBuyerIfAny, alreadyDecidedWords, approvePaymentCore } from './approve-payment.server';
 import { type RefundableOrder, applyRefund } from './apply-refund.server';
 
@@ -946,6 +948,10 @@ export async function refundOrder(formData: FormData) {
       );
     }
 
+    // A booking fee: a whole refund needs the admin's choice first. Asked before anything is written or requested.
+    const feeChoice = readFeeChoice(formData.get('fee_choice'));
+    const feeAsks = await feeRefundMayGoOn(admin, orderBefore, refundCentavos, feeChoice);
+
     // ── VENDOR AGREEMENT § 9.1 · a refund over ₱25,000 takes two admins ───────
     //
     // The clause is explicit in both directions: "Refund any single transaction
@@ -958,7 +964,7 @@ export async function refundOrder(formData: FormData) {
     // second admin is never asked to approve a refund against an order that is
     // already refunded or was never paid.
     if (refundNeedsTwoAdmins(amountPhp)) {
-      await openLargeRefundApproval(admin, { orderId, orderBefore, amountPhp, reason, proofUrl, adminUserId });
+      await openLargeRefundApproval(admin, { orderId, orderBefore, amountPhp, reason, proofUrl, adminUserId, feeAsks, feeChoice });
     }
 
     await applyRefund(admin, {
@@ -969,6 +975,8 @@ export async function refundOrder(formData: FormData) {
       amountPhp,
       refundCentavos,
       actingAdminId: adminUserId,
+      feeAsks,
+      feeChoice,
     });
   });
 }
@@ -1026,6 +1034,8 @@ async function mayaReverse(adminUserId: string, formData: FormData): Promise<voi
   const read = await readMayaReversalLive(mayaPaymentId);
   if (read.kind === 'error') throw new Error(`${MAYA_UNREACHABLE_LINE} Nothing was recorded.`);
   if (read.kind === 'neither') throw new Error(`${MAYA_NO_LONGER_LINE} Nothing was recorded.`);
+  const feeChoice = readFeeChoice(formData.get('fee_choice'));
+  const feeAsks = await feeRefundMayGoOn(admin, orderBefore, Math.round(read.amountPhp * 100), feeChoice);
   if (read.kind !== 'already' && refundNeedsTwoAdmins(read.amountPhp)) {
     await openLargeRefundApproval(admin, {
       orderId,
@@ -1035,6 +1045,8 @@ async function mayaReverse(adminUserId: string, formData: FormData): Promise<voi
       proofUrl: null,
       adminUserId,
       mayaPaymentId,
+      feeAsks,
+      feeChoice,
     });
   }
 
@@ -1052,6 +1064,8 @@ async function mayaReverse(adminUserId: string, formData: FormData): Promise<voi
     refundCentavos: Math.round(out.amountPhp * 100),
     actingAdminId: adminUserId,
     maya: { mayaPaymentId, kind: out.kind },
+    feeAsks,
+    feeChoice,
   });
 }
 
@@ -1106,9 +1120,12 @@ async function openLargeRefundApproval(
     proofUrl: string | null;
     adminUserId: string;
     mayaPaymentId?: string;
+    feeAsks: FeeRefundAsks;
+    feeChoice: FeeChoice | null;
   },
 ): Promise<never> {
-  const { orderId, orderBefore, amountPhp, reason, proofUrl, adminUserId, mayaPaymentId } = args;
+  const { orderId, orderBefore, amountPhp, reason, proofUrl, adminUserId, mayaPaymentId, feeAsks, feeChoice } = args;
+  const feeWords = feeChoiceInWords(feeAsks, feeChoice);
   // One pending approval per order. A second press must not open a second
   // request that two different admins could each approve.
   const { data: alreadyPending } = await admin
@@ -1136,8 +1153,11 @@ async function openLargeRefundApproval(
       proof_url: proofUrl,
       // A Maya-paid order: the second admin's approval asks MAYA first (executeLargeRefund).
       ...(mayaPaymentId ? { maya_payment_id: mayaPaymentId } : {}),
+      // The booking fee's choice: approved or refused together with the refund, never picked again by the second admin.
+      ...(feeAsks === 'choose' && feeChoice ? { fee_choice: feeChoice } : {}),
     },
-    rationale: reason,
+    // 1 to 2,000 characters in the database; the whole reason is in the payload.
+    rationale: feeWords ? `${feeWords} ${reason}`.slice(0, 2000) : reason,
     initiated_by: adminUserId,
     // 72 hours, matching the comp-grant window. A couple waiting on money
     // should not wait on a stale request either: an expired one is re-opened

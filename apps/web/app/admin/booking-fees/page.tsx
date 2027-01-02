@@ -21,6 +21,7 @@ import {
 import { FeeRowMore } from './fee-row-more';
 import { readSuppliersToReview } from '@/lib/admin/suppliers-to-review.server';
 import { HeldFeesSection, type HeldFee } from './held-fees-section';
+import { GivenBackSection } from './given-back-section';
 import { PaidFeesSection } from './paid-fees-section';
 import { ReviewMinForm } from './review-min-form';
 import { BookingsOpenForm } from './bookings-open-form';
@@ -413,6 +414,8 @@ export default async function AdminBookingFeesPage() {
       </TemplateSection>
 
       <HeldFeesSection admin={admin} fees={[...held.values()]} unread={billingUnread} />
+
+      <GivenBackSection admin={admin} />
 
       <PaidFeesSection admin={admin} />
 

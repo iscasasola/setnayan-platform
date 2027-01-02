@@ -13,6 +13,9 @@ import { formatPhp } from '@/lib/orders';
 import { deactivateOrderSku } from '@/lib/sku-activation';
 import { reverseOnMaya } from '@/lib/maya-reversal.server';
 import { orderNoticeLinkForRow as noticeLinkFor } from '@/lib/pay-back-link';
+import { answerGivenBackFee, feeRefundMayGoOn } from '@/lib/booking-fee-given-back.server';
+import type { FeeChoice, FeeRefundAsks } from '@/lib/booking-fee-given-back';
+import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { notifyBuyerIfAny } from './approve-payment.server';
 
 /**
@@ -35,9 +38,11 @@ export async function executeLargeRefund(
     confirmingAdminId: string;
     /** Set when the order was paid through Maya: Maya is asked first, for exactly the approved amount. */
     mayaPaymentId?: string | null;
+    /** A booking fee given back whole: what the first admin chose, approved with the refund. */
+    feeChoice?: FeeChoice | null;
   },
 ): Promise<void> {
-  const { orderId, reason, proofUrl, amountPhp, confirmingAdminId, mayaPaymentId } = params;
+  const { orderId, reason, proofUrl, amountPhp, confirmingAdminId, mayaPaymentId, feeChoice = null } = params;
 
   const { data: orderBefore, error: readErr } = await admin
     .from('orders')
@@ -59,6 +64,9 @@ export async function executeLargeRefund(
     );
   }
 
+  // Asked again now: the booking may have been cancelled since the request, and then there is no question and no bill.
+  const feeAsks = await feeRefundMayGoOn(admin, orderBefore, Math.round(amountPhp * 100), feeChoice);
+
   // 💳 A Maya-paid order: Maya hands it back first, or nothing is recorded (the throw re-opens the request).
   let maya: { mayaPaymentId: string; kind: 'void' | 'refund' | 'already' } | undefined;
   if (mayaPaymentId) {
@@ -79,6 +87,8 @@ export async function executeLargeRefund(
     // `approval_approved:` entry naming both.
     actingAdminId: confirmingAdminId,
     maya,
+    feeAsks,
+    feeChoice,
   });
 }
 
@@ -115,9 +125,12 @@ export async function applyRefund(
     actingAdminId: string;
     /** Set when Maya handed the money back (lib/maya-reversal.ts) — carried into the audit row. */
     maya?: { mayaPaymentId: string; kind: 'void' | 'refund' | 'already' };
+    /** Read by the caller BEFORE any money moved (`feeRefundMayGoOn`): nothing about the fee may stop the record after it. */
+    feeAsks: FeeRefundAsks;
+    feeChoice: FeeChoice | null;
   },
 ): Promise<void> {
-  const { orderId, orderBefore, reason, proofUrl, amountPhp, refundCentavos, actingAdminId, maya } = ctx;
+  const { orderId, orderBefore, reason, proofUrl, amountPhp, refundCentavos, actingAdminId, maya, feeAsks, feeChoice } = ctx;
 
   // Step 2: flip the order to refunded. Conditional WHERE guards against
   // a concurrent admin who already flipped it between the read and this
@@ -146,7 +159,8 @@ export async function applyRefund(
   // the AI"). Non-fatal + idempotent; runs AFTER the flip so the re-derive sees
   // the refunded state. Orders-backed gates (monogram/QR/papic/website) re-lock
   // for free, so they need nothing here.
-  await deactivateOrderSku({
+  // A part refund of a booking fee leaves the fee paid, with everything it gave; a whole one is answered below.
+  if (feeAsks !== 'part') await deactivateOrderSku({
     admin,
     orderId,
     eventId: orderBefore.event_id ?? null,
@@ -177,6 +191,10 @@ export async function applyRefund(
     );
   }
 
+  // The fee's answer, now that the refund is on record. Not saved, the fee waits for it on Fees owed and nobody is held.
+  const chargeId = chargeIdFromBookingFeeLockServiceKey(orderBefore.service_key);
+  if (feeAsks === 'choose' && feeChoice && chargeId) await answerGivenBackFee(admin, chargeId, feeChoice, actingAdminId);
+
   // Step 4: admin_audit_log entry per 0023 § 2. Best-effort — a failed
   // audit-log insert should NOT block the refund (the order_refunds row IS
   // the load-bearing audit trail; admin_audit_log is the cross-surface
@@ -194,6 +212,7 @@ export async function applyRefund(
         refund_amount_php: amountPhp,
         reason,
         proof_url: proofUrl,
+        ...(feeAsks === 'no_question' ? {} : { booking_fee: feeAsks === 'part' ? 'stays_paid' : feeChoice }),
         ...(maya ? { paid_through: 'maya', maya_payment_id: maya.mayaPaymentId, maya_reversal: maya.kind } : {}),
       },
     });

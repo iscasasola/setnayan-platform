@@ -66,6 +66,8 @@ import {
 } from '@/lib/payment-channels';
 import { isVendorBookingFeeServiceKey } from '@/lib/vendor-booking-fees';
 import { isMayaPayment } from '@/lib/maya-checkout';
+import { ASKS_UNREADABLE, type FeeRefundRead } from '@/lib/booking-fee-given-back';
+import { FeeRefundChoice } from './fee-refund-choice';
 import { MAYA_NO_LONGER_LINE, MAYA_UNREACHABLE_LINE, type MayaReversalRead } from '@/lib/maya-reversal';
 
 import { canLogPaymentAgainstOrder } from '@/lib/order-promotion-rule';
@@ -836,6 +838,7 @@ export function OpenedPayment({
   channelSettings,
   query,
   mayaReversal = null,
+  feeRefund = NO_FEE_QUESTION,
 }: {
   payment: PaymentJoined | null;
   readFailed: 'queue' | 'search' | null;
@@ -854,6 +857,8 @@ export function OpenedPayment({
   query: string;
   /** 💳 A Maya-paid order: what Maya allows NOW, read live by the page (null = not read: not Maya, not paid). */
   mayaReversal?: MayaReversalRead | null;
+  /** What refunding this order asks about its booking fee; null = it could not be read. */
+  feeRefund?: FeeRefundRead | null;
 }) {
   const backLink = (
     <Link href={back} prefetch={false} className="ab ab-neutral quiet mt-1" data-payment-back="">
@@ -1067,12 +1072,14 @@ export function OpenedPayment({
               orderId={p.order_id}
               orderPublicId={p.order.public_id}
               read={mayaReversal ?? { kind: 'error' }}
+              feeRefund={feeRefund}
             />
           ) : (
             <RefundForm
               orderId={p.order_id}
               orderPublicId={p.order.public_id}
               defaultAmountPhp={p.order.confirmed_total_php ?? p.order.requested_total_php}
+              feeRefund={feeRefund}
             />
           )}
         </TemplateSection>
@@ -1387,6 +1394,14 @@ export function ServiceRemedyForms({
   );
 }
 
+const NO_FEE_QUESTION: FeeRefundRead = { asks: 'no_question', wholeCentavos: 0 };
+
+/** The booking fee's question inside a refund box. Any other order, or a cancelled booking: nothing. */
+function FeeQuestion({ read, amountPhp }: { read: FeeRefundRead | null; amountPhp: number }) {
+  if (!read) return <p className={TEMPLATE_SUBLINE}>{ASKS_UNREADABLE}</p>;
+  return read.asks === 'no_question' ? null : <FeeRefundChoice wholeCentavos={read.wholeCentavos} amountPhp={amountPhp} />;
+}
+
 /**
  * RefundForm — inline refund action on a paid/fulfilled order row.
  *
@@ -1410,10 +1425,12 @@ export function RefundForm({
   orderId,
   orderPublicId,
   defaultAmountPhp,
+  feeRefund,
 }: {
   orderId: string;
   orderPublicId: string;
   defaultAmountPhp: number;
+  feeRefund: FeeRefundRead | null;
 }) {
   return (
     <Fold title={`Record a refund for order ${orderPublicId}`} line="Money you already sent back by hand" data="payment-refund" danger>
@@ -1441,6 +1458,7 @@ export function RefundForm({
               Pre-filled with the order total — edit if you sent back a different amount.
             </span>
           </label>
+          <FeeQuestion read={feeRefund} amountPhp={defaultAmountPhp} />
           <label className="block space-y-1">
             <span className="block text-[14px] text-ink">Reason (at least 20 characters)</span>
             <textarea
@@ -1484,10 +1502,12 @@ export function MayaReversalForm({
   orderId,
   orderPublicId,
   read,
+  feeRefund,
 }: {
   orderId: string;
   orderPublicId: string;
   read: MayaReversalRead;
+  feeRefund: FeeRefundRead | null;
 }) {
   if (read.kind === 'error' || read.kind === 'neither') {
     return (
@@ -1520,6 +1540,7 @@ export function MayaReversalForm({
         >
           <input type="hidden" name="intent" value="maya_reverse" />
           <input type="hidden" name="order_id" value={orderId} />
+          <FeeQuestion read={feeRefund} amountPhp={read.amountPhp} />
           {/* The ONE Field template, posting `reason` (the server checks the 20 characters again). */}
           <RemedyReasonRow placeholder="E.g. Couple paid twice through Maya on June 4 — returning the second payment." />
           <SubmitButton className="ab ab-danger ab-main w-full" pendingLabel="Asking Maya…">

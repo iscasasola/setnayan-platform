@@ -23,6 +23,8 @@ import { tidyWorkCredits } from '@/lib/work-credits.server';
 import { afterEventLastDay } from '@/lib/booking-fee-disclosure';
 import { TOP_UP_CHARGE_KIND, topUpStage, type TopUpStage } from '@/lib/booking-fee-top-up';
 import { manilaToday } from '@/lib/std-views';
+import { withoutAmendedWords } from '@/lib/booking-fee-given-back';
+import { readGivenBackLine, returnedChargeId } from '@/lib/booking-fee-given-back.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { batchOrUnread } from '@/lib/booking-fees-page-reads';
 import { mayaRailOpen } from '@/lib/maya-rail-open.server';
@@ -160,6 +162,9 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   let paidByCredit = false;
   // 🤝 Registered after the event: the last day to pay, and that nothing is owed after it.
   let lastDayLine: string | null = null;
+  // ↩ The fee was given back, or this is the new bill after that.
+  let givenBackLine: string | null = null;
+  let newBill = false;
   // 💸 A TOP-UP (owner 2026-11-12, `lib/booking-fee-top-up.ts`): the fee grew with a booked quote. It is due on the
   // event day — "Settle early" before it (rule 2), "Due today" on it, overdue after. A6-61(c): THIS bill's own charge is
   // read ONCE (service role, proven the caller's above) for both the found-you line and the top-up; a failed read is
@@ -169,11 +174,12 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     const admin = createAdminClient();
     const { data: charge, error: chargeErr } = await admin
       .from('booking_fee_charges')
-      .select('event_id, vendor_profile_id, kind, expires_at, status, amount_charged_centavos, computed_fee_centavos, carried_in_centavos, work_credit_id, event_vendor_id')
+      .select('event_id, vendor_profile_id, kind, expires_at, status, amount_charged_centavos, computed_fee_centavos, carried_in_centavos, work_credit_id, event_vendor_id, given_back_at')
       .eq('charge_id', chargeId)
       .maybeSingle();
     if (chargeErr) logQueryError('booking-fees/[orderId]: the bill’s charge', chargeErr);
-    const c = charge as { event_id: string | null; vendor_profile_id: string; kind: string | null; expires_at: string | null; status: unknown; amount_charged_centavos: unknown; computed_fee_centavos: unknown; carried_in_centavos: unknown; work_credit_id: string | null; event_vendor_id: string | null } | null;
+    const c = charge as { event_id: string | null; vendor_profile_id: string; kind: string | null; expires_at: string | null; status: unknown; amount_charged_centavos: unknown; computed_fee_centavos: unknown; carried_in_centavos: unknown; work_credit_id: string | null; event_vendor_id: string | null; given_back_at: string | null } | null;
+    newBill = Boolean(c?.given_back_at) && order.status !== 'refunded';
     if (c?.event_id) {
       const { data: found, error: foundErr } = await admin
         .from('event_vendor_found')
@@ -210,6 +216,8 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       topUp = { stage: topUpStage(dueOn, manilaToday()), dueOn };
     }
   }
+  const backId = chargeId ?? returnedChargeId(order.service_key);
+  if (backId && (order.status === 'refunded' || newBill)) givenBackLine = await readGivenBackLine(createAdminClient(), order, totals.headlineTotal, backId);
   // Disputable: an open bill, no dispute yet, and the dispute read answered.
   // The dispute is the owner's own word about the bill.
   const canDispute = billedToMe && payable && Boolean(chargeId) && dispute === null;
@@ -236,7 +244,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   return (
     <BookingFeeBody
       orderId={orderId}
-      order={order}
+      order={newBill ? { ...order, description: withoutAmendedWords(order.description) } : order}
       headlineTotal={paidByCredit ? 0 : totals.headlineTotal}
       payable={payable}
       onHold={onHold}
@@ -244,6 +252,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       foundLine={foundLine}
       carryLine={carryLine}
       lastDayLine={lastDayLine}
+      givenBackLine={givenBackLine}
       paidByCredit={paidByCredit}
       topUp={topUp}
       pointer={feeWords.pointer}

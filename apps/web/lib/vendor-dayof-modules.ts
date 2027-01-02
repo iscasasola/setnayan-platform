@@ -674,6 +674,8 @@ export type ResolvedModule = DayOfModule & {
   available: boolean;
   defaultOn: boolean;
   enabled: boolean;
+  /** For what the shop does on this event. False: offered to everybody, used by other services. */
+  ownTrade: boolean;
 };
 
 /**
@@ -738,11 +740,12 @@ export function resolveModules(
   return DAY_OF_MODULES.filter((m) => !(m.hubTool && hub?.inactive.has(m.hubTool))).map((m) => {
     const defaultOn = starts(m) || Boolean(m.hubTool && hub?.suggested.has(m.hubTool));
     // Offered to its own family even where it doesn't start on (a host's Song bank).
-    const available = defaultOn || m.alwaysAvailable || m.defaultOnFor.some((f) => families.has(f));
+    const ownTrade = defaultOn || m.defaultOnFor.some((f) => families.has(f));
+    const available = ownTrade || m.alwaysAvailable;
     const enabled = overrideSet
       ? overrideSet.has(m.id)
       : defaultOn;
-    return { ...m, available, defaultOn, enabled: available && enabled };
+    return { ...m, available, defaultOn, enabled: available && enabled, ownTrade };
   }).filter((m) => m.available);
 }
 

@@ -188,7 +188,7 @@ function VendorGuestReviewCard({ row, vendorName, mine }: { row: GuestReviewRow;
 }
 
 function VendorReviewCard({ review, vendorName, mine, flags }: { review: ReviewWithCouple; vendorName: string; mine: boolean; flags: boolean }) {
-  const author = review.couple_display_name && review.couple_display_name.trim().length > 0 ? review.couple_display_name : 'Verified couple';
+  const author = review.couple_display_name && review.couple_display_name.trim().length > 0 ? review.couple_display_name : 'A verified client';
   const dateLabel = new Date(review.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: MANILA_TZ });
   return (
     <article className="space-y-2" data-review-card={review.vendor_reply ? 'replied' : 'waiting'}>
@@ -197,7 +197,7 @@ function VendorReviewCard({ review, vendorName, mine, flags }: { review: ReviewW
           <StarRow value={review.rating_overall} />
           <span className="text-sm font-medium text-ink">{author}</span>
           {/* Receipt-backed provenance — PLATFORM-DERIVED, a couple can't set it. */}
-          {review.via_vendor_import ? <VerifiedBookingPill /> : review.booked_through_setnayan ? <VerifiedWeddingPill /> : null}
+          {review.via_vendor_import ? <VerifiedBookingPill /> : review.booked_through_setnayan ? <VerifiedEventPill /> : null}
         </div>
         {/* ml-auto: when the header wraps at phone width, the date + flag stay on the RIGHT, so the flag panel (anchored
             right-0, 18 rem wide) opens inside the screen instead of off its left edge. */}
@@ -301,15 +301,15 @@ function FlagForm({ reviewId }: { reviewId: string }) {
   );
 }
 
-/** "Verified wedding" — the couple booked you on-platform themselves (platform-stamped). */
-function VerifiedWeddingPill() {
+/** "Verified event" — the hosts booked you on-platform themselves (platform-stamped). */
+function VerifiedEventPill() {
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full bg-mulberry/10 px-2 py-0.5 text-xs font-medium uppercase tracking-[0.08em] text-mulberry"
       title="This client booked you through Setnayan — verified by the platform."
     >
       <BadgeCheck aria-hidden className="h-3 w-3" strokeWidth={2} />
-      Verified wedding
+      Verified event
     </span>
   );
 }

@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { plannedInstant } from '@/lib/run-of-show';
+import { markPartsBefore, plannedInstant } from '@/lib/run-of-show';
+import { venueNowMs } from '@/lib/schedule';
+import { readEventFirstDay } from '@/lib/event-first-day';
 
 /**
  * 🕰 THE PART THE GUESTS ARE IN (owner, 2 Jan 2027: the guests' "Happening now" follows the started part).
@@ -22,6 +24,7 @@ export type GuestLine = {
   run_state?: string | null;
   actual_start_at?: string | null;
   actual_end_at?: string | null;
+  before_event_day?: string | null;
 };
 
 const MINUTE = 60_000;
@@ -52,6 +55,19 @@ export async function withTheRunningPart<T extends GuestLine>(
   lines: readonly T[],
   now: number = Date.now(),
 ): Promise<T[]> {
+  return withoutWaitingForABygonePart(admin, eventId, await withTheRunningPartOnly(admin, eventId, lines, now), now);
+}
+
+/** A part of a day before the event that nobody started is never the guests' next (`dayWentPast`). Asked only when an
+ *  earlier day's part still waits; the event's day goes out only once it has come. */
+async function withoutWaitingForABygonePart<T extends GuestLine>(admin: SupabaseClient, eventId: string, lines: T[], now: number): Promise<T[]> {
+  const today = new Date(venueNowMs(undefined, new Date(now))).toISOString().slice(0, 10);
+  if (!lines.some((b) => (b.run_state ?? 'upcoming') === 'upcoming' && b.start_at.slice(0, 10) < today)) return lines;
+  const day = await readEventFirstDay(admin, eventId);
+  return day && day <= today ? markPartsBefore(lines, day) : lines;
+}
+
+async function withTheRunningPartOnly<T extends GuestLine>(admin: SupabaseClient, eventId: string, lines: readonly T[], now: number): Promise<T[]> {
   const shown = lines.map(startedToTheMinute);
   if (shown.some((b) => b.run_state === 'live')) return shown;
   if (!shown.some((b) => b.parent_block_id == null && Math.abs(Date.parse(b.start_at) - now) < NEAR_MS)) return shown;

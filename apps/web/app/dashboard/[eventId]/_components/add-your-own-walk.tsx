@@ -100,6 +100,7 @@ import {
 import { contactShortlistVendor } from '../vendors/_actions/contact-shortlist-vendor';
 import { AddressPinField } from './address-pin-field';
 import { SupplierConnectPanel } from './supplier-connect-panel';
+import { SupplierShareButton } from './supplier-share-button';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 
 /**
@@ -601,6 +602,7 @@ export function AddYourOwnWalk({
               vendorId={created.eventVendorId}
               vendorName={typed}
               initial={created.invite}
+              sendInFoot
             />
             <p className="text-[12.5px] text-ink/70" data-add-own-note="">
               {note.lead}
@@ -618,7 +620,7 @@ export function AddYourOwnWalk({
       </div>
 
       {/* The foot — the one next thing, pinned under the step. */}
-      <div className="sticky bottom-0 flex items-center gap-2 border-t border-ink/10 bg-cream px-5 py-3">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-ink/10 bg-cream px-5 py-3">
         {step === 1 ? (
           hasMatches ? (
             <ActionButton tone="neutral" icon={ArrowRight} label="Not them?" onClick={() => next(true)} disabled={pending} className="flex-1" />
@@ -647,7 +649,11 @@ export function AddYourOwnWalk({
           </>
         ) : null}
         {step === 4 ? (
-          <ActionButton tone="brand" main icon={Check} label="Done" onClick={finish} className="flex-1" />
+          <>
+            {/* The link is why they are here: Send stands in the foot, where it is seen without a scroll. */}
+            {created?.invite ? <SupplierShareButton eventId={eventId} vendorId={created.eventVendorId} vendorName={typed} prepareOnMount main /> : null}
+            <ActionButton tone={created?.invite ? 'neutral' : 'brand'} main={!created?.invite} icon={Check} label="Done" onClick={finish} className={created?.invite ? undefined : 'flex-1'} />
+          </>
         ) : null}
       </div>
       </div>

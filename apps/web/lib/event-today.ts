@@ -119,6 +119,8 @@ export type EventTodayAsk = {
   /** 🧭 See `EventTodayRow.tour` / `.jump`. */
   tour?: string;
   jump?: boolean;
+  /** A person waits for this answer: the row leads the whole list, above the red ones. */
+  person?: boolean;
   /** Pinned first among the first run's rows, under the red ones (the guided first login's Love Story row until a moment is kept). */
   pin?: boolean;
 };
@@ -451,9 +453,13 @@ export function buildEventToday(i: {
     if (putOff && held.has(row.key)) tomorrow.push(row);
     else list.push(row);
   };
-  const ordered = orderByUrgency(rows);
+  const people = new Set((i.asks ?? []).filter((a) => a.person && !a.unread).map((a) => a.key));
+  const ordered = orderByUrgency(rows.filter((r) => !people.has(r.key)));
+  /* 🚪 A person waiting for a yes comes first of all (walk 2 Jan 2027: the first supplier to join stood 8th, under
+     "Agree on the budget split"). They may still be put off to tomorrow, like any ask. */
+  for (const raw of rows) if (people.has(raw.key)) place(raw);
   const isRed = (r: EventTodayRow) => r.urgency?.level === 'red';
-  /* 🔴 Red rows (Overdue · Today) lead the list — above the first run's setup rows too. */
+  /* 🔴 Then the red rows (Overdue · Today) — above the first run's setup rows too. */
   for (const raw of ordered) if (isRed(raw)) place(raw);
   /* 🧭 Then the guided first login's rows, pinned one first (see `firstRun` above). */
   for (const a of [...(i.firstRun ?? [])].sort((x, y) => Number(Boolean(y.pin)) - Number(Boolean(x.pin)))) {

@@ -131,8 +131,17 @@ async function saveBookingRules(supabase: SupabaseClient, vendorProfileId: strin
     console.error('[calendar] booking rules save failed:', error.message);
     return { saved: false, error };
   }
-  // The database doesn't have the function yet: the owner's own row, as before.
-  const own = await supabase.from('vendor_profiles').update(changes).eq('vendor_profile_id', vendorProfileId).select('vendor_profile_id');
+  // The database doesn't have the function yet: the owner's own row, as before. A setting that is absent is not sent.
+  const own = await supabase
+    .from('vendor_profiles')
+    .update({
+      booking_min_days: changes.booking_min_days,
+      booking_max_months: changes.booking_max_months,
+      waitlist_enabled: changes.waitlist_enabled,
+      max_waitlist_acceptances: changes.max_waitlist_acceptances,
+    })
+    .eq('vendor_profile_id', vendorProfileId)
+    .select('vendor_profile_id');
   return { saved: !own.error && Boolean(own.data?.length), error: own.error };
 }
 

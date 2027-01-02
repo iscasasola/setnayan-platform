@@ -28,7 +28,7 @@ before(async () => {
 });
 
 const DAY = '2027-01-01';
-const part = (id: string, at: string, run_state: RunState, over: Partial<HomeScheduleBlock> = {}) => ({
+const part = (id: string, at: string, run_state: RunState, over: Partial<HomeScheduleBlock> & { start_at?: string } = {}) => ({
   block_id: id, label: id, start_at: `${DAY}T${at}:00.000Z`, end_at: null, location: null, spot: null, parent_block_id: null,
   sort_order: 0, run_state, actual_start_at: null, responsible_vendor_ids: [], time_tba: false, ...over,
 });

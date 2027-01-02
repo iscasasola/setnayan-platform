@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Activity, MapPin, Clock } from 'lucide-react';
 import { formatRelativeMs } from '@/lib/day-of-mode';
 import type { RunOfShowDraw } from '@/app/_components/run-of-show-header';
-import { EVERY_MOMENT_DONE } from './banner';
+import { EVERY_MOMENT_DONE } from '@/lib/run-of-show';
 import { venueNowMs } from '@/lib/schedule';
 import { isTimeTba } from '@/lib/schedule-chapters';
 

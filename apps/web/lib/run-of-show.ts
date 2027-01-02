@@ -161,6 +161,9 @@ export function deriveRunOfShow(
   };
 }
 
+/** Said wherever the day is read once its last part has run. */
+export const EVERY_MOMENT_DONE = 'Every moment is done.';
+
 /** The part the day is at, as one word to compare: what a page was drawn with against what the live read says now. */
 export const partOn = (d: Pick<RunOfShowState, 'current' | 'next' | 'notStarted'>): string => (d.notStarted ? 'not started' : `${d.current?.block_id ?? ''}>${d.next?.block_id ?? ''}`);
 

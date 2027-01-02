@@ -46,7 +46,7 @@ test('picking a card re-seeds through the SERVER loader (the event date is never
   // the loader reads the date server-side, after proving the thread is the supplier's
   const loader = actions.slice(actions.indexOf('export async function loadServiceCardLinesForQuote'), actions.indexOf('export async function sendCustomProposalFromChat'));
   assert.match(loader, /thread\.vendor_profile_id !== profile\.vendor_profile_id\) return null/);
-  assert.match(loader, /\.select\('event_date'\)/);
+  assert.match(loader, /\.select\('event_date, event_date_precision'\)/, 'a month is not a day: both are read');
   assert.doesNotMatch(loader, /input\.eventDate/, 'no event date arrives from the client');
 });
 

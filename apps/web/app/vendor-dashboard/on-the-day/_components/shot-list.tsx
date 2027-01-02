@@ -30,7 +30,7 @@ import { Badge } from '@/app/_components/badge';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { shopEmptyInlineClass } from '../../_components/kit';
 import {
-  DEFAULT_SHOTS,
+  startingShots,
   SHOT_LABEL_MAX,
   decideInitialShots,
   normalizeShotLabel,
@@ -57,13 +57,15 @@ function makeLocalId(): string {
   return `local_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function seedShots(): Shot[] {
-  return DEFAULT_SHOTS.map((label) => ({ id: makeLocalId(), label, done: false }));
+function seedShots(eventType: string | null): Shot[] {
+  return startingShots(eventType).map((label) => ({ id: makeLocalId(), label, done: false }));
 }
 
 type ShotListProps = {
   eventId: string;
   eventName: string;
+  /** `events.event_type`; null = not read. What a list nobody saved yet starts from. */
+  eventType?: string | null;
   /** This person reads the day and changes nothing in it: the saved list only, never a list kept on this phone. */
   look?: boolean;
 };
@@ -127,7 +129,7 @@ function ShotListHead({ done, all }: { done: number; all: number }) {
   );
 }
 
-function ShotListWork({ eventId, eventName }: ShotListProps) {
+function ShotListWork({ eventId, eventName, eventType = null }: ShotListProps) {
   const [shots, setShots] = useState<Shot[]>([]);
   const [source, setSource] = useState<ShotListSource | 'loading'>('loading');
   const [saving, setSaving] = useState(false);
@@ -151,7 +153,7 @@ function ShotListWork({ eventId, eventName }: ShotListProps) {
       .catch(() => ({ state: 'unreadable' as const }))
       .then((server) => {
         if (cancelled) return;
-        const initial = decideInitialShots(server, local, seedShots);
+        const initial = decideInitialShots(server, local, () => seedShots(eventType));
         setShots(initial.shots);
         setSource(initial.source);
       });
@@ -275,7 +277,7 @@ function ShotListWork({ eventId, eventName }: ShotListProps) {
     deleteWithUndo({
       label: 'List reset',
       hide: () => {
-        sent = saveWhole(seedShots());
+        sent = saveWhole(seedShots(eventType));
       },
       restore: () => {
         setShots(before);

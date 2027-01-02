@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { eventActiveSkus } from '@/lib/entitlements';
 import { countGuestsByEvent } from '@/lib/guests';
-import { BOOKED_VENDOR_STATUSES } from '@/lib/vendors';
+import { BOOKED_BY_PAYMENT_EMBED, withEmbeddedPayments, type BookedByPaymentRow } from '@/lib/booked-by-payment';
+import { bookedSupplierCount } from '@/lib/booked-status';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests';
 
 /**
@@ -73,6 +74,32 @@ async function countOf(
 }
 
 /**
+ * ⚠ BOOKED, NOT SHOPPED FOR. `shortlisted` and the other pre-lock states are a couple's shopping list — a name they saved
+ * and may never have spoken to. The first cut of this file counted every row, so a couple who shortlisted eleven caterers
+ * and hired one would have been told eleven suppliers worked their wedding.
+ *
+ * 🔑 THE ANSWER IS THE ONE RESOLVER'S (`booked-by-payment.ts`), as on Suppliers: a supplier the hosts added by hand and
+ * paid keeps the status they filed it under, so a count of stored statuses said "1 supplier" beside two booked ones
+ * (walk, 2 Jan 2027).
+ */
+async function bookedSuppliers(supabase: SupabaseClient, eventId: string): Promise<Measured> {
+  try {
+    const { data, error } = await supabase
+      .from('event_vendors')
+      .select(`vendor_id, status, marketplace_vendor_id, manual_vendor_id, ${BOOKED_BY_PAYMENT_EMBED}`)
+      .eq('event_id', eventId)
+      .is('archived_at', null);
+    if (error) console.error('[supabase-error] lib/after-summary.ts · from:event_vendors.select', error);
+    if (error || !data) return null;
+    return bookedSupplierCount(
+      withEmbeddedPayments(data as unknown as Array<BookedByPaymentRow & { vendor_payments?: Array<{ payment_refused_at?: string | null }> | null }>),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Loads the finished-event summary. Never throws — the Overview must render
  * even when every read fails; it simply has less to say.
  *
@@ -120,28 +147,7 @@ export async function loadAfterSummary(
           .select('checkin_id', { count: 'exact', head: true })
           .eq('event_id', eventId),
       ),
-      countOf(supabase, () =>
-        supabase
-          .from('event_vendors')
-          .select('vendor_id', { count: 'exact', head: true })
-          .eq('event_id', eventId)
-          .is('archived_at', null)
-          /*
-            ⚠ BOOKED, NOT SHOPPED FOR. `shortlisted` and the other pre-lock
-            states are a couple's shopping list — a name they saved and may
-            never have spoken to. The first cut of this file counted every row,
-            so a couple who shortlisted eleven caterers and hired one would have
-            been told eleven suppliers worked their wedding.
-
-            🔑 THE SET IS IMPORTED, NOT RETYPED. `BOOKED_VENDOR_STATUSES` is
-            the shipped definition — the seating booth picker and the
-            cross-event booth validation both read it, and its own docblock
-            says why 'shortlisted' is excluded. A fourth hand-typed copy of a
-            status list is how the product comes to disagree with itself about
-            what "booked" means.
-          */
-          .in('status', BOOKED_VENDOR_STATUSES as unknown as string[]),
-      ),
+      bookedSuppliers(supabase, eventId),
       countOf(supabase, () =>
         supabase
           .from('papic_photos')

@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { getMenuLifecyclePhase, getDayOfPhase } from './day-of-mode';
 import { getLifecyclePhase } from './invitation-widgets';
 import { isFinishedEvent } from './event-board';
+import { withEmbeddedPayments } from './booked-by-payment';
+import { bookedSupplierCount } from './booked-status';
 import { BOOKED_VENDOR_STATUSES } from './vendors';
 import { timelineStatusOf } from './vendors-plan-budget';
 import { roadmapLedeStage } from './wedding-roadmap';
@@ -254,7 +256,9 @@ test('the guest list knows the event happened, and nothing is taken away', () =>
   assert.match(screen, /placeholder: 'Search guests',/, 'the add path must still be reachable');
   assert.match(screen, /<SearchAddRow query=\{q\} as="a guest" onAdd=\{addTypedOrSheet\}[^>]*\/>/, 'the add path must still be reachable');
   assert.match(screen, /const addWays: PickOption\[\] = writesOff\s*\? \[\]\s*: ADD_WAYS\.map/, 'the other ways must still be reachable');
-  assert.doesNotMatch(screen, /finished|phase/, 'the thumb row is gated on the event being over');
+  // ⤷ 2027-01-02: the screen knows the day is past, for the invitations alone (needs-you-is-made-of-filters.test.ts renders
+  // it, with the search that adds still there).
+  assert.doesNotMatch(screen, /phase|finished[^\n]*(?:addMode|addWays|ADD_WAYS|addTyped|writesOff)/, 'the thumb row is gated on the event being over');
   assert.match(src('app/dashboard/[eventId]/guests/_components/add-guest-sheet.tsx'), /<CaptureBar/, 'the capture bar must still be mounted');
   // The empty list's door is the SAME add sheet the header + opens (first-timer
   // fix 11, 2026-10-02) — the quick-add form is one of its rows (`AddDoors`).
@@ -293,13 +297,18 @@ test('the close-out door sits above the day-of cards, and there is still only on
 */
 test('only booked suppliers count as having worked the event', () => {
   const summary = src('lib/after-summary.ts');
-  // The SHIPPED list, imported — not a fourth hand-typed copy of it.
-  assert.match(summary, /BOOKED_VENDOR_STATUSES/, 'the supplier count must filter by status');
-  assert.match(
-    summary,
-    /\.in\('status', BOOKED_VENDOR_STATUSES/,
-    'and it must be the imported set, not a literal',
-  );
+  // The ONE resolver every other screen asks — not a stored status filtered here (2 Jan 2027: a supplier added by hand and
+  // paid keeps the status it was filed under, and the count said one while Suppliers showed two).
+  assert.match(summary, /bookedSupplierCount\(\s*withEmbeddedPayments\(/, 'the supplier count must ask what is booked');
+  assert.match(summary, /\$\{BOOKED_BY_PAYMENT_EMBED\}/);
+  assert.doesNotMatch(summary, /\.in\('status'/, 'and not decide it by a stored status');
+  const paidByHand = [
+    { vendor_id: 'a', status: 'considering', manual_vendor_id: 'm', vendor_payments: [{ payment_refused_at: null }] },
+    { vendor_id: 'b', status: 'considering', manual_vendor_id: 'm', vendor_payments: [] },
+    { vendor_id: 'c', status: 'contracted', marketplace_vendor_id: 's' },
+    { vendor_id: 'd', status: 'shortlisted', marketplace_vendor_id: 's' },
+  ];
+  assert.equal(bookedSupplierCount(withEmbeddedPayments(paidByHand)), 2);
   const booked = BOOKED_VENDOR_STATUSES as readonly string[];
   assert.ok(!booked.includes('shortlisted'), 'a shortlist is a shopping list, not a booking');
   assert.ok(booked.includes('contracted'), 'a contracted supplier worked the day');

@@ -54,6 +54,7 @@ import { pinHeldAfterTheDay } from '@/lib/lifecycle-stage';
 import { HubPickButton } from './_components/home-cards/hub-pick-button';
 import { eventSkuActive } from '@/lib/entitlements';
 import { fetchScheduleBlocks } from '@/lib/schedule';
+import { blocksWithAClock } from '@/lib/supplier-schedule';
 import { fetchBlockRosMeta } from '@/lib/schedule-ros';
 import {
   deriveVendorCallTimes,
@@ -965,6 +966,21 @@ export default async function EventHomePage({
                 location: b.location,
                 time_tba: b.time_tba === true,
               }))}
+              run={
+                todayReads.theDayOpen
+                  ? blocksWithAClock(dayOfBlocks).map((b) => ({
+                      block_id: b.block_id,
+                      label: b.label,
+                      start_at: b.start_at,
+                      end_at: b.end_at,
+                      location: b.location,
+                      run_state: b.run_state,
+                      actual_start_at: b.actual_start_at,
+                      sort_order: b.sort_order,
+                      parent_block_id: b.parent_block_id,
+                    }))
+                  : null
+              }
               headTable={dayOfHeadTable}
               nearbyTables={dayOfNearbyTables}
               tablesFailed={dayOfTablesFailed}

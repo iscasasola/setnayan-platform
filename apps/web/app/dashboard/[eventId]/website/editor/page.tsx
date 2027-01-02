@@ -1,3 +1,4 @@
+import { hasParentNames } from '@/lib/details-your-event';
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
 import { readWhole } from '@/lib/read-whole';
@@ -1553,7 +1554,8 @@ export default async function WebsiteEditorPage({
       content: sectionContent,
       solemn: (await eventWordsFor((event.event_type as string | null) ?? 'wedding')).solemn,
       hasHeroMedia: Boolean(heroRef || videoRef),
-      hasEntourage: entourageCount === null ? true : entourageCount > 0,
+      // 👪 A christening's typed parents stand in the same part, under its one on/off.
+      hasEntourage: entourageCount === null ? true : entourageCount > 0 || hasParentNames(profile.roleSetKey, drafted.print_details),
       // 🎨 The day's own parts (find your seat, photos, announcements, live hub):
       // the canvas draws their stand-ins, so the navigator lists them.
       dayParts: true,

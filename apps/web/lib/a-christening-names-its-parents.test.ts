@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import { parentNamesFrom, parentNamesHeading, parentNamesOf } from './parent-names';
-import { eventNamesParents, parentNamesOffered } from './details-your-event';
+import { eventNamesParents, hasParentNames, parentNamesOffered } from './details-your-event';
 import { HOME_PARENTS_LINE, SETTINGS_ENTRY } from './menu-settings';
 import { parsePrintDetails, serializePrintDetails } from './print-pieces';
 import { printDetailsKeysChanged, sanitizeHubDraftPatch } from './hub-draft';
@@ -71,6 +71,7 @@ test('no supplier screen, share text or search reads them, and no copy of an eve
     'app/dashboard/[eventId]/launch/_components/details-your-event-parts.tsx',
     'app/dashboard/[eventId]/launch/_components/details-your-event.tsx',
     'app/dashboard/[eventId]/website/hub-draft-actions.ts',
+    'lib/details-your-event.ts',
     'lib/hub-draft-change-lines.ts',
     'lib/hub-draft.ts',
     'lib/parent-names.ts',
@@ -90,4 +91,10 @@ test('the line under "Event settings" names the parents where the event has them
   assert.match(HOME_PARENTS_LINE, /parents/);
   assert.doesNotMatch(SETTINGS_ENTRY.home.line, /parents/);
   assert.match(src('app/dashboard/[eventId]/_components/home-settings-gear.tsx'), /helper \? HOME_HELPER_SHEET : parents \? \{ line: HOME_PARENTS_LINE/, 'a helper still reads the helper line');
+});
+
+test('"Nobody has a role yet" is not said over parents that guests read', () => {
+  const held = { parent_names: { as: 'parents', names: ['Mara'] } };
+  assert.deepEqual([hasParentNames('christening', held), hasParentNames('christening', {}), hasParentNames('birthday', held), hasParentNames('wedding', held)], [true, false, false, false]);
+  for (const f of ['app/dashboard/[eventId]/website/editor/page.tsx', 'lib/home-hub-card.server.ts']) assert.match(src(f), /hasEntourage: entourage(?:Count)? === null \? true : entourage(?:Count)? > 0 \|\| hasParentNames\(profile\.roleSetKey, /, f);
 });

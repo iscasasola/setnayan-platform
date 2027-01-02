@@ -29,6 +29,8 @@
  */
 import type { EventWords } from '@/app/[slug]/_lib/event-words';
 import { ENTOURAGE_ROLES, entourageGroupOfRole } from '@/lib/entourage';
+import { parentNamesOf } from './parent-names';
+import { resolveRoleSet } from './role-sets';
 import type { EventItemKey } from '@/lib/maker-details-items';
 import { openDateWords } from './event-date-options';
 import { onePickedDay } from './event-anchor';
@@ -50,6 +52,9 @@ export function parentsOffered(kind: Pick<YourEventKind, 'offeredRoles'>): boole
 export function parentNamesOffered(kind: Pick<YourEventKind, 'offeredRoles'>): boolean {
   return !parentsOffered(kind) && kind.offeredRoles.some((r) => r === 'ninong' || r === 'ninang');
 }
+
+/** The event has parents' names to draw (drafted ones too, when the drafted details are handed in). */
+export const hasParentNames = (roleSetKey: string | null | undefined, printDetails: unknown): boolean => parentNamesOffered(resolveRoleSet(roleSetKey)) && parentNamesOf(printDetails) !== null;
 
 /** Event settings holds the parents: a wedding's guests, a christening's typed names. */
 export const eventNamesParents = (kind: Pick<YourEventKind, 'offeredRoles'>): boolean => parentsOffered(kind) || parentNamesOffered(kind);

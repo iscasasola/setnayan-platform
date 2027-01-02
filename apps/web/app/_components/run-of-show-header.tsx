@@ -34,6 +34,8 @@ export type RunOfShowDraw = {
   instant: (iso: string) => string;
   /** Everything still to come, in program order; its first is `next`. */
   later: RunOfShowBlock[];
+  /** The whole program, as it runs now. */
+  blocks: RunOfShowBlock[];
 };
 import { advanceScheduleBlock, fetchRunOfShowBlocks } from '@/app/_actions/run-of-show';
 import { applyGuestBlockChange, type BlockChange } from '@/lib/run-of-show-live';
@@ -361,6 +363,7 @@ export function RunOfShowHeader({
           time: fmtTime,
           instant: fmtInstant,
           later: partsAhead(blocks),
+          blocks,
         })}
       </>
     );

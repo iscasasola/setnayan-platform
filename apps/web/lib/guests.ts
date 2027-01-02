@@ -103,7 +103,16 @@ export type GuestRole =
   | 'wali'
   | 'witness'
   | 'imam'
-  | 'wakil';
+  | 'wakil'
+  // 🌹 A debut's court (owner 1 Oct 2026, answer 7: 18 Roses · 18 Candles · 18 Treasures · Escort). Enum values added via
+  // migration 20271417500494; only a debut's role set offers them. 18 is the custom, never a limit.
+  | 'debut_rose'
+  | 'debut_candle'
+  | 'debut_treasure'
+  | 'debut_escort'
+  // 🕯 A christening's godparents (same answer 7) — never a wedding's principal sponsors. Same migration.
+  | 'ninong'
+  | 'ninang';
 
 /**
  * Roles that may exist at most once per event. Enforced at the DB layer
@@ -488,6 +497,14 @@ export const ROLE_LABELS: Record<GuestRole, string> = {
   witness: 'Witness (Shahid)',
   imam: 'Imam / Qadi (Officiant)',
   wakil: "Wakil (Groom's Proxy)",
+  // A debut's court.
+  debut_rose: '18 Roses',
+  debut_candle: '18 Candles',
+  debut_treasure: '18 Treasures',
+  debut_escort: 'Escort',
+  // A christening's godparents.
+  ninong: 'Ninong',
+  ninang: 'Ninang',
 };
 
 /** Does this copy of the app know the role? The database learns a new one first. */
@@ -504,6 +521,27 @@ export function usualRoleWord(role: GuestRole): string {
   if (known !== undefined) return known;
   const plain = String(role ?? '').replace(/_/g, ' ').trim();
   return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
+/**
+ * 🌹 THE ROLES THAT COME IN EIGHTEENS, each with the word for ONE of them — what a host types ("+Rose", a "Rose" cell in
+ * their file) and what is counted ("12 of 18"). One list: every reader of the custom asks here.
+ */
+export const EIGHTEENS: Partial<Record<GuestRole, { one: string; many: string }>> = {
+  debut_rose: { one: 'Rose', many: 'Roses' },
+  debut_candle: { one: 'Candle', many: 'Candles' },
+  debut_treasure: { one: 'Treasure', many: 'Treasures' },
+};
+export const EIGHTEEN = 18;
+
+/** What follows "You are " for a debut's court and a christening's godparents: "one of the 18 Roses", "the Escort",
+ *  "a Ninong" — null for every other role. */
+export function youAreOfTheCourt(role: GuestRole, names?: RoleNames | null): string | null {
+  if (roleNameOne(role, names)) return null; // the hosts' own word is read as it always was
+  const eighteen = EIGHTEENS[role];
+  if (eighteen) return `one of the ${EIGHTEEN} ${eighteen.many}`;
+  if (role === 'debut_escort') return 'the Escort';
+  return role === 'ninong' ? 'a Ninong' : role === 'ninang' ? 'a Ninang' : null;
 }
 
 /**

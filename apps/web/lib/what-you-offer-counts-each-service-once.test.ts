@@ -58,7 +58,7 @@ test('the server read hands in the coarse set; a refused card read stays "Couldn
     /offer: serviceRead\.cards\s*\?\s*offerProgress\(\s*\(profile as \{ services\?: string\[\] \| null \}\)\.services \?\? \[\],\s*serviceRead\.cards,\s*COARSE_SERVICE_KEYS,\s*(?:\/\/[^\n]*\n\s*)*cardsToCount\([\s\S]*?\),\s*\)\s*:\s*null,/,
     'the rail counts services without the coarse set, or reads a refused card list as a measured one',
   );
-  assert.match(server, /return \{ count: 0, cards: null \};/, 'a refused card read must stay unmeasured');
+  assert.match(server, /return \{ count: 0, cards: null, toFinish: null \};/, 'a refused card read must stay unmeasured');
   // The coverage sync preserves exactly this set beside the leaves — the two must name the same thing.
   assert.match(src('lib/vendor-coverage-write.ts'), /const coarse = new Set<string>\(VENDOR_CATEGORIES\);/);
   assert.match(src('lib/supplier-setup.ts'), /badge: offer === null \? \{ word: 'Couldn’t load', tone: 'no' \}/);

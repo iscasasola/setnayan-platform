@@ -22,9 +22,11 @@ export function priceBeforeBooking(i: {
   acceptedQuotePhp: number | null;
   listPricePhp: number;
   listedPhp: number;
-}): { php: number; from: boolean } | null {
+  /** What the listed price is for one of, when it isn't the price of the whole. */
+  listedPer?: string;
+}): { php: number; from: boolean; per?: string } | null {
   if (i.state === 'booked') return null;
   if (i.acceptedQuotePhp != null && i.acceptedQuotePhp > 0) return { php: i.acceptedQuotePhp, from: false };
   if (i.listPricePhp > 0) return { php: i.listPricePhp, from: false };
-  return i.listedPhp > 0 ? { php: i.listedPhp, from: true } : null;
+  return i.listedPhp > 0 ? { php: i.listedPhp, from: true, ...(i.listedPer ? { per: i.listedPer } : {}) } : null;
 }

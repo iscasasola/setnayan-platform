@@ -1511,9 +1511,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     acceptedQuotePhp,
     listPricePhp: serviceNowNum,
     listedPhp: vendorBudgetSummary?.itemizedTotal ?? 0,
+    listedPer: vendorBudgetSummary?.vendorControlledItems.find((i) => i.source_kind === 'service')?.per,
   });
   const headPriceFormatted = beforeBooking
-    ? `${beforeBooking.from ? 'From ' : ''}${formatPHP(beforeBooking.php)}`
+    ? `${beforeBooking.from ? 'From ' : ''}${formatPHP(beforeBooking.php)}${beforeBooking.per ? ` / ${beforeBooking.per}` : ''}`
     : heroPriceFormatted;
 
   // THE ACCEPTED QUOTE'S TERMS (owner, 2026-09-19: "i do not see the 3350
@@ -2130,6 +2131,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       variant="embed"
       vendorName={displayName}
       directPayMethods={directPayMethods}
+      directPayState={directPayState}
       installments={paymentPlan}
       acceptedQuoteLines={acceptedQuote?.lines ?? null}
       acceptedQuoteTotalCentavos={acceptedQuote?.totalCentavos ?? null}

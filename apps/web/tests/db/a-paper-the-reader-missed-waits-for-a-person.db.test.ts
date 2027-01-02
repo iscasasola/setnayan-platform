@@ -105,7 +105,7 @@ test('the submit check hands it to a person, names each paper, and changes nothi
   assert.equal(log.length, 1);
   for (const paper of ["Mayor's Permit", 'ID']) assert.match(log[0]!.said, new RegExp(`${paper} was not read automatically`));
   // The rule itself says no, not only the switch that holds every automatic approval.
-  const byRule = decideAutoVerify({ papers: SLOTS.map((slotKey) => ({ slotKey, model: null, qrTexts: [], notRead: true })), livePage: null, duplicates: { registrationNumber: false, tin: false }, todayManila: '2027-01-02' });
+  const byRule = decideAutoVerify({ papers: SLOTS.map((slotKey) => ({ slotKey, model: null, qrTexts: [], fileProblem: null, manual: false, notRead: true })), livePage: null, duplicates: { registrationNumber: false, tin: false }, todayManila: '2027-01-02' });
   assert.equal(byRule.decision, 'to_admin');
 });
 

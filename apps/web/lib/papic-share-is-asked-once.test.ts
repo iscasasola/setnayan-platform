@@ -90,7 +90,7 @@ test('3 · no question before the camera: the terms card carries the switch, off
 test('4 · changed in settings, not on a seat; the per-open tickbox is gone', () => {
   const cam = read('app/papic/guest/_components/papic-guest-capture.tsx');
   assert.doesNotMatch(cam, /useState\(false\);\s*\/\/[^\n]*share|setSharePublicly/, 'the per-open tickbox is back');
-  assert.match(cam, /feature=\{seat \? null : \{ hosts: eventName, share: sharePublicly,/);
+  assert.match(cam, /feature=\{seat \? null : \{ hosts: hostsName, share: sharePublicly,/);
   assert.match(cam, /sharePublicly: meta\.sharePublicly/, 'shots no longer carry the saved answer');
   const sheet = read('app/papic/guest/_components/camera-settings-sheet.tsx');
   assert.match(sheet, /<FeaturingControls\s[\s\S]{0,200}rows={settingsRows}/, "Featuring is not a row of the settings card");

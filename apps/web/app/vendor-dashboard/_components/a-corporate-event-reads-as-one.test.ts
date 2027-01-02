@@ -13,7 +13,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { withArticle } from '@/lib/a-sample-says-what-it-is';
 import { typeInASentence } from '@/lib/onboarding/asked-once';
 import { stripComments } from '@/lib/strip-comments';
-import { feeOrderDescriptionNow } from '@/lib/vendor-booking-fees';
+import { feeOrderDescriptionNow, payTitle } from '@/lib/vendor-booking-fees';
+import { YES_LANDS_WORDS } from '@/lib/yes-lands-on-pay';
 import { typeNamesNobody, type EventLines } from '@/lib/supplier-event-lines';
 
 (globalThis as { React?: unknown }).React = React;
@@ -106,4 +107,22 @@ test('the list of fees says "up for verification" only where a payment was sent'
   const list = src('app/vendor-dashboard/booking-fees/booking-fees-body.tsx');
   assert.match(list, /title="Due" tone="warn" orders=\{toPay\} sent=\{sent\} unpaid \/>/);
   assert.equal(list.match(/ unpaid \/>/g)?.length, 1, 'only "Due": a bill being checked keeps the line');
+});
+
+test('the pay page says "up for verification" in the title only once a payment was sent', () => {
+  const fee = { title: 'Setnayan booking fee (5%) — up for verification, confirmation within 24 hrs', isBookingFee: true };
+  assert.equal(payTitle(fee, false), 'Setnayan booking fee (5%)');
+  assert.equal(payTitle(fee, true), fee.title);
+  assert.equal(payTitle({ ...fee, title: 'Setnayan booking fee (5%) — amended booking, up for verification within 24 hrs' }, false), 'Setnayan booking fee (5%) — amended booking');
+  const other = { title: 'Papic — up for verification, confirmation within 24 hrs', isBookingFee: false };
+  assert.equal(payTitle(other, false), other.title, 'another bill keeps its own title');
+  const page = src('app/pay/[reference]/page.tsx');
+  assert.match(page, /leading-tight text-ink">\{payTitle\(payable, waiting\)\}<\/h1>/);
+  assert.doesNotMatch(page, /\{payable\.title\}/);
+});
+
+test('the words around a booking name the client and the event, whatever is celebrated', () => {
+  assert.match(YES_LANDS_WORDS.stands, /^It stands for the client whatever happens\./);
+  const setup = src('app/dashboard/[eventId]/studio/panood/setup/page.tsx');
+  assert.match(setup, />free for every event<\/span>/);
 });

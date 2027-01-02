@@ -38,6 +38,7 @@ import {
 } from '@/lib/guest-access';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { generateInvitationToken } from '@/lib/event-moderators';
+import { NEW_HELPER_PERMISSIONS } from '@/lib/new-helper-permissions';
 import { writeHelperLink } from '@/lib/write-helper-link';
 import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
@@ -48,25 +49,6 @@ const FULL_PERMISSIONS = {
   checkout: true,
   invite_hosts: true,
   remove_hosts: true,
-};
-
-/** View on every area, edit on none — and nothing else (owner: "may view but
- *  may not edit … role is to track the progress only"). */
-const VIEW_ONLY_PERMISSIONS = {
-  edit_all: false,
-  checkout: false,
-  invite_hosts: false,
-  remove_hosts: false,
-  areas: {
-    guest_list: 'view',
-    seat_plan: 'view',
-    schedule: 'view',
-    vendors: 'view',
-    invitations: 'view',
-    mood_board: 'view',
-    budget: 'view',
-    photos: 'view',
-  },
 };
 
 export type SetGuestAccessResult =
@@ -156,7 +138,7 @@ export async function setGuestAccess(
     }
   } else {
     const kind = ACCESS_SEAT_KIND[level];
-    const permissions = level === 'co_host' ? FULL_PERMISSIONS : VIEW_ONLY_PERMISSIONS;
+    const permissions = level === 'co_host' ? FULL_PERMISSIONS : NEW_HELPER_PERMISSIONS;
     if (seat && !seat.removed_at) {
       if (seat.role_subtype !== kind) {
         ({ error } = await admin

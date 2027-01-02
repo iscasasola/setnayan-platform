@@ -127,7 +127,7 @@ test('4 · the guest camera: no first-open line (owner 13 Dec 2026: one overlay 
   // Featuring your shots: the guest's SAVED answer, changed in the camera's settings — on only when the guest said
   // yes; never answered or unread is private (owner 13 Dec 2026: no question before the camera).
   assert.match(GUEST, /useState<boolean>\(shareChoice === true\)/, 'the consent default changed');
-  assert.match(GUEST, /feature=\{seat \? null : \{ hosts: eventName, share: sharePublicly,/);
+  assert.match(GUEST, /feature=\{seat \? null : \{ hosts: hostsName, share: sharePublicly,/);
   const sheet = read('app/papic/guest/_components/share-ask.tsx');
   assert.match(sheet, /role="switch"\s*aria-checked=\{share\}/);
   assert.match(html, /aria-label="Camera settings"/, 'no door to the settings');

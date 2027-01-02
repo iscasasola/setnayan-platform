@@ -12,10 +12,9 @@ import { ROLE_SETS } from './role-sets';
 import { stripComments } from './strip-comments';
 
 test('the debut line promises guest roles only once the debut has them', () => {
-  const roles = JSON.stringify(ROLE_SETS);
-  if (/rose|candle|treasure/i.test(roles)) return;
-  assert.doesNotMatch(limitLineFor('debut')!, /are guest roles/);
-  assert.match(limitLineFor('debut')!, /not on the guest list yet/);
+  const has = ['debut_rose', 'debut_candle', 'debut_treasure'].every((r) => (ROLE_SETS['debut']?.offeredRoles ?? []).some((x) => x === r));
+  assert.equal(/are guest roles/.test(limitLineFor('debut')!), has);
+  assert.equal(has, true);
 });
 
 test('the sponsors page is a wedding’s', () => {

@@ -134,6 +134,8 @@ const ROLE_ALIASES: Partial<Record<GuestRow['role'], readonly string[]>> = {
   principal_sponsor: ['ninong', 'ninang', 'godparent'],
   principal_sponsor_ninong: ['godfather', 'sponsor'],
   principal_sponsor_ninang: ['godmother', 'sponsor'],
+  ninong: ['godfather', 'godparent'],
+  ninang: ['godmother', 'godparent'],
   officiant: ['priest', 'pastor', 'minister'],
   soloist_musician: ['singer', 'band'],
 };

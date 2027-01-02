@@ -1085,6 +1085,8 @@ export type SchedulePreviewSelection = {
   moreCount: number;
   /** True when the event has no top-level schedule blocks at all. */
   isEmpty: boolean;
+  /** Every part has run on the event day: the chapters are the record of the day, none of them is "next". */
+  allDone: boolean;
 };
 
 /**
@@ -1121,6 +1123,7 @@ export function selectSchedulePreviewBlocks(
     display,
     moreCount: Math.max(0, topLevel.length - display.length),
     isEmpty: topLevel.length === 0,
+    allDone: stillToRun !== null && timed.length > 0 && upcoming.length === 0,
   };
 }
 

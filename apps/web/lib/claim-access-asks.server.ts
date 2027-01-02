@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
 import type { VendorCategory } from '@/lib/vendors';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
+import { claimStandingsOf, type ClaimAccessAsk, type ClaimStanding } from '@/lib/claim-access-asks';
 import { claimAskCategoryLabel } from '@/lib/claim-ask-category-label';
 import { getTaxonomy } from '@/lib/taxonomy-db';
 
@@ -62,4 +62,26 @@ export async function readClaimAccessAsks(
     };
   });
   return { measured: true, asks };
+}
+
+/**
+ * Who joined through the link and waits for the hosts' yes, and who was answered no, by the hosts' own record (My list,
+ * the record card). The same table on the same session as above, so a coordinator reads none. `undefined` = not read:
+ * the caller claims nothing.
+ */
+export async function readClaimStandings(
+  supabase: SupabaseClient,
+  eventId: string,
+): Promise<ReadonlyMap<string, ClaimStanding> | undefined> {
+  const { data, error } = await supabase
+    .from('event_access_requests')
+    .select('event_vendor_id, status, decisions')
+    .eq('event_id', eventId)
+    .eq('kind', 'claim')
+    .in('status', ['pending', 'answered']);
+  if (error) {
+    logQueryError('readClaimStandings', error, { event_id: eventId }, 'graceful_degrade');
+    return undefined;
+  }
+  return claimStandingsOf((data ?? []) as Array<{ event_vendor_id: string | null; status: string; decisions: unknown }>);
 }

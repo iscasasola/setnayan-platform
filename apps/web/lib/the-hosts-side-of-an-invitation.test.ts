@@ -11,9 +11,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from './strip-comments';
-import { LIST_WORDS, buildMyList, joinedAndWaits, linkOf } from './my-list';
-import { JOINED_WAITING_LINE, joinedLine, supplierInviteStatus } from './supplier-invite-status';
-import { CLAIM_ASK_SHORT_LINE, claimAskLine } from './claim-access-asks';
+import { LIST_WORDS, buildMyList, linkOf } from './my-list';
+import { JOINED_NOT_LET_IN_LINE, JOINED_WAITING_LINE, joinedLine, supplierInviteStatus } from './supplier-invite-status';
+import { CLAIM_ASK_SHORT_LINE, claimAskLine, claimStandingsOf } from './claim-access-asks';
 import { BOOK_STATUS_NO_PRICE, teamRowOf, type TeamRowFacts } from './your-team-rows';
 import type { ShortlistFolder } from './shortlist-taxonomy';
 
@@ -43,7 +43,7 @@ test('1 · Send invite stands in the foot of the last step, and only there', () 
 });
 
 test('2 · joined and not answered: My list says it waits for the hosts, and a press opens the answer', () => {
-  const row = listOf({}).groups[0]!.rows[0]!;
+  const row = listOf({}, { claimStandings: claimStandingsOf([{ event_vendor_id: 'v1', status: 'pending', decisions: {} }]) }).groups[0]!.rows[0]!;
   assert.equal(row.line, LIST_WORDS.waitsForYou);
   assert.equal(row.href, '/dashboard/E1/access-requests');
   assert.equal(row.waitsForYou, true);
@@ -51,12 +51,35 @@ test('2 · joined and not answered: My list says it waits for the hosts, and a p
   assert.equal(row.ownRecord, null, '"your record, not a booking" beside somebody waiting at the door');
   assert.deepEqual(row.link, { key: 'joined', line: JOINED_WAITING_LINE, tone: 'ok' });
   // Once they said yes the record has its shop, and nothing waits.
-  assert.equal(joinedAndWaits({ vendorId: 'v1', marketplaceVendorId: 'shop' }, { v1: joined }), false);
   assert.deepEqual(linkOf({ vendorId: 'v1', marketplaceVendorId: 'shop' }, { v1: joined }, false), { key: 'joined', line: joinedLine(false), tone: 'ok' });
-  // A link that is only out does not wait for the hosts.
-  const sent = supplierInviteStatus({ status: 'pending', sentAt: null, expiresAt: null }, 0)!;
-  assert.equal(joinedAndWaits({ vendorId: 'v1', marketplaceVendorId: null }, { v1: sent }), false);
-  assert.equal(joinedAndWaits({ vendorId: 'v1', marketplaceVendorId: null }, null), false, 'a failed read is not a person at the door');
+});
+
+test('2 · only an ask that waits says so: a coordinator, a failed read and a no keep the row they had', () => {
+  // A coordinator is given none of the asks, and a failed read claims nothing: the record opens, in the link's own words.
+  for (const claimStandings of [undefined, new Map()]) {
+    const row = listOf({}, { claimStandings }).groups[0]!.rows[0]!;
+    assert.equal(row.waitsForYou, undefined);
+    assert.notEqual(row.line, LIST_WORDS.waitsForYou);
+    assert.notEqual(row.href, '/dashboard/E1/access-requests');
+    assert.deepEqual(row.link, { key: 'joined', line: joinedLine(false), tone: 'ok' });
+    assert.ok(row.ownRecord);
+  }
+  // Answered no: the link is still "joined" and the record still without a shop, and nothing waits.
+  const no = claimStandingsOf([{ event_vendor_id: 'v1', status: 'answered', decisions: { access: 'declined' } }]);
+  const row = listOf({}, { claimStandings: no }).groups[0]!.rows[0]!;
+  assert.equal(row.waitsForYou, undefined);
+  assert.equal((row.link as { line: string }).line, JOINED_NOT_LET_IN_LINE);
+  assert.notEqual(row.href, '/dashboard/E1/access-requests');
+  // They ask again: the new ask waits, whichever row comes first. A yes and a withdrawn ask say nothing.
+  const declined = { event_vendor_id: 'v1', status: 'answered', decisions: { access: 'declined' } };
+  const again = { event_vendor_id: 'v1', status: 'pending', decisions: {} };
+  assert.equal(claimStandingsOf([declined, again]).get('v1'), 'waiting');
+  assert.equal(claimStandingsOf([again, declined]).get('v1'), 'waiting');
+  assert.equal(claimStandingsOf([{ event_vendor_id: 'v1', status: 'answered', decisions: { access: 'granted' } }, { event_vendor_id: 'v1', status: 'withdrawn', decisions: {} }]).size, 0);
+  // The page asks for the hosts alone, and the reader says "not read" instead of "nobody".
+  assert.match(src('app/dashboard/[eventId]/vendors/page.tsx'), /viewer\.isCouple && inviteStatusRead \? startRead\(readClaimStandings\(supabase, eventId\)\) : null/);
+  const reader = src('lib/claim-access-asks.server.ts');
+  assert.match(reader.slice(reader.indexOf('export async function readClaimStandings(')), /if \(error\) \{[\s\S]{0,160}return undefined;/);
 });
 
 test('2 · Today: the one marked as a person, and only it, comes before the red rows', () => {

@@ -32,7 +32,8 @@ import type { HomeMoneyRead } from './home-facts';
 export const TO_PAY_UNREAD = 'Couldn’t read what’s to pay';
 import { formatCount } from './format-number';
 import { leftLine } from './left-supplier';
-import { JOINED_WAITING_LINE, joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
+import type { ClaimStanding } from './claim-access-asks';
+import { JOINED_NOT_LET_IN_LINE, JOINED_WAITING_LINE, joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
 import { BOOK_STATUS_NO_PRICE } from './your-team-rows';
 
 /** Where one supplier stands, as the cart says it — one per row, in this order of weight. */
@@ -248,6 +249,11 @@ export function buildMyList(args: {
   /** Suppliers whose own service card is up (`serviceCardByVendorId`) — "Now on Setnayan — their own card" is only
    *  true once it exists. */
   ownCardVendorIds?: ReadonlySet<string>;
+  /**
+   * 🚪 Who waits for the hosts' yes, and who was answered no (`readClaimStandings`, the asks themselves). Undefined for
+   * somebody who can't answer, and when the read failed: nothing is claimed then.
+   */
+  claimStandings?: ReadonlyMap<string, ClaimStanding>;
   /** Rows of a package that was asked for and not answered (`readAskedPackages`). */
   askedPackages?: ReadonlyMap<string, { bookingId: string; name: string }>;
 }): MyListView {
@@ -271,8 +277,8 @@ export function buildMyList(args: {
         const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
         const inAsk = state === 'asked' ? pack : undefined;
         const partOf = state === 'booked' ? args.partOfByVendorId?.[v.vendorId] : undefined;
-        const link = notSentAnyMore(left, linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true));
-        const atTheDoor = !left && !locked && joinedAndWaits(v, args.inviteStatusByVendorId);
+        const link = notSentAnyMore(left, linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true, args.claimStandings?.get(v.vendorId)));
+        const atTheDoor = !left && !locked && v.marketplaceVendorId == null && args.claimStandings?.get(v.vendorId) === 'waiting';
         const row: ListRow = {
           vendorId: v.vendorId,
           name: v.name,
@@ -318,23 +324,26 @@ export function buildMyList(args: {
   return { groups, booked, count: all.length, askTargets, hasSet };
 }
 
-/** They joined through the hosts' link, and the hosts have not said yes: the record has no shop until they do. */
-export function joinedAndWaits(v: Pick<ShortlistVendor, 'vendorId' | 'marketplaceVendorId'>, statuses: InviteStatusByVendorId | undefined): boolean {
-  return v.marketplaceVendorId == null && statuses?.[v.vendorId]?.key === 'joined';
-}
-
 /** A self-added row's link line — the bench's rule: a hand-added supplier, or one who joined through the link. */
 export function linkOf(
   v: Pick<ShortlistVendor, 'vendorId' | 'marketplaceVendorId'>,
   statuses: InviteStatusByVendorId | undefined,
   hasOwnCard: boolean,
+  standing?: ClaimStanding,
 ): ListRow['link'] {
   if (statuses === undefined) return null;
   if (statuses === null) return v.marketplaceVendorId == null ? 'unread' : null;
   const s = statuses[v.vendorId];
   if (!s) return null;
   if (v.marketplaceVendorId != null && s.key !== 'joined') return null;
-  return { key: s.key, line: s.key !== 'joined' ? s.line : joinedAndWaits(v, statuses) ? JOINED_WAITING_LINE : joinedLine(hasOwnCard), tone: s.tone };
+  return { key: s.key, line: s.key !== 'joined' ? s.line : joinedWords(v, hasOwnCard, standing), tone: s.tone };
+}
+
+/** What is said of somebody who joined: how the hosts' answer stands where that is known, else the link's own line. */
+function joinedWords(v: Pick<ShortlistVendor, 'marketplaceVendorId'>, hasOwnCard: boolean, standing: ClaimStanding | undefined): string {
+  if (v.marketplaceVendorId == null && standing === 'waiting') return JOINED_WAITING_LINE;
+  if (v.marketplaceVendorId == null && standing === 'not_let_in') return JOINED_NOT_LET_IN_LINE;
+  return joinedLine(hasOwnCard);
 }
 
 /** The hosts left a supplier who has no shop here: only that they joined is still worth saying. */

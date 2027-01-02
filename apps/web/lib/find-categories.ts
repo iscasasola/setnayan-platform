@@ -12,7 +12,7 @@
  * label, the services under it, and the admin's reviewed search words (`canonical_service_aliases`, Admin ›
  * Categories › search words). Nothing here types a synonym of its own.
  */
-import { formatCount } from './format-number';
+import { countNoun, formatCount } from './format-number';
 import { CEREMONY_LABEL } from './personalized-menu';
 import { rankTaxonomyOptions } from './taxonomy-search-rank';
 import type { FindCategory, FindGroupId, FindList } from './supplier-find';
@@ -112,6 +112,26 @@ export function categoriesForWord(
 ): FindCategoryChip[] {
   const options = categories.map((c) => ({ key: c.tile, label: c.label, aliases: c.words, c }));
   return rankTaxonomyOptions(options, query, max).map((o) => o.c);
+}
+
+/**
+ * PURE. The category a typed word IS ("cake", "cakes", "bulaklak" once an admin adds it) — a whole word of its name or
+ * of a word it answers to, never a letter run: a supplier's name must stay a name. Null = the word is no category.
+ */
+export function categoryTheWordIs(categories: readonly FindCategoryChip[], query: string): FindCategoryChip | null {
+  const plain = (w: string) => w.replace(/s$/, '');
+  const wordsOf = (t: string) => t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(plain);
+  const typed = wordsOf(query).join(' ');
+  if (typed.length < 3) return null;
+  const is = (t: string) => ` ${wordsOf(t).join(' ')} `.includes(` ${typed} `);
+  return categoriesForWord(categories, query, categories.length).find((c) => is(c.label) || c.words.some(is))
+    ?? categories.find((c) => is(c.label) || c.words.some(is))
+    ?? null;
+}
+
+/** The small number on a folder, in words: it counts kinds of supplier, never suppliers. */
+export function folderCountWords(f: Pick<FindFolder, 'count'>): string {
+  return countNoun(f.count, 'kind', 'kinds');
 }
 
 /** Every category in the model, flat, in folder order. */

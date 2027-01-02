@@ -47,7 +47,6 @@ export type DayNowNext<T extends DayMomentRow> = {
   triggered: boolean;
 };
 
-/** A stored time is the venue's wall clock parked in UTC; its true instant is that wall clock read in the venue's zone. */
 /**
  * May a guest be told the next part's planned time? Not once it has passed: on a day that runs late "Up next Dinner
  * 6:00 PM" at 6:10 is a time nobody can keep. The name alone is said then (the program keeps its planned times).
@@ -56,6 +55,7 @@ export function nextTimeIsAhead(startAt: string, eventTz: string, nowMs: number)
   return venueInstant(startAt, eventTz) > nowMs;
 }
 
+/** A stored time is the venue's wall clock parked in UTC; its true instant is that wall clock read in the venue's zone. */
 export function venueInstant(iso: string, eventTz: string): number {
   const d = new Date(iso);
   const inst = wallClockToInstant(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), eventTz);

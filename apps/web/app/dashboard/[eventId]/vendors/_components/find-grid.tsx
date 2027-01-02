@@ -20,7 +20,7 @@
  */
 // S6 · the card opens on THIS event's list (`?event=` is checked by the shop page against the viewer's own events).
 import { withQuery } from '@/lib/papic-home-href';
-import { useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Check, MessageCircle, Plus, RotateCw, UserPlus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -33,14 +33,14 @@ import { saveVendorToPicks } from '@/app/(shell)/explore/actions';
 import { mallPrice } from '@/lib/mall-card';
 import { routes } from '@/lib/routes';
 import { PRICE_ON_REQUEST } from '@/lib/bench-service-card';
-import { LIST_ADDED_EVENT, addYourselfWords, findCountWords, findSearchPlaceholder, type FindGridItem, type FindGridRead, type FindScopeTile } from '@/lib/find-grid';
+import { ADD_OWN_EVENT, ADD_OWN_PARAM, ADD_OWN_VALUE, LIST_ADDED_EVENT, addToCategoryWords, addYourselfWords, findCountWords, findSearchPlaceholder, type FindGridItem, type FindGridRead, type FindScopeTile } from '@/lib/find-grid';
 import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
-import { findGridEmptyWords } from '@/lib/supplier-find-empty';
+import { FIND_NOBODY_LISTED, FIND_NOBODY_LISTED_NEXT, findGridEmptyWords, findWordIsCategoryWords } from '@/lib/supplier-find-empty';
 import { useClosedReason } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { INLINE_MORE_NOT_YOUR_EVENT } from '@/lib/explore-info-copy';
 import { CategoriesButton, FindChipRow, WordChips } from './find-categories';
-import { FIND_CATEGORY_WORDS, type FindCategoryModel } from '@/lib/find-categories';
+import { FIND_CATEGORY_WORDS, allCategoriesOf, categoryTheWordIs, type FindCategoryModel } from '@/lib/find-categories';
 import { AddYourOwnWalk, type AddOwnCategory, type AddOwnQuotedShop } from '../../_components/add-your-own-walk';
 
 export function FindGrid({
@@ -126,6 +126,26 @@ export function FindGrid({
     });
   };
 
+  // My list's and Budget's "Add a supplier yourself" open the walk here — one walk, one place.
+  const askedToAdd = params.get(ADD_OWN_PARAM) === ADD_OWN_VALUE;
+  const mayAdd = read !== null && !closed;
+  useEffect(() => {
+    const onAsk = () => setWalk(true);
+    window.addEventListener(ADD_OWN_EVENT, onAsk);
+    return () => window.removeEventListener(ADD_OWN_EVENT, onAsk);
+  }, []);
+  useEffect(() => {
+    if (!askedToAdd) return;
+    setWalk(true);
+    const url = new URL(window.location.href);
+    url.searchParams.delete(ADD_OWN_PARAM);
+    window.history.replaceState(window.history.state, '', url);
+  }, [askedToAdd]);
+
+  /** The typed word is a category ("cake"), and nobody is called that. */
+  const wordCategory = tile == null && query.trim() && categories && read?.items.length === 0 ? categoryTheWordIs(allCategoriesOf(categories), query) : null;
+  const walkTile = tile ?? wordCategory?.tile ?? null;
+  const noneListed = read?.noneListed === true;
   const tileLabel = tile ? (scope.find((t) => t.tile === tile)?.label ?? null) : null;
 
   return (
@@ -139,7 +159,7 @@ export function FindGrid({
       />
       <div className="flex items-center gap-3">
         <CategoriesButton model={categories} tileLabel={tileLabel} onPick={pickCategory} />
-        {read ? (
+        {read && !noneListed && !wordCategory ? (
           <p className="ml-auto text-right text-sn-sm text-ink/70" data-find-count="">
             {findCountWords(read)}
           </p>
@@ -166,6 +186,20 @@ export function FindGrid({
           // one-render: keep (retry) — Try again on a failed read re-asks the page; nothing was written.
           onRetry={() => router.refresh()}
         />
+      ) : noneListed ? (
+        <div className="space-y-3 py-6 text-center" data-find-nobody-listed="">
+          <p className="text-sn-base text-ink/70">
+            {FIND_NOBODY_LISTED}
+            {closed ? null : ` ${FIND_NOBODY_LISTED_NEXT}`}
+          </p>
+          {closed ? null : (
+            <ActionButton tone="brand" main icon={UserPlus} label={addYourselfWords('')} data-tour="suppliers-add-own" onClick={() => setWalk(true)} />
+          )}
+        </div>
+      ) : read.items.length === 0 && wordCategory ? (
+        <p className="py-6 text-center text-sn-base text-ink/70" data-find-word-is-category="">
+          {findWordIsCategoryWords(wordCategory.label)}
+        </p>
       ) : read.items.length === 0 ? (
         <p className="py-6 text-center text-sn-base text-ink/70" data-find-none="">
           {findGridEmptyWords(query)}
@@ -234,7 +268,7 @@ export function FindGrid({
       )}
 
       {/* S3 — the last row of every search: a supplier they already know, through the shipped walk. */}
-      {read !== null && !closed ? (
+      {mayAdd && !noneListed ? (
         <button
           type="button"
           className="sn-frame sn-row flex w-full items-center gap-3 px-4 py-3 text-left"
@@ -244,21 +278,21 @@ export function FindGrid({
         >
           <UserPlus className="h-5 w-5 shrink-0 text-ink/70" strokeWidth={1.75} aria-hidden />
           <span className="min-w-0">
-            <span className="block text-sn-base font-semibold text-ink">{addYourselfWords(query)}</span>
+            <span className="block text-sn-base font-semibold text-ink">{wordCategory ? addToCategoryWords(wordCategory.label) : addYourselfWords(query)}</span>
             <span className="block text-sn-sm text-ink/70">A supplier you already know</span>
           </span>
         </button>
       ) : null}
 
-      {walk ? (
+      {walk && mayAdd ? (
         <AddYourOwnWalk
           eventId={eventId}
-          category={(addOwn.categories.find((c) => c.tile === tile) ?? addOwn.categories[0])?.category ?? 'misc'}
-          tile={tile ?? addOwn.categories[0]?.tile ?? null}
-          categoryLabel={(addOwn.categories.find((c) => c.tile === tile) ?? addOwn.categories[0])?.label ?? 'Supplier'}
-          categoryGuessed={!tile}
+          category={(addOwn.categories.find((c) => c.tile === walkTile) ?? addOwn.categories[0])?.category ?? 'misc'}
+          tile={walkTile ?? addOwn.categories[0]?.tile ?? null}
+          categoryLabel={(addOwn.categories.find((c) => c.tile === walkTile) ?? addOwn.categories[0])?.label ?? 'Supplier'}
+          categoryGuessed={!walkTile}
           categories={addOwn.categories}
-          initialName={query}
+          initialName={wordCategory ? '' : query}
           quotedShops={addOwn.quotedShops}
           onClose={() => setWalk(false)}
           // one-render: keep (no-revalidate) — the add-your-own walk files the card in place (`ANSWER_IN_PLACE_FIELD`): `addManualSupplier` revalidates nothing.

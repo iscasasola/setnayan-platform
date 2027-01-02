@@ -15,7 +15,7 @@ import { MOODBOARD_SLOT_POSITIONS } from '@/lib/moodboard-slots';
 import { PALETTE_LIMITS, sanitizePaletteStyle, type PaletteKey, type RolePalette, type RoomDressing } from '@/lib/mood-board';
 import { derivedBoardFor, displayColorsFor } from '@/lib/mood-board-derive';
 import { CAKE_LANE_PARTS, FLORIST_LANE_PARTS, MAIN_COLOUR_SLOTS, ROOM_LANE_PARTS, lanePartColour, type LanePart } from '@/lib/colour-access';
-import { LEGACY_PALETTE_BOARDS, MAIN_PALETTE_BOARD, STUDIO_INSPIRATION_SLOTS, attireBoardsAfter, attireBoardsUnder, libraryPhotoParts, paletteBoardOf, palettePhotoParts, type StudioInspirationSlot } from '@/lib/inspiration-slots';
+import { LEGACY_PALETTE_BOARDS, MAIN_PALETTE_BOARD, STUDIO_INSPIRATION_SLOTS, attireBoardsAfter, attireBoardsUnder, boardIsDrawn, libraryPhotoParts, paletteBoardOf, palettePhotoParts, type StudioInspirationSlot } from '@/lib/inspiration-slots';
 import {
   DECIDE_NOT_SAVED,
   coupleCountLine,
@@ -127,6 +127,8 @@ export type MoodBoardStudioProps = {
   palette: RolePalette;
   /** The five the board shows while it is not the couple's — the worn theme's own. */
   fallbackFive: string[];
+  /** False on an event with no bride and groom: a wedding's own boards are then left out (`boardIsDrawn`). Absent = a wedding. */
+  wedding?: boolean;
   /** `room_dressing` fields a supplier has agreed to — not changeable here. */
   frozenDressing: string[];
   changes: StudioChange[];
@@ -384,10 +386,6 @@ export function MoodBoardStudio(props: MoodBoardStudioProps) {
   const [dress, setDress] = useState(() => draftedBoardOr(`${eventId}:dress`, props.dressConfig));
   const dressKey = JSON.stringify(props.dressConfig);
   useEffect(() => setDress(draftedBoardOr(`${eventId}:dress`, props.dressConfig)), [dressKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  /* 🖼 "Which part?" — Venue & decor, then every part with a board, by the part's own name (Table linens, not Tables).
-     The ONE list the supplier's library reads too (`palettePhotoParts`, owner 2026-10-19), so the two never drift. */
-  const uploadOptions = palettePhotoParts(props.inspirationParts).map(({ key, label }) => ({ key, label }));
 
   /* ═══ COLOURS ═══ */
   const pickMain = (index: number, hex: string) => commit(withMainColour(palette, five, index, hex), `${MAIN_COLOUR_SLOTS[index]} changed.`);
@@ -674,6 +672,11 @@ export function MoodBoardStudio(props: MoodBoardStudioProps) {
      toast's Undo puts the board back. Every check is the database's (`suggestion-actions.ts`). */
   const [waiting, setWaiting] = useState<CoupleSuggestion[]>(() => props.suggestions ?? []);
   const waitingIn = (slot: string) => waiting.filter((w) => w.slotKey === slot);
+  /* 🖼 "Which part?" — Venue & decor, then every part with a board, by the part's own name (Table linens, not Tables).
+     The ONE list the supplier's library reads too (`palettePhotoParts`, owner 2026-10-19), so the two never drift. */
+  const wedding = props.wedding !== false;
+  const boardHolds = (slotKey: string) => (tiles[slotKey] ?? []).some(Boolean) || waitingIn(slotKey).length > 0;
+  const uploadOptions = palettePhotoParts(props.inspirationParts).filter((p) => boardIsDrawn(p.key, wedding, boardHolds(p.key))).map(({ key, label }) => ({ key, label }));
   const partLabelOf = (slot: string) =>
     libraryPhotoParts(props.inspirationParts).find((p) => p.key === slot)?.label ?? STUDIO_INSPIRATION_SLOTS.find((x) => x.slotKey === slot)?.label ?? 'this part';
   const keep = async (sg: CoupleSuggestion, replace: number | null) => {
@@ -965,6 +968,12 @@ export function MoodBoardStudio(props: MoodBoardStudioProps) {
      (`colour-dot.tsx`), then its photos the Attire way (`ideasRow`). A tap on the circle opens the one picker for that
      part (every part has its own colour since that day — owner: "yes all circles"); one a supplier agreed is shown,
      not changeable. Its photos' colours are offered for it ("Use for Table linens") and set nothing until tapped. */
+  /* 💍 "Bridal bouquet" on a birthday: only when it holds a colour, a photo or a supplier's word. */
+  const partIsDrawn = (p: LanePart) => {
+    const board = paletteBoardOf(p.field);
+    const set = Boolean(p.field && (palette.room_dressing?.[p.field] || props.frozenDressing.includes(p.field)));
+    return !board || boardIsDrawn(board.slotKey, wedding, set || boardHolds(board.slotKey));
+  };
   const partBlock = (p: LanePart) => {
     const c = lanePartColour(p, five, palette);
     const frozen = Boolean(p.field && props.frozenDressing.includes(p.field));
@@ -1149,7 +1158,7 @@ export function MoodBoardStudio(props: MoodBoardStudioProps) {
           </div>
           <Heading title="Flowers — for your florist" tip="Your booked florist can change the flowers. You see every change." />
           <div className={STUDIO_GROUP} data-mood-board-flowers="">
-            {FLORIST_LANE_PARTS.map(partBlock)}
+            {FLORIST_LANE_PARTS.filter(partIsDrawn).map(partBlock)}
             {LEGACY_PALETTE_BOARDS.map((k) => STUDIO_INSPIRATION_SLOTS.find((s) => s.slotKey === k)).map((slot) => (slot ? legacyBlock(slot) : null))}
           </div>
           <Heading title="Cake — for your cake maker" tip="Your cake’s colour and the photos you love. It follows your Neutral until you set it." />
@@ -1530,7 +1539,7 @@ export function MoodBoardStudio(props: MoodBoardStudioProps) {
             );
           })}
           {/* 👗 A board whose role is not on the guest list yet keeps its place — ideas come before the names. */}
-          {attireBoardsAfter(props.attire.map((r) => r.key)).map((slot) => (
+          {attireBoardsAfter(props.attire.map((r) => r.key)).filter((s) => boardIsDrawn(s.slotKey, wedding, boardHolds(s.slotKey))).map((slot) => (
             <div key={slot.slotKey} data-mood-board-attire-board={slot.slotKey} className="border-t border-ink/10 py-2">
               {ideasRow(slot, true)}
             </div>

@@ -69,7 +69,8 @@ import {
 import { twoPricesLine } from '@/lib/price-brackets';
 import { applyCardSeedToDraft, openingWays, type QuoteSeedWarning } from '@/lib/quote-from-service-card';
 import type { QuoteEventBrief } from '@/lib/quote-event-brief';
-import { SITE_CHECK_TRANSPORT_DETAIL, type QuoteRevisionSeed } from '@/lib/quote-revision-seed';
+import { wayLineItems } from '@/lib/quote-receipt';
+import type { QuoteRevisionSeed } from '@/lib/quote-revision-seed';
 import { formatCount } from '@/lib/format-number';
 import { QuoteShopGifts, type QuoteShopGiftsBuy } from '@/app/_components/quote-shop-gifts';
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Package, Plus, Tag } from 'lucide-react';
@@ -576,20 +577,14 @@ export function ProposalMaker({
       : [newLine(false)],
   );
   // CHAT-31 (walk 16 Nov 2026): "Update this quote" showed ₱10,500 for an ₱8,750 quote — the stored "Crew meal ₱1,750"
-  // seeds as a line (lib/quote-revision-seed.ts) AND this default emitted it again. A revision already carries its crew
-  // charge (or its "couple provides" credit) in its lines, so its crew mode starts 'included', as that seed promises.
-  // Otherwise nothing is said until a card or the supplier says it: the rows read "Choose" and no number is filled in.
+  // came back as a line AND a default charge was added. The rows of an update open with what THAT quote said
+  // (`seedQuoteRevision`), its charge in its row and not beside it. Otherwise nothing is said until a card or the
+  // supplier says it: the rows read "Choose" and no number is filled in.
   const unsaidWays = openingWays(waysTheCardsAgreeOn([]), Boolean(coupleCrewProvider));
-  const [crew, setCrew] = useState<Crew>({
-    mode: revision ? 'included' : unsaidWays.crew.mode,
-    size: revision ? 0 : unsaidWays.crew.size,
-    perHeadPhp: revision ? 0 : unsaidWays.crew.perHeadPhp,
-  });
-  // 🚚 A revision of a quote whose transport was "Quoted after site check" reopens in distance mode, so the line is
-  // written again on send — never seeded as a free line (lib/quote-revision-seed.ts).
-  const [transport, setTransport] = useState<Transport>({ mode: revision ? (revision.transportAfterSiteCheck ? 'distance' : 'included') : null, flatPhp: 0 });
+  const [crew, setCrew] = useState<Crew>(revision ? revision.ways.crew : unsaidWays.crew);
+  const [transport, setTransport] = useState<Transport>(revision ? revision.ways.transport : unsaidWays.transport);
   /** How the picked cards opened the two rows last: a row that still reads so follows the cards, one set by hand stays. */
-  const openedWays = useRef<QuoteWays>({ crew, transport });
+  const openedWays = useRef<QuoteWays>(unsaidWays);
   const openWays = (w: QuoteWays) => {
     openedWays.current = w;
     setCrew(w.crew);
@@ -791,18 +786,7 @@ export function ProposalMaker({
           : applied.gifts.filter((g) => g.kind !== 'sn').map((g) => giftName(g, giftCtx));
       for (const name of names) li.push({ label: name, detail: `from offer · ${applied.name}`, amount_centavos: null, offer_id: applied.id });
     }
-    if (crew.mode === 'charge' && charge > 0) {
-      li.push({
-        label: 'Crew meal',
-        detail: `${Math.round(crew.size)} crew × ${formatCentavos(toCentavos(crew.perHeadPhp))}/head`,
-        amount_centavos: charge,
-      });
-    }
-    if (transport.mode === 'flat' && trans > 0) {
-      li.push({ label: 'Transportation', detail: 'Flat fee', amount_centavos: trans });
-    } else if (transport.mode === 'distance') {
-      li.push({ label: 'Transportation', detail: SITE_CHECK_TRANSPORT_DETAIL, amount_centavos: null });
-    }
+    li.push(...wayLineItems({ crew, transport }));
     // 🏷 An applied offer is ITS OWN NAMED LINE on their quote — never folded into a price (prototype frame 6) — and it
     // comes BEFORE the typed discount (owner 12 Nov: "offer first then typed discount").
     const offerLine = applied && money.offer > 0 ? offerLineItem({ ...applied, offPhp: money.offer / 100 }, reach) : null;

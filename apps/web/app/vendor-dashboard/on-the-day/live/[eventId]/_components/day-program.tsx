@@ -2,6 +2,9 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import { RunOfShowHeader, type RunOfShowDraw } from '@/app/_components/run-of-show-header';
+import { PartCard, setTwo } from '@/app/vendor-dashboard/_components/set-two/parts';
+import { ownPartsAhead } from '@/lib/day-program-tiles';
+import { formatCount } from '@/lib/format-number';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
 
 const Program = createContext<RunOfShowDraw | null>(null);
@@ -14,6 +17,25 @@ const Program = createContext<RunOfShowDraw | null>(null);
  */
 export function DayProgram({ eventId, blocks, children }: { eventId: string; blocks: RunOfShowBlock[]; children: ReactNode }) {
   return <RunOfShowHeader eventId={eventId} initial={blocks} draw={(run) => <Program.Provider value={run}>{children}</Program.Provider>} />;
+}
+
+/** The shop's own moment in the program: the one that runs, else the next one still to come. Nothing when none is its own. */
+export function OwnPart({ own }: { own: readonly string[] | null }) {
+  const run = useDayProgram();
+  const ahead = run ? ownPartsAhead(run.blocks, own) : [];
+  const first = ahead[0];
+  if (!run || !first) return null;
+  const more = ahead.length - 1;
+  return (
+    <PartCard>
+      <p className={setTwo.cardLine} data-own-part="">
+        {first.run_state === 'live' ? 'Your part, now: ' : 'Your part: '}
+        <b>{first.label}</b>
+        {first.run_state === 'live' ? null : <>, {run.time(first.start_at)}</>}
+        {more > 0 ? <> · {formatCount(more)} more after it</> : null}
+      </p>
+    </PartCard>
+  );
 }
 
 /** The program as it runs now, or null outside `DayProgram` (the labs draw a piece alone). */

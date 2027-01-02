@@ -50,7 +50,7 @@ import { ReadFailedNote } from '../../../../_components/set-two/read-failed';
 import { EventHubBar, EventHubCounts } from './event-hub-bar';
 import { FloorClock } from './floor-clock';
 import { DayRunOfShow } from './day-run-of-show';
-import { DayProgram } from './day-program';
+import { DayProgram, OwnPart } from './day-program';
 
 /**
  * THE EVENT DAY — the Hub console beside its tools, in the November look (owner-approved 21 Nov 2026, supplier pages
@@ -130,6 +130,7 @@ export function EventDayBody({
   workToolsOnly = false,
   focal,
   blocks,
+  ownParts = null,
   nav,
   genericDomId,
   showRunOfShow,
@@ -164,6 +165,8 @@ export function EventDayBody({
   /** The dark focal: who, where, and this phone's saved copy. */
   focal: { coupleName: string; place: string | null; viewer: string; eventDate: string | null; checkin: boolean };
   blocks: RunOfShowBlock[];
+  /** The moments of the program that name this shop, or null when that wasn't read. */
+  ownParts?: readonly string[] | null;
   /** The phone's jump bar — every href anchors a section this same render produces. */
   nav: readonly { href: string; label: string }[];
   genericDomId: string;
@@ -211,7 +214,10 @@ export function EventDayBody({
           </>
         ) : (
           <div className={setTwo.day}>
-            <div className={setTwo.dayCounts}>{tilesBlock}</div>
+            <div className={setTwo.dayCounts}>
+              {tilesBlock}
+              <OwnPart own={ownParts} />
+            </div>
 
             {/* The obsidian focal — kept dark on purpose: the one glare-legible anchor on a venue floor.
                 `id="schedule"`: where a "Schedule moved" notice lands (lib/schedule-shift-notice.ts) — the clock's

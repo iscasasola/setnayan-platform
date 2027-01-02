@@ -98,7 +98,9 @@ export {
   at 2MB on today's corpus.
 */
 /** Session-only settings: a saved copy does not carry them, so it re-runs exactly this line. */
-const SESSION_SETTINGS = `SET max_stack_depth = '6MB';`;
+// 🕰 UTC, as live and GitHub run: left alone the engine takes the computer's zone with its sign turned round (Pacific read
+// as GMT+8), so a rule that counts days passed or failed by the hour and the machine (2 Jan 2027).
+const SESSION_SETTINGS = `SET max_stack_depth = '6MB'; SET TIME ZONE 'UTC';`;
 
 export const BOOTSTRAP = `
 ${SESSION_SETTINGS}

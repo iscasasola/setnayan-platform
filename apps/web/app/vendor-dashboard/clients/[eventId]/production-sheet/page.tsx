@@ -1,5 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -66,9 +67,9 @@ export default async function ProductionSheetPage({ params, searchParams }: Prop
   if (countsRead === 'gate') redirect(vendorClientSurfaceHref(eventId, 'brief', { shellOn: isRelationshipWorkspaceEnabled() }));
   const metrics = data as Metrics;
 
-  // One round trip: the portion rules and the crew meals ask nothing of each other (neither throws — each hands back
-  // its own error, handled below in the order it always was).
-  const [{ data: ruleRows, error: ruleRowsError }, { data: crewRows, error: crewError }] = await Promise.all([
+  // One round trip: the portion rules, the crew meals and the hosts' locked count ask nothing of each other (none throws
+  // — each hands back its own error, handled below in the order it always was).
+  const [{ data: ruleRows, error: ruleRowsError }, { data: crewRows, error: crewError }, lock] = await Promise.all([
     supabase
       .from('vendor_portion_rules')
       .select(
@@ -78,6 +79,9 @@ export default async function ProductionSheetPage({ params, searchParams }: Prop
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true }),
     supabase.rpc('get_vendor_crew_meals', { p_event_id: eventId }),
+    // 🔒 The one number the hosts locked. The counts above answered for this shop's booking, so it may read it, as the
+    // chat's "Agreed now" does. Not their list, and nothing else of the event.
+    createAdminClient().from('events').select('final_pax').eq('event_id', eventId).maybeSingle(),
   ]);
   // ⚠ THE PORTION RULES EVERY NUMBER ON THIS SHEET IS COMPUTED FROM, on the
   // ⚠ page a caterer works from on the day. Refused, `?? []` empties them, the
@@ -92,6 +96,8 @@ export default async function ProductionSheetPage({ params, searchParams }: Prop
       'graceful_degrade',
     );
   }
+  if (lock.error) logQueryError('VendorProductionSheet.lockedCount', lock.error, { eventId }, 'graceful_degrade');
+  const locked = lock.error || !lock.data ? undefined : ((lock.data as { final_pax: number | null }).final_pax ?? null);
   const rulesMeasured = !ruleRowsError && ruleRows !== null;
 
   // 🍱 THE CREW MEALS THE HOST SET (owner 2026-11-02, 4 additions (4); migration 20271303132255): each booked supplier
@@ -107,6 +113,7 @@ export default async function ProductionSheetPage({ params, searchParams }: Prop
       eventId={eventId}
       eventName={eventName}
       metrics={metrics}
+      locked={locked}
       rules={rules}
       rulesMeasured={rulesMeasured}
       crewMeals={crewMeals}

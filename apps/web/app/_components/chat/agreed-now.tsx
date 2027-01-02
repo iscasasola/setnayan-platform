@@ -123,6 +123,13 @@ export async function AgreedNow({
     event_days: number | null;
     event_type: string | null;
   };
+  // 👥 Beside a locked count: how many said yes, from the production sheet's own read, so both places say one number. It
+  // answers for a booked shop that works with the food; anybody else reads the locked count alone.
+  let saidYes: number | null = null;
+  if (event.final_pax != null && isBooked) {
+    const { data: counts } = await supabase.rpc('get_vendor_catering_metrics', { p_event_id: eventId });
+    saidYes = (counts as { headcount_scenarios?: { confirmed?: number } } | null)?.headcount_scenarios?.confirmed ?? null;
+  }
   const versions = orderQuoteVersions((quotes.data ?? []) as unknown as QuoteVersionRow[]);
   const outcome = agreedOutcome({ isBooked, declined: false, ended }, versions);
   const rows = agreedRows({
@@ -132,6 +139,7 @@ export async function AgreedNow({
       eventDate: knownEventDate(event.event_date, event.event_date_precision),
       estimatedPax: event.estimated_pax,
       finalPax: event.final_pax,
+      saidYes,
       dateOptions: {
         mode: event.date_mode,
         candidates: event.date_candidates,

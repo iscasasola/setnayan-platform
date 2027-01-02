@@ -176,8 +176,8 @@ export function vendorDateDemandLine(d: VendorDateDemand | null): string | null 
   if (d.otherInquiries > 0) {
     clauses.push(
       d.otherInquiries === 1
-        ? `1 other couple is asking you about this date`
-        : `${d.otherInquiries} other couples are asking you about this date`,
+        ? `1 other client is asking you about this date`
+        : `${d.otherInquiries} other clients are asking you about this date`,
     );
   }
   if (d.bookingsThatWeek > 0) {
@@ -203,7 +203,7 @@ export function vendorDateDemandNote(d: VendorDateDemand | null): string | null 
   const clauses: string[] = [];
   if (d.otherInquiries > 0) {
     clauses.push(
-      `${d.otherInquiries} other ${d.otherInquiries === 1 ? 'couple' : 'couples'} asking about ${day}`,
+      `${d.otherInquiries} other ${d.otherInquiries === 1 ? 'client' : 'clients'} asking about ${day}`,
     );
   }
   if (d.bookingsThatWeek > 0) {

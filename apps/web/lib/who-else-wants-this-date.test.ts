@@ -56,21 +56,21 @@ function walk(dir: string, out: string[] = []): string[] {
 test('the accept-card line reads as the design writes it', () => {
   assert.equal(
     vendorDateDemandLine({ otherInquiries: 2, bookingsThatWeek: 1, dateIso: '2026-12-18' }),
-    '18 Dec — 2 other couples are asking you about this date · you hold 1 booking that week.',
+    '18 Dec — 2 other clients are asking you about this date · you hold 1 booking that week.',
   );
 });
 
 test('one of a thing is never "1 couples"', () => {
   assert.equal(
     vendorDateDemandLine({ otherInquiries: 1, bookingsThatWeek: 2, dateIso: '2026-12-18' }),
-    '18 Dec — 1 other couple is asking you about this date · you hold 2 bookings that week.',
+    '18 Dec — 1 other client is asking you about this date · you hold 2 bookings that week.',
   );
 });
 
 test('a clause with nothing in it is dropped, not printed as a zero', () => {
   assert.equal(
     vendorDateDemandLine({ otherInquiries: 3, bookingsThatWeek: 0, dateIso: '2026-12-18' }),
-    '18 Dec — 3 other couples are asking you about this date.',
+    '18 Dec — 3 other clients are asking you about this date.',
   );
   assert.equal(
     vendorDateDemandLine({ otherInquiries: 0, bookingsThatWeek: 0, dateIso: '2026-12-18' }),
@@ -83,7 +83,7 @@ test('a clause with nothing in it is dropped, not printed as a zero', () => {
 test('the rail note is the same facts, shorter', () => {
   assert.equal(
     vendorDateDemandNote({ otherInquiries: 2, bookingsThatWeek: 1, dateIso: '2026-12-18' }),
-    '2 other couples asking about 18 Dec · 1 booking held that week',
+    '2 other clients asking about 18 Dec · 1 booking held that week',
   );
 });
 
@@ -191,7 +191,7 @@ test('the couple’s own thread page says nothing about who else wants the date'
   const couple = stripComments(
     readFileSync(join(WEB, 'app/dashboard/[eventId]/messages/[threadId]/page.tsx'), 'utf8'),
   );
-  for (const phrase of ['other couples', 'other couple is asking', 'booking that week']) {
+  for (const phrase of ['other couples', 'other clients', 'other client is asking', 'booking that week']) {
     assert.equal(couple.includes(phrase), false, `the couple must never read "${phrase}"`);
   }
 });

@@ -289,6 +289,8 @@ export default async function PapicGuestPage({
     eventDate: (ev as { event_date?: string | null } | null)?.event_date,
     eventDatePrecision: (ev as { event_date_precision?: string | null } | null)?.event_date_precision,
     eventEndDate: (ev as { event_end_date?: string | null } | null)?.event_end_date,
+    dateMode: (ev as { date_mode?: string | null } | null)?.date_mode,
+    dateMonths: (ev as { date_months?: string[] | null } | null)?.date_months,
     windowStart: (ev as { papic_window_start?: string | null } | null)?.papic_window_start,
     windowEnd: (ev as { papic_window_end?: string | null } | null)?.papic_window_end,
   });

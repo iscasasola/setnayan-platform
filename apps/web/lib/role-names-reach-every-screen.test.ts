@@ -140,13 +140,14 @@ test('the guest’s own "You are …" line and the dress-code rows say the word'
   every line must still match something, or it is deleted.
 */
 const SHOWS_THE_USUAL_WORD_ON_PURPOSE: Array<[file: string, line: string, why: string]> = [
-  ['lib/guests.ts', 'mine !== ROLE_LABELS[role]', 'the picker label shows the usual word IN BRACKETS beside theirs'],
+  ['lib/guests.ts', 'export function usualRoleWord(', 'the usual word itself — a role this copy does not know is still a word'],
+  ['lib/guests.ts', 'const usual = usualRoleWord(role);', 'the picker label shows the usual word IN BRACKETS beside theirs'],
   ['lib/guests.ts', 'can only be one person', 'singleton messages — bride/groom/Nikah officials, never renamed on the list'],
   ['lib/guests.ts', 'There’s already a', 'singleton messages — same'],
-  ['lib/guests.ts', '?? ROLE_LABELS[role];', 'the fallback inside guestRoleLabel itself'],
+  ['lib/guests.ts', '?? usualRoleWord(role);', 'the fallback inside guestRoleLabel itself'],
   ['lib/emcee-script.ts', '?? ROLE_LABELS[role])', 'the fallback for several, after the couple’s `many`'],
   // ⤷ 2026-10-03: the guest search moved out of guests/page.tsx into its ONE matcher.
-  ['lib/guest-search.ts', 'out.push(ROLE_LABELS[r], guestRoleLabel(r, names),', 'search matches the usual word AND theirs'],
+  ['lib/guest-search.ts', 'out.push(usualRoleWord(r), guestRoleLabel(r, names),', 'search matches the usual word AND theirs'],
   ['lib/guest-search.ts', 'out.push(ROLE_GROUP_LABELS[grp], roleGroupLabel(grp, names));', 'search matches the usual group heading AND theirs'],
   ['app/dashboard/[eventId]/guests/page.tsx', ': ROLE_GROUP_LABELS[grp];', 'a SORT KEY — renamed only where the heading is drawn'],
   // 🏷 2026-10-29 (R4 slice 4): the List header's Rename — the usual word is the box's "empty = the usual word", beside theirs.
@@ -157,7 +158,7 @@ const SHOWS_THE_USUAL_WORD_ON_PURPOSE: Array<[file: string, line: string, why: s
 ];
 
 test('every screen that shows a role word is handed the couple’s words', () => {
-  const files = execFileSync('git', ['grep', '-l', '-E', 'ROLE_LABELS\\[|roleLabel\\(|ROLE_GROUP_LABELS\\[', '--', 'app', 'lib'], {
+  const files = execFileSync('git', ['grep', '-l', '-E', 'ROLE_LABELS\\[|usualRoleWord\\(|roleLabel\\(|ROLE_GROUP_LABELS\\[', '--', 'app', 'lib'], {
     cwd: APP,
     encoding: 'utf8',
   })
@@ -183,6 +184,7 @@ test('every screen that shows a role word is handed the couple’s words', () =>
         const calls = [...line.matchAll(/roleLabel\(([^()]*(?:\([^()]*\))?[^()]*)\)/g)];
         const bare =
           /ROLE_LABELS\[/.test(line) ||
+          /usualRoleWord\(/.test(line) ||
           /ROLE_GROUP_LABELS\[/.test(line) ||
           calls.some((m) => !m[1]!.includes(',') && !/^\s*$/.test(m[1]!));
         if (!bare) return;

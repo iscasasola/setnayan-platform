@@ -276,8 +276,12 @@ export function ClaimDoor({
   const [adding, setAdding] = useState(false);
   /** The account screen's refusal (the email way) — said before they move on, not at the very end. */
   const [acctErr, setAcctErr] = useState<string | null>(null);
+  // A browser refuses a hidden box without a word, so the account's boxes are required on their own screen only.
+  const onAccount = d.screen === 'account';
   const accountRefusal = (): string | null => {
-    if (!isValidOpenShopEmail(d.email.trim().toLowerCase())) return OPEN_SHOP_ERRORS.contactEmail;
+    // The browser's own reading of the address too: on the last screen it would refuse this box without a word.
+    const email = document.getElementById('claim-door-contact_email') as HTMLInputElement | null;
+    if (!isValidOpenShopEmail(d.email.trim().toLowerCase()) || email?.validity.typeMismatch) return OPEN_SHOP_ERRORS.contactEmail;
     const pw = (document.getElementById('claim-door-password') as HTMLInputElement | null)?.value ?? '';
     if (pw.length < OPEN_SHOP_PASSWORD_MIN) return OPEN_SHOP_ACCOUNT_ERRORS.password;
     if (!(document.getElementById('claim-door-terms') as HTMLInputElement | null)?.checked) return TERMS_REQUIRED_MESSAGE;
@@ -301,7 +305,10 @@ export function ClaimDoor({
       if (raw) {
         const saved = JSON.parse(raw) as Draft;
         // A draft kept before 19 Nov may sit on a slide that is now a sheet — it comes back on the list instead.
-        const screen: Screen = startOnAccount && !(signedIn && saved.atEnd) ? 'account' : startOnAccount ? 'plan' : FLOW_SCREENS.has(saved.screen) ? saved.screen : 'details';
+        // Signed out past the account screen = the email way, and its password is never kept: back to that screen, where the
+        // box can be seen. Hidden and empty it stopped "Open my shop" without a word.
+        const pastAccount = !signedIn && !startOnAccount && saved.screen !== 'invite' && saved.screen !== 'account';
+        const screen: Screen = pastAccount ? 'account' : startOnAccount && !(signedIn && saved.atEnd) ? 'account' : startOnAccount ? 'plan' : FLOW_SCREENS.has(saved.screen) ? saved.screen : 'details';
         setD({ ...saved, email: saved.email ?? record.inviteEmail ?? '', screen });
       }
     } catch {
@@ -1318,7 +1325,7 @@ export function ClaimDoor({
               type="email"
               value={d.email}
               onChange={(e) => set({ email: e.target.value })}
-              required
+              required={onAccount}
               maxLength={254}
               placeholder="you@yourshop.ph"
               autoComplete="email"
@@ -1348,15 +1355,15 @@ export function ClaimDoor({
               mode="new"
               quiet
               name="password"
-              required
+              required={onAccount}
               autoComplete="new-password"
-              minLength={OPEN_SHOP_PASSWORD_MIN}
+              minLength={onAccount ? OPEN_SHOP_PASSWORD_MIN : undefined}
               placeholder="At least 8 characters"
               className="input-field"
             />
           </label>
           <label className="flex max-w-[620px] cursor-pointer items-start gap-2 text-sm" style={{ color: 'var(--m-ink)' }}>
-            <input id="claim-door-terms" type="checkbox" name={TERMS_FIELD} required className="mt-0.5 h-4 w-4 shrink-0" style={{ accentColor: 'var(--m-mulberry)' }} />
+            <input id="claim-door-terms" type="checkbox" name={TERMS_FIELD} required={onAccount} className="mt-0.5 h-4 w-4 shrink-0" style={{ accentColor: 'var(--m-mulberry)' }} />
             <span>
               I agree to the{' '}
               <a href="/terms" className="text-terracotta" target="_blank" rel="noreferrer">
@@ -1498,7 +1505,16 @@ export function ClaimDoor({
           )}
           <NotThroughForm action={finishClaimDoor} className="contents" data-claim-door-finish="">
             {emailMounted ? (
-              <div key="email-way" className={d.screen === 'account' ? 'os-in-r' : 'hidden'}>
+              <div
+                key="email-way"
+                className={d.screen === 'account' ? 'os-in-r' : 'hidden'}
+                onKeyDown={(e) => {
+                  // Enter, or the phone keyboard's Go, in a typed box is Continue.
+                  if (e.key !== 'Enter' || (e.target as HTMLElement).tagName !== 'INPUT' || (e.target as HTMLInputElement).type === 'checkbox') return;
+                  e.preventDefault();
+                  primary?.onClick();
+                }}
+              >
                 {emailBody}
               </div>
             ) : null}
@@ -1527,7 +1543,18 @@ export function ClaimDoor({
                     data-testid="claim-door-plan-first"
                   />
                 ) : (
-                  <SubmitButton className={actionButtonClass('brand', { main: true, extra: 'ml-auto shrink-0' })} pendingLabel="Opening your shop…">
+                  <SubmitButton
+                    className={actionButtonClass('brand', { main: true, extra: 'ml-auto shrink-0' })}
+                    pendingLabel="Opening your shop…"
+                    onClick={(e) => {
+                      // The account's boxes are hidden here: what is missing in them is said on their own screen.
+                      const err = emailMounted ? accountRefusal() : null;
+                      if (!err) return;
+                      e.preventDefault();
+                      setAcctErr(err);
+                      go('account');
+                    }}
+                  >
                     Open my shop
                   </SubmitButton>
                 )

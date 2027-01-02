@@ -2,6 +2,7 @@ import { Info } from 'lucide-react';
 import { PrintButton } from '@/components/print-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { formatCount } from '@/lib/format-number';
+import { sheetCountWords } from '@/lib/headcount-words';
 import { mealsWords, type CrewMealLine } from '@/lib/crew-meals';
 import { ShopPill } from '@/app/vendor-dashboard/_components/kit';
 import { PartCard, PartList, PartNote, PartRow, PartSec, PartText, PartTiles } from '@/app/vendor-dashboard/_components/set-two/parts';
@@ -27,6 +28,7 @@ export function ProductionSheetBody({
   eventId,
   eventName,
   metrics,
+  locked,
   rules,
   rulesMeasured,
   crewMeals,
@@ -36,6 +38,8 @@ export function ProductionSheetBody({
   eventId: string;
   eventName: string | null;
   metrics: Metrics;
+  /** The count the hosts locked: null = not locked, undefined = it couldn't be read. */
+  locked: number | null | undefined;
   rules: PortionRule[];
   rulesMeasured: boolean;
   /** null = the crew meals could not be read. */
@@ -46,6 +50,8 @@ export function ProductionSheetBody({
   const mealEntries = Object.entries(metrics.meal_counts).sort((a, b) => b[1] - a[1]);
   const blockEntries = Object.entries(metrics.per_block_headcount);
   const asOf = metrics.as_of ? new Date(metrics.as_of).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: MANILA_TZ }) : null;
+  const saidYes = metrics.headcount_scenarios.confirmed;
+  const count = sheetCountWords({ locked, saidYes, stillAnswering: metrics.finality.is_provisional, pending: metrics.finality.pending, maybe: metrics.finality.maybe });
   const rows: RuleRow[] = rules.map((rule) => {
     const { count, basisNote } = ruleCount(rule, metrics);
     const total = Math.ceil(count * rule.qty_per_guest * (1 + rule.waste_factor_pct / 100));
@@ -80,20 +86,15 @@ export function ProductionSheetBody({
             {asOf ? ` Last RSVP movement: ${asOf}.` : ''}
           </p>
           <p className="mt-2">
-            <ShopPill tone={metrics.finality.is_provisional ? 'warn' : 'success'}>
-              {metrics.finality.is_provisional
-                ? `Provisional — ${metrics.finality.pending} pending · ${metrics.finality.maybe} maybe`
-                : 'Final headcount'}
-            </ShopPill>
+            <ShopPill tone={count.settled ? 'success' : 'warn'}>{count.words}</ShopPill>
           </p>
         </>
       }
     >
       <PartTiles
         tiles={[
-          { key: 'confirmed', value: formatCount(metrics.headcount_scenarios.confirmed), label: 'Confirmed', sub: 'attending now' },
+          { key: 'confirmed', value: formatCount(metrics.headcount_scenarios.confirmed), label: 'Said yes', sub: 'so far' },
           { key: 'expected', value: formatCount(metrics.headcount_scenarios.expected), label: 'Expected', sub: 'plus maybes' },
-          { key: 'ceiling', value: formatCount(metrics.headcount_scenarios.ceiling), label: 'Ceiling', sub: 'if every pending shows' },
         ]}
       />
 

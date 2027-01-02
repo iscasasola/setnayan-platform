@@ -20,6 +20,7 @@
  * never rolls back — the canonical pattern).
  */
 
+import { readFeeChoice } from '@/lib/booking-fee-given-back';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -271,6 +272,8 @@ async function executeApproved(
       proof_url?: string | null;
       /** A Maya-paid order (refundOrder's 'maya_reverse'): Maya is asked first. */
       maya_payment_id?: string;
+      /** A booking fee given back whole: what the first admin chose. */
+      fee_choice?: string;
     };
     const amountPhp = payload.amount_php;
     if (typeof amountPhp !== 'number' || !Number.isFinite(amountPhp) || amountPhp <= 0) {
@@ -290,6 +293,7 @@ async function executeApproved(
       initiatedByAdminId: row.initiated_by,
       confirmingAdminId: row.decided_by,
       mayaPaymentId: typeof payload.maya_payment_id === 'string' ? payload.maya_payment_id : null,
+      feeChoice: readFeeChoice(payload.fee_choice),
     });
     return;
   }

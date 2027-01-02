@@ -259,11 +259,13 @@ export async function issueLockedQr(formData: FormData): Promise<void> {
       .maybeSingle();
     if (!contractRow) fail('contract');
   } else {
-    const { count } = await supabase
+    const { count, error: countError } = await supabase
       .from('vendor_contracts')
       .select('contract_id', { count: 'exact', head: true })
       .eq('vendor_profile_id', vendorProfileId)
       .neq('status', 'cancelled');
+    // A refused count is not "no contracts": nothing is made, and the form comes back filled.
+    if (countError) fail('issue');
     if ((count ?? 0) > 0) fail('contract');
   }
 

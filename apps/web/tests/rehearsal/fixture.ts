@@ -109,6 +109,8 @@ export const WHOLE_EVENT = {
     coordinator: { email: 'whole-coordinator@rehearsal.test', fullName: 'Tina Salonga' },
     /** Sells a package; nobody on the event has met them. */
     caterer: { email: 'whole-caterer@rehearsal.test', fullName: 'Nena Robles' },
+    /** Plays music; booked by scanning the band's own one-use code. */
+    band: { email: 'whole-band@rehearsal.test', fullName: 'Rico Magno' },
     /** On the Setnayan team, with the payments desk only: they record the couple's payment for a plan. */
     team: { email: 'whole-team@rehearsal.test', fullName: 'Luz Abad' },
   },
@@ -131,6 +133,10 @@ export const WHOLE_EVENT = {
     caterer: {
       id: '5a5a5a5a-0000-4000-8000-0000000000a3', cardId: '5c5c5c5c-0000-4000-8000-0000000000a3',
       name: 'Whole Event Kitchen', slug: 'whole-event-kitchen', category: 'catering', cardTitle: 'Dinner service', pricePhp: 40000,
+    },
+    band: {
+      id: '5a5a5a5a-0000-4000-8000-0000000000a4', cardId: '5c5c5c5c-0000-4000-8000-0000000000a4',
+      name: 'Whole Event Band', slug: 'whole-event-band', category: 'live_band', cardTitle: 'Live band for the night', pricePhp: 25000,
     },
   },
   /** The caterer's one package: two lines, no choices to make. */

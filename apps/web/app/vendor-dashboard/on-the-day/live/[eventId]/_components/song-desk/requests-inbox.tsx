@@ -46,11 +46,14 @@ type Decision = 'accepted' | 'declined';
 export function RequestsInbox({
   eventId,
   requests,
+  unread = null,
   paused,
   dayIsYours,
 }: {
   eventId: string;
   requests: ActSongRequest[];
+  /** Why the requests could not be shown — said in place of "Nothing asked yet". */
+  unread?: string | null;
   /** Whether this act has paused the room. Absent row = flowing, never paused. */
   paused: boolean;
   /** May this person answer and pause (`dayReach`)? If not, they read the requests and who answers. */
@@ -110,7 +113,11 @@ export function RequestsInbox({
         </p>
       ) : null}
 
-      {pending.length === 0 && accepted.length === 0 && declinedCount === 0 ? (
+      {unread ? (
+        <p role="status" data-song-requests-unread="" className="text-sm leading-relaxed text-warn-700">
+          {unread}
+        </p>
+      ) : pending.length === 0 && accepted.length === 0 && declinedCount === 0 ? (
         <p className="text-sm leading-relaxed text-[color:var(--m-slate-2)]">
           Nothing asked yet. It’ll appear here the moment someone does.
         </p>

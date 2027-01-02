@@ -266,6 +266,7 @@ function LockedQrForm({
   dateExempt = false,
   services,
   contracts,
+  contractsUnread = false,
   initialDate = '',
   blockId = null,
   initial = null,
@@ -301,6 +302,8 @@ function LockedQrForm({
   /** The vendor's saved contracts (value = contract_id). Chosen one is copied
    *  onto the couple's booking at scan. */
   contracts: Opt[];
+  /** Their saved contracts could not be read: said, never "No saved contracts yet". */
+  contractsUnread?: boolean;
 }) {
   const today = todayIso();
   const [rows, setRows] = useState<Row[]>(() =>
@@ -439,6 +442,7 @@ function LockedQrForm({
     eventDate >= today &&
     serviceDescription.trim() !== '' &&
     // Contract is required only when the vendor has saved contracts to pick from.
+    !contractsUnread &&
     (contracts.length === 0 || contractId !== '') &&
     totalNum > 0 &&
     paidNum > 0 &&
@@ -929,6 +933,10 @@ function LockedQrForm({
               A copy is attached to the client&apos;s booking for e-signature when they scan.
             </p>
           </>
+        ) : contractsUnread ? (
+          <p role="alert" className="text-xs text-[rgb(var(--color-warn))]" data-locked-qr-contracts="unread">
+            We couldn&rsquo;t load your contracts just now. Reload before you make this code.
+          </p>
         ) : (
           <p className="rounded-lg bg-ink/[0.03] px-3 py-2 text-xs text-[color:var(--m-slate-2)]">
             No saved contracts yet — you can generate without one, or add a contract under{' '}

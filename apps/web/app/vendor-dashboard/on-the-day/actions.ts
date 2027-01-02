@@ -142,13 +142,13 @@ export type ActSongRequest = {
  * are the only ones anyone can act on, which is the same opinion `buildSongDesk`
  * applies to gaps.
  *
- * Returns [] rather than throwing on a denied gate — a day-of surface renders a
- * short list far better than it renders an exception. Callers that need to tell
- * "not entitled" from "no requests yet" should call the gate themselves.
+ * Never throws: a denied gate or a refused read answers no rows AND `said`, the
+ * sentence the inbox shows in place of "Nothing asked yet" — a list we could not
+ * read is not an empty room, and guests may be standing there waiting.
  */
-export async function fetchActSongRequests(eventId: string): Promise<ActSongRequest[]> {
+export async function fetchActSongRequests(eventId: string): Promise<{ rows: ActSongRequest[]; said: string | null }> {
   const gate = await requireSongDeskAct(eventId);
-  if (!gate.ok) return [];
+  if (!gate.ok) return { rows: [], said: gate.error };
 
   const { data, error } = await createAdminClient()
     .from('event_song_requests')
@@ -156,7 +156,7 @@ export async function fetchActSongRequests(eventId: string): Promise<ActSongRequ
     .eq('event_id', eventId)
     .order('created_at', { ascending: false });
   if (error) console.error('[supabase-error] app/vendor-dashboard/on-the-day/actions.ts · from:event_song_requests.select', error);
-  if (error || !data) return [];
+  if (error || !data) return { rows: [], said: 'We couldn’t load the room’s requests just now. Refresh to see them.' };
 
   const rows = (data as unknown[]).flatMap((row) => {
     const r = row as {
@@ -193,7 +193,8 @@ export async function fetchActSongRequests(eventId: string): Promise<ActSongRequ
   // Pending first, then newest — a stable two-key sort so the list does not
   // reshuffle under the act's thumb between renders.
   const rank = (s: ActSongRequest['status']) => (s === 'pending' ? 0 : 1);
-  return rows.sort((a, b) => rank(a.status) - rank(b.status) || b.createdAt.localeCompare(a.createdAt));
+  rows.sort((a, b) => rank(a.status) - rank(b.status) || b.createdAt.localeCompare(a.createdAt));
+  return { rows, said: null };
 }
 
 /**
@@ -953,12 +954,14 @@ export async function addSongToVendorEventSet(
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
 
-  const { data: owned } = await supabase
+  const { data: owned, error: ownedError } = await supabase
     .from('vendor_songs')
     .select('song_id')
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .eq('song_id', songId)
     .maybeSingle();
+  // A refused read is not "you don't play it".
+  if (ownedError) return { ok: false, error: shopRefusal('addSongToVendorEventSet.repertoire', ownedError) };
   if (!owned) {
     return { ok: false, error: 'Add it to your repertoire first — a set only holds songs you play.' };
   }

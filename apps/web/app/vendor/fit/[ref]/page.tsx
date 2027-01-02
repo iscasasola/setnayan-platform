@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { hydrateVendorCards } from '@/lib/vendor-cards';
-import { listHostEvents } from '@/lib/vendor-couple-invite';
+import { readHostEvents } from '@/lib/vendor-couple-invite';
 import { getVendorAvailableDays, formatDayKey } from '@/lib/vendor-availability';
 import { effectiveOuterRadiusKm, isVerifiedForReach } from '@/lib/vendor-service-radius';
 import { haversineKm } from '@/lib/distance';
@@ -89,11 +89,9 @@ export default async function VendorFitPage({ params, searchParams }: Props) {
   const nextPath = `/vendor/fit/${encodeURIComponent(ref)}`;
 
   // ── Fit verdict for the selected event (only when signed in + it's the couple's) ──
-  const hostEvents = user ? await listHostEvents(supabase, user.id) : [];
+  const hostEvents = user ? await readHostEvents(supabase, user.id) : [];
   const activeEvent =
-    selectedEventId && hostEvents.find((e) => e.event_id === selectedEventId)
-      ? hostEvents.find((e) => e.event_id === selectedEventId)!
-      : null;
+    (selectedEventId && hostEvents?.find((e) => e.event_id === selectedEventId)) || null;
 
   let verdictChecks: FitCheck[] | null = null;
   let verdictFits = false;
@@ -217,6 +215,14 @@ export default async function VendorFitPage({ params, searchParams }: Props) {
             >
               I already have an account
             </Link>
+          </div>
+        ) : hostEvents === null ? (
+          // 🪪 A refused read of their events is not "no event yet".
+          <div className="text-center" role="alert" data-fit-events-unread="">
+            <p className={TEMPLATE_SUBLINE}>Couldn’t load your events just now. Nothing has changed.</p>
+            <span className="mt-4 flex [&_.ab]:w-full">
+              <ActionButton tone="brand" main href={nextPath} icon={<CalendarCheck2 aria-hidden />} label="Try again" />
+            </span>
           </div>
         ) : hostEvents.length === 0 ? (
           <div className="text-center">

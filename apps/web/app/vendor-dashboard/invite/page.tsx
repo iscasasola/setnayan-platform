@@ -17,7 +17,7 @@ import { getCreatableEventTypes } from '@/lib/event-types-db';
 import { VENDOR_CATEGORY_LABEL } from '@/lib/vendors';
 import { formatPhp } from '@/lib/orders';
 import { fetchVendorServices } from '@/lib/vendor-services';
-import { fetchVendorContracts } from '@/lib/contracts';
+import { readVendorContracts } from '@/lib/contracts';
 import { cardKindLabeller } from '@/lib/card-kind-labeller';
 import { rangeWords } from '@/lib/vendor-dates';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
@@ -327,7 +327,7 @@ export default async function VendorQrCodesPage({
     const [eventTypes, services, contracts, editRead] = await Promise.all([
       getCreatableEventTypes(),
       fetchVendorServices(supabase, vendorProfileId).catch(() => []),
-      fetchVendorContracts(supabase, vendorProfileId).catch(() => []),
+      readVendorContracts(supabase, vendorProfileId).catch(() => null),
       // ✏ #34 CHANGE A WAITING CODE: everything it said, to fill the form in. Only this shop's, only while it waits.
       search.edit
         ? supabase
@@ -352,7 +352,8 @@ export default async function VendorQrCodesPage({
             ? live.map((s) => ({ value: s.vendor_service_id, label: s.title ?? kindLabel(s.category) }))
             : coverage.map((c) => ({ value: c as string, label: VENDOR_CATEGORY_LABEL[c] ?? kindLabel(c as string) }))
         }
-        contracts={contracts.filter((c) => c.status !== 'cancelled').map((c) => ({ value: c.contract_id, label: c.title }))}
+        contractsUnread={contracts === null}
+        contracts={(contracts ?? []).filter((c) => c.status !== 'cancelled').map((c) => ({ value: c.contract_id, label: c.title }))}
         // Dates › a day › "Show a QR" opens here with that day filled (2026-10-14).
         initialDate={/^\d{4}-\d{2}-\d{2}$/.test(search.date ?? '') ? (search.date as string) : ''}
         // Customers › People › an outside booking › "Send their code" (owner 2026-10-28): the code names that booking.

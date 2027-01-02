@@ -23,6 +23,7 @@ import { ConsoleRule } from '../../../../_components/pahina-console';
 import type { SpecializationSurfaceProps } from '../specialization-registry';
 import { formatCount } from '@/lib/format-number';
 import { ActionButton } from '@/components/action-button';
+import { ReadFailedNote } from '../../../../../_components/set-two/read-failed';
 
 /**
  * THE SONG DESK — the day-of specialization for a band / singer / choir /
@@ -120,7 +121,7 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName, look = fa
           the hosts chose, what you play, what the night looks like — and none of
           it is waiting on the act. A pending request is the only thing on the
           screen that someone is standing there expecting an answer to. */}
-      <RequestsInbox eventId={eventId} requests={guestRequests} paused={paused} dayIsYours={dayIsYours} />
+      <RequestsInbox eventId={eventId} requests={guestRequests.rows} unread={guestRequests.said} paused={paused} dayIsYours={dayIsYours} />
 
       <ConsoleRule />
       {matchUnread ? (
@@ -164,7 +165,9 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName, look = fa
           the gaps; a setlist is what you built beforehand and open when you want
           it. A band mid-set should not scroll past six expanded sets to reach a
           pending request. */}
-      {look ? <LookSets title="Your sets" icon={Music} sets={sets} /> : <SetsPanel eventId={eventId} sets={sets} repertoire={repertoire} />}
+      {setData.failed || repertoireRead.failed ? (
+        <ReadFailedNote mark="song-desk-sets">We couldn&rsquo;t load your sets right now.</ReadFailedNote>
+      ) : look ? <LookSets title="Your sets" icon={Music} sets={sets} /> : <SetsPanel eventId={eventId} sets={sets} repertoire={repertoire} />}
 
       <ConsoleRule />
       <ActionButton

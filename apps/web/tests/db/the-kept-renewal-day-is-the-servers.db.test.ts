@@ -49,7 +49,7 @@ test('a shop cannot set it, move it or clear it, nor the lapse stamp beside it; 
   await db.query(set(`'2027-03-30'`));
   assert.match((await asShop(set('NULL'))) ?? 'saved', /set by Setnayan only/);
   assert.match((await asShop(`UPDATE public.vendor_profiles SET papers_lapsed_at = NOW() WHERE vendor_profile_id = '${shop}'`)) ?? 'saved', /set by Setnayan only/);
-  assert.equal(await asShop(`UPDATE public.vendor_profiles SET tagline = 'Hello' WHERE vendor_profile_id = '${shop}'`), null);
+  assert.equal(await asShop(`UPDATE public.vendor_profiles SET location_city = 'Marikina' WHERE vendor_profile_id = '${shop}'`), null);
   await db.query(set('NULL'));
 });
 
